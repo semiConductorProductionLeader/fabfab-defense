@@ -40,10 +40,19 @@ func test_map_tiles_exist() -> void:
 		assert_false(FileAccess.file_exists(MapArt.ROOT + old + ".png"), old)
 
 
-func test_props_and_title_art_exist() -> void:
-	for p in MapArt.PROPS:
-		assert_not_null(MapArt.prop_texture(p["name"]), p["name"])
-	assert_true(ResourceLoader.exists("res://assets/sprites/ui/title_art.png"))
+func test_factory_backgrounds() -> void:
+	# 7e 공장 배경 (43 §2)
+	var sizes := {"title_bg": Vector2(360, 640), "lobby_bg": Vector2(360, 640), "match_wall": Vector2(360, 40),
+		"match_belt": Vector2(42, 34), "battle_hero": Vector2(192, 160)}
+	for n: String in sizes:
+		var path := "res://assets/sprites/bg/%s.png" % n
+		assert_true(ResourceLoader.exists(path), n)
+		if ResourceLoader.exists(path):
+			assert_eq((load(path) as Texture2D).get_size(), sizes[n], n)
+	# 옛 타이틀 그림·소품은 지웠다 (43 §1·§4)
+	assert_false(FileAccess.file_exists("res://assets/sprites/ui/title_art.png"))
+	for old in ["prop_machine", "prop_tanks", "prop_rack", "prop_crates", "prop_arm", "prop_pipes"]:
+		assert_false(FileAccess.file_exists("res://assets/sprites/props/%s.png" % old), old)
 
 
 func test_fx_sheets_exist() -> void:

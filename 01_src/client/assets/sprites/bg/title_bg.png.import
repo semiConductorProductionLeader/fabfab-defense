@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://beaye2753dpet"
-path="res://.godot/imported/prop_rack.png-0c7e2b8149252e7f9bb131bc3e5373f8.ctex"
+uid="uid://clppbry752bcc"
+path="res://.godot/imported/title_bg.png-7c743833acab0795ccf06bf7c2b6550f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/props/prop_rack.png"
-dest_files=["res://.godot/imported/prop_rack.png-0c7e2b8149252e7f9bb131bc3e5373f8.ctex"]
+source_file="res://assets/sprites/bg/title_bg.png"
+dest_files=["res://.godot/imported/title_bg.png-7c743833acab0795ccf06bf7c2b6550f.ctex"]
 
 [params]
 

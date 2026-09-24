@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwf1h5nnhq40h"
-path="res://.godot/imported/prop_crates.png-39bece12021d9c30decae6625250b65f.ctex"
+uid="uid://bnexsej7mauj2"
+path="res://.godot/imported/battle_hero.png-41711e14bf95e75eecd3a7c19dd11fba.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/props/prop_crates.png"
-dest_files=["res://.godot/imported/prop_crates.png-39bece12021d9c30decae6625250b65f.ctex"]
+source_file="res://assets/sprites/bg/battle_hero.png"
+dest_files=["res://.godot/imported/battle_hero.png-41711e14bf95e75eecd3a7c19dd11fba.ctex"]
 
 [params]
 
