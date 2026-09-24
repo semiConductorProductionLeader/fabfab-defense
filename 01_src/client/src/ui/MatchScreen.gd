@@ -305,7 +305,7 @@ func _build_overlays() -> void:
 		submit(Cmd.make(Cmd.SELL, session.local_player, z, loc)))
 	emote_picker.picked.connect(func(e: int) -> void:
 		submit(Cmd.make(Cmd.EMOTE, session.local_player, -1, e)))
-	result_overlay.retry_pressed.connect(func() -> void: start(null, session.local_player))
+	result_overlay.retry_pressed.connect(func() -> void: start(null, 0))
 
 
 ## 새 판: 열려 있던 오버레이를 모두 닫는다.

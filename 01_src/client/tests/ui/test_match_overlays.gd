@@ -171,3 +171,13 @@ func test_result_overlay_on_outcome() -> void:
 	assert_false(screen.result_overlay.visible)
 	assert_eq(_state().tick, 0)
 	assert_eq(screen.enemy_layer.count(), 0)
+
+
+func test_retry_from_coop_player1_is_playable_solo() -> void:
+	screen = _make(TestSim.config(11, false), 1)
+	_steps(1)
+	_state().counter_limit = 0
+	_steps(1)
+	screen.result_overlay.retry_button.pressed.emit()
+	assert_eq(screen.session.local_player, 0, "다시 하기 = 혼자 하기 (로컬 0)")
+	assert_eq(HudModel.controlled_zones(_state(), screen.session.local_player).size(), 2)
