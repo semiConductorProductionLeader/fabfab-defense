@@ -1,0 +1,47 @@
+extends GutTest
+## 구현사항 13 §9: 판 보상
+
+const E := 1788220800
+
+var meta: MetaDefs
+var p: Profile
+
+
+func before_all() -> void:
+	meta = MetaDefs.load_default()
+
+
+func before_each() -> void:
+	p = Profile.new_from(meta)
+
+
+func _res(outcome: int, wave: int, fast: int = 0, diff: int = 0) -> Dictionary:
+	return {"outcome": outcome, "wave_reached": wave, "fast_boss_kills": fast, "difficulty": diff}
+
+
+func test_reward_formula() -> void:
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 30)), {"gold": 600, "xp": 100})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 180, "xp": 24})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 400, "xp": 40})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 0)), {"gold": 0, "xp": 0})
+
+
+func test_result_from_state() -> void:
+	var sim := TestSim.make(3, true)
+	sim.state.wave.number = 7
+	sim.state.fast_boss_kills = 1
+	sim.state.outcome = SimConst.Outcome.LOSE_COUNTER
+	assert_eq(MatchRewards.result_from_state(sim.state), _res(SimConst.Outcome.LOSE_COUNTER, 7, 1, 0))
+
+
+func test_apply_doubles_gold_only() -> void:
+	var g0 := p.gold
+	var got := MatchRewards.apply(p, meta, E, {"gold": 600, "xp": 100}, true)
+	assert_eq(got, {"gold": 1200, "xp": 100})
+	assert_eq(p.gold, g0 + 1200)
+
+
+func test_apply_adds_pass_xp() -> void:
+	MatchRewards.apply(p, meta, E, {"gold": 10, "xp": 100}, false)
+	assert_eq(p.pass_state["xp"], 100)
+	assert_eq(SeasonPass.tier(p, meta, E), 1)
