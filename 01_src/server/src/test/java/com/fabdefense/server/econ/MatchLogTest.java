@@ -38,4 +38,23 @@ class MatchLogTest {
         log.add(1, MatchLog.MAX_ROWS, List.of(1, 1, 0, 0, 0));
         assertTrue(log.view().overflow());
     }
+
+    @Test
+    void dropWindowFromLastTurnUntilBack() {
+        MatchLog log = new MatchLog();
+        log.add(1, 500, List.of());
+        log.dropped(1);
+        log.dropped(1); // 겹친 끊김은 구간 하나
+        MatchLog.View v = log.view();
+        int from = 501 - MatchLog.DROP_SLACK_TURNS;
+        assertEquals(List.of(new MatchLog.Window(from, Integer.MAX_VALUE)), v.windows().get(1));
+        assertFalse(v.droppedAt(1, from - 1));
+        assertTrue(v.droppedAt(1, 900));
+        assertFalse(v.droppedAt(0, 900));
+        log.add(1, 700, List.of()); // 돌아와 다시 보냄
+        v = log.view();
+        assertEquals(List.of(new MatchLog.Window(from, 700 + MatchLog.DROP_SLACK_TURNS)), v.windows().get(1));
+        assertFalse(v.droppedAt(1, 700 + MatchLog.DROP_SLACK_TURNS));
+        assertTrue(log.view().dropped()[1], "끊긴 적 있음");
+    }
 }

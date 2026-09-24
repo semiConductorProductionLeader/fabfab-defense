@@ -8,7 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
@@ -36,6 +39,8 @@ public final class Economy {
     private final ReplayVerifier verifier;
     private final ReceiptVerifier receipts;
     private final Executor verifyExecutor;
+    /** 계정마다 검증 중인 판 결과 수 */
+    private final Map<String, AtomicInteger> verifying = new ConcurrentHashMap<>();
     private final MatchBook book;
     private final EconProperties props;
     private final Object[] locks = new Object[LOCKS];
@@ -50,7 +55,7 @@ public final class Economy {
         this.receipts = receipts;
         this.verifyExecutor = verifyExecutor;
         this.props = props;
-        this.book = new MatchBook(nowMs, props.resultTtlMs());
+        this.book = new MatchBook(nowMs, props.resultTtlMs(), props.maxOpenSolo());
         for (int i = 0; i < LOCKS; i++) {
             locks[i] = new Object();
         }
@@ -210,7 +215,26 @@ public final class Economy {
             send(c, locked(account, op.id(), p -> Outcome.fail("DENIED")));
             return;
         }
-        verifyExecutor.execute(() -> verifyAndGrant(c, account, op, e, s));
+        // 한 계정이 검증 대기열을 채워 다른 사람의 보상을 막지 못하게 (최종 리뷰 I3)
+        AtomicInteger n = verifying.computeIfAbsent(account, k -> new AtomicInteger());
+        if (n.incrementAndGet() > props.maxVerifyPerAccount()) {
+            n.decrementAndGet();
+            finish(c, op, e, s, null, null);
+            return;
+        }
+        try {
+            verifyExecutor.execute(() -> {
+                try {
+                    verifyAndGrant(c, account, op, e, s);
+                } finally {
+                    n.decrementAndGet();
+                }
+            });
+        } catch (RejectedExecutionException ex) {
+            n.decrementAndGet();
+            log.warn("verify queue full, match {}", e.id);
+            finish(c, op, e, s, null, null);
+        }
     }
 
     /** 검증 실행기에서: 검사 → 재생 (잠금 없이) → 계정 잠금 안에서 지급 → 기다리던 요청에도 답 */
@@ -232,24 +256,30 @@ public final class Economy {
         } catch (RuntimeException ex) {
             log.error("match_result {} failed", e.id, ex);
         } finally {
-            List<MatchBook.Waiter> waiters;
-            synchronized (e) {
-                if (granted != null) {
-                    s.reward = granted;
-                }
-                s.verifying = false;
-                waiters = new ArrayList<>(s.waiters);
-                s.waiters.clear();
+            finish(c, op, e, s, reply, granted);
+        }
+    }
+
+    /** 검증을 끝낸다: 보상 기록·검증 중 풀기 → 요청과 기다리던 요청에 답 (reply가 null이면 VERIFY_UNAVAILABLE) */
+    private void finish(Client c, MetaOp op, MatchBook.Entry e, MatchBook.Seat s, Map<String, Object> reply,
+            MetaRules.Reward granted) {
+        List<MatchBook.Waiter> waiters;
+        synchronized (e) {
+            if (granted != null) {
+                s.reward = granted;
             }
-            if (reply == null) {
-                reply = msg("meta_result", "id", op.id(), "ok", false, "code", "VERIFY_UNAVAILABLE");
-            }
-            send(c, reply);
-            for (MatchBook.Waiter w : waiters) {
-                Map<String, Object> copy = new LinkedHashMap<>(reply);
-                copy.put("id", w.id());
-                send(w.client(), copy);
-            }
+            s.verifying = false;
+            waiters = new ArrayList<>(s.waiters);
+            s.waiters.clear();
+        }
+        if (reply == null) {
+            reply = msg("meta_result", "id", op.id(), "ok", false, "code", "VERIFY_UNAVAILABLE");
+        }
+        send(c, reply);
+        for (MatchBook.Waiter w : waiters) {
+            Map<String, Object> copy = new LinkedHashMap<>(reply);
+            copy.put("id", w.id());
+            send(w.client(), copy);
         }
     }
 

@@ -610,3 +610,16 @@ func test_server_offline_action_toasts() -> void:
 	app.ctx.advance(0.016)
 	assert_true(lobby.toast.visible)
 	assert_eq(lobby.toast.text_label.text, tr("SERVER_UNREACHABLE"))
+
+
+func test_reward_answered_after_leaving_result_toasts_in_lobby() -> void:
+	var r := _server_solo()
+	var s: MatchScreen = r[0]
+	_finish(s)
+	app.ctx.advance(0.016)
+	s.result_overlay.lobby_button.pressed.emit()
+	var l := app.current as LobbyScreen
+	assert_not_null(l)
+	_reply(r[1], true, {"reward": {"gold": 77, "xp": 2}}, 77)
+	assert_true(l.toast.visible)
+	assert_eq(l.toast.text_label.text, tr("REWARD_GOLD").format({"n": 77}) + " · " + tr("REWARD_XP").format({"n": 2}))

@@ -72,7 +72,7 @@ public final class RecordingCheck {
             List<Integer> cmds = r.subList(2, r.size());
             String err;
             if (p == SENDER_SYSTEM) {
-                err = log == null ? "system row in solo" : system(cmds, log);
+                err = log == null ? "system row in solo" : system(t, cmds, log);
             } else if (p == 0 || (p == 1 && log != null)) {
                 err = player(p, t, cmds, log);
             } else {
@@ -105,8 +105,8 @@ public final class RecordingCheck {
         return null;
     }
 
-    /** [100|101|102, −1, 대상, 0, 0], 대상 자리는 끊겼거나 떠났어야 한다 */
-    private static String system(List<Integer> cmds, MatchLog.View log) {
+    /** [100|101|102, −1, 대상, 0, 0], 대상 자리는 그 턴에 끊겼거나 떠났어야 한다 (끊김 구간) */
+    private static String system(int t, List<Integer> cmds, MatchLog.View log) {
         if (cmds.size() > MAX_SYSTEM_CMDS * CMD_SIZE) {
             return "system count";
         }
@@ -116,25 +116,23 @@ public final class RecordingCheck {
                     || target >= MatchLog.SEATS || cmds.get(i + 3) != 0 || cmds.get(i + 4) != 0) {
                 return "system shape";
             }
-            if (!log.dropped()[target]) {
+            if (!log.droppedAt(target, t)) {
                 return "system target not dropped";
             }
         }
         return null;
     }
 
-    /** 서버 기록에 있는데 녹화에 없는 입력: 그 자리가 끊겼을 때만 (27 §5) */
+    /** 서버 기록에 있는데 녹화에 없는 입력: 그 자리가 그 턴에 끊겨 있었을 때만 (27 §5) */
     private static String missing(List<List<Integer>> rows, int finalTurn, MatchLog.View log) {
         Set<Long> have = new HashSet<>();
         for (List<Integer> r : rows) {
             have.add(((long) r.get(0) << 8) | (r.get(1) & 0xff));
         }
         for (int p = 0; p < MatchLog.SEATS; p++) {
-            if (log.dropped()[p]) {
-                continue;
-            }
             for (Map.Entry<Integer, List<Integer>> en : log.turns().get(p).entrySet()) {
-                if (en.getKey() < finalTurn && !have.contains(((long) en.getKey() << 8) | p)) {
+                int t = en.getKey();
+                if (t < finalTurn && !have.contains(((long) t << 8) | p) && !log.droppedAt(p, t)) {
                     return "missing relayed input";
                 }
             }

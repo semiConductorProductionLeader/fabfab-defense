@@ -14,8 +14,10 @@ import javax.sql.DataSource;
 import tools.jackson.databind.json.JsonMapper;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -58,11 +60,13 @@ public class WsConfig implements WebSocketConfigurer {
     /** 재생 검증 스레드 (37 §5): verify-threads개, 데몬 */
     @Bean(destroyMethod = "shutdownNow")
     public ExecutorService verifyExecutor() {
-        return Executors.newFixedThreadPool(econ.verifyThreads(), r -> {
-            Thread t = new Thread(r, "replay-verify");
-            t.setDaemon(true);
-            return t;
-        });
+        // 대기열에 한도를 둔다: 넘치면 execute가 RejectedExecutionException → VERIFY_UNAVAILABLE (최종 리뷰 I3)
+        return new ThreadPoolExecutor(econ.verifyThreads(), econ.verifyThreads(), 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(econ.verifyQueue()), r -> {
+                    Thread t = new Thread(r, "replay-verify");
+                    t.setDaemon(true);
+                    return t;
+                });
     }
 
     @Bean

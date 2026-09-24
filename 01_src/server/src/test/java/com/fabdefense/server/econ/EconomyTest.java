@@ -2,6 +2,7 @@ package com.fabdefense.server.econ;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,6 +29,7 @@ class EconomyTest {
     FakeReplayVerifier verifier;
     Queue<Runnable> pending;
     boolean manualExecutor;
+    boolean rejectExecutor;
     Economy eco;
     FakeClient c;
 
@@ -45,6 +47,9 @@ class EconomyTest {
         return new Economy(store, TestEcon.DATA, TestEcon.rng(), () -> now, verifier,
                 new FakeReceiptVerifier(props.fakeReceipts()),
                 r -> {
+                    if (rejectExecutor) {
+                        throw new java.util.concurrent.RejectedExecutionException("full");
+                    }
                     if (manualExecutor) {
                         pending.add(r);
                     } else {
@@ -165,7 +170,8 @@ class EconomyTest {
     void fakeReceiptsOffRefusesAll() {
         EconProperties p = TestEcon.props();
         eco = economy(new EconProperties(p.dataDir(), p.godotBin(), p.clientDir(), p.verifyTimeoutMs(),
-                p.verifyThreads(), p.minTurnMs(), p.resultTtlMs(), false, p.adDayOffsetMinutes()));
+                p.verifyThreads(), p.minTurnMs(), p.resultTtlMs(), false, p.adDayOffsetMinutes(), p.verifyQueue(),
+                p.maxVerifyPerAccount(), p.maxOpenSolo()));
         assertEquals("RECEIPT_INVALID",
                 send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}").get("code"));
     }
@@ -320,6 +326,56 @@ class EconomyTest {
         assertEquals(1, verifier.seen.size());
     }
 
+    Map<String, Object> resultOn(FakeClient cl, String id, long reqId) {
+        return send(eco, cl, "A", "{'id':" + reqId + ",'op':'match_result','match_id':'" + id + "','recording':"
+                + rec(10, "[]") + ",'forfeit':false}");
+    }
+
+    /** 최종 리뷰 I3: 한 계정이 검증 대기열을 채우지 못한다 */
+    @Test
+    void verifyPerAccountIsCapped() {
+        manualExecutor = true;
+        String a = (String) soloStart("A").get("match_id");
+        String b = (String) soloStart("A").get("match_id");
+        String d = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        FakeClient c3 = new FakeClient();
+        resultOn(new FakeClient(), a, 1);
+        resultOn(new FakeClient(), b, 2);
+        assertEquals(2, pending.size());
+        assertEquals("VERIFY_UNAVAILABLE", resultOn(c3, d, 3).get("code"), "계정 한도 2");
+        pending.poll().run();
+        resultOn(c3, d, 4);
+        assertEquals(2, pending.size(), "하나 끝나면 다시 받는다");
+    }
+
+    @Test
+    void fullVerifyQueueIsUnavailable() {
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        rejectExecutor = true;
+        assertEquals("VERIFY_UNAVAILABLE", resultOn(c, id, 1).get("code"));
+        rejectExecutor = false;
+        assertEquals(true, resultOn(c, id, 2).get("ok"), "검증 중 표시가 풀렸다");
+    }
+
+    @Test
+    void openSoloMatchesAreCappedKeepingVerifying() {
+        manualExecutor = true;
+        String first = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        resultOn(c, first, 1); // 검증 중
+        String second = (String) soloStart("A").get("match_id");
+        soloStart("A");
+        soloStart("A");
+        assertEquals(1, pending.size());
+        pending.poll().run();
+        assertEquals(true, c.last("meta_result").get("ok"), "검증 중인 판은 빼지 않는다");
+        assertEquals("UNKNOWN_MATCH", resultOn(c, second, 2).get("code"), "검증 중이 아닌 오래된 판부터 뺀다");
+        soloStart("B");
+        assertNotNull(eco.book().get(first), "다른 계정은 상관없다");
+    }
+
     @Test
     void soloRecordingChecks() {
         String id = (String) soloStart("A").get("match_id");
@@ -398,6 +454,22 @@ class EconomyTest {
         assertEquals("VERIFY_FAILED",
                 result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,0,1,0,0]]"), false).get("code"), "보낸 사람");
         assertEquals(true, result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,0,0]]"), false).get("ok"));
+    }
+
+    /** 최종 리뷰 I2: 끊김 구간 밖에서는 입력을 빼거나 시스템 명령을 넣을 수 없다 */
+    @Test
+    void dropOnlyCoversTurnsAroundTheDrop() {
+        MatchLog log = coop("M");
+        log.add(1, 5, List.of(1, 1, 2, 3, 4));
+        log.add(1, 500, List.of(1, 1, 2, 3, 4));
+        log.dropped(1);
+        assertEquals("VERIFY_FAILED", result("A", "M",
+                rec(1000, "[[0,-1,100,-1,1,0,0],[5,1,1,1,2,3,4],[500,1,1,1,2,3,4]]"), false).get("code"),
+                "끊기기 한참 전 시스템 명령");
+        assertEquals("VERIFY_FAILED", result("A", "M",
+                rec(1000, "[[500,1,1,1,2,3,4],[501,-1,100,-1,1,0,0]]"), false).get("code"), "끊기기 전 입력을 뺌");
+        assertEquals(true, result("A", "M",
+                rec(1000, "[[5,1,1,1,2,3,4],[480,-1,100,-1,1,0,0]]"), false).get("ok"), "끊김 근처 입력은 빠져도 된다");
     }
 
     @Test

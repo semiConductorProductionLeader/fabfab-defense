@@ -32,9 +32,10 @@ public final class GodotReplayVerifier implements ReplayVerifier {
     public Result verify(String recordingJson) throws Exception {
         Path in = Files.createTempFile("fd-replay-", ".json");
         Path out = Files.createTempFile("fd-replay-", ".out");
+        Process proc = null;
         try {
             Files.writeString(in, recordingJson, StandardCharsets.UTF_8);
-            Process proc = new ProcessBuilder(godotBin, "--headless", "--path", clientDir.toString(), "-s",
+            proc = new ProcessBuilder(godotBin, "--headless", "--path", clientDir.toString(), "-s",
                     "res://tools/verify_replay.gd", "--", in.toAbsolutePath().toString())
                     .redirectErrorStream(true)
                     .redirectOutput(out.toFile())
@@ -46,6 +47,10 @@ public final class GodotReplayVerifier implements ReplayVerifier {
             }
             return parse(Files.readString(out, StandardCharsets.UTF_8));
         } finally {
+            // 끼어들기(서버 종료) 등으로 나가도 Godot 프로세스를 남기지 않는다
+            if (proc != null && proc.isAlive()) {
+                proc.destroyForcibly();
+            }
             Files.deleteIfExists(in);
             Files.deleteIfExists(out);
         }

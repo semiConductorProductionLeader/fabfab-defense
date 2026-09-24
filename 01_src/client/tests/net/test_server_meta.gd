@@ -280,3 +280,51 @@ func test_is_idle() -> void:
 	assert_true(sm.is_idle())
 	sm.start()
 	assert_false(sm.is_idle())
+
+
+## 최종 리뷰 I1: match_result는 재생을 기다리는 동안 다른 요청을 막지 않는다
+func test_match_result_does_not_block_other_requests() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m1", "recording": {}, "forfeit": false}, _cb, true)
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	var metas: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta")
+	assert_eq(metas.map(func(m: Dictionary) -> String: return m["op"]), ["match_result", "box_open"])
+	_conn().push({"t": "meta_result", "id": metas[1]["id"], "ok": true, "rev": 2, "data": {}, "items": []})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 1, "상자 응답 먼저")
+	_conn().push({"t": "meta_result", "id": metas[0]["id"], "ok": true, "rev": 3, "data": {}, "reward": {"gold": 1, "xp": 0}})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 2)
+	assert_eq(calls[1][1]["reward"], {"gold": 1, "xp": 0})
+	assert_true(sm.is_idle())
+
+
+## 최종 리뷰 I1: 다시 보내는 요청이 서버에 닿지 않는 동안 뒤의 요청은 OFFLINE으로 끝난다 (끝없이 기다리지 않는다)
+func test_plain_request_behind_stuck_retry_fails_offline() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	assert_eq(conns.size(), 2, "바로 다시 연결해 본다")
+	assert_eq(_types(_conn()), ["hello", "register", "profile_get"], "profile_get 응답 전에는 보내지 않는다")
+	_conn().simulate_close()
+	sm.advance(0.016)
+	assert_eq(calls, [[false, {"code": "OFFLINE"}]])
+	sm.advance(ServerMeta.RETRY_MAX_MS / 1000.0)
+	assert_eq(_types(_conn()).back(), "profile_get", "profile_get은 계속 다시 보낸다")
+
+
+func test_offline_keeps_retry_and_fails_plain_sent_together() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m1", "recording": {}, "forfeit": false}, _cb, true)
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	assert_eq(calls, [[false, {"code": "OFFLINE"}]], "상자만 실패, 결과는 남는다")
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	var ops: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta").map(func(m: Dictionary) -> String: return m["op"])
+	assert_eq(ops, ["match_result"])

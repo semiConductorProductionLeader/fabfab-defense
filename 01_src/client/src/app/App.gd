@@ -21,8 +21,8 @@ var quit_fn := Callable()
 var now_ms_fn := func() -> int: return Time.get_ticks_msec()
 ## 혼자 하기 설정을 서버에 요청하는 중 (두 번 누름 무시, 구현사항 37 §7)
 var _solo_starting := false
-## 포기한 서버 판: 보상 응답이 오면 로비에서 알린다 (19 §4, 37 §7)
-var _forfeit_match_id := ""
+## 보상 응답 전에 떠난 서버 판 (포기·결과 화면에서 로비로): 응답이 오면 로비에서 알린다 (19 §4, 37 §7)
+var _pending_reward_id := ""
 var _last_back_ms := -100000
 ## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §5a)
 var screen := Vector2(1080, 1920)
@@ -204,20 +204,24 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 	_solo_starting = false
 	if not ok:
-		# 닿지 않음: 로비에 있으면 로비가 이미 알렸다 (MetaContext.request_failed)
-		if not current is LobbyScreen:
-			show_lobby().toast.show_text(tr("SERVER_UNREACHABLE"))
+		# 닿지 않음(OFFLINE)이고 로비에 있으면 로비가 이미 알렸다 (MetaContext.request_failed)
+		var l := current as LobbyScreen
+		if l == null:
+			l = show_lobby()
+		elif res.get("code") == "OFFLINE":
+			return
+		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return
 	var s := _new_match_screen()
 	s.server_match_id = res["match_id"]
 	s.start(res["config"])
 
 
-## 포기한 판의 보상 응답: 로비에 있으면 알린다
+## 응답 전에 떠난 판의 보상 응답: 로비에 있으면 알린다
 func _on_match_reward_done(match_id: String, ok: bool, reward: Dictionary) -> void:
-	if match_id == "" or match_id != _forfeit_match_id:
+	if match_id == "" or match_id != _pending_reward_id:
 		return
-	_forfeit_match_id = ""
+	_pending_reward_id = ""
 	var l := current as LobbyScreen
 	if l == null:
 		return
@@ -265,9 +269,9 @@ func _on_match_exit(action: String) -> void:
 		return
 	var m := current as MatchScreen
 	var model: ResultRewardModel = m.reward_model if m != null else null
-	if action == "forfeit" and model != null and model.pending:
+	if model != null and model.pending:
 		# 서버가 아직 재생 중: 응답이 오면 로비에서 알린다 (_on_match_reward_done)
-		_forfeit_match_id = m.server_match_id
+		_pending_reward_id = m.server_match_id
 	var l := show_lobby()
 	# 포기는 결과 화면이 없으므로 로비에서 보상을 알린다 (구현사항 19 §4)
 	if action == "forfeit" and model != null and not model.pending and (model.reward.get("gold", 0) > 0 or model.reward.get("xp", 0) > 0):

@@ -26,3 +26,6 @@ econ:
   result-ttl-ms: 10800000
   fake-receipts: true
   ad-day-offset-minutes: 540
+  verify-queue: 32
+  max-verify-per-account: 2
+  max-open-solo: 3

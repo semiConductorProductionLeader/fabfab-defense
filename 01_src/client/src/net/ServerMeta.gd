@@ -1,7 +1,8 @@
 class_name ServerMeta
 extends RefCounted
 ## 서버 메타 연결 (구현사항 37 §7). 서버 프로필이 기준이고, 재화를 바꾸는 동작은 meta 요청으로 보낸다.
-## 대기열에 넣고 한 번에 요청 하나. 응답의 프로필은 늘 adopted로 넘긴다.
+## 대기열에 넣고 한 번에 요청 하나. 단 match_result는 서버가 재생 뒤 따로 답하므로 기다리는 동안 다음 요청을 막지 않는다.
+## 응답의 프로필은 늘 adopted로 넘긴다.
 
 ## 서버 프로필을 받았다. 받는 쪽이 프로필에 넣는다 (rev를 비교하지 않는다)
 signal adopted(data: Dictionary, rev: int)
@@ -21,10 +22,10 @@ var conn: ServerConnection
 
 ## advance의 누적 시계 (ms)
 var _now := 0
-## [{msg, cb, retry, timeout_ms}]. 맨 앞이 보낸(또는 보낼) 요청
+## 보낼 요청 [{msg, cb, retry, timeout_ms, parallel, sent_at}] (맨 앞부터)
 var _queue: Array = []
-var _inflight := false
-var _sent_at := 0
+## 보내고 응답을 기다리는 요청 (보낸 순서)
+var _waiting: Array = []
 var _next_id := 1
 var _retry_ms := RETRY_MS
 var _retry_at := 0
@@ -47,14 +48,16 @@ func request(op: String, args: Dictionary, cb: Callable, retry := false) -> void
 	var msg := {"t": "meta", "id": _next_id, "op": op}
 	_next_id += 1
 	msg.merge(args)
-	_queue.append({"msg": msg, "cb": cb, "retry": retry, "timeout_ms": RESULT_TIMEOUT_MS if op == "match_result" else REQUEST_TIMEOUT_MS})
+	var result := op == "match_result"
+	_queue.append({"msg": msg, "cb": cb, "retry": retry, "timeout_ms": RESULT_TIMEOUT_MS if result else REQUEST_TIMEOUT_MS,
+		"parallel": result, "sent_at": 0})
 	if not retry:
 		# 사람이 누른 요청: 재시도 간격을 기다리지 않고 바로 연결해 본다
 		_retry_at = 0
 
 
 func is_idle() -> bool:
-	return _queue.is_empty()
+	return _queue.is_empty() and _waiting.is_empty()
 
 
 func advance(delta_sec: float) -> void:
@@ -63,18 +66,34 @@ func advance(delta_sec: float) -> void:
 		_poll()
 	if conn != null and conn.is_closed():
 		conn = null
-		if _inflight:
+		if not _waiting.is_empty():
 			_fail()
-	elif _inflight and _now - _sent_at >= int(_queue[0]["timeout_ms"]):
+	elif _timed_out():
 		_fail()
 	_act()
 
 
+func _timed_out() -> bool:
+	for q in _waiting:
+		if _now - int(q["sent_at"]) >= int(q["timeout_ms"]):
+			return true
+	return false
+
+
+## 응답 전에 다음 요청을 보내지 않는 요청이 기다리는 중
+func _blocked() -> bool:
+	for q in _waiting:
+		if not q["parallel"]:
+			return true
+	return false
+
+
 func _queue_get() -> void:
-	for q in _queue:
+	for q in _queue + _waiting:
 		if q["msg"]["t"] == "profile_get":
 			return
-	_queue.append({"msg": {"t": "profile_get"}, "cb": Callable(), "retry": true, "timeout_ms": REQUEST_TIMEOUT_MS})
+	_queue.append({"msg": {"t": "profile_get"}, "cb": Callable(), "retry": true, "timeout_ms": REQUEST_TIMEOUT_MS,
+		"parallel": false, "sent_at": 0})
 
 
 func _poll() -> void:
@@ -86,15 +105,15 @@ func _poll() -> void:
 			"registered":
 				accounts.save(url, str(m["account_id"]), str(m["secret"]))
 			"profile":
-				if _inflight and _queue[0]["msg"]["t"] == "profile_get":
-					_finish()
+				_finish(func(q: Dictionary) -> bool: return q["msg"]["t"] == "profile_get")
 				if m.get("data") is Dictionary:
 					adopted.emit(m["data"], int(m.get("rev", 0)))
 			"meta_result":
-				if _inflight and _queue[0]["msg"]["t"] == "meta" and int(m.get("id", -1)) == int(_queue[0]["msg"]["id"]):
-					var q: Dictionary = _finish()
-					if m.get("data") is Dictionary:
-						adopted.emit(m["data"], int(m.get("rev", 0)))
+				var id := int(m.get("id", -1))
+				var q := _finish(func(w: Dictionary) -> bool: return w["msg"]["t"] == "meta" and int(w["msg"]["id"]) == id)
+				if m.get("data") is Dictionary:
+					adopted.emit(m["data"], int(m.get("rev", 0)))
+				if not q.is_empty():
 					_call(q, m.get("ok") == true, m)
 			"error":
 				var code: String = str(m.get("code", ""))
@@ -104,17 +123,21 @@ func _poll() -> void:
 						accounts.clear()
 					_drop_connection()
 					return
-				if _inflight:
-					_call(_finish(), false, {"code": code})
+				# 오류에는 id가 없다: 막는 요청(보통 방금 보낸 것)을, 없으면 가장 먼저 보낸 것을 끝낸다
+				var bq := _finish(func(w: Dictionary) -> bool: return not w["parallel"])
+				if bq.is_empty():
+					bq = _finish(func(_w: Dictionary) -> bool: return true)
+				if not bq.is_empty():
+					_call(bq, false, {"code": code})
 
 
 func _act() -> void:
-	if _inflight:
-		return
 	if _queue.is_empty():
-		if conn != null and _now - _last_activity >= IDLE_CLOSE_MS:
+		if _waiting.is_empty() and conn != null and _now - _last_activity >= IDLE_CLOSE_MS:
 			conn.close()
 			conn = null
+		return
+	if _blocked():
 		return
 	if conn == null:
 		if _now < _retry_at:
@@ -123,17 +146,21 @@ func _act() -> void:
 		conn.open(url)
 		for g in ServerProtocol.greeting(accounts.creds(url), true):
 			conn.send(g)
-	conn.send(_queue[0]["msg"])
-	_inflight = true
-	_sent_at = _now
+	while not _queue.is_empty() and not _blocked():
+		var q: Dictionary = _queue.pop_front()
+		conn.send(q["msg"])
+		q["sent_at"] = _now
+		_waiting.append(q)
 	_last_activity = _now
 
 
-## 맨 앞 요청이 끝났다
-func _finish() -> Dictionary:
-	_inflight = false
-	_retry_ms = RETRY_MS
-	return _queue.pop_front()
+## 기다리던 요청 중 맞는 첫 것을 끝낸다. 없으면 {}
+func _finish(match_fn: Callable) -> Dictionary:
+	for i in _waiting.size():
+		if match_fn.call(_waiting[i]):
+			_retry_ms = RETRY_MS
+			return _waiting.pop_at(i)
+	return {}
 
 
 func _call(q: Dictionary, ok: bool, m: Dictionary) -> void:
@@ -142,22 +169,25 @@ func _call(q: Dictionary, ok: bool, m: Dictionary) -> void:
 		cb.call(ok, m)
 
 
-## 연결을 버리고 재시도 간격을 늘린다. 보낸 요청은 대기열 맨 앞에 남는다
+## 연결을 버리고 재시도 간격을 늘린다. 기다리던 요청은 보낸 순서대로 대기열 맨 앞으로 돌아간다
 func _drop_connection() -> void:
 	if conn != null:
 		conn.close()
 		conn = null
-	_inflight = false
+	_queue = _waiting + _queue
+	_waiting = []
 	_retry_at = _now + _retry_ms
 	_retry_ms = mini(_retry_ms * 2, RETRY_MAX_MS)
 
 
-## 끊김·응답 없음: retry 요청은 다시 보내고, 아니면 OFFLINE으로 끝낸 뒤 프로필을 받아 맞춘다
+## 끊김·응답 없음·연결 실패: retry 요청은 남겨 다시 보내고, 나머지는 (아직 안 보낸 것도) 모두 OFFLINE으로 끝낸 뒤
+## 프로필을 받아 맞춘다. 다시 보내는 요청이 서버에 닿지 않는 동안 뒤의 요청이 끝없이 기다리지 않게 (최종 리뷰 I1)
 func _fail() -> void:
-	var q: Dictionary = _queue[0]
 	_drop_connection()
-	if q["retry"]:
+	var failed := _queue.filter(func(q: Dictionary) -> bool: return not q["retry"])
+	_queue = _queue.filter(func(q: Dictionary) -> bool: return q["retry"])
+	if failed.is_empty():
 		return
-	_queue.pop_front()
 	_queue_get()
-	_call(q, false, {"code": "OFFLINE"})
+	for q in failed:
+		_call(q, false, {"code": "OFFLINE"})

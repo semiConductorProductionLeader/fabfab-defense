@@ -24,10 +24,11 @@ public final class TestEcon {
                 new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, 0)),
                 new FakeReceiptVerifier(true), Runnable::run,
                 new EconProperties(p.dataDir(), p.godotBin(), p.clientDir(), p.verifyTimeoutMs(), p.verifyThreads(), 0,
-                        p.resultTtlMs(), true, p.adDayOffsetMinutes()));
+                        p.resultTtlMs(), true, p.adDayOffsetMinutes(), p.verifyQueue(), p.maxVerifyPerAccount(),
+                        p.maxOpenSolo()));
     }
 
     static EconProperties props() {
-        return new EconProperties("../client/data", "godot", "../client", 120000, 2, 45, 10_800_000L, true, 540);
+        return new EconProperties("../client/data", "godot", "../client", 120000, 2, 45, 10_800_000L, true, 540, 32, 2, 3);
     }
 }
