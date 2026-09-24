@@ -94,7 +94,7 @@ func test_boss_cleared_fast_advances_and_counts_bonus() -> void:
 	sim.state.wave.elapsed = 1000
 	for e in sim.state.enemies:
 		e.hp = 0
-	EconomySystem.cleanup_kills(sim.state)
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
 	OutcomeSystem.check(sim.state, sim.defs)
 	assert_eq(sim.state.wave.number, 11)
 	assert_eq(sim.state.fast_boss_kills, 1)
@@ -112,7 +112,7 @@ func test_boss_cleared_slow_no_bonus() -> void:
 func test_boss_wave_needs_all_bosses_dead() -> void:
 	_start_boss_wave(10)
 	sim.state.enemies[0].hp = 0
-	EconomySystem.cleanup_kills(sim.state)
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
 	OutcomeSystem.check(sim.state, sim.defs)
 	assert_eq(sim.state.wave.number, 10)
 
@@ -130,7 +130,7 @@ func test_final_boss_cleared_wins_and_stops() -> void:
 func test_kill_rewards_both_players() -> void:
 	var e := TestSim.add_enemy(sim, "tank", 0, 0)
 	e.hp = 0
-	EconomySystem.cleanup_kills(sim.state)
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
 	assert_eq(sim.state.players[0].coins, 30)
 	assert_eq(sim.state.players[1].coins, 30)
 	assert_true(sim.state.enemies.is_empty())
@@ -141,6 +141,6 @@ func test_kills_this_tick_count_before_counter_check() -> void:
 	WaveSystem.start_wave(sim.state, sim.defs, 1)
 	TestSim.add_enemy(sim, "basic", 0, 0)
 	TestSim.add_enemy(sim, "basic", 1, 0, 0)  # 이번 틱에 죽은 적
-	EconomySystem.cleanup_kills(sim.state)
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
 	OutcomeSystem.check(sim.state, sim.defs)
 	assert_eq(sim.state.outcome, SimConst.Outcome.NONE)

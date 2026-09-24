@@ -40,9 +40,9 @@ func step_tick(commands: Array) -> void:
 	CommandApplier.apply_all(state, defs, commands)
 	WaveSystem.spawn_step(state, defs)
 	MovementSystem.step(state)
-	# 4. 기믹 틱: 스킬·기믹 계획에서 추가
+	GimmickSystem.step(state, defs)
 	CombatSystem.step(state, defs)
-	EconomySystem.cleanup_kills(state)
+	EconomySystem.cleanup_kills(state, defs)
 	OutcomeSystem.check(state, defs)
 	state.tick += 1
 
