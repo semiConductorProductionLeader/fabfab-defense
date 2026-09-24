@@ -559,7 +559,10 @@ func test_title_factory_background() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
 	assert_eq(t._bg.texture.resource_path, UiTheme.TITLE_BG)
-	assert_eq(t._tap.position.y, 1700.0, "언덕 위")
+	assert_eq(t.tap_pill.position, Vector2(270, 1720), "언덕 위 알약 패널")
+	assert_eq(t.tap_pill.size, Vector2(540, 120))
+	assert_eq(t._tap.get_parent(), t.tap_pill, "글자는 패널 안")
+	assert_eq(t.tap_pill.get_theme_stylebox("panel").modulate_color, UiTheme.CARD)
 	assert_false("art" in t, "옛 타이틀 그림 없음")
 
 

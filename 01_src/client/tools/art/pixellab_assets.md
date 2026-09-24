@@ -98,7 +98,7 @@
 | `assets/sprites/bg/title_bg.png` | create_image_pixen 360×640 | `9ec377f3-3b21-4035-8f43-71cfc5edd50d` |
 | `assets/sprites/bg/lobby_bg.png` | create_image_pixen 360×640 → 위 360×160 inpaint_image | `2833ebd9-b08b-40aa-8e97-c5bd9e818da3` → `af64d5ac-6c3c-429c-8d15-895891e2687b` |
 | `assets/sprites/bg/match_wall.png` | create_image_pixen 360×40 | 기록 누락 (시범 출력이 잘림, 설명은 `images.json`) |
-| `assets/sprites/bg/match_belt.png` | create_image_pixen 360×36 → `crop_box.py` 197 1 42 34 | 기록 누락 (같음) |
+| `assets/sprites/bg/match_belt.png` | create_image_pixen 360×36 → `crop_box.py` 95 1 38 34 | `8729bba1-4706-48de-bf09-b3fa3be98949` |
 | `assets/sprites/bg/battle_hero.png` | create_image_pixen 192×160 no_background | `3c7ed33f-14a1-4758-942e-44eca4a9beb1` |
 
-- 시범에서 쓰지 않은 것: 로비 다른 안 3장(`427932e6…`, `53a301c7…`, `b170bcff…`), 한 장짜리 판 바닥 2장(`faf20004…`, `ad78b5a5…` — 컨베이어가 보드 밑에 가려짐), 바닥 타일 2장(`c61675d0…`, `0f5e08bf…` — 사선 무늬), 벽 다른 안(wall_b, 회색 벽돌).
+- 시범에서 쓰지 않은 것: 로비 다른 안 3장(`427932e6…`, `53a301c7…`, `b170bcff…`), 한 장짜리 판 바닥 2장(`faf20004…`, `ad78b5a5…` — 컨베이어가 보드 밑에 가려짐), 바닥 타일 2장(`c61675d0…`, `0f5e08bf…` — 사선 무늬), 벽 다른 안(wall_b, 회색 벽돌), 검정·노랑 벨트(belt_a, 처음 쓴 것 — 너무 무거움), 청록 벨트(`f5b7d95c…`).

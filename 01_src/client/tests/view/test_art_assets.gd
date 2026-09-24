@@ -43,7 +43,7 @@ func test_map_tiles_exist() -> void:
 func test_factory_backgrounds() -> void:
 	# 7e 공장 배경 (43 §2)
 	var sizes := {"title_bg": Vector2(360, 640), "lobby_bg": Vector2(360, 640), "match_wall": Vector2(360, 40),
-		"match_belt": Vector2(42, 34), "battle_hero": Vector2(192, 160)}
+		"match_belt": Vector2(38, 34), "battle_hero": Vector2(192, 160)}
 	for n: String in sizes:
 		var path := "res://assets/sprites/bg/%s.png" % n
 		assert_true(ResourceLoader.exists(path), n)

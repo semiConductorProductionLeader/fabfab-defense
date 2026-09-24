@@ -56,13 +56,23 @@ func test_zone_tiles_have_no_direction() -> void:
 		assert_false(dirs.has(t))
 
 
-func test_props_stay_off_board() -> void:
+func test_factory_strips_frame_the_board() -> void:
+	# 43 §4: 위 = 공장 벽, 아래 = 컨베이어 (소품 대신)
 	var vt := ViewTransform.new(_map(), false)
 	var board := vt.map_rect()
-	board.size.y += ViewTransform.SLAB
-	for p in MapArt.PROPS:
-		var r := MapArt.prop_rect(p)
-		if MapArt.prop_texture(p["name"]) == null:
-			continue
-		assert_false(r.intersects(board), p["name"] + " 보드와 겹침")
-		assert_true(ViewTransform.MAP_AREA.encloses(r), p["name"] + " 맵 영역 밖")
+	var area := ViewTransform.MAP_AREA
+	assert_eq(MapArt.WALL_RECT.position, area.position, "위 여백 맨 위부터")
+	assert_eq(MapArt.WALL_RECT.size.x, 1080.0)
+	assert_between(MapArt.WALL_RECT.end.y, board.position.y, board.position.y + 10.0, "보드 윗면이 아래끝을 덮음")
+	var front_end := board.end.y + ViewTransform.SLAB
+	assert_between(MapArt.BELT_RECT.position.y, front_end - 1.0, front_end, "앞면 바로 아래")
+	assert_eq(MapArt.BELT_RECT.end.y, area.end.y, "받침 바로 위까지")
+	assert_eq(MapArt.BELT_RECT.size.x, 1080.0)
+	var wall := MapArt.bg_texture(MapArt.WALL)
+	var belt := MapArt.bg_texture(MapArt.BELT)
+	assert_not_null(wall)
+	assert_not_null(belt)
+	if belt:
+		assert_eq(belt.get_width() * 3.0, MapArt.BELT_PERIOD)
+		assert_eq(belt.get_height() * 3.0, MapArt.BELT_RECT.size.y)
+	assert_null(MapArt.bg_texture("nope"))

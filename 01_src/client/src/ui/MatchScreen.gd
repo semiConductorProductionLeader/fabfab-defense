@@ -34,6 +34,9 @@ var mapper: InputMapper
 var active_zone := 0
 
 var map_view: MapView
+## 판 아래 여백 컨베이어 (43 §4, 그림이 없으면 null)
+var belt: TextureRect
+var belt_offset := 0.0
 ## 유닛·적을 한 무리로 발밑 y 정렬하는 부모 (33 §3)
 var actors: Node2D
 var enemy_layer: EnemyLayer
@@ -126,8 +129,17 @@ func start_fake_coop(local_player: int, opts: Dictionary = {}) -> void:
 
 
 func _process(delta: float) -> void:
+	advance_belt(delta)
 	if auto_process and session != null:
 		step(delta)
+
+
+## 컨베이어를 오른쪽으로 흘린다 (43 §4, 연출이라 판 배속과 무관)
+func advance_belt(delta: float) -> void:
+	if belt == null:
+		return
+	belt_offset = fmod(belt_offset + MapArt.BELT_SPEED * delta, MapArt.BELT_PERIOD)
+	belt.position = Vector2(belt_offset - MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y)
 
 
 ## 새 판. config가 없으면 혼자 하기를 시간 시드로 시작한다.
@@ -203,6 +215,17 @@ func _ensure_built() -> void:
 	add_child(bg)
 	map_view = MapView.new()
 	add_child(map_view)
+	var belt_tex := MapArt.bg_texture(MapArt.BELT)
+	if belt_tex:
+		belt = TextureRect.new()
+		belt.texture = belt_tex
+		belt.stretch_mode = TextureRect.STRETCH_TILE
+		belt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		belt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		belt.scale = Vector2(3, 3)
+		belt.size = Vector2(1080.0 + MapArt.BELT_PERIOD, MapArt.BELT_RECT.size.y) / 3.0
+		add_child(belt)
+		advance_belt(0.0)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)

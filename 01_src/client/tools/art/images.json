@@ -124,7 +124,7 @@
  {
   "out": "assets/sprites/bg/match_belt.png",
   "args": {
-   "description": "wide horizontal strip, top-down view of a factory conveyor belt carrying small glowing golden chips, yellow and black hazard stripes along both edges, dark grey belt with rollers, cute bright casual game pixel art",
+   "description": "wide horizontal strip, top-down view of a cute bright factory conveyor belt, light grey belt with soft rollers, cream and mint side rails, small glowing golden and teal chips on the belt, pastel cheerful casual mobile game pixel art",
    "width": 360,
    "height": 36,
    "view": "high top-down",
@@ -132,7 +132,7 @@
    "detail": "medium detail"
   },
   "tool": "create_image_pixen",
-  "note": "뒤처리: crop_box.py <원본> match_belt.png 197 1 42 34 (43 §2)"
+  "note": "뒤처리: crop_box.py <원본> match_belt.png 95 1 38 34 (43 §2)"
  },
  {
   "out": "assets/sprites/bg/battle_hero.png",

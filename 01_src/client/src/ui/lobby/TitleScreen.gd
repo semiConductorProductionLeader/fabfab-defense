@@ -9,6 +9,8 @@ const BLINK_SEC := 0.9
 var _bg: TextureRect
 var _content: Control
 var _tap: Label
+## "터치해서 시작" 뒤 반투명 알약 패널 (43 §3-1, 그림 위에서 읽히게)
+var tap_pill: Panel
 var _blink: Tween
 
 
@@ -26,7 +28,9 @@ func _init() -> void:
 	t.text = tr("GAME_TITLE")
 	t.add_theme_color_override("font_color", UiTheme.ACCENT)
 	t.add_theme_constant_override("outline_size", 12)
-	_tap = UiKit.label(_content, Vector2(40, 1700), Vector2(1000, 100), 44, HORIZONTAL_ALIGNMENT_CENTER)
+	tap_pill = UiKit.panel(_content, Vector2(270, 1720), Vector2(540, 120), UiTheme.CARD)
+	tap_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tap = UiKit.label(tap_pill, Vector2(0, 0), Vector2(540, 100), 48, HORIZONTAL_ALIGNMENT_CENTER)
 	_tap.text = tr("TAP_TO_START")
 
 

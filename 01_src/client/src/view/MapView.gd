@@ -134,6 +134,9 @@ func _draw() -> void:
 	if map == null:
 		return
 	_draw_ground()
+	var wall := MapArt.bg_texture(MapArt.WALL)
+	if wall:
+		draw_texture_rect(wall, MapArt.WALL_RECT, false)
 	var board := vt.map_rect()
 	draw_style_box(_board_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
 	var inner := board.grow(-PATH_BORDER)
@@ -155,10 +158,6 @@ func _draw() -> void:
 		var r := _tile_rect(selected_tile).grow(-4.0)
 		draw_rect(r.grow(4.0), Color(0, 0, 0, 0.5), false, 2.0)
 		draw_rect(r, ViewPalette.SELECT, false, 6.0)
-	for p in MapArt.PROPS:
-		var tex := MapArt.prop_texture(p["name"])
-		if tex:
-			draw_texture_rect(tex, MapArt.prop_rect(p), false)
 
 
 func _draw_ground() -> void:
