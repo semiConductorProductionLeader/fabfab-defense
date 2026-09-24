@@ -1,0 +1,97 @@
+extends GutTest
+## 구현사항 31 §3-2: 적 스프라이트 그리기, 방향, 번쩍임, 기절 정지, 시트 없으면 원
+
+var _nodes: Array = []
+
+
+func after_each() -> void:
+	EnemyArt.clear_overrides()
+	for n in _nodes:
+		n.free()
+	_nodes.clear()
+
+
+func _enemy(def_id: String, boss := false) -> EnemyState:
+	var d := EnemyDef.new()
+	d.id = def_id
+	d.is_boss = boss
+	var e := EnemyState.new()
+	e.id = 1
+	e.def = d
+	e.hp = 100
+	e.max_hp = 100
+	return e
+
+
+func _fake_sheet(id: String, size := 48, frames := 4) -> void:
+	var img := Image.create(size * frames, size * 4, false, Image.FORMAT_RGBA8)
+	EnemyArt.set_override(id, ImageTexture.create_from_image(img))
+
+
+func _view(e: EnemyState) -> EnemyView:
+	var v := EnemyView.new()
+	v.setup(e)
+	_nodes.append(v)
+	return v
+
+
+func test_sheet_makes_sprite() -> void:
+	_fake_sheet("fake")
+	var v := _view(_enemy("fake"))
+	assert_not_null(v.sprite)
+	assert_eq(v.sprite.hframes, 4)
+	assert_eq(v.sprite.vframes, 4)
+	assert_almost_eq(v.sprite.scale.x, EnemyArt.PIXEL_SCALE, 0.001)
+
+
+func test_missing_sheet_draws_circle() -> void:
+	var v := _view(_enemy("no_such_enemy"))
+	assert_null(v.sprite)
+
+
+func test_move_to_sets_direction_row() -> void:
+	_fake_sheet("fake")
+	var v := _view(_enemy("fake"))
+	v.move_to(Vector2(100, 100))
+	assert_eq(v.dir, EnemyArt.Dir.SOUTH)
+	v.move_to(Vector2(100, 80))
+	assert_eq(v.dir, EnemyArt.Dir.NORTH)
+	assert_eq(v.position, Vector2(100, 80))
+	v.advance(0.0)
+	assert_eq(v.sprite.frame / v.sprite.hframes, EnemyArt.Dir.NORTH)
+
+
+func test_walk_animates_and_stun_freezes() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	var v := _view(e)
+	v.advance(0.0)
+	var f0 := v.sprite.frame
+	v.advance(1.0 / EnemyView.WALK_FPS + 0.001)
+	assert_ne(v.sprite.frame, f0)
+	e.stun_ticks = 5
+	v.update_from(e)
+	var f1 := v.sprite.frame
+	v.advance(0.5)
+	assert_eq(v.sprite.frame, f1)
+
+
+func test_hp_drop_flashes() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	var v := _view(e)
+	assert_eq(v.flash_left, 0.0)
+	e.hp = 90
+	v.update_from(e)
+	assert_gt(v.flash_left, 0.0)
+	v.advance(EnemyView.FLASH_SEC + 0.01)
+	assert_eq(v.flash_left, 0.0)
+
+
+func test_regen_does_not_flash() -> void:
+	var e := _enemy("fake")
+	e.hp = 50
+	var v := _view(e)
+	e.hp = 60
+	v.update_from(e)
+	assert_eq(v.flash_left, 0.0)
