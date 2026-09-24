@@ -85,6 +85,7 @@ static func build(raw: Dictionary) -> Defs:
 				"delay_ticks": ms_to_ticks(e["delay_ms"]),
 			})
 		defs.waves.append(w)
+	defs.unit_levels = UnitLevelDef.from_dict(raw["meta"]["unit_levels"], defs.unit_by_id)
 	return defs
 
 

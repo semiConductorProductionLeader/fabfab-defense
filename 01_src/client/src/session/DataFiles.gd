@@ -11,6 +11,7 @@ const FILES := {
 	"rules": "rules.json",
 	"map": "map_fig8.json",
 	"skills": "skills.json",
+	"meta": "meta.json",
 }
 
 

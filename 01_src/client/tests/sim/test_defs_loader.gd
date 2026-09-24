@@ -96,3 +96,14 @@ func test_enemy_gimmicks_parsed() -> void:
 func test_rules_skill_scaling_loaded() -> void:
 	assert_eq(defs.rules.skill_proc_bp_per_level, 500)
 	assert_eq(defs.rules.skill_power_bp_per_level, 1000)
+
+
+func test_unit_level_def_parsed() -> void:
+	var ul: UnitLevelDef = defs.unit_levels
+	assert_eq(ul.max_level, 15)
+	assert_eq(ul.milestones.size(), 6)
+	assert_eq(ul.milestones[0], [3, SimConst.MetaBonus.DMG, 1000])
+	assert_eq(ul.legendary_unique.size(), 6)
+	var server: UnitDef = defs.unit_by_id["server"]
+	assert_eq(ul.legendary_unique[server.index], [[SimConst.MetaBonus.POWER, 2000], [SimConst.MetaBonus.PROC, 2000]])
+	assert_eq(ul.common_unique, [SimConst.MetaBonus.DMG, 1000])

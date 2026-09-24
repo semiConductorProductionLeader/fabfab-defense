@@ -131,3 +131,63 @@ func test_skill_values_converted() -> void:
 func test_rules_skill_scaling() -> void:
 	assert_eq(raw["rules"]["skill_proc_bp_per_level"], 500)
 	assert_eq(raw["rules"]["skill_power_bp_per_level"], 1000)
+
+
+# ── meta.json (구현사항 13 §2) ─────────────────────────────
+
+func _all_numbers_int(v: Variant) -> bool:
+	match typeof(v):
+		TYPE_FLOAT:
+			return false
+		TYPE_ARRAY:
+			for x in v:
+				if not _all_numbers_int(x):
+					return false
+		TYPE_DICTIONARY:
+			for k in v:
+				if not _all_numbers_int(v[k]):
+					return false
+	return true
+
+
+func test_meta_file_integers_and_keys() -> void:
+	var m: Dictionary = raw["meta"]
+	assert_true(_all_numbers_int(m))
+	for k in ["start_profile", "unit_levels", "facilities", "boxes", "pass", "match_rewards", "ads", "products"]:
+		assert_true(m.has(k), "meta 키 " + k)
+
+
+func test_box_tables_sum_to_10000() -> void:
+	for b in raw["meta"]["boxes"]:
+		var s := 0
+		for row in b["table"]:
+			s += row["bp"]
+			if row["item"]["kind"] == "cards":
+				assert_between(row["item"]["grade"], 0, 3, "카드는 커먼~유니크")
+		assert_eq(s, 10000, "상자 " + b["id"])
+
+
+func test_cost_curves_length_14() -> void:
+	var ul: Dictionary = raw["meta"]["unit_levels"]
+	for k in ["upgrade_gold", "upgrade_cards", "upgrade_cores"]:
+		assert_eq(ul[k].size(), ul["max_level"] - 1, k)
+	assert_eq(ul["grade_gold_bp"].size(), 5)
+
+
+func test_every_legendary_has_unique_bonus() -> void:
+	var lu: Dictionary = raw["meta"]["unit_levels"]["legendary_unique"]
+	var n := 0
+	for u in raw["units"]:
+		if u["grade"] == 4:
+			n += 1
+			assert_true(lu.has(u["id"]), "전설 고유 강화 " + u["id"])
+			assert_eq(lu[u["id"]].size(), 2)
+	assert_eq(lu.size(), n)
+
+
+func test_product_ids_unique() -> void:
+	var ids := {}
+	for p in raw["meta"]["products"]:
+		assert_false(ids.has(p["id"]))
+		ids[p["id"]] = true
+	assert_true(ids.has("pass_premium") and ids.has("ad_free") and ids.has("starter_pack"))

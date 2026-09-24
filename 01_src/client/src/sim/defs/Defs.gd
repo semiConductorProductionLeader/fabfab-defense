@@ -14,4 +14,6 @@ var skill_by_id: Dictionary = {}
 ## waves[n - 1] = n웨이브
 var waves: Array[WaveDef] = []
 var rules: RulesDef
+## 영구 강화 레벨 구간 보너스 (meta.json unit_levels)
+var unit_levels: UnitLevelDef
 var map: MapModel

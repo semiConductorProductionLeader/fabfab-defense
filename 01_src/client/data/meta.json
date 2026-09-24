@@ -1,0 +1,468 @@
+{
+  "version": 1,
+  "start_profile": {
+    "gold": 500,
+    "diamonds": 100,
+    "cores": 0,
+    "parts": 0
+  },
+  "unit_levels": {
+    "max_level": 15,
+    "milestones": [
+      [
+        3,
+        "dmg",
+        1000
+      ],
+      [
+        6,
+        "unique1",
+        0
+      ],
+      [
+        9,
+        "spd",
+        1000
+      ],
+      [
+        12,
+        "unique2",
+        0
+      ],
+      [
+        15,
+        "dmg",
+        1000
+      ],
+      [
+        15,
+        "spd",
+        1000
+      ]
+    ],
+    "common_unique": [
+      "dmg",
+      1000
+    ],
+    "legendary_unique": {
+      "gaming_pc": [
+        [
+          "power",
+          2000
+        ],
+        [
+          "dmg",
+          1500
+        ]
+      ],
+      "server": [
+        [
+          "power",
+          2000
+        ],
+        [
+          "proc",
+          2000
+        ]
+      ],
+      "supercomp": [
+        [
+          "dmg",
+          1500
+        ],
+        [
+          "power",
+          2000
+        ]
+      ],
+      "smartphone": [
+        [
+          "proc",
+          2000
+        ],
+        [
+          "spd",
+          1000
+        ]
+      ],
+      "drone": [
+        [
+          "spd",
+          1000
+        ],
+        [
+          "power",
+          2000
+        ]
+      ],
+      "cooling_sys": [
+        [
+          "power",
+          2000
+        ],
+        [
+          "proc",
+          2000
+        ]
+      ]
+    },
+    "upgrade_gold": [
+      100,
+      150,
+      220,
+      320,
+      450,
+      620,
+      850,
+      1150,
+      1550,
+      2050,
+      2700,
+      3500,
+      4500,
+      5800
+    ],
+    "upgrade_cards": [
+      2,
+      3,
+      4,
+      6,
+      8,
+      10,
+      13,
+      16,
+      20,
+      25,
+      30,
+      36,
+      43,
+      50
+    ],
+    "upgrade_cores": [
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "grade_gold_bp": [
+      10000,
+      12000,
+      15000,
+      20000,
+      30000
+    ]
+  },
+  "facilities": [
+    {
+      "id": "cleanroom_filter",
+      "max_level": 50,
+      "counter_per_level": 1,
+      "parts_base": 5,
+      "parts_step": 1,
+      "gold_base": 200,
+      "gold_step": 50
+    }
+  ],
+  "boxes": [
+    {
+      "id": "normal",
+      "price_diamonds": 60,
+      "guaranteed": [],
+      "rolls": 3,
+      "table": [
+        {
+          "item": {
+            "kind": "gold",
+            "min": 100,
+            "max": 300
+          },
+          "bp": 5000
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 0,
+            "count": 3
+          },
+          "bp": 3000
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 1,
+            "count": 2
+          },
+          "bp": 1500
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 2,
+            "count": 1
+          },
+          "bp": 500
+        }
+      ]
+    },
+    {
+      "id": "rare",
+      "price_diamonds": 180,
+      "guaranteed": [],
+      "rolls": 4,
+      "table": [
+        {
+          "item": {
+            "kind": "gold",
+            "min": 300,
+            "max": 800
+          },
+          "bp": 3500
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 2,
+            "count": 2
+          },
+          "bp": 2500
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 3,
+            "count": 1
+          },
+          "bp": 1500
+        },
+        {
+          "item": {
+            "kind": "parts",
+            "min": 3,
+            "max": 6
+          },
+          "bp": 2000
+        },
+        {
+          "item": {
+            "kind": "cores",
+            "min": 1,
+            "max": 1
+          },
+          "bp": 500
+        }
+      ]
+    },
+    {
+      "id": "legendary",
+      "price_diamonds": 480,
+      "guaranteed": [
+        {
+          "kind": "cores",
+          "min": 3,
+          "max": 3
+        }
+      ],
+      "rolls": 4,
+      "table": [
+        {
+          "item": {
+            "kind": "gold",
+            "min": 1500,
+            "max": 3000
+          },
+          "bp": 3000
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 3,
+            "count": 3
+          },
+          "bp": 3500
+        },
+        {
+          "item": {
+            "kind": "parts",
+            "min": 8,
+            "max": 15
+          },
+          "bp": 3500
+        }
+      ]
+    }
+  ],
+  "pass": {
+    "season_epoch": 1788220800,
+    "days": 30,
+    "tiers": 30,
+    "xp_per_tier": 100,
+    "free_cycle": [
+      {
+        "kind": "gold",
+        "min": 200,
+        "max": 200
+      },
+      {
+        "kind": "cards",
+        "grade": 0,
+        "count": 3
+      },
+      {
+        "kind": "gold",
+        "min": 300,
+        "max": 300
+      },
+      {
+        "kind": "parts",
+        "min": 3,
+        "max": 3
+      },
+      {
+        "kind": "box",
+        "id": "normal"
+      }
+    ],
+    "premium_cycle": [
+      {
+        "kind": "diamonds",
+        "min": 30,
+        "max": 30
+      },
+      {
+        "kind": "cards",
+        "grade": 2,
+        "count": 2
+      },
+      {
+        "kind": "cores",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "parts",
+        "min": 5,
+        "max": 5
+      },
+      {
+        "kind": "box",
+        "id": "rare"
+      }
+    ],
+    "premium_overrides": {
+      "10": {
+        "kind": "box",
+        "id": "legendary"
+      },
+      "20": {
+        "kind": "box",
+        "id": "legendary"
+      },
+      "30": {
+        "kind": "box",
+        "id": "legendary"
+      }
+    }
+  },
+  "match_rewards": {
+    "gold_per_wave": 10,
+    "win_gold": 300,
+    "fast_kill_gold": 100,
+    "difficulty_bp": [
+      10000,
+      15000
+    ],
+    "xp_per_wave": 2,
+    "win_xp": 40
+  },
+  "ads": {
+    "daily": {
+      "double_reward": -1,
+      "free_box": 1,
+      "gold": 3
+    },
+    "gold_amount": 200,
+    "free_box_id": "normal"
+  },
+  "products": [
+    {
+      "id": "ad_free",
+      "price_krw": 5900,
+      "once": 1,
+      "grants": []
+    },
+    {
+      "id": "starter_pack",
+      "price_krw": 4900,
+      "once": 1,
+      "grants": [
+        {
+          "kind": "diamonds",
+          "min": 300,
+          "max": 300
+        },
+        {
+          "kind": "gold",
+          "min": 3000,
+          "max": 3000
+        },
+        {
+          "kind": "parts",
+          "min": 10,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "diamonds_s",
+      "price_krw": 1200,
+      "once": 0,
+      "grants": [
+        {
+          "kind": "diamonds",
+          "min": 120,
+          "max": 120
+        }
+      ]
+    },
+    {
+      "id": "diamonds_m",
+      "price_krw": 5900,
+      "once": 0,
+      "grants": [
+        {
+          "kind": "diamonds",
+          "min": 650,
+          "max": 650
+        }
+      ]
+    },
+    {
+      "id": "diamonds_l",
+      "price_krw": 11900,
+      "once": 0,
+      "grants": [
+        {
+          "kind": "diamonds",
+          "min": 1400,
+          "max": 1400
+        }
+      ]
+    },
+    {
+      "id": "pass_premium",
+      "price_krw": 9900,
+      "once": 0,
+      "grants": []
+    }
+  ]
+}
