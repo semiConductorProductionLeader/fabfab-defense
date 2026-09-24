@@ -2,7 +2,7 @@ package com.fabdefense.server.ws;
 
 import com.fabdefense.server.game.GameProperties;
 import com.fabdefense.server.game.Lobby;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.security.SecureRandom;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,7 +30,7 @@ public class WsConfig implements WebSocketConfigurer {
 
     @Bean
     public GameSocketHandler gameSocketHandler() {
-        return new GameSocketHandler(lobby(), new ObjectMapper());
+        return new GameSocketHandler(lobby(), JsonMapper.builder().build());
     }
 
     @Bean

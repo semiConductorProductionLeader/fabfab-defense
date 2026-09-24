@@ -2,8 +2,9 @@ package com.fabdefense.server.ws;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -21,7 +22,7 @@ import com.fabdefense.server.game.Lobby;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GameSocketIntegrationTest {
-    static final ObjectMapper JSON = new ObjectMapper();
+    static final ObjectMapper JSON = JsonMapper.builder().build();
     static final String META = "{'facility_bonus':0,'max_speed':2,'unit_meta_levels':{}}";
 
     @LocalServerPort
@@ -47,7 +48,7 @@ class GameSocketIntegrationTest {
             while (true) {
                 JsonNode m = in.poll(5, TimeUnit.SECONDS);
                 assertNotNull(m, "메시지 기다림: " + type);
-                if (m.get("t").asText().equals(type)) {
+                if (m.get("t").asString().equals(type)) {
                     return m;
                 }
             }
@@ -102,11 +103,11 @@ class GameSocketIntegrationTest {
         q[1].session.close(CloseStatus.NORMAL);
         JsonNode first = q[0].in.poll(5, TimeUnit.SECONDS);
         assertNotNull(first);
-        assertEquals("turn", first.get("t").asText());
+        assertEquals("turn", first.get("t").asString());
         assertEquals(1, first.get("p").asInt());
         JsonNode second = q[0].in.poll(5, TimeUnit.SECONDS);
         assertNotNull(second);
-        assertEquals("peer_left", second.get("t").asText());
+        assertEquals("peer_left", second.get("t").asString());
         assertEquals(1, second.get("player").asInt());
     }
 
@@ -114,7 +115,7 @@ class GameSocketIntegrationTest {
     void brokenJsonIsBadRequest() throws Exception {
         Conn a = connect();
         a.send("not json");
-        assertEquals("BAD_REQUEST", a.next("error").get("code").asText());
+        assertEquals("BAD_REQUEST", a.next("error").get("code").asString());
         a.send("{'t':'ping'}");
         a.next("pong");
     }

@@ -3,8 +3,9 @@ package com.fabdefense.server.ws;
 import com.fabdefense.server.game.Client;
 import com.fabdefense.server.game.Lobby;
 import com.fabdefense.server.game.Messages;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -81,7 +82,7 @@ public class GameSocketHandler extends TextWebSocketHandler {
         JsonNode m;
         try {
             m = json.readTree(message.getPayload());
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             c.send(Messages.error("BAD_REQUEST"));
             return;
         }

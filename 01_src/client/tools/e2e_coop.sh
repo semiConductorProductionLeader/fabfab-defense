@@ -12,9 +12,13 @@ mkdir -p "$LOG_DIR"
 touch "$CLIENT_DIR/build/.gdignore"
 
 (cd "$SERVER_DIR" && ./gradlew -q bootJar) || { echo "server build failed"; exit 1; }
+# 서버는 Java 25 (25 §2): JAVA_HOME이 있으면 그것, 없으면 macOS java_home으로 25를 찾고, 그래도 없으면 PATH의 java
+if [ -n "${JAVA_HOME:-}" ]; then JAVA="$JAVA_HOME/bin/java"
+elif J=$(/usr/libexec/java_home -v 25 2>/dev/null); then JAVA="$J/bin/java"
+else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-java -jar "$JAR" --server.port="$PORT" > "$LOG_DIR/server.log" 2>&1 &
+"$JAVA" -jar "$JAR" --server.port="$PORT" > "$LOG_DIR/server.log" 2>&1 &
 SPID=$!
 trap 'kill $SPID 2>/dev/null' EXIT
 for i in $(seq 1 60); do

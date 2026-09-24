@@ -1,10 +1,11 @@
 package com.fabdefense.server.game;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 final class TestMsgs {
-    static final ObjectMapper JSON = new ObjectMapper();
+    static final ObjectMapper JSON = JsonMapper.builder().build();
     static final String META = "{\"facility_bonus\":%d,\"max_speed\":%d,\"unit_meta_levels\":{\"silicon\":%d}}";
 
     static JsonNode j(String s) {

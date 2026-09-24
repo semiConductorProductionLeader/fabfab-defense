@@ -1,6 +1,6 @@
 package com.fabdefense.server.game;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,18 +27,18 @@ public final class Messages {
 
     public static String type(JsonNode m) throws BadRequest {
         JsonNode t = m == null ? null : m.get("t");
-        if (t == null || !t.isTextual()) {
+        if (t == null || !t.isString()) {
             throw new BadRequest("t");
         }
-        return t.asText();
+        return t.asString();
     }
 
     public static String version(JsonNode m) throws BadRequest {
         JsonNode v = m.get("version");
-        if (v == null || !v.isTextual() || v.asText().isEmpty() || v.asText().length() > 64) {
+        if (v == null || !v.isString() || v.asString().isEmpty() || v.asString().length() > 64) {
             throw new BadRequest("version");
         }
-        return v.asText();
+        return v.asString();
     }
 
     public static int difficulty(JsonNode m) throws BadRequest {
@@ -51,10 +51,10 @@ public final class Messages {
 
     public static String code(JsonNode m) throws BadRequest {
         JsonNode c = m.get("code");
-        if (c == null || !c.isTextual()) {
+        if (c == null || !c.isString()) {
             throw new BadRequest("code");
         }
-        return c.asText().toUpperCase();
+        return c.asString().toUpperCase();
     }
 
     public static Meta meta(JsonNode m) throws BadRequest {
