@@ -106,7 +106,9 @@ func test_unit_info_sell() -> void:
 	_steps(1)
 	var coins := _state().players[0].coins
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_true(screen.unit_info.visible)
+	assert_false(screen.unit_info.visible, "첫 탭 = 선택 (21 §2)")
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_true(screen.unit_info.visible, "같은 유닛 두 번 = 정보")
 	assert_true(screen.unit_info.sell_button.visible)
 	screen.unit_info.sell_button.pressed.emit()
 	assert_false(screen.unit_info.visible)
@@ -118,6 +120,7 @@ func test_unit_info_sell() -> void:
 func test_bench_unit_info() -> void:
 	_give(0, "cpu", 3)
 	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(3))
 	screen.debug_tap(screen.bench_bar.slot_center(3))
 	assert_true(screen.unit_info.visible)
 	assert_eq(screen.unit_info.title_label.text, screen.vd.name_of("units", "cpu"))

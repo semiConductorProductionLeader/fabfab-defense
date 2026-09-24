@@ -83,3 +83,69 @@ func test_zone_toggle_switches_bench() -> void:
 	screen.step(0.0)
 	assert_not_null(screen.bench_bar.icon_texture(4))
 	assert_null(screen.bench_bar.icon_texture(0))
+
+
+# ── 탭으로 배치 (구현사항 21) ────────────────────────────────
+
+func test_tap_bench_then_tile_places() -> void:
+	_give(0, "silicon", 0)
+	screen.step(0.0)
+	var tile: int = screen.defs.map.zone_tiles[0][0]
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	assert_eq(screen.selected, {"kind": "bench", "index": 0})
+	assert_eq(screen.bench_bar.selected_index, 0, "보관함 선택 표시")
+	assert_eq(screen.map_view.drop_zone, 0, "옮길 수 있는 구역 강조")
+	assert_false(screen.unit_info.visible, "첫 탭은 정보 패널을 열지 않는다")
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_eq(screen.selected["kind"], "none")
+	assert_eq(screen.bench_bar.selected_index, -1)
+	assert_eq(screen.map_view.drop_zone, -1)
+	_steps(1)
+	assert_true(_state().players[0].tiles.has(tile))
+
+
+func test_tap_tile_then_bench_unplaces() -> void:
+	_give(0, "silicon", 0)
+	var tile: int = screen.defs.map.zone_tiles[0][2]
+	screen.session.submit(Cmd.make(Cmd.PLACE, 0, 0, 0, tile))
+	_steps(1)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_eq(screen.map_view.selected_tile, tile, "칸 선택 표시")
+	screen.debug_tap(screen.bench_bar.slot_center(4))
+	assert_eq(screen.map_view.selected_tile, -1)
+	_steps(1)
+	assert_false(_state().players[0].tiles.has(tile))
+	assert_not_null(_state().players[0].bench[0])
+
+
+func test_selection_cleared_on_zone_switch() -> void:
+	_give(0, "silicon", 0)
+	_give(1, "copper", 0)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	screen.action_bar.zone_button.pressed.emit()
+	assert_eq(screen.selected["kind"], "none")
+	assert_eq(screen.bench_bar.selected_index, -1)
+
+
+func test_selection_cleared_when_unit_leaves() -> void:
+	_give(0, "silicon", 0)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	screen.session.submit(Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(0)))
+	_steps(1)
+	assert_eq(screen.selected["kind"], "none")
+	assert_eq(screen.bench_bar.selected_index, -1)
+
+
+func test_drag_clears_selection() -> void:
+	_give(0, "silicon", 0)
+	_give(0, "copper", 1)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	var tile: int = screen.defs.map.zone_tiles[0][1]
+	screen.debug_drag(screen.bench_bar.slot_center(1), screen.vt.tile_center_px(tile))
+	assert_eq(screen.selected["kind"], "none")
+	_steps(1)
+	assert_eq(_state().players[0].tiles.get(tile).def.id, "copper", "드래그 명령만")
+	assert_not_null(_state().players[0].bench[0])
