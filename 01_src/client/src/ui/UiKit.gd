@@ -55,7 +55,7 @@ static func panel(parent: Node, pos: Vector2, size: Vector2, color: Color) -> Pa
 	var p := Panel.new()
 	p.position = pos
 	p.size = size
-	# 테두리·모서리·그림자는 공통 테마 (33 §6-2)
+	# 픽셀 스킨에 색을 곱한다 (39 §3-3)
 	p.add_theme_stylebox_override("panel", UiTheme.panel_box(color))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
@@ -63,5 +63,8 @@ static func panel(parent: Node, pos: Vector2, size: Vector2, color: Color) -> Pa
 
 
 static func set_panel_color(p: Panel, color: Color) -> void:
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel")
-	sb.bg_color = color
+	var sb := p.get_theme_stylebox("panel")
+	if sb is StyleBoxTexture:
+		sb.modulate_color = color
+	elif sb is StyleBoxFlat:
+		sb.bg_color = color

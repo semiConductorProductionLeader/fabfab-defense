@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 33 §6: UI 테마
+## 구현사항 33 §6, 39 §3: UI 테마 (픽셀 스킨)
 
 
 func test_shared_is_single_instance() -> void:
@@ -7,30 +7,76 @@ func test_shared_is_single_instance() -> void:
 	assert_eq(UiTheme.shared().default_font_size, 36)
 
 
-func test_button_styles_are_chunky() -> void:
+func test_button_styles_use_pixel_skin() -> void:
+	# 39 §3-3: 모든 버튼 상태가 PixelLab 9분할 스킨
 	var th := UiTheme.shared()
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		assert_true(th.get_stylebox(st, "Button") is StyleBoxFlat, st)
-	var normal: StyleBoxFlat = th.get_stylebox("normal", "Button")
-	var pressed: StyleBoxFlat = th.get_stylebox("pressed", "Button")
-	assert_lt(pressed.border_width_bottom, normal.border_width_bottom)
-	assert_eq(normal.bg_color, UiTheme.BUTTON)
+		var sb = th.get_stylebox(st, "Button")
+		assert_true(sb is StyleBoxTexture, st)
+		if sb is StyleBoxTexture:
+			assert_eq(sb.texture.resource_path, UiTheme.SKIN_PATH, st)
+			assert_eq(sb.texture_margin_left, float(UiTheme.SKIN_MARGIN_SIDE), st)
+			assert_eq(sb.texture_margin_right, float(UiTheme.SKIN_MARGIN_SIDE), st)
+			assert_eq(sb.texture_margin_top, float(UiTheme.SKIN_MARGIN_TOP), st)
+			assert_eq(sb.texture_margin_bottom, float(UiTheme.SKIN_MARGIN_BOTTOM), st)
+
+
+func test_button_colors_and_press() -> void:
+	var th := UiTheme.shared()
+	var normal = th.get_stylebox("normal", "Button")
+	var pressed = th.get_stylebox("pressed", "Button")
+	assert_true(normal is StyleBoxTexture and pressed is StyleBoxTexture)
+	if not (normal is StyleBoxTexture and pressed is StyleBoxTexture):
+		return
+	assert_eq(normal.modulate_color, UiTheme.BUTTON)
+	# 눌림 = 글자가 내려가고, 색이 강조색(노랑) 쪽으로
+	assert_gt(pressed.content_margin_top, normal.content_margin_top)
+	assert_lt(pressed.content_margin_bottom, normal.content_margin_bottom)
+	assert_lt(_dist(pressed.modulate_color, UiTheme.ACCENT), _dist(normal.modulate_color, UiTheme.ACCENT))
+	# 노란 버튼 위 노란 글자는 안 보인다 → 눌림 글자는 흰색
+	assert_eq(th.get_color("font_pressed_color", "Button"), UiTheme.TEXT)
 
 
 func test_primary_variation() -> void:
 	var th := UiTheme.shared()
 	assert_eq(th.get_type_variation_base("PrimaryButton"), &"Button")
-	var sb: StyleBoxFlat = th.get_stylebox("normal", "PrimaryButton")
-	assert_eq(sb.bg_color, UiTheme.PRIMARY)
+	var sb = th.get_stylebox("normal", "PrimaryButton")
+	assert_true(sb is StyleBoxTexture)
+	if sb is StyleBoxTexture:
+		assert_eq(sb.modulate_color, UiTheme.PRIMARY)
 
 
-func test_panel_box_has_border() -> void:
+func test_panel_uses_skin_and_color() -> void:
 	var p := UiKit.panel(self, Vector2.ZERO, Vector2(100, 100), Color.RED)
-	var sb: StyleBoxFlat = p.get_theme_stylebox("panel")
-	assert_eq(sb.border_width_top, 3)
-	assert_eq(sb.corner_radius_top_left, 18)
-	assert_eq(sb.bg_color, Color.RED)
+	var sb = p.get_theme_stylebox("panel")
+	assert_true(sb is StyleBoxTexture)
+	if sb is StyleBoxTexture:
+		assert_eq(sb.modulate_color, Color.RED)
+	UiKit.set_panel_color(p, Color.BLUE)
+	assert_eq(p.get_theme_stylebox("panel").modulate_color, Color.BLUE)
 	p.free()
+
+
+func test_panels_do_not_share_style() -> void:
+	# 한 패널 색을 바꿔도 다른 패널은 그대로 (보관함 칸·레시피 칸)
+	var a := UiKit.panel(self, Vector2.ZERO, Vector2(100, 100), Color.RED)
+	var b := UiKit.panel(self, Vector2.ZERO, Vector2(100, 100), Color.RED)
+	UiKit.set_panel_color(a, Color.BLUE)
+	assert_eq(b.get_theme_stylebox("panel").modulate_color, Color.RED)
+	a.free()
+	b.free()
+
+
+func test_skin_box_falls_back_without_texture() -> void:
+	# 39 §1: 텍스처가 없으면 StyleBoxFlat
+	var sb := UiTheme.skin_box(Color.RED, "res://assets/sprites/ui/skin/missing.png")
+	assert_true(sb is StyleBoxFlat)
+	if sb is StyleBoxFlat:
+		assert_eq(sb.bg_color, Color.RED)
+
+
+func _dist(a: Color, b: Color) -> float:
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
 
 
 func test_background_is_gradient() -> void:
