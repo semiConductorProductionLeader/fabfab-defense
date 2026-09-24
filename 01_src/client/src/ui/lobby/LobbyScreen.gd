@@ -127,7 +127,7 @@ func _build_top_bar() -> void:
 
 
 func _build_tabs() -> void:
-	tab_card = UiKit.panel(self, Vector2(20, 160), Vector2(1040, 1540), UiTheme.CARD)
+	tab_card = UiKit.panel(self, Vector2(20, 140), Vector2(1040, 1580), UiTheme.CARD)
 	for i in TAB_KEYS.size():
 		var c: Control
 		if i == TAB_BATTLE:
@@ -168,7 +168,7 @@ func fit_height(h: float) -> void:
 	_tab_bar_panel.position.y = h - 200
 	for b in tab_buttons:
 		b.position.y = h - 190
-	tab_card.size.y = h - 380
+	tab_card.size.y = h - 340
 	for t in tabs:
 		t.size = Vector2(SCREEN.x, h - 340)
 	overlay_root.size = size

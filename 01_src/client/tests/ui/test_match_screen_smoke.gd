@@ -49,6 +49,7 @@ func test_factory_belt_scrolls() -> void:
 	for i in 50:
 		screen.advance_belt(0.37)
 		assert_between(b.position.x, -MapArt.BELT_PERIOD, 0.0)
+		assert_eq(b.position.x, roundf(b.position.x), "정수 픽셀 (최종 리뷰 M-7: 떨림 방지)")
 
 
 ## 33 §3: 유닛과 적이 한 무리로 발밑 y 정렬

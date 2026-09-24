@@ -5,6 +5,8 @@ extends Control
 signal start_pressed
 
 const BLINK_SEC := 0.9
+## "터치해서 시작" 패널 윗변 ~ 화면 아래끝 거리
+const TAP_BOTTOM := 200.0
 
 var _bg: TextureRect
 var _content: Control
@@ -49,6 +51,8 @@ func fit_height(h: float) -> void:
 	size = Vector2(1080, h)
 	_bg.size = size
 	_content.position.y = (h - 1920.0) / 2.0
+	# 배경은 화면을 덮게 늘어나 언덕이 아래끝에 붙는다 → 패널도 아래끝 기준 (43 §3-1)
+	tap_pill.position.y = h - TAP_BOTTOM - _content.position.y
 
 
 func tap() -> void:

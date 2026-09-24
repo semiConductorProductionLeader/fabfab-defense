@@ -139,7 +139,7 @@ func advance_belt(delta: float) -> void:
 	if belt == null:
 		return
 	belt_offset = fmod(belt_offset + MapArt.BELT_SPEED * delta, MapArt.BELT_PERIOD)
-	belt.position = Vector2(belt_offset - MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y)
+	belt.position = Vector2(roundf(belt_offset) - MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y)
 
 
 ## 새 판. config가 없으면 혼자 하기를 시간 시드로 시작한다.
