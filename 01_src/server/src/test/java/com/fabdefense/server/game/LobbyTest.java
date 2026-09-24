@@ -313,7 +313,7 @@ class LobbyTest {
         lobby.handle(b2, hello("v"));
         lobby.handle(b2, rejoin(mb));
         assertEquals(1, a.last("peer_reconnected").get("player"));
-        lobby.handle(a, j("{'t':'snapshot','data':{'resume_turn':12}}"));
+        lobby.handle(a, j("{'t':'snapshot','n':1,'data':{'resume_turn':12}}"));
         Map<String, Object> r = b2.last("rejoined");
         assertEquals(1, r.get("player"));
         assertEquals(12, ((tools.jackson.databind.JsonNode) r.get("snapshot")).get("resume_turn").asInt());
@@ -382,7 +382,7 @@ class LobbyTest {
             });
             Thread t2 = new Thread(() -> {
                 await(go);
-                l.handle(x, j("{'t':'snapshot','data':{}}"));
+                l.handle(x, j("{'t':'snapshot','n':1,'data':{}}"));
             });
             t1.start();
             t2.start();

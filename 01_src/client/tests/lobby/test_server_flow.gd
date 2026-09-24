@@ -249,6 +249,32 @@ func test_lobby_offers_resume_and_goes_back() -> void:
 	assert_eq(s.session.turn, 0)
 
 
+## 최종 리뷰 C1: 이미 끝난 판으로 돌아오면 결과 화면과 보상 (멈춘 판에 갇히지 않는다)
+func test_rejoin_into_finished_match_shows_result() -> void:
+	var rec := Recording.new()
+	var cfg := MIN_SNAP_CONFIG.duplicate(true)
+	cfg["facility_bonus"] = [-100000, -100000]  # 첫 턴에 진다
+	rec.config = ServerProtocol.config_from(cfg)
+	rec.add(0, 0, PackedInt32Array())
+	rec.add(0, 1, PackedInt32Array())
+	rec.final_turn = 1
+	var snap: Dictionary = ServerProtocol.ints(JSON.parse_string(JSON.stringify({
+		"recording": rec.to_dict(), "resume_turn": 1, "rejoin_turn": 1, "delay": 3, "pending": [], "system": [],
+	})))
+	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
+	lobby.resume_dialog.ok_button.pressed.emit()
+	_conn().push({"t": "rejoined", "player": 0, "delay": 3, "snapshot": snap})
+	lobby.step(0.016)
+	var s := app.current as MatchScreen
+	assert_ne(s.session.sim.state.outcome, SimConst.Outcome.NONE, "스냅샷 재생으로 끝난 판")
+	s.step(0.05)
+	assert_true(s.result_overlay.visible, "결과 화면")
+	assert_not_null(s.reward_model, "보상을 받는다")
+	assert_eq(app.ctx.resume.resumable(URL), {}, "끝난 판은 재접속 정보를 지운다")
+	s.result_overlay.lobby_pressed.emit()
+	assert_true(app.current is LobbyScreen, "로비로 나갈 수 있다")
+
+
 func test_lobby_resume_discard_clears() -> void:
 	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
 	lobby.resume_dialog.cancel_button.pressed.emit()

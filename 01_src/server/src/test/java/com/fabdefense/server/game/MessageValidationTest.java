@@ -73,8 +73,10 @@ class MessageValidationTest {
         bad("{'t':'rejoin','match_id':3,'token':'x'}");
         bad("{'t':'rejoin','match_id':'m','token':''}");
         bad("{'t':'snapshot'}");
-        bad("{'t':'snapshot','data':[1,2]}");
-        bad("{'t':'snapshot','data':'x'}");
+        bad("{'t':'snapshot','n':1,'data':[1,2]}");
+        bad("{'t':'snapshot','n':1,'data':'x'}");
+        bad("{'t':'snapshot','data':{}}");
+        bad("{'t':'snapshot','n':'1','data':{}}");
     }
 
     @Test
@@ -82,6 +84,8 @@ class MessageValidationTest {
         var r = j("{'t':'rejoin','match_id':'m-1','token':'abc'}");
         assertEquals("m-1", Messages.matchId(r));
         assertEquals("abc", Messages.token(r));
-        assertEquals(7, Messages.snapshot(j("{'t':'snapshot','data':{'resume_turn':7}}")).get("resume_turn").asInt());
+        var s = Messages.snapshot(j("{'t':'snapshot','n':2,'data':{'resume_turn':7}}"));
+        assertEquals(2, s.n());
+        assertEquals(7, s.data().get("resume_turn").asInt());
     }
 }

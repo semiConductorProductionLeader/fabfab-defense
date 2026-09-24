@@ -143,7 +143,7 @@ class GameSocketIntegrationTest {
         assertEquals(1, p[0].next("peer_reconnected").get("player").asInt());
         p[0].send("{'t':'turn','n':50,'c':[]}");
         String big = "x".repeat(900 * 1024);
-        p[0].session.sendMessage(new TextMessage("{\"t\":\"snapshot\",\"data\":{\"resume_turn\":48,\"pad\":\"" + big + "\"}}"));
+        p[0].session.sendMessage(new TextMessage("{\"t\":\"snapshot\",\"n\":1,\"data\":{\"resume_turn\":48,\"pad\":\"" + big + "\"}}"));
         JsonNode r = b2.next("rejoined");
         assertEquals(1, r.get("player").asInt());
         assertEquals(48, r.get("snapshot").get("resume_turn").asInt());

@@ -48,14 +48,14 @@ var _next_send := 0
 var _required_from: Array[int] = [0, 0]
 ## 끊김 턴 X (−1 = 연결됨). X 전까지는 받은 입력을 쓴다 (구현사항 27 §5)
 var _disc_turn: Array[int] = [-1, -1]
-## 신호를 받았지만 아직 정하지 않았다: 이번 poll 묶음의 입력을 다 모은 뒤 끊김 → 재접속 → 나감 순으로 정한다
-var _disc_pending: Array[bool] = [false, false]
-var _reco_pending: Array[bool] = [false, false]
+## 받았지만 아직 정하지 않은 신호 [종류, 플레이어], 받은 순서대로. 이번 poll 묶음의 입력을 다 모은 뒤 정한다.
+## 끊김·재접속·끊김이 한 묶음에 와도 하나도 잃지 않게 순서대로 둔다 (6b-1 최종 리뷰 I1)
+var _signals: Array = []
+## 대기 시간이 지나 스스로 포기했다 (서버 판이 아닐 때)
+var _timed_out: Array[bool] = [false, false]
 var _abandoned: Array[bool] = [false, false]
 ## 서버가 알린 나감의 포기 턴 A (구현사항 11 §5). −1 = 없음. A 전까지는 받은 입력을 쓴다
 var _left_at: Array[int] = [-1, -1]
-## peer_left를 받았지만 A를 아직 정하지 않았다 (같은 poll 묶음의 입력을 다 모은 뒤 정한다)
-var _left_pending: Array[bool] = [false, false]
 var _wait_turns := 1200
 var _my_hashes := {}
 var _peer_hashes := {}
@@ -333,15 +333,14 @@ func _check_abandon() -> void:
 		if _disc_turn[p] >= 0 and turn - _disc_turn[p] >= _wait_turns:
 			_disc_turn[p] = -1
 			_abandoned[p] = true
+			_timed_out[p] = true
 			_add_system(turn, Cmd.make(Cmd.PLAYER_ABANDONED, SimConst.SENDER_SYSTEM, p))
 
 
 func _on_peer_disconnected(p: int) -> void:
 	if _solo or p == local_player or p < 0 or p >= SimConst.PLAYER_COUNT:
 		return
-	if _abandoned[p] or _disc_turn[p] >= 0 or _disc_pending[p]:
-		return
-	_disc_pending[p] = true
+	_signals.append(["disc", p])
 
 
 ## 서버가 알린 나감 (구현사항 11 §5, 25 §6): 재접속 대기 없이 포기.
@@ -353,35 +352,41 @@ func _on_peer_left(p: int) -> void:
 	if _abandoned[p] or sim.state.outcome != SimConst.Outcome.NONE:
 		return
 	_abandoned[p] = true
-	_left_pending[p] = true
+	_signals.append(["left", p])
 
 
 func _on_peer_reconnected(p: int) -> void:
 	if _solo or p == local_player or p < 0 or p >= SimConst.PLAYER_COUNT or _abandoned[p]:
 		return
-	if _disc_turn[p] >= 0 or _disc_pending[p]:
-		_reco_pending[p] = true
+	_signals.append(["reco", p])
 
 
-## 받은 신호를 끊김 → 재접속 → 나감 순으로 정한다 (27 §5, 11 §5).
+## 받은 신호를 받은 순서대로 정한다 (27 §5, 11 §5).
 func _resolve_pending() -> void:
-	for p in SimConst.PLAYER_COUNT:
-		if _disc_pending[p]:
-			_disc_pending[p] = false
-			# 끊김 턴 X = max(다음 턴, 받은 p 입력 마지막 턴 + 1): p가 앞서 실행한 턴은 p 입력으로
-			var x := _after_last_input(p)
-			_disc_turn[p] = x
-			_add_system(x, Cmd.make(Cmd.PLAYER_DISCONNECTED, SimConst.SENDER_SYSTEM, p))
-		if _reco_pending[p]:
-			_reco_pending[p] = false
-			if not _abandoned[p] and _disc_turn[p] >= 0:
-				_reconnect(p)
-		if _left_pending[p]:
-			_left_pending[p] = false
-			var at := _after_last_input(p)
-			_disc_turn[p] = -1
-			_left_at[p] = at
-			_add_system(at, Cmd.make(Cmd.PLAYER_ABANDONED, SimConst.SENDER_SYSTEM, p))
+	var sigs := _signals
+	_signals = []
+	for sg: Array in sigs:
+		var p: int = sg[1]
+		match sg[0]:
+			"disc":
+				# peer_left가 같은 묶음 뒤에 있어도 끊김은 먼저 정한다 (예전 순서: 끊김 → 재접속 → 나감)
+				if _timed_out[p] or _left_at[p] >= 0 or _disc_turn[p] >= 0:
+					continue
+				# 끊김 턴 X = max(다음 턴, 받은 p 입력 마지막 턴 + 1): p가 앞서 실행한 턴은 p 입력으로.
+				# 재접속 뒤 다시 끊겨도 X ≥ 재접속 턴 R이다 (돌아오는 쪽은 R 전 입력을 보내지 않는다)
+				var x := _after_last_input(p)
+				_disc_turn[p] = x
+				_add_system(x, Cmd.make(Cmd.PLAYER_DISCONNECTED, SimConst.SENDER_SYSTEM, p))
+			"reco":
+				if not _abandoned[p] and _disc_turn[p] >= 0:
+					_reconnect(p)
+			"left":
+				if _left_at[p] >= 0:
+					continue
+				var at := _after_last_input(p)
+				_disc_turn[p] = -1
+				_left_at[p] = at
+				_add_system(at, Cmd.make(Cmd.PLAYER_ABANDONED, SimConst.SENDER_SYSTEM, p))
 
 
 ## max(다음 턴, 받아 둔 p 입력의 마지막 턴 + 1)

@@ -84,13 +84,17 @@ public final class Messages {
         return shortString(m, "token");
     }
 
-    /** 재접속 스냅샷 (27 §4). 서버는 해석하지 않고 객체인지만 본다. */
-    public static JsonNode snapshot(JsonNode m) throws BadRequest {
+    /** 재접속 스냅샷: n = 받은 peer_reconnected의 번호, data = 스냅샷 (27 §4). */
+    public record Snapshot(int n, JsonNode data) {}
+
+    /** 재접속 스냅샷 (27 §4). 서버는 data를 해석하지 않고 객체인지만 본다. */
+    public static Snapshot snapshot(JsonNode m) throws BadRequest {
+        int n = intField(m, "n");
         JsonNode d = m.get("data");
         if (d == null || !d.isObject()) {
             throw new BadRequest("data");
         }
-        return d;
+        return new Snapshot(n, d);
     }
 
     private static String shortString(JsonNode m, String key) throws BadRequest {

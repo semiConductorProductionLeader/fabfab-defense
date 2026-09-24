@@ -177,7 +177,7 @@ class MatchTest {
         m.relay(0, a, Messages.turn(j("{'t':'turn','n':41,'c':[]}")));
         m.relay(0, a, Messages.hash(j("{'t':'hash','n':39,'h':5}")));
         assertTrue(b2.sent.isEmpty());
-        m.snapshot(0, a, SNAP);
+        m.snapshot(0, a, 1, SNAP);
         assertIterableEquals(List.of("rejoined", "turn", "hash"), types(b2));
         Map<String, Object> r = b2.sent.get(0);
         assertEquals(1, r.get("player"));
@@ -222,7 +222,7 @@ class MatchTest {
         m.disconnected(1, b2);
         assertEquals(Match.SeatState.DISCONNECTED, m.state(1));
         assertEquals(1, timers.live(), "마감은 원래 것 하나");
-        assertEquals(1, a.of("peer_disconnected").size(), "동료에게 다시 알리지 않는다");
+        assertEquals(2, a.of("peer_disconnected").size(), "동료에게 다시 알린다: 동료가 다시 혼자 진행하고 다음 재접속에 새 스냅샷을 만든다");
         timers.fireAll();
         assertEquals(1, a.of("peer_left").size());
     }
@@ -235,20 +235,20 @@ class MatchTest {
         timers.fireAll();
         assertEquals("REJOIN_FAILED", b2.last("error").get("code"));
         assertEquals(1, a.of("peer_left").size());
-        m.snapshot(0, a, SNAP);
+        m.snapshot(0, a, 1, SNAP);
         assertNull(b2.last("rejoined"), "마감 뒤 스냅샷은 버린다");
     }
 
     @Test
     void snapshotIgnoredUnlessPartnerRejoining() {
-        m.snapshot(0, a, SNAP);
+        m.snapshot(0, a, 1, SNAP);
         assertNull(b.last("rejoined"));
         m.disconnected(1, b);
         FakeClient b2 = new FakeClient();
         m.rejoin(b2, "t1", "v");
-        m.snapshot(1, b, SNAP);
+        m.snapshot(1, b, 1, SNAP);
         assertNull(b2.last("rejoined"), "돌아오는 쪽(옛 연결)이 보낸 스냅샷은 버린다");
-        m.snapshot(0, new FakeClient(), SNAP);
+        m.snapshot(0, new FakeClient(), 1, SNAP);
         assertNull(b2.last("rejoined"), "자리의 연결이 아니면 버린다");
     }
 
@@ -278,16 +278,82 @@ class MatchTest {
     }
 
     @Test
-    void secondRejoinWhileRejoiningReplacesConnection() {
+    void secondRejoinWhileRejoiningReplacesConnection() throws Exception {
         m.disconnected(1, b);
         FakeClient b2 = new FakeClient();
         FakeClient b3 = new FakeClient();
         m.rejoin(b2, "t1", "v");
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':30,'c':[]}")));
         assertEquals(1, m.rejoin(b3, "t1", "v"));
         assertTrue(b2.closed);
         assertEquals(1, a.of("peer_reconnected").size(), "스냅샷은 이미 요청했다");
-        m.snapshot(0, a, SNAP);
-        assertNotNull(b3.last("rejoined"));
+        m.snapshot(0, a, 1, SNAP);
+        assertIterableEquals(List.of("rejoined", "turn"), types(b3), "모아 둔 릴레이를 새 연결에 이어 보낸다 (최종 리뷰 I2)");
         assertNull(b2.last("rejoined"));
+    }
+
+    // ── 6b-1 최종 리뷰 반영 ──
+
+    @Test
+    void peerReconnectedCarriesRejoinNumber() {
+        m.disconnected(1, b);
+        m.rejoin(new FakeClient(), "t1", "v");
+        assertEquals(1, a.last("peer_reconnected").get("n"));
+    }
+
+    /** 최종 리뷰 I1: 돌아오던 연결이 끊긴 뒤 다시 돌아오면 새 번호로 스냅샷을 다시 받고, 옛 번호 스냅샷은 버린다. */
+    @Test
+    void staleSnapshotAfterSecondRejoinIsIgnored() throws Exception {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        m.disconnected(1, b2);
+        FakeClient b3 = new FakeClient();
+        assertEquals(1, m.rejoin(b3, "t1", "v"));
+        assertEquals(2, a.of("peer_reconnected").size());
+        assertEquals(2, a.last("peer_reconnected").get("n"));
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':50,'c':[]}")));
+        m.snapshot(0, a, 1, SNAP);
+        assertNull(b3.last("rejoined"), "옛 번호 스냅샷은 버린다");
+        assertEquals(Match.SeatState.REJOINING, m.state(1));
+        m.snapshot(0, a, 2, SNAP);
+        assertIterableEquals(List.of("rejoined", "turn"), types(b3));
+    }
+
+    /** 최종 리뷰 I3: Match 잠금을 쥔 채 연결을 닫지 않는다 (닫기 콜백이 Lobby 잠금을 잡는다 → 잠금 순서 뒤집힘). */
+    @Test
+    void neverClosesWhileHoldingMatchLock() throws Exception {
+        Match[] holder = new Match[1];
+        boolean[] closedUnderLock = {false};
+        class LockCheck extends FakeClient {
+            final boolean failSend;
+
+            LockCheck(boolean failSend) {
+                this.failSend = failSend;
+            }
+
+            @Override
+            public void send(Map<String, Object> msg) {
+                if (failSend) {
+                    throw new IllegalStateException("gone");
+                }
+                super.send(msg);
+            }
+
+            @Override
+            public void close() {
+                closedUnderLock[0] |= Thread.holdsLock(holder[0]);
+                super.close();
+            }
+        }
+        LockCheck broken = new LockCheck(true);
+        LockCheck ok = new LockCheck(false);
+        holder[0] = match(broken, ok);
+        holder[0].relay(1, ok, Messages.turn(j("{'t':'turn','n':1,'c':[]}")));
+        assertTrue(broken.closed, "보내기에 실패한 자리는 닫는다");
+        LockCheck ok2 = new LockCheck(false);
+        holder[0].rejoin(ok2, "t1", "v");
+        assertTrue(ok.closed, "교체된 옛 연결은 닫는다");
+        assertFalse(closedUnderLock[0], "잠금 밖에서 닫는다");
     }
 }

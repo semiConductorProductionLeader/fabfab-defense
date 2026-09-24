@@ -352,3 +352,91 @@ func test_server_transport_reconnect_sends_snapshot() -> void:
 	var snaps := conn.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "snapshot")
 	assert_eq(snaps.size(), 1)
 	assert_eq(snaps[0]["data"]["rejoin_turn"], a.snapshot_for_rejoin()["rejoin_turn"])
+
+
+## 시스템 명령 cmd가 들어간 모든 턴
+func _system_turns(drv: LockstepDriver, cmd: PackedInt32Array, upto: int = 600) -> Array:
+	var out := []
+	for tt in upto:
+		var sys := drv.recording.inputs_for(tt, SimConst.SENDER_SYSTEM)
+		for i in range(0, sys.size(), Cmd.SIZE):
+			if sys.slice(i, i + Cmd.SIZE) == cmd:
+				out.append(tt)
+	return out
+
+
+## 같은 턴에서 두 쪽 상태 해시가 같다
+func _assert_same_state(b2: LockstepDriver) -> void:
+	for i in 10:
+		if b2.turn == _a().turn:
+			break
+		if b2.turn < _a().turn:
+			b2.advance(0.05)
+		else:
+			_a().advance(0.05)
+	assert_eq(b2.turn, _a().turn)
+	assert_eq(b2.sim.compute_hash(), _a().sim.compute_hash())
+
+
+func _rejoin_b(snap: Dictionary) -> LockstepDriver:
+	var b2 := LockstepDriver.new()
+	b2.rejoin(JSON.parse_string(JSON.stringify(snap)), TestSim.defs(), 1, d[2][1])
+	d[1] = b2
+	return b2
+
+
+## 최종 리뷰 I1: 돌아오던 연결이 스냅샷을 받기 전에 또 끊김 → 서버가 다시 peer_disconnected.
+## 남은 쪽은 멈추지 않고 다시 혼자 진행하고, 다음 재접속에 새 스냅샷으로 맞춘다
+func test_drop_again_before_return_continues_and_resyncs() -> void:
+	_run(20)
+	d[2][0].cut(1)
+	_run(10, false)
+	d[2][0].restore(1)
+	_a().advance(0.05)
+	var r1: int = _a().snapshot_for_rejoin()["rejoin_turn"]
+	d[2][0].cut(1)
+	var t := _a().turn
+	_run(30, false)
+	assert_gte(_a().turn, t + 25, "다시 혼자 진행 (R에서 멈추지 않는다)")
+	var disc := _system_turns(_a(), Cmd.make(Cmd.PLAYER_DISCONNECTED, -1, 1))
+	assert_eq(disc.size(), 2)
+	assert_gte(disc[1], r1, "두 번째 끊김은 재접속 턴 R 뒤")
+	d[2][0].restore(1)
+	_a().advance(0.05)
+	var b2 := _rejoin_b(_a().snapshot_for_rejoin())
+	_run(80)
+	assert_gt(b2.hashes_compared, 2)
+	assert_false(_a().desynced or b2.desynced)
+	_assert_same_state(b2)
+	assert_eq(_a().sim.state.players[1].controlled_by, 1)
+
+
+## 같은 경우인데 끊김·재접속·끊김이 한 poll 묶음에 오고, 재접속이 끊김 턴 X 전이다 (R = X > 지금 턴).
+## 두 번째 끊김을 잃으면 R에서 멈추고, R 앞에 넣으면 갈라진다
+func test_drop_again_when_reconnect_turn_is_ahead_stays_in_sync() -> void:
+	_run(20)
+	d[1].submit(Cmd.make(Cmd.SPIN_SLOT, 1, 1))
+	_run(1)
+	d[1].advance(0.05)
+	d[1].advance(0.05)  # b가 두 턴 앞서 입력을 보냈다
+	d[2][0].peer_disconnected.emit(1)
+	d[2][0].peer_reconnected.emit(1)
+	d[2][0].peer_disconnected.emit(1)
+	var turn_before := _a().turn
+	_a().advance(0.05)  # 순서 약속: 신호 전에 보낸 b 입력을 이 poll에서 받는다
+	var r1: int = _a().snapshot_for_rejoin()["rejoin_turn"]
+	assert_gt(r1, turn_before, "R이 지금 턴보다 앞선 경우")
+	# 신호를 다시 보내는 cut 없이 b를 멈춘다: 한 묶음의 두 번째 끊김만으로 다시 혼자 진행해야 한다
+	var t := _a().turn
+	_run(30, false)
+	assert_gte(_a().turn, t + 25, "두 번째 끊김으로 다시 혼자 진행")
+	var disc := _system_turns(_a(), Cmd.make(Cmd.PLAYER_DISCONNECTED, -1, 1))
+	assert_eq(disc.size(), 2)
+	assert_gte(disc[1], r1, "두 번째 끊김은 R 뒤")
+	d[2][0].restore(1)
+	_a().advance(0.05)
+	var b2 := _rejoin_b(_a().snapshot_for_rejoin())
+	_run(80)
+	assert_gt(b2.hashes_compared, 2)
+	assert_false(_a().desynced or b2.desynced)
+	_assert_same_state(b2)

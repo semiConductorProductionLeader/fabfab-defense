@@ -150,6 +150,9 @@ func rejoin(snapshot: Dictionary, local_player: int, transport: Transport) -> vo
 	session = LockstepDriver.new()
 	session.rejoin(snapshot, defs, local_player, transport)
 	_begin(transport, local_player)
+	# 이미 끝난 판: 재생은 이벤트를 버리므로 결과 화면·보상을 여기서 (6b-1 최종 리뷰 C1)
+	if session.sim.state.outcome != SimConst.Outcome.NONE:
+		_on_event({"type": SimConst.Ev.OUTCOME})
 
 
 func _begin(transport: Transport, local_player: int) -> void:

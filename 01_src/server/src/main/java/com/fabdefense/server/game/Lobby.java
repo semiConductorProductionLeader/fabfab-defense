@@ -96,12 +96,12 @@ public class Lobby {
         match.relay(st.seat, c, body);
     }
 
-    private void snapshot(Client c, State st, JsonNode data) throws BadRequest {
+    private void snapshot(Client c, State st, Messages.Snapshot snap) throws BadRequest {
         Match match = st.match;
         if (match == null) {
             throw new BadRequest("no match");
         }
-        match.snapshot(st.seat, c, data);
+        match.snapshot(st.seat, c, snap.n(), snap.data());
     }
 
     /** 끊긴 자리로 돌아가기 (27 §3). 한 연결 = 한 가지: 대기·방·판에서 먼저 뺀다. */
