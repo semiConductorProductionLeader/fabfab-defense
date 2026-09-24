@@ -1,0 +1,94 @@
+package com.fabdefense.server.econ;
+
+import com.fabdefense.server.game.BadRequest;
+import java.util.Set;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * meta 요청 하나 (37 §6). 형식이 틀리면 BadRequest (→ error BAD_REQUEST, meta_result가 아니다).
+ * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, box_open → n,
+ * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도), match_result → matchId·recording·flag(포기),
+ * ad_reward double_reward → matchId, purchase → receipt.
+ */
+public record MetaOp(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
+        JsonNode recording) {
+    public static final Set<String> OPS = Set.of("unit_upgrade", "facility_up", "box_open", "pass_claim",
+            "ad_reward", "purchase", "solo_start", "match_result");
+    public static final int MAX_STRING = 64;
+    /** 영수증은 스토어마다 길다 (purchases.receipt 열 크기) */
+    public static final int MAX_RECEIPT = 200;
+
+    public static MetaOp parse(JsonNode m) throws BadRequest {
+        JsonNode idNode = m.get("id");
+        if (idNode == null || !idNode.isIntegralNumber() || !idNode.canConvertToLong()) {
+            throw new BadRequest("id");
+        }
+        long id = idNode.longValue();
+        String op = string(m, "op", MAX_STRING);
+        if (!OPS.contains(op)) {
+            throw new BadRequest("op");
+        }
+        return switch (op) {
+            case "unit_upgrade" -> of(id, op, string(m, "unit", MAX_STRING), 0, false, null, null, null);
+            case "facility_up" -> of(id, op, string(m, "facility", MAX_STRING), 0, false, null, null, null);
+            case "box_open" -> {
+                int n = integer(m, "n");
+                if (n != 1 && n != 10) {
+                    throw new BadRequest("n");
+                }
+                yield of(id, op, string(m, "box", MAX_STRING), n, false, null, null, null);
+            }
+            case "pass_claim" -> of(id, op, null, integer(m, "tier"), bool(m, "premium"), null, null, null);
+            case "ad_reward" -> {
+                String kind = string(m, "kind", MAX_STRING);
+                String matchId = kind.equals("double_reward") ? string(m, "match_id", MAX_STRING) : null;
+                yield of(id, op, kind, 0, false, matchId, null, null);
+            }
+            case "purchase" -> of(id, op, string(m, "product", MAX_STRING), 0, false, null,
+                    string(m, "receipt", MAX_RECEIPT), null);
+            case "solo_start" -> {
+                int d = integer(m, "difficulty");
+                if (d != 0 && d != 1) {
+                    throw new BadRequest("difficulty");
+                }
+                yield of(id, op, null, d, false, null, null, null);
+            }
+            default -> {
+                JsonNode rec = m.get("recording");
+                if (rec == null || !rec.isObject()) {
+                    throw new BadRequest("recording");
+                }
+                yield of(id, op, null, 0, bool(m, "forfeit"), string(m, "match_id", MAX_STRING), null, rec);
+            }
+        };
+    }
+
+    private static MetaOp of(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
+            JsonNode recording) {
+        return new MetaOp(id, op, name, n, flag, matchId, receipt, recording);
+    }
+
+    private static String string(JsonNode m, String key, int max) throws BadRequest {
+        JsonNode v = m.get(key);
+        if (v == null || !v.isString() || v.asString().isEmpty() || v.asString().length() > max) {
+            throw new BadRequest(key);
+        }
+        return v.asString();
+    }
+
+    private static int integer(JsonNode m, String key) throws BadRequest {
+        JsonNode v = m.get(key);
+        if (v == null || !v.isIntegralNumber() || !v.canConvertToInt()) {
+            throw new BadRequest(key);
+        }
+        return v.intValue();
+    }
+
+    private static boolean bool(JsonNode m, String key) throws BadRequest {
+        JsonNode v = m.get(key);
+        if (v == null || !v.isBoolean()) {
+            throw new BadRequest(key);
+        }
+        return v.booleanValue();
+    }
+}

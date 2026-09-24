@@ -10,6 +10,8 @@ public final class MemoryAccountStore implements AccountStore {
     public final Map<String, String> accounts = new HashMap<>();
     public final Map<String, StoredProfile> profiles = new HashMap<>();
     public final Map<String, List<Long>> leaves = new HashMap<>();
+    /** 거래 id → 계정 */
+    public final Map<String, String> purchases = new HashMap<>();
 
     @Override
     public synchronized boolean createAccount(String id, String secretHash, long now) {
@@ -52,5 +54,15 @@ public final class MemoryAccountStore implements AccountStore {
         if (l != null) {
             l.removeIf(t -> t < before);
         }
+    }
+
+    @Override
+    public synchronized boolean addPurchase(String receipt, String accountId, String product, long at) {
+        return purchases.putIfAbsent(receipt, accountId) == null;
+    }
+
+    @Override
+    public synchronized String purchaseAccount(String receipt) {
+        return purchases.get(receipt);
     }
 }

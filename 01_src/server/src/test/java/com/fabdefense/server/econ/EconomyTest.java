@@ -1,0 +1,482 @@
+package com.fabdefense.server.econ;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fabdefense.server.game.BadRequest;
+import com.fabdefense.server.game.FakeClient;
+import com.fabdefense.server.game.Meta;
+import com.fabdefense.server.game.MemoryAccountStore;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** 37 §9 EconomyTest: 메모리 저장소, 가짜 시계·검증기, 같은 스레드 실행기 */
+class EconomyTest {
+    static final long HASH = 123;
+    static final String VERSION = "p4-" + HASH;
+    static final long START_MS = 1_790_000_000_000L;
+    static final long HOUR = 3_600_000L;
+
+    MemoryAccountStore store;
+    long now;
+    FakeReplayVerifier verifier;
+    Queue<Runnable> pending;
+    boolean manualExecutor;
+    Economy eco;
+    FakeClient c;
+
+    @BeforeEach
+    void setUp() {
+        store = new MemoryAccountStore();
+        now = START_MS;
+        verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, HASH));
+        pending = new ArrayDeque<>();
+        eco = economy(TestEcon.props());
+        c = new FakeClient();
+    }
+
+    Economy economy(EconProperties props) {
+        return new Economy(store, TestEcon.DATA, TestEcon.rng(), () -> now, verifier,
+                new FakeReceiptVerifier(props.fakeReceipts()),
+                r -> {
+                    if (manualExecutor) {
+                        pending.add(r);
+                    } else {
+                        r.run();
+                    }
+                }, props);
+    }
+
+    Map<String, Object> send(String account, String json) {
+        return send(eco, c, account, json);
+    }
+
+    static Map<String, Object> send(Economy eco, FakeClient c, String account, String json) {
+        try {
+            eco.meta(c, account, VERSION, MetaOp.parse(TestJson.tree(json.replace('\'', '"'))));
+        } catch (BadRequest e) {
+            throw new AssertionError(e);
+        }
+        return c.last("meta_result");
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> data(Map<String, Object> m) {
+        return (Map<String, Object>) m.get("data");
+    }
+
+    static long gold(Map<String, Object> m) {
+        return (Long) data(m).get("gold");
+    }
+
+    long storedRev(String account) {
+        return store.profiles.get(account).rev();
+    }
+
+    // ---- 프로필·재화 ----
+
+    @Test
+    void firstRequestCreatesStartProfile() {
+        Map<String, Object> p = eco.profile("A");
+        assertEquals("profile", p.get("t"));
+        assertEquals(1L, p.get("rev"));
+        assertEquals(500L, data(p).get("gold"));
+        assertEquals(1, storedRev("A"));
+        assertEquals(1L, eco.profile("A").get("rev"));
+    }
+
+    @Test
+    void opBumpsRevAndSaves() {
+        Map<String, Object> r = send("A", "{'id':7,'op':'box_open','box':'normal','n':1}");
+        assertEquals(7L, r.get("id"));
+        assertEquals(true, r.get("ok"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(40L, data(r).get("diamonds"));
+        assertEquals(3, ((List<?>) r.get("items")).size());
+        assertEquals(2, storedRev("A"));
+        assertTrue(store.profiles.get("A").data().contains("\"diamonds\":40"));
+    }
+
+    @Test
+    void refusalKeepsRevAndCarriesData() {
+        send("A", "{'id':1,'op':'box_open','box':'normal','n':1}");
+        Map<String, Object> r = send("A", "{'id':2,'op':'box_open','box':'normal','n':1}");
+        assertEquals(false, r.get("ok"));
+        assertEquals("DENIED", r.get("code"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(40L, data(r).get("diamonds"));
+        assertEquals("DENIED", send("A", "{'id':3,'op':'unit_upgrade','unit':'silicon'}").get("code"));
+        assertEquals("DENIED", send("A", "{'id':4,'op':'unit_upgrade','unit':'nope'}").get("code"));
+        assertEquals("DENIED", send("A", "{'id':5,'op':'facility_up','facility':'cleanroom_filter'}").get("code"));
+        assertEquals("DENIED", send("A", "{'id':6,'op':'pass_claim','tier':1,'premium':false}").get("code"));
+        assertEquals("DENIED", send("A", "{'id':7,'op':'box_open','box':'normal','n':10}").get("code"));
+        assertEquals(2, storedRev("A"));
+    }
+
+    @Test
+    void adGoldHasDailyLimitByKst() {
+        for (int i = 0; i < 3; i++) {
+            assertEquals(true, send("A", "{'id':1,'op':'ad_reward','kind':'gold'}").get("ok"));
+        }
+        Map<String, Object> r = send("A", "{'id':2,'op':'ad_reward','kind':'gold'}");
+        assertEquals("DENIED", r.get("code"));
+        assertEquals(1100L, gold(r));
+        now += 24 * HOUR;
+        assertEquals(1300L, gold(send("A", "{'id':3,'op':'ad_reward','kind':'gold'}")));
+        assertEquals("DENIED", send("A", "{'id':4,'op':'ad_reward','kind':'nope'}").get("code"));
+    }
+
+    @Test
+    void purchaseWithFakeReceipt() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(220L, data(r).get("diamonds"));
+        assertEquals(List.of(), r.get("items"));
+        // 같은 영수증 다시 = 지급 없이 ok
+        r = send("A", "{'id':2,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(220L, data(r).get("diamonds"));
+        assertEquals(2L, r.get("rev"));
+        // 다른 계정 영수증
+        assertEquals("RECEIPT_INVALID",
+                send("B", "{'id':3,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}").get("code"));
+        // 상품 다름
+        assertEquals("RECEIPT_INVALID",
+                send("A", "{'id':4,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_m:2'}").get("code"));
+        assertEquals("RECEIPT_INVALID",
+                send("A", "{'id':5,'op':'purchase','product':'diamonds_s','receipt':'real-receipt'}").get("code"));
+    }
+
+    @Test
+    void oncePurchaseRefusedWithoutRecording() {
+        assertEquals(true, send("A", "{'id':1,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}").get("ok"));
+        Map<String, Object> r = send("A", "{'id':2,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:2'}");
+        assertEquals("DENIED", r.get("code"));
+        assertNull(store.purchaseAccount("fake:ad_free:2"));
+    }
+
+    @Test
+    void fakeReceiptsOffRefusesAll() {
+        EconProperties p = TestEcon.props();
+        eco = economy(new EconProperties(p.dataDir(), p.godotBin(), p.clientDir(), p.verifyTimeoutMs(),
+                p.verifyThreads(), p.minTurnMs(), p.resultTtlMs(), false, p.adDayOffsetMinutes()));
+        assertEquals("RECEIPT_INVALID",
+                send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}").get("code"));
+    }
+
+    @Test
+    void matchMetaFromServerProfile() {
+        eco.profile("A");
+        String data = store.profiles.get("A").data().replace("\"facility_levels\":{}",
+                "\"facility_levels\":{\"cleanroom_filter\":6}").replace("\"unit_levels\":{}",
+                "\"unit_levels\":{\"silicon\":4}");
+        store.profiles.put("A", new com.fabdefense.server.game.AccountStore.StoredProfile(1, data));
+        assertEquals(new Meta(6, 2, Map.of("silicon", 4)), eco.matchMeta("A"));
+        assertEquals(new Meta(0, 2, Map.of()), eco.matchMeta("B"));
+    }
+
+    // ---- 혼자 하기·판 결과 ----
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> soloStart(String account) {
+        Map<String, Object> r = send(account, "{'id':1,'op':'solo_start','difficulty':1}");
+        assertEquals(true, r.get("ok"));
+        return r;
+    }
+
+    String rec(int finalTurn, String turns) {
+        return "{'version':1,'config':{'seed_value':5},'final_turn':" + finalTurn + ",'turns':" + turns + "}";
+    }
+
+    Map<String, Object> result(String account, String matchId, String recording, boolean forfeit) {
+        return send(account, "{'id':9,'op':'match_result','match_id':'" + matchId + "','recording':" + recording
+                + ",'forfeit':" + forfeit + "}");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void soloStartConfigFromServerProfile() {
+        Map<String, Object> r = soloStart("A");
+        Map<String, Object> config = (Map<String, Object>) r.get("config");
+        int seed = (Integer) config.get("seed_value");
+        assertTrue(seed >= 1 && seed <= 2147483646);
+        assertEquals(1, config.get("difficulty"));
+        assertEquals(true, config.get("solo"));
+        assertEquals(List.of(0L, 0L), config.get("facility_bonus"));
+        assertEquals(List.of(2L, 2L), config.get("max_speed"));
+        assertEquals(List.of(Map.of(), Map.of()), config.get("unit_meta_levels"));
+        assertEquals(1L, r.get("rev"));
+        String id = (String) r.get("match_id");
+        assertEquals(1, eco.book().get(id).seats.length);
+        assertTrue(eco.book().get(id).solo);
+    }
+
+    @Test
+    void finishedMatchGrantsOnce() {
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
+        assertEquals(true, r.get("ok"));
+        // 어려움(1.5배) 승리 웨이브 30: (300 + 300) × 1.5 = 900, 경험치 60 + 40
+        assertEquals(Map.of("gold", 900L, "xp", 100L), r.get("reward"));
+        assertEquals(1400L, gold(r));
+        assertEquals(100L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        long rev = (Long) r.get("rev");
+        Map<String, Object> again = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
+        assertEquals(true, again.get("ok"));
+        assertEquals(Map.of("gold", 900L, "xp", 100L), again.get("reward"));
+        assertEquals(1400L, gold(again));
+        assertEquals(rev, again.get("rev"));
+        assertEquals(1, verifier.seen.size());
+    }
+
+    @Test
+    void serverConfigIsReplayedNotDevices() {
+        Map<String, Object> s = soloStart("A");
+        now += HOUR;
+        result("A", (String) s.get("match_id"), rec(100, "[]"), false);
+        String sent = verifier.seen.get(0);
+        assertTrue(sent.contains("\"seed_value\":" + ((Map<?, ?>) s.get("config")).get("seed_value")), sent);
+        assertFalse(sent.contains("\"seed_value\":5"), sent);
+    }
+
+    @Test
+    void forfeitRewardsClearedWaves() {
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 5, 0, HASH);
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(Map.of("gold", 0L, "xp", 0L), result("A", id, rec(3000, "[]"), true).get("reward"));
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 1, HASH);
+        String id2 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 14
+        assertEquals(Map.of("gold", 255L, "xp", 14L), result("A", id2, rec(3000, "[]"), true).get("reward"));
+    }
+
+    @Test
+    void unfinishedMatchCanBeSentAgain() {
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 0, HASH);
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(3000, "[]"), false);
+        assertEquals("NOT_FINISHED", r.get("code"));
+        verifier.next = FakeReplayVerifier.result(2, 9, 0, HASH);
+        assertEquals(Map.of("gold", 135L, "xp", 18L), result("A", id, rec(4000, "[]"), false).get("reward"));
+    }
+
+    @Test
+    void unknownOrOthersMatch() {
+        assertEquals("UNKNOWN_MATCH", result("A", "nope", rec(10, "[]"), false).get("code"));
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals("UNKNOWN_MATCH", result("B", id, rec(10, "[]"), false).get("code"));
+        assertEquals(0, verifier.seen.size());
+    }
+
+    @Test
+    void bookExpires() {
+        String id = (String) soloStart("A").get("match_id");
+        now += 3 * HOUR;
+        assertEquals("UNKNOWN_MATCH", result("A", id, rec(10, "[]"), false).get("code"));
+    }
+
+    @Test
+    void verifierProblemsAreUnavailableAndRetryable() {
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, 999);
+        assertEquals("VERIFY_UNAVAILABLE", result("A", id, rec(10, "[]"), false).get("code"));
+        verifier.fail = new java.io.IOException("boom");
+        assertEquals("VERIFY_UNAVAILABLE", result("A", id, rec(10, "[]"), false).get("code"));
+        verifier.fail = null;
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, HASH);
+        assertEquals(true, result("A", id, rec(10, "[]"), false).get("ok"));
+    }
+
+    @Test
+    void resendWhileVerifyingGetsSameAnswer() {
+        manualExecutor = true;
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        FakeClient other = new FakeClient();
+        send(eco, c, "A", "{'id':20,'op':'match_result','match_id':'" + id + "','recording':" + rec(10, "[]")
+                + ",'forfeit':false}");
+        send(eco, other, "A", "{'id':21,'op':'match_result','match_id':'" + id + "','recording':" + rec(10, "[]")
+                + ",'forfeit':false}");
+        assertEquals(1, pending.size());
+        pending.poll().run();
+        Map<String, Object> a = c.last("meta_result");
+        Map<String, Object> b = other.last("meta_result");
+        assertEquals(20L, a.get("id"));
+        assertEquals(21L, b.get("id"));
+        assertEquals(a.get("reward"), b.get("reward"));
+        assertEquals(1400L, gold(b));
+        assertEquals(1, verifier.seen.size());
+    }
+
+    @Test
+    void soloRecordingChecks() {
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        String[] bad = {
+            "{'version':1}",
+            rec(-1, "[]"),
+            rec(216001, "[]"),
+            rec(10, "{}"),
+            rec(10, "[[0,1,1,1,0,0,0]]"), // 다른 플레이어 줄
+            rec(10, "[[0,0,1,1,0,0,0]]"), // 보낸 사람 다름
+            rec(10, "[[0,-1,100,-1,0,0,0]]"), // 혼자 하기 시스템 줄
+            rec(10, "[[10,0,1,0,0,0,0]]"), // final_turn 밖
+            rec(10, "[[0,0,1,0,0,0]]"), // 5의 배수 아님
+            rec(10, "[[0,0]]"), // 빈 줄
+            rec(10, "[[0,0,1,0,0,0,0],[0,0,1,0,0,0,0]]"), // 같은 줄 두 번
+            rec(10, "[[0,0,1,0,0,0,0.5]]"),
+        };
+        for (String b : bad) {
+            assertEquals("VERIFY_FAILED", result("A", id, b, false).get("code"), b);
+        }
+        assertEquals(0, verifier.seen.size());
+    }
+
+    @Test
+    void tooManyTurnsForElapsedTime() {
+        String id = (String) soloStart("A").get("match_id");
+        now += 45_000; // 1000턴 + 여유 100
+        assertEquals("VERIFY_FAILED", result("A", id, rec(1101, "[]"), false).get("code"));
+        assertEquals(true, result("A", id, rec(1100, "[]"), false).get("ok"));
+    }
+
+    // ---- 협동 ----
+
+    MatchLog coop(String id) {
+        MatchLog log = new MatchLog();
+        eco.coopStarted(id, VERSION, Map.of("seed_value", 77, "difficulty", 0, "solo", false), 0, log,
+                List.of("A", "B"));
+        now += HOUR;
+        return log;
+    }
+
+    @Test
+    void coopRecordingMustMatchRelay() {
+        MatchLog log = coop("M");
+        log.add(0, 3, List.of(1, 0, 2, 3, 4));
+        log.add(1, 5, List.of(1, 1, 2, 3, 4));
+        assertEquals("VERIFY_FAILED", result("A", "M", rec(10, "[[3,0,1,0,2,3,4]]"), false).get("code"), "빠짐");
+        assertEquals("VERIFY_FAILED",
+                result("A", "M", rec(10, "[[3,0,1,0,2,3,9],[5,1,1,1,2,3,4]]"), false).get("code"), "다름");
+        assertEquals("VERIFY_FAILED", result("A", "M",
+                rec(10, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4],[6,1,1,1,2,3,4]]"), false).get("code"), "더함");
+        assertEquals("VERIFY_FAILED", result("A", "M",
+                rec(10, "[[1,-1,100,-1,1,0,0],[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false).get("code"), "안 끊긴 대상");
+        assertEquals(0, verifier.seen.size());
+        Map<String, Object> ok = result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false);
+        assertEquals(true, ok.get("ok"));
+        assertTrue(verifier.seen.get(0).contains("\"seed_value\":77"));
+        // 판이 끝난 뒤 기록된 입력(final_turn 밖)은 빠져도 된다
+        MatchLog log2 = coop("M2");
+        log2.add(0, 3, List.of(1, 0, 2, 3, 4));
+        log2.add(0, 12, List.of(1, 0, 2, 3, 4));
+        assertEquals(true, result("B", "M2", rec(10, "[[3,0,1,0,2,3,4]]"), false).get("ok"));
+    }
+
+    @Test
+    void droppedSeatMayMissInputsAndBeSystemTarget() {
+        MatchLog log = coop("M");
+        log.add(0, 3, List.of(1, 0, 2, 3, 4));
+        log.add(1, 5, List.of(1, 1, 2, 3, 4));
+        log.dropped(1);
+        assertEquals("VERIFY_FAILED",
+                result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,105,-1,1,0,0]]"), false).get("code"), "모르는 시스템");
+        assertEquals("VERIFY_FAILED",
+                result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,5,0]]"), false).get("code"), "형식");
+        assertEquals("VERIFY_FAILED",
+                result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,0,1,0,0]]"), false).get("code"), "보낸 사람");
+        assertEquals(true, result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,0,0]]"), false).get("ok"));
+    }
+
+    @Test
+    void overflowFails() {
+        MatchLog log = coop("M");
+        for (int t = 0; t <= MatchLog.MAX_ROWS; t++) {
+            log.add(0, t, List.of(1, 0, 0, 0, 0));
+        }
+        assertEquals("VERIFY_FAILED", result("A", "M", rec(10, "[]"), false).get("code"));
+    }
+
+    @Test
+    void coopLeaverGetsNothing() {
+        MatchLog log = coop("M");
+        log.left(0);
+        assertEquals("DENIED", result("A", "M", rec(10, "[]"), false).get("code"));
+        assertEquals(true, result("B", "M", rec(10, "[]"), false).get("ok"));
+    }
+
+    // ---- 2배 ----
+
+    @Test
+    void doubleRewardOnce() {
+        String id = (String) soloStart("A").get("match_id");
+        String dbl = "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}";
+        assertEquals("DENIED", send("A", dbl).get("code"), "보상 전");
+        assertEquals("UNKNOWN_MATCH",
+                send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'x'}").get("code"));
+        now += HOUR;
+        result("A", id, rec(10, "[]"), false);
+        Map<String, Object> r = send("A", dbl);
+        assertEquals(true, r.get("ok"));
+        assertEquals(Map.of("gold", 900L, "xp", 0L), r.get("reward"));
+        assertEquals(2300L, gold(r));
+        Map<String, Object> again = send("A", dbl);
+        assertEquals(true, again.get("ok"));
+        assertEquals(Map.of("gold", 900L, "xp", 0L), again.get("reward"));
+        assertEquals(2300L, gold(again));
+        assertEquals(r.get("rev"), again.get("rev"));
+    }
+
+    @Test
+    void doubleRewardNeedsGold() {
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 2, 0, HASH);
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        result("A", id, rec(10, "[]"), true);
+        assertEquals("DENIED",
+                send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}").get("code"));
+    }
+
+    // ---- 요청 형식 ----
+
+    @Test
+    void malformedRequestsAreBadRequest() {
+        String[] bad = {
+            "{'op':'box_open','box':'normal','n':1}",
+            "{'id':'x','op':'box_open','box':'normal','n':1}",
+            "{'id':1,'op':'nope'}",
+            "{'id':1,'op':'box_open','box':'normal','n':2}",
+            "{'id':1,'op':'box_open','n':1}",
+            "{'id':1,'op':'unit_upgrade','unit':''}",
+            "{'id':1,'op':'unit_upgrade','unit':'" + "x".repeat(65) + "'}",
+            "{'id':1,'op':'pass_claim','tier':1}",
+            "{'id':1,'op':'pass_claim','tier':1,'premium':1}",
+            "{'id':1,'op':'solo_start','difficulty':2}",
+            "{'id':1,'op':'ad_reward','kind':'double_reward'}",
+            "{'id':1,'op':'purchase','product':'diamonds_s'}",
+            "{'id':1,'op':'match_result','match_id':'m','recording':[],'forfeit':false}",
+            "{'id':1,'op':'match_result','match_id':'m','recording':{}}",
+        };
+        for (String b : bad) {
+            boolean thrown = false;
+            try {
+                MetaOp.parse(TestJson.tree(b.replace('\'', '"')));
+            } catch (BadRequest e) {
+                thrown = true;
+            }
+            assertTrue(thrown, b);
+        }
+    }
+}
