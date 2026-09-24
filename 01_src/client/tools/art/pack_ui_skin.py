@@ -34,8 +34,12 @@ def main():
     top,bot=face_rows[0],face_rows[-1]
     # 좌·우 모서리: 왼쪽 외곽선이 가장 바깥(x=0)에 닿기 시작하는 행 = 둥근 모서리 크기
     side=next(y for y in range(H) if px[0,y][3])
-    # 여백은 모서리보다 작으면 안 된다 (모서리가 잘려 늘어난다)
-    ml,mt,mb=side+2,max(top,side)+2,max(H-bot,side)+1
+    # 좌·우 모서리 폭은 따로 잰다 (생성 그림은 좌우가 1px쯤 다르다 — 최종 리뷰): 맨 윗줄의 첫·끝 불투명 픽셀
+    xs=[x for x in range(W) if px[x,0][3]]
+    corner=max(side,xs[0],W-1-xs[-1])
+    # 여백은 모서리보다 작으면 안 된다 (모서리가 잘려 늘어난다). 축소 뒤에도 덮이게 k의 배수로 올림
+    up=lambda v:-(-v//k)*k
+    ml,mt,mb=up(corner+2),up(max(top,corner)+2),up(max(H-bot,corner)+1)
     # 가운데 행·열을 대표 하나로 (9분할에서 늘어나는 부분)
     mid_y=(mt+H-mb)//2; mid_x=W//2
     rep_row=[px[x,mid_y] for x in range(W)]
@@ -46,8 +50,8 @@ def main():
         for y in range(H): px[x,y]=rep_col[y]
     # 밝기: 가장 밝은 불투명 픽셀이 흰색
     alpha=im.getchannel("A")
-    hi=max(px[x,y][c] for y in range(H) for x in range(W) for c in range(3) if px[x,y][3])
-    s=255.0/hi
+    hi=max([px[x,y][c] for y in range(H) for x in range(W) for c in range(3) if px[x,y][3]] or [255])
+    s=255.0/max(hi,1)
     im=Image.eval(im.convert("RGB"),lambda v:min(255,int(v*s+0.5))).convert("RGBA")
     im.putalpha(alpha)
     out=im.resize((W//k,H//k),Image.NEAREST)

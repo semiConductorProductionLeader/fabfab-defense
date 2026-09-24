@@ -19,8 +19,8 @@ const OUTLINE := Color("05060c")
 const OUTLINE_SIZE := 6
 ## 9분할 픽셀 스킨 (39 §3-1): 밝은 회색 그림 하나에 색을 곱해 모든 패널·버튼에 쓴다
 const SKIN_PATH := "res://assets/sprites/ui/skin/panel.png"
-const SKIN_MARGIN_SIDE := 15
-const SKIN_MARGIN_TOP := 15
+const SKIN_MARGIN_SIDE := 16
+const SKIN_MARGIN_TOP := 16
 const SKIN_MARGIN_BOTTOM := 21
 const PRESS_SHIFT := 6
 
