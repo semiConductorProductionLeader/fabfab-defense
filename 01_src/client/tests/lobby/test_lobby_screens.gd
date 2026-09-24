@@ -514,6 +514,7 @@ func test_lobby_fits_tall_screen() -> void:
 	assert_eq(l.size.y, 2424.0)
 	assert_eq(l.tab_buttons[0].position.y, 2424.0 - 190.0, "탭 줄은 맨 아래")
 	assert_eq(l.tabs[LobbyScreen.TAB_BATTLE].size.y, 2424.0 - 340.0, "내용이 늘어난다")
+	assert_eq(l.tab_card.size.y, 2424.0 - 380.0, "카드도 늘어난다")
 	l.settings_button.pressed.emit()
 	assert_eq(l.settings.size.y, 2424.0, "어둡게 덮기도 전체")
 	assert_eq(l.settings.panel.position.y, 460.0 + 252.0, "패널은 세로 가운데")
@@ -546,8 +547,43 @@ func test_mode_buttons_are_primary() -> void:
 	assert_eq(lobby.theme, UiTheme.shared())
 
 
-func test_title_has_art_and_blink() -> void:
+func test_title_blinks() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
-	assert_true(t.art == null or t.art.texture != null)
 	assert_true(t.blink_tween().is_valid())
+
+
+# ---- 7e 공장 배경 (구현사항 43 §3) ----
+
+func test_title_factory_background() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_eq(t._bg.texture.resource_path, UiTheme.TITLE_BG)
+	assert_eq(t._tap.position.y, 1700.0, "언덕 위")
+	assert_false("art" in t, "옛 타이틀 그림 없음")
+
+
+func test_lobby_background_and_tab_card() -> void:
+	var l := _lobby()
+	assert_eq(l._bg.texture.resource_path, UiTheme.LOBBY_BG)
+	assert_true(l.tab_card.get_index() < l.tabs[0].get_index(), "카드는 탭 아래")
+	assert_eq(l.tab_card.get_theme_stylebox("panel").modulate_color, UiTheme.CARD)
+	assert_false(l.tab_card.visible, "전투 탭은 카드 없음")
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	assert_true(l.tab_card.visible)
+	l.select_tab(LobbyScreen.TAB_BATTLE)
+	assert_false(l.tab_card.visible)
+
+
+func test_battle_tab_layout() -> void:
+	var b := _lobby().battle_tab
+	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero.png")
+	assert_eq(b.hero.position, Vector2(252, 500))
+	assert_eq(b.hero.size, Vector2(576, 480))
+	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(b.normal_button.get_parent(), b.info_card)
+	assert_eq(b.counter_label.get_parent(), b.info_card)
+	assert_eq(b.info_card.get_theme_stylebox("panel").modulate_color, UiTheme.CARD)
+	assert_true(b.hero.position.y >= b.info_card.position.y + b.info_card.size.y, "그림은 카드 아래")
+	assert_true(b.solo_button.position.y >= b.hero.position.y + b.hero.size.y, "버튼은 그림 아래")
+	assert_true(b.friend_button.position.y + b.friend_button.size.y <= 1580.0)

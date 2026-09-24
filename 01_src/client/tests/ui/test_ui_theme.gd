@@ -86,6 +86,22 @@ func test_background_is_gradient() -> void:
 	bg.free()
 
 
+func test_art_background() -> void:
+	var bg: TextureRect = autofree(UiTheme.art_background(UiTheme.TITLE_BG, Vector2(1080, 1920)))
+	assert_eq(bg.texture.resource_path, UiTheme.TITLE_BG)
+	assert_eq(bg.stretch_mode, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	assert_eq(bg.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(bg.size, Vector2(1080, 1920))
+	assert_eq(bg.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	var none: TextureRect = autofree(UiTheme.art_background("res://nope.png", Vector2(1080, 1920)))
+	assert_true(none.texture is GradientTexture2D, "없으면 그라데이션")
+
+
+func test_card_color_is_translucent_panel() -> void:
+	assert_lt(UiTheme.CARD.a, 1.0)
+	assert_eq(Color(UiTheme.CARD, 1.0), UiTheme.PANEL)
+
+
 func test_screens_use_shared_theme() -> void:
 	var title := TitleScreen.new()
 	assert_eq(title.theme, UiTheme.shared())
