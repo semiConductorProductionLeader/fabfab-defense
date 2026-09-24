@@ -237,15 +237,20 @@ func test_double_ad_waiting_locks_exit_buttons() -> void:
 
 # ---- 5단계: 뒤로 가기 (구현사항 17 §5) ----
 
-func test_back_during_match_does_nothing() -> void:
+## 구현사항 19 §5: 판 도중 뒤로 = 메뉴 열기 (판은 버리지 않는다)
+func test_back_mid_match_opens_menu() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	var s := _match()
 	s.step(0.05)
 	app.back()
 	assert_eq(app.current, s, "판 유지")
+	assert_true(s.menu.visible, "메뉴가 열린다")
+	app.back()
+	assert_false(s.menu.visible, "다시 뒤로 = 닫기")
 	s.recipe_overlay.open()
 	app.back()
 	assert_false(s.recipe_overlay.visible, "열린 오버레이는 닫는다")
+	assert_false(s.menu.visible)
 	assert_eq(app.current, s)
 
 
@@ -305,3 +310,65 @@ func test_title_fills_tall_screen() -> void:
 	var t := app.current as TitleScreen
 	assert_true(t.get_global_rect().has_point(Vector2(540, 2410)), "아래 띠도 타이틀 입력 영역")
 	assert_true(t.get_global_rect().has_point(Vector2(540, 10)), "위 띠도")
+
+
+# ---- 인게임 메뉴 (구현사항 19) ----
+
+func test_menu_sound_toggle_saved() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var m := _match().menu
+	_match().hud.menu_button.pressed.emit()
+	assert_true(m.sound_button.visible)
+	m.sound_button.pressed.emit()
+	assert_false(app.ctx.profile.settings["sound"])
+	assert_false(_saved().settings["sound"])
+	m.vibration_button.pressed.emit()
+	assert_false(_saved().settings["vibration"])
+
+
+func test_solo_leave_forfeits_with_loss_reward() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.wave.number >= 2:
+			break
+	var st := s.session.sim.state
+	var expected := MatchRewards.compute(app.ctx.meta, MatchRewards.result_from_state(st))
+	assert_gt(expected["gold"], 0)
+	var g0 := app.ctx.profile.gold
+	s.hud.menu_button.pressed.emit()
+	s.menu.leave_button.pressed.emit()
+	s.confirm.ok_button.pressed.emit()
+	assert_true(s.result_overlay.visible)
+	assert_eq(s.result_overlay.reason_label.text, tr("REASON_FORFEIT"))
+	assert_eq(s.result_overlay.title_label.text, tr("RESULT_LOSE"))
+	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "같은 웨이브 패배 보상")
+	assert_eq(_saved().gold, g0 + expected["gold"], "바로 저장")
+	var t := st.tick
+	for i in 20:
+		s.step(0.05)
+	assert_eq(st.tick, t, "포기 뒤 진행 없음")
+	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "보상 한 번")
+	s.leave()
+	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "결과 뒤 나가기는 무시")
+	s.result_overlay.lobby_button.pressed.emit()
+	assert_true(app.current is LobbyScreen)
+
+
+func test_coop_leave_goes_lobby_without_reward() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	lobby.step(3.1)
+	var s := _match()
+	for i in 100:
+		s.step(0.05)
+	var g0 := app.ctx.profile.gold
+	var xp0: int = app.ctx.profile.pass_state["xp"]
+	s.hud.menu_button.pressed.emit()
+	s.menu.leave_button.pressed.emit()
+	assert_eq(s.confirm.message_label.text, tr("LEAVE_CONFIRM_COOP"))
+	s.confirm.ok_button.pressed.emit()
+	assert_true(app.current is LobbyScreen)
+	assert_eq(app.ctx.profile.gold, g0)
+	assert_eq(app.ctx.profile.pass_state["xp"], xp0)

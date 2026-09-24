@@ -39,16 +39,14 @@ func _init() -> void:
 	show_reward(null)
 
 
-func show_outcome(state: MatchState, kills: int) -> void:
+## forfeited = 인게임 메뉴에서 포기 (Sim 결과는 NONE, 구현사항 19 §4)
+func show_outcome(state: MatchState, kills: int, forfeited: bool = false) -> void:
 	var O := SimConst.Outcome
-	title_label.text = tr("RESULT_WIN") if state.outcome == O.WIN else tr("RESULT_LOSE")
-	match state.outcome:
-		O.LOSE_COUNTER:
-			reason_label.text = tr("REASON_COUNTER")
-		O.LOSE_BOSS_TIMEOUT:
-			reason_label.text = tr("REASON_BOSS_TIMEOUT")
-		_:
-			reason_label.text = ""
+	title_label.text = tr("RESULT_WIN") if state.outcome == O.WIN and not forfeited else tr("RESULT_LOSE")
+	if forfeited:
+		reason_label.text = tr("REASON_FORFEIT")
+	else:
+		_show_reason(state)
 	var lines: Array[String] = [
 		tr("RESULT_WAVE").format({"n": state.wave.number}),
 		tr("RESULT_KILLS").format({"n": kills}),
@@ -56,6 +54,17 @@ func show_outcome(state: MatchState, kills: int) -> void:
 	]
 	stats_label.text = "\n".join(lines)
 	open()
+
+
+func _show_reason(state: MatchState) -> void:
+	var O := SimConst.Outcome
+	match state.outcome:
+		O.LOSE_COUNTER:
+			reason_label.text = tr("REASON_COUNTER")
+		O.LOSE_BOSS_TIMEOUT:
+			reason_label.text = tr("REASON_BOSS_TIMEOUT")
+		_:
+			reason_label.text = ""
 
 
 ## 보상 문맥. null이면(단독 실행) 보상 줄·2배·로비로를 숨긴다. waiting = 광고 결과를 기다리는 중

@@ -181,3 +181,46 @@ func test_retry_from_coop_player1_is_playable_solo() -> void:
 	screen.result_overlay.retry_button.pressed.emit()
 	assert_eq(screen.session.local_player, 0, "다시 하기 = 혼자 하기 (로컬 0)")
 	assert_eq(HudModel.controlled_zones(_state(), screen.session.local_player).size(), 2)
+
+
+# ---- 인게임 메뉴 (구현사항 19) ----
+
+func test_menu_button_opens_menu() -> void:
+	screen.hud.menu_button.pressed.emit()
+	assert_true(screen.menu.visible)
+	var t := _state().tick
+	_steps(3)
+	assert_gt(_state().tick, t, "메뉴가 열려 있어도 게임은 진행된다")
+
+
+func test_standalone_menu_hides_settings() -> void:
+	screen.hud.menu_button.pressed.emit()
+	assert_false(screen.menu.sound_button.visible, "단독 실행은 프로필이 없다")
+	assert_false(screen.menu.vibration_button.visible)
+	_steps(2)
+	screen.menu.leave_button.pressed.emit()
+	assert_true(screen.confirm.visible)
+	assert_eq(screen.confirm.message_label.text, tr("LEAVE_CONFIRM_SOLO"))
+	screen.confirm.ok_button.pressed.emit()
+	assert_false(screen.menu.visible)
+	assert_true(screen.result_overlay.visible)
+	assert_eq(screen.result_overlay.reason_label.text, tr("REASON_FORFEIT"))
+	assert_false(screen.result_overlay.reward_label.visible, "단독 실행은 보상 없음")
+	var t := _state().tick
+	_steps(5)
+	assert_eq(_state().tick, t, "포기 뒤에는 진행하지 않는다")
+	screen.result_overlay.retry_button.pressed.emit()
+	assert_false(screen.forfeited, "다시 하기 = 새 판")
+	_steps(2)
+	assert_gt(_state().tick, 0)
+
+
+func test_leave_cancel_keeps_playing() -> void:
+	screen.hud.menu_button.pressed.emit()
+	screen.menu.leave_button.pressed.emit()
+	screen.confirm.cancel_button.pressed.emit()
+	assert_false(screen.confirm.visible)
+	assert_false(screen.forfeited)
+	var t := _state().tick
+	_steps(2)
+	assert_gt(_state().tick, t)
