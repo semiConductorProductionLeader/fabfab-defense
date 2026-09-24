@@ -33,6 +33,8 @@ func _lobby() -> LobbyScreen:
 	app.ctx = c
 	app.auto_boot = false
 	app.auto_process = false
+	# 기존 흐름은 타이틀부터 (스플래시는 41 테스트가 따로 본다)
+	app.splash_enabled = false
 	add_child_autofree(app)
 	app.boot(PackedStringArray())
 	return app.show_lobby()
