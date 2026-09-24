@@ -1,0 +1,330 @@
+extends GutTest
+## 구현사항 37 §7: 서버 메타 연결 (가짜 연결)
+
+const URL := "ws://test/ws"
+
+var accounts: AccountStore
+var sm: ServerMeta
+var conns: Array = []
+var adopted: Array = []
+var calls: Array = []
+
+
+func before_each() -> void:
+	conns = []
+	adopted = []
+	calls = []
+	accounts = AccountStore.new()
+	sm = ServerMeta.new(URL, accounts)
+	sm.connection_factory = func() -> ServerConnection:
+		var c := FakeServerConnection.new()
+		conns.append(c)
+		return c
+	sm.adopted.connect(func(data: Dictionary, rev: int) -> void: adopted.append([data, rev]))
+
+
+func _conn() -> FakeServerConnection:
+	return conns.back()
+
+
+func _types(c: FakeServerConnection) -> Array:
+	return c.sent.map(func(m: Dictionary) -> String: return m["t"])
+
+
+func _cb(ok: bool, m: Dictionary) -> void:
+	calls.append([ok, m])
+
+
+func _last_sent() -> Dictionary:
+	return _conn().sent.back()
+
+
+## 부팅: 연결·등록·profile_get → profile
+func _boot() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome"})
+	_conn().push({"t": "registered", "account_id": "ABCDEFGHJK", "secret": "s"})
+	_conn().push({"t": "profile", "rev": 1, "data": {"gold": 500}})
+	sm.advance(0.016)
+
+
+func test_start_connects_registers_and_gets_profile() -> void:
+	sm.start()
+	assert_eq(conns.size(), 0, "advance에서 연다")
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL)
+	assert_eq(_types(_conn()), ["hello", "register", "profile_get"])
+	_conn().push({"t": "registered", "account_id": "ABCDEFGHJK", "secret": "s"})
+	_conn().push({"t": "profile", "rev": 3, "data": {"gold": 9}})
+	sm.advance(0.016)
+	assert_eq(accounts.creds(URL), {"account_id": "ABCDEFGHJK", "secret": "s"})
+	assert_eq(adopted, [[{"gold": 9}, 3]], "rev를 비교하지 않고 받는다")
+
+
+func test_request_sends_meta_with_increasing_id_and_adopts_result() -> void:
+	_boot()
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	var m := _last_sent()
+	assert_eq(m["t"], "meta")
+	assert_eq(m["op"], "box_open")
+	assert_eq(m["box"], "normal")
+	assert_eq(m["n"], 1)
+	var id: int = m["id"]
+	_conn().push({"t": "meta_result", "id": id, "ok": true, "rev": 2, "data": {"gold": 1}, "items": [{"kind": "gold", "amount": 5}]})
+	sm.advance(0.016)
+	assert_eq(adopted.back(), [{"gold": 1}, 2])
+	assert_eq(calls.size(), 1)
+	assert_true(calls[0][0])
+	assert_eq(calls[0][1]["items"], [{"kind": "gold", "amount": 5}])
+	sm.request("unit_upgrade", {"unit": "cpu"}, _cb)
+	sm.advance(0.016)
+	assert_eq(_last_sent()["id"], id + 1)
+
+
+func test_refused_result_calls_back_not_ok_and_still_adopts() -> void:
+	_boot()
+	sm.request("unit_upgrade", {"unit": "cpu"}, _cb)
+	sm.advance(0.016)
+	_conn().push({"t": "meta_result", "id": _last_sent()["id"], "ok": false, "code": "DENIED", "rev": 1, "data": {"gold": 500}})
+	sm.advance(0.016)
+	assert_eq(adopted.size(), 2)
+	assert_false(calls[0][0])
+	assert_eq(calls[0][1]["code"], "DENIED")
+
+
+func test_one_request_at_a_time() -> void:
+	_boot()
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.request("unit_upgrade", {"unit": "b"}, _cb)
+	sm.advance(0.016)
+	sm.advance(0.016)
+	var metas: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta")
+	assert_eq(metas.size(), 1, "응답 전에는 다음을 보내지 않는다")
+	_conn().push({"t": "meta_result", "id": metas[0]["id"], "ok": true, "rev": 2, "data": {}})
+	sm.advance(0.016)
+	sm.advance(0.016)
+	metas = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta")
+	assert_eq(metas.size(), 2)
+	assert_eq(metas[1]["unit"], "b")
+
+
+func test_request_before_boot_waits_for_profile() -> void:
+	sm.start()
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	assert_eq(_types(_conn()), ["hello", "register", "profile_get"])
+	_conn().push({"t": "profile", "rev": 1, "data": {}})
+	sm.advance(0.016)
+	assert_eq(_types(_conn()).back(), "meta")
+
+
+func test_disconnect_fails_plain_request_and_gets_profile_again() -> void:
+	_boot()
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	assert_eq(calls, [[false, {"code": "OFFLINE"}]], "상자는 다시 보내지 않는다")
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	assert_eq(conns.size(), 2)
+	assert_eq(_types(_conn()).filter(func(t: String) -> bool: return t != "hello"), ["profile_get"], "서버에서 처리됐을 수 있으니 받아서 맞춘다")
+
+
+func test_disconnect_resends_retry_request() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m1", "recording": {}, "forfeit": false}, _cb, true)
+	sm.advance(0.016)
+	var id: int = _last_sent()["id"]
+	_conn().simulate_close()
+	sm.advance(0.016)
+	assert_eq(calls, [])
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	assert_eq(conns.size(), 2)
+	var m := _last_sent()
+	assert_eq(m["op"], "match_result")
+	assert_eq(m["id"], id, "같은 요청")
+	_conn().push({"t": "meta_result", "id": id, "ok": true, "rev": 3, "data": {}, "reward": {"gold": 10, "xp": 1}})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 1)
+	assert_true(calls[0][0])
+
+
+func test_timeout_is_handled_like_disconnect() -> void:
+	_boot()
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	var c := _conn()
+	sm.advance(ServerMeta.REQUEST_TIMEOUT_MS / 1000.0 - 1.0)
+	assert_eq(calls, [])
+	sm.advance(1.1)
+	assert_true(c.is_closed())
+	assert_eq(calls, [[false, {"code": "OFFLINE"}]])
+
+
+func test_match_result_waits_longer() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m1", "recording": {}, "forfeit": false}, _cb, true)
+	sm.advance(0.016)
+	var c := _conn()
+	sm.advance(ServerMeta.REQUEST_TIMEOUT_MS / 1000.0 + 1.0)
+	assert_false(c.is_closed(), "재생 검증을 기다린다")
+	sm.advance(ServerMeta.RESULT_TIMEOUT_MS / 1000.0)
+	assert_true(c.is_closed())
+	assert_eq(calls, [], "retry는 다시 보낸다")
+
+
+func test_auth_failed_clears_account_and_registers_again() -> void:
+	accounts.save(URL, "OLDACCOUNT", "bad")
+	sm.start()
+	sm.advance(0.016)
+	assert_eq(_conn().sent[0]["account_id"], "OLDACCOUNT")
+	_conn().push({"t": "error", "code": "AUTH_FAILED"})
+	_conn().push({"t": "error", "code": "AUTH_REQUIRED"})
+	sm.advance(0.016)
+	assert_eq(accounts.creds(URL), {})
+	assert_true(conns[0].is_closed())
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	assert_eq(conns.size(), 2)
+	assert_eq(_types(_conn()), ["hello", "register", "profile_get"])
+
+
+func test_auth_failed_keeps_plain_request_queued() -> void:
+	accounts.save(URL, "OLDACCOUNT", "bad")
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	_conn().push({"t": "error", "code": "AUTH_FAILED"})
+	sm.advance(0.016)
+	assert_eq(calls, [], "서버가 처리하지 않았다")
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	assert_eq(_types(_conn()), ["hello", "register", "meta"])
+
+
+func test_bad_request_fails_request() -> void:
+	_boot()
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	_conn().push({"t": "error", "code": "BAD_REQUEST"})
+	sm.advance(0.016)
+	assert_eq(calls, [[false, {"code": "BAD_REQUEST"}]])
+	assert_false(_conn().is_closed())
+
+
+func test_freed_callback_object_is_not_called() -> void:
+	_boot()
+	var holder := Node.new()
+	var hits := [0]
+	sm.request("unit_upgrade", {"unit": "a"}, func(_ok: bool, _m: Dictionary) -> void: hits[0] += 1)
+	sm.request("unit_upgrade", {"unit": "b"}, Callable(holder, "queue_free"))
+	holder.free()
+	sm.advance(0.016)
+	_conn().push({"t": "meta_result", "id": _last_sent()["id"], "ok": true, "rev": 2, "data": {}})
+	sm.advance(0.016)
+	sm.advance(0.016)
+	_conn().push({"t": "meta_result", "id": _last_sent()["id"], "ok": true, "rev": 3, "data": {}})
+	sm.advance(0.016)
+	assert_eq(hits[0], 1)
+	assert_eq(adopted.size(), 3, "받은 프로필은 그대로 넣는다 (부팅 + 둘)")
+
+
+func test_idle_connection_closes() -> void:
+	_boot()
+	for i in 3:
+		sm.advance(3.0)
+		_conn().push({"t": "pong"})
+	sm.advance(1.1)
+	assert_true(_conn().is_closed(), "pong은 활동이 아니다")
+
+
+func test_connection_failure_backs_off() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.advance(4.9)
+	assert_eq(conns.size(), 1, "5초 전에는 다시 열지 않는다")
+	sm.advance(0.2)
+	assert_eq(conns.size(), 2)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.advance(9.9)
+	assert_eq(conns.size(), 2, "두 배")
+	sm.advance(0.2)
+	assert_eq(conns.size(), 3)
+
+
+func test_backoff_is_capped() -> void:
+	sm.start()
+	for i in 10:
+		sm.advance(61.0)
+		_conn().simulate_close()
+		sm.advance(0.016)
+	var n := conns.size()
+	sm.advance(ServerMeta.RETRY_MAX_MS / 1000.0 + 0.1)
+	assert_eq(conns.size(), n + 1)
+
+
+func test_new_plain_request_tries_right_away() -> void:
+	# 사람이 누른 요청은 재시도 간격을 기다리지 않는다 (응답을 오래 기다리지 않게)
+	sm.start()
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	assert_eq(conns.size(), 2)
+
+
+func test_is_idle() -> void:
+	assert_true(sm.is_idle())
+	sm.start()
+	assert_false(sm.is_idle())
+
+
+## 최종 리뷰 I1: match_result는 재생을 기다리는 동안 다른 요청을 막지 않는다
+func test_match_result_does_not_block_other_requests() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m1", "recording": {}, "forfeit": false}, _cb, true)
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	var metas: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta")
+	assert_eq(metas.map(func(m: Dictionary) -> String: return m["op"]), ["match_result", "box_open"])
+	_conn().push({"t": "meta_result", "id": metas[1]["id"], "ok": true, "rev": 2, "data": {}, "items": []})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 1, "상자 응답 먼저")
+	_conn().push({"t": "meta_result", "id": metas[0]["id"], "ok": true, "rev": 3, "data": {}, "reward": {"gold": 1, "xp": 0}})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 2)
+	assert_eq(calls[1][1]["reward"], {"gold": 1, "xp": 0})
+	assert_true(sm.is_idle())
+
+
+## 최종 리뷰 I1: 다시 보내는 요청이 서버에 닿지 않는 동안 뒤의 요청은 OFFLINE으로 끝난다 (끝없이 기다리지 않는다)
+func test_plain_request_behind_stuck_retry_fails_offline() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	assert_eq(conns.size(), 2, "바로 다시 연결해 본다")
+	assert_eq(_types(_conn()), ["hello", "register", "profile_get"], "profile_get 응답 전에는 보내지 않는다")
+	_conn().simulate_close()
+	sm.advance(0.016)
+	assert_eq(calls, [[false, {"code": "OFFLINE"}]])
+	sm.advance(ServerMeta.RETRY_MAX_MS / 1000.0)
+	assert_eq(_types(_conn()).back(), "profile_get", "profile_get은 계속 다시 보낸다")
+
+
+func test_offline_keeps_retry_and_fails_plain_sent_together() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m1", "recording": {}, "forfeit": false}, _cb, true)
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	assert_eq(calls, [[false, {"code": "OFFLINE"}]], "상자만 실패, 결과는 남는다")
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	var ops: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta").map(func(m: Dictionary) -> String: return m["op"])
+	assert_eq(ops, ["match_result"])

@@ -1,0 +1,155 @@
+package com.fabdefense.server.econ;
+
+import com.fabdefense.server.game.Client;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
+
+/**
+ * 보상을 받을 수 있는 판 목록 (37 §4). 메모리이고, 시작 뒤 ttl이 지나면 없는 판이 된다.
+ * 자리 상태(보상·2배·검증 중)는 Entry로 잠근다. 잠금 순서: 계정 잠금 → Entry (반대로 잡지 않는다).
+ */
+public final class MatchBook {
+    /** 검증 중에 같은 판 결과를 다시 보낸 요청 (연결, 요청 id) */
+    public record Waiter(Client client, long id) {
+    }
+
+    public static final class Seat {
+        public final String account;
+        /** 준 판 보상 (없으면 null) */
+        MetaRules.Reward reward;
+        /** 광고 2배로 더 준 보상 (없으면 null) */
+        MetaRules.Reward doubled;
+        boolean verifying;
+        /** 검증 중에 같은 결과를 다시 보낸 요청들 */
+        final List<Waiter> waiters = new ArrayList<>();
+
+        Seat(String account) {
+            this.account = account;
+        }
+    }
+
+    public static final class Entry {
+        public final String id;
+        public final String version;
+        public final Map<String, Object> config;
+        public final boolean solo;
+        public final int difficulty;
+        public final long startedMs;
+        /** 협동만. 혼자 하기는 null */
+        public final MatchLog log;
+        final Seat[] seats;
+
+        Entry(String id, String version, Map<String, Object> config, boolean solo, int difficulty, long startedMs,
+                MatchLog log, List<String> accounts) {
+            this.id = id;
+            this.version = version;
+            this.config = config;
+            this.solo = solo;
+            this.difficulty = difficulty;
+            this.startedMs = startedMs;
+            this.log = log;
+            this.seats = accounts.stream().map(Seat::new).toArray(Seat[]::new);
+        }
+
+        /** 계정의 자리 번호, 없으면 −1 */
+        public int seatOf(String account) {
+            for (int s = 0; s < seats.length; s++) {
+                if (account.equals(seats[s].account)) {
+                    return s;
+                }
+            }
+            return -1;
+        }
+    }
+
+    /** 만료 판 지우기 간격: 판을 넣을 때마다 전부 훑지 않는다 (협동은 Lobby 잠금 안에서 넣는다) */
+    static final long PURGE_INTERVAL_MS = 1000;
+
+    private final Map<String, Entry> entries = new ConcurrentHashMap<>();
+    /** 계정별 혼자 하기 판 id (넣은 순서) */
+    private final Map<String, ArrayDeque<String>> soloOf = new ConcurrentHashMap<>();
+    private final LongSupplier nowMs;
+    private final long ttlMs;
+    private final int maxOpenSolo;
+    private long lastPurge = Long.MIN_VALUE;
+
+    public MatchBook(LongSupplier nowMs, long ttlMs, int maxOpenSolo) {
+        this.nowMs = nowMs;
+        this.ttlMs = ttlMs;
+        this.maxOpenSolo = maxOpenSolo;
+    }
+
+    /** accounts = 자리 순서 (계정이 없는 자리는 null — 보상을 받을 수 없다) */
+    public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
+            MatchLog log, List<String> accounts) {
+        long now = nowMs.getAsLong();
+        synchronized (this) {
+            if (now - lastPurge >= PURGE_INTERVAL_MS) {
+                lastPurge = now;
+                purge();
+            }
+        }
+        Entry e = new Entry(id, version, config, solo, difficulty, now, log, accounts);
+        entries.put(id, e);
+        if (solo) {
+            capSolo(accounts.get(0), id);
+        }
+        return e;
+    }
+
+    /** 계정의 혼자 하기 판이 maxOpenSolo를 넘으면 검증 중이 아닌 오래된 판부터 뺀다 (최종 리뷰 I3) */
+    private void capSolo(String account, String id) {
+        ArrayDeque<String> q = soloOf.computeIfAbsent(account, k -> new ArrayDeque<>());
+        synchronized (q) {
+            q.addLast(id);
+            q.removeIf(x -> !entries.containsKey(x));
+            var it = q.iterator();
+            while (q.size() > maxOpenSolo && it.hasNext()) {
+                String old = it.next();
+                Entry e = entries.get(old);
+                if (e == null) {
+                    it.remove();
+                    continue;
+                }
+                boolean busy;
+                synchronized (e) {
+                    busy = e.seats[0].verifying;
+                }
+                if (!old.equals(id) && !busy) {
+                    entries.remove(old);
+                    it.remove();
+                }
+            }
+        }
+    }
+
+    /** 없거나 만료면 null */
+    public Entry get(String id) {
+        Entry e = entries.get(id);
+        if (e == null) {
+            return null;
+        }
+        if (expired(e)) {
+            entries.remove(id, e);
+            return null;
+        }
+        return e;
+    }
+
+    public int size() {
+        purge();
+        return entries.size();
+    }
+
+    private boolean expired(Entry e) {
+        return nowMs.getAsLong() - e.startedMs >= ttlMs;
+    }
+
+    private void purge() {
+        entries.values().removeIf(this::expired);
+    }
+}

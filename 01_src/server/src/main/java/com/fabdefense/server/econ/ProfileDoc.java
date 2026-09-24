@@ -1,0 +1,144 @@
+package com.fabdefense.server.econ;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * 서버 프로필 (구현사항 37 §3). 클라이언트 Profile(13 §4)과 같은 JSON 모양이고, difficulty·settings는 없다 (기기에만).
+ * 읽기는 너그럽다: 없거나 타입이 틀린 값은 기본값.
+ */
+public final class ProfileDoc {
+    public static final int VERSION = 1;
+
+    public long gold;
+    public long diamonds;
+    public long cores;
+    public long parts;
+    public final Map<String, Long> cards = new LinkedHashMap<>();
+    public final Map<String, Long> unitLevels = new LinkedHashMap<>();
+    public final Map<String, Long> facilityLevels = new LinkedHashMap<>();
+    public long passSeason = -1;
+    public long passXp;
+    public boolean passPremium;
+    public List<Long> claimedFree = new ArrayList<>();
+    public List<Long> claimedPremium = new ArrayList<>();
+    public String adsDay = "";
+    public Map<String, Long> adCounts = new LinkedHashMap<>();
+    public boolean adFree;
+    public boolean starterPackBought;
+
+    public static ProfileDoc start(MetaData d) {
+        ProfileDoc p = new ProfileDoc();
+        JsonNode s = d.startProfile();
+        p.gold = s.get("gold").longValue();
+        p.diamonds = s.get("diamonds").longValue();
+        p.cores = s.get("cores").longValue();
+        p.parts = s.get("parts").longValue();
+        return p;
+    }
+
+    public static ProfileDoc fromJson(JsonNode d) {
+        ProfileDoc p = new ProfileDoc();
+        if (d == null || !d.isObject()) {
+            return p;
+        }
+        p.gold = num(d, "gold", 0);
+        p.diamonds = num(d, "diamonds", 0);
+        p.cores = num(d, "cores", 0);
+        p.parts = num(d, "parts", 0);
+        numMap(d.get("cards"), p.cards);
+        numMap(d.get("unit_levels"), p.unitLevels);
+        numMap(d.get("facility_levels"), p.facilityLevels);
+        JsonNode ps = d.get("pass");
+        if (ps != null && ps.isObject()) {
+            p.passSeason = num(ps, "season", -1);
+            p.passXp = num(ps, "xp", 0);
+            p.passPremium = bool(ps, "premium");
+            p.claimedFree = numList(ps.get("claimed_free"));
+            p.claimedPremium = numList(ps.get("claimed_premium"));
+        }
+        JsonNode ad = d.get("ads");
+        if (ad != null && ad.isObject()) {
+            JsonNode day = ad.get("day");
+            p.adsDay = day != null && day.isString() ? day.asString() : "";
+            numMap(ad.get("counts"), p.adCounts);
+        }
+        p.adFree = bool(d, "ad_free");
+        p.starterPackBought = bool(d, "starter_pack_bought");
+        return p;
+    }
+
+    public Map<String, Object> toMap() {
+        Map<String, Object> pass = new LinkedHashMap<>();
+        pass.put("season", passSeason);
+        pass.put("xp", passXp);
+        pass.put("premium", passPremium);
+        pass.put("claimed_free", List.copyOf(claimedFree));
+        pass.put("claimed_premium", List.copyOf(claimedPremium));
+        Map<String, Object> ads = new LinkedHashMap<>();
+        ads.put("day", adsDay);
+        ads.put("counts", new LinkedHashMap<>(adCounts));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("version", VERSION);
+        m.put("gold", gold);
+        m.put("diamonds", diamonds);
+        m.put("cores", cores);
+        m.put("parts", parts);
+        m.put("cards", new LinkedHashMap<>(cards));
+        m.put("unit_levels", new LinkedHashMap<>(unitLevels));
+        m.put("facility_levels", new LinkedHashMap<>(facilityLevels));
+        m.put("pass", pass);
+        m.put("ads", ads);
+        m.put("ad_free", adFree);
+        m.put("starter_pack_bought", starterPackBought);
+        return m;
+    }
+
+    public long unitLevel(String id) {
+        return unitLevels.getOrDefault(id, 1L);
+    }
+
+    public long facilityLevel(String id) {
+        return facilityLevels.getOrDefault(id, 0L);
+    }
+
+    public long cardCount(String id) {
+        return cards.getOrDefault(id, 0L);
+    }
+
+    private static long num(JsonNode d, String k, long def) {
+        JsonNode v = d.get(k);
+        return v != null && v.isNumber() ? v.longValue() : def;
+    }
+
+    private static boolean bool(JsonNode d, String k) {
+        JsonNode v = d.get(k);
+        return v != null && v.isBoolean() && v.booleanValue();
+    }
+
+    private static void numMap(JsonNode v, Map<String, Long> out) {
+        if (v == null || !v.isObject()) {
+            return;
+        }
+        for (var e : v.properties()) {
+            if (e.getValue().isNumber()) {
+                out.put(e.getKey(), e.getValue().longValue());
+            }
+        }
+    }
+
+    private static List<Long> numList(JsonNode v) {
+        List<Long> out = new ArrayList<>();
+        if (v != null && v.isArray()) {
+            for (JsonNode x : v) {
+                if (x.isNumber()) {
+                    out.add(x.longValue());
+                }
+            }
+        }
+        return out;
+    }
+}

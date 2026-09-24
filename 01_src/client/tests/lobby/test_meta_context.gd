@@ -59,10 +59,11 @@ func test_save_bumps_rev() -> void:
 	assert_eq(_ctx().profile.rev, r + 1, "로컬에도 rev")
 
 
-func test_no_server_has_no_sync() -> void:
+func test_no_server_has_no_server_meta() -> void:
 	var c := _ctx()
 	c.use_server("")
-	assert_null(c.sync)
+	assert_null(c.server)
+	assert_false(c.is_server())
 	c.advance(1.0)
 
 
@@ -76,24 +77,46 @@ func _server_ctx(conns: Array) -> MetaContext:
 	return c
 
 
-func test_server_ctx_shares_accounts_and_marks_dirty() -> void:
+## 서버 부팅: 연결·profile_get → 서버 프로필
+func _boot(c: MetaContext, conns: Array, server: Profile = null) -> void:
+	c.advance(0.016)
+	var sp := server if server != null else Profile.new_from(c.meta)
+	conns.back().push({"t": "profile", "rev": 1, "data": _json(sp.to_dict())})
+	c.advance(0.016)
+
+
+func _json(d: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(d))
+
+
+func _last(conns: Array) -> Dictionary:
+	return conns.back().sent.back()
+
+
+## 보낸 meta 요청에 서버가 답한다 (프로필 = server)
+func _answer(c: MetaContext, conns: Array, ok: bool, server: Profile, rev: int, extra := {}) -> void:
+	var m := {"t": "meta_result", "id": _last(conns)["id"], "ok": ok, "rev": rev, "data": _json(server.to_dict())}
+	m.merge(extra)
+	conns.back().push(_json(m))
+	c.advance(0.016)
+
+
+func test_server_ctx_shares_accounts_and_starts() -> void:
 	var conns := []
 	var c := _server_ctx(conns)
-	assert_not_null(c.sync)
-	assert_eq((c.matchmaker as ServerMatchmaker).accounts, c.accounts, "매칭과 동기화가 같은 계정")
+	assert_true(c.is_server())
+	assert_eq((c.matchmaker as ServerMatchmaker).accounts, c.accounts, "매칭과 메타 연결이 같은 계정")
+	assert_eq(c.utc_offset_sec, ServerProtocol.AD_DAY_OFFSET_SEC, "광고 하루 = 서버 기준")
 	c.advance(0.016)
 	assert_eq(conns.size(), 1, "use_server가 start")
-	conns[0].push({"t": "profile", "rev": c.profile.rev, "data": c.profile.to_dict()})
-	c.advance(0.016)
-	c.save()
-	c.advance(2.1)
-	var puts: Array = conns.back().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "profile_put")
-	assert_eq(puts.size(), 1, "save → 동기화 표시")
+	assert_eq(conns[0].sent.back(), {"t": "profile_get"})
 
 
-func test_adopted_updates_same_profile_object() -> void:
+func test_adopted_updates_same_profile_object_and_keeps_device_values() -> void:
 	var conns := []
 	var c := _server_ctx(conns)
+	c.profile.difficulty = 1
+	c.profile.settings["lang"] = "ja"
 	var p := c.profile
 	_changed = 0
 	c.profile_changed.connect(func() -> void: _changed += 1)
@@ -101,15 +124,333 @@ func test_adopted_updates_same_profile_object() -> void:
 	server.gold = 4321
 	server.unit_levels["cpu"] = 6
 	c.advance(0.016)
-	conns[0].push({"t": "profile", "rev": 40, "data": JSON.parse_string(JSON.stringify(server.to_dict()))})
+	conns[0].push({"t": "profile", "rev": 40, "data": _json(server.to_dict())})
 	c.advance(0.016)
 	assert_same(c.profile, p, "화면이 들고 있는 참조가 그대로")
 	assert_eq(p.gold, 4321)
 	assert_eq(p.unit_level("cpu"), 6)
-	assert_eq(p.rev, 40, "rev를 올리지 않는다")
+	assert_eq(p.rev, 40)
+	assert_eq(p.difficulty, 1, "난이도는 기기 값")
+	assert_eq(p.settings["lang"], "ja", "설정은 기기 값")
 	assert_eq(_changed, 1)
 	var again := _ctx()
 	assert_eq(again.profile.gold, 4321, "로컬 파일에도")
 	assert_eq(again.profile.rev, 40)
-	c.advance(5.0)
-	assert_eq(conns.back().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "profile_put"), [], "받은 것을 다시 올리지 않는다")
+
+
+func test_server_save_stores_locally_only() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var r := c.profile.rev
+	c.profile.difficulty = 1
+	c.save()
+	c.advance(11.0)
+	assert_eq(c.profile.rev, r, "rev를 올리지 않는다")
+	assert_eq(_ctx().profile.difficulty, 1)
+	for fc: FakeServerConnection in conns:
+		for m: Dictionary in fc.sent:
+			assert_ne(m["t"], "profile_put")
+			assert_ne(m["t"], "meta", "save는 서버로 올리지 않는다")
+
+
+# ── 서버 없음: 동작 함수가 지금 규칙과 같다 ─────────────────────────
+
+
+func test_local_upgrade_and_facility() -> void:
+	var c := _ctx()
+	var got := []
+	var cb := func(ok: bool, res: Dictionary) -> void: got.append([ok, res])
+	c.profile.cards["cpu"] = 99
+	c.profile.gold = 99999
+	c.profile.parts = 999
+	var lv := c.profile.unit_level("cpu")
+	c.upgrade_unit("cpu", cb)
+	assert_eq(got[0], [true, {}])
+	assert_eq(c.profile.unit_level("cpu"), lv + 1)
+	assert_eq(_ctx().profile.unit_level("cpu"), lv + 1, "저장")
+	c.upgrade_unit("nope", cb)
+	assert_eq(got[1], [false, {"code": "DENIED"}])
+	var fid: String = c.meta.raw["facilities"][0]["id"]
+	c.level_up_facility(fid, cb)
+	assert_true(got[2][0])
+	assert_eq(c.profile.facility_level(fid), 1)
+
+
+func test_local_open_box_same_as_rules() -> void:
+	var c := _ctx()
+	var box: String = c.meta.raw["boxes"][0]["id"]
+	c.profile.diamonds = 100000
+	c.profile.gold = 100000
+	var twin := _ctx()
+	twin.profile.copy_from(c.profile)
+	var expect := BoxOpener.open(twin.profile, twin.meta, twin.defs, box, twin.rng, true)
+	var got := []
+	c.open_box(box, 1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["items"], expect, "같은 씨앗이면 같은 결과")
+	twin.profile.rev += 1
+	assert_eq(c.profile.to_dict(), twin.profile.to_dict(), "저장하면 rev +1")
+	c.open_box(box, 10, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[1][0])
+	assert_gte(got[1][1]["items"].size(), 10)
+
+
+func test_local_open_box_refused_changes_nothing() -> void:
+	var c := _ctx()
+	c.profile.diamonds = 0
+	c.profile.gold = 0
+	var before := c.profile.to_dict()
+	var got := []
+	c.open_box(c.meta.raw["boxes"][0]["id"], 1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[0][0])
+	assert_eq(c.profile.to_dict(), before)
+
+
+func test_local_start_solo() -> void:
+	var c := _ctx()
+	c.profile.difficulty = 1
+	var got := []
+	c.start_solo(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["match_id"], "")
+	var cfg: MatchConfig = got[0][1]["config"]
+	assert_true(cfg.solo)
+	assert_eq(cfg.difficulty, 1)
+	assert_between(cfg.seed_value, 1, 2147483646)
+
+
+func test_local_match_reward_and_forfeit() -> void:
+	var c := _ctx()
+	var g := c.profile.gold
+	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 10, "fast_boss_kills": 1, "difficulty": 0}
+	var got := []
+	var done := []
+	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
+	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	var expect := MatchRewards.compute(c.meta, result)
+	assert_eq(got[0], [true, {"reward": expect}])
+	assert_eq(c.profile.gold, g + expect["gold"])
+	assert_eq(done, [["", true, expect]])
+	var lost := {"outcome": SimConst.Outcome.NONE, "wave_reached": MatchRewards.FORFEIT_MIN_CLEARED, "fast_boss_kills": 0, "difficulty": 0}
+	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[1][1]["reward"], {"gold": 0, "xp": 0}, "깬 웨이브 = wave − 1 < 5")
+	lost["wave_reached"] = MatchRewards.FORFEIT_MIN_CLEARED + 1
+	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	var cleared := lost.duplicate()
+	cleared["wave_reached"] = MatchRewards.FORFEIT_MIN_CLEARED
+	assert_eq(got[2][1]["reward"], MatchRewards.compute(c.meta, cleared))
+
+
+func test_local_double_reward() -> void:
+	var c := _ctx()
+	var g := c.profile.gold
+	var got := []
+	c.double_reward("", {"gold": 70, "xp": 5}, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[0], [true, {"reward": {"gold": 70, "xp": 0}}])
+	assert_eq(c.profile.gold, g + 70)
+
+
+# ── 서버 있음: 요청만 보내고, 응답의 프로필로 바뀐다 ─────────────────
+
+
+func test_server_actions_send_requests_without_local_change() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.profile.cards["cpu"] = 99
+	c.profile.diamonds = 100000
+	var before := c.profile.to_dict()
+	var got := []
+	var cb := func(ok: bool, res: Dictionary) -> void: got.append([ok, res])
+	var cases := [
+		[func() -> void: c.upgrade_unit("cpu", cb), {"op": "unit_upgrade", "unit": "cpu"}],
+		[func() -> void: c.level_up_facility("f1", cb), {"op": "facility_up", "facility": "f1"}],
+		[func() -> void: c.open_box("normal", 10, cb), {"op": "box_open", "box": "normal", "n": 10}],
+		[func() -> void: c.claim_pass(3, true, cb), {"op": "pass_claim", "tier": 3, "premium": true}],
+	]
+	var server := Profile.new_from(c.meta)
+	var rev := 1
+	for k in cases:
+		(k[0] as Callable).call()
+		assert_eq(c.profile.to_dict(), before, "기기에서 바꾸지 않는다")
+		c.advance(0.016)
+		var m := _last(conns)
+		assert_eq(m["t"], "meta")
+		for f: String in k[1]:
+			assert_eq(m[f], k[1][f])
+		rev += 1
+		server.gold = 1000 + rev
+		_answer(c, conns, true, server, rev, {"items": [{"kind": "gold", "amount": 3}]})
+		before = c.profile.to_dict()
+		assert_eq(c.profile.gold, 1000 + rev, "응답의 프로필")
+		assert_eq(c.profile.rev, rev)
+	assert_eq(got.size(), 4)
+	assert_eq(got[2][1]["items"], [{"kind": "gold", "amount": 3}])
+	assert_eq(typeof(got[2][1]["items"][0]["amount"]), TYPE_INT, "정수로")
+
+
+func test_server_offline_reports_failure() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	var failed := []
+	c.request_failed.connect(func(code: String) -> void: failed.append(code))
+	c.open_box("normal", 1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	conns.back().simulate_close()
+	c.advance(0.016)
+	assert_eq(got, [[false, {"code": "OFFLINE"}]])
+	assert_eq(failed, ["OFFLINE"])
+
+
+func test_server_start_solo() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.profile.difficulty = 1
+	var got := []
+	c.start_solo(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "solo_start")
+	assert_eq(_last(conns)["difficulty"], 1)
+	var cfg := {"seed_value": 777, "difficulty": 1, "solo": true, "facility_bonus": [2, 0], "max_speed": [2, 2], "unit_meta_levels": [{"cpu": 3}, {}]}
+	_answer(c, conns, true, Profile.new_from(c.meta), 1, {"match_id": "S1", "config": cfg})
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["match_id"], "S1")
+	var mc: MatchConfig = got[0][1]["config"]
+	assert_eq(mc.seed_value, 777)
+	assert_eq(Array(mc.facility_bonus), [2, 0])
+
+
+func test_server_match_reward_sends_recording_not_result() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	var done := []
+	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
+	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 30, "fast_boss_kills": 9, "difficulty": 1}
+	c.match_reward("M1", {"version": 1, "final_turn": 5}, result, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq(m["op"], "match_result")
+	assert_eq(m["match_id"], "M1")
+	assert_eq(m["recording"], {"version": 1, "final_turn": 5})
+	assert_eq(m["forfeit"], true)
+	assert_false(m.has("result"), "결과는 서버가 재생해서 얻는다")
+	var server := Profile.new_from(c.meta)
+	server.gold = 777
+	_answer(c, conns, true, server, 2, {"reward": {"gold": 40, "xp": 4}})
+	assert_eq(got[0][1]["reward"], {"gold": 40, "xp": 4})
+	assert_eq(done, [["M1", true, {"gold": 40, "xp": 4}]])
+	assert_eq(c.profile.gold, 777)
+
+
+func test_server_match_reward_without_match_id_fails() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	var got := []
+	c.match_reward("", {}, {}, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got, [[false, {"code": "UNKNOWN_MATCH"}]])
+
+
+func test_server_double_reward() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	c.double_reward("M1", {"gold": 70, "xp": 5}, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq([m["op"], m["kind"], m["match_id"]], ["ad_reward", "double_reward", "M1"])
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"reward": {"gold": 70, "xp": 0}})
+	assert_eq(got[0][1]["reward"], {"gold": 70, "xp": 0})
+
+
+func test_server_purchase_finishes_after_reply() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.purchase_finished.connect(func(id: String, granted: bool) -> void: fin.append([id, granted]))
+	var d := c.profile.diamonds
+	assert_true(c.purchase("diamonds_s"))
+	assert_eq(c.purchase_pending, "diamonds_s", "서버 응답까지 기다린다")
+	assert_eq(c.profile.diamonds, d, "기기에서 지급하지 않는다")
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq(m["op"], "purchase")
+	assert_eq(m["product"], "diamonds_s")
+	assert_true(str(m["receipt"]).begins_with("fake:diamonds_s:"))
+	assert_eq(fin, [])
+	var server := Profile.new_from(c.meta)
+	server.diamonds = d + 120
+	_answer(c, conns, true, server, 2, {"items": []})
+	assert_eq(c.purchase_pending, "")
+	assert_eq(fin, [["diamonds_s", true]])
+	assert_eq(c.profile.diamonds, d + 120)
+
+
+func test_server_purchase_is_resent_after_disconnect() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.purchase("diamonds_s")
+	c.advance(0.016)
+	var receipt: String = _last(conns)["receipt"]
+	conns.back().simulate_close()
+	c.advance(0.016)
+	assert_eq(c.purchase_pending, "diamonds_s")
+	c.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	assert_eq(_last(conns)["receipt"], receipt, "같은 영수증으로 다시")
+
+
+func test_server_purchase_refused() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.purchase_finished.connect(func(id: String, granted: bool) -> void: fin.append([id, granted]))
+	c.purchase("diamonds_s")
+	c.advance(0.016)
+	_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "RECEIPT_INVALID"})
+	assert_eq(fin, [["diamonds_s", false]])
+	assert_eq(c.purchase_pending, "")
+
+
+func test_server_ad_reward_granted_by_server() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, items: Array) -> void: fin.append([kind, rewarded, items]))
+	var g := c.profile.gold
+	assert_true(c.show_ad("gold"))
+	assert_eq(c.ad_pending, "gold", "응답까지 기다린다")
+	assert_eq(c.profile.gold, g)
+	assert_false(c.show_ad("free_box"), "기다리는 동안 다른 광고 없음")
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq([m["op"], m["kind"]], ["ad_reward", "gold"])
+	assert_false(m.has("match_id"))
+	var server := Profile.new_from(c.meta)
+	server.gold = g + 200
+	_answer(c, conns, true, server, 2, {"items": [{"kind": "gold", "amount": 200}]})
+	assert_eq(c.ad_pending, "")
+	assert_eq(fin, [["gold", true, [{"kind": "gold", "amount": 200}]]])
+	assert_eq(c.profile.gold, g + 200)
+
+
+func test_server_double_reward_ad_only_notifies() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, items: Array) -> void: fin.append([kind, rewarded, items]))
+	var n: int = conns.back().sent.size()
+	c.show_ad("double_reward")
+	c.advance(0.016)
+	assert_eq(fin, [["double_reward", true, []]], "지급은 double_reward()")
+	assert_eq(conns.back().sent.size(), n, "광고만으로는 보내지 않는다")

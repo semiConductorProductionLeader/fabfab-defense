@@ -2,7 +2,6 @@ package com.fabdefense.server.game;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fabdefense.server.game.AccountStore.StoredProfile;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -46,18 +45,6 @@ class AccountsTest {
         assertTrue(accounts.verify(c.accountId(), c.secret()));
         assertFalse(accounts.verify(c.accountId(), "0".repeat(64)));
         assertFalse(accounts.verify("NOPE123456", c.secret()));
-    }
-
-    @Test
-    void profileRoundTripAndStale() {
-        String id = accounts.register().accountId();
-        assertEquals(0, accounts.storedRev(id));
-        assertNull(accounts.profile(id));
-        assertTrue(accounts.putProfile(id, 2, "{\"a\":1}"));
-        assertEquals(new StoredProfile(2, "{\"a\":1}"), accounts.profile(id));
-        assertFalse(accounts.putProfile(id, 2, "{\"a\":2}"));
-        assertFalse(accounts.putProfile(id, 1, "{\"a\":3}"));
-        assertEquals(2, accounts.storedRev(id));
     }
 
     @Test

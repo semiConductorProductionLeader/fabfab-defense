@@ -29,4 +29,10 @@ public interface AccountStore {
     List<Long> leavesSince(String id, long since);
 
     void deleteLeavesBefore(String id, long before);
+
+    /** 결제 거래 기록 (37 §3). 거래 id가 이미 있으면 false */
+    boolean addPurchase(String receipt, String accountId, String product, long at);
+
+    /** 거래 id를 기록한 계정. 없으면 null */
+    String purchaseAccount(String receipt);
 }

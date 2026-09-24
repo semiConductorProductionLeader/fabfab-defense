@@ -175,7 +175,7 @@ func test_fake_services_hold_until_resolve() -> void:
 	assert_eq(got, [["gold", true]])
 	var iap := FakeIap.new()
 	var bought := []
-	iap.purchased.connect(func(id: String, ok: bool) -> void: bought.append([id, ok]))
+	iap.purchased.connect(func(id: String, ok: bool, _r: String) -> void: bought.append([id, ok]))
 	iap.hold = true
 	iap.purchase("diamonds_s")
 	assert_eq(bought.size(), 0)
@@ -306,7 +306,7 @@ func test_purchase_locks_while_pending() -> void:
 	var s := _shop()
 	var iap := app.ctx.iap as FakeIap
 	var calls := [0]
-	iap.purchased.connect(func(_id: String, _ok: bool) -> void: calls[0] += 1)
+	iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
 	app.ctx.profile.diamonds = 0
 	iap.hold = true
 	s.product_buttons["diamonds_s"].pressed.emit()
@@ -358,7 +358,7 @@ func test_premium_buy_confirm_under_7_days() -> void:
 	var t := _pass_tab(250)
 	var l := _lobby_now()
 	var calls := [0]
-	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool) -> void: calls[0] += 1)
+	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
 	assert_string_contains(t.time_label.text, tr("TIME_DH").format({"d": 6, "h": 0}))
 	t.premium_button.pressed.emit()
 	assert_true(l.confirm.visible, "확인 먼저")
@@ -407,7 +407,7 @@ func test_purchase_pending_survives_rebuild() -> void:
 	var s := _shop()
 	var iap := app.ctx.iap as FakeIap
 	var calls := [0]
-	iap.purchased.connect(func(_id: String, _ok: bool) -> void: calls[0] += 1)
+	iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
 	iap.hold = true
 	s.product_buttons["starter_pack"].pressed.emit()
 	_lobby_now().settings.locale_buttons["en"].pressed.emit()

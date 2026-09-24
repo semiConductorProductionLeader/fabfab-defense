@@ -1,0 +1,193 @@
+class_name ServerMeta
+extends RefCounted
+## 서버 메타 연결 (구현사항 37 §7). 서버 프로필이 기준이고, 재화를 바꾸는 동작은 meta 요청으로 보낸다.
+## 대기열에 넣고 한 번에 요청 하나. 단 match_result는 서버가 재생 뒤 따로 답하므로 기다리는 동안 다음 요청을 막지 않는다.
+## 응답의 프로필은 늘 adopted로 넘긴다.
+
+## 서버 프로필을 받았다. 받는 쪽이 프로필에 넣는다 (rev를 비교하지 않는다)
+signal adopted(data: Dictionary, rev: int)
+
+const REQUEST_TIMEOUT_MS := 15000
+## match_result는 서버가 녹화를 다시 돌린 뒤 답한다 (37 §5)
+const RESULT_TIMEOUT_MS := 180000
+const RETRY_MS := 5000
+const RETRY_MAX_MS := 60000
+const IDLE_CLOSE_MS := 10000
+
+var url := ""
+var accounts: AccountStore
+## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
+var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
+var conn: ServerConnection
+
+## advance의 누적 시계 (ms)
+var _now := 0
+## 보낼 요청 [{msg, cb, retry, timeout_ms, parallel, sent_at}] (맨 앞부터)
+var _queue: Array = []
+## 보내고 응답을 기다리는 요청 (보낸 순서)
+var _waiting: Array = []
+var _next_id := 1
+var _retry_ms := RETRY_MS
+var _retry_at := 0
+var _last_activity := 0
+
+
+func _init(p_url: String, p_accounts: AccountStore) -> void:
+	url = p_url
+	accounts = p_accounts
+
+
+## 부팅: 서버 프로필을 받는다
+func start() -> void:
+	_queue_get()
+
+
+## meta 요청 {t: meta, id, op, …args}. cb(ok, m)는 응답(meta_result 전체) 또는 실패({code})로 한 번.
+## retry면 끊겨도 다시 보낸다 (서버가 같은 요청을 한 번만 처리하는 op만)
+func request(op: String, args: Dictionary, cb: Callable, retry := false) -> void:
+	var msg := {"t": "meta", "id": _next_id, "op": op}
+	_next_id += 1
+	msg.merge(args)
+	var result := op == "match_result"
+	_queue.append({"msg": msg, "cb": cb, "retry": retry, "timeout_ms": RESULT_TIMEOUT_MS if result else REQUEST_TIMEOUT_MS,
+		"parallel": result, "sent_at": 0})
+	if not retry:
+		# 사람이 누른 요청: 재시도 간격을 기다리지 않고 바로 연결해 본다
+		_retry_at = 0
+
+
+func is_idle() -> bool:
+	return _queue.is_empty() and _waiting.is_empty()
+
+
+func advance(delta_sec: float) -> void:
+	_now += roundi(delta_sec * 1000.0)
+	if conn != null:
+		_poll()
+	if conn != null and conn.is_closed():
+		conn = null
+		if not _waiting.is_empty():
+			_fail()
+	elif _timed_out():
+		_fail()
+	_act()
+
+
+func _timed_out() -> bool:
+	for q in _waiting:
+		if _now - int(q["sent_at"]) >= int(q["timeout_ms"]):
+			return true
+	return false
+
+
+## 응답 전에 다음 요청을 보내지 않는 요청이 기다리는 중
+func _blocked() -> bool:
+	for q in _waiting:
+		if not q["parallel"]:
+			return true
+	return false
+
+
+func _queue_get() -> void:
+	for q in _queue + _waiting:
+		if q["msg"]["t"] == "profile_get":
+			return
+	_queue.append({"msg": {"t": "profile_get"}, "cb": Callable(), "retry": true, "timeout_ms": REQUEST_TIMEOUT_MS,
+		"parallel": false, "sent_at": 0})
+
+
+func _poll() -> void:
+	for m in conn.poll():
+		# 연결 유지 pong·welcome은 활동이 아니다 (ServerConnection이 5초마다 ping)
+		if m.get("t") != "pong" and m.get("t") != "welcome":
+			_last_activity = _now
+		match m.get("t"):
+			"registered":
+				accounts.save(url, str(m["account_id"]), str(m["secret"]))
+			"profile":
+				_finish(func(q: Dictionary) -> bool: return q["msg"]["t"] == "profile_get")
+				if m.get("data") is Dictionary:
+					adopted.emit(m["data"], int(m.get("rev", 0)))
+			"meta_result":
+				var id := int(m.get("id", -1))
+				var q := _finish(func(w: Dictionary) -> bool: return w["msg"]["t"] == "meta" and int(w["msg"]["id"]) == id)
+				if m.get("data") is Dictionary:
+					adopted.emit(m["data"], int(m.get("rev", 0)))
+				if not q.is_empty():
+					_call(q, m.get("ok") == true, m)
+			"error":
+				var code: String = str(m.get("code", ""))
+				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED":
+					# 서버 DB가 지워졌다 등: 새로 등록한다. 보낸 요청은 처리되지 않았으니 남겨 둔다
+					if code == "AUTH_FAILED":
+						accounts.clear()
+					_drop_connection()
+					return
+				# 오류에는 id가 없다: 막는 요청(보통 방금 보낸 것)을, 없으면 가장 먼저 보낸 것을 끝낸다
+				var bq := _finish(func(w: Dictionary) -> bool: return not w["parallel"])
+				if bq.is_empty():
+					bq = _finish(func(_w: Dictionary) -> bool: return true)
+				if not bq.is_empty():
+					_call(bq, false, {"code": code})
+
+
+func _act() -> void:
+	if _queue.is_empty():
+		if _waiting.is_empty() and conn != null and _now - _last_activity >= IDLE_CLOSE_MS:
+			conn.close()
+			conn = null
+		return
+	if _blocked():
+		return
+	if conn == null:
+		if _now < _retry_at:
+			return
+		conn = connection_factory.call()
+		conn.open(url)
+		for g in ServerProtocol.greeting(accounts.creds(url), true):
+			conn.send(g)
+	while not _queue.is_empty() and not _blocked():
+		var q: Dictionary = _queue.pop_front()
+		conn.send(q["msg"])
+		q["sent_at"] = _now
+		_waiting.append(q)
+	_last_activity = _now
+
+
+## 기다리던 요청 중 맞는 첫 것을 끝낸다. 없으면 {}
+func _finish(match_fn: Callable) -> Dictionary:
+	for i in _waiting.size():
+		if match_fn.call(_waiting[i]):
+			_retry_ms = RETRY_MS
+			return _waiting.pop_at(i)
+	return {}
+
+
+func _call(q: Dictionary, ok: bool, m: Dictionary) -> void:
+	var cb: Callable = q["cb"]
+	if cb.is_valid():
+		cb.call(ok, m)
+
+
+## 연결을 버리고 재시도 간격을 늘린다. 기다리던 요청은 보낸 순서대로 대기열 맨 앞으로 돌아간다
+func _drop_connection() -> void:
+	if conn != null:
+		conn.close()
+		conn = null
+	_queue = _waiting + _queue
+	_waiting = []
+	_retry_at = _now + _retry_ms
+	_retry_ms = mini(_retry_ms * 2, RETRY_MAX_MS)
+
+
+## 끊김·응답 없음·연결 실패: retry 요청은 남겨 다시 보내고, 나머지는 (아직 안 보낸 것도) 모두 OFFLINE으로 끝낸 뒤
+## 프로필을 받아 맞춘다. 다시 보내는 요청이 서버에 닿지 않는 동안 뒤의 요청이 끝없이 기다리지 않게 (최종 리뷰 I1)
+func _fail() -> void:
+	_drop_connection()
+	var failed := _queue.filter(func(q: Dictionary) -> bool: return not q["retry"])
+	_queue = _queue.filter(func(q: Dictionary) -> bool: return q["retry"])
+	if failed.is_empty():
+		return
+	_queue_get()
+	for q in failed:
+		_call(q, false, {"code": "OFFLINE"})

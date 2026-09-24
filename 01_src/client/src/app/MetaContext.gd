@@ -7,6 +7,10 @@ signal profile_changed
 signal purchase_finished(id: String, granted: bool)
 ## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward는 items 빈 배열
 signal ad_finished(kind: String, rewarded: bool, items: Array)
+## 판 보상 응답 (구현사항 37 §7). 포기처럼 결과 화면이 없을 때 로비가 알린다
+signal match_reward_done(match_id: String, ok: bool, reward: Dictionary)
+## 서버 요청이 닿지 않았다 (code OFFLINE). 로비가 토스트로 알린다
+signal request_failed(code: String)
 
 ## 데이터는 바뀌지 않으므로 프로세스에서 한 번만 읽는다
 static var _raw_cache: Dictionary = {}
@@ -27,8 +31,8 @@ var server_url := ""
 var resume: ResumeStore
 ## 게스트 계정 (구현사항 29 §5). setup은 메모리, create_default만 파일
 var accounts: AccountStore
-## 프로필 서버 동기화. 서버 주소가 있을 때만 (use_server)
-var sync: ProfileSync
+## 서버 메타 연결 (구현사항 37 §7). 서버 주소가 있을 때만 (use_server). 있으면 재화는 서버만 바꾼다
+var server: ServerMeta
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
 var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
 var rng: RandomNumberGenerator
@@ -77,25 +81,35 @@ func use_server(url: String) -> void:
 	if url == "":
 		return
 	server_url = url
-	var mm := ServerMatchmaker.new(url, func() -> Dictionary: return ServerProtocol.meta_of(profile, meta, defs, now()))
+	var mm := ServerMatchmaker.new(url)
 	mm.connection_factory = func() -> ServerConnection: return connection_factory.call()
 	mm.accounts = accounts
 	matchmaker = mm
-	sync = ProfileSync.new(url, accounts, func() -> Profile: return profile)
-	sync.connection_factory = func() -> ServerConnection: return connection_factory.call()
-	sync.adopted.connect(_on_adopted)
-	sync.start()
+	server = ServerMeta.new(url, accounts)
+	server.connection_factory = func() -> ServerConnection: return connection_factory.call()
+	server.adopted.connect(_on_adopted)
+	server.start()
+	# 광고 하루 = 서버 기준 (KST 자정). 화면의 "오늘 남은 횟수"가 서버와 같은 날로 센다
+	utc_offset_sec = ServerProtocol.AD_DAY_OFFSET_SEC
 
 
-## 매 프레임 (App._process): 프로필 동기화
+func is_server() -> bool:
+	return server != null
+
+
+## 매 프레임 (App._process): 서버 메타 연결
 func advance(delta_sec: float) -> void:
-	if sync != null:
-		sync.advance(delta_sec)
+	if server != null:
+		server.advance(delta_sec)
 
 
-## 서버 프로필이 더 새것: 같은 Profile 객체에 넣고 로컬에 저장 (rev를 올리지 않는다, 29 §5)
+## 서버 프로필이 기준: 같은 Profile 객체에 넣고 로컬에 저장. 난이도·설정은 기기 값을 지킨다 (37 §7)
 func _on_adopted(data: Dictionary, rev: int) -> void:
+	var difficulty := profile.difficulty
+	var settings := profile.settings.duplicate(true)
 	profile.copy_from(Profile.from_dict(ServerProtocol.ints(data), meta))
+	profile.difficulty = difficulty
+	profile.settings = settings
 	profile.rev = rev
 	if not store.save_profile(profile):
 		printerr("profile save failed")
@@ -118,17 +132,128 @@ func day() -> String:
 	return Shop.day_key(now(), utc_offset_sec)
 
 
-## 프로필을 바꾼 뒤 부른다. rev를 올리고 서버 동기화를 표시한다 (29 §5).
-## 화면이 다시 그리도록 profile_changed를 낸다
+## 프로필을 바꾼 뒤 부른다. 화면이 다시 그리도록 profile_changed를 낸다.
+## 서버가 있으면 로컬 저장만 한다 (서버로 올리지 않는다 — 난이도·설정 변경만 부른다, 37 §7)
 func save() -> bool:
-	profile.rev += 1
+	if server == null:
+		profile.rev += 1
 	var ok := store.save_profile(profile)
 	if not ok:
 		printerr("profile save failed")
-	if sync != null:
-		sync.mark_dirty()
 	profile_changed.emit()
 	return ok
+
+
+# ── 동작 함수 (구현사항 37 §7). 화면은 규칙 함수 대신 이것만 부른다 ──────────
+# cb(ok, res)는 한 번. 서버가 없으면 지금 규칙으로 바로 계산·저장하고 같은 모양으로 바로 부른다.
+
+
+func upgrade_unit(unit_id: String, cb: Callable) -> void:
+	if server != null:
+		_request("unit_upgrade", {"unit": unit_id}, cb)
+		return
+	var ok := defs.unit_by_id.has(unit_id) and UnitUpgrade.upgrade(profile, meta, defs.unit_by_id[unit_id])
+	_local_done(ok, {}, cb)
+
+
+func level_up_facility(id: String, cb: Callable) -> void:
+	if server != null:
+		_request("facility_up", {"facility": id}, cb)
+		return
+	_local_done(Facility.level_up(profile, meta, id), {}, cb)
+
+
+## n = 1 또는 10. res.items = 원래 목록 (합치지 않음)
+func open_box(id: String, n: int, cb: Callable) -> void:
+	if server != null:
+		_request("box_open", {"box": id, "n": n}, cb)
+		return
+	var items := BoxOpener.open(profile, meta, defs, id, rng, true) if n == 1 else BoxOpener.open_many(profile, meta, defs, id, rng, n)
+	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
+func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
+	if server != null:
+		_request("pass_claim", {"tier": tier, "premium": premium}, cb)
+		return
+	var items := SeasonPass.claim(profile, meta, defs, now(), tier, premium, rng)
+	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
+## 혼자 하기 설정. res = {match_id (서버 없으면 ""), config: MatchConfig}
+func start_solo(cb: Callable) -> void:
+	if server == null:
+		var c := MatchSetup.solo(profile, meta, defs, now(), rng.randi_range(1, 2147483646))
+		_reply(cb, true, {"match_id": "", "config": c})
+		return
+	server.request("solo_start", {"difficulty": profile.difficulty}, func(ok: bool, m: Dictionary) -> void:
+		if not ok or not m.get("config") is Dictionary:
+			_failed(cb, m)
+			return
+		_reply(cb, true, {"match_id": str(m.get("match_id", "")), "config": ServerProtocol.config_from(m["config"])}))
+
+
+## 판 보상. 서버가 있으면 녹화를 올리고 서버가 재생한 결과로 받는다 (result는 보내지 않는다).
+## 서버가 없으면 result(MatchRewards.result_from_state)로 계산한다 (19 §4 포기 규칙 포함). res.reward = {gold, xp}
+func match_reward(match_id: String, recording: Dictionary, result: Dictionary, forfeit: bool, cb: Callable) -> void:
+	if server == null:
+		var reward := MatchRewards.forfeit_or_result(meta, result, forfeit)
+		MatchRewards.apply(profile, meta, now(), reward, false)
+		save()
+		_reply(cb, true, {"reward": reward})
+		match_reward_done.emit(match_id, true, reward)
+		return
+	if match_id == "":
+		_reply(cb, false, {"code": "UNKNOWN_MATCH"})
+		return
+	var args := {"match_id": match_id, "recording": recording, "forfeit": forfeit}
+	server.request("match_result", args, func(ok: bool, m: Dictionary) -> void:
+		var reward: Dictionary = ServerProtocol.ints(m.get("reward", {})) if ok else {}
+		if not ok:
+			_note_failure(m)
+		_reply(cb, ok, ServerProtocol.ints(m))
+		match_reward_done.emit(match_id, ok, reward), true)
+
+
+## 광고 2배 지급 (광고는 이미 봤다). res.reward = {gold: 더 받은 골드}
+func double_reward(match_id: String, reward: Dictionary, cb: Callable) -> void:
+	if server == null:
+		Shop.grant_ad(profile, meta, defs, "double_reward", day(), rng)
+		var extra := MatchRewards.apply(profile, meta, now(), {"gold": reward["gold"], "xp": 0}, false)
+		save()
+		_reply(cb, true, {"reward": extra})
+		return
+	_request("ad_reward", {"kind": "double_reward", "match_id": match_id}, cb, true)
+
+
+func _request(op: String, args: Dictionary, cb: Callable, retry := false) -> void:
+	server.request(op, args, func(ok: bool, m: Dictionary) -> void:
+		if not ok:
+			_note_failure(m)
+		_reply(cb, ok, ServerProtocol.ints(m)), retry)
+
+
+func _local_done(ok: bool, res: Dictionary, cb: Callable) -> void:
+	if ok:
+		save()
+	else:
+		res["code"] = "DENIED"
+	_reply(cb, ok, res)
+
+
+func _failed(cb: Callable, m: Dictionary) -> void:
+	_note_failure(m)
+	_reply(cb, false, m)
+
+
+func _note_failure(m: Dictionary) -> void:
+	if m.get("code") == "OFFLINE":
+		request_failed.emit("OFFLINE")
+
+
+func _reply(cb: Callable, ok: bool, res: Dictionary) -> void:
+	if cb.is_valid():
+		cb.call(ok, res)
 
 
 ## 결제 요청 (15 §7). 이미 기다리는 결제가 있거나 살 수 없으면 false
@@ -141,8 +266,15 @@ func purchase(id: String) -> bool:
 	return true
 
 
-func _on_purchased(id: String, ok: bool) -> void:
+func _on_purchased(id: String, ok: bool, receipt: String) -> void:
 	if id != purchase_pending:
+		return
+	if ok and server != null:
+		# 서버가 영수증을 확인하고 지급한다. 응답이 와야 결제가 끝난다 (다시 보내도 한 번만 준다)
+		server.request("purchase", {"product": id, "receipt": receipt}, func(granted: bool, _m: Dictionary) -> void:
+			purchase_pending = ""
+			profile_changed.emit()
+			purchase_finished.emit(id, granted), true)
 		return
 	purchase_pending = ""
 	var granted := ok and Shop.grant_product(profile, meta, defs, id, now(), rng)
@@ -169,6 +301,16 @@ func show_ad(kind: String) -> bool:
 
 func _on_ad_finished(kind: String, rewarded: bool) -> void:
 	if kind != ad_pending:
+		return
+	if rewarded and kind != "double_reward" and server != null:
+		# 서버가 하루 횟수를 보고 지급한다. 응답까지 ad_pending을 둔다 (두 번 요청 막기)
+		server.request("ad_reward", {"kind": kind}, func(ok: bool, m: Dictionary) -> void:
+			ad_pending = ""
+			if not ok:
+				_note_failure(m)
+			profile_changed.emit()
+			var got: Array = ServerProtocol.ints(m.get("items", [])) if ok else []
+			ad_finished.emit(kind, true, got))
 		return
 	ad_pending = ""
 	var items := []

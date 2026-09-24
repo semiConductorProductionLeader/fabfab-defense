@@ -1,6 +1,5 @@
 package com.fabdefense.server.game;
 
-import com.fabdefense.server.game.AccountStore.StoredProfile;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -52,21 +51,6 @@ public final class Accounts {
         }
         return MessageDigest.isEqual(stored.getBytes(StandardCharsets.US_ASCII),
                 sha256(secret).getBytes(StandardCharsets.US_ASCII));
-    }
-
-    /** 없으면 null */
-    public StoredProfile profile(String id) {
-        return store.loadProfile(id);
-    }
-
-    public boolean putProfile(String id, long rev, String data) {
-        return store.putProfile(id, rev, data, nowMs.getAsLong());
-    }
-
-    /** 저장된 rev (없으면 0) */
-    public long storedRev(String id) {
-        StoredProfile p = store.loadProfile(id);
-        return p == null ? 0 : p.rev();
     }
 
     public void recordLeave(String id) {

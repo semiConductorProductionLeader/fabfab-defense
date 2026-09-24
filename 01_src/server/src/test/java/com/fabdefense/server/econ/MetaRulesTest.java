@@ -1,0 +1,320 @@
+package com.fabdefense.server.econ;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.random.RandomGenerator;
+import org.junit.jupiter.api.Test;
+
+/** 13 규칙을 클라이언트와 같은 값으로 (37 §9) */
+class MetaRulesTest {
+    private static final MetaData D = TestEcon.DATA;
+    private static final long EPOCH = 1788220800L;
+    private static final long SEASON = 30L * 86400;
+
+    private static ProfileDoc rich() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.gold = 1_000_000;
+        p.diamonds = 100_000;
+        p.cores = 1000;
+        p.parts = 1000;
+        return p;
+    }
+
+    private static String json(ProfileDoc p) {
+        return p.toMap().toString();
+    }
+
+    // ---- 유닛 강화 ----
+
+    @Test
+    void unitCostByLevelGradeAndLegendary() {
+        assertEquals(new MetaRules.UnitCost(100, 2, 0), MetaRules.unitCost(D, D.unit("silicon"), 1));
+        assertEquals(new MetaRules.UnitCost(5800, 50, 0), MetaRules.unitCost(D, D.unit("silicon"), 14));
+        assertNull(MetaRules.unitCost(D, D.unit("silicon"), 15));
+        assertNull(MetaRules.unitCost(D, D.unit("silicon"), 0));
+        assertEquals(new MetaRules.UnitCost(150, 2, 0), MetaRules.unitCost(D, D.unit("transistor"), 1));
+        assertEquals(new MetaRules.UnitCost(300, 0, 1), MetaRules.unitCost(D, D.unit("gaming_pc"), 1));
+        assertEquals(new MetaRules.UnitCost(5800 * 3, 0, 8), MetaRules.unitCost(D, D.unit("gaming_pc"), 14));
+    }
+
+    @Test
+    void upgradePaysAndRaisesLevel() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.cards.put("silicon", 5L);
+        assertTrue(MetaRules.upgradeUnit(p, D, "silicon"));
+        assertEquals(400, p.gold);
+        assertEquals(3, p.cardCount("silicon"));
+        assertEquals(2, p.unitLevel("silicon"));
+
+        ProfileDoc l = ProfileDoc.start(D);
+        l.cores = 1;
+        assertTrue(MetaRules.upgradeUnit(l, D, "gaming_pc"));
+        assertEquals(200, l.gold);
+        assertEquals(0, l.cores);
+        assertFalse(l.cards.containsKey("gaming_pc"));
+    }
+
+    @Test
+    void upgradeRefusalsChangeNothing() {
+        ProfileDoc p = ProfileDoc.start(D);
+        String before = json(p);
+        assertFalse(MetaRules.upgradeUnit(p, D, "silicon")); // 카드 없음
+        assertFalse(MetaRules.upgradeUnit(p, D, "gaming_pc")); // 코어 없음
+        assertFalse(MetaRules.upgradeUnit(p, D, "nope"));
+        p.cards.put("silicon", 100L);
+        p.gold = 99;
+        before = json(p);
+        assertFalse(MetaRules.upgradeUnit(p, D, "silicon")); // 골드 모자람
+        assertEquals(before, json(p));
+        ProfileDoc m = rich();
+        m.unitLevels.put("silicon", 15L);
+        m.cards.put("silicon", 1000L);
+        before = json(m);
+        assertFalse(MetaRules.upgradeUnit(m, D, "silicon")); // 최대
+        assertEquals(before, json(m));
+    }
+
+    // ---- 설비 ----
+
+    @Test
+    void facilityCostMaxAndCounterBonus() {
+        assertEquals(new MetaRules.FacilityCost(5, 200), MetaRules.facilityCost(D, "cleanroom_filter", 0));
+        assertEquals(new MetaRules.FacilityCost(8, 350), MetaRules.facilityCost(D, "cleanroom_filter", 3));
+        assertNull(MetaRules.facilityCost(D, "cleanroom_filter", 50));
+        assertNull(MetaRules.facilityCost(D, "nope", 0));
+        ProfileDoc p = rich();
+        assertTrue(MetaRules.levelUpFacility(p, D, "cleanroom_filter"));
+        assertEquals(995, p.parts);
+        assertEquals(1_000_000 - 200, p.gold);
+        assertEquals(1, MetaRules.counterBonus(p, D));
+        p.facilityLevels.put("cleanroom_filter", 50L);
+        assertFalse(MetaRules.levelUpFacility(p, D, "cleanroom_filter"));
+        assertEquals(50, MetaRules.counterBonus(p, D));
+        ProfileDoc poor = ProfileDoc.start(D);
+        String before = json(poor);
+        assertFalse(MetaRules.levelUpFacility(poor, D, "cleanroom_filter")); // 부품 없음
+        assertEquals(before, json(poor));
+    }
+
+    // ---- 상자 ----
+
+    @Test
+    void boxPaysRollsAndCardsFromGradePool() {
+        RandomGenerator rng = TestEcon.rng();
+        for (int k = 0; k < 50; k++) {
+            ProfileDoc p = ProfileDoc.start(D);
+            List<Map<String, Object>> items = MetaRules.openBox(p, D, "normal", rng, true);
+            assertEquals(40, p.diamonds);
+            assertEquals(3, items.size());
+            long gold = 500;
+            for (Map<String, Object> it : items) {
+                if (it.get("kind").equals("cards")) {
+                    MetaData.Unit u = D.unit((String) it.get("unit_id"));
+                    long count = (Long) it.get("amount");
+                    assertTrue(u.grade() <= 2);
+                    assertEquals(new long[] {3, 2, 1}[u.grade()], count);
+                } else {
+                    assertEquals("gold", it.get("kind"));
+                    long n = (Long) it.get("amount");
+                    assertTrue(n >= 100 && n <= 300);
+                    gold += n;
+                }
+            }
+            assertEquals(gold, p.gold);
+        }
+    }
+
+    @Test
+    void legendaryBoxHasGuaranteedCores() {
+        ProfileDoc p = rich();
+        List<Map<String, Object>> items = MetaRules.openBox(p, D, "legendary", TestEcon.rng(), true);
+        assertEquals(Map.of("kind", "cores", "amount", 3L), items.get(0));
+        assertEquals(5, items.size());
+        assertEquals(100_000 - 480, p.diamonds);
+    }
+
+    @Test
+    void boxRefusalsAndOpenMany() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.diamonds = 59;
+        String before = json(p);
+        assertNull(MetaRules.openBox(p, D, "normal", TestEcon.rng(), true));
+        assertNull(MetaRules.openBox(p, D, "nope", TestEcon.rng(), true));
+        assertEquals(before, json(p));
+        p.diamonds = 599;
+        before = json(p);
+        assertNull(MetaRules.openMany(p, D, "normal", TestEcon.rng(), 10));
+        assertEquals(before, json(p));
+        p.diamonds = 600;
+        assertEquals(30, MetaRules.openMany(p, D, "normal", TestEcon.rng(), 10).size());
+        assertEquals(0, p.diamonds);
+    }
+
+    @Test
+    void boxInsideBoxOpensFree() {
+        ProfileDoc p = ProfileDoc.start(D);
+        List<Map<String, Object>> items = MetaRules.grantItem(p, D,
+                TestJson.tree("{\"kind\":\"box\",\"id\":\"normal\"}"), TestEcon.rng());
+        assertEquals(3, items.size());
+        assertEquals(100, p.diamonds);
+    }
+
+    // ---- 패스 ----
+
+    @Test
+    void seasonIndexAndRefresh() {
+        assertEquals(-1, MetaRules.seasonIndex(D, EPOCH - 1));
+        assertEquals(-2, MetaRules.seasonIndex(D, EPOCH - SEASON - 1));
+        assertEquals(0, MetaRules.seasonIndex(D, EPOCH));
+        assertEquals(0, MetaRules.seasonIndex(D, EPOCH + SEASON - 1));
+        assertEquals(1, MetaRules.seasonIndex(D, EPOCH + SEASON));
+        ProfileDoc p = ProfileDoc.start(D);
+        p.passSeason = 0;
+        p.passXp = 500;
+        p.passPremium = true;
+        p.claimedFree.add(1L);
+        MetaRules.refreshPass(p, D, EPOCH + 10);
+        assertEquals(500, p.passXp); // 같은 시즌
+        MetaRules.refreshPass(p, D, EPOCH + SEASON);
+        assertEquals(1, p.passSeason);
+        assertEquals(0, p.passXp);
+        assertFalse(p.passPremium);
+        assertTrue(p.claimedFree.isEmpty());
+        MetaRules.refreshPass(p, D, EPOCH); // 시계를 뒤로 돌려도 그대로
+        assertEquals(1, p.passSeason);
+    }
+
+    @Test
+    void tierAndClaim() {
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 250);
+        MetaRules.addXp(p, D, now, -5);
+        assertEquals(2, MetaRules.passTier(p, D, now));
+        List<Map<String, Object>> got = MetaRules.claimPass(p, D, now, 1, false, TestEcon.rng());
+        assertEquals(List.of(Map.of("kind", "gold", "amount", 200L)), got);
+        assertEquals(700, p.gold);
+        assertNull(MetaRules.claimPass(p, D, now, 1, false, TestEcon.rng())); // 중복
+        assertNull(MetaRules.claimPass(p, D, now, 3, false, TestEcon.rng())); // 미도달
+        assertNull(MetaRules.claimPass(p, D, now, 0, false, TestEcon.rng()));
+        assertNull(MetaRules.claimPass(p, D, now, 1, true, TestEcon.rng())); // 프리미엄 없음
+        p.passPremium = true;
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 30L)),
+                MetaRules.claimPass(p, D, now, 1, true, TestEcon.rng()));
+        MetaRules.addXp(p, D, now, 100_000);
+        assertEquals(30, MetaRules.passTier(p, D, now));
+    }
+
+    @Test
+    void passRewardCyclesAndOverrides() {
+        assertEquals("gold", MetaRules.passReward(D, 1, false).get("kind").asString());
+        assertEquals("box", MetaRules.passReward(D, 5, false).get("kind").asString());
+        assertEquals("gold", MetaRules.passReward(D, 6, false).get("kind").asString());
+        assertEquals("legendary", MetaRules.passReward(D, 10, true).get("id").asString());
+        assertEquals("rare", MetaRules.passReward(D, 15, true).get("id").asString());
+        assertEquals("legendary", MetaRules.passReward(D, 30, true).get("id").asString());
+    }
+
+    @Test
+    void maxSpeedByPremium() {
+        ProfileDoc p = ProfileDoc.start(D);
+        assertEquals(2, MetaRules.maxSpeed(p, D, EPOCH));
+        MetaRules.grantProduct(p, D, "pass_premium", EPOCH, TestEcon.rng());
+        assertEquals(4, MetaRules.maxSpeed(p, D, EPOCH));
+        assertEquals(2, MetaRules.maxSpeed(p, D, EPOCH + SEASON)); // 다음 시즌
+    }
+
+    // ---- 판 보상 ----
+
+    @Test
+    void matchRewardFormula() {
+        assertEquals(new MetaRules.Reward(100, 20), MetaRules.computeReward(D, 2, 10, 0, 0));
+        assertEquals(new MetaRules.Reward(150, 20), MetaRules.computeReward(D, 2, 10, 0, 1));
+        assertEquals(new MetaRules.Reward((300 + 300 + 200) * 3 / 2, 100), MetaRules.computeReward(D, 1, 30, 2, 1));
+        assertEquals(new MetaRules.Reward(600, 100), MetaRules.computeReward(D, 1, 30, 0, 0));
+    }
+
+    @Test
+    void applyAddsGoldAndPassXp() {
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.Reward got = MetaRules.applyReward(p, D, EPOCH, new MetaRules.Reward(100, 20), false);
+        assertEquals(new MetaRules.Reward(100, 20), got);
+        assertEquals(600, p.gold);
+        assertEquals(0, p.passSeason);
+        assertEquals(20, p.passXp);
+        assertEquals(new MetaRules.Reward(200, 20),
+                MetaRules.applyReward(p, D, EPOCH, new MetaRules.Reward(100, 20), true));
+        assertEquals(800, p.gold);
+    }
+
+    // ---- 광고·상품 ----
+
+    @Test
+    void dayKeyKstBoundary() {
+        long kstMidnight = Instant.parse("2026-09-25T15:00:00Z").getEpochSecond();
+        assertEquals("2026-09-25", MetaRules.dayKey(kstMidnight - 1, 540 * 60));
+        assertEquals("2026-09-26", MetaRules.dayKey(kstMidnight, 540 * 60));
+        assertEquals("2026-09-25", MetaRules.dayKey(kstMidnight, 0));
+    }
+
+    @Test
+    void adDailyLimitAndDayRoll() {
+        ProfileDoc p = ProfileDoc.start(D);
+        for (int i = 0; i < 3; i++) {
+            assertEquals(List.of(Map.of("kind", "gold", "amount", 200L)),
+                    MetaRules.grantAd(p, D, "gold", "2026-09-25", TestEcon.rng()));
+        }
+        assertEquals(1100, p.gold);
+        assertNull(MetaRules.grantAd(p, D, "gold", "2026-09-25", TestEcon.rng()));
+        assertNotNull(MetaRules.grantAd(p, D, "gold", "2026-09-26", TestEcon.rng()));
+        assertEquals(1L, p.adCounts.get("gold"));
+        assertEquals(3, MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()).size());
+        assertEquals(100, p.diamonds); // 공짜
+        assertNull(MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()));
+        assertNull(MetaRules.grantAd(p, D, "nope", "2026-09-26", TestEcon.rng()));
+        for (int i = 0; i < 10; i++) {
+            assertEquals(List.of(), MetaRules.grantAd(p, D, "double_reward", "2026-09-26", TestEcon.rng()));
+        }
+    }
+
+    @Test
+    void productsOnceAndRepeatable() {
+        ProfileDoc p = ProfileDoc.start(D);
+        assertTrue(MetaRules.grantProduct(p, D, "ad_free", EPOCH, TestEcon.rng()));
+        assertTrue(p.adFree);
+        assertFalse(MetaRules.canBuy(p, D, "ad_free", EPOCH));
+        assertFalse(MetaRules.grantProduct(p, D, "ad_free", EPOCH, TestEcon.rng()));
+        assertTrue(MetaRules.grantProduct(p, D, "starter_pack", EPOCH, TestEcon.rng()));
+        assertEquals(400, p.diamonds);
+        assertEquals(3500, p.gold);
+        assertEquals(10, p.parts);
+        String before = json(p);
+        assertFalse(MetaRules.grantProduct(p, D, "starter_pack", EPOCH, TestEcon.rng()));
+        assertEquals(before, json(p));
+        assertTrue(MetaRules.grantProduct(p, D, "pass_premium", EPOCH, TestEcon.rng()));
+        assertFalse(MetaRules.canBuy(p, D, "pass_premium", EPOCH));
+        assertTrue(MetaRules.canBuy(p, D, "pass_premium", EPOCH + SEASON));
+        assertTrue(MetaRules.grantProduct(p, D, "diamonds_s", EPOCH, TestEcon.rng()));
+        assertTrue(MetaRules.grantProduct(p, D, "diamonds_s", EPOCH, TestEcon.rng()));
+        assertEquals(640, p.diamonds);
+        assertFalse(MetaRules.canBuy(p, D, "nope", EPOCH));
+    }
+
+    @Test
+    void slotMetaFromProfile() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.facilityLevels.put("cleanroom_filter", 4L);
+        p.unitLevels.put("silicon", 3L);
+        MetaRules.SlotMeta s = MetaRules.slotMeta(p, D, EPOCH);
+        assertEquals(4, s.facilityBonus());
+        assertEquals(2, s.maxSpeed());
+        assertEquals(Map.of("silicon", 3L), s.unitLevels());
+    }
+}

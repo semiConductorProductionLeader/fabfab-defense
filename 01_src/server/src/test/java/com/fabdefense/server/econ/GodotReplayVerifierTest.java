@@ -1,0 +1,60 @@
+package com.fabdefense.server.econ;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+
+class GodotReplayVerifierTest {
+    @Test
+    void parseFindsResultLine() throws Exception {
+        ReplayVerifier.Result r = GodotReplayVerifier.parse("""
+                Godot Engine v4.7.2 - https://godotengine.org
+                VERIFY_RESULT {"data_hash":123,"fast_boss_kills":1,"final_hash":99,"outcome":2,"turns":600,"wave":7}
+                """);
+        assertEquals(new ReplayVerifier.Result(2, 7, 1, 123, 99, 600), r);
+    }
+
+    @Test
+    void parseErrorsAndMissing() {
+        IOException e = assertThrows(IOException.class, () -> GodotReplayVerifier.parse("x\nVERIFY_ERROR turns\n"));
+        assertEquals("replay error: turns", e.getMessage());
+        assertThrows(IOException.class, () -> GodotReplayVerifier.parse("Godot Engine\n"));
+    }
+
+    @Test
+    void timeoutKillsProcess() throws Exception {
+        Path sh = Files.createTempFile("fake-godot", ".sh");
+        Files.writeString(sh, "#!/bin/sh\nsleep 10\n");
+        sh.toFile().setExecutable(true);
+        try {
+            GodotReplayVerifier v = new GodotReplayVerifier(sh.toString(), Path.of("."), 300);
+            long t0 = System.currentTimeMillis();
+            IOException e = assertThrows(IOException.class, () -> v.verify("{}"));
+            assertEquals("replay timed out after 300ms", e.getMessage());
+            assertEquals(true, System.currentTimeMillis() - t0 < 5000);
+        } finally {
+            Files.deleteIfExists(sh);
+        }
+    }
+
+    /** 실제 Godot 재생 한 번 (GODOT 환경 변수 또는 macOS 기본 위치에 있을 때만) */
+    @Test
+    void realGodotReplaysBotRecording() throws Exception {
+        String bin = System.getenv("GODOT");
+        if (bin == null) {
+            bin = "/Applications/Godot.app/Contents/MacOS/Godot";
+        }
+        Path rec = Path.of("../client/assets/replays/partner_bot.json");
+        assumeTrue(Files.isExecutable(Path.of(bin)) && Files.exists(rec), "Godot 없음");
+        assumeTrue(Files.isDirectory(Path.of("../client/.godot")), "클라이언트 --import 안 됨");
+        GodotReplayVerifier v = new GodotReplayVerifier(bin, Path.of("../client"), 120_000);
+        ReplayVerifier.Result r = v.verify(Files.readString(rec));
+        assertEquals(10, r.wave());
+        assertEquals(6000, r.turns());
+    }
+}

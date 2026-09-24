@@ -19,7 +19,9 @@ var ctx: MetaContext
 var reward_model: ResultRewardModel
 var _ad_waiting := false
 ## 포기 보상을 받는 최소 깬 웨이브 수 (구현사항 19 §4)
-const FORFEIT_MIN_CLEARED := 5
+const FORFEIT_MIN_CLEARED := MatchRewards.FORFEIT_MIN_CLEARED
+## 서버 장부의 판 id (구현사항 37 §4). App이 서버 판·혼자 하기·재접속 판에 넣는다. 없으면 ""
+var server_match_id := ""
 ## 인게임 메뉴에서 혼자 하기 판을 포기했다: 진행을 멈추고 결과 화면 (구현사항 19 §4)
 var forfeited := false
 
@@ -526,20 +528,27 @@ func _build_overlays() -> void:
 
 # ── 결과 보상 (구현사항 15 §8) ──────────────────────────────
 
-## 판이 끝난 순간 한 번: 보상을 바로 반영하고 저장한다
+## 판이 끝난 순간 한 번: 보상을 요청한다 (구현사항 37 §7). 서버가 있으면 녹화를 올리고 응답까지 pending,
+## 없으면 바로 계산·저장된다. 포기는 깬 웨이브까지의 패배 보상 (19 §4)
 func _grant_reward() -> void:
 	if standalone or ctx == null or reward_model != null:
 		return
+	var model := ResultRewardModel.new({"gold": 0, "xp": 0})
+	model.pending = true
+	reward_model = model
 	var result := MatchRewards.result_from_state(session.sim.state)
-	var reward := {"gold": 0, "xp": 0}
-	if forfeited:
-		# 포기 (구현사항 19 §4): 깬 웨이브까지의 패배 보상, 깬 웨이브가 적으면 없음
-		result["wave_reached"] = maxi(0, result["wave_reached"] - 1)
-	if not forfeited or result["wave_reached"] >= FORFEIT_MIN_CLEARED:
-		reward = MatchRewards.compute(ctx.meta, result)
-	MatchRewards.apply(ctx.profile, ctx.meta, ctx.now(), reward, false)
-	ctx.save()
-	reward_model = ResultRewardModel.new(reward)
+	ctx.match_reward(server_match_id, session.finalize_recording().to_dict(), result, forfeited,
+		Callable(self, "_on_reward_done").bind(model))
+
+
+func _on_reward_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> void:
+	model.pending = false
+	if ok:
+		model.reward = res["reward"]
+	else:
+		model.failed = true
+	if model == reward_model and result_overlay.visible:
+		result_overlay.show_reward(model)
 
 
 ## 광고 보고 2배: 판마다 한 번, 추가분은 골드만. 광고 제거 보유자는 광고 없이
@@ -568,11 +577,20 @@ func _on_double_ad_finished(kind: String, rewarded: bool, _items: Array) -> void
 
 
 func _grant_double() -> void:
-	Shop.grant_ad(ctx.profile, ctx.meta, ctx.defs, "double_reward", ctx.day(), ctx.rng)
-	MatchRewards.apply(ctx.profile, ctx.meta, ctx.now(), {"gold": reward_model.reward["gold"], "xp": 0}, false)
-	reward_model.mark_doubled()
-	ctx.save()
-	result_overlay.show_reward(reward_model)
+	var model := reward_model
+	model.double_busy = true
+	result_overlay.show_reward(model)
+	ctx.double_reward(server_match_id, model.reward, Callable(self, "_on_double_done").bind(model))
+
+
+func _on_double_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> void:
+	model.double_busy = false
+	if ok:
+		model.mark_doubled()
+	elif res.get("code") == "OFFLINE":
+		toast.show_text(tr("SERVER_UNREACHABLE"))
+	if model == reward_model:
+		result_overlay.show_reward(model)
 
 
 ## Android 뒤로 가기 (구현사항 17 §5, 19 §5). 결과 화면이면 로비로(광고 대기 중 무시),

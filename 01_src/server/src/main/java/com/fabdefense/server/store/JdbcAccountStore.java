@@ -20,6 +20,9 @@ public final class JdbcAccountStore implements AccountStore {
         jdbc.execute("CREATE TABLE IF NOT EXISTS match_leaves ("
                 + "account_id VARCHAR(16) NOT NULL, left_at BIGINT NOT NULL)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS match_leaves_account ON match_leaves (account_id, left_at)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS purchases ("
+                + "receipt VARCHAR(200) PRIMARY KEY, account_id VARCHAR(16) NOT NULL, product VARCHAR(64) NOT NULL, "
+                + "at BIGINT NOT NULL)");
     }
 
     @Override
@@ -79,5 +82,23 @@ public final class JdbcAccountStore implements AccountStore {
     @Override
     public void deleteLeavesBefore(String id, long before) {
         jdbc.update("DELETE FROM match_leaves WHERE account_id = ? AND left_at < ?", id, before);
+    }
+
+    @Override
+    public boolean addPurchase(String receipt, String accountId, String product, long at) {
+        try {
+            jdbc.update("INSERT INTO purchases (receipt, account_id, product, at) VALUES (?, ?, ?, ?)",
+                    receipt, accountId, product, at);
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public String purchaseAccount(String receipt) {
+        List<String> rows = jdbc.queryForList("SELECT account_id FROM purchases WHERE receipt = ?", String.class,
+                receipt);
+        return rows.isEmpty() ? null : rows.get(0);
     }
 }

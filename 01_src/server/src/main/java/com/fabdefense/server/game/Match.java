@@ -1,5 +1,6 @@
 package com.fabdefense.server.game;
 
+import com.fabdefense.server.econ.MatchLog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -27,6 +28,8 @@ public class Match {
     private final Timers timers;
     private final long reconnectWaitMs;
     private final Client[] clients;
+    /** 자리별 입력 기록 (37 §4, 판 결과 검사용) */
+    private final MatchLog log;
     private final SeatState[] state = {SeatState.CONNECTED, SeatState.CONNECTED};
     private final Timers.Handle[] deadline = new Timers.Handle[SEATS];
     /** 자리가 turn을 한 번이라도 보냈나 (이탈 제재, 29 §3) */
@@ -41,7 +44,8 @@ public class Match {
     private final List<Client> closing = new ArrayList<>();
 
     public Match(String id, Client[] seats, String version, String[] tokens, int delay, Timers timers,
-            long reconnectWaitMs) {
+            long reconnectWaitMs, MatchLog log) {
+        this.log = log;
         this.id = id;
         this.clients = seats.clone();
         this.version = version;
@@ -73,6 +77,9 @@ public class Match {
         }
         if ("turn".equals(body.get("t"))) {
             sentTurn[seat] = true;
+            @SuppressWarnings("unchecked")
+            List<Integer> cmds = (List<Integer>) body.get("c");
+            log.add(seat, (Integer) body.get("n"), cmds);
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("t", body.get("t"));
@@ -167,6 +174,7 @@ public class Match {
         synchronized (this) {
             if (clients[seat] == from && state[seat] != SeatState.GONE) {
                 counted = sentTurn[seat] && state[1 - seat] != SeatState.GONE;
+                log.left(seat);
                 gone(seat);
                 settle();
             }
@@ -204,6 +212,7 @@ public class Match {
 
     private void markDisconnected(int seat) {
         state[seat] = SeatState.DISCONNECTED;
+        log.dropped(seat);
         deadline[seat] = timers.schedule(() -> expire(seat), reconnectWaitMs);
         int other = 1 - seat;
         if (state[other] == SeatState.CONNECTED) {
@@ -254,6 +263,7 @@ public class Match {
     private void gone(int seat) {
         cancelDeadline(seat);
         state[seat] = SeatState.GONE;
+        log.dropped(seat);
         buffer[seat].clear();
         int other = 1 - seat;
         if (state[other] == SeatState.CONNECTED) {

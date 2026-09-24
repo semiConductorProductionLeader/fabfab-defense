@@ -15,3 +15,17 @@ spring:
     url: jdbc:h2:file:./server-data/fabdefense
     username: sa
     password: ""
+econ:
+  # 서버 재화·재생 검증 (37 §3). 경로는 실행 위치(01_src/server) 기준
+  data-dir: ../client/data
+  godot-bin: ${GODOT:godot}
+  client-dir: ../client
+  verify-timeout-ms: 120000
+  verify-threads: 2
+  min-turn-ms: 45
+  result-ttl-ms: 10800000
+  fake-receipts: true
+  ad-day-offset-minutes: 540
+  verify-queue: 32
+  max-verify-per-account: 2
+  max-open-solo: 3

@@ -84,7 +84,10 @@ func refresh() -> void:
 	upgrade_button.text = tr("UPGRADE") if btn["state"] == LobbyModel.READY else tr(LobbyModel.state_key(btn["state"]))
 
 
+## 서버가 있으면 요청만 보낸다. 응답을 기다리는 동안 버튼을 막지 않는다 (서버가 차례로 판정, 37 §7)
 func _on_upgrade() -> void:
-	if UnitUpgrade.upgrade(ctx.profile, ctx.meta, ctx.defs.unit_by_id[unit_id]):
-		ctx.save()
+	ctx.upgrade_unit(unit_id, _on_done)
+
+
+func _on_done(_ok: bool, _res: Dictionary) -> void:
 	refresh()

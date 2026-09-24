@@ -1,12 +1,23 @@
 package com.fabdefense.server.ws;
 
+import com.fabdefense.server.econ.EconProperties;
+import com.fabdefense.server.econ.Economy;
+import com.fabdefense.server.econ.FakeReceiptVerifier;
+import com.fabdefense.server.econ.GodotReplayVerifier;
+import com.fabdefense.server.econ.MetaData;
+import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.Accounts;
 import com.fabdefense.server.game.GameProperties;
 import com.fabdefense.server.game.Lobby;
 import com.fabdefense.server.store.JdbcAccountStore;
 import javax.sql.DataSource;
 import tools.jackson.databind.json.JsonMapper;
+import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -22,10 +33,12 @@ public class WsConfig implements WebSocketConfigurer {
     public static final int MAX_MESSAGE_BYTES = 1024 * 1024;
 
     private final GameProperties props;
+    private final EconProperties econ;
     private final DataSource dataSource;
 
-    public WsConfig(GameProperties props, DataSource dataSource) {
+    public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource) {
         this.props = props;
+        this.econ = econ;
         this.dataSource = dataSource;
     }
 
@@ -35,13 +48,38 @@ public class WsConfig implements WebSocketConfigurer {
     }
 
     @Bean
+    public AccountStore accountStore() {
+        return new JdbcAccountStore(dataSource);
+    }
+
+    @Bean
     public Accounts accounts() {
-        return new Accounts(new JdbcAccountStore(dataSource), new SecureRandom(), System::currentTimeMillis, props);
+        return new Accounts(accountStore(), new SecureRandom(), System::currentTimeMillis, props);
+    }
+
+    /** 재생 검증 스레드 (37 §5): verify-threads개, 데몬 */
+    @Bean(destroyMethod = "shutdownNow")
+    public ExecutorService verifyExecutor() {
+        // 대기열에 한도를 둔다: 넘치면 execute가 RejectedExecutionException → VERIFY_UNAVAILABLE (최종 리뷰 I3)
+        return new ThreadPoolExecutor(econ.verifyThreads(), econ.verifyThreads(), 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(econ.verifyQueue()), r -> {
+                    Thread t = new Thread(r, "replay-verify");
+                    t.setDaemon(true);
+                    return t;
+                });
+    }
+
+    @Bean
+    public Economy economy() {
+        return new Economy(accountStore(), MetaData.load(Path.of(econ.dataDir())), new SecureRandom(),
+                System::currentTimeMillis,
+                new GodotReplayVerifier(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
+                new FakeReceiptVerifier(econ.fakeReceipts()), verifyExecutor(), econ);
     }
 
     @Bean
     public Lobby lobby() {
-        return new Lobby(props, new SecureRandom(), timers(), accounts());
+        return new Lobby(props, new SecureRandom(), timers(), accounts(), economy());
     }
 
     @Bean

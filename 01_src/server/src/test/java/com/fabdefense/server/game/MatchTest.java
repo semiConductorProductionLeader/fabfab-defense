@@ -3,6 +3,7 @@ package com.fabdefense.server.game;
 import static com.fabdefense.server.game.TestMsgs.j;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fabdefense.server.econ.MatchLog;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,7 @@ class MatchTest {
     FakeClient b;
     FakeTimers timers;
     Match m;
+    MatchLog log;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -24,7 +26,8 @@ class MatchTest {
     }
 
     Match match(Client x, Client y) {
-        return new Match("m1", new Client[] {x, y}, "v", new String[] {"t0", "t1"}, 3, timers, WAIT_MS);
+        log = new MatchLog();
+        return new Match("m1", new Client[] {x, y}, "v", new String[] {"t0", "t1"}, 3, timers, WAIT_MS, log);
     }
 
     @Test
@@ -34,6 +37,29 @@ class MatchTest {
         assertEquals(a.last("turn"), b.last("turn"));
         assertEquals(0, b.last("turn").get("p"));
         assertEquals(List.of(2, 0, 0, 1, 0), b.last("turn").get("c"));
+    }
+
+    /** 37 §4: 릴레이한 turn은 기록에 (빈 입력 없음·같은 턴은 처음 것만) */
+    @Test
+    void relayedTurnsAreLogged() throws Exception {
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':7,'c':[2,0,0,1,0]}")));
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':7,'c':[3,0,0,1,0]}")));
+        m.relay(1, b, Messages.turn(j("{'t':'turn','n':8,'c':[]}")));
+        m.relay(1, new FakeClient(), Messages.turn(j("{'t':'turn','n':9,'c':[2,1,0,1,0]}")));
+        MatchLog.View v = log.view();
+        assertEquals(Map.of(7, List.of(2, 0, 0, 1, 0)), v.turns().get(0));
+        assertEquals(Map.of(), v.turns().get(1), "빈 입력·남의 연결은 기록하지 않는다");
+        assertFalse(v.dropped()[0] || v.dropped()[1]);
+    }
+
+    @Test
+    void disconnectAndLeaveMarkLog() {
+        m.disconnected(1, b);
+        assertTrue(log.view().dropped()[1]);
+        assertFalse(log.view().left()[1]);
+        m.leave(0, a);
+        assertTrue(log.view().left()[0]);
+        assertTrue(log.view().dropped()[0]);
     }
 
     @Test

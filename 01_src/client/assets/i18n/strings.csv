@@ -89,6 +89,8 @@ JOIN,입장,Join,入室
 ROOM_NOT_FOUND,방을 찾을 수 없습니다,Room not found,ルームが見つかりません
 REWARD_GOLD,골드 +{n},Gold +{n},ゴールド +{n}
 REWARD_XP,패스 경험치 +{n},Pass XP +{n},パス経験値 +{n}
+REWARD_PENDING,보상 확인 중…,Checking reward…,報酬を確認中…
+REWARD_FAILED,보상을 확인하지 못했습니다,Couldn't verify the reward,報酬を確認できませんでした
 DOUBLE_AD,광고 보고 골드 2배,Watch ad: double gold,広告を見てゴールド2倍
 DOUBLED,2배 받음,Doubled,2倍受け取り済み
 TO_LOBBY,로비로,Lobby,ロビーへ

@@ -236,3 +236,29 @@ func test_fast_label_fits_all_locales() -> void:
 		l.text = tr("FAST_SEC").format({"n": 45})
 		assert_lte(l.get_minimum_size().x, l.size.x, "%s: %s" % [loc, l.text])
 	TranslationServer.set_locale(prev)
+
+
+## 37 §7: 서버 보상을 기다리는 동안·실패
+func test_result_reward_pending_and_failed() -> void:
+	var o := ResultOverlay.new()
+	add_child_autofree(o)
+	var m := ResultRewardModel.new({"gold": 0, "xp": 0})
+	m.pending = true
+	o.show_reward(m)
+	assert_eq(o.reward_label.text, tr("REWARD_PENDING"))
+	assert_true(o.double_button.disabled, "응답 전 2배 막힘")
+	assert_false(o.lobby_button.disabled)
+	assert_false(o.retry_button.disabled)
+	m.pending = false
+	m.reward = {"gold": 30, "xp": 2}
+	o.show_reward(m)
+	assert_true(o.reward_label.text.contains("30"))
+	assert_false(o.double_button.disabled)
+	m.double_busy = true
+	o.show_reward(m)
+	assert_true(o.double_button.disabled, "2배 요청 중")
+	var f := ResultRewardModel.new({"gold": 0, "xp": 0})
+	f.failed = true
+	o.show_reward(f)
+	assert_eq(o.reward_label.text, tr("REWARD_FAILED"))
+	assert_true(o.double_button.disabled)

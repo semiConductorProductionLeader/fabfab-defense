@@ -1,0 +1,374 @@
+package com.fabdefense.server.econ;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.random.RandomGenerator;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * 메타 규칙 (구현사항 13, 37 §3). 클라이언트 UnitUpgrade·Facility·BoxOpener·SeasonPass·MatchRewards·Shop·MatchSetup을
+ * 절마다 그대로 옮긴다. 거절은 null(또는 false)이고 그때 프로필은 바뀌지 않는다.
+ * 항목 결과는 13 §7의 {kind, amount, unit_id?}.
+ */
+public final class MetaRules {
+    public static final int LEGENDARY = 4;
+    public static final int OUTCOME_NONE = 0;
+    public static final int OUTCOME_WIN = 1;
+
+    private MetaRules() {
+    }
+
+    // ---- 유닛 강화 (13 §5, UnitUpgrade) ----
+
+    public record UnitCost(long gold, long cards, long cores) {
+    }
+
+    /** level → level+1 비용. 최대 레벨이면 null */
+    public static UnitCost unitCost(MetaData d, MetaData.Unit unit, long level) {
+        JsonNode ul = d.unitLevels();
+        if (level < 1 || level >= ul.get("max_level").longValue()) {
+            return null;
+        }
+        int i = (int) level - 1;
+        long gold = ul.get("upgrade_gold").get(i).longValue() * ul.get("grade_gold_bp").get(unit.grade()).longValue()
+                / 10000;
+        boolean legendary = unit.grade() == LEGENDARY;
+        return new UnitCost(gold, legendary ? 0 : ul.get("upgrade_cards").get(i).longValue(),
+                legendary ? ul.get("upgrade_cores").get(i).longValue() : 0);
+    }
+
+    public static boolean upgradeUnit(ProfileDoc p, MetaData d, String unitId) {
+        MetaData.Unit unit = d.unit(unitId);
+        if (unit == null) {
+            return false;
+        }
+        UnitCost c = unitCost(d, unit, p.unitLevel(unitId));
+        if (c == null || p.gold < c.gold() || p.cardCount(unitId) < c.cards() || p.cores < c.cores()) {
+            return false;
+        }
+        p.gold -= c.gold();
+        p.cores -= c.cores();
+        if (c.cards() > 0) {
+            p.cards.put(unitId, p.cardCount(unitId) - c.cards());
+        }
+        p.unitLevels.put(unitId, p.unitLevel(unitId) + 1);
+        return true;
+    }
+
+    // ---- 설비 (13 §6, Facility) ----
+
+    public record FacilityCost(long parts, long gold) {
+    }
+
+    /** 없는 설비·최대 레벨이면 null */
+    public static FacilityCost facilityCost(MetaData d, String id, long level) {
+        JsonNode f = d.facility(id);
+        if (f == null || level < 0 || level >= f.get("max_level").longValue()) {
+            return null;
+        }
+        return new FacilityCost(f.get("parts_base").longValue() + f.get("parts_step").longValue() * level,
+                f.get("gold_base").longValue() + f.get("gold_step").longValue() * level);
+    }
+
+    public static boolean levelUpFacility(ProfileDoc p, MetaData d, String id) {
+        FacilityCost c = facilityCost(d, id, p.facilityLevel(id));
+        if (c == null || p.parts < c.parts() || p.gold < c.gold()) {
+            return false;
+        }
+        p.parts -= c.parts();
+        p.gold -= c.gold();
+        p.facilityLevels.put(id, p.facilityLevel(id) + 1);
+        return true;
+    }
+
+    public static long counterBonus(ProfileDoc p, MetaData d) {
+        long total = 0;
+        for (JsonNode f : d.facilities()) {
+            JsonNode per = f.get("counter_per_level");
+            total += Math.min(p.facilityLevel(f.get("id").asString()), f.get("max_level").longValue())
+                    * (per == null ? 0 : per.longValue());
+        }
+        return total;
+    }
+
+    // ---- 상자 (13 §7, 23 §2, BoxOpener) ----
+
+    /** 다이아가 모자라거나 없는 상자면 null. pay false면 공짜 (광고·패스·상자 안 상자) */
+    public static List<Map<String, Object>> openBox(ProfileDoc p, MetaData d, String boxId, RandomGenerator rng,
+            boolean pay) {
+        JsonNode b = d.box(boxId);
+        if (b == null || (pay && p.diamonds < b.get("price_diamonds").longValue())) {
+            return null;
+        }
+        if (pay) {
+            p.diamonds -= b.get("price_diamonds").longValue();
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (JsonNode it : b.get("guaranteed")) {
+            out.addAll(grantItem(p, d, it, rng));
+        }
+        int rolls = b.get("rolls").intValue();
+        for (int i = 0; i < rolls; i++) {
+            out.addAll(grantItem(p, d, rollItem(b, rng), rng));
+        }
+        return out;
+    }
+
+    /** n개 열기. 다이아가 가격 × n보다 적으면 null (일부만 열지 않는다) */
+    public static List<Map<String, Object>> openMany(ProfileDoc p, MetaData d, String boxId, RandomGenerator rng,
+            int n) {
+        JsonNode b = d.box(boxId);
+        if (b == null || n < 1 || p.diamonds < b.get("price_diamonds").longValue() * n) {
+            return null;
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            out.addAll(openBox(p, d, boxId, rng, true));
+        }
+        return out;
+    }
+
+    static JsonNode rollItem(JsonNode b, RandomGenerator rng) {
+        int r = rng.nextInt(0, 10000);
+        long acc = 0;
+        JsonNode table = b.get("table");
+        for (JsonNode row : table) {
+            acc += row.get("bp").longValue();
+            if (r < acc) {
+                return row.get("item");
+            }
+        }
+        return table.get(table.size() - 1).get("item");
+    }
+
+    public static List<Map<String, Object>> grantItem(ProfileDoc p, MetaData d, JsonNode it, RandomGenerator rng) {
+        String kind = it.get("kind").asString();
+        switch (kind) {
+            case "gold", "diamonds", "parts", "cores" -> {
+                long n = rng.nextLong(it.get("min").longValue(), it.get("max").longValue() + 1);
+                switch (kind) {
+                    case "gold" -> p.gold += n;
+                    case "diamonds" -> p.diamonds += n;
+                    case "parts" -> p.parts += n;
+                    default -> p.cores += n;
+                }
+                return List.of(item(kind, n, null));
+            }
+            case "cards" -> {
+                List<MetaData.Unit> pool = d.unitsOfGrade(it.get("grade").intValue());
+                MetaData.Unit u = pool.get(rng.nextInt(0, pool.size()));
+                long count = it.get("count").longValue();
+                p.cards.put(u.id(), p.cardCount(u.id()) + count);
+                return List.of(item("cards", count, u.id()));
+            }
+            case "box" -> {
+                List<Map<String, Object>> r = openBox(p, d, it.get("id").asString(), rng, false);
+                return r == null ? List.of() : r;
+            }
+            default -> {
+                return List.of();
+            }
+        }
+    }
+
+    private static Map<String, Object> item(String kind, long amount, String unitId) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("kind", kind);
+        m.put("amount", amount);
+        if (unitId != null) {
+            m.put("unit_id", unitId);
+        }
+        return m;
+    }
+
+    // ---- 시즌 패스 (13 §8, SeasonPass) ----
+
+    private static long seasonLen(MetaData d) {
+        return d.pass().get("days").longValue() * 86400;
+    }
+
+    public static long seasonIndex(MetaData d, long now) {
+        long diff = now - d.pass().get("season_epoch").longValue();
+        return Math.floorDiv(diff, seasonLen(d));
+    }
+
+    public static void refreshPass(ProfileDoc p, MetaData d, long now) {
+        long s = seasonIndex(d, now);
+        if (s > p.passSeason) {
+            p.passSeason = s;
+            p.passXp = 0;
+            p.passPremium = false;
+            p.claimedFree = new ArrayList<>();
+            p.claimedPremium = new ArrayList<>();
+        }
+    }
+
+    public static void addXp(ProfileDoc p, MetaData d, long now, long xp) {
+        refreshPass(p, d, now);
+        p.passXp += Math.max(0, xp);
+    }
+
+    public static long passTier(ProfileDoc p, MetaData d, long now) {
+        refreshPass(p, d, now);
+        JsonNode c = d.pass();
+        return Math.min(c.get("tiers").longValue(), p.passXp / c.get("xp_per_tier").longValue());
+    }
+
+    public static boolean hasPremium(ProfileDoc p, MetaData d, long now) {
+        refreshPass(p, d, now);
+        return p.passPremium;
+    }
+
+    public static JsonNode passReward(MetaData d, long t, boolean premium) {
+        JsonNode c = d.pass();
+        if (premium && c.get("premium_overrides").has(Long.toString(t))) {
+            return c.get("premium_overrides").get(Long.toString(t));
+        }
+        JsonNode cycle = c.get(premium ? "premium_cycle" : "free_cycle");
+        return cycle.get((int) ((t - 1) % cycle.size()));
+    }
+
+    /** 도달·안 받음·(프리미엄 줄은) 보유일 때만. 거절이면 null */
+    public static List<Map<String, Object>> claimPass(ProfileDoc p, MetaData d, long now, long t, boolean premium,
+            RandomGenerator rng) {
+        if (t < 1 || t > passTier(p, d, now)) {
+            return null;
+        }
+        List<Long> claimed = premium ? p.claimedPremium : p.claimedFree;
+        if (claimed.contains(t) || (premium && !p.passPremium)) {
+            return null;
+        }
+        claimed.add(t);
+        return grantItem(p, d, passReward(d, t, premium), rng);
+    }
+
+    public static long maxSpeed(ProfileDoc p, MetaData d, long now) {
+        return hasPremium(p, d, now) ? d.passMaxSpeed() : d.freeMaxSpeed();
+    }
+
+    // ---- 판 보상 (13 §9, MatchRewards) ----
+
+    public record Reward(long gold, long xp) {
+        public Map<String, Object> toMap() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("gold", gold);
+            m.put("xp", xp);
+            return m;
+        }
+    }
+
+    public static Reward computeReward(MetaData d, int outcome, long wave, long fastBossKills, int difficulty) {
+        JsonNode r = d.matchRewards();
+        boolean win = outcome == OUTCOME_WIN;
+        long gold = r.get("gold_per_wave").longValue() * wave + (win ? r.get("win_gold").longValue() : 0)
+                + r.get("fast_kill_gold").longValue() * fastBossKills;
+        gold = gold * r.get("difficulty_bp").get(difficulty).longValue() / 10000;
+        long xp = r.get("xp_per_wave").longValue() * wave + (win ? r.get("win_xp").longValue() : 0);
+        return new Reward(gold, xp);
+    }
+
+    public static Reward applyReward(ProfileDoc p, MetaData d, long now, Reward reward, boolean doubled) {
+        long gold = reward.gold() * (doubled ? 2 : 1);
+        p.gold += gold;
+        addXp(p, d, now, reward.xp());
+        return new Reward(gold, reward.xp());
+    }
+
+    // ---- 광고·상품 (13 §10, Shop) ----
+
+    /** (유닛 초 + 오프셋)의 날짜 YYYY-MM-DD */
+    public static String dayKey(long now, long offsetSec) {
+        return Instant.ofEpochSecond(now + offsetSec).atOffset(ZoneOffset.UTC).toLocalDate().toString();
+    }
+
+    private static void rollDay(ProfileDoc p, String day) {
+        if (!p.adsDay.equals(day)) {
+            p.adsDay = day;
+            p.adCounts = new LinkedHashMap<>();
+        }
+    }
+
+    public static boolean adAvailable(ProfileDoc p, MetaData d, String kind, String day) {
+        JsonNode daily = d.ads().get("daily");
+        if (!daily.has(kind)) {
+            return false;
+        }
+        long limit = daily.get(kind).longValue();
+        if (limit < 0) {
+            return true;
+        }
+        rollDay(p, day);
+        return p.adCounts.getOrDefault(kind, 0L) < limit;
+    }
+
+    /** 횟수를 올리고 보상을 준다. 거절이면 null. double_reward는 횟수만 (지급은 applyReward) */
+    public static List<Map<String, Object>> grantAd(ProfileDoc p, MetaData d, String kind, String day,
+            RandomGenerator rng) {
+        if (!adAvailable(p, d, kind, day)) {
+            return null;
+        }
+        rollDay(p, day);
+        p.adCounts.put(kind, p.adCounts.getOrDefault(kind, 0L) + 1);
+        JsonNode ads = d.ads();
+        switch (kind) {
+            case "gold" -> {
+                long n = ads.get("gold_amount").longValue();
+                p.gold += n;
+                return List.of(item("gold", n, null));
+            }
+            case "free_box" -> {
+                List<Map<String, Object>> r = openBox(p, d, ads.get("free_box_id").asString(), rng, false);
+                return r == null ? List.of() : r;
+            }
+            default -> {
+                return List.of();
+            }
+        }
+    }
+
+    public static boolean canBuy(ProfileDoc p, MetaData d, String id, long now) {
+        if (d.product(id) == null) {
+            return false;
+        }
+        return switch (id) {
+            case "ad_free" -> !p.adFree;
+            case "starter_pack" -> !p.starterPackBought;
+            case "pass_premium" -> !hasPremium(p, d, now);
+            default -> true;
+        };
+    }
+
+    public static boolean grantProduct(ProfileDoc p, MetaData d, String id, long now, RandomGenerator rng) {
+        if (!canBuy(p, d, id, now)) {
+            return false;
+        }
+        switch (id) {
+            case "ad_free" -> p.adFree = true;
+            case "starter_pack" -> p.starterPackBought = true;
+            case "pass_premium" -> {
+                refreshPass(p, d, now);
+                p.passPremium = true;
+            }
+            default -> {
+            }
+        }
+        for (JsonNode it : d.product(id).get("grants")) {
+            grantItem(p, d, it, rng);
+        }
+        return true;
+    }
+
+    // ---- 판 설정 (13 §11, MatchSetup) ----
+
+    /** 자리 하나의 판 값 */
+    public record SlotMeta(long facilityBonus, long maxSpeed, Map<String, Long> unitLevels) {
+    }
+
+    public static SlotMeta slotMeta(ProfileDoc p, MetaData d, long now) {
+        return new SlotMeta(counterBonus(p, d), maxSpeed(p, d, now), new LinkedHashMap<>(p.unitLevels));
+    }
+}

@@ -25,7 +25,7 @@ func _rng() -> RandomNumberGenerator:
 	return r
 
 
-func _on_signal(a: String, b: bool) -> void:
+func _on_signal(a: String, b: bool, _receipt := "") -> void:
 	_got.append([a, b])
 
 
@@ -98,3 +98,15 @@ func test_fake_services_emit() -> void:
 	iap.fail_next = true
 	iap.purchase("ad_free")
 	assert_eq(_got, [["gold", true], ["gold", false], ["free_box", true], ["diamonds_s", true], ["ad_free", false]])
+
+
+## 37 §3: 가짜 결제는 서버가 받는 가짜 영수증을 준다
+func test_fake_iap_gives_fake_receipt() -> void:
+	var iap := FakeIap.new()
+	var got := []
+	iap.purchased.connect(func(id: String, ok: bool, receipt: String) -> void: got.append([id, ok, receipt]))
+	iap.purchase("diamonds_s")
+	iap.fail_next = true
+	iap.purchase("ad_free")
+	assert_true(str(got[0][2]).begins_with("fake:diamonds_s:"))
+	assert_eq(got[1][2], "", "실패면 영수증 없음")

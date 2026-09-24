@@ -1,5 +1,8 @@
 package com.fabdefense.server.game;
 
+import com.fabdefense.server.econ.Economy;
+import com.fabdefense.server.econ.MatchLog;
+import com.fabdefense.server.econ.MetaOp;
 import tools.jackson.databind.JsonNode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -34,23 +37,25 @@ public class Lobby {
         String roomCode;
     }
 
-    private record Waiting(Client client, int difficulty, Meta meta, String version) {
+    private record Waiting(Client client, int difficulty, Meta meta, String version, String account) {
     }
 
     private final GameProperties props;
     private final RandomGenerator rng;
     private final Timers timers;
     private final Accounts accounts;
+    private final Economy economy;
     private final Map<Client, State> clients = new ConcurrentHashMap<>();
     private final Map<String, Deque<Waiting>> queues = new HashMap<>();
     private final Map<String, Waiting> rooms = new HashMap<>();
     private final Map<String, Match> matches = new ConcurrentHashMap<>();
 
-    public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts) {
+    public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy) {
         this.props = props;
         this.rng = rng;
         this.timers = timers;
         this.accounts = accounts;
+        this.economy = economy;
     }
 
     public void handle(Client c, JsonNode m) {
@@ -59,25 +64,32 @@ public class Lobby {
             String t = Messages.type(m);
             switch (t) {
                 case "ping" -> c.send(Messages.msg("pong"));
-                case "turn" -> relay(c, st, Messages.turn(m));
+                case "turn" -> relayTurn(c, st, Messages.turn(m));
                 case "hash" -> relay(c, st, Messages.hash(m));
                 case "hello" -> hello(c, st, Messages.hello(m));
                 case "register" -> register(c, st);
-                case "profile_get" -> profileGet(c, st);
-                case "profile_put" -> profilePut(c, st, Messages.profilePut(m));
-                case "find_random" -> findRandom(c, st, Messages.difficulty(m), Messages.meta(m));
+                case "profile_get" -> {
+                    if (loggedIn(c, st)) {
+                        c.send(economy.profile(st.account));
+                    }
+                }
+                case "meta" -> {
+                    MetaOp op = MetaOp.parse(m);
+                    if (loggedIn(c, st)) {
+                        economy.meta(c, st.account, st.version, op);
+                    }
+                }
+                case "find_random" -> findRandom(c, st, Messages.difficulty(m));
                 case "create_room" -> {
                     int difficulty = Messages.difficulty(m);
-                    Meta meta = Messages.meta(m);
                     if (loggedIn(c, st)) {
-                        createRoom(c, st, difficulty, meta);
+                        createRoom(c, st, difficulty, economy.matchMeta(st.account));
                     }
                 }
                 case "join_room" -> {
                     String code = Messages.code(m);
-                    Meta meta = Messages.meta(m);
                     if (loggedIn(c, st)) {
-                        joinRoom(c, st, code, meta);
+                        joinRoom(c, st, code, economy.matchMeta(st.account));
                     }
                 }
                 case "cancel" -> cancel(c, st);
@@ -144,26 +156,6 @@ public class Lobby {
         c.send(Messages.msg("registered", "account_id", cr.accountId(), "secret", cr.secret()));
     }
 
-    private void profileGet(Client c, State st) throws BadRequest {
-        if (!loggedIn(c, st)) {
-            return;
-        }
-        AccountStore.StoredProfile p = accounts.profile(st.account);
-        c.send(Messages.msg("profile", "rev", p == null ? 0L : p.rev(),
-                "data", p == null ? null : Messages.parseStored(p.data())));
-    }
-
-    private void profilePut(Client c, State st, Messages.ProfilePut put) throws BadRequest {
-        if (!loggedIn(c, st)) {
-            return;
-        }
-        if (accounts.putProfile(st.account, put.rev(), put.data())) {
-            c.send(Messages.msg("profile_saved", "rev", put.rev()));
-        } else {
-            c.send(Messages.msg("profile_stale", "rev", accounts.storedRev(st.account)));
-        }
-    }
-
     /** 연결이 닫힘: 대기·방에서 빼고, 판이면 재접속 대기 (27 §3). */
     public void disconnected(Client c) {
         State st;
@@ -185,6 +177,16 @@ public class Lobby {
 
     public int matchCount() {
         return matches.size();
+    }
+
+    /** 명령의 보낸 사람(c[1])은 이 자리여야 한다 (37 §4). 아니면 버린다 */
+    private void relayTurn(Client c, State st, Map<String, Object> body) throws BadRequest {
+        Match match = st.match;
+        if (match == null) {
+            throw new BadRequest("no match");
+        }
+        Messages.checkSender(body, st.seat);
+        match.relay(st.seat, c, body);
     }
 
     private void relay(Client c, State st, Map<String, Object> body) throws BadRequest {
@@ -234,8 +236,8 @@ public class Lobby {
         }
     }
 
-    /** 로그인·제재 확인은 잠금 밖에서 (29 §3). 친구 방은 막지 않는다. */
-    private void findRandom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
+    /** 로그인·제재 확인·판 값(서버 프로필, 37 §4)은 잠금 밖에서 (29 §3). 친구 방은 막지 않는다. */
+    private void findRandom(Client c, State st, int difficulty) throws BadRequest {
         if (!loggedIn(c, st)) {
             return;
         }
@@ -244,14 +246,14 @@ public class Lobby {
             c.send(Messages.msg("error", "code", "MATCH_RESTRICTED", "seconds", seconds));
             return;
         }
-        findRandomLocked(c, st, difficulty, meta);
+        findRandomLocked(c, st, difficulty, economy.matchMeta(st.account));
     }
 
     private synchronized void findRandomLocked(Client c, State st, int difficulty, Meta meta) throws BadRequest {
         prepare(c, st);
         String key = st.version + "|" + difficulty;
         Deque<Waiting> q = queues.computeIfAbsent(key, k -> new ArrayDeque<>());
-        Waiting me = new Waiting(c, difficulty, meta, st.version);
+        Waiting me = new Waiting(c, difficulty, meta, st.version, st.account);
         Waiting other = q.pollFirst();
         if (other == null) {
             q.addLast(me);
@@ -271,7 +273,7 @@ public class Lobby {
     private synchronized void createRoom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
         prepare(c, st);
         String code = RoomCodes.next(rooms.keySet(), rng);
-        rooms.put(code, new Waiting(c, difficulty, meta, st.version));
+        rooms.put(code, new Waiting(c, difficulty, meta, st.version, st.account));
         st.roomCode = code;
         c.send(Messages.msg("room_created", "code", code));
     }
@@ -292,7 +294,7 @@ public class Lobby {
         if (hs != null) {
             hs.roomCode = null;
         }
-        start(List.of(host, new Waiting(c, host.difficulty(), meta, st.version)), host.difficulty());
+        start(List.of(host, new Waiting(c, host.difficulty(), meta, st.version, st.account)), host.difficulty());
     }
 
     private synchronized void cancel(Client c, State st) {
@@ -333,9 +335,14 @@ public class Lobby {
         int rttB = cs[1].rttMs();
         int delay = InputDelay.turns(rttA, rttB, props.inputDelayTurns(), props.maxInputDelayTurns());
         log.info("match {}: rtt {}/{}, delay {}", id, rttA, rttB, delay);
-        Match match = new Match(id, cs, seats.get(0).version(), tokens, delay, timers, props.reconnectWaitMs());
+        MatchLog matchLog = new MatchLog();
+        Match match = new Match(id, cs, seats.get(0).version(), tokens, delay, timers, props.reconnectWaitMs(),
+                matchLog);
         matches.put(id, match);
         Map<String, Object> config = config(seats, difficulty);
+        // 장부는 메모리 맵뿐이라 Lobby 잠금 안에서 불러도 된다 (계정 잠금·DB 없음)
+        economy.coopStarted(id, seats.get(0).version(), config, difficulty, matchLog,
+                List.of(seats.get(0).account(), seats.get(1).account()));
         for (int s = 0; s < Match.SEATS; s++) {
             State st = clients.get(cs[s]);
             if (st != null) {
@@ -356,8 +363,14 @@ public class Lobby {
             speed.add(w.meta().maxSpeed());
             levels.add(w.meta().unitMetaLevels());
         }
-        return Messages.msg("config", "seed_value", 1 + rng.nextInt(2147483646), "difficulty", difficulty,
-                "solo", false, "facility_bonus", bonus, "max_speed", speed, "unit_meta_levels", levels);
+        Map<String, Object> config = new java.util.LinkedHashMap<>();
+        config.put("seed_value", 1 + rng.nextInt(2147483646));
+        config.put("difficulty", difficulty);
+        config.put("solo", false);
+        config.put("facility_bonus", bonus);
+        config.put("max_speed", speed);
+        config.put("unit_meta_levels", levels);
+        return config;
     }
 
     private String token() {

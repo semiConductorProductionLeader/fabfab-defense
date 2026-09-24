@@ -1,0 +1,431 @@
+package com.fabdefense.server.econ;
+
+import com.fabdefense.server.game.AccountStore;
+import com.fabdefense.server.game.Client;
+import com.fabdefense.server.game.Meta;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.function.LongSupplier;
+import java.util.random.RandomGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 서버가 기준인 프로필과 재화 요청 (37 §3·§4). 계정마다 잠금 하나로 읽기 → 계산 → 저장.
+ * Lobby·Match 잠금을 잡은 채 부르지 않는다. 판 결과는 녹화 검사·재생을 검증 실행기에서 하고 (잠금 없이),
+ * 지급만 계정 잠금 안에서 한다. 잠금 순서: 계정 → 장부 Entry.
+ */
+public final class Economy {
+    private static final Logger log = LoggerFactory.getLogger(Economy.class);
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final int LOCKS = 256;
+    public static final String VERSION_PREFIX = "p4-";
+
+    private final AccountStore store;
+    private final MetaData data;
+    private final RandomGenerator rng;
+    private final LongSupplier nowMs;
+    private final ReplayVerifier verifier;
+    private final ReceiptVerifier receipts;
+    private final Executor verifyExecutor;
+    /** 계정마다 검증 중인 판 결과 수 */
+    private final Map<String, AtomicInteger> verifying = new ConcurrentHashMap<>();
+    private final MatchBook book;
+    private final EconProperties props;
+    private final Object[] locks = new Object[LOCKS];
+
+    public Economy(AccountStore store, MetaData data, RandomGenerator rng, LongSupplier nowMs,
+            ReplayVerifier verifier, ReceiptVerifier receipts, Executor verifyExecutor, EconProperties props) {
+        this.store = store;
+        this.data = data;
+        this.rng = rng;
+        this.nowMs = nowMs;
+        this.verifier = verifier;
+        this.receipts = receipts;
+        this.verifyExecutor = verifyExecutor;
+        this.props = props;
+        this.book = new MatchBook(nowMs, props.resultTtlMs(), props.maxOpenSolo());
+        for (int i = 0; i < LOCKS; i++) {
+            locks[i] = new Object();
+        }
+    }
+
+    public MatchBook book() {
+        return book;
+    }
+
+    /** 응답 한 가지: code가 null이면 ok. changed면 저장하고 rev +1 */
+    private record Outcome(String code, boolean changed, Map<String, Object> extra) {
+        static Outcome ok(Map<String, Object> extra) {
+            return new Outcome(null, true, extra);
+        }
+
+        static Outcome same(Map<String, Object> extra) {
+            return new Outcome(null, false, extra);
+        }
+
+        static Outcome fail(String code) {
+            return new Outcome(code, false, Map.of());
+        }
+    }
+
+    private record Loaded(long rev, String json, ProfileDoc doc) {
+    }
+
+    // ---- 프로필 ----
+
+    /** profile 메시지 (없으면 시작 프로필을 만들어 저장) */
+    public Map<String, Object> profile(String account) {
+        synchronized (lock(account)) {
+            Loaded l = load(account);
+            return msg("profile", "rev", l.rev(), "data", l.doc().toMap());
+        }
+    }
+
+    /** 매칭 요청의 판 값 (37 §4 협동 판 값) */
+    public Meta matchMeta(String account) {
+        MetaRules.SlotMeta s;
+        synchronized (lock(account)) {
+            s = MetaRules.slotMeta(load(account).doc(), data, nowSec());
+        }
+        Map<String, Integer> levels = new LinkedHashMap<>();
+        s.unitLevels().forEach((k, v) -> levels.put(k, (int) Math.min(Integer.MAX_VALUE, v)));
+        return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), levels);
+    }
+
+    /** 협동 매칭 성립 (Lobby.start): 장부에 넣는다. accounts는 자리 순서 */
+    public void coopStarted(String id, String version, Map<String, Object> config, int difficulty, MatchLog matchLog,
+            List<String> accounts) {
+        book.add(id, version, config, false, difficulty, matchLog, accounts);
+    }
+
+    // ---- 요청 ----
+
+    /** meta 요청 하나. match_result만 나중에(검증 뒤) 답한다 */
+    public void meta(Client c, String account, String version, MetaOp op) {
+        if (op.op().equals("match_result")) {
+            matchResult(c, account, op);
+            return;
+        }
+        send(c, handle(account, version, op));
+    }
+
+    private Map<String, Object> handle(String account, String version, MetaOp op) {
+        long now = nowSec();
+        return switch (op.op()) {
+            case "unit_upgrade" -> locked(account, op.id(),
+                    p -> MetaRules.upgradeUnit(p, data, op.name()) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
+            case "facility_up" -> locked(account, op.id(), p -> MetaRules.levelUpFacility(p, data, op.name())
+                    ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
+            case "box_open" -> locked(account, op.id(), p -> items(op.n() == 1
+                    ? MetaRules.openBox(p, data, op.name(), rng, true)
+                    : MetaRules.openMany(p, data, op.name(), rng, op.n())));
+            case "pass_claim" -> locked(account, op.id(),
+                    p -> items(MetaRules.claimPass(p, data, now, op.n(), op.flag(), rng)));
+            case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
+                    : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng)));
+            case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
+            case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), now));
+            default -> throw new IllegalArgumentException(op.op());
+        };
+    }
+
+    private static Outcome items(List<Map<String, Object>> got) {
+        return got == null ? Outcome.fail("DENIED") : Outcome.ok(Map.of("items", got));
+    }
+
+    /** 결제 (37 §3): 영수증 확인 → 같은 거래면 지급 없이 ok (같은 계정) → 살 수 있으면 기록·지급 */
+    private Outcome purchase(String account, ProfileDoc p, String product, String receipt, long now) {
+        String tx = receipts.verify(product, receipt);
+        if (tx == null) {
+            return Outcome.fail("RECEIPT_INVALID");
+        }
+        String owner = store.purchaseAccount(tx);
+        if (owner != null) {
+            return owner.equals(account) ? Outcome.same(Map.of("items", List.of())) : Outcome.fail("RECEIPT_INVALID");
+        }
+        if (!MetaRules.canBuy(p, data, product, now)) {
+            return Outcome.fail("DENIED");
+        }
+        if (!store.addPurchase(tx, account, product, nowMs.getAsLong())) {
+            return Outcome.fail("RECEIPT_INVALID"); // 다른 계정이 막 같은 거래를 넣었다
+        }
+        MetaRules.grantProduct(p, data, product, now, rng);
+        return Outcome.ok(Map.of("items", List.of()));
+    }
+
+    /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
+    private Outcome soloStart(String account, String version, ProfileDoc p, int difficulty, long now) {
+        MetaRules.SlotMeta s = MetaRules.slotMeta(p, data, now);
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("seed_value", 1 + rng.nextInt(2147483646));
+        config.put("difficulty", difficulty);
+        config.put("solo", true);
+        config.put("facility_bonus", List.of(s.facilityBonus(), 0L));
+        config.put("max_speed", List.of(s.maxSpeed(), (long) data.freeMaxSpeed()));
+        config.put("unit_meta_levels", List.of(s.unitLevels(), Map.of()));
+        String id = UUID.randomUUID().toString();
+        book.add(id, version, config, true, difficulty, null, List.of(account));
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("match_id", id);
+        extra.put("config", config);
+        return Outcome.same(extra);
+    }
+
+    // ---- 판 결과 (37 §4) ----
+
+    private void matchResult(Client c, String account, MetaOp op) {
+        MatchBook.Entry e = book.get(op.matchId());
+        int seat = e == null ? -1 : e.seatOf(account);
+        if (seat < 0) {
+            send(c, locked(account, op.id(), p -> Outcome.fail("UNKNOWN_MATCH")));
+            return;
+        }
+        MatchBook.Seat s = e.seats[seat];
+        MetaRules.Reward done;
+        boolean left = false;
+        synchronized (e) {
+            done = s.reward;
+            if (done == null) {
+                if (s.verifying) {
+                    s.waiters.add(new MatchBook.Waiter(c, op.id()));
+                    return;
+                }
+                left = !e.solo && e.log.isLeft(seat);
+                s.verifying = !left;
+            }
+        }
+        if (done != null) {
+            MetaRules.Reward r = done;
+            send(c, locked(account, op.id(), p -> Outcome.same(Map.of("reward", r.toMap()))));
+            return;
+        }
+        if (left) { // 협동 나가기 = 보상 없음 (19 §4)
+            send(c, locked(account, op.id(), p -> Outcome.fail("DENIED")));
+            return;
+        }
+        // 한 계정이 검증 대기열을 채워 다른 사람의 보상을 막지 못하게 (최종 리뷰 I3)
+        AtomicInteger n = verifying.computeIfAbsent(account, k -> new AtomicInteger());
+        if (n.incrementAndGet() > props.maxVerifyPerAccount()) {
+            n.decrementAndGet();
+            finish(c, op, e, s, null, null);
+            return;
+        }
+        try {
+            verifyExecutor.execute(() -> {
+                try {
+                    verifyAndGrant(c, account, op, e, s);
+                } finally {
+                    n.decrementAndGet();
+                }
+            });
+        } catch (RejectedExecutionException ex) {
+            n.decrementAndGet();
+            log.warn("verify queue full, match {}", e.id);
+            finish(c, op, e, s, null, null);
+        }
+    }
+
+    /** 검증 실행기에서: 검사 → 재생 (잠금 없이) → 계정 잠금 안에서 지급 → 기다리던 요청에도 답 */
+    private void verifyAndGrant(Client c, String account, MetaOp op, MatchBook.Entry e, MatchBook.Seat s) {
+        Map<String, Object> reply = null;
+        MetaRules.Reward granted = null;
+        try {
+            Object result = verdict(op, e);
+            if (result instanceof MetaRules.Reward reward) {
+                reply = locked(account, op.id(), p -> {
+                    MetaRules.applyReward(p, data, nowSec(), reward, false);
+                    return Outcome.ok(Map.of("reward", reward.toMap()));
+                });
+                granted = reward;
+            } else {
+                String code = (String) result;
+                reply = locked(account, op.id(), p -> Outcome.fail(code));
+            }
+        } catch (RuntimeException ex) {
+            log.error("match_result {} failed", e.id, ex);
+        } finally {
+            finish(c, op, e, s, reply, granted);
+        }
+    }
+
+    /** 검증을 끝낸다: 보상 기록·검증 중 풀기 → 요청과 기다리던 요청에 답 (reply가 null이면 VERIFY_UNAVAILABLE) */
+    private void finish(Client c, MetaOp op, MatchBook.Entry e, MatchBook.Seat s, Map<String, Object> reply,
+            MetaRules.Reward granted) {
+        List<MatchBook.Waiter> waiters;
+        synchronized (e) {
+            if (granted != null) {
+                s.reward = granted;
+            }
+            s.verifying = false;
+            waiters = new ArrayList<>(s.waiters);
+            s.waiters.clear();
+        }
+        if (reply == null) {
+            reply = msg("meta_result", "id", op.id(), "ok", false, "code", "VERIFY_UNAVAILABLE");
+        }
+        send(c, reply);
+        for (MatchBook.Waiter w : waiters) {
+            Map<String, Object> copy = new LinkedHashMap<>(reply);
+            copy.put("id", w.id());
+            send(w.client(), copy);
+        }
+    }
+
+    /** 보상(MetaRules.Reward) 또는 거절 code(String) */
+    private Object verdict(MetaOp op, MatchBook.Entry e) {
+        RecordingCheck.Checked ch = RecordingCheck.check(op.recording(), e, nowMs.getAsLong(), props.minTurnMs());
+        if (ch.error() != null) {
+            log.warn("match {} recording rejected: {}", e.id, ch.error());
+            return "VERIFY_FAILED";
+        }
+        Map<String, Object> rec = new LinkedHashMap<>();
+        rec.put("version", 1);
+        rec.put("config", e.config);
+        rec.put("final_turn", ch.finalTurn());
+        rec.put("turns", ch.rows());
+        ReplayVerifier.Result r;
+        try {
+            r = verifier.verify(JSON.writeValueAsString(rec));
+        } catch (Exception ex) {
+            log.error("match {} replay failed", e.id, ex);
+            return "VERIFY_UNAVAILABLE";
+        }
+        if (!e.version.equals(VERSION_PREFIX + r.dataHash())) {
+            log.error("match {} data_hash {} does not match version {} (server client copy differs)", e.id,
+                    r.dataHash(), e.version);
+            return "VERIFY_UNAVAILABLE";
+        }
+        JsonNode deviceHash = op.recording().get("final_hash");
+        if (deviceHash != null && deviceHash.isIntegralNumber() && deviceHash.longValue() != r.finalHash()
+                && r.turns() == ch.finalTurn()) {
+            log.warn("match {} final_hash differs: device {}, replay {}", e.id, deviceHash.longValue(), r.finalHash());
+        }
+        if (r.outcome() != MetaRules.OUTCOME_NONE) {
+            return MetaRules.computeReward(data, r.outcome(), r.wave(), r.fastBossKills(), e.difficulty);
+        }
+        if (e.solo && op.flag()) { // 혼자 하기 포기 (19 §4)
+            long cleared = Math.max(0, r.wave() - 1);
+            return cleared >= FORFEIT_MIN_CLEARED
+                    ? MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, r.fastBossKills(), e.difficulty)
+                    : new MetaRules.Reward(0, 0);
+        }
+        return "NOT_FINISHED";
+    }
+
+    /** 포기 보상의 최소 깬 웨이브 (클라이언트 MatchScreen.FORFEIT_MIN_CLEARED) */
+    public static final long FORFEIT_MIN_CLEARED = 5;
+
+    /** 광고 2배 (37 §4): 보상이 있고 골드 > 0, 한 번만 (두 번째는 같은 값으로 ok, 지급 없음) */
+    private Map<String, Object> doubleReward(String account, MetaOp op) {
+        MatchBook.Entry e = book.get(op.matchId());
+        int seat = e == null ? -1 : e.seatOf(account);
+        if (seat < 0) {
+            return locked(account, op.id(), p -> Outcome.fail("UNKNOWN_MATCH"));
+        }
+        MatchBook.Seat s = e.seats[seat];
+        String day = day(nowSec());
+        return locked(account, op.id(), p -> {
+            synchronized (e) {
+                if (s.reward == null || s.reward.gold() <= 0) {
+                    return Outcome.fail("DENIED");
+                }
+                if (s.doubled != null) {
+                    return Outcome.same(Map.of("reward", s.doubled.toMap(), "items", List.of()));
+                }
+                if (MetaRules.grantAd(p, data, "double_reward", day, rng) == null) {
+                    return Outcome.fail("DENIED");
+                }
+                MetaRules.Reward extra = new MetaRules.Reward(s.reward.gold(), 0);
+                MetaRules.applyReward(p, data, nowSec(), extra, false);
+                s.doubled = extra;
+                return Outcome.ok(Map.of("reward", extra.toMap(), "items", List.of()));
+            }
+        });
+    }
+
+    // ---- 잠금·저장 ----
+
+    private Object lock(String account) {
+        return locks[Math.floorMod(account.hashCode(), LOCKS)];
+    }
+
+    /** 계정 잠금 안에서 읽기 → fn → (바뀌었으면) 저장 → meta_result */
+    private Map<String, Object> locked(String account, long id, Function<ProfileDoc, Outcome> fn) {
+        synchronized (lock(account)) {
+            Loaded l = load(account);
+            Outcome o = fn.apply(l.doc());
+            long rev = l.rev();
+            ProfileDoc shown = l.doc();
+            if (o.code() == null && o.changed()) {
+                rev++;
+                save(account, rev, shown);
+            } else {
+                shown = ProfileDoc.fromJson(JSON.readTree(l.json())); // 검사 중 바뀐 것(시즌·날짜)은 버린다
+            }
+            Map<String, Object> m = msg("meta_result", "id", id, "ok", o.code() == null);
+            if (o.code() != null) {
+                m.put("code", o.code());
+            }
+            m.put("rev", rev);
+            m.put("data", shown.toMap());
+            m.putAll(o.extra());
+            return m;
+        }
+    }
+
+    /** 잠금 안. 없으면 시작 프로필로 만들어 rev 1로 저장한다 */
+    private Loaded load(String account) {
+        AccountStore.StoredProfile sp = store.loadProfile(account);
+        if (sp != null) {
+            return new Loaded(sp.rev(), sp.data(), ProfileDoc.fromJson(JSON.readTree(sp.data())));
+        }
+        ProfileDoc p = ProfileDoc.start(data);
+        String json = save(account, 1, p);
+        return new Loaded(1, json, p);
+    }
+
+    private String save(String account, long rev, ProfileDoc p) {
+        String json = JSON.writeValueAsString(p.toMap());
+        if (!store.putProfile(account, rev, json, nowMs.getAsLong())) {
+            throw new IllegalStateException("profile rev conflict: " + account + " " + rev);
+        }
+        return json;
+    }
+
+    private long nowSec() {
+        return Math.floorDiv(nowMs.getAsLong(), 1000);
+    }
+
+    private String day(long now) {
+        return MetaRules.dayKey(now, props.adDayOffsetMinutes() * 60L);
+    }
+
+    private static Map<String, Object> msg(String type, Object... kv) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("t", type);
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            m.put((String) kv[i], kv[i + 1]);
+        }
+        return m;
+    }
+
+    private static void send(Client c, Map<String, Object> m) {
+        try {
+            c.send(m);
+        } catch (RuntimeException ex) {
+            log.debug("send failed", ex);
+        }
+    }
+}

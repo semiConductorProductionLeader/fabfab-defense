@@ -73,8 +73,13 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	retry_button.disabled = waiting
 	if m == null:
 		return
-	var gold: int = m.reward["gold"] + m.extra_gold()
-	reward_label.text = tr("REWARD_GOLD").format({"n": gold}) + "\n" + tr("REWARD_XP").format({"n": m.reward["xp"]})
+	if m.pending:
+		reward_label.text = tr("REWARD_PENDING")
+	elif m.failed:
+		reward_label.text = tr("REWARD_FAILED")
+	else:
+		var gold: int = m.reward["gold"] + m.extra_gold()
+		reward_label.text = tr("REWARD_GOLD").format({"n": gold}) + "\n" + tr("REWARD_XP").format({"n": m.reward["xp"]})
 	double_button.disabled = waiting or not m.can_double()
 	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD")
 

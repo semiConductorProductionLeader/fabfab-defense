@@ -89,4 +89,12 @@ class JdbcAccountStoreTest {
         assertEquals(List.of(300L), store.leavesSince("A", 0));
         assertEquals(List.of(250L), store.leavesSince("B", 0), "다른 계정은 그대로");
     }
+
+    @Test
+    void purchasesAreRecordedOnceAndLookedUp() {
+        assertNull(store.purchaseAccount("fake:diamonds_s:1"));
+        assertTrue(store.addPurchase("fake:diamonds_s:1", "A", "diamonds_s", 5));
+        assertFalse(store.addPurchase("fake:diamonds_s:1", "B", "diamonds_s", 6), "같은 거래는 거부");
+        assertEquals("A", store.purchaseAccount("fake:diamonds_s:1"));
+    }
 }
