@@ -186,6 +186,7 @@ func _setup(config: MatchConfig, defs: Defs, p_local_player: int, p_transport: T
 	recording.config = config
 	transport.peer_disconnected.connect(_on_peer_disconnected)
 	transport.peer_reconnected.connect(_on_peer_reconnected)
+	transport.peer_left.connect(_on_peer_left)
 
 
 func _stopped() -> bool:
@@ -323,6 +324,17 @@ func _on_peer_disconnected(p: int) -> void:
 		return
 	_disc_turn[p] = turn
 	_add_system(turn, Cmd.make(Cmd.PLAYER_DISCONNECTED, SimConst.SENDER_SYSTEM, p))
+
+
+## 서버가 알린 나감 (구현사항 25 §6): 재접속 대기 없이 다음 턴에 포기
+func _on_peer_left(p: int) -> void:
+	if _solo or p == local_player or p < 0 or p >= SimConst.PLAYER_COUNT:
+		return
+	if _abandoned[p] or sim.state.outcome != SimConst.Outcome.NONE:
+		return
+	_disc_turn[p] = -1
+	_abandoned[p] = true
+	_add_system(turn, Cmd.make(Cmd.PLAYER_ABANDONED, SimConst.SENDER_SYSTEM, p))
 
 
 func _on_peer_reconnected(p: int) -> void:

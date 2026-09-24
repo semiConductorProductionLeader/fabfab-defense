@@ -136,3 +136,39 @@ func test_quick_cut_restore_with_latency_stays_in_sync() -> void:
 	assert_false(a.desynced or b2.desynced)
 	assert_eq(b2.sim.compute_hash(), a.sim.compute_hash())
 
+
+
+# ── 구현사항 25 §6: 서버의 peer_left = 바로 포기 ──
+
+func test_peer_left_abandons_next_turn() -> void:
+	_run(10)
+	var t := _a().turn
+	d[2][0].cut(1)  # 동료 입력이 더 오지 않는다 (cut은 peer_disconnected도 낸다 → 아래는 끊김 대기 중 peer_left)
+	d[2][0].peer_left.emit(1)
+	_run(5, false)
+	assert_true(_a().is_abandoned(1))
+	assert_eq(_a().reconnect_seconds_left(1), -1, "재접속 대기 없음")
+	assert_true(_a().sim.state.players[1].abandoned)
+	var sys := _a().recording.inputs_for(t, SimConst.SENDER_SYSTEM)
+	assert_eq(sys.slice(Cmd.SIZE, Cmd.SIZE * 2), Cmd.make(Cmd.PLAYER_ABANDONED, -1, 1))
+
+
+func test_peer_left_while_connected_abandons() -> void:
+	_run(10)
+	var t := _a().turn
+	d[2][0].peer_left.emit(1)
+	_run(20, false)
+	assert_gte(_a().turn, t + 19, "동료 입력 없이 진행")
+	assert_true(_a().sim.state.players[1].abandoned)
+	assert_eq(_a().sim.state.players[1].controlled_by, 0)
+	assert_eq(_a().recording.inputs_for(t, SimConst.SENDER_SYSTEM), Cmd.make(Cmd.PLAYER_ABANDONED, -1, 1))
+
+
+func test_peer_left_ignored_for_self_and_after_end() -> void:
+	_run(5)
+	d[2][0].peer_left.emit(0)
+	_run(3, false)
+	assert_false(_a().is_abandoned(0))
+	_a().sim.state.outcome = SimConst.Outcome.WIN
+	d[2][0].peer_left.emit(1)
+	assert_false(_a().is_abandoned(1), "판이 끝난 뒤에는 무시")

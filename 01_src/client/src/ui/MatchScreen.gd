@@ -58,6 +58,8 @@ var desync_banner: Banner
 var last_bubble_text := ""
 var _bubbles: Array[Toast] = []
 var _partner_left_shown := false
+## 서버 연결이 끊겼다 (step 끝에서 로비로, 구현사항 25 §6)
+var _connection_lost := false
 
 var _built := false
 var _press_pos := Vector2.ZERO
@@ -129,7 +131,9 @@ func start(config: MatchConfig = null, local_player: int = 0, transport: Transpo
 	session = LockstepDriver.new()
 	session.init(config, defs, local_player, transport, delay_turns)
 	session.desync.connect(_on_desync)
+	transport.connection_lost.connect(func() -> void: _connection_lost = true)
 	_partner_left_shown = false
+	_connection_lost = false
 	vt = ViewTransform.for_player(defs.map, local_player)
 	mapper = InputMapper.new(session.sim.state, defs, local_player)
 	var zones := HudModel.controlled_zones(session.sim.state, local_player)
@@ -211,6 +215,12 @@ func step(delta: float) -> void:
 		toast.show_text(tr("PARTNER_LEFT"))
 	_advance_overlays(delta)
 	_refresh()
+	if _connection_lost and session.sim.state.outcome == SimConst.Outcome.NONE:
+		_connection_lost = false
+		if standalone:
+			start(null, 0)
+		else:
+			exit_requested.emit("disconnected")
 
 
 func _refresh() -> void:
@@ -498,6 +508,7 @@ func _do_leave(solo: bool) -> void:
 		return
 	menu.close()
 	if not solo:
+		session.transport.leave()
 		if standalone:
 			start(null, 0)
 		else:
