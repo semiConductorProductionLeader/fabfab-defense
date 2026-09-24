@@ -61,14 +61,19 @@ func advance(_delta_sec: float) -> void:
 					return
 			"error":
 				var code: String = m.get("code", "")
-				if code == "AUTH_FAILED":
-					accounts.clear()
 				if _waiting:
 					_waiting = false
 					fail_args = {}
 					if code == "MATCH_RESTRICTED":
 						fail_args = {"n": ceili(float(m.get("seconds", 0)) / 60.0)}
 					failed.emit(code)
+				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED":
+					# 로그인 안 된 연결은 버린다: 다음 요청이 새 연결로 등록부터 (6b-2 최종 리뷰 I1)
+					if code == "AUTH_FAILED":
+						accounts.clear()
+					conn.close()
+					conn = null
+					return
 	if conn.is_closed():
 		conn = null
 		if _waiting:

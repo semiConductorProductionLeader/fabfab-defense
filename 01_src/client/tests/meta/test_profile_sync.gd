@@ -248,3 +248,14 @@ func test_flush_puts_immediately() -> void:
 func test_flush_without_changes_does_nothing() -> void:
 	sync.flush()
 	assert_eq(conns.size(), 0)
+
+
+## 6b-2 최종 리뷰 I2: 연결 유지 pong은 활동이 아니다 (ServerConnection이 5초마다 ping)
+func test_keepalive_pong_does_not_keep_connection_open() -> void:
+	profile.rev = 1
+	_boot(1, {})
+	for i in 3:
+		sync.advance(4.0)
+		_conn().push({"t": "pong"})
+	sync.advance(0.016)
+	assert_true(_conn().is_closed(), "12초 동안 할 일이 없었다")

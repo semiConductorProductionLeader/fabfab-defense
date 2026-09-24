@@ -168,3 +168,17 @@ func test_messages_after_matched_go_to_transport() -> void:
 	mm.advance(0.016)
 	var tr: WebSocketTransport = mm.take_match()["transport"]
 	assert_eq(tr.poll(), [Transport.turn_msg(1, 0, PackedInt32Array())], "같은 묶음에 온 동료 입력을 잃지 않는다")
+
+
+## 6b-2 최종 리뷰 I1: AUTH_FAILED 뒤 로그인 안 된 연결을 다시 쓰지 않는다
+func test_auth_failed_drops_connection_and_next_request_registers() -> void:
+	mm.accounts.save("ws://test/ws", "ABCDEFGHJK", "old")
+	mm.find_random(0)
+	var old := _conn()
+	old.push({"t": "error", "code": "AUTH_FAILED"})
+	old.push({"t": "error", "code": "AUTH_REQUIRED"})
+	mm.advance(0.016)
+	assert_true(old.is_closed())
+	mm.find_random(0)
+	assert_eq(conns.size(), 2, "새 연결")
+	assert_eq(_conn().sent.map(func(m: Dictionary) -> String: return m["t"]), ["hello", "register", "find_random"])

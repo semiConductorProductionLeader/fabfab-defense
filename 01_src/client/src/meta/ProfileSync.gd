@@ -73,7 +73,9 @@ func advance(delta_sec: float) -> void:
 
 func _poll() -> void:
 	for m in conn.poll():
-		_last_activity = _now
+		# 연결 유지 pong·welcome은 활동이 아니다 (ServerConnection이 5초마다 ping, 6b-2 최종 리뷰 I2)
+		if m.get("t") != "pong" and m.get("t") != "welcome":
+			_last_activity = _now
 		match m.get("t"):
 			"registered":
 				accounts.save(url, str(m["account_id"]), str(m["secret"]))
