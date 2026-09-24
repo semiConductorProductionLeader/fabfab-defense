@@ -44,6 +44,7 @@
 ## 7b 쿼터뷰 이미지 (2026-09-25)
 
 옛 평면 타일 `tile_floor`·`tile_path`·`tile_shared`는 쿼터뷰 타일로 바뀌어 지웠다.
+아래 `q_*`·`bg_floor` 타일도 밝은 맵 개정(33 §4, 코드로 그린 면)으로 지웠다 — 기록만 남긴다.
 `create_map_object`의 값은 object_id다.
 
 | 파일 | 도구 | job_id / object_id |

@@ -299,6 +299,17 @@ func test_tall_screen_centers_match_and_fills_lobby() -> void:
 	assert_eq(_match().position.y, 252.0, "판 화면은 세로 가운데")
 
 
+## 최종 리뷰 M-1: 긴 화면에서 판 위아래 띠도 판 바닥색 (33 §4-5, 17 §5a)
+func test_tall_screen_match_bands_use_ground_color() -> void:
+	var l := _lobby()
+	app.fit_screen(Vector2(1080, 2424))
+	assert_false(app.ground.visible, "로비는 그라데이션")
+	l.battle_tab.solo_button.pressed.emit()
+	assert_true(app.ground.visible)
+	assert_eq(app.ground.color, MapView.GROUND)
+	assert_eq(app.ground.size, Vector2(1080, 2424))
+
+
 ## Android는 한 번 누름에 같은 프레임에 요청 두 번, 길게 누르면 약 400ms 뒤부터 반복 요청을 보낸다
 ## (에뮬레이터 logcat 확인) → 마지막 요청에서 BACK_REPEAT_MS 안에 온 요청은 무시 (누르고 있는 동안 계속 연장)
 func test_back_request_debounced() -> void:

@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 33 §4: 쿼터뷰 맵 계산
+## 구현사항 33 §4: 밝은 쿼터뷰 맵 계산 (구역 섬·색)
 
 var map: MapModel
 
@@ -15,32 +15,39 @@ func _view(local_player: int) -> MapView:
 	return v
 
 
-func _rows(tiles: Array) -> Dictionary:
-	var out := {}
-	for t in tiles:
-		out[t / map.cols] = out.get(t / map.cols, 0) + 1
-	return out
+func test_zone_rect_covers_zone_tiles() -> void:
+	for lp in 2:
+		var v := _view(lp)
+		for z in 2:
+			var r := v.zone_rect(z)
+			assert_eq(r.size, Vector2(768, 324), "6×3 구역")
+			assert_true(v.vt.map_rect().encloses(r))
+			for t in map.zone_tiles[z]:
+				assert_true(r.has_point(v.vt.tile_center_px(t)))
 
 
-func test_lip_tiles_unflipped() -> void:
-	# 로컬 1 = 반전 없음: 화면 아래 = 행 +1
-	assert_eq(_rows(_view(1).lip_tiles()), {3: 6, 7: 6})
+func test_local_zone_is_below() -> void:
+	for lp in 2:
+		var v := _view(lp)
+		assert_gt(v.zone_rect(lp).position.y, v.zone_rect(1 - lp).position.y)
 
 
-func test_lip_tiles_flipped() -> void:
-	assert_eq(_rows(_view(0).lip_tiles()), {1: 6, 5: 6})
-
-
-func test_zone_texture_by_local_player() -> void:
+func test_zone_colors_by_local_player() -> void:
 	var v := _view(0)
-	assert_eq(v.zone_texture_name(0), "q_zone_mine")
-	assert_eq(v.zone_texture_name(1), "q_zone_partner")
-	assert_eq(_view(1).zone_texture_name(1), "q_zone_mine")
+	v.set_active_zone(0)
+	assert_eq(v.zone_colors(0)["top"], MapView.MINE_TOP)
+	v.set_active_zone(1)
+	assert_eq(v.zone_colors(1)["top"], MapView.PARTNER_TOP)
+	var v1 := _view(1)
+	v1.set_active_zone(1)
+	assert_eq(v1.zone_colors(1)["side"], MapView.MINE_SIDE)
 
 
-func test_zone_outline_is_perimeter() -> void:
+func test_inactive_zone_is_darker_and_drop_zone_lighter() -> void:
 	var v := _view(0)
-	for z in 2:
-		assert_eq(v.zone_edges(z).size(), 18, "6×3 구역 바깥 변")
-	var e: Array = v.zone_edges(0)[0]
-	assert_true(v.vt.map_rect().grow(1).has_point(e[0]))
+	v.set_active_zone(0)
+	var inactive: Color = v.zone_colors(1)["top"]
+	assert_lt(inactive.get_luminance(), MapView.PARTNER_TOP.get_luminance())
+	v.set_drop_zone(0)
+	var drop: Color = v.zone_colors(0)["top"]
+	assert_gt(drop.get_luminance(), MapView.MINE_TOP.get_luminance())

@@ -23,6 +23,8 @@ var _last_back_ms := -100000
 ## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §5a)
 var screen := Vector2(1080, 1920)
 var _bg: TextureRect
+## 판 화면일 때 위아래 띠 색 = 판 바닥색 (33 §4-5, 17 §5a)
+var ground: ColorRect
 
 
 func _ready() -> void:
@@ -104,6 +106,13 @@ func _ensure_bg() -> void:
 		_bg = UiTheme.background(Vector2(1080, 1920))
 		add_child(_bg)
 		move_child(_bg, 0)
+		ground = ColorRect.new()
+		ground.color = MapView.GROUND
+		ground.size = _bg.size
+		ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ground.visible = false
+		add_child(ground)
+		move_child(ground, 1)
 
 
 ## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a)
@@ -112,12 +121,15 @@ func fit_screen(s: Vector2) -> void:
 	size = screen
 	_ensure_bg()
 	_bg.size = screen
+	ground.size = screen
 	_layout(current)
 
 
 func _layout(node: Control) -> void:
 	if node == null:
 		return
+	if ground:
+		ground.visible = node is MatchScreen
 	if node is LobbyScreen:
 		node.position = Vector2.ZERO
 		(node as LobbyScreen).fit_height(screen.y)

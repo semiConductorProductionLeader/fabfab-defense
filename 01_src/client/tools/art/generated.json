@@ -1,28 +1,4 @@
 {
- "assets/sprites/map/bg_floor.png": {
-  "job_id": "3b75837c-3324-428a-a745-580891422cd8",
-  "tool": "create_image_pixflux"
- },
- "assets/sprites/map/q_path.png": {
-  "job_id": "a79d1efd-6172-4ef0-b7a5-d8740bf64712",
-  "tool": "create_image_pixflux"
- },
- "assets/sprites/map/q_shared.png": {
-  "job_id": "a259a25f-d4a4-4ac4-9c3d-c927375f6ec5",
-  "tool": "create_image_pixflux"
- },
- "assets/sprites/map/q_slab_side.png": {
-  "job_id": "6ec430da-fd71-49e7-a05e-133dc3fd620f",
-  "tool": "create_image_pixflux"
- },
- "assets/sprites/map/q_zone_mine.png": {
-  "job_id": "507fa414-31d0-488d-86f7-0031698a7d06",
-  "tool": "create_image_pixflux"
- },
- "assets/sprites/map/q_zone_partner.png": {
-  "job_id": "03f81682-2012-4ee0-9daf-09670369a9fc",
-  "tool": "create_image_pixflux"
- },
  "assets/sprites/map/spawn_gate.png": {
   "job_id": "9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b",
   "tool": "create_image_pixen"

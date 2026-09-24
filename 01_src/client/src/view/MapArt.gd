@@ -3,7 +3,7 @@ extends RefCounted
 ## 맵 타일·소품 텍스처와 경로 흐름 방향 (구현사항 31 §4, 33 §4).
 
 const ROOT := "res://assets/sprites/map/"
-const TILES := ["q_path", "q_shared", "q_zone_mine", "q_zone_partner", "q_slab_side", "bg_floor", "spawn_gate"]
+const TILES := ["spawn_gate"]
 const PROP_ROOT := "res://assets/sprites/props/"
 ## 소품 1px → 화면 px
 const PROP_SCALE := 3.0

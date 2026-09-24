@@ -1,18 +1,25 @@
 class_name MapView
 extends Node2D
-## 8자 맵 쿼터뷰 (구현사항 33 §4). 바깥 바닥 → 보드 앞면 → 칸 윗면 → 앞턱·그림자 → V자·스폰 → 윤곽·선택 → 소품.
-## 구역은 타일 그림으로 구분하고, 활성·놓기 강조는 곱색으로 한다.
+## 8자 맵 쿼터뷰, 밝고 깔끔하게 (구현사항 33 §4). 바깥 바닥 → 보드 판 → 공유 경로 띠 → V자·스폰 문 → 구역 섬 → 선택 칸 → 소품.
+## 타일 그림 대신 넓은 단색 면 + 둥근 모서리 + 두꺼운 앞면(StyleBoxFlat 아래 테두리)으로 그린다.
 
-## 경로 타일을 밝게 그리는 배율 (어두운 적이 묻히지 않게, 31 §4-2)
-const PATH_TINT := Color(1.35, 1.35, 1.45)
-const INACTIVE_TINT := Color(0.72, 0.72, 0.76)
-const DROP_TINT := Color(1.3, 1.3, 1.3)
-const BG_TINT := Color(0.45, 0.47, 0.55)
-## 배치 칸 앞턱 높이, 그림자 높이
-const LIP := 16.0
-const SHADE := 20.0
-## 바깥 바닥 타일 한 장의 화면 크기 (32px × 4)
-const BG_TILE := 128.0
+const GROUND := Color("d3e6e2")
+const GROUND_ALT := Color("c7ddd8")
+const PATH_TOP := Color("efe5cf")
+const SHARED_TOP := Color("e5d8bb")
+const PATH_EDGE := Color("cdb991")
+const BOARD_SIDE := Color("b39a70")
+const FLOW := Color("b9a57fb3")
+const MINE_TOP := Color("c4efe6")
+const MINE_SIDE := Color("5aaea2")
+const MINE_LINE := Color("a3dcd1")
+const PARTNER_TOP := Color("fbe3c2")
+const PARTNER_SIDE := Color("d4995a")
+const PARTNER_LINE := Color("efcfa1")
+## 구역 섬 앞면 높이, 보드 윗면 테두리, 바깥 바닥 체크 한 칸
+const ZONE_SIDE := 22
+const PATH_BORDER := 4
+const GROUND_TILE := 128.0
 
 var map: MapModel
 var vt: ViewTransform
@@ -27,10 +34,31 @@ var _path_count := {}
 var _spawns := {}
 ## 경로 칸 → 화면 기준 흐름 방향 (단위 벡터)
 var _flow_px := {}
-var _lips: Array[int] = []
-## 경로 칸 중 화면 바로 위가 보드 밖인 칸
-var _top_edge_paths: Array[int] = []
-var _edges := [[], []]
+var _zone_rects := [Rect2(), Rect2()]
+var _board_box: StyleBoxFlat
+var _zone_box := StyleBoxFlat.new()
+var _active_box: StyleBoxFlat
+
+
+func _init() -> void:
+	_board_box = StyleBoxFlat.new()
+	_board_box.bg_color = PATH_TOP
+	_board_box.border_color = PATH_EDGE
+	_board_box.set_border_width_all(PATH_BORDER)
+	_board_box.set_corner_radius_all(28)
+	_board_box.shadow_color = Color(0, 0, 0, 0.22)
+	_board_box.shadow_size = 14
+	_board_box.shadow_offset = Vector2(0, 8)
+	_zone_box.set_corner_radius_all(18)
+	_zone_box.border_width_bottom = ZONE_SIDE
+	_zone_box.shadow_color = Color(0, 0, 0, 0.2)
+	_zone_box.shadow_size = 10
+	_zone_box.shadow_offset = Vector2(0, 6)
+	_active_box = StyleBoxFlat.new()
+	_active_box.draw_center = false
+	_active_box.border_color = Color.WHITE
+	_active_box.set_border_width_all(5)
+	_active_box.set_corner_radius_all(18)
 
 
 func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
@@ -51,67 +79,34 @@ func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
 	for t in dirs:
 		var cr: Vector2i = Vector2i(t % map.cols, t / map.cols) + dirs[t]
 		_flow_px[t] = (vt.tile_center_px(map.tile_index(cr.x, cr.y)) - vt.tile_center_px(t)).normalized()
-	_lips.clear()
-	_top_edge_paths.clear()
-	var down := -1 if vt.flip else 1
-	for t in map.cols * map.rows:
-		var col := t % map.cols
-		var row := t / map.cols
-		var below := row + down
-		if map.tile_owner.has(t) and below >= 0 and below < map.rows and _path_count.has(map.tile_index(col, below)):
-			_lips.append(t)
-		var above := row - down
-		if _path_count.has(t) and (above < 0 or above >= map.rows):
-			_top_edge_paths.append(t)
 	for z in 2:
-		_edges[z] = _compute_edges(z)
+		var r := Rect2()
+		for t in map.zone_tiles[z]:
+			r = _tile_rect(t) if r.size == Vector2.ZERO else r.merge(_tile_rect(t))
+		_zone_rects[z] = r
+	_board_box.border_width_bottom = int(ViewTransform.SLAB)
 	queue_redraw()
 
 
-## 배치 칸 중 화면상 바로 아래가 경로인 칸 (앞턱을 그린다)
-func lip_tiles() -> Array[int]:
-	return _lips
+## 구역 윗면 화면 사각형 (그 구역 칸 윗면의 합집합)
+func zone_rect(owner: int) -> Rect2:
+	return _zone_rects[owner]
 
 
-func zone_texture_name(owner: int) -> String:
-	return "q_zone_mine" if owner == local_player else "q_zone_partner"
-
-
-## 구역 바깥 경계 선분 [a, b] (화면 좌표)
-func zone_edges(owner: int) -> Array:
-	return _edges[owner]
-
-
-func _compute_edges(owner: int) -> Array:
-	var out := []
-	var hw := ViewTransform.TILE_W / 2
-	var hh := ViewTransform.TILE_H / 2
-	for t in map.zone_tiles[owner]:
-		var col: int = t % map.cols
-		var row: int = t / map.cols
-		var c := vt.tile_center_px(t)
-		var tl := c + Vector2(-hw, -hh)
-		var tr_ := c + Vector2(hw, -hh)
-		var bl := c + Vector2(-hw, hh)
-		var br := c + Vector2(hw, hh)
-		# 화면 위·아래 이웃 (반전이면 맵 행이 반대)
-		var up := row + (1 if vt.flip else -1)
-		var dn := row + (-1 if vt.flip else 1)
-		if not _same_zone(col, up, owner):
-			out.append([tl, tr_])
-		if not _same_zone(col, dn, owner):
-			out.append([bl, br])
-		if not _same_zone(col - 1, row, owner):
-			out.append([tl, bl])
-		if not _same_zone(col + 1, row, owner):
-			out.append([tr_, br])
-	return out
-
-
-func _same_zone(col: int, row: int, owner: int) -> bool:
-	if col < 0 or col >= map.cols or row < 0 or row >= map.rows:
-		return false
-	return map.tile_owner.get(map.tile_index(col, row), -1) == owner
+## 구역 섬 색 {top, side, line}: 로컬 구역은 민트, 동료는 살구. 놓기 구역은 밝게, 활성 아닌 구역은 어둡게.
+func zone_colors(owner: int) -> Dictionary:
+	var mine := owner == local_player
+	var c := {
+		"top": MINE_TOP if mine else PARTNER_TOP,
+		"side": MINE_SIDE if mine else PARTNER_SIDE,
+		"line": MINE_LINE if mine else PARTNER_LINE,
+	}
+	for k in c:
+		if owner == drop_zone:
+			c[k] = c[k].lightened(0.25)
+		elif owner != active_zone:
+			c[k] = c[k].darkened(0.1)
+	return c
 
 
 func set_active_zone(z: int) -> void:
@@ -138,109 +133,68 @@ func _tile_rect(t: int) -> Rect2:
 func _draw() -> void:
 	if map == null:
 		return
-	_draw_background()
-	_draw_slab()
-	for t in map.cols * map.rows:
-		_draw_tile_top(t)
-	for t in _lips:
-		_draw_lip(t)
-	for t in _top_edge_paths:
-		_shade(_tile_rect(t).position, SHADE)
-	for t in map.cols * map.rows:
-		if _path_count.has(t) and not _spawns.has(t) and _flow_px.has(t):
+	_draw_ground()
+	var board := vt.map_rect()
+	draw_style_box(_board_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
+	var inner := board.grow(-PATH_BORDER)
+	for t in _path_count:
+		if _path_count[t] > 1:
+			draw_rect(_tile_rect(t).intersection(inner), SHARED_TOP)
+	for t in _flow_px:
+		if not _spawns.has(t):
 			_draw_chevron(vt.tile_center_px(t), _flow_px[t])
+	var gate := MapArt.texture("spawn_gate")
+	for t in _spawns:
+		if gate:
+			draw_texture_rect(gate, _tile_rect(t).grow(-8.0), false)
+		else:
+			draw_rect(_tile_rect(t).grow(-8.0), ViewPalette.SPAWN)
 	for z in 2:
-		var zc := ViewPalette.MY_ZONE if z == local_player else ViewPalette.PARTNER_ZONE
-		var w := 5.0 if z == active_zone else 2.0
-		for e in _edges[z]:
-			draw_line(e[0], e[1], zc.lightened(0.2), w)
+		_draw_zone(z)
 	if selected_tile >= 0:
-		draw_rect(_tile_rect(selected_tile).grow(-4.0), ViewPalette.SELECT, false, 6.0)
+		var r := _tile_rect(selected_tile).grow(-4.0)
+		draw_rect(r.grow(4.0), Color(0, 0, 0, 0.5), false, 2.0)
+		draw_rect(r, ViewPalette.SELECT, false, 6.0)
 	for p in MapArt.PROPS:
 		var tex := MapArt.prop_texture(p["name"])
 		if tex:
 			draw_texture_rect(tex, MapArt.prop_rect(p), false)
 
 
-func _draw_background() -> void:
+func _draw_ground() -> void:
 	var area := ViewTransform.MAP_AREA
-	var tex := MapArt.texture("bg_floor")
-	if tex == null:
-		draw_rect(area, ViewPalette.BACKGROUND)
-		return
+	draw_rect(area, GROUND)
+	var row := 0
 	var y := area.position.y
 	while y < area.end.y:
-		var x := area.position.x
-		var h := minf(BG_TILE, area.end.y - y)
+		var x := area.position.x + (GROUND_TILE if row % 2 == 1 else 0.0)
 		while x < area.end.x:
-			var w := minf(BG_TILE, area.end.x - x)
-			draw_texture_rect_region(tex, Rect2(x, y, w, h), Rect2(0, 0, 32 * w / BG_TILE, 32 * h / BG_TILE), BG_TINT)
-			x += BG_TILE
-		y += BG_TILE
+			draw_rect(Rect2(x, y, GROUND_TILE, GROUND_TILE).intersection(area), GROUND_ALT)
+			x += GROUND_TILE * 2
+		y += GROUND_TILE
+		row += 1
 
 
-func _draw_slab() -> void:
-	var r := vt.map_rect()
-	var y := r.end.y
-	var tex := MapArt.texture("q_slab_side")
-	for c in map.cols:
-		var cell := Rect2(r.position.x + c * ViewTransform.TILE_W, y, ViewTransform.TILE_W, ViewTransform.SLAB)
-		if tex:
-			draw_texture_rect(tex, cell, false)
-		else:
-			draw_rect(cell, ViewPalette.SLAB)
-	_shade(Vector2(r.position.x, y + ViewTransform.SLAB), 16.0, r.size.x, 0.45)
+## 구역 섬: 앞면(아래 테두리)·그림자·윗면 → 칸 사이 선 → 활성 테두리
+func _draw_zone(z: int) -> void:
+	var r: Rect2 = _zone_rects[z]
+	var c := zone_colors(z)
+	_zone_box.bg_color = c["top"]
+	_zone_box.border_color = c["side"]
+	draw_style_box(_zone_box, Rect2(r.position, r.size + Vector2(0, ZONE_SIDE)))
+	var x := r.position.x + ViewTransform.TILE_W
+	while x < r.end.x - 1.0:
+		draw_line(Vector2(x, r.position.y + 6), Vector2(x, r.end.y - 6), c["line"], 2.0)
+		x += ViewTransform.TILE_W
+	var y := r.position.y + ViewTransform.TILE_H
+	while y < r.end.y - 1.0:
+		draw_line(Vector2(r.position.x + 6, y), Vector2(r.end.x - 6, y), c["line"], 2.0)
+		y += ViewTransform.TILE_H
+	if z == active_zone:
+		draw_style_box(_active_box, r)
 
 
-func _draw_tile_top(t: int) -> void:
-	var r := _tile_rect(t)
-	if _path_count.has(t):
-		var shared: bool = _path_count[t] > 1
-		var tex := MapArt.texture("q_shared" if shared else "q_path")
-		if tex:
-			draw_texture_rect(tex, r, false, PATH_TINT)
-		else:
-			draw_rect(r, ViewPalette.SHARED_PATH if shared else ViewPalette.PATH)
-		if _spawns.has(t):
-			var gate := MapArt.texture("spawn_gate")
-			if gate:
-				draw_texture_rect(gate, r, false)
-			else:
-				draw_rect(r, ViewPalette.SPAWN)
-	elif map.tile_owner.has(t):
-		var owner: int = map.tile_owner[t]
-		var tint := Color.WHITE
-		if owner == drop_zone:
-			tint = DROP_TINT
-		elif owner != active_zone:
-			tint = INACTIVE_TINT
-		var tex := MapArt.texture(zone_texture_name(owner))
-		if tex:
-			draw_texture_rect(tex, r, false, tint)
-		else:
-			var zc := ViewPalette.MY_ZONE if owner == local_player else ViewPalette.PARTNER_ZONE
-			draw_rect(r, zc.darkened(0.4) * tint)
-	draw_rect(r, ViewPalette.SEAM, false, 1.0)
-
-
-## 배치 칸 앞턱: 아래 경로 칸 윗부분에 옆면 색 + 그림자
-func _draw_lip(t: int) -> void:
-	var r := _tile_rect(t)
-	var owner: int = map.tile_owner[t]
-	var zc := ViewPalette.MY_ZONE if owner == local_player else ViewPalette.PARTNER_ZONE
-	draw_rect(Rect2(r.position.x, r.end.y, r.size.x, LIP), ViewPalette.lip_color(zc))
-	_shade(Vector2(r.position.x, r.end.y + LIP), SHADE)
-
-
-## 위에서 아래로 옅어지는 검은 띠
-func _shade(top_left: Vector2, h: float, w: float = ViewTransform.TILE_W, alpha: float = 0.35) -> void:
-	var pts := PackedVector2Array([top_left, top_left + Vector2(w, 0), top_left + Vector2(w, h), top_left + Vector2(0, h)])
-	var c0 := Color(0, 0, 0, alpha)
-	var c1 := Color(0, 0, 0, 0)
-	draw_polygon(pts, PackedColorArray([c0, c0, c1, c1]))
-
-
-## 경로 흐름 V자 (31 §4-2), 쿼터뷰 눌림 적용 (33 §4-3)
+## 경로 흐름 V자 (31 §4-2), 쿼터뷰 눌림 적용 (33 §4-4)
 func _draw_chevron(c: Vector2, d: Vector2) -> void:
 	var k := ViewTransform.TILE_H / ViewTransform.TILE_W
 	var dd := Vector2(d.x, d.y / k).normalized()
@@ -248,4 +202,4 @@ func _draw_chevron(c: Vector2, d: Vector2) -> void:
 	var sq := func(v: Vector2) -> Vector2: return c + Vector2(v.x, v.y * k)
 	var tip := dd * 16.0
 	var pts := PackedVector2Array([sq.call(tip - dd * 22.0 + side * 20.0), sq.call(tip), sq.call(tip - dd * 22.0 - side * 20.0)])
-	draw_polyline(pts, ViewPalette.FLOW, 6.0)
+	draw_polyline(pts, FLOW, 6.0)

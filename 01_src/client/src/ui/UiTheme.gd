@@ -2,8 +2,8 @@ class_name UiTheme
 extends RefCounted
 ## 공통 UI 테마 (구현사항 33 §6): 두툼한 3D 버튼, 테두리 패널, 글자 외곽선, 배경 그라데이션.
 
-const BG_TOP := Color("0d1020")
-const BG_BOTTOM := Color("10262a")
+const BG_TOP := Color("26436b")
+const BG_BOTTOM := Color("2e7d78")
 const PANEL := Color("1a1e2e")
 const PANEL_BORDER := Color("3a4466")
 const BUTTON := Color("2c3552")

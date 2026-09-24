@@ -83,6 +83,8 @@ var selected := {"kind": "none"}
 ## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
 var _selected_unit: UnitState
 var _ghost: Sprite2D
+## 보관함·버튼 줄 뒤 받침 (33 §4-5)
+var dock: Panel
 
 
 func _ready() -> void:
@@ -193,7 +195,7 @@ func _ensure_built() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiTheme.shared()
 	var bg := ColorRect.new()
-	bg.color = UiTheme.BG_TOP
+	bg.color = MapView.GROUND
 	bg.size = SCREEN
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -208,6 +210,8 @@ func _ensure_built() -> void:
 	actors.add_child(enemy_layer)
 	effect_layer = EffectLayer.new()
 	add_child(effect_layer)
+	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
+	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
 	hud = Hud.new()
 	add_child(hud)
 	bench_bar = BenchBar.new()

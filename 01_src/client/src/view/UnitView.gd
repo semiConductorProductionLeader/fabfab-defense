@@ -23,7 +23,8 @@ func setup(u: UnitState, vd: ViewData) -> void:
 	_static.texture = vd.unit_texture(u.def.id)
 	if _static.texture:
 		_static.scale = Vector2.ONE * SIZE / _static.texture.get_width()
-		_static.position.y = -_static.texture.get_height() * _static.scale.y / 2
+		# 그림의 실제 아랫변(투명 여백 뺀 곳)이 발밑 (33 §3)
+		_static.position.y = -(_static.texture.get_height() / 2.0 - vd.unit_foot_margin(u.def.id)) * _static.scale.y
 	add_child(_static)
 	var frames := vd.unit_attack_frames(u.def.id)
 	if frames:
