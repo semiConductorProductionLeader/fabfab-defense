@@ -26,7 +26,6 @@ import com.fabdefense.server.game.Lobby;
         properties = "spring.datasource.url=jdbc:h2:mem:it;DB_CLOSE_DELAY=-1")
 class GameSocketIntegrationTest {
     static final ObjectMapper JSON = JsonMapper.builder().build();
-    static final String META = "{'facility_bonus':0,'max_speed':2,'unit_meta_levels':{}}";
 
     @LocalServerPort
     int port;
@@ -78,9 +77,9 @@ class GameSocketIntegrationTest {
         b.send("{'t':'register'}");
         a.next("registered");
         b.next("registered");
-        a.send("{'t':'find_random','difficulty':0,'meta':" + META + "}");
+        a.send("{'t':'find_random','difficulty':0}");
         Thread.sleep(100);
-        b.send("{'t':'find_random','difficulty':0,'meta':" + META + "}");
+        b.send("{'t':'find_random','difficulty':0}");
         assertEquals(0, a.next("matched").get("player").asInt());
         lastMatchedB = b.next("matched");
         assertEquals(1, lastMatchedB.get("player").asInt());
@@ -100,13 +99,18 @@ class GameSocketIntegrationTest {
         Conn c = connect();
         c.send("{'t':'hello','version':'it-1','account_id':'" + id + "','secret':'" + secret + "'}");
         c.next("welcome");
-        c.send("{'t':'profile_put','rev':4,'data':{'gold':12,'name':'한글'}}");
-        assertEquals(4, c.next("profile_saved").get("rev").asInt());
+        // 37 §9: 시작 프로필 → meta box_open → meta_result (실제 DB)
         c.send("{'t':'profile_get'}");
         JsonNode p = c.next("profile");
-        assertEquals(4, p.get("rev").asInt());
-        assertEquals(12, p.get("data").get("gold").asInt());
-        assertEquals("한글", p.get("data").get("name").asString());
+        assertEquals(1, p.get("rev").asInt());
+        assertEquals(100, p.get("data").get("diamonds").asInt());
+        c.send("{'t':'meta','id':3,'op':'box_open','box':'normal','n':1}");
+        JsonNode res = c.next("meta_result");
+        assertEquals(3, res.get("id").asInt());
+        assertTrue(res.get("ok").asBoolean());
+        assertEquals(2, res.get("rev").asInt());
+        assertEquals(40, res.get("data").get("diamonds").asInt());
+        assertEquals(3, res.get("items").size());
         c.send("{'t':'hello','version':'it-1','account_id':'" + id + "','secret':'" + "0".repeat(64) + "'}");
         assertEquals("AUTH_FAILED", c.next("error").get("code").asString());
         c.session.close();

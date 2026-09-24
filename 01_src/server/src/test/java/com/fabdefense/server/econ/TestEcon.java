@@ -1,11 +1,13 @@
 package com.fabdefense.server.econ;
 
+import com.fabdefense.server.game.AccountStore;
 import java.nio.file.Path;
+import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
 import java.util.SplittableRandom;
 
 /** 테스트 도우미: 실제 클라이언트 데이터(../client/data)와 고정 씨앗 난수 */
-final class TestEcon {
+public final class TestEcon {
     static final MetaData DATA = MetaData.load(Path.of("../client/data"));
 
     private TestEcon() {
@@ -13,6 +15,16 @@ final class TestEcon {
 
     static RandomGenerator rng() {
         return new SplittableRandom(7);
+    }
+
+    /** 로비 테스트용: 같은 스레드 실행기, 늘 이기는 가짜 재생, 걸린 시간 검사 없음 */
+    public static Economy economy(AccountStore store, LongSupplier nowMs) {
+        EconProperties p = props();
+        return new Economy(store, DATA, rng(), nowMs,
+                new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, 0)),
+                new FakeReceiptVerifier(true), Runnable::run,
+                new EconProperties(p.dataDir(), p.godotBin(), p.clientDir(), p.verifyTimeoutMs(), p.verifyThreads(), 0,
+                        p.resultTtlMs(), true, p.adDayOffsetMinutes()));
     }
 
     static EconProperties props() {

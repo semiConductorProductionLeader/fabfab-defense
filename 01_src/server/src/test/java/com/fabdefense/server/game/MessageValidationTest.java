@@ -3,6 +3,7 @@ package com.fabdefense.server.game;
 import static com.fabdefense.server.game.TestMsgs.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fabdefense.server.econ.MetaOp;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -13,16 +14,10 @@ class MessageValidationTest {
             switch (Messages.type(m)) {
                 case "turn" -> Messages.turn(m);
                 case "hash" -> Messages.hash(m);
-                case "find_random", "create_room" -> {
-                    Messages.difficulty(m);
-                    Messages.meta(m);
-                }
-                case "join_room" -> {
-                    Messages.code(m);
-                    Messages.meta(m);
-                }
+                case "find_random", "create_room" -> Messages.difficulty(m);
+                case "join_room" -> Messages.code(m);
+                case "meta" -> MetaOp.parse(m);
                 case "hello" -> Messages.hello(m);
-                case "profile_put" -> Messages.profilePut(m);
                 case "rejoin" -> {
                     Messages.matchId(m);
                     Messages.token(m);
@@ -48,11 +43,9 @@ class MessageValidationTest {
         bad("{'t':'turn','n':'1','c':[]}");
         bad("{'t':'hash','n':1}");
         bad("{'t':'hash','n':1,'h':'x'}");
-        bad("{'t':'find_random','difficulty':2,'meta':" + meta(0, 2, 1).replace('"', '\'') + "}");
-        bad("{'t':'find_random','difficulty':0}");
-        bad("{'t':'find_random','difficulty':0,'meta':{'facility_bonus':0,'max_speed':2}}");
-        bad("{'t':'find_random','difficulty':0,'meta':{'facility_bonus':0,'max_speed':2,'unit_meta_levels':{'a':'x'}}}");
-        bad("{'t':'join_room','meta':" + meta(0, 2, 1).replace('"', '\'') + "}");
+        bad("{'t':'find_random','difficulty':2}");
+        bad("{'t':'find_random'}");
+        bad("{'t':'join_room'}");
         bad("{'t':'nope'}");
     }
 
@@ -61,10 +54,8 @@ class MessageValidationTest {
         Map<String, Object> t = Messages.turn(j("{'t':'turn','n':3,'c':[1,0,0,2,0]}"));
         assertEquals(3, t.get("n"));
         assertEquals(1, Messages.difficulty(j("{'difficulty':1}")));
-        Meta m = Messages.meta(findRandom(0, meta(12, 4, 7)));
-        assertEquals(12, m.facilityBonus());
-        assertEquals(4, m.maxSpeed());
-        assertEquals(Map.of("silicon", 7), m.unitMetaLevels());
+        // 옛 클라이언트가 보낸 meta는 모르는 필드로 둔다 (37 §6)
+        assertEquals(0, Messages.difficulty(j("{'t':'find_random','difficulty':0,'meta':{'x':1}}")));
     }
 
     @Test
@@ -87,12 +78,6 @@ class MessageValidationTest {
         bad("{'t':'hello','version':'v','secret':'s'}");
         bad("{'t':'hello','version':'v','account_id':3,'secret':'s'}");
         bad("{'t':'hello','version':'v','account_id':'ABC','secret':" + "'" + "x".repeat(65) + "'}");
-        bad("{'t':'profile_put','rev':0,'data':{}}");
-        bad("{'t':'profile_put','rev':'1','data':{}}");
-        bad("{'t':'profile_put','rev':1}");
-        bad("{'t':'profile_put','rev':1,'data':[1]}");
-        bad("{'t':'profile_put','rev':1,'data':'x'}");
-        bad("{'t':'profile_put','rev':1,'data':{'a':'" + "x".repeat(Messages.MAX_PROFILE_BYTES) + "'}}");
     }
 
     @Test
@@ -103,9 +88,35 @@ class MessageValidationTest {
         h = Messages.hello(j("{'t':'hello','version':'v','account_id':'ABC','secret':'s'}"));
         assertEquals("ABC", h.accountId());
         assertEquals("s", h.secret());
-        Messages.ProfilePut p = Messages.profilePut(j("{'t':'profile_put','rev':12,'data':{'gold':3}}"));
-        assertEquals(12, p.rev());
-        assertEquals("{\"gold\":3}", p.data());
+    }
+
+    /** 37 §6 meta 검사 */
+    @Test
+    void rejectsMalformedMeta() {
+        bad("{'t':'meta','op':'box_open','box':'normal','n':1}");
+        bad("{'t':'meta','id':1.5,'op':'box_open','box':'normal','n':1}");
+        bad("{'t':'meta','id':1,'op':'profile_put'}");
+        bad("{'t':'meta','id':1,'op':'box_open','box':'normal','n':5}");
+        bad("{'t':'meta','id':1,'op':'box_open','box':3,'n':1}");
+        bad("{'t':'meta','id':1,'op':'facility_up'}");
+        bad("{'t':'meta','id':1,'op':'pass_claim','tier':'1','premium':false}");
+        bad("{'t':'meta','id':1,'op':'solo_start','difficulty':-1}");
+        bad("{'t':'meta','id':1,'op':'purchase','product':'p','receipt':'" + "r".repeat(201) + "'}");
+        bad("{'t':'meta','id':1,'op':'ad_reward','kind':'double_reward'}");
+        bad("{'t':'meta','id':1,'op':'match_result','match_id':'m','recording':'x','forfeit':false}");
+    }
+
+    @Test
+    void acceptsMetaAndChecksSender() throws Exception {
+        MetaOp op = MetaOp.parse(j("{'t':'meta','id':9,'op':'pass_claim','tier':3,'premium':true}"));
+        assertEquals(9, op.id());
+        assertEquals(3, op.n());
+        assertTrue(op.flag());
+        op = MetaOp.parse(j("{'t':'meta','id':2,'op':'ad_reward','kind':'gold'}"));
+        assertEquals("gold", op.name());
+        Messages.checkSender(Messages.turn(j("{'t':'turn','n':1,'c':[1,1,0,0,0,2,1,0,0,0]}")), 1);
+        assertThrows(BadRequest.class,
+                () -> Messages.checkSender(Messages.turn(j("{'t':'turn','n':1,'c':[1,1,0,0,0,2,0,0,0,0]}")), 1));
     }
 
     @Test

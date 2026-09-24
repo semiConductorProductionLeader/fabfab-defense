@@ -1,9 +1,6 @@
 package com.fabdefense.server.game;
 
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,11 +9,7 @@ import java.util.Map;
 /** 메시지 읽기·검사와 만들기 (구현사항 25 §4). */
 public final class Messages {
     public static final int MAX_COMMAND_INTS = 160;
-    public static final int MAX_LEVEL_ENTRIES = 64;
     public static final int CMD_SIZE = 5;
-    /** profile_put data의 JSON 글자 최대 (29 §3) */
-    public static final int MAX_PROFILE_BYTES = 64 * 1024;
-    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     public static Map<String, Object> msg(String type, Object... kv) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -56,31 +49,6 @@ public final class Messages {
         return new Hello(version, shortString(m, "account_id"), shortString(m, "secret"));
     }
 
-    /** profile_put: data는 JSON 글자로 (서버는 해석하지 않는다, 29 §3). */
-    public record ProfilePut(long rev, String data) {
-    }
-
-    public static ProfilePut profilePut(JsonNode m) throws BadRequest {
-        JsonNode r = m.get("rev");
-        if (r == null || !r.isIntegralNumber() || !r.canConvertToLong() || r.longValue() < 1) {
-            throw new BadRequest("rev");
-        }
-        JsonNode d = m.get("data");
-        if (d == null || !d.isObject()) {
-            throw new BadRequest("data");
-        }
-        String data = JSON.writeValueAsString(d);
-        if (data.getBytes(StandardCharsets.UTF_8).length > MAX_PROFILE_BYTES) {
-            throw new BadRequest("data");
-        }
-        return new ProfilePut(r.longValue(), data);
-    }
-
-    /** 저장된 프로필 글자 → 보낼 객체 */
-    public static JsonNode parseStored(String data) {
-        return JSON.readTree(data);
-    }
-
     public static String version(JsonNode m) throws BadRequest {
         JsonNode v = m.get("version");
         if (v == null || !v.isString() || v.asString().isEmpty() || v.asString().length() > 64) {
@@ -103,25 +71,6 @@ public final class Messages {
             throw new BadRequest("code");
         }
         return c.asString().toUpperCase();
-    }
-
-    public static Meta meta(JsonNode m) throws BadRequest {
-        JsonNode meta = m.get("meta");
-        if (meta == null || !meta.isObject()) {
-            throw new BadRequest("meta");
-        }
-        JsonNode levels = meta.get("unit_meta_levels");
-        if (levels == null || !levels.isObject() || levels.size() > MAX_LEVEL_ENTRIES) {
-            throw new BadRequest("unit_meta_levels");
-        }
-        Map<String, Integer> out = new LinkedHashMap<>();
-        for (var e : levels.properties()) {
-            if (!e.getValue().isIntegralNumber() || !e.getValue().canConvertToInt()) {
-                throw new BadRequest("unit_meta_levels");
-            }
-            out.put(e.getKey(), e.getValue().intValue());
-        }
-        return new Meta(intField(meta, "facility_bonus"), intField(meta, "max_speed"), out);
     }
 
     public static String matchId(JsonNode m) throws BadRequest {
@@ -168,6 +117,17 @@ public final class Messages {
             cmds.add(x.intValue());
         }
         return msg("turn", "n", n, "c", cmds);
+    }
+
+    /** turn 본문의 모든 명령이 seat이 보낸 것인가 (37 §4: 남의 구역·시스템 명령을 흉내 내지 못하게) */
+    @SuppressWarnings("unchecked")
+    public static void checkSender(Map<String, Object> turn, int seat) throws BadRequest {
+        List<Integer> c = (List<Integer>) turn.get("c");
+        for (int i = 0; i < c.size(); i += CMD_SIZE) {
+            if (c.get(i + 1) != seat) {
+                throw new BadRequest("sender");
+            }
+        }
     }
 
     public static Map<String, Object> hash(JsonNode m) throws BadRequest {
