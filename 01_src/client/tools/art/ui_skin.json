@@ -1,0 +1,13 @@
+{
+ "tool": "create_ui_asset",
+ "out": "assets/sprites/ui/skin/panel.png",
+ "pack": "pack_ui_skin.py <image> assets/sprites/ui/skin/panel.png 2",
+ "args": {
+  "name": "ui_p_panel",
+  "description": "one plain rounded rectangle window panel, cute bright casual mobile game UI, clean pixel art, very light grey and white, thick dark navy outline, soft white highlight along the top inner edge, slightly darker grey thick bottom lip for a chunky 3D look, flat, no text, no icons, no decorations, no rivets",
+  "width": 384,
+  "height": 384,
+  "no_background": false,
+  "pieces": [{"id": "panel", "kind": "rounded_rect", "x": 24, "y": 24, "w": 464, "h": 464, "radius": 48}]
+ }
+}

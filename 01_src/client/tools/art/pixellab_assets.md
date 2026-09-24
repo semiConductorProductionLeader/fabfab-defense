@@ -10,6 +10,7 @@
 | `gen_enemies.py <id>[=<character_id>] ...` | `enemy_chars.json` 설명으로 적 캐릭터 생성 → 걷기 → 시트 → `characters.json` (35 §2) |
 | `pack_enemy_sheet.py <id> <character_id>` | 캐릭터 걷기 4방향 → `assets/sprites/enemies/enemy_<id>_walk.png` |
 | `gen_images.py [이름 일부...]` | `images.json`의 타일·아이콘·연출 첫 프레임 생성 (결과 id → `generated.json`) |
+| `pack_ui_skin.py <원본> <결과> [축소]` | `create_ui_asset` 패널 → 9분할 UI 스킨 (배경 지움·여백 측정·가운데 평탄화, 39 §2-2). 생성 인자는 `ui_skin.json` |
 | `pack_fx_sheet.py <name> <job_id> <n>` | `animate_image` 결과 n장 → `assets/sprites/fx/<name>.png` |
 
 ## 7c 귀여운 적 (2026-09-25, v3 치비, 설명 = `enemy_chars.json`, 걷기 = 템플릿 walk 6프레임)
@@ -81,3 +82,9 @@
 | `assets/sprites/props/prop_rack.png` | create_map_object | `a4ed4ffe-7398-47f6-ab46-f751878505a2` |
 | `assets/sprites/props/prop_tanks.png` | create_map_object | `c0fc6d65-4077-44c1-86db-8449372097b1` |
 | `assets/sprites/ui/title_art.png` | create_map_object | `1330924c-0ee0-4a02-b3ea-6cdeb1222a47` |
+
+## 7d 픽셀 UI 스킨 (2026-09-25)
+
+| 파일 | 도구 | ui_asset_id |
+|------|------|-------------|
+| `assets/sprites/ui/skin/panel.png` | create_ui_asset (`ui_skin.json`) → `pack_ui_skin.py` | `c556ebba-5d94-451b-ab44-6476f7dc1eab` |

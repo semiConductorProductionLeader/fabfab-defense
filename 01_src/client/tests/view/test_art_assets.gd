@@ -59,3 +59,16 @@ func test_fx_sheets_exist() -> void:
 func test_currency_icons_exist() -> void:
 	for k in LobbyModel.CURRENCIES:
 		assert_true(ResourceLoader.exists(LobbyModel.currency_icon(k)), k)
+
+
+## 39 §2-2: 9분할 UI 스킨 — 163×163, 모서리 투명, 가운데 불투명
+func test_ui_skin_texture() -> void:
+	assert_true(ResourceLoader.exists(UiTheme.SKIN_PATH))
+	var tex: Texture2D = load(UiTheme.SKIN_PATH)
+	if tex == null:
+		return
+	assert_eq(tex.get_size(), Vector2(163, 163))
+	var img := tex.get_image()
+	for p in [Vector2i(0, 0), Vector2i(162, 0), Vector2i(0, 162), Vector2i(162, 162)]:
+		assert_eq(img.get_pixelv(p).a, 0.0, str(p))
+	assert_eq(img.get_pixel(81, 81).a, 1.0)
