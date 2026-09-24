@@ -7,6 +7,8 @@ var time_label: Label
 var fast_label: Label
 var counter_label: Label
 var speed_button: Button
+## 재접속 대기 줄 (구현사항 11 §9): HUD 바로 아래
+var status_label: Label
 
 
 func _init() -> void:
@@ -20,6 +22,9 @@ func _init() -> void:
 	UiKit.icon_rect(self, Vector2(660, 35), Vector2(60, 60), "enemy")
 	counter_label = UiKit.label(self, Vector2(725, 20), Vector2(180, 90), 40)
 	speed_button = UiKit.button(self, Vector2(915, 20), Vector2(145, 90), "2×", 40)
+	status_label = UiKit.label(self, Vector2(0, 135), Vector2(1080, 50), 32, HORIZONTAL_ALIGNMENT_CENTER)
+	status_label.modulate = ViewPalette.WARN
+	status_label.visible = false
 
 
 func refresh(state: MatchState, defs: Defs) -> void:
@@ -33,3 +38,10 @@ func refresh(state: MatchState, defs: Defs) -> void:
 	counter_label.text = "%d/%d" % [state.enemies.size(), state.counter_limit]
 	counter_label.modulate = [Color.WHITE, ViewPalette.WARN, ViewPalette.DANGER][HudModel.counter_level(state)]
 	speed_button.text = "%d×" % state.speed
+
+
+## 끊긴 동료의 재접속 대기 남은 초. 음수면 줄을 숨긴다
+func set_reconnect_seconds(n: int) -> void:
+	status_label.visible = n >= 0
+	if n >= 0:
+		status_label.text = tr("RECONNECT_WAIT").format({"n": n})

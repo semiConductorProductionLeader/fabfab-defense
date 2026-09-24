@@ -33,9 +33,14 @@ var emote_picker: EmotePicker
 var result_overlay: ResultOverlay
 var toast: Toast
 var banner: Banner
+## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
+var waiting_banner: Toast
+## desync 감지 띠 (개발 빌드)
+var desync_banner: Banner
 ## 테스트용: 마지막으로 띄운 이모트 말풍선 글자
 var last_bubble_text := ""
 var _bubbles: Array[Toast] = []
+var _partner_left_shown := false
 
 var _built := false
 var _press_pos := Vector2.ZERO
@@ -46,7 +51,38 @@ var _ghost: Sprite2D
 
 func _ready() -> void:
 	if session == null:
-		start()
+		var opts := parse_args(OS.get_cmdline_user_args())
+		if opts.get("fake_coop", false):
+			start_fake_coop(opts.get("local", 0), opts)
+		else:
+			start()
+
+
+## 실행 인자 (로비 전 임시, 구현사항 11 §8): --fake-coop --local=1 --latency=N --loss=BP --drop-at=T --back-at=T
+static func parse_args(args: PackedStringArray) -> Dictionary:
+	var keys := {"--local": "local", "--latency": "latency", "--loss": "loss", "--drop-at": "drop_at", "--back-at": "back_at"}
+	var o := {}
+	for a in args:
+		if a == "--fake-coop":
+			o["fake_coop"] = true
+			continue
+		var kv := a.split("=", true, 1)
+		if kv.size() == 2 and keys.has(kv[0]) and kv[1].is_valid_int():
+			o[keys[kv[0]]] = kv[1].to_int()
+	return o
+
+
+## 가짜 협동 (구현사항 11 §8): 녹화된 PartnerBot 판의 설정으로 협동 판을 열고 동료 입력을 재생한다.
+## opts: latency(poll), loss(만분율), drop_at·back_at(턴)
+func start_fake_coop(local_player: int, opts: Dictionary = {}) -> void:
+	_ensure_built()
+	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
+	var t := ReplayTransport.new(rec, local_player)
+	t.latency_polls = opts.get("latency", 0)
+	t.loss_bp = opts.get("loss", 0)
+	t.disconnect_at_turn = opts.get("drop_at", -1)
+	t.reconnect_at_turn = opts.get("back_at", -1)
+	start(rec.config, local_player, t, defs.rules.input_delay_turns)
 
 
 func _process(delta: float) -> void:
@@ -71,6 +107,8 @@ func start(config: MatchConfig = null, local_player: int = 0, transport: Transpo
 			transport = ReplayTransport.new(idle, local_player)
 	session = LockstepDriver.new()
 	session.init(config, defs, local_player, transport, delay_turns)
+	session.desync.connect(_on_desync)
+	_partner_left_shown = false
 	vt = ViewTransform.for_player(defs.map, local_player)
 	mapper = InputMapper.new(session.sim.state, defs, local_player)
 	var zones := HudModel.controlled_zones(session.sim.state, local_player)
@@ -137,6 +175,10 @@ func step(delta: float) -> void:
 	session.advance(delta)
 	for ev in session.take_events():
 		_on_event(ev)
+	var partner := 1 - session.local_player
+	if session.is_abandoned(partner) and not _partner_left_shown:
+		_partner_left_shown = true
+		toast.show_text(tr("PARTNER_LEFT"))
 	_advance_overlays(delta)
 	_refresh()
 
@@ -146,6 +188,8 @@ func _refresh() -> void:
 	enemy_layer.sync(session, vt)
 	unit_layer.sync(st, vt, vd)
 	hud.refresh(st, defs)
+	hud.set_reconnect_seconds(session.reconnect_seconds_left(1 - session.local_player))
+	waiting_banner.visible = session.is_waiting()
 	bench_bar.refresh(st.players[active_zone], vd)
 	action_bar.refresh(st, defs, active_zone, HudModel.controlled_zones(st, session.local_player))
 	_refresh_overlays()
@@ -286,6 +330,9 @@ func _on_zone() -> void:
 func _build_overlays() -> void:
 	toast = Toast.new()
 	banner = Banner.new()
+	waiting_banner = Toast.new(Vector2(140, 860), Vector2(800, 100))
+	waiting_banner.text_label.text = tr("WAITING_PARTNER")
+	desync_banner = Banner.new()
 	for z in SimConst.PLAYER_COUNT:
 		var bub := Toast.new(Vector2.ZERO, Vector2(200, 130), Color(1, 1, 1, 0.9), 80)
 		_bubbles.append(bub)
@@ -301,7 +348,7 @@ func _build_overlays() -> void:
 	unit_info = UnitInfoPanel.new()
 	emote_picker = EmotePicker.new()
 	result_overlay = ResultOverlay.new()
-	for n: Control in [banner, toast] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, result_overlay]:
+	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, result_overlay]:
 		overlay_root.add_child(n)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
@@ -322,6 +369,10 @@ func _on_started() -> void:
 		n.visible = false
 	for i in _bubbles.size():
 		_bubbles[i].position = _zone_center(i) - _bubbles[i].size / 2
+
+
+func _on_desync(t: int, _mine: int, _theirs: int) -> void:
+	desync_banner.show_text(tr("DESYNC").format({"n": t}), INF)
 
 
 func _advance_overlays(delta: float) -> void:
