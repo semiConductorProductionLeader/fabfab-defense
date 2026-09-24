@@ -46,6 +46,15 @@ func _lobby_now() -> LobbyScreen:
 	return app.current as LobbyScreen
 
 
+func test_currency_bar_has_icon_slots() -> void:
+	var l := _lobby()
+	assert_eq(l.currency_icons.size(), LobbyModel.CURRENCIES.size())
+	for i in l.currency_icons.size():
+		var has := l.currency_icons[i].texture != null
+		# 아이콘이 있으면 글자를 오른쪽으로 민다 (31 §6)
+		assert_eq(l.currency_labels[i].position.x > l.currency_icons[i].position.x + 30, has)
+
+
 func test_tab_switching() -> void:
 	var l := _lobby()
 	assert_eq(l.tab, LobbyScreen.TAB_BATTLE)

@@ -19,6 +19,7 @@ var ctx: MetaContext
 var auto_process := true
 var tab := TAB_BATTLE
 var currency_labels: Array[Label] = []
+var currency_icons: Array[TextureRect] = []
 var settings_button: Button
 var tab_buttons: Array[Button] = []
 var tabs: Array[Control] = []
@@ -105,7 +106,20 @@ func _init(p_ctx: MetaContext) -> void:
 func _build_top_bar() -> void:
 	UiKit.panel(self, Vector2.ZERO, Vector2(1080, 140), Color(0.1, 0.11, 0.15))
 	for i in LobbyModel.CURRENCIES.size():
-		currency_labels.append(UiKit.label(self, Vector2(20 + i * 225, 20), Vector2(215, 100), 32))
+		var x := 20 + i * 225
+		var icon := TextureRect.new()
+		var path := LobbyModel.currency_icon(LobbyModel.CURRENCIES[i])
+		icon.texture = load(path) if ResourceLoader.exists(path) else null
+		icon.position = Vector2(x, 38)
+		icon.size = Vector2(64, 64)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(icon)
+		currency_icons.append(icon)
+		# 아이콘이 있으면 글자를 오른쪽으로 민다 (31 §6)
+		var off := 70 if icon.texture else 0
+		currency_labels.append(UiKit.label(self, Vector2(x + off, 20), Vector2(215 - off, 100), 32))
 	settings_button = UiKit.button(self, Vector2(940, 20), Vector2(120, 100), tr("SETTINGS_SHORT"), 30)
 
 
