@@ -4,3 +4,9 @@ game:
   input-delay-turns: 3
   idle-timeout-ms: 15000
   reconnect-wait-ms: 60000
+spring:
+  datasource:
+    # 개발 기본: 파일 DB (29 §3). 테스트·e2e는 jdbc:h2:mem:…
+    url: jdbc:h2:file:./server-data/fabdefense
+    username: sa
+    password: ""
