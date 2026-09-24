@@ -7,11 +7,30 @@
 | 파일 | 하는 일 |
 |------|---------|
 | `pixellab.py` | PixelLab MCP(HTTP) 호출. `pixellab.py <tool> '<json>'`, `pixellab.py --schema <tool>` |
+| `gen_enemies.py <id>[=<character_id>] ...` | `enemy_chars.json` 설명으로 적 캐릭터 생성 → 걷기 → 시트 → `characters.json` (35 §2) |
 | `pack_enemy_sheet.py <id> <character_id>` | 캐릭터 걷기 4방향 → `assets/sprites/enemies/enemy_<id>_walk.png` |
 | `gen_images.py [이름 일부...]` | `images.json`의 타일·아이콘·연출 첫 프레임 생성 (결과 id → `generated.json`) |
 | `pack_fx_sheet.py <name> <job_id> <n>` | `animate_image` 결과 n장 → `assets/sprites/fx/<name>.png` |
 
-## 적 캐릭터 (2026-09-24, v3 48/64px, 걷기 = 템플릿 walk 6프레임)
+## 7c 귀여운 적 (2026-09-25, v3 치비, 설명 = `enemy_chars.json`, 걷기 = 템플릿 walk 6프레임)
+
+지금 쓰는 시트. `characters.json`과 같다.
+
+| 적 | character_id |
+|----|--------------|
+| basic | `fe7126e9-9e98-4c66-b485-a1ddf2426237` |
+| fast | `b649e5ee-9058-4aa4-bd6d-6588223cdb53` |
+| tank | `f2439561-16fa-4097-aa64-e1477fce6bf7` |
+| elite | `4a82a9de-13ca-49dd-aeca-e801413c55be` |
+| overheat | `664083f6-fec5-4a05-9710-0a180583141d` |
+| carrier | `fb1aeea5-73c8-4b6d-85e0-1c262501c19b` |
+| boss_scout | `a3275f60-32f2-4365-84e9-0cfc1e68bb2f` |
+| boss_splitter | `22cb536c-53ff-4e7c-94b6-093b9b207caf` |
+| boss_mini | `f60b4e23-eff5-4395-995c-dab7b4fbc274` |
+| boss_commander | `82472b98-e36b-4975-95ad-044a44609b9d` |
+| boss_hacker | `3d70cffa-665b-4a43-af5d-74582d9f61fc` |
+
+## 적 캐릭터 — 7a 옛 기록 (2026-09-24, v3 48/64px, 걷기 = 템플릿 walk 6프레임)
 
 | 적 | character_id |
 |----|--------------|

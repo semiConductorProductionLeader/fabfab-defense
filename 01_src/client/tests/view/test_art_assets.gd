@@ -17,6 +17,18 @@ func test_every_enemy_has_walk_sheet() -> void:
 		assert_gte(EnemyArt.frame_count(tex), 2, id + " 프레임 수")
 
 
+## 35 §2: 캐릭터 기록(characters.json)에 데이터의 적 id가 빠짐없이 있다
+func test_character_record_matches_enemies() -> void:
+	var rec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/characters.json"))
+	var ids := []
+	for d in DataFiles.load_raw()["enemies"]:
+		ids.append(d["id"])
+	var keys := rec.keys()
+	ids.sort()
+	keys.sort()
+	assert_eq(keys, ids)
+
+
 func test_map_tiles_exist() -> void:
 	assert_eq(MapArt.TILES, ["spawn_gate"])
 	var tex := MapArt.texture("spawn_gate")
