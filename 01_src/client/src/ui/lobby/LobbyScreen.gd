@@ -100,7 +100,7 @@ func _init(p_ctx: MetaContext) -> void:
 
 
 func _build_top_bar() -> void:
-	UiKit.panel(self, Vector2.ZERO, Vector2(1080, 140), Color(0.1, 0.11, 0.15))
+	UiKit.panel(self, Vector2.ZERO, Vector2(1080, 140), UiTheme.PANEL)
 	for i in LobbyModel.CURRENCIES.size():
 		var x := 20 + i * 225
 		var icon := TextureRect.new()
@@ -145,7 +145,7 @@ func _build_tabs() -> void:
 
 
 func _build_tab_bar() -> void:
-	_tab_bar_panel = UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), Color(0.1, 0.11, 0.15))
+	_tab_bar_panel = UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), UiTheme.PANEL)
 	for i in TAB_KEYS.size():
 		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40)
 		b.toggle_mode = true

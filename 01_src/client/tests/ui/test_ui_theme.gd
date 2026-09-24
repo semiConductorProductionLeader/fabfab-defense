@@ -95,3 +95,12 @@ func test_screens_use_shared_theme() -> void:
 	add_child(m)
 	m.start()
 	assert_eq(m.theme, UiTheme.shared())
+
+
+## 39 §3-4: 코드에 박혀 있던 어두운 패널 색 대신 테마 색
+func test_panels_use_theme_colors() -> void:
+	var hud: Hud = autofree(Hud.new())
+	assert_eq(hud.get_child(0).get_theme_stylebox("panel").modulate_color, UiTheme.PANEL)
+	var bench: BenchBar = autofree(BenchBar.new())
+	bench.build(5)
+	assert_eq(bench.get_child(0).get_theme_stylebox("panel").modulate_color, UiTheme.SLOT)

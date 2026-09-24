@@ -23,7 +23,7 @@ func _init() -> void:
 func build(n: int) -> void:
 	for i in n:
 		var pos := Vector2(MARGIN + i * (SLOT + GAP), TOP)
-		_panels.append(UiKit.panel(self, pos, Vector2(SLOT, SLOT), Color(0.15, 0.16, 0.2)))
+		_panels.append(UiKit.panel(self, pos, Vector2(SLOT, SLOT), UiTheme.SLOT))
 		var t := TextureRect.new()
 		t.position = pos + Vector2(12, 12)
 		t.size = Vector2(SLOT - 24, SLOT - 24)
@@ -55,7 +55,7 @@ func refresh(p: PlayerState, vd: ViewData) -> void:
 	for i in _icons.size():
 		var u: UnitState = p.bench[i] if i < p.bench.size() else null
 		_icons[i].texture = vd.unit_texture(u.def.id) if u != null else null
-		var c := Color(0.15, 0.16, 0.2)
+		var c := UiTheme.SLOT
 		if u != null:
 			c = ViewPalette.grade_color(u.def.grade).darkened(0.5)
 		UiKit.set_panel_color(_panels[i], c)

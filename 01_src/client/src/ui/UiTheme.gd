@@ -4,11 +4,13 @@ extends RefCounted
 
 const BG_TOP := Color("26436b")
 const BG_BOTTOM := Color("2e7d78")
-const PANEL := Color("1a1e2e")
+## 39 §3-4: 픽셀 스킨의 하이라이트·두께가 보이는 중간 밝기
+const PANEL := Color("3d5a8a")
+const SLOT := Color("2d4270")
 const PANEL_BORDER := Color("3a4466")
-const BUTTON := Color("2c3552")
+const BUTTON := Color("5b86d6")
 const BUTTON_EDGE := Color("151a2a")
-const PRIMARY := Color("1fa39a")
+const PRIMARY := Color("27b8a0")
 const PRIMARY_EDGE := Color("0c5a55")
 const ACCENT := Color("ffcf4a")
 const TEXT := Color("eef2ff")
@@ -59,7 +61,7 @@ static func _button_styles(th: Theme, type: String, bg: Color, edge: Color) -> v
 	th.set_stylebox("normal", type, skin_box(bg, SKIN_PATH, edge))
 	th.set_stylebox("hover", type, skin_box(bg.lightened(0.1), SKIN_PATH, edge))
 	# 눌림 = 글자가 내려가고 강조색 쪽으로 물든다. 켜진 토글(선택된 탭)도 이 모양 (39 §3-3)
-	var pressed := skin_box(bg.lerp(ACCENT, 0.55), SKIN_PATH, edge)
+	var pressed := skin_box(bg.lerp(ACCENT, 0.9), SKIN_PATH, edge)
 	pressed.content_margin_top += PRESS_SHIFT
 	pressed.content_margin_bottom -= PRESS_SHIFT
 	th.set_stylebox("pressed", type, pressed)
