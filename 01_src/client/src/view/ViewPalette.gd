@@ -19,6 +19,8 @@ const WARN := Color(1.0, 0.6, 0.15)
 const DANGER := Color(1.0, 0.25, 0.25)
 ## 탭으로 고른 유닛 테두리 (구현사항 21 §3)
 const SELECT := Color(1.0, 0.9, 0.2)
+## 경로 흐름 V자 (구현사항 31 §4-2)
+const FLOW := Color(0.85, 0.95, 1.0, 0.25)
 
 const _ENEMY := {
 	"basic": Color(0.85, 0.85, 0.9),
