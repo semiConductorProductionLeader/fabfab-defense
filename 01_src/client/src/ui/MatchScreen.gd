@@ -65,6 +65,8 @@ var _press_from := {"kind": "none"}
 var _dragging := false
 ## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
 var selected := {"kind": "none"}
+## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
+var _selected_unit: UnitState
 var _ghost: Sprite2D
 
 
@@ -327,6 +329,7 @@ func _release(pos: Vector2) -> void:
 		_on_tap(_press_from)
 		return
 	submit(mapper.drop(_press_from, to, active_zone))
+	_set_selected(selected)  # 빈 곳에서 시작한 밀기는 선택이 남으므로 강조를 되살린다
 
 
 ## 테스트용: 실제 입력과 같은 경로로 드래그한다.
@@ -564,6 +567,7 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			if not zones.has(active_zone) and zones.size() > 0:
 				active_zone = zones[0]
 				map_view.set_active_zone(active_zone)
+				_set_selected({"kind": "none"})
 		E.EMOTE:
 			var p: int = ev["player"]
 			var e: int = ev["emote"]
@@ -580,6 +584,7 @@ func _on_overlay_event(ev: Dictionary) -> void:
 
 ## 탭 (구현사항 21 §2): 첫 탭 = 선택, 목표 탭 = 명령, 같은 유닛·동료 유닛 = 정보 패널
 func _on_tap(loc: Dictionary) -> void:
+	_check_selection()
 	var r := mapper.tap(selected, loc, active_zone)
 	submit(r["cmd"])
 	_set_selected(r["select"])
@@ -593,6 +598,7 @@ func _on_tap(loc: Dictionary) -> void:
 
 func _set_selected(sel: Dictionary) -> void:
 	selected = sel
+	_selected_unit = _unit_at(sel) if sel.get("kind", "none") != "none" else null
 	var kind: String = sel.get("kind", "none")
 	bench_bar.set_selected(sel["index"] if kind == "bench" else -1)
 	map_view.set_selected_tile(sel["tile"] if kind == "tile" else -1)
@@ -608,7 +614,7 @@ func _set_selected(sel: Dictionary) -> void:
 func _check_selection() -> void:
 	if selected["kind"] == "none":
 		return
-	var blocked := not mapper.selectable(selected, active_zone)
+	var blocked := not mapper.selectable(selected, active_zone) or _unit_at(selected) != _selected_unit
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
 			blocked = true

@@ -149,3 +149,51 @@ func test_drag_clears_selection() -> void:
 	_steps(1)
 	assert_eq(_state().players[0].tiles.get(tile).def.id, "copper", "드래그 명령만")
 	assert_not_null(_state().players[0].bench[0])
+
+
+## 리뷰 C1: 동료 복귀로 활성 구역이 자동으로 바뀌면 다른 구역 보관함 선택을 푼다 (같은 칸 번호로 PLACE 금지)
+func test_selection_cleared_when_control_returns() -> void:
+	_give(0, "silicon", 0)
+	_give(1, "copper", 0)
+	screen.action_bar.zone_button.pressed.emit()
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	assert_eq(screen.selected["kind"], "bench")
+	_state().players[1].controlled_by = 1
+	screen._on_overlay_event({"type": SimConst.Ev.CONTROL_CHANGED, "player": 1, "controlled_by": 1})
+	screen.step(0.0)
+	assert_eq(screen.active_zone, 0)
+	assert_eq(screen.selected["kind"], "none")
+	var tile: int = screen.defs.map.zone_tiles[0][0]
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	_steps(1)
+	assert_false(_state().players[0].tiles.has(tile), "고르지 않은 유닛이 배치되면 안 된다")
+
+
+## 리뷰 I1: 빈 곳에서 시작한 밀기는 선택과 강조를 함께 유지한다
+func test_swipe_from_empty_keeps_highlight() -> void:
+	_give(0, "silicon", 0)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	var a: int = screen.defs.map.zone_tiles[0][0]
+	var b: int = screen.defs.map.zone_tiles[0][5]
+	screen.debug_drag(screen.vt.tile_center_px(a), screen.vt.tile_center_px(b))
+	assert_eq(screen.selected["kind"], "bench")
+	assert_eq(screen.map_view.drop_zone, 0)
+
+
+## 리뷰 I2: 고른 칸의 유닛이 다른 유닛으로 바뀌면(교환 적용) 선택을 푼다
+func test_selection_cleared_when_unit_swapped() -> void:
+	_give(0, "silicon", 0)
+	_give(0, "copper", 1)
+	var a: int = screen.defs.map.zone_tiles[0][0]
+	var b: int = screen.defs.map.zone_tiles[0][1]
+	screen.session.submit(Cmd.make(Cmd.PLACE, 0, 0, 0, a))
+	screen.session.submit(Cmd.make(Cmd.PLACE, 0, 0, 1, b))
+	_steps(1)
+	screen.debug_tap(screen.vt.tile_center_px(b))
+	assert_eq(screen.selected, {"kind": "tile", "tile": b})
+	screen.session.submit(Cmd.make(Cmd.MOVE, 0, 0, a, b))
+	_steps(1)
+	assert_eq(_state().players[0].tiles[b].def.id, "silicon")
+	assert_eq(screen.selected["kind"], "none")
