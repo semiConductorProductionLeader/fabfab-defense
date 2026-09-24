@@ -1,0 +1,29 @@
+class_name ProbabilityOverlay
+extends Overlay
+## 확률 공개 (구현사항 15 §5, 04 §4): BoxOpener.probability_rows만 쓴다.
+
+var ctx: MetaContext
+var rolls_label: Label
+var rows: Array[Label] = []
+
+
+func setup(p_ctx: MetaContext) -> void:
+	ctx = p_ctx
+	build_panel(Vector2(60, 360), Vector2(960, 1200), "")
+	rolls_label = UiKit.label(panel, Vector2(30, 110), Vector2(900, 60), 34)
+
+
+func show_box(box_id: String) -> void:
+	title_label.text = "%s · %s" % [tr("BOX_" + box_id.to_upper()), tr("ODDS")]
+	rolls_label.text = tr("ROLLS_N").format({"n": ctx.meta.box(box_id)["rolls"]})
+	for r in rows:
+		r.queue_free()
+	rows.clear()
+	var data := BoxOpener.probability_rows(ctx.meta, box_id)
+	for i in data.size():
+		var d: Dictionary = data[i]
+		var l := UiKit.label(panel, Vector2(40, 190 + i * 75), Vector2(880, 70), 36)
+		l.text = "%s   %s" % [LobbyModel.item_text(d["item"], ctx.vd),
+			tr("GUARANTEED") if d["guaranteed"] else d["percent_text"]]
+		rows.append(l)
+	open()

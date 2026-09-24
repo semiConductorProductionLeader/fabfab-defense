@@ -204,3 +204,13 @@ static func bonus_text(line: Dictionary) -> String:
 		"lv": line["level"], "what": TranslationServer.translate("BONUS_" + String(line["kind"]).to_upper()),
 		"pct": line["bp"] / 100,
 	})
+
+
+## 표시용 원화 가격 "₩5,900"
+static func krw_text(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return "₩" + s + out

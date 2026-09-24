@@ -133,3 +133,137 @@ func test_settings_sound_toggle_saved() -> void:
 	assert_false(_saved().settings["sound"])
 	l.settings.vibration_button.pressed.emit()
 	assert_false(_saved().settings["vibration"])
+
+
+# ---- 작업 5: 상점 ----
+
+func _shop() -> ShopTab:
+	var l := _lobby()
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	return l.shop_tab
+
+
+func test_fake_services_hold_until_resolve() -> void:
+	var ads := FakeAds.new()
+	var got := []
+	ads.finished.connect(func(k: String, ok: bool) -> void: got.append([k, ok]))
+	ads.hold = true
+	ads.show_rewarded("gold")
+	assert_eq(got.size(), 0)
+	ads.resolve(true)
+	assert_eq(got, [["gold", true]])
+	var iap := FakeIap.new()
+	var bought := []
+	iap.purchased.connect(func(id: String, ok: bool) -> void: bought.append([id, ok]))
+	iap.hold = true
+	iap.purchase("diamonds_s")
+	assert_eq(bought.size(), 0)
+	iap.resolve(false)
+	assert_eq(bought, [["diamonds_s", false]])
+
+
+func test_open_box_shows_result_and_charges() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	app.ctx.profile.diamonds = 100
+	s.refresh()
+	assert_false(s.box_open_buttons["normal"].disabled)
+	assert_true(s.box_open_buttons["rare"].disabled, "다이아 부족")
+	assert_eq(s.box_open_buttons["rare"].text, tr("NOT_ENOUGH_DIAMONDS"))
+	s.box_open_buttons["normal"].pressed.emit()
+	assert_eq(app.ctx.profile.diamonds, 40)
+	assert_eq(_saved().diamonds, 40)
+	assert_true(l.box_result.visible)
+	assert_eq(l.box_result.rows.size(), 3, "뽑기 3회")
+	assert_true(s.box_open_buttons["normal"].disabled, "남은 다이아 40 < 60")
+
+
+func test_probability_rows_rendered() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	s.box_odds_buttons["legendary"].pressed.emit()
+	var rows := BoxOpener.probability_rows(app.ctx.meta, "legendary")
+	assert_true(l.probability.visible)
+	assert_eq(l.probability.rows.size(), rows.size())
+	assert_string_contains(l.probability.rows[0].text, tr("GUARANTEED"), "확정 항목")
+	assert_string_contains(l.probability.rows[1].text, rows[1]["percent_text"])
+	assert_string_contains(l.probability.rows[1].text, LobbyModel.item_text(rows[1]["item"], app.ctx.vd))
+
+
+func test_ad_free_box_flow() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var ads := app.ctx.ads as FakeAds
+	ads.fail_next = true
+	s.ad_buttons["free_box"].pressed.emit()
+	assert_false(l.box_result.visible, "광고 실패 → 보상 없음")
+	assert_false(s.ad_buttons["free_box"].disabled, "잠금 해제")
+	assert_eq(LobbyModel.ad_left(app.ctx.profile, app.ctx.meta, "free_box", app.ctx.day()), 1)
+	assert_eq(l.toast.text_label.text, tr("AD_NOT_FINISHED"))
+	ads.hold = true
+	s.ad_buttons["free_box"].pressed.emit()
+	assert_true(s.ad_buttons["free_box"].disabled, "광고 보는 중 잠금")
+	ads.resolve(true)
+	assert_true(l.box_result.visible)
+	assert_eq(l.box_result.rows.size(), 3)
+	assert_true(s.ad_buttons["free_box"].disabled, "오늘 남은 0")
+	assert_eq(s.ad_buttons["free_box"].text, tr("AD_DONE_TODAY"))
+	assert_eq(_saved().ads["counts"]["free_box"], 1)
+
+
+func test_ad_gold_toast() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	app.ctx.profile.gold = 0
+	s.ad_buttons["gold"].pressed.emit()
+	assert_eq(app.ctx.profile.gold, 200)
+	assert_eq(l.toast.text_label.text, tr("REWARD_GOLD").format({"n": 200}))
+	assert_false(s.ad_buttons["gold"].disabled, "3회 중 2회 남음")
+
+
+func test_ad_free_owner_skips_ad() -> void:
+	var s := _shop()
+	var calls := [0]
+	app.ctx.ads.finished.connect(func(_k: String, _ok: bool) -> void: calls[0] += 1)
+	app.ctx.profile.ad_free = true
+	app.ctx.profile.gold = 0
+	(app.ctx.ads as FakeAds).fail_next = true
+	s.ad_buttons["gold"].pressed.emit()
+	assert_eq(calls[0], 0, "광고를 부르지 않음")
+	assert_eq(app.ctx.profile.gold, 200)
+
+
+func test_purchase_success_and_fail() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var iap := app.ctx.iap as FakeIap
+	app.ctx.profile.diamonds = 0
+	iap.fail_next = true
+	s.product_buttons["diamonds_s"].pressed.emit()
+	assert_eq(app.ctx.profile.diamonds, 0)
+	assert_eq(l.toast.text_label.text, tr("PURCHASE_FAILED"))
+	s.product_buttons["diamonds_s"].pressed.emit()
+	assert_eq(app.ctx.profile.diamonds, 120)
+	assert_eq(_saved().diamonds, 120)
+	assert_eq(l.toast.text_label.text, tr("PURCHASE_DONE"))
+	s.product_buttons["starter_pack"].pressed.emit()
+	assert_true(s.product_buttons["starter_pack"].disabled)
+	assert_eq(s.product_buttons["starter_pack"].text, tr("OWNED"))
+
+
+func test_purchase_locks_while_pending() -> void:
+	var s := _shop()
+	var iap := app.ctx.iap as FakeIap
+	var calls := [0]
+	iap.purchased.connect(func(_id: String, _ok: bool) -> void: calls[0] += 1)
+	app.ctx.profile.diamonds = 0
+	iap.hold = true
+	s.product_buttons["diamonds_s"].pressed.emit()
+	for id: String in s.product_buttons:
+		assert_true(s.product_buttons[id].disabled, "대기 중 잠금: " + id)
+	s.product_buttons["diamonds_m"].pressed.emit()
+	s.product_buttons["diamonds_s"].pressed.emit()
+	iap.resolve(true)
+	assert_eq(calls[0], 1, "결제 요청은 한 번")
+	assert_eq(app.ctx.profile.diamonds, 120)
+	assert_false(s.product_buttons["diamonds_m"].disabled, "잠금 해제")

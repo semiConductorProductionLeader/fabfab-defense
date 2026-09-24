@@ -20,12 +20,18 @@ var tab_buttons: Array[Button] = []
 var tabs: Array[Control] = []
 var battle_tab: BattleTab
 var units_tab: UnitsTab
+var shop_tab: ShopTab
 var overlay_root: Control
 var matchmaking: MatchmakingOverlay
 var friend_room: FriendRoomOverlay
 var unit_detail: UnitDetailOverlay
 var facility_detail: FacilityDetailOverlay
 var settings: SettingsOverlay
+var box_result: BoxResultOverlay
+var probability: ProbabilityOverlay
+var confirm: ConfirmOverlay
+## 결제 결과를 기다리는 상품 id ("" = 없음). 기다리는 동안 모든 상품 버튼을 잠근다 (15 §7)
+var purchase_pending := ""
 var toast: Toast
 
 
@@ -57,8 +63,15 @@ func _init(p_ctx: MetaContext) -> void:
 	facility_detail.setup(ctx)
 	settings = SettingsOverlay.new()
 	settings.setup(ctx)
+	box_result = BoxResultOverlay.new()
+	box_result.setup(ctx)
+	probability = ProbabilityOverlay.new()
+	probability.setup(ctx)
+	confirm = ConfirmOverlay.new()
 	toast = Toast.new(Vector2(140, 1560))
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, toast]:
+	shop_tab.setup(ctx, self)
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, box_result,
+			probability, confirm, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
@@ -86,6 +99,9 @@ func _build_tabs() -> void:
 			battle_tab.setup(ctx)
 			battle_tab.mode_pressed.connect(open_mode)
 			c = battle_tab
+		elif i == TAB_SHOP:
+			shop_tab = ShopTab.new()
+			c = shop_tab
 		elif i == TAB_UNITS:
 			units_tab = UnitsTab.new()
 			units_tab.setup(ctx)
@@ -124,6 +140,38 @@ func refresh() -> void:
 	var t := tabs[tab]
 	if t.has_method("refresh"):
 		t.refresh()
+
+
+## 결제 흐름 (구현사항 15 §7). 상점·패스 탭이 부른다
+func request_purchase(id: String) -> void:
+	if purchase_pending != "" or not Shop.can_buy(ctx.profile, ctx.meta, id, ctx.now()):
+		return
+	if id == "pass_premium":
+		var ps := LobbyModel.pass_summary(ctx.profile, ctx.meta, ctx.now())
+		if ps["confirm_needed"]:
+			var days: int = ceili(ps["seconds_left"] / 86400.0)
+			confirm.ask(tr("PREMIUM_CONFIRM").format({"n": days}), _purchase.bind(id))
+			return
+	_purchase(id)
+
+
+func _purchase(id: String) -> void:
+	if purchase_pending != "":
+		return
+	purchase_pending = id
+	refresh()
+	ctx.iap.purchased.connect(_on_purchased, CONNECT_ONE_SHOT)
+	ctx.iap.purchase(id)
+
+
+func _on_purchased(id: String, ok: bool) -> void:
+	purchase_pending = ""
+	if ok and Shop.grant_product(ctx.profile, ctx.meta, ctx.defs, id, ctx.now(), ctx.rng):
+		ctx.save()
+		toast.show_text(tr("PURCHASE_DONE"))
+	else:
+		toast.show_text(tr("PURCHASE_FAILED"))
+	refresh()
 
 
 ## 모드 버튼 / 협동 다시 하기
