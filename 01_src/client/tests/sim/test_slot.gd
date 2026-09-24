@@ -83,3 +83,14 @@ func test_each_player_has_own_slot_stream() -> void:
 	TestSim.apply(other, Cmd.make(Cmd.SPIN_SLOT, 1, 1))
 	TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 1, 1))
 	assert_eq(sim.state.players[1].pending_slot, other.state.players[1].pending_slot, "P1 슬롯이 P2 결과에 영향을 주면 안 된다")
+
+func test_pick_waits_when_bench_filled_after_spin() -> void:
+	var p := sim.state.players[0]
+	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
+	for i in 5:
+		TestSim.give(sim, 0, "gold")
+	assert_false(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 0)), "보관함이 차면 고를 수 없다")
+	assert_eq(p.pending_slot.size(), 3, "결과는 사라지지 않는다")
+	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(2))))
+	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 0)))
+	assert_not_null(p.bench[2])

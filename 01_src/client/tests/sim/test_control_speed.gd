@@ -63,3 +63,19 @@ func test_malformed_commands_are_ignored() -> void:
 	sim.step_tick([PackedInt32Array([Cmd.SPIN_SLOT, 0]), Cmd.make(999, 0, 0), Cmd.make(Cmd.SPIN_SLOT, 5, 0), Cmd.make(Cmd.SPIN_SLOT, 0, 7)])
 	assert_eq(sim.state.players[0].coins, 25)
 	assert_ne(sim.compute_hash(), before, "틱은 진행된다")
+
+
+
+func test_player_commands_apply_in_player_then_arrival_order() -> void:
+	sim.state.players[0].coins = 5
+	TestSim.give(sim, 0, "silicon", 0)
+	# P2가 먼저 도착했어도 P1 명령이 먼저: P1 판매(+8) → P1 슬롯(5 필요) 순서가 유지된다
+	sim.step_tick([
+		Cmd.make(Cmd.EMOTE, 1, -1, 0),
+		Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(0)),
+		Cmd.make(Cmd.SPIN_SLOT, 0, 0),
+	])
+	assert_eq(sim.state.players[0].spin_count, 1)
+	assert_eq(sim.state.players[0].coins, 8)
+	var types := TestSim.event_types(sim)
+	assert_lt(types.find(SimConst.Ev.UNIT_SOLD), types.find(SimConst.Ev.EMOTE))

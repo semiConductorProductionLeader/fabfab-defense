@@ -39,6 +39,14 @@ static func apply(state: MatchState, defs: Defs, c: PackedInt32Array) -> bool:
 			return SlotSystem.spin(state, defs, p)
 		Cmd.PICK_SLOT:
 			return SlotSystem.pick(state, defs, p, a)
+		Cmd.PLACE:
+			return PlacementSystem.place(state, defs, p, a, b)
+		Cmd.MOVE:
+			return PlacementSystem.move(state, defs, p, a, b)
+		Cmd.UNPLACE:
+			return PlacementSystem.unplace(state, p, a)
+		Cmd.SELL:
+			return PlacementSystem.sell(state, p, a)
 	return false
 
 
