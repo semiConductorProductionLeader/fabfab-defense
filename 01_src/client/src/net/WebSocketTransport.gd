@@ -11,6 +11,7 @@ var _pending: Array = []
 func _init(p_conn: ServerConnection, p_player: int) -> void:
 	conn = p_conn
 	player_id = p_player
+	server_decides_abandon = true
 
 
 func send_turn(turn: int, commands: PackedInt32Array) -> void:
@@ -34,10 +35,18 @@ func poll() -> Array:
 				out.append(Transport.hash_msg(m["p"], m["n"], m["h"]))
 			"peer_left":
 				peer_left.emit(m["player"])
+			"peer_disconnected":
+				peer_disconnected.emit(m["player"])
+			"peer_reconnected":
+				peer_reconnected.emit(m["player"])
 	if conn.is_closed() and not _lost:
 		_lost = true
 		connection_lost.emit()
 	return out
+
+
+func send_snapshot(snapshot: Dictionary) -> void:
+	conn.send({"t": "snapshot", "data": snapshot})
 
 
 func add_pending(msgs: Array) -> void:
