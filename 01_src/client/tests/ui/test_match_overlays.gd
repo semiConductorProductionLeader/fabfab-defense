@@ -224,3 +224,14 @@ func test_leave_cancel_keeps_playing() -> void:
 	var t := _state().tick
 	_steps(2)
 	assert_gt(_state().tick, t)
+
+
+## 19 §2: 빠른 처치 글자가 모든 언어에서 칸(190px) 안에 들어간다 (보스 웨이브에 적 아이콘과 겹침 방지)
+func test_fast_label_fits_all_locales() -> void:
+	var l := screen.hud.fast_label
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		l.text = tr("FAST_SEC").format({"n": 45})
+		assert_lte(l.get_minimum_size().x, l.size.x, "%s: %s" % [loc, l.text])
+	TranslationServer.set_locale(prev)

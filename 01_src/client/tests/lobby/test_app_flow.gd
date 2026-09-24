@@ -334,16 +334,21 @@ func test_solo_leave_forfeits_with_loss_reward() -> void:
 		if s.session.sim.state.wave.number >= 2:
 			break
 	var st := s.session.sim.state
-	var expected := MatchRewards.compute(app.ctx.meta, MatchRewards.result_from_state(st))
+	st.wave.number = 8
+	var res := MatchRewards.result_from_state(st)
+	res["wave_reached"] = 7
+	var expected := MatchRewards.compute(app.ctx.meta, res)
 	assert_gt(expected["gold"], 0)
 	var g0 := app.ctx.profile.gold
+	var xp0: int = app.ctx.profile.pass_state["xp"]
 	s.hud.menu_button.pressed.emit()
 	s.menu.leave_button.pressed.emit()
 	s.confirm.ok_button.pressed.emit()
 	assert_true(s.result_overlay.visible)
 	assert_eq(s.result_overlay.reason_label.text, tr("REASON_FORFEIT"))
 	assert_eq(s.result_overlay.title_label.text, tr("RESULT_LOSE"))
-	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "같은 웨이브 패배 보상")
+	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "깬 웨이브(7)까지의 패배 보상")
+	assert_eq(app.ctx.profile.pass_state["xp"], xp0 + expected["xp"], "경험치도 깬 웨이브 기준")
 	assert_eq(_saved().gold, g0 + expected["gold"], "바로 저장")
 	var t := st.tick
 	for i in 20:
@@ -351,9 +356,54 @@ func test_solo_leave_forfeits_with_loss_reward() -> void:
 	assert_eq(st.tick, t, "포기 뒤 진행 없음")
 	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "보상 한 번")
 	s.leave()
+	assert_false(s.confirm.visible, "결과 뒤 나가기는 확인도 띄우지 않는다")
 	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "결과 뒤 나가기는 무시")
 	s.result_overlay.lobby_button.pressed.emit()
 	assert_true(app.current is LobbyScreen)
+
+
+## 19 §4: 깬 웨이브가 MatchScreen.FORFEIT_MIN_CLEARED 미만이면 포기 보상 없음 (포기·다시 하기 반복 방지)
+func test_early_forfeit_gives_no_reward() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.wave.number >= 2:
+			break
+	s.session.sim.state.wave.number = MatchScreen.FORFEIT_MIN_CLEARED
+	var g0 := app.ctx.profile.gold
+	var xp0: int = app.ctx.profile.pass_state["xp"]
+	s.leave()
+	s.confirm.ok_button.pressed.emit()
+	assert_true(s.result_overlay.visible)
+	assert_eq(app.ctx.profile.gold, g0)
+	assert_eq(app.ctx.profile.pass_state["xp"], xp0)
+
+
+## 확인 창을 띄운 채 판이 끝나면 메뉴·확인은 닫히고 결과가 보이며 보상은 한 번
+func test_match_end_hides_menu_and_confirm() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	s.step(0.05)
+	s.hud.menu_button.pressed.emit()
+	s.menu.leave_button.pressed.emit()
+	assert_true(s.confirm.visible)
+	var g0 := app.ctx.profile.gold
+	s.session.sim.state.counter_limit = 0
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.outcome != SimConst.Outcome.NONE:
+			break
+	assert_ne(s.session.sim.state.outcome, SimConst.Outcome.NONE)
+	s.step(0.05)
+	assert_false(s.menu.visible)
+	assert_false(s.confirm.visible)
+	assert_true(s.result_overlay.visible)
+	var g1 := app.ctx.profile.gold
+	assert_gt(g1, g0 - 1)
+	s.confirm.ok_button.pressed.emit()
+	s.step(0.05)
+	assert_eq(app.ctx.profile.gold, g1, "보상 한 번")
 
 
 func test_coop_leave_goes_lobby_without_reward() -> void:

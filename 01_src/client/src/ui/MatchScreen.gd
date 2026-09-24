@@ -17,6 +17,8 @@ var ctx: MetaContext
 ## 이번 판 보상 (판이 끝난 뒤, standalone이 아닐 때)
 var reward_model: ResultRewardModel
 var _ad_waiting := false
+## 포기 보상을 받는 최소 깬 웨이브 수 (구현사항 19 §4)
+const FORFEIT_MIN_CLEARED := 5
 ## 인게임 메뉴에서 혼자 하기 판을 포기했다: 진행을 멈추고 결과 화면 (구현사항 19 §4)
 var forfeited := false
 
@@ -407,7 +409,13 @@ func _build_overlays() -> void:
 func _grant_reward() -> void:
 	if standalone or ctx == null or reward_model != null:
 		return
-	var reward := MatchRewards.compute(ctx.meta, MatchRewards.result_from_state(session.sim.state))
+	var result := MatchRewards.result_from_state(session.sim.state)
+	var reward := {"gold": 0, "xp": 0}
+	if forfeited:
+		# 포기 (구현사항 19 §4): 깬 웨이브까지의 패배 보상, 깬 웨이브가 적으면 없음
+		result["wave_reached"] = maxi(0, result["wave_reached"] - 1)
+	if not forfeited or result["wave_reached"] >= FORFEIT_MIN_CLEARED:
+		reward = MatchRewards.compute(ctx.meta, result)
 	MatchRewards.apply(ctx.profile, ctx.meta, ctx.now(), reward, false)
 	ctx.save()
 	reward_model = ResultRewardModel.new(reward)

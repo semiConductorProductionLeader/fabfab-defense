@@ -19,7 +19,7 @@ func _init() -> void:
 	UiKit.panel(self, Vector2.ZERO, size, Color(0.05, 0.06, 0.08, 0.95))
 	wave_label = UiKit.label(self, Vector2(24, 20), Vector2(200, 90), 44)
 	time_label = UiKit.label(self, Vector2(230, 20), Vector2(140, 90), 40)
-	fast_label = UiKit.label(self, Vector2(370, 20), Vector2(190, 90), 30)
+	fast_label = UiKit.label(self, Vector2(370, 20), Vector2(190, 90), 26)
 	UiKit.icon_rect(self, Vector2(565, 38), Vector2(55, 55), "enemy")
 	counter_label = UiKit.label(self, Vector2(625, 20), Vector2(160, 90), 40)
 	speed_button = UiKit.button(self, Vector2(790, 20), Vector2(130, 90), "2×", 40)
