@@ -1,0 +1,93 @@
+class_name ServerMatchmaker
+extends Matchmaker
+## 서버 매칭 (구현사항 25 §6). 판이 잡히면 연결을 WebSocketTransport에 넘긴다.
+
+var url := ""
+## () -> {facility_bonus, max_speed, unit_meta_levels} (ServerProtocol.meta_of)
+var meta_provider: Callable
+## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
+var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
+var conn: ServerConnection
+var _waiting := false
+var _match := {}
+
+
+func _init(p_url: String, p_meta_provider: Callable) -> void:
+	url = p_url
+	meta_provider = p_meta_provider
+
+
+func find_random(difficulty: int) -> void:
+	_request({"t": "find_random", "difficulty": difficulty, "meta": meta_provider.call()})
+
+
+func create_room(difficulty: int) -> void:
+	_request({"t": "create_room", "difficulty": difficulty, "meta": meta_provider.call()})
+
+
+func join_room(code: String) -> void:
+	_request({"t": "join_room", "code": code, "meta": meta_provider.call()})
+
+
+func cancel() -> void:
+	_waiting = false
+	if conn != null and not conn.is_closed():
+		conn.send({"t": "cancel"})
+
+
+func advance(_delta_sec: float) -> void:
+	if conn == null:
+		return
+	var msgs := conn.poll()
+	for i in msgs.size():
+		var m: Dictionary = msgs[i]
+		match m.get("t"):
+			"room_created":
+				if _waiting:
+					room_created.emit(m["code"])
+			"matched":
+				_on_matched(m)
+				if conn == null:
+					(_match["transport"] as WebSocketTransport).add_pending(msgs.slice(i + 1))
+					matched.emit(_match["player"])
+					return
+			"error":
+				if _waiting:
+					_waiting = false
+					failed.emit(m["code"])
+	if conn.is_closed():
+		conn = null
+		if _waiting:
+			_waiting = false
+			failed.emit("SERVER_UNREACHABLE")
+
+
+func take_match() -> Dictionary:
+	var m := _match
+	_match = {}
+	return m
+
+
+func _request(msg: Dictionary) -> void:
+	if conn == null or conn.is_closed():
+		conn = connection_factory.call()
+		conn.open(url)
+		conn.send({"t": "hello", "version": ServerProtocol.logic_version()})
+	_waiting = true
+	conn.send(msg)
+
+
+func _on_matched(m: Dictionary) -> void:
+	if not _waiting:
+		# 취소한 뒤에 늦게 잡힌 판: 동료가 바로 이어받도록 나간다
+		conn.send({"t": "leave"})
+		return
+	_waiting = false
+	var p: int = m["player"]
+	_match = {
+		"config": ServerProtocol.config_from(m["config"]),
+		"transport": WebSocketTransport.new(conn, p),
+		"delay": m["delay"],
+		"player": p,
+	}
+	conn = null
