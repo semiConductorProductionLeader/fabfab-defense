@@ -110,16 +110,17 @@ func _build_top_bar() -> void:
 		var icon := TextureRect.new()
 		var path := LobbyModel.currency_icon(LobbyModel.CURRENCIES[i])
 		icon.texture = load(path) if ResourceLoader.exists(path) else null
-		icon.position = Vector2(x, 38)
-		icon.size = Vector2(64, 64)
+		icon.position = Vector2(x, 42)
+		icon.size = Vector2(56, 56)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(icon)
 		currency_icons.append(icon)
 		# 아이콘이 있으면 글자를 오른쪽으로 민다 (31 §6)
-		var off := 70 if icon.texture else 0
-		currency_labels.append(UiKit.label(self, Vector2(x + off, 20), Vector2(215 - off, 100), 32))
+		# 글자는 좁아진 칸에 맞게 30 (en "Diamonds", ja "設備パーツ"가 넘치지 않게)
+		var off := 62 if icon.texture else 0
+		currency_labels.append(UiKit.label(self, Vector2(x + off, 20), Vector2(215 - off, 100), 30 if icon.texture else 32))
 	settings_button = UiKit.button(self, Vector2(940, 20), Vector2(120, 100), tr("SETTINGS_SHORT"), 30)
 
 

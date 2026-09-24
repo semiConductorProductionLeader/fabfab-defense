@@ -7,7 +7,7 @@ enum Dir { SOUTH, EAST, NORTH, WEST }
 const ROOT := "res://assets/sprites/enemies/"
 const DIRS := 4
 ## 시트 1px → 화면 px. 모든 적이 같은 픽셀 크기로 보인다
-const PIXEL_SCALE := 2.5
+const PIXEL_SCALE := 3.0
 ## 이보다 짧은 화면 이동은 방향을 바꾸지 않는다 (px)
 const MIN_MOVE := 0.5
 

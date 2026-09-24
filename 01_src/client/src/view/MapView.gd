@@ -4,6 +4,8 @@ extends Node2D
 ## 구역 색은 반투명으로 덮고, 활성 구역은 테두리를 굵게. 경로에는 흐름 방향 V자.
 
 const GAP := 3.0
+## 경로 타일을 밝게 그리는 배율 (어두운 적이 묻히지 않게, 31 §4-2)
+const PATH_TINT := Color(1.35, 1.35, 1.45)
 
 var map: MapModel
 var vt: ViewTransform
@@ -72,7 +74,7 @@ func _draw() -> void:
 			var shared: bool = _path_count[t] > 1
 			var tex := tex_shared if shared else tex_path
 			if tex:
-				draw_texture_rect(tex, r, false)
+				draw_texture_rect(tex, r, false, PATH_TINT)
 			else:
 				draw_rect(r, ViewPalette.SHARED_PATH if shared else ViewPalette.PATH)
 			if _spawns.has(t):
