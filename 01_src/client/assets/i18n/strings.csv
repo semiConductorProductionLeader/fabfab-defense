@@ -168,6 +168,9 @@ LEAVE_MATCH,판 나가기,Leave match,対戦をやめる
 LEAVE_CONFIRM_SOLO,판을 포기하고 나갈까요? 5웨이브 이상 깼다면 깬 웨이브만큼 보상을 받습니다.,Give up and leave? If you cleared 5 or more waves you get the reward for them.,あきらめて退出しますか？5ウェーブ以上クリアしていれば、その分の報酬を受け取ります。
 LEAVE_CONFIRM_COOP,판에서 나갈까요? 보상을 받지 못하고 동료가 두 구역을 이어받습니다.,Leave this match? You get no reward and your partner takes over both zones.,対戦から抜けますか？報酬はもらえず、仲間が両方のエリアを引き継ぎます。
 SERVER_UNREACHABLE,서버에 연결할 수 없습니다,Can't reach the server,サーバーに接続できません
+AUTH_FAILED,계정을 확인하지 못했습니다. 다시 시도해 주세요,Couldn't verify your account. Please try again,アカウントを確認できませんでした。もう一度お試しください
+AUTH_REQUIRED,계정이 필요합니다,An account is required,アカウントが必要です
+MATCH_RESTRICTED,판 나가기가 잦아 {n}분 뒤에 랜덤 매칭을 할 수 있습니다,You left matches too often. Random matching opens in {n} min,退出が多いため{n}分後にランダムマッチができます
 VERSION_MISMATCH,게임을 업데이트해 주세요,Please update the game,ゲームをアップデートしてください
 SERVER_DISCONNECTED,서버와 연결이 끊겼습니다,Disconnected from the server,サーバーとの接続が切れました
 BAD_REQUEST,요청 오류,Request error,リクエストエラー

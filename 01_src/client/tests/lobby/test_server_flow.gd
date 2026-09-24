@@ -81,8 +81,8 @@ func test_server_match_starts_with_server_config() -> void:
 	assert_eq(s.session.delay_turns, 3)
 	assert_true(s.session.transport is WebSocketTransport)
 	assert_eq(s.session.recording.config.seed_value, 4321)
-	assert_eq(_conn().sent[1]["t"], "find_random")
-	assert_eq(_conn().sent[1]["meta"], ServerProtocol.meta_of(app.ctx.profile, app.ctx.meta, app.ctx.defs, app.ctx.now()))
+	assert_eq(_conn().sent[2]["t"], "find_random", "hello · register 뒤")
+	assert_eq(_conn().sent[2]["meta"], ServerProtocol.meta_of(app.ctx.profile, app.ctx.meta, app.ctx.defs, app.ctx.now()))
 	for i in 5:
 		s.step(0.05)
 	var turns := _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "turn")
@@ -335,6 +335,15 @@ func test_connection_lost_after_end_stays() -> void:
 	_conn().simulate_close()
 	s.step(0.05)
 	assert_true(app.current is MatchScreen, "판이 끝난 뒤에는 그대로")
+
+
+func test_match_restricted_shows_minutes() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	_conn().push({"t": "error", "code": "MATCH_RESTRICTED", "seconds": 600})
+	lobby.step(0.016)
+	assert_eq(lobby.matchmaking.error_label.text, tr("MATCH_RESTRICTED").format({"n": 10}))
+	assert_true(lobby.matchmaking.error_label.text.contains("10"))
 
 
 func test_matching_failure_shows_error() -> void:

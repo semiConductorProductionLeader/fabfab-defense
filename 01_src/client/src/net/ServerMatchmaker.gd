@@ -7,6 +7,8 @@ var url := ""
 var meta_provider: Callable
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
 var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
+## 게스트 계정 (29 §5). 기본은 메모리, MetaContext.use_server가 공용 것을 넣는다
+var accounts := AccountStore.new()
 var conn: ServerConnection
 var _waiting := false
 var _match := {}
@@ -46,6 +48,8 @@ func advance(_delta_sec: float) -> void:
 	for i in msgs.size():
 		var m: Dictionary = msgs[i]
 		match m.get("t"):
+			"registered":
+				accounts.save(url, m["account_id"], m["secret"])
 			"room_created":
 				if _waiting:
 					room_created.emit(m["code"])
@@ -56,13 +60,20 @@ func advance(_delta_sec: float) -> void:
 					matched.emit(_match["player"])
 					return
 			"error":
+				var code: String = m.get("code", "")
+				if code == "AUTH_FAILED":
+					accounts.clear()
 				if _waiting:
 					_waiting = false
-					failed.emit(m["code"])
+					fail_args = {}
+					if code == "MATCH_RESTRICTED":
+						fail_args = {"n": ceili(float(m.get("seconds", 0)) / 60.0)}
+					failed.emit(code)
 	if conn.is_closed():
 		conn = null
 		if _waiting:
 			_waiting = false
+			fail_args = {}
 			failed.emit("SERVER_UNREACHABLE")
 
 
@@ -76,7 +87,8 @@ func _request(msg: Dictionary) -> void:
 	if conn == null or conn.is_closed():
 		conn = connection_factory.call()
 		conn.open(url)
-		conn.send({"t": "hello", "version": ServerProtocol.logic_version()})
+		for g in ServerProtocol.greeting(accounts.creds(url), true):
+			conn.send(g)
 	_waiting = true
 	conn.send(msg)
 

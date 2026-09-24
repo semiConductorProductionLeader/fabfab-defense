@@ -21,14 +21,57 @@ func _conn() -> FakeServerConnection:
 	return conns.back()
 
 
-func test_find_random_opens_and_sends_hello_then_request() -> void:
+func test_find_random_without_account_registers_then_requests() -> void:
 	mm.find_random(1)
 	assert_eq(conns.size(), 1)
 	assert_eq(_conn().url, "ws://test/ws")
 	assert_eq(_conn().sent, [
 		{"t": "hello", "version": ServerProtocol.logic_version()},
+		{"t": "register"},
 		{"t": "find_random", "difficulty": 1, "meta": META},
 	])
+
+
+func test_find_random_with_account_logs_in() -> void:
+	mm.accounts.save("ws://test/ws", "ABCDEFGHJK", "s3")
+	mm.find_random(0)
+	assert_eq(_conn().sent, [
+		{"t": "hello", "version": ServerProtocol.logic_version(), "account_id": "ABCDEFGHJK", "secret": "s3"},
+		{"t": "find_random", "difficulty": 0, "meta": META},
+	])
+
+
+func test_registered_saves_account() -> void:
+	mm.find_random(0)
+	_conn().push({"t": "welcome"})
+	_conn().push({"t": "registered", "account_id": "QWERTYUPAS", "secret": "abc"})
+	mm.advance(0.016)
+	assert_eq(mm.accounts.creds("ws://test/ws"), {"account_id": "QWERTYUPAS", "secret": "abc"})
+
+
+func test_auth_failed_clears_account_and_fails_once() -> void:
+	watch_signals(mm)
+	mm.accounts.save("ws://test/ws", "ABCDEFGHJK", "old")
+	mm.find_random(0)
+	_conn().push({"t": "error", "code": "AUTH_FAILED"})
+	_conn().push({"t": "error", "code": "AUTH_REQUIRED"})
+	mm.advance(0.016)
+	assert_signal_emit_count(mm, "failed", 1)
+	assert_signal_emitted_with_parameters(mm, "failed", ["AUTH_FAILED"])
+	assert_eq(mm.accounts.creds("ws://test/ws"), {}, "다음 연결이 새로 등록한다")
+
+
+func test_match_restricted_gives_minutes() -> void:
+	watch_signals(mm)
+	mm.find_random(0)
+	_conn().push({"t": "error", "code": "MATCH_RESTRICTED", "seconds": 241})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["MATCH_RESTRICTED"])
+	assert_eq(mm.fail_args, {"n": 5}, "올림 분")
+	mm.find_random(0)
+	_conn().push({"t": "error", "code": "ROOM_NOT_FOUND"})
+	mm.advance(0.016)
+	assert_eq(mm.fail_args, {}, "다른 실패는 빈 값")
 
 
 func test_matched_gives_match_once() -> void:
@@ -98,7 +141,7 @@ func test_request_after_cancel_uses_new_connection() -> void:
 	mm.join_room("ABCDEF")
 	assert_eq(conns.size(), 2, "새 연결")
 	assert_eq(_conn().sent[0]["t"], "hello")
-	assert_eq(_conn().sent[1]["t"], "join_room")
+	assert_eq(_conn().sent.back()["t"], "join_room")
 	old.push({"t": "matched", "match_id": "old", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
 	mm.advance(0.016)
 	assert_signal_not_emitted(mm, "matched")
