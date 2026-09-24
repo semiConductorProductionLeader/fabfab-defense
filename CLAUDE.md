@@ -12,8 +12,11 @@
 ## 구조
 
 - `01_src/client/`: Godot 4.7.2 (GDScript) 클라이언트
+- `01_src/server/`: Java 21 Spring Boot 서버 (매칭·릴레이)
 - `02_doc/`: 스펙 문서
 
 ## 테스트
 
-`01_src/client/run_tests.sh` (GUT, 헤드리스)
+- 클라이언트: `01_src/client/run_tests.sh` (GUT, 헤드리스)
+- 서버: `cd 01_src/server && ./gradlew test`
+- 끝에서 끝: `01_src/client/tools/e2e_coop.sh` (서버 + 헤드리스 클라이언트 둘)
