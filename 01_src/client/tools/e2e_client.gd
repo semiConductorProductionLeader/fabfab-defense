@@ -1,14 +1,18 @@
 extends SceneTree
-## 끝에서 끝 확인용 헤드리스 클라이언트 (구현사항 25 §7, 27 §7).
+## 끝에서 끝 확인용 헤드리스 클라이언트 (구현사항 25 §7, 27 §7, 37 §8).
 ## 서버에서 랜덤 매칭 → PartnerBot 명령으로 N턴 진행 → 해시 비교가 있었고 desync가 없으면 종료 코드 0.
 ## 실행: Godot --headless --path . -s res://tools/e2e_client.gd -- --server=ws://localhost:8080/ws [--turns=600] [--leave-at=T] [--expect-abandon]
-##   [--drop-at=T [--back-after=S] [--no-return]] [--expect-partner-drop]
+##   [--drop-at=T [--back-after=S] [--no-return]] [--expect-partner-drop] [--to-end] [--solo]
 ## 동료가 끊겨 있는 동안은 실제 시간 속도(턴 50ms)로 진행한다: 돌아오기 전에 판을 끝내지 않게.
+## --to-end: 판이 끝날 때까지 하고 녹화를 올려 서버 보상 = 기기 계산인지 본다.
+## --solo: 서버 재화(상자·가짜 결제·광고) → solo_start → 봇으로 판 끝까지 → match_result (두 번).
+## 판 값은 새 계정의 서버 프로필(설비 0)이다. 봇 둘은 설비 0에서도 웨이브 17까지 간다.
 
 const MATCH_TIMEOUT_MS := 15000
 const PLAY_TIMEOUT_MS := 120000
-## 봇 둘이 기본 한도로는 웨이브 2에서 지므로 설비 보너스를 준다 (make_partner_replay와 같다)
-const FACILITY_BONUS := 50
+const TO_END_TIMEOUT_MS := 400000
+## 서버가 녹화를 재생하는 시간까지 (ServerMeta.RESULT_TIMEOUT_MS)
+const META_TIMEOUT_MS := 200000
 
 
 func _init() -> void:
@@ -18,7 +22,8 @@ func _init() -> void:
 
 func _args(args: PackedStringArray) -> Dictionary:
 	var o := {"server": "", "turns": 600, "leave_at": -1, "expect_abandon": false,
-		"drop_at": -1, "back_after": 2.0, "no_return": false, "expect_partner_drop": false}
+		"drop_at": -1, "back_after": 2.0, "no_return": false, "expect_partner_drop": false,
+		"to_end": false, "solo": false}
 	for a in args:
 		if a.begins_with("--server="):
 			o["server"] = a.trim_prefix("--server=")
@@ -36,13 +41,18 @@ func _args(args: PackedStringArray) -> Dictionary:
 			o["no_return"] = true
 		elif a == "--expect-partner-drop":
 			o["expect_partner_drop"] = true
+		elif a == "--to-end":
+			o["to_end"] = true
+		elif a == "--solo":
+			o["solo"] = true
 	return o
 
 
 func _run(o: Dictionary) -> int:
 	var defs := DefsLoader.build(DataFiles.load_raw())
-	var meta := {"facility_bonus": FACILITY_BONUS, "max_speed": 2, "unit_meta_levels": {}}
-	var mm := ServerMatchmaker.new(o["server"], func() -> Dictionary: return meta)
+	if o["solo"]:
+		return _run_solo(o, defs)
+	var mm := ServerMatchmaker.new(o["server"])
 	var failed := [""]
 	mm.failed.connect(func(r: String) -> void: failed[0] = r)
 	mm.find_random(0)
@@ -67,7 +77,9 @@ func _run(o: Dictionary) -> int:
 	var last_submit := -1
 	var rejoined_at := -1
 	start = Time.get_ticks_msec()
-	while d.turn < o["turns"] and d.sim.state.outcome == SimConst.Outcome.NONE:
+	var limit_turns: int = 1 << 30 if o["to_end"] else o["turns"]
+	var play_timeout := TO_END_TIMEOUT_MS if o["to_end"] else PLAY_TIMEOUT_MS
+	while d.turn < limit_turns and d.sim.state.outcome == SimConst.Outcome.NONE:
 		if o["leave_at"] >= 0 and d.turn >= o["leave_at"]:
 			tr.leave()
 			return _result(0, "left at turn %d (player %d)" % [d.turn, player])
@@ -97,7 +109,7 @@ func _run(o: Dictionary) -> int:
 			return _result(1, "desync at turn %d" % d.desync_turn)
 		if lost[0]:
 			return _result(1, "connection lost at turn %d" % d.turn)
-		if Time.get_ticks_msec() - start > PLAY_TIMEOUT_MS:
+		if Time.get_ticks_msec() - start > play_timeout:
 			return _result(1, "timeout at turn %d" % d.turn)
 		OS.delay_msec(50 if d.reconnect_seconds_left(partner) >= 0 else 1)
 	# 동료의 마지막 해시를 조금 더 기다린다
@@ -119,7 +131,104 @@ func _run(o: Dictionary) -> int:
 	if o["drop_at"] >= 0:
 		# 돌아온 쪽: 새 드라이버가 재접속 뒤 해시를 비교했다
 		return _result(0 if rejoined_at >= 0 and d.hashes_compared > 0 and not d.is_abandoned(partner) else 1, info)
-	return _result(0 if d.hashes_compared > 0 else 1, info)
+	if d.hashes_compared <= 0:
+		return _result(1, info)
+	if o["to_end"]:
+		# 37 §8 reward: 녹화를 올려 서버가 재생한 보상 = 기기 계산, 골드 = 시작 골드 + 보상
+		var sm := ServerMeta.new(o["server"], mm.accounts)
+		var gold0 := [-1]
+		sm.adopted.connect(func(data: Dictionary, _rev: int) -> void:
+			if gold0[0] < 0:
+				gold0[0] = int(data["gold"]))
+		var err := _check_reward(sm, defs, m["match_id"], d, gold0)
+		if err != "":
+			return _result(1, err + " / " + info)
+		info += " wave %d reward ok" % d.sim.state.wave.number
+	return _result(0, info)
+
+
+## 녹화를 올려 서버 보상이 기기 계산과 같은지 본다. 같은 요청을 다시 보내면 같은 보상·지급 없음. 오류 글자 또는 ""
+func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array) -> String:
+	sm.start()
+	var rec := d.finalize_recording().to_dict()
+	var res := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
+	if res.get("ok") != true:
+		return "match_result failed: %s" % res.get("code", "")
+	var meta := MetaDefs.new(DataFiles.load_raw()["meta"])
+	var expect := MatchRewards.compute(meta, MatchRewards.result_from_state(d.sim.state))
+	var got: Dictionary = ServerProtocol.ints(res["reward"])
+	if got != expect:
+		return "reward %s != device %s" % [got, expect]
+	var gold := int(res["data"]["gold"])
+	if gold != gold0[0] + expect["gold"]:
+		return "gold %d != %d + %d" % [gold, gold0[0], expect["gold"]]
+	var again := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
+	if again.get("ok") != true or ServerProtocol.ints(again["reward"]) != expect or int(again["data"]["gold"]) != gold:
+		return "resend changed reward: %s" % again
+	return ""
+
+
+## 요청 하나를 보내고 응답까지 기다린다. 실패·시간 초과면 {ok: false, code}
+func _meta(sm: ServerMeta, op: String, args: Dictionary, retry := false) -> Dictionary:
+	var out := [{}]
+	sm.request(op, args, func(_ok: bool, m: Dictionary) -> void: out[0] = m, retry)
+	var until := Time.get_ticks_msec() + META_TIMEOUT_MS
+	while (out[0] as Dictionary).is_empty() and Time.get_ticks_msec() < until:
+		sm.advance(0.01)
+		OS.delay_msec(10)
+	if (out[0] as Dictionary).is_empty():
+		return {"ok": false, "code": "TIMEOUT"}
+	return out[0]
+
+
+## 37 §8 solo: 서버 재화 동작과 혼자 하기 보상
+func _run_solo(o: Dictionary, defs: Defs) -> int:
+	var sm := ServerMeta.new(o["server"], AccountStore.new())
+	var prof := [{}]
+	sm.adopted.connect(func(data: Dictionary, _rev: int) -> void: prof[0] = ServerProtocol.ints(data))
+	sm.start()
+	var until := Time.get_ticks_msec() + MATCH_TIMEOUT_MS
+	while (prof[0] as Dictionary).is_empty() and Time.get_ticks_msec() < until:
+		sm.advance(0.01)
+		OS.delay_msec(10)
+	if (prof[0] as Dictionary).is_empty():
+		return _result(1, "no profile")
+	var p0: Dictionary = prof[0]
+	var box := _meta(sm, "box_open", {"box": "normal", "n": 1})
+	if box.get("ok") != true or int(box["data"]["diamonds"]) != int(p0["diamonds"]) - 60 or (box["items"] as Array).size() < 3:
+		return _result(1, "box_open: %s" % box)
+	var d1 := int(box["data"]["diamonds"])
+	var receipt := "fake:diamonds_s:e2e%d" % randi()
+	var buy := _meta(sm, "purchase", {"product": "diamonds_s", "receipt": receipt}, true)
+	if buy.get("ok") != true or int(buy["data"]["diamonds"]) != d1 + 120:
+		return _result(1, "purchase: %s" % buy)
+	var buy2 := _meta(sm, "purchase", {"product": "diamonds_s", "receipt": receipt}, true)
+	if buy2.get("ok") != true or int(buy2["data"]["diamonds"]) != d1 + 120:
+		return _result(1, "same receipt granted again: %s" % buy2)
+	var g1 := int(buy2["data"]["gold"])
+	var ad := _meta(sm, "ad_reward", {"kind": "gold"})
+	if ad.get("ok") != true or int(ad["data"]["gold"]) != g1 + 200:
+		return _result(1, "ad_reward: %s" % ad)
+	var solo := _meta(sm, "solo_start", {"difficulty": 0})
+	if solo.get("ok") != true:
+		return _result(1, "solo_start: %s" % solo)
+	var d := LockstepDriver.new()
+	d.init(ServerProtocol.config_from(solo["config"]), defs, 0, LocalTransport.new(0), 0)
+	var start := Time.get_ticks_msec()
+	var last_submit := -1
+	while d.sim.state.outcome == SimConst.Outcome.NONE:
+		if d.turn != last_submit:
+			last_submit = d.turn
+			for c in PartnerBot.commands(d.sim.state, defs, 0):
+				d.submit(c)
+		d.advance(0.05)
+		if Time.get_ticks_msec() - start > TO_END_TIMEOUT_MS:
+			return _result(1, "solo timeout at turn %d" % d.turn)
+	var gold0 := [int(ad["data"]["gold"])]
+	var err := _check_reward(sm, defs, solo["match_id"], d, gold0)
+	if err != "":
+		return _result(1, err)
+	return _result(0, "solo turn %d wave %d outcome %d reward ok" % [d.turn, d.sim.state.wave.number, d.sim.state.outcome])
 
 
 ## 끊긴 판으로 돌아간다 (27 §6). 실패면 {}

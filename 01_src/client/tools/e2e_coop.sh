@@ -4,6 +4,9 @@
 #  2) 한쪽이 턴 300에 나감 → 남은 쪽이 동료를 포기로 받고 N턴까지 진행
 #  3) drop: 한쪽이 턴 300에 끊고 2초 뒤 돌아옴 → 둘 다 N턴, desync 없음, 포기 없음 (27 §7)
 #  4) expire: 한쪽이 턴 300에 끊고 돌아오지 않음 → 재접속 대기(10초) 뒤 포기로 받고 N턴까지
+#  5) reward: 둘 다 판 끝까지 → 녹화를 올려 서버가 재생한 보상 = 기기 계산 (37 §8)
+#  6) solo: 혼자 한 클라이언트 — 상자·가짜 결제(같은 영수증 두 번)·광고 → solo_start → 판 끝 → 보상 (37 §8)
+# 서버는 헤드리스 Godot으로 녹화를 재생한다 (econ.godot-bin·client-dir). 빨리 도는 e2e라 걸린 시간 검사는 끈다
 # 클라이언트는 매칭 때 게스트 계정을 등록한다(메모리). 서버 DB도 메모리 (29 §6)
 set -uo pipefail
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
@@ -22,7 +25,9 @@ else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 "$JAVA" -jar "$JAR" --server.port="$PORT" --game.reconnect-wait-ms=10000 \
-  --spring.datasource.url=jdbc:h2:mem:e2e > "$LOG_DIR/server.log" 2>&1 &
+  --spring.datasource.url=jdbc:h2:mem:e2e \
+  --econ.godot-bin="$GODOT" --econ.client-dir="$CLIENT_DIR" --econ.data-dir="$CLIENT_DIR/data" \
+  --econ.min-turn-ms=0 > "$LOG_DIR/server.log" 2>&1 &
 SPID=$!
 trap 'kill $SPID 2>/dev/null' EXIT
 for i in $(seq 1 60); do
@@ -47,10 +52,20 @@ run_pair() {  # 이름, A 인자, B 인자
   [ $ra -eq 0 ] && [ $rb -eq 0 ] && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-a.log" && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-b.log"
 }
 
+run_one() {  # 이름, 인자
+  local name=$1 args=$2
+  "$GODOT" --headless --path . -s res://tools/e2e_client.gd -- --server="$URL" $args > "$LOG_DIR/$name.log" 2>&1
+  local r=$?
+  echo "[$name] $(grep -a E2E_RESULT "$LOG_DIR/$name.log")"
+  [ $r -eq 0 ] && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name.log"
+}
+
 rc=0
 run_pair play "--turns=600" "--turns=600" || rc=1
 run_pair leave "--leave-at=300" "--turns=600 --expect-abandon" || rc=1
 run_pair drop "--turns=600 --expect-partner-drop" "--turns=600 --drop-at=300 --back-after=2" || rc=1
 run_pair expire "--turns=600 --expect-abandon" "--turns=600 --drop-at=300 --no-return" || rc=1
+run_pair reward "--to-end" "--to-end" || rc=1
+run_one solo "--solo" || rc=1
 [ $rc -eq 0 ] && echo "e2e: OK" || echo "e2e: FAIL (로그: $LOG_DIR)"
 exit $rc
