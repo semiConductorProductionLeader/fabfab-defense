@@ -6,6 +6,7 @@ extends Control
 const SCREEN := Vector2(1080, 1920)
 
 ## 결과 화면의 로비로("lobby") / 다시 하기("retry"). standalone이 아닐 때만 낸다 (구현사항 15 §8)
+## 재접속 (27 §6): 돌아옴("rejoined", rejoin_result를 읽는다) / 돌아갈 수 없음("rejoin_failed")
 signal exit_requested(action: String)
 
 ## false면 _process에서 진행하지 않는다 (테스트가 step()을 직접 부른다)
@@ -60,6 +61,16 @@ var _bubbles: Array[Toast] = []
 var _partner_left_shown := false
 ## 서버 연결이 끊겼다 (step 끝에서 로비로, 구현사항 25 §6)
 var _connection_lost := false
+## 서버 판의 재접속 정보 {url, match_id, token, player} (27 §6). 비어 있으면 끊기면 로비로
+var _resume_info := {}
+var _alive_ms := 0.0
+## 다시 연결하는 중이면 null 아님 (판을 멈춘다)
+var _rejoiner: Rejoiner
+var _rejoin_deadline := 0
+## "rejoined"로 나갈 때 App이 읽는다: {snapshot, transport, player, delay, info}
+var rejoin_result := {}
+var reconnect: ReconnectOverlay
+const ALIVE_MS := 5000.0
 
 var _built := false
 var _press_pos := Vector2.ZERO
@@ -130,6 +141,21 @@ func start(config: MatchConfig = null, local_player: int = 0, transport: Transpo
 			transport = ReplayTransport.new(idle, local_player)
 	session = LockstepDriver.new()
 	session.init(config, defs, local_player, transport, delay_turns)
+	_begin(transport, local_player)
+
+
+## 끊겼다가 돌아온 판 (27 §6): 스냅샷을 따라잡은 드라이버로 연다
+func rejoin(snapshot: Dictionary, local_player: int, transport: Transport) -> void:
+	_ensure_built()
+	session = LockstepDriver.new()
+	session.rejoin(snapshot, defs, local_player, transport)
+	_begin(transport, local_player)
+
+
+func _begin(transport: Transport, local_player: int) -> void:
+	_resume_info = {}
+	_rejoiner = null
+	rejoin_result = {}
 	session.desync.connect(_on_desync)
 	transport.connection_lost.connect(func() -> void: _connection_lost = true)
 	_partner_left_shown = false
@@ -201,9 +227,28 @@ func _ensure_built() -> void:
 	_build_overlays()
 
 
+## 서버 판: 재접속 정보를 저장하고 판 도중 살아 있음을 고친다 (27 §6)
+func track_resume(info: Dictionary) -> void:
+	_resume_info = info
+	_alive_ms = 0.0
+	ctx.resume.save(info["url"], info["match_id"], info["token"], info["player"])
+
+
+## 앱이 멈출 때 (App이 부른다). 다시 연결하는 중이면 고치지 않는다 (마감은 끊긴 때부터)
+func touch_resume() -> void:
+	if not _resume_info.is_empty() and _rejoiner == null:
+		ctx.resume.touch()
+
+
 ## 한 프레임 진행.
 func step(delta: float) -> void:
 	if forfeited:
+		_advance_overlays(delta)
+		return
+	if _rejoiner != null:
+		_rejoiner.advance(delta)
+		if _rejoiner != null:
+			reconnect.show_seconds(_rejoin_deadline - ctx.now())
 		_advance_overlays(delta)
 		return
 	session.advance(delta)
@@ -215,12 +260,56 @@ func step(delta: float) -> void:
 		toast.show_text(tr("PARTNER_LEFT"))
 	_advance_overlays(delta)
 	_refresh()
+	if not _resume_info.is_empty():
+		if session.sim.state.outcome != SimConst.Outcome.NONE:
+			_resume_info = {}
+			ctx.resume.clear()
+		else:
+			_alive_ms += delta * 1000.0
+			if _alive_ms >= ALIVE_MS:
+				_alive_ms = 0.0
+				ctx.resume.touch()
 	if _connection_lost and session.sim.state.outcome == SimConst.Outcome.NONE:
 		_connection_lost = false
 		if standalone:
 			start(null, 0)
+		elif not _resume_info.is_empty():
+			_begin_reconnect()
 		else:
 			exit_requested.emit("disconnected")
+
+
+## 끊긴 쪽 (27 §6): 판을 멈추고 마감(지금 + 대기)까지 다시 연결한다
+func _begin_reconnect() -> void:
+	for n in overlay_root.get_children():
+		if n is Overlay and n != reconnect:
+			(n as Overlay).close()
+	_rejoin_deadline = ctx.now() + ResumeStore.WAIT_SEC
+	_rejoiner = ctx.new_rejoiner()
+	_rejoiner.rejoined.connect(func(res: Dictionary) -> void:
+		_rejoiner = null
+		reconnect.dismiss()
+		rejoin_result = res
+		exit_requested.emit("rejoined"))
+	_rejoiner.failed.connect(func(_code: String) -> void:
+		_rejoiner = null
+		_resume_info = {}
+		ctx.resume.clear()
+		reconnect.dismiss()
+		exit_requested.emit("rejoin_failed"))
+	reconnect.show_seconds(ResumeStore.WAIT_SEC)
+	_rejoiner.start(_resume_info["url"], _resume_info, _rejoin_deadline)
+
+
+func _on_reconnect_leave() -> void:
+	if _rejoiner == null:
+		return
+	_rejoiner.cancel()
+	_rejoiner = null
+	_resume_info = {}
+	ctx.resume.clear()
+	reconnect.dismiss()
+	exit_requested.emit("lobby")
 
 
 func _refresh() -> void:
@@ -396,7 +485,9 @@ func _build_overlays() -> void:
 	menu.setup(ctx)
 	menu.leave_pressed.connect(leave)
 	confirm = ConfirmOverlay.new()
-	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, confirm]:
+	reconnect = ReconnectOverlay.new()
+	reconnect.leave_pressed.connect(_on_reconnect_leave)
+	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, confirm, reconnect]:
 		overlay_root.add_child(n)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))

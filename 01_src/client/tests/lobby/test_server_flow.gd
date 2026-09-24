@@ -1,7 +1,9 @@
 extends GutTest
-## 구현사항 25 §6: 서버 매칭으로 판 열기·나가기·연결 끊김 (가짜 연결)
+## 구현사항 25 §6: 서버 매칭으로 판 열기·나가기·연결 끊김, 27 §6: 재접속 (가짜 연결)
 
 const PATH := "user://test_server_profile.json"
+const RESUME := "user://test_server_resume.json"
+const URL := "ws://test:8080/ws"
 const E := 1788220800
 const CONFIG := {"seed_value": 4321, "difficulty": 0, "solo": false, "facility_bonus": [0, 0], "max_speed": [2, 2], "unit_meta_levels": [{}, {}]}
 
@@ -11,17 +13,24 @@ var conns: Array = []
 
 func after_each() -> void:
 	await wait_process_frames(2)
-	for f in [PATH, PATH + ".tmp", PATH + ".corrupt"]:
+	for f in [PATH, PATH + ".tmp", PATH + ".corrupt", RESUME]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 
 
-func _app(args: PackedStringArray) -> App:
+func _app(args: PackedStringArray, before_boot := Callable()) -> App:
 	conns = []
 	var c := MetaContext.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
+	c.resume.path = RESUME
+	c.connection_factory = func() -> ServerConnection:
+		var fc := FakeServerConnection.new()
+		conns.append(fc)
+		return fc
+	if before_boot.is_valid():
+		before_boot.call(c)
 	var a := App.new()
 	a.ctx = c
 	a.auto_boot = false
@@ -36,8 +45,8 @@ func _app(args: PackedStringArray) -> App:
 	return a
 
 
-func _lobby(args := PackedStringArray(["--server=ws://test:8080/ws"])) -> LobbyScreen:
-	app = _app(args)
+func _lobby(args := PackedStringArray(["--server=ws://test:8080/ws"]), before_boot := Callable()) -> LobbyScreen:
+	app = _app(args, before_boot)
 	(app.current as TitleScreen).tap()
 	return app.current as LobbyScreen
 
@@ -97,15 +106,201 @@ func test_exit_closes_transport() -> void:
 	assert_true(_conn().is_closed())
 
 
-func test_connection_lost_goes_lobby_with_notice() -> void:
+func test_server_match_saves_resume() -> void:
+	_server_match(1)
+	var info := app.ctx.resume.resumable(URL)
+	assert_eq(info["match_id"], "m")
+	assert_eq(info["token"], "x")
+	assert_eq(info["player"], 1)
+
+
+func test_result_clears_resume() -> void:
+	var s := _server_match()
+	s.session.sim.state.outcome = SimConst.Outcome.WIN
+	s.step(0.05)
+	assert_eq(app.ctx.resume.resumable(URL), {})
+
+
+func test_leave_clears_resume() -> void:
+	var s := _server_match()
+	s.hud.menu_button.pressed.emit()
+	s.menu.leave_button.pressed.emit()
+	s.confirm.ok_button.pressed.emit()
+	assert_eq(app.ctx.resume.resumable(URL), {})
+
+
+func test_connection_lost_shows_reconnect_band() -> void:
 	var s := _server_match()
 	s.step(0.05)
 	_conn().simulate_close()
 	s.step(0.05)
+	assert_eq(app.current, s, "로비로 가지 않는다")
+	assert_true(s.reconnect.visible)
+	assert_eq(s.reconnect.message_label.text, tr("RECONNECTING").format({"n": ResumeStore.WAIT_SEC}))
+	assert_eq(conns.size(), 2, "새 연결")
+	assert_eq(_conn().sent, [
+		{"t": "hello", "version": ServerProtocol.logic_version()},
+		{"t": "rejoin", "match_id": "m", "token": "x"},
+	])
+	assert_ne(app.ctx.resume.resumable(URL), {}, "돌아가는 중에는 정보를 둔다")
+	var t := s.session.turn
+	s.step(0.5)
+	assert_eq(s.session.turn, t, "판을 멈춘다")
+
+
+func _run_turns(s: MatchScreen, n: int) -> void:
+	for t in n + 3:
+		for p in 2:
+			_conn().push({"t": "turn", "p": p, "n": t, "c": []})
+	for i in 40:
+		s.step(0.05)
+		if s.session.turn >= n:
+			return
+
+
+## 서버를 거친 것처럼 JSON으로 한 번 오간 스냅샷
+func _wire_snapshot(s: MatchScreen) -> Dictionary:
+	s.session.transport.peer_disconnected.emit(0)
+	s.session.transport.peer_reconnected.emit(0)
+	var snap := s.session.snapshot_for_rejoin()
+	return ServerProtocol.ints(JSON.parse_string(JSON.stringify(snap)))
+
+
+func test_rejoined_opens_new_match_from_snapshot() -> void:
+	var s := _server_match(1)
+	_run_turns(s, 8)
+	assert_gte(s.session.turn, 8)
+	var snap := _wire_snapshot(s)
+	_conn().simulate_close()
+	s.step(0.05)
+	var c2 := _conn()
+	c2.push({"t": "rejoined", "player": 1, "delay": 3, "snapshot": snap})
+	s.step(0.05)
+	var s2 := app.current as MatchScreen
+	assert_not_null(s2)
+	assert_ne(s2, s, "새 판 화면")
+	assert_eq(s2.session.turn, snap["resume_turn"])
+	assert_eq(s2.session.local_player, 1)
+	assert_true(s2.session.transport is WebSocketTransport)
+	assert_eq((s2.session.transport as WebSocketTransport).conn, c2)
+	assert_false(c2.is_closed())
+	assert_eq(app.ctx.resume.resumable(URL)["match_id"], "m", "돌아온 판도 재접속 정보를 둔다")
+
+
+func test_rejoin_failed_goes_lobby_with_notice() -> void:
+	var s := _server_match()
+	_conn().simulate_close()
+	s.step(0.05)
+	_conn().push({"t": "error", "code": "REJOIN_FAILED"})
+	s.step(0.05)
 	var lobby := app.current as LobbyScreen
-	assert_not_null(lobby, "끊기면 로비로")
-	assert_true(lobby.toast.visible)
-	assert_eq(lobby.toast.text_label.text, tr("SERVER_DISCONNECTED"))
+	assert_not_null(lobby)
+	assert_eq(lobby.toast.text_label.text, tr("REJOIN_FAILED"))
+	assert_eq(app.ctx.resume.resumable(URL), {})
+	assert_false(lobby.resume_dialog.visible)
+
+
+func test_reconnect_leave_goes_lobby() -> void:
+	var s := _server_match()
+	_conn().simulate_close()
+	s.step(0.05)
+	var c2 := _conn()
+	s.reconnect.leave_button.pressed.emit()
+	assert_true(app.current is LobbyScreen)
+	assert_true(c2.is_closed())
+	assert_eq(app.ctx.resume.resumable(URL), {})
+
+
+func test_back_during_reconnect_keeps_band() -> void:
+	var s := _server_match()
+	_conn().simulate_close()
+	s.step(0.05)
+	s.back()
+	assert_true(s.reconnect.visible)
+
+
+func _saved(c: MetaContext) -> void:
+	c.resume.save(URL, "m9", "tk", 0)
+
+
+const MIN_SNAP_CONFIG := {"seed_value": 4321, "difficulty": 0, "solo": false, "facility_bonus": [0, 0], "max_speed": [2, 2], "unit_meta_levels": [{}, {}]}
+
+
+func _min_snapshot() -> Dictionary:
+	var rec := Recording.new()
+	rec.config = ServerProtocol.config_from(MIN_SNAP_CONFIG)
+	return ServerProtocol.ints(JSON.parse_string(JSON.stringify({
+		"recording": rec.to_dict(), "resume_turn": 0, "rejoin_turn": 0, "delay": 3, "pending": [], "system": [],
+	})))
+
+
+func test_lobby_offers_resume_and_goes_back() -> void:
+	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
+	assert_true(lobby.resume_dialog.visible)
+	assert_eq(lobby.resume_dialog.message_label.text, tr("RESUME_TITLE"))
+	lobby.resume_dialog.ok_button.pressed.emit()
+	assert_true(lobby.reconnect.visible)
+	assert_eq(_conn().sent.back(), {"t": "rejoin", "match_id": "m9", "token": "tk"})
+	_conn().push({"t": "rejoined", "player": 0, "delay": 3, "snapshot": _min_snapshot()})
+	lobby.step(0.016)
+	var s := app.current as MatchScreen
+	assert_not_null(s)
+	assert_eq(s.session.local_player, 0)
+	assert_eq(s.session.turn, 0)
+
+
+func test_lobby_resume_discard_clears() -> void:
+	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
+	lobby.resume_dialog.cancel_button.pressed.emit()
+	assert_eq(app.ctx.resume.resumable(URL), {})
+	assert_eq(conns.size(), 0)
+
+
+func test_lobby_resume_failure_notice() -> void:
+	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
+	lobby.resume_dialog.ok_button.pressed.emit()
+	_conn().push({"t": "error", "code": "REJOIN_FAILED"})
+	lobby.step(0.016)
+	assert_false(lobby.reconnect.visible)
+	assert_eq(lobby.toast.text_label.text, tr("REJOIN_FAILED"))
+	assert_eq(app.ctx.resume.resumable(URL), {})
+
+
+func test_lobby_reconnect_leave_clears() -> void:
+	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
+	lobby.resume_dialog.ok_button.pressed.emit()
+	var c := _conn()
+	lobby.reconnect.leave_button.pressed.emit()
+	assert_false(lobby.reconnect.visible)
+	assert_true(c.is_closed())
+	assert_eq(app.ctx.resume.resumable(URL), {})
+
+
+func test_no_resume_dialog_without_info() -> void:
+	var lobby := _lobby()
+	assert_false(lobby.resume_dialog.visible)
+
+
+func test_resume_for_other_server_is_ignored() -> void:
+	var lobby := _lobby(PackedStringArray(["--server=ws://other/ws"]), _saved)
+	assert_false(lobby.resume_dialog.visible)
+
+
+func test_new_match_request_clears_resume() -> void:
+	var lobby := _lobby(PackedStringArray(["--server=" + URL]), _saved)
+	lobby.resume_dialog.close()
+	lobby.battle_tab.random_button.pressed.emit()
+	assert_eq(app.ctx.resume.resumable(URL), {})
+
+
+func test_pause_touches_resume() -> void:
+	var s := _server_match()
+	var info := app.ctx.resume.resumable(URL)
+	app.ctx.clock = func() -> int: return E + 3650
+	app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	assert_eq(app.ctx.resume.resumable(URL)["alive_at"], E + 3650)
+	assert_eq(info["alive_at"], E + 3600)
+	assert_not_null(s)
 
 
 func test_connection_lost_after_end_stays() -> void:

@@ -21,6 +21,12 @@ var profile: Profile
 var ads: AdService
 var iap: IapService
 var matchmaker: Matchmaker
+## 서버 주소 ("" = 서버 없음, 가짜 매칭)
+var server_url := ""
+## 재접속 정보 (구현사항 27 §6). 시계는 now()
+var resume: ResumeStore
+## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
+var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
 var rng: RandomNumberGenerator
 var clock: Callable
 var utc_offset_sec := 0
@@ -54,6 +60,8 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	ads = FakeAds.new()
 	iap = FakeIap.new()
 	matchmaker = FakeMatchmaker.new()
+	resume = ResumeStore.new()
+	resume.now_unix_fn = func() -> int: return now()
 	iap.purchased.connect(_on_purchased)
 	ads.finished.connect(_on_ad_finished)
 
@@ -62,7 +70,18 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 func use_server(url: String) -> void:
 	if url == "":
 		return
-	matchmaker = ServerMatchmaker.new(url, func() -> Dictionary: return ServerProtocol.meta_of(profile, meta, defs, now()))
+	server_url = url
+	var mm := ServerMatchmaker.new(url, func() -> Dictionary: return ServerProtocol.meta_of(profile, meta, defs, now()))
+	mm.connection_factory = func() -> ServerConnection: return connection_factory.call()
+	matchmaker = mm
+
+
+## 끊긴 판으로 돌아가기 (27 §6)
+func new_rejoiner() -> Rejoiner:
+	var r := Rejoiner.new()
+	r.connection_factory = func() -> ServerConnection: return connection_factory.call()
+	r.now_unix_fn = func() -> int: return now()
+	return r
 
 
 func now() -> int:
