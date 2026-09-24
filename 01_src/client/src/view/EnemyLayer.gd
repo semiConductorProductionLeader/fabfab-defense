@@ -22,7 +22,7 @@ func sync(session: LockstepDriver, vt: ViewTransform) -> void:
 			v.update_from(e)
 		var prev := session.prev_progress(e)
 		var p := prev + int(round((e.progress - prev) * a))
-		v.position = vt.sim_to_screen(map.enemy_pos(e.loop_id, p))
+		v.move_to(vt.sim_to_screen(map.enemy_pos(e.loop_id, p)))
 	for id in _views.keys():
 		if not alive.has(id):
 			_views[id].queue_free()

@@ -13,6 +13,11 @@ static func currency(p: Profile) -> Array:
 	return CURRENCIES.map(func(k: String) -> Dictionary: return {"kind": k, "amount": p.get(k)})
 
 
+## 재화 아이콘 경로 (구현사항 31 §6). 파일이 없을 수 있다 (화면은 글자만 그린다)
+static func currency_icon(kind: String) -> String:
+	return "res://assets/sprites/ui/cur_%s.png" % kind
+
+
 static func _owned(p: Profile, u: UnitDef) -> int:
 	return p.cores if u.grade == SimConst.Grade.LEGENDARY else p.card_count(u.id)
 

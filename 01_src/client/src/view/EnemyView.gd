@@ -1,27 +1,79 @@
 class_name EnemyView
 extends Node2D
-## 적 하나 (구현사항 09 §5). 새 적 그래픽이 나오기 전까지 원으로 그린다.
+## 적 하나 (구현사항 09 §5, 31 §3-2). 걷기 시트가 있으면 스프라이트, 없으면 원으로 그린다.
 
-var enemy_id := -1
-var radius := 40.0
-var color := Color.WHITE
-var _hp := 1.0
-var _flags := 0
+const WALK_FPS := 8.0
+const FLASH_SEC := 0.08
+## 탑다운 캐릭터의 발이 캔버스 아래쪽에 있어 스프라이트를 이만큼(프레임 높이 비율) 올린다
+const FOOT_LIFT := 0.15
 
 const F_SLOW := 1
 const F_STUN := 2
 const F_PHASE2 := 4
 const F_DASH := 8
 
+var enemy_id := -1
+var radius := 40.0
+var color := Color.WHITE
+var is_boss := false
+var sprite: Sprite2D
+var dir: int = EnemyArt.Dir.SOUTH
+var flash_left := 0.0
+
+var _hp := 1.0
+var _hp_raw := 0
+var _flags := 0
+var _anim_t := 0.0
+var _placed := false
+## 스프라이트 윗끝 (HP 바·별 위치). 원이면 -radius
+var _top := -40.0
+var _ghost: Sprite2D
+
 
 func setup(e: EnemyState) -> void:
 	enemy_id = e.id
+	is_boss = e.def.is_boss
 	color = ViewPalette.enemy_color(e.def.id)
-	radius = ViewTransform.TILE_PX * (0.45 if e.def.is_boss else 0.3)
+	radius = ViewTransform.TILE_PX * (0.45 if is_boss else 0.3)
+	_top = -radius
+	_hp_raw = e.hp
+	var tex := EnemyArt.load_sheet(e.def.id)
+	if tex:
+		var fs := EnemyArt.frame_size(tex)
+		var lift := fs * EnemyArt.PIXEL_SCALE * FOOT_LIFT
+		_ghost = _make_sprite(tex, lift)
+		_ghost.modulate = Color(1, 1, 1, 0.3)
+		_ghost.visible = false
+		sprite = _make_sprite(tex, lift)
+		_top = -lift - fs * EnemyArt.PIXEL_SCALE * 0.5 + fs * EnemyArt.PIXEL_SCALE * 0.15
 	update_from(e)
+	advance(0.0)
+
+
+func _make_sprite(tex: Texture2D, lift: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.hframes = EnemyArt.frame_count(tex)
+	s.vframes = EnemyArt.DIRS
+	s.scale = Vector2.ONE * EnemyArt.PIXEL_SCALE
+	s.position = Vector2(0, -lift)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(s)
+	return s
+
+
+## 화면 위치를 옮기고 이동 방향으로 얼굴을 돌린다 (31 §3-2).
+func move_to(pos: Vector2) -> void:
+	if _placed:
+		dir = EnemyArt.facing(pos - position, dir)
+	_placed = true
+	position = pos
 
 
 func update_from(e: EnemyState) -> void:
+	if e.hp < _hp_raw:
+		flash_left = FLASH_SEC
+	_hp_raw = e.hp
 	var hp := clampf(float(e.hp) / maxf(1.0, e.max_hp), 0.0, 1.0)
 	var f := 0
 	if e.slow_ticks > 0:
@@ -38,7 +90,86 @@ func update_from(e: EnemyState) -> void:
 		queue_redraw()
 
 
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## 걷기 프레임·번쩍임 시간을 진행한다 (테스트가 직접 부른다).
+func advance(delta: float) -> void:
+	flash_left = maxf(0.0, flash_left - delta)
+	if sprite == null:
+		return
+	if not (_flags & F_STUN):
+		_anim_t += delta
+	var n := sprite.hframes
+	var f := dir * n + int(_anim_t * WALK_FPS) % n
+	sprite.frame = f
+	sprite.modulate = _tint()
+	_ghost.visible = (_flags & F_DASH) != 0
+	if _ghost.visible:
+		_ghost.frame = f
+		var back := -_dir_vec() * ViewTransform.TILE_PX * 0.25
+		_ghost.position = sprite.position + back
+
+
+func _tint() -> Color:
+	var c := Color.WHITE
+	if _flags & F_PHASE2:
+		c = c.lerp(ViewPalette.PHASE2, 0.35)
+	if _flags & F_SLOW:
+		c = c.lerp(ViewPalette.SLOW, 0.3)
+	if flash_left > 0.0:
+		c = Color(2.5, 2.5, 2.5)
+	return c
+
+
+func _dir_vec() -> Vector2:
+	match dir:
+		EnemyArt.Dir.EAST:
+			return Vector2.RIGHT
+		EnemyArt.Dir.NORTH:
+			return Vector2.UP
+		EnemyArt.Dir.WEST:
+			return Vector2.LEFT
+	return Vector2.DOWN
+
+
 func _draw() -> void:
+	if sprite:
+		_draw_ground()
+	else:
+		_draw_circle()
+	if _flags & F_STUN:
+		draw_circle(Vector2(0, _top - 30), 9, ViewPalette.STUN)
+	var w := ViewTransform.TILE_PX * (0.9 if is_boss and sprite else 0.7)
+	var h := 12.0 if is_boss and sprite else 8.0
+	var y := _top - 16
+	draw_rect(Rect2(-w / 2, y, w, h), ViewPalette.HP_BACK)
+	draw_rect(Rect2(-w / 2, y, w * _hp, h), ViewPalette.HP_FILL)
+
+
+## 발밑 그림자와 상태 타원 (스프라이트 아래에 그려진다: 자식 노드가 부모 _draw 위에 그려짐)
+func _draw_ground() -> void:
+	var rx := radius * 0.9
+	_ellipse(Vector2.ZERO, rx, rx * 0.35, Color(0, 0, 0, 0.35), true)
+	if _flags & F_PHASE2:
+		_ellipse(Vector2.ZERO, rx + 6, (rx + 6) * 0.35, ViewPalette.PHASE2, false)
+	if _flags & F_SLOW:
+		_ellipse(Vector2.ZERO, rx + 12, (rx + 12) * 0.35, ViewPalette.SLOW, false)
+
+
+func _ellipse(c: Vector2, rx: float, ry: float, col: Color, filled: bool) -> void:
+	var pts := PackedVector2Array()
+	for i in 25:
+		var a := TAU * i / 24.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	if filled:
+		draw_colored_polygon(pts, col)
+	else:
+		draw_polyline(pts, col, 4.0)
+
+
+func _draw_circle() -> void:
 	if _flags & F_DASH:
 		draw_circle(Vector2(-radius * 0.5, 0), radius * 0.9, Color(1, 1, 1, 0.25))
 	draw_circle(Vector2.ZERO, radius, color)
@@ -46,9 +177,3 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius + 4, 0, TAU, 32, ViewPalette.PHASE2, 6)
 	if _flags & F_SLOW:
 		draw_arc(Vector2.ZERO, radius + 10, 0, TAU, 32, ViewPalette.SLOW, 4)
-	if _flags & F_STUN:
-		draw_circle(Vector2(0, -radius - 30), 9, ViewPalette.STUN)
-	var w := ViewTransform.TILE_PX * 0.7
-	var y := -radius - 16
-	draw_rect(Rect2(-w / 2, y, w, 8), ViewPalette.HP_BACK)
-	draw_rect(Rect2(-w / 2, y, w * _hp, 8), ViewPalette.HP_FILL)

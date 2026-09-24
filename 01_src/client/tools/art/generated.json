@@ -1,0 +1,42 @@
+{
+ "assets/sprites/map/spawn_gate.png": {
+  "job_id": "9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/map/tile_floor.png": {
+  "job_id": "1abe5a43-b8f4-4977-b008-4473b7918833",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/tile_path.png": {
+  "job_id": "2b7d7fb0-f79c-44d8-ae67-d4646604a8ea",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/tile_shared.png": {
+  "job_id": "ed2c3836-6232-46e3-9b59-050c37766c83",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/ui/cur_cores.png": {
+  "job_id": "583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/cur_diamonds.png": {
+  "job_id": "369dc7fe-a4e7-4d9a-9989-4737ecd04f3d",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/cur_gold.png": {
+  "job_id": "76a09bb3-a59c-42ef-b215-b3458baf6bf8",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/cur_parts.png": {
+  "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
+  "tool": "create_image_pixen"
+ },
+ "build/art/explode_0.png": {
+  "job_id": "3f4e9ced-ee6d-447d-8d7f-96da3a7f3b14",
+  "tool": "create_image_pixen"
+ },
+ "build/art/hit_spark_0.png": {
+  "job_id": "0b369447-3278-4b6f-90b0-272b7fccd7e1",
+  "tool": "create_image_pixen"
+ }
+}

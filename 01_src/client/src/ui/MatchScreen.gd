@@ -344,10 +344,12 @@ func _on_event(ev: Dictionary) -> void:
 			if uv != null:
 				uv.play_attack()
 				if tv != null:
-					effect_layer.attack_line(uv.position, tv.position)
+					effect_layer.attack_line(uv.position, tv.position, ViewPalette.grade_color(uv.grade).lightened(0.5))
+					effect_layer.hit_spark(tv.position)
 		E.ENEMY_KILLED:
 			var ekv := enemy_layer.view_of(ev["enemy_id"])
 			if ekv != null:
+				effect_layer.explode(ekv.position, ekv.is_boss)
 				effect_layer.float_text(ekv.position, "+%d" % ev["reward"], Color(1, 0.85, 0.3))
 		E.SKILL_TRIGGERED:
 			var suv := unit_layer.view_of(ev["unit_id"])

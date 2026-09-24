@@ -1,0 +1,63 @@
+extends SceneTree
+## 개발용 화면 캡처 (구현사항 05 §4, 31 §8). 창 모드로 실행한다:
+##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
+## 혼자 하기 판을 띄우고 적 11종을 두 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
+## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)를 한 장 찍는다.
+
+var _screen: MatchScreen
+var _out := "user://capture"
+var _frame := 0
+var _shots := {20: "match_a", 50: "match_b", 90: "match_c", 110: "lobby"}
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			_out = a.substr(6)
+	DirAccess.make_dir_recursive_absolute(_out)
+	_screen = load("res://scenes/Match.tscn").instantiate()
+	root.add_child(_screen)
+
+
+func _process(_delta: float) -> bool:
+	_frame += 1
+	if _frame == 5:
+		_populate()
+	if _frame == 100:
+		_show_lobby()
+	if _shots.has(_frame):
+		var img := root.get_viewport().get_texture().get_image()
+		var path := "%s/%s.png" % [_out, _shots[_frame]]
+		img.save_png(path)
+		print("saved ", path)
+	return _frame > 115
+
+
+func _populate() -> void:
+	var sim := _screen.session.sim
+	var ids := ["basic", "fast", "tank", "elite", "overheat", "carrier", "boss_scout", "boss_splitter", "boss_mini", "boss_commander", "boss_hacker"]
+	for i in ids.size():
+		var loop_id := i % 2
+		var e := TestSim.add_enemy(sim, ids[i], loop_id, (i / 2) * 3700 + 500)
+		match i:
+			1: e.dash_ticks = 999
+			3: e.slow_ticks = 999
+			4: e.phase2 = true
+			5: e.stun_ticks = 999
+	var units := ["copper", "silicon", "gold", "germanium"]
+	for p in 2:
+		for j in units.size():
+			var zt: Array = sim.defs.map.zone_tiles[p]
+			TestSim.put(sim, p, units[j], zt[j * 4 + 1])
+
+
+func _show_lobby() -> void:
+	_screen.queue_free()
+	var c := MetaContext.new()
+	c.setup(LocalMetaStore.new(_out + "/capture_profile.json"), func() -> int: return int(Time.get_unix_time_from_system()), RandomNumberGenerator.new())
+	var app := App.new()
+	app.ctx = c
+	app.auto_boot = false
+	root.add_child(app)
+	app.boot(PackedStringArray())
+	app.show_lobby()

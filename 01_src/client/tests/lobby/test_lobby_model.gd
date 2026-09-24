@@ -29,6 +29,11 @@ func _u(id: String) -> UnitDef:
 	return defs.unit_by_id[id]
 
 
+func test_currency_icon_path() -> void:
+	assert_eq(LobbyModel.currency_icon("gold"), "res://assets/sprites/ui/cur_gold.png")
+	assert_eq(LobbyModel.currency_icon("parts"), "res://assets/sprites/ui/cur_parts.png")
+
+
 func test_currency_order() -> void:
 	p.gold = 1
 	p.diamonds = 2
