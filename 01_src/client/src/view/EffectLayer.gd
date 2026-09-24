@@ -1,17 +1,66 @@
 class_name EffectLayer
 extends Node2D
-## 이벤트 연출 (구현사항 09 §5). Sim에 영향 없음.
+## 이벤트 연출 (구현사항 09 §5, 31 §5). Sim에 영향 없음.
+
+## 동시에 도는 시트 연출(불꽃·폭발) 최대 개수. 글자 연출은 세지 않는다
+const MAX_FX := 60
+const FX_ROOT := "res://assets/sprites/fx/"
+const SPARK_SEC := 0.2
+const EXPLODE_SEC := 0.4
+const FX_SCALE := 3.0
+
+static var _tex := {}
+
+var _fx := 0
 
 
-func attack_line(from: Vector2, to: Vector2) -> void:
+static func fx_texture(name: String) -> Texture2D:
+	if not _tex.has(name):
+		var path := "%s%s.png" % [FX_ROOT, name]
+		_tex[name] = load(path) if ResourceLoader.exists(path) else null
+	return _tex[name]
+
+
+func fx_count() -> int:
+	return _fx
+
+
+func attack_line(from: Vector2, to: Vector2, color: Color = Color(1, 1, 0.8, 0.9)) -> void:
 	var l := Line2D.new()
 	l.width = 4
-	l.default_color = Color(1, 1, 0.8, 0.9)
+	l.default_color = color
 	l.points = PackedVector2Array([from, to])
 	add_child(l)
 	var tw := l.create_tween()
 	tw.tween_property(l, "modulate:a", 0.0, 0.12)
 	tw.tween_callback(l.queue_free)
+
+
+func hit_spark(pos: Vector2) -> void:
+	play_sheet(fx_texture("hit_spark"), pos, SPARK_SEC, FX_SCALE)
+
+
+func explode(pos: Vector2, boss: bool) -> void:
+	play_sheet(fx_texture("explode"), pos, EXPLODE_SEC, FX_SCALE * (2.0 if boss else 1.0))
+
+
+## 가로 시트(정사각형 프레임)를 한 번 재생하고 지운다. 텍스처가 없거나 개수 제한이면 null.
+func play_sheet(tex: Texture2D, pos: Vector2, duration: float, scale_px: float) -> Sprite2D:
+	if tex == null or _fx >= MAX_FX:
+		return null
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.hframes = maxi(1, tex.get_width() / maxi(1, tex.get_height()))
+	s.position = pos
+	s.scale = Vector2.ONE * scale_px
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(s)
+	_fx += 1
+	s.tree_exiting.connect(func() -> void: _fx -= 1)
+	var tw := s.create_tween()
+	tw.tween_property(s, "frame", s.hframes - 1, duration)
+	tw.tween_callback(s.queue_free)
+	return s
 
 
 func float_text(pos: Vector2, text: String, color: Color = Color.WHITE, duration: float = 0.6) -> void:
@@ -32,4 +81,7 @@ func float_text(pos: Vector2, text: String, color: Color = Color.WHITE, duration
 
 func clear() -> void:
 	for c in get_children():
+		if c is Sprite2D:
+			remove_child(c)
 		c.queue_free()
+	_fx = 0
