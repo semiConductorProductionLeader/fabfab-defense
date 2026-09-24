@@ -129,6 +129,8 @@ ON,켜기,On,オン
 OFF,끄기,Off,オフ
 OK,확인,OK,OK
 OPEN,열기,Open,開ける
+OPEN_TEN,10개 {n},×10 {n},10個 {n}
+ODDS_TEN_NOTE,10개 열기는 1개 열기를 10번 한 것과 같습니다.,Opening 10 is the same as opening 1 ten times.,10個開けるのは1個を10回開けるのと同じです。
 ODDS,확률,Odds,確率
 GUARANTEED,확정,Guaranteed,確定
 ROLLS_N,{n}회 뽑기,{n} draws,{n}回抽選

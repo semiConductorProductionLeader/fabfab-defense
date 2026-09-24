@@ -178,6 +178,35 @@ func test_open_box_shows_result_and_charges() -> void:
 	assert_true(s.box_open_buttons["normal"].disabled, "남은 다이아 40 < 60")
 
 
+## 구현사항 23: 10개 열기
+func test_shop_open_ten() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	app.ctx.profile.diamonds = 599
+	s.refresh()
+	assert_true(s.box_ten_buttons["normal"].disabled, "다이아 부족")
+	assert_eq(s.box_ten_buttons["normal"].text, tr("NOT_ENOUGH_DIAMONDS"))
+	app.ctx.profile.diamonds = 650
+	s.refresh()
+	assert_false(s.box_ten_buttons["normal"].disabled)
+	assert_eq(s.box_ten_buttons["normal"].text, tr("OPEN_TEN").format({"n": 600}))
+	s.box_ten_buttons["normal"].pressed.emit()
+	assert_eq(app.ctx.profile.diamonds, 50)
+	assert_eq(_saved().diamonds, 50)
+	assert_true(l.box_result.visible)
+	var n: int = l.box_result.rows.size()
+	assert_gt(n, 0)
+	assert_lt(n, 30, "같은 항목은 합친다")
+	assert_true(l.box_result.list.get_parent() is ScrollContainer, "줄이 많으면 스크롤")
+
+
+func test_probability_notes_ten_open() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	s.box_odds_buttons["normal"].pressed.emit()
+	assert_string_contains(l.probability.rolls_label.text, tr("ODDS_TEN_NOTE"))
+
+
 func test_probability_rows_rendered() -> void:
 	var s := _shop()
 	var l := _lobby_now()
