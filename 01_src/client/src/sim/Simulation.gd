@@ -37,7 +37,12 @@ func step_tick(commands: Array) -> void:
 		return
 	state.events.clear()
 	CommandApplier.apply_all(state, defs, commands)
-	# 2~7단계는 이후 작업에서 채운다
+	WaveSystem.spawn_step(state, defs)
+	MovementSystem.step(state)
+	# 4. 기믹 틱: 스킬·기믹 계획에서 추가
+	# 5. 전투: 다음 작업에서 추가
+	EconomySystem.cleanup_kills(state)
+	OutcomeSystem.check(state, defs)
 	state.tick += 1
 
 
