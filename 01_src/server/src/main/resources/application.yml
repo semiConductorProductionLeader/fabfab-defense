@@ -1,0 +1,5 @@
+server:
+  port: 8080
+game:
+  input-delay-turns: 3
+  idle-timeout-ms: 15000
