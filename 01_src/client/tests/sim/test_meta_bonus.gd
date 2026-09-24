@@ -1,0 +1,76 @@
+extends GutTest
+## 구현사항 13 §3: 영구 강화 효과 (Sim)
+
+
+func _sim(levels0: Dictionary, levels1: Dictionary = {}, solo: bool = false) -> Simulation:
+	var c := TestSim.config(5, solo)
+	c.unit_meta_levels = [levels0, levels1]
+	var sim := Simulation.new()
+	sim.init(c, TestSim.defs())
+	return sim
+
+
+func _bonus(sim: Simulation, p: int, id: String) -> Array:
+	return sim.state.players[p].meta_bonus[(sim.defs.unit_by_id[id] as UnitDef).index]
+
+
+func test_level_one_has_no_bonus() -> void:
+	var sim := _sim({})
+	assert_eq(_bonus(sim, 0, "silicon"), [0, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 1}), 0, "silicon"), [0, 0, 0, 0])
+
+
+func test_milestones_accumulate() -> void:
+	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [1000, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 5}), 0, "silicon"), [1000, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [2000, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [4000, 2000, 0, 0])
+
+
+func test_legendary_unique_bonus() -> void:
+	assert_eq(_bonus(_sim({"server": 6}), 0, "server"), [1000, 0, 2000, 0])
+	assert_eq(_bonus(_sim({"server": 12}), 0, "server"), [1000, 1000, 2000, 2000])
+	assert_eq(_bonus(_sim({"drone": 15}), 0, "drone"), [2000, 3000, 2000, 0])
+
+
+func test_damage_and_interval_apply_bonus() -> void:
+	var base := _sim({})
+	var up := _sim({"tungsten": 15})
+	var u0 := TestSim.give(base, 0, "tungsten")
+	var u1 := TestSim.give(up, 0, "tungsten")
+	var d0 := CombatSystem.unit_damage(base.state, base.defs, u0)
+	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 14000 / 10000)
+	var i0 := CombatSystem.attack_interval(base.state, u0)
+	assert_eq(i0, u0.def.attack_interval_ticks)
+	assert_eq(CombatSystem.attack_interval(up.state, u1), i0 * 10000 / 12000)
+
+
+func test_skill_power_and_proc_apply_bonus() -> void:
+	var sim := _sim({"server": 12})
+	var u := TestSim.give(sim, 0, "server")
+	var s: SkillDef = u.def.skills[0]
+	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 12000)
+	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), mini(10000, s.proc_bp * 12000 / 10000))
+
+
+func test_bonus_uses_owner_levels() -> void:
+	var sim := _sim({"tungsten": 15}, {})
+	var mine := TestSim.give(sim, 0, "tungsten")
+	var theirs := TestSim.give(sim, 1, "tungsten")
+	assert_gt(CombatSystem.unit_damage(sim.state, sim.defs, mine), CombatSystem.unit_damage(sim.state, sim.defs, theirs))
+	var rev := _sim({}, {"tungsten": 15})
+	var a := TestSim.give(rev, 0, "tungsten")
+	assert_eq(CombatSystem.unit_damage(rev.state, rev.defs, a), a.def.damage)
+
+
+func test_meta_bonus_in_hash() -> void:
+	assert_ne(_sim({"tungsten": 3}).compute_hash(), _sim({}).compute_hash())
+	assert_ne(_sim({}, {"tungsten": 3}).compute_hash(), _sim({}).compute_hash())
+	assert_eq(_sim({"tungsten": 3}).compute_hash(), _sim({"tungsten": 3}).compute_hash())
+
+
+func test_levels_clamped_and_unknown_ignored() -> void:
+	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [4000, 2000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": -4}), 0, "silicon"), [0, 0, 0, 0])
+	var sim := _sim({"no_such_unit": 10})
+	assert_eq(_bonus(sim, 0, "silicon"), [0, 0, 0, 0])

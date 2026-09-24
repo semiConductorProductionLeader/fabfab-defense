@@ -28,6 +28,8 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		p.coins = r.start_coins
 		p.bench.resize(r.bench_size)
 		p.unit_meta_levels = config.unit_meta_levels[i]
+		for u in defs.units:
+			p.meta_bonus.append(defs.unit_levels.bonus(u, p.unit_meta_levels.get(u.id, 1)))
 		p.slot_rng = DetRng.new(config.seed_value, 1 + i)
 		state.players.append(p)
 
@@ -57,6 +59,8 @@ func compute_hash() -> int:
 	for p in s.players:
 		h.add_ints([p.id, int(p.connected), int(p.abandoned), p.controlled_by, p.coins, p.chips, p.spin_count])
 		h.add_ints(p.grade_levels)
+		for b in p.meta_bonus:
+			h.add_ints(b)
 		h.add_ints(p.slot_rng.state())
 		h.add_int(p.pending_slot.size())
 		for uid in p.pending_slot:

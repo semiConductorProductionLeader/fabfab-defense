@@ -12,11 +12,12 @@ static func _level(state: MatchState, u: UnitState) -> int:
 
 
 static func power_bp(state: MatchState, defs: Defs, u: UnitState) -> int:
-	return SimConst.BP + _level(state, u) * defs.rules.skill_power_bp_per_level
+	return SimConst.BP + _level(state, u) * defs.rules.skill_power_bp_per_level + CombatSystem.meta_bonus(state, u)[2]
 
 
 static func proc_chance(state: MatchState, defs: Defs, u: UnitState, s: SkillDef) -> int:
-	return mini(SimConst.BP, s.proc_bp * (SimConst.BP + _level(state, u) * defs.rules.skill_proc_bp_per_level) / SimConst.BP)
+	var meta: int = CombatSystem.meta_bonus(state, u)[3]
+	return mini(SimConst.BP, s.proc_bp * (SimConst.BP + _level(state, u) * defs.rules.skill_proc_bp_per_level + meta) / SimConst.BP)
 
 
 static func _roll(state: MatchState, defs: Defs, u: UnitState, s: SkillDef) -> bool:

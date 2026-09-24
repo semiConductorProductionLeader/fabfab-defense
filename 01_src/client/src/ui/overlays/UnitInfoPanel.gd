@@ -49,7 +49,7 @@ func show_unit(u: UnitState, loc: int, can_sell: bool, state: MatchState, defs: 
 	var lines: Array[String] = []
 	lines.append(tr("INFO_DAMAGE").format({"n": CombatSystem.unit_damage(state, defs, u)}))
 	lines.append(tr("INFO_RANGE").format({"n": String.num(d.attack_range / float(SimConst.TILE), 1)}))
-	lines.append(tr("INFO_INTERVAL").format({"n": String.num(CombatSystem.attack_interval(u) / float(SimConst.TICKS_PER_SEC), 2)}))
+	lines.append(tr("INFO_INTERVAL").format({"n": String.num(CombatSystem.attack_interval(state, u) / float(SimConst.TICKS_PER_SEC), 2)}))
 	stats_label.text = "\n".join(lines)
 	var names: Array[String] = []
 	for s in d.skills:

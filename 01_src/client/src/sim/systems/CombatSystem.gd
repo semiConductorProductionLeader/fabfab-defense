@@ -41,18 +41,25 @@ static func step(state: MatchState, defs: Defs) -> void:
 		SkillSystem.on_attack(state, defs, u, ti, epos, dmg)
 		if enemies[ti].hp <= 0:
 			SkillSystem.on_kill(state, defs, u, ti, epos, dmg)
-		u.cooldown = attack_interval(u)
+		u.cooldown = attack_interval(state, u)
 
 
-## 유닛 공격력 = 기본 × 등급 강화 × 버프 (구현사항 07 §2).
+## 유닛 주인의 영구 강화 보너스 [dmg, spd, power, proc] (구현사항 13 §3)
+static func meta_bonus(state: MatchState, u: UnitState) -> Array:
+	return state.players[u.owner].meta_bonus[u.def.index]
+
+
+## 유닛 공격력 = 기본 × 등급 강화 × 영구 강화 × 버프 (구현사항 07 §2).
 static func unit_damage(state: MatchState, defs: Defs, u: UnitState) -> int:
 	var lvl: int = state.players[u.owner].grade_levels[u.def.grade]
-	return u.def.damage * (SimConst.BP + lvl * defs.rules.grade_upgrade_bp) / SimConst.BP * u.buff_dmg_bp / SimConst.BP
+	var meta: int = meta_bonus(state, u)[0]
+	return u.def.damage * (SimConst.BP + lvl * defs.rules.grade_upgrade_bp) / SimConst.BP * (SimConst.BP + meta) / SimConst.BP * u.buff_dmg_bp / SimConst.BP
 
 
-## 공격 간격(틱) = 기본 ÷ 버프 속도 ÷ 해킹 배율, 최소 1.
-static func attack_interval(u: UnitState) -> int:
-	return maxi(1, u.def.attack_interval_ticks * SimConst.BP * SimConst.BP / (u.buff_spd_bp * u.hack_bp))
+## 공격 간격(틱) = 기본 ÷ 버프 속도 ÷ 해킹 배율 ÷ 영구 강화 속도, 최소 1.
+static func attack_interval(state: MatchState, u: UnitState) -> int:
+	var meta: int = meta_bonus(state, u)[1]
+	return maxi(1, u.def.attack_interval_ticks * SimConst.BP * SimConst.BP / (u.buff_spd_bp * u.hack_bp) * SimConst.BP / (SimConst.BP + meta))
 
 
 static func _tick_timers(u: UnitState) -> void:
