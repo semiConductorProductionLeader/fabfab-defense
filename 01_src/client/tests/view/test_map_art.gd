@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 31 §4: 경로 흐름 방향
+## 구현사항 31 §4: 경로 흐름 방향, 33 §4-5: 소품 자리
 
 
 func _map() -> MapModel:
@@ -54,3 +54,15 @@ func test_zone_tiles_have_no_direction() -> void:
 	var dirs: Dictionary = MapArt.flow_dirs(m)
 	for t in m.tile_owner:
 		assert_false(dirs.has(t))
+
+
+func test_props_stay_off_board() -> void:
+	var vt := ViewTransform.new(_map(), false)
+	var board := vt.map_rect()
+	board.size.y += ViewTransform.SLAB
+	for p in MapArt.PROPS:
+		var r := MapArt.prop_rect(p)
+		if MapArt.prop_texture(p["name"]) == null:
+			continue
+		assert_false(r.intersects(board), p["name"] + " 보드와 겹침")
+		assert_true(ViewTransform.MAP_AREA.encloses(r), p["name"] + " 맵 영역 밖")

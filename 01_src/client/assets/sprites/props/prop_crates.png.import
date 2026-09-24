@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://by1j88mcu7ynm"
-path="res://.godot/imported/tile_path.png-49b1f459ccb8577762d9707b13da075d.ctex"
+uid="uid://cwf1h5nnhq40h"
+path="res://.godot/imported/prop_crates.png-39bece12021d9c30decae6625250b65f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/map/tile_path.png"
-dest_files=["res://.godot/imported/tile_path.png-49b1f459ccb8577762d9707b13da075d.ctex"]
+source_file="res://assets/sprites/props/prop_crates.png"
+dest_files=["res://.godot/imported/prop_crates.png-39bece12021d9c30decae6625250b65f.ctex"]
 
 [params]
 

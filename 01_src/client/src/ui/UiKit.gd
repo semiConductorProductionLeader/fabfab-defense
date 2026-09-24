@@ -17,7 +17,8 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	return l
 
 
-static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "", font_size: int = 36, icon_name: String = "") -> Button:
+## variation: 테마 타입 변형 (예: &"PrimaryButton", 33 §6-2)
+static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "", font_size: int = 36, icon_name: String = "", variation: StringName = &"") -> Button:
 	var b := Button.new()
 	b.position = pos
 	b.size = size
@@ -28,6 +29,8 @@ static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "",
 		b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", 56)
 	b.focus_mode = Control.FOCUS_NONE
+	if variation != &"":
+		b.theme_type_variation = variation
 	parent.add_child(b)
 	return b
 
@@ -52,10 +55,8 @@ static func panel(parent: Node, pos: Vector2, size: Vector2, color: Color) -> Pa
 	var p := Panel.new()
 	p.position = pos
 	p.size = size
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(12)
-	p.add_theme_stylebox_override("panel", sb)
+	# 테두리·모서리·그림자는 공통 테마 (33 §6-2)
+	p.add_theme_stylebox_override("panel", UiTheme.panel_box(color))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
 	return p

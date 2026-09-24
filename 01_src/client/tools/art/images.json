@@ -1,45 +1,5 @@
 [
  {
-  "out": "assets/sprites/map/tile_path.png",
-  "args": {
-   "description": "flat seamless tileable texture of dark steel floor plates, orthographic straight-down view, no perspective, pixel art",
-   "width": 32,
-   "height": 32,
-   "no_background": false,
-   "view": "high top-down",
-   "detail": "medium detail",
-   "shading": "basic shading",
-   "seed": 7
-  },
-  "tool": "create_image_pixflux"
- },
- {
-  "out": "assets/sprites/map/tile_shared.png",
-  "args": {
-   "description": "flat seamless tileable texture of dark steel floor with thin yellow and black hazard stripes along top and bottom edges, orthographic straight-down view, no perspective, pixel art",
-   "width": 32,
-   "height": 32,
-   "no_background": false,
-   "view": "high top-down",
-   "detail": "medium detail",
-   "shading": "basic shading"
-  },
-  "tool": "create_image_pixflux"
- },
- {
-  "out": "assets/sprites/map/tile_floor.png",
-  "args": {
-   "description": "flat seamless tileable texture of a medium grey cleanroom raised floor panel with a regular grid of small dark round perforation holes and thin darker panel border, orthographic straight-down view, no perspective, pixel art",
-   "width": 32,
-   "height": 32,
-   "no_background": false,
-   "view": "high top-down",
-   "detail": "medium detail",
-   "shading": "basic shading"
-  },
-  "tool": "create_image_pixflux"
- },
- {
   "out": "assets/sprites/map/spawn_gate.png",
   "args": {
    "description": "top-down sci-fi red glowing teleport gate hatch in the floor, warning lights",
@@ -123,5 +83,96 @@
    "detail": "medium detail"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/props/prop_machine.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "semiconductor wafer processing machine with glowing teal screen and robotic loader, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 48,
+   "height": 32,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
+ },
+ {
+  "out": "assets/sprites/props/prop_tanks.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "cluster of three chemical gas cylinders with pipes and valves, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 32,
+   "height": 32,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
+ },
+ {
+  "out": "assets/sprites/props/prop_rack.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "server rack cabinet with blinking teal and magenta lights, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 32,
+   "height": 32,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
+ },
+ {
+  "out": "assets/sprites/props/prop_crates.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "stacked sealed wafer carrier boxes, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 32,
+   "height": 32,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
+ },
+ {
+  "out": "assets/sprites/props/prop_arm.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "industrial robotic arm on a base, orange and grey, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 32,
+   "height": 32,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
+ },
+ {
+  "out": "assets/sprites/props/prop_pipes.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "long horizontal bundle of thick industrial metal pipes lying on the floor with a red valve wheel and cable ties, filling the whole canvas width, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 48,
+   "height": 32,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
+ },
+ {
+  "out": "assets/sprites/ui/title_art.png",
+  "tool": "create_map_object",
+  "args": {
+   "description": "futuristic semiconductor factory fortress with turrets defending against small spy robots, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
+   "width": 128,
+   "height": 96,
+   "view": "low top-down",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "shading": "medium shading"
+  }
  }
 ]

@@ -32,6 +32,8 @@ var mapper: InputMapper
 var active_zone := 0
 
 var map_view: MapView
+## 유닛·적을 한 무리로 발밑 y 정렬하는 부모 (33 §3)
+var actors: Node2D
 var enemy_layer: EnemyLayer
 var unit_layer: UnitLayer
 var effect_layer: EffectLayer
@@ -81,6 +83,8 @@ var selected := {"kind": "none"}
 ## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
 var _selected_unit: UnitState
 var _ghost: Sprite2D
+## 보관함·버튼 줄 뒤 받침 (33 §4-5)
+var dock: Panel
 
 
 func _ready() -> void:
@@ -189,22 +193,25 @@ func _ensure_built() -> void:
 		defs = DefsLoader.build(raw)
 		vd = ViewData.new(raw)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var th := Theme.new()
-	th.default_font_size = 36
-	theme = th
+	theme = UiTheme.shared()
 	var bg := ColorRect.new()
-	bg.color = ViewPalette.BACKGROUND
+	bg.color = MapView.GROUND
 	bg.size = SCREEN
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	map_view = MapView.new()
 	add_child(map_view)
+	actors = Node2D.new()
+	actors.y_sort_enabled = true
+	add_child(actors)
 	unit_layer = UnitLayer.new()
-	add_child(unit_layer)
+	actors.add_child(unit_layer)
 	enemy_layer = EnemyLayer.new()
-	add_child(enemy_layer)
+	actors.add_child(enemy_layer)
 	effect_layer = EffectLayer.new()
 	add_child(effect_layer)
+	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
+	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
 	hud = Hud.new()
 	add_child(hud)
 	bench_bar = BenchBar.new()
@@ -344,21 +351,21 @@ func _on_event(ev: Dictionary) -> void:
 			if uv != null:
 				uv.play_attack()
 				if tv != null:
-					effect_layer.attack_line(uv.position, tv.position, ViewPalette.grade_color(uv.grade).lightened(0.5))
-					effect_layer.hit_spark(tv.position)
+					effect_layer.attack_line(uv.body_center(), tv.body_center(), ViewPalette.grade_color(uv.grade).lightened(0.5))
+					effect_layer.hit_spark(tv.body_center())
 		E.ENEMY_KILLED:
 			var ekv := enemy_layer.view_of(ev["enemy_id"])
 			if ekv != null:
 				effect_layer.explode(ekv.position, ekv.is_boss)
-				effect_layer.float_text(ekv.position, "+%d" % ev["reward"], Color(1, 0.85, 0.3))
+				effect_layer.float_text(ekv.body_center(), "+%d" % ev["reward"], Color(1, 0.85, 0.3))
 		E.SKILL_TRIGGERED:
 			var suv := unit_layer.view_of(ev["unit_id"])
 			if suv != null:
-				effect_layer.float_text(suv.position - Vector2(0, 50), vd.name_of("skills", ev["skill_id"]), ViewPalette.BUFF, 0.8)
+				effect_layer.float_text(suv.body_center() - Vector2(0, 60), vd.name_of("skills", ev["skill_id"]), ViewPalette.BUFF, 0.8)
 		E.UNIT_HACKED:
 			var huv := unit_layer.view_of(ev["unit_id"])
 			if huv != null:
-				effect_layer.float_text(huv.position - Vector2(0, 50), tr("HACKED"), ViewPalette.HACK, 0.8)
+				effect_layer.float_text(huv.body_center() - Vector2(0, 60), tr("HACKED"), ViewPalette.HACK, 0.8)
 	_on_overlay_event(ev)
 
 

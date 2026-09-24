@@ -1,13 +1,8 @@
 class_name ViewPalette
 extends RefCounted
-## 화면 색 (구현사항 09 §5). 적 그래픽이 나오기 전까지 도형 색으로 구분한다.
+## 화면 색 (구현사항 09 §5). 맵 색은 MapView (33 §4-1).
 
-const PATH := Color(0.22, 0.23, 0.27)
-const SHARED_PATH := Color(0.32, 0.33, 0.38)
 const SPAWN := Color(0.45, 0.18, 0.2)
-const MY_ZONE := Color(0.12, 0.42, 0.45)
-const PARTNER_ZONE := Color(0.5, 0.3, 0.12)
-const BACKGROUND := Color(0.08, 0.09, 0.11)
 const HP_BACK := Color(0.15, 0.15, 0.15)
 const HP_FILL := Color(0.35, 0.85, 0.35)
 const SLOW := Color(0.35, 0.6, 1.0)
@@ -19,8 +14,6 @@ const WARN := Color(1.0, 0.6, 0.15)
 const DANGER := Color(1.0, 0.25, 0.25)
 ## 탭으로 고른 유닛 테두리 (구현사항 21 §3)
 const SELECT := Color(1.0, 0.9, 0.2)
-## 경로 흐름 V자 (구현사항 31 §4-2)
-const FLOW := Color(0.85, 0.95, 1.0, 0.25)
 
 const _ENEMY := {
 	"basic": Color(0.85, 0.85, 0.9),

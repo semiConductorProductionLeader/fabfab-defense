@@ -5,6 +5,11 @@ extends Node2D
 var _views := {}
 
 
+func _init() -> void:
+	# 적과 한 무리로 발밑 y 정렬 (33 §3)
+	y_sort_enabled = true
+
+
 func sync(state: MatchState, vt: ViewTransform, vd: ViewData) -> void:
 	var alive := {}
 	for p in state.players:
@@ -19,7 +24,7 @@ func sync(state: MatchState, vt: ViewTransform, vd: ViewData) -> void:
 				_views[u.id] = v
 			else:
 				v.update_from(u)
-			v.position = vt.tile_center_px(tile)
+			v.position = vt.unit_foot_px(tile)
 	for id in _views.keys():
 		if not alive.has(id):
 			_views[id].queue_free()

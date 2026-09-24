@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqvr7ydmwswft"
-path="res://.godot/imported/tile_shared.png-cc81bbc6ebc4240a93bc81ba0c0d94a6.ctex"
+uid="uid://pdeac85hpwux"
+path="res://.godot/imported/prop_pipes.png-5b26f3d759d4fa779961f78fda54c61d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/map/tile_shared.png"
-dest_files=["res://.godot/imported/tile_shared.png-cc81bbc6ebc4240a93bc81ba0c0d94a6.ctex"]
+source_file="res://assets/sprites/props/prop_pipes.png"
+dest_files=["res://.godot/imported/prop_pipes.png-5b26f3d759d4fa779961f78fda54c61d.ctex"]
 
 [params]
 

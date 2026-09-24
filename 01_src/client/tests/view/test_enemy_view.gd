@@ -95,3 +95,18 @@ func test_regen_does_not_flash() -> void:
 	e.hp = 60
 	v.update_from(e)
 	assert_eq(v.flash_left, 0.0)
+
+
+## 33 §3: 연출 기준점 = 몸통 가운데
+func test_body_center_follows_sprite() -> void:
+	_fake_sheet("fake")
+	var v := _view(_enemy("fake"))
+	v.move_to(Vector2(300, 500))
+	assert_eq(v.body_center(), Vector2(300, 500) + v.sprite.position)
+	assert_lt(v.body_center().y, 500.0)
+
+
+func test_body_center_without_sheet_is_position() -> void:
+	var v := _view(_enemy("no_such_enemy"))
+	v.move_to(Vector2(300, 500))
+	assert_eq(v.body_center(), Vector2(300, 500))

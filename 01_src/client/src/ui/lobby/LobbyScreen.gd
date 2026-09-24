@@ -42,20 +42,15 @@ var reconnect: ReconnectOverlay
 var toast: Toast
 var _rejoiner: Rejoiner
 var _rejoin_deadline := 0
-var _bg: ColorRect
+var _bg: TextureRect
 var _tab_bar_panel: Panel
 
 
 func _init(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	size = SCREEN
-	var th := Theme.new()
-	th.default_font_size = 36
-	theme = th
-	_bg = ColorRect.new()
-	_bg.color = ViewPalette.BACKGROUND
-	_bg.size = SCREEN
-	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = UiTheme.shared()
+	_bg = UiTheme.background(SCREEN)
 	add_child(_bg)
 	_build_top_bar()
 	_build_tabs()

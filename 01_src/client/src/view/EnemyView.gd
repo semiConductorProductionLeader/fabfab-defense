@@ -34,7 +34,7 @@ func setup(e: EnemyState) -> void:
 	enemy_id = e.id
 	is_boss = e.def.is_boss
 	color = ViewPalette.enemy_color(e.def.id)
-	radius = ViewTransform.TILE_PX * (0.45 if is_boss else 0.3)
+	radius = ViewTransform.TILE_W * (0.45 if is_boss else 0.3)
 	_top = -radius
 	_hp_raw = e.hp
 	var tex := EnemyArt.load_sheet(e.def.id)
@@ -60,6 +60,11 @@ func _make_sprite(tex: Texture2D, lift: float) -> Sprite2D:
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(s)
 	return s
+
+
+## 연출 기준점 (부모 좌표): 스프라이트 몸통 가운데 (33 §3)
+func body_center() -> Vector2:
+	return position + (sprite.position if sprite else Vector2.ZERO)
 
 
 ## 화면 위치를 옮기고 이동 방향으로 얼굴을 돌린다 (31 §3-2).
@@ -108,7 +113,7 @@ func advance(delta: float) -> void:
 	_ghost.visible = (_flags & F_DASH) != 0
 	if _ghost.visible:
 		_ghost.frame = f
-		var back := -_dir_vec() * ViewTransform.TILE_PX * 0.25
+		var back := -_dir_vec() * ViewTransform.TILE_W * 0.25
 		_ghost.position = sprite.position + back
 
 
@@ -141,7 +146,7 @@ func _draw() -> void:
 		_draw_circle()
 	if _flags & F_STUN:
 		draw_circle(Vector2(0, _top - 30), 9, ViewPalette.STUN)
-	var w := ViewTransform.TILE_PX * (0.9 if is_boss and sprite else 0.7)
+	var w := ViewTransform.TILE_W * (0.9 if is_boss and sprite else 0.7)
 	var h := 12.0 if is_boss and sprite else 8.0
 	var y := _top - 16
 	draw_rect(Rect2(-w / 2, y, w, h), ViewPalette.HP_BACK)
@@ -151,22 +156,11 @@ func _draw() -> void:
 ## 발밑 그림자와 상태 타원 (스프라이트 아래에 그려진다: 자식 노드가 부모 _draw 위에 그려짐)
 func _draw_ground() -> void:
 	var rx := radius * 0.9
-	_ellipse(Vector2.ZERO, rx, rx * 0.35, Color(0, 0, 0, 0.35), true)
+	ViewDraw.ellipse(self, Vector2.ZERO, rx, rx * 0.35, Color(0, 0, 0, 0.35), true)
 	if _flags & F_PHASE2:
-		_ellipse(Vector2.ZERO, rx + 6, (rx + 6) * 0.35, ViewPalette.PHASE2, false)
+		ViewDraw.ellipse(self, Vector2.ZERO, rx + 6, (rx + 6) * 0.35, ViewPalette.PHASE2, false)
 	if _flags & F_SLOW:
-		_ellipse(Vector2.ZERO, rx + 12, (rx + 12) * 0.35, ViewPalette.SLOW, false)
-
-
-func _ellipse(c: Vector2, rx: float, ry: float, col: Color, filled: bool) -> void:
-	var pts := PackedVector2Array()
-	for i in 25:
-		var a := TAU * i / 24.0
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	if filled:
-		draw_colored_polygon(pts, col)
-	else:
-		draw_polyline(pts, col, 4.0)
+		ViewDraw.ellipse(self, Vector2.ZERO, rx + 12, (rx + 12) * 0.35, ViewPalette.SLOW, false)
 
 
 func _draw_circle() -> void:

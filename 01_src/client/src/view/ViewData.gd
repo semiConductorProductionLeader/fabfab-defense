@@ -11,6 +11,7 @@ const SPRITE_ROOT := "res://assets/sprites/units/"
 var _names := {}
 ## unit id → grade
 var _grades := {}
+var _margin_cache := {}
 var _tex_cache := {}
 var _frames_cache := {}
 
@@ -44,6 +45,15 @@ func unit_texture(id: String) -> Texture2D:
 	if not _tex_cache.has(id):
 		_tex_cache[id] = load(_path(id, "")) if _grades.has(id) else null
 	return _tex_cache[id]
+
+
+## 정지 그림 아래 투명 여백 (px, 원본 크기). 그림이 없으면 0 (구현사항 33 §3)
+func unit_foot_margin(id: String) -> int:
+	if not _margin_cache.has(id):
+		var tex := unit_texture(id)
+		var img := tex.get_image() if tex else null
+		_margin_cache[id] = img.get_height() - img.get_used_rect().end.y if img else 0
+	return _margin_cache[id]
 
 
 ## 공격 시트: 3열 2행, 5프레임.

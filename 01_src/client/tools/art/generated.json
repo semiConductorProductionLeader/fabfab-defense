@@ -15,6 +15,30 @@
   "job_id": "ed2c3836-6232-46e3-9b59-050c37766c83",
   "tool": "create_image_pixflux"
  },
+ "assets/sprites/props/prop_arm.png": {
+  "job_id": "cce15d78-7d78-44e2-80e7-457ae6fa8b56",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_crates.png": {
+  "job_id": "2d8f8dd2-6c12-47f9-8d48-8e21e096dbe3",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_machine.png": {
+  "job_id": "772411fc-392d-4970-92a9-d113543bb68d",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_pipes.png": {
+  "job_id": "91f4a91d-2493-4701-904c-e898b2a020d0",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_rack.png": {
+  "job_id": "a4ed4ffe-7398-47f6-ab46-f751878505a2",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_tanks.png": {
+  "job_id": "c0fc6d65-4077-44c1-86db-8449372097b1",
+  "tool": "create_map_object"
+ },
  "assets/sprites/ui/cur_cores.png": {
   "job_id": "583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c",
   "tool": "create_image_pixen"
@@ -30,6 +54,10 @@
  "assets/sprites/ui/cur_parts.png": {
   "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
   "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/title_art.png": {
+  "job_id": "1330924c-0ee0-4a02-b3ea-6cdeb1222a47",
+  "tool": "create_map_object"
  },
  "build/art/explode_0.png": {
   "job_id": "3f4e9ced-ee6d-447d-8d7f-96da3a7f3b14",

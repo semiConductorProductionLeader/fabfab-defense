@@ -34,6 +34,48 @@ func test_runs_frames_without_errors() -> void:
 	assert_eq(_state().tick, 600, "2배속 300턴")
 
 
+## 33 §3: 유닛과 적이 한 무리로 발밑 y 정렬
+func test_actors_are_y_sorted_together() -> void:
+	assert_true(screen.actors.y_sort_enabled)
+	assert_eq(screen.unit_layer.get_parent(), screen.actors)
+	assert_eq(screen.enemy_layer.get_parent(), screen.actors)
+	assert_true(screen.unit_layer.y_sort_enabled)
+	assert_true(screen.enemy_layer.y_sort_enabled)
+
+
+## 최종 리뷰 I-1: 공격 이벤트 → 공격선·불꽃이 유닛·적 몸통 기준으로 생긴다 (33 §3)
+func test_attack_event_spawns_fx_at_body_centers() -> void:
+	var sim := screen.session.sim
+	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 2, 6))
+	var e := TestSim.add_enemy(sim, "basic", 0, 500)
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	var uv := screen.unit_layer.view_of(u.id)
+	var ev := screen.enemy_layer.view_of(e.id)
+	assert_not_null(uv)
+	assert_not_null(ev)
+	var before := screen.effect_layer.get_child_count()
+	screen._on_event({"type": SimConst.Ev.UNIT_ATTACK, "unit_id": u.id, "target_id": e.id})
+	assert_gt(screen.effect_layer.get_child_count(), before)
+	var line: Line2D = null
+	for c in screen.effect_layer.get_children():
+		if c is Line2D:
+			line = c
+	assert_not_null(line)
+	if line:
+		assert_eq(line.points[0], uv.body_center())
+		assert_eq(line.points[1], ev.body_center())
+
+
+## 33 §4-5: 보관함·버튼 줄 뒤 어두운 받침 (밝은 바닥 위 글자 대비)
+func test_bottom_dock_behind_bench() -> void:
+	assert_not_null(screen.dock)
+	assert_eq(screen.dock.position.y, ViewTransform.MAP_AREA.end.y)
+	assert_gt(screen.dock.size.y, 1920.0 - ViewTransform.MAP_AREA.end.y)
+	assert_lt(screen.dock.get_index(), screen.bench_bar.get_index())
+	assert_gt(screen.dock.get_index(), screen.map_view.get_index())
+
+
 func test_enemy_nodes_follow_state() -> void:
 	for i in 10:
 		_steps(30)
