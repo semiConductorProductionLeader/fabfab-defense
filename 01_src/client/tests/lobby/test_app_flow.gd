@@ -342,7 +342,7 @@ func test_menu_sound_toggle_saved() -> void:
 	assert_false(_saved().settings["vibration"])
 
 
-func test_solo_leave_forfeits_with_loss_reward() -> void:
+func test_solo_leave_goes_lobby_with_forfeit_reward() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	var s := _match()
 	for i in 400:
@@ -360,22 +360,13 @@ func test_solo_leave_forfeits_with_loss_reward() -> void:
 	s.hud.menu_button.pressed.emit()
 	s.menu.leave_button.pressed.emit()
 	s.confirm.ok_button.pressed.emit()
-	assert_true(s.result_overlay.visible)
-	assert_eq(s.result_overlay.reason_label.text, tr("REASON_FORFEIT"))
-	assert_eq(s.result_overlay.title_label.text, tr("RESULT_LOSE"))
+	assert_true(app.current is LobbyScreen, "결과 화면 없이 바로 로비")
 	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "깬 웨이브(7)까지의 패배 보상")
 	assert_eq(app.ctx.profile.pass_state["xp"], xp0 + expected["xp"], "경험치도 깬 웨이브 기준")
 	assert_eq(_saved().gold, g0 + expected["gold"], "바로 저장")
-	var t := st.tick
-	for i in 20:
-		s.step(0.05)
-	assert_eq(st.tick, t, "포기 뒤 진행 없음")
-	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "보상 한 번")
-	s.leave()
-	assert_false(s.confirm.visible, "결과 뒤 나가기는 확인도 띄우지 않는다")
-	assert_eq(app.ctx.profile.gold, g0 + expected["gold"], "결과 뒤 나가기는 무시")
-	s.result_overlay.lobby_button.pressed.emit()
-	assert_true(app.current is LobbyScreen)
+	var lobby := app.current as LobbyScreen
+	assert_true(lobby.toast.visible, "로비 알림")
+	assert_eq(lobby.toast.text_label.text, tr("REWARD_GOLD").format({"n": expected["gold"]}) + " · " + tr("REWARD_XP").format({"n": expected["xp"]}))
 
 
 ## 19 §4: 깬 웨이브가 MatchScreen.FORFEIT_MIN_CLEARED 미만이면 포기 보상 없음 (포기·다시 하기 반복 방지)
@@ -391,9 +382,10 @@ func test_early_forfeit_gives_no_reward() -> void:
 	var xp0: int = app.ctx.profile.pass_state["xp"]
 	s.leave()
 	s.confirm.ok_button.pressed.emit()
-	assert_true(s.result_overlay.visible)
+	assert_true(app.current is LobbyScreen)
 	assert_eq(app.ctx.profile.gold, g0)
 	assert_eq(app.ctx.profile.pass_state["xp"], xp0)
+	assert_false((app.current as LobbyScreen).toast.visible, "보상 없으면 알림 없음")
 
 
 ## 확인 창을 띄운 채 판이 끝나면 메뉴·확인은 닫히고 결과가 보이며 보상은 한 번
