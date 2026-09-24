@@ -12,7 +12,7 @@
 ## 구조
 
 - `01_src/client/`: Godot 4.7.2 (GDScript) 클라이언트
-- `01_src/server/`: Java 21 Spring Boot 서버 (매칭·릴레이)
+- `01_src/server/`: Java 25 Spring Boot 4 서버 (매칭·릴레이)
 - `02_doc/`: 스펙 문서
 
 ## 테스트
