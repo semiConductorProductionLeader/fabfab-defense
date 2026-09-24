@@ -40,8 +40,12 @@ func hit_spark(pos: Vector2) -> void:
 	play_sheet(fx_texture("hit_spark"), pos, SPARK_SEC, FX_SCALE)
 
 
+## 폭발 그림은 프레임 아래쪽에 붙어 있어 발밑이 불꽃 밑동이 되도록 올린다
 func explode(pos: Vector2, boss: bool) -> void:
-	play_sheet(fx_texture("explode"), pos, EXPLODE_SEC, FX_SCALE * (2.0 if boss else 1.0))
+	var tex := fx_texture("explode")
+	var sc := FX_SCALE * (2.0 if boss else 1.0)
+	var lift := tex.get_height() * sc * 0.35 if tex else 0.0
+	play_sheet(tex, pos - Vector2(0, lift), EXPLODE_SEC, sc)
 
 
 ## 가로 시트(정사각형 프레임)를 한 번 재생하고 지운다. 텍스처가 없거나 개수 제한이면 null.

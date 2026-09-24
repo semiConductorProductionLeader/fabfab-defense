@@ -1,0 +1,13 @@
+{
+ "basic": "7c5c0e04-bc9f-4bae-abf1-f7a9df6ea4de",
+ "fast": "6cb4aa52-498e-40e0-8869-943bf899ffab",
+ "tank": "36cf43e5-3b7a-429c-b86a-d7707ce88a1f",
+ "elite": "23c5cbe1-7f2a-4b6f-9025-b8fa5dd121c0",
+ "overheat": "68d19992-11fe-4e66-bc04-9fd74f79ff65",
+ "carrier": "85fa2fcf-9151-48ab-a8b5-862ab7b20c26",
+ "boss_scout": "c94ab18e-0973-478d-92f8-56b301918575",
+ "boss_splitter": "f792be27-5787-412a-97eb-8dc5fc5e77c2",
+ "boss_mini": "83a416b7-9239-4d96-b851-f828fbf154f8",
+ "boss_commander": "4b84556b-bb43-4b3c-9db0-04b127e2de14",
+ "boss_hacker": "e538f4f4-0bd6-4234-9ed0-f9d1700a702f"
+}

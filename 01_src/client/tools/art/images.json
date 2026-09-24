@@ -1,0 +1,127 @@
+[
+ {
+  "out": "assets/sprites/map/tile_path.png",
+  "args": {
+   "description": "flat seamless tileable texture of dark steel floor plates, orthographic straight-down view, no perspective, pixel art",
+   "width": 32,
+   "height": 32,
+   "no_background": false,
+   "view": "high top-down",
+   "detail": "medium detail",
+   "shading": "basic shading",
+   "seed": 7
+  },
+  "tool": "create_image_pixflux"
+ },
+ {
+  "out": "assets/sprites/map/tile_shared.png",
+  "args": {
+   "description": "flat seamless tileable texture of dark steel floor with thin yellow and black hazard stripes along top and bottom edges, orthographic straight-down view, no perspective, pixel art",
+   "width": 32,
+   "height": 32,
+   "no_background": false,
+   "view": "high top-down",
+   "detail": "medium detail",
+   "shading": "basic shading"
+  },
+  "tool": "create_image_pixflux"
+ },
+ {
+  "out": "assets/sprites/map/tile_floor.png",
+  "args": {
+   "description": "flat seamless tileable texture of a medium grey cleanroom raised floor panel with a regular grid of small dark round perforation holes and thin darker panel border, orthographic straight-down view, no perspective, pixel art",
+   "width": 32,
+   "height": 32,
+   "no_background": false,
+   "view": "high top-down",
+   "detail": "medium detail",
+   "shading": "basic shading"
+  },
+  "tool": "create_image_pixflux"
+ },
+ {
+  "out": "assets/sprites/map/spawn_gate.png",
+  "args": {
+   "description": "top-down sci-fi red glowing teleport gate hatch in the floor, warning lights",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "high top-down",
+   "outline": "single color black outline",
+   "detail": "medium detail"
+  }
+ },
+ {
+  "out": "assets/sprites/ui/cur_gold.png",
+  "args": {
+   "description": "shiny gold coin with a chip circuit emblem",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail"
+  }
+ },
+ {
+  "out": "assets/sprites/ui/cur_diamonds.png",
+  "args": {
+   "description": "faceted cyan diamond gem, classic brilliant cut shape, sparkle",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/cur_cores.png",
+  "args": {
+   "description": "glowing purple quantum processor core orb in a metal frame",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail"
+  }
+ },
+ {
+  "out": "assets/sprites/ui/cur_parts.png",
+  "args": {
+   "description": "pile of metal gears and a bolt, facility spare parts",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail"
+  }
+ },
+ {
+  "out": "build/art/hit_spark_0.png",
+  "args": {
+   "description": "burst of bright yellow and white electric sparks, star-shaped impact flash, abstract effect only, no face, no object",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/explode_0.png",
+  "args": {
+   "description": "small fiery explosion burst, orange and yellow fireball with cyan electric sparks and grey smoke, abstract effect only, no character, no object",
+   "width": 48,
+   "height": 48,
+   "no_background": true,
+   "view": "side",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ }
+]
