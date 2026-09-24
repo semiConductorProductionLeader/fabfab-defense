@@ -22,7 +22,7 @@ var now_ms_fn := func() -> int: return Time.get_ticks_msec()
 var _last_back_ms := -100000
 ## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §5a)
 var screen := Vector2(1080, 1920)
-var _bg: ColorRect
+var _bg: TextureRect
 
 
 func _ready() -> void:
@@ -101,9 +101,7 @@ func back() -> void:
 
 func _ensure_bg() -> void:
 	if _bg == null:
-		_bg = ColorRect.new()
-		_bg.color = ViewPalette.BACKGROUND
-		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bg = UiTheme.background(Vector2(1080, 1920))
 		add_child(_bg)
 		move_child(_bg, 0)
 

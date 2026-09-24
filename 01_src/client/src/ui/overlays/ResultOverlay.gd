@@ -32,7 +32,7 @@ func _init() -> void:
 	lobby_button.pressed.connect(func() -> void:
 		visible = false
 		lobby_pressed.emit())
-	retry_button = UiKit.button(panel, Vector2(470, 960), Vector2(370, 120), tr("RETRY"), 42)
+	retry_button = UiKit.button(panel, Vector2(470, 960), Vector2(370, 120), tr("RETRY"), 42, "", &"PrimaryButton")
 	retry_button.pressed.connect(func() -> void:
 		visible = false
 		retry_pressed.emit())

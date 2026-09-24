@@ -520,3 +520,18 @@ func test_shop_box_buttons_fit_in_english() -> void:
 			var w: float = maxf(b.size.x, b.get_combined_minimum_size().x)
 			var right: float = 1080.0 if i == row.size() - 1 else row[i + 1].position.x
 			assert_lte(b.position.x + w, right, "%s '%s' 버튼이 옆 버튼을 덮지 않는다" % [id, b.text])
+
+
+## 33 §6
+func test_mode_buttons_are_primary() -> void:
+	var lobby := _lobby()
+	for b in [lobby.battle_tab.solo_button, lobby.battle_tab.random_button, lobby.battle_tab.friend_button]:
+		assert_eq(b.theme_type_variation, &"PrimaryButton")
+	assert_eq(lobby.theme, UiTheme.shared())
+
+
+func test_title_has_art_and_blink() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_true(t.art == null or t.art.texture != null)
+	assert_true(t.blink_tween().is_valid())

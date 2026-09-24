@@ -24,7 +24,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.icon_rect(self, Vector2(20, 30), Vector2(56, 56), "coin")
 	coin_label = UiKit.label(self, Vector2(80, 10), Vector2(150, 100), 44)
-	slot_button = UiKit.button(self, Vector2(235, 10), Vector2(270, 100), "", 34, "slot")
+	slot_button = UiKit.button(self, Vector2(235, 10), Vector2(270, 100), "", 34, "slot", &"PrimaryButton")
 	recipe_button = UiKit.button(self, Vector2(515, 10), Vector2(190, 100), tr("RECIPE"), 34, "combine")
 	upgrade_button = UiKit.button(self, Vector2(715, 10), Vector2(190, 100), tr("UPGRADE"), 34, "upgrade")
 	emote_button = UiKit.button(self, Vector2(915, 10), Vector2(145, 100), "😀", 44)
