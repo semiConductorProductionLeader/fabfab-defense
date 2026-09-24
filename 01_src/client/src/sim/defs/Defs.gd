@@ -9,6 +9,8 @@ var units_by_grade: Array = []
 var enemies: Array[EnemyDef] = []
 var enemy_by_id: Dictionary = {}
 var recipes: Array[RecipeDef] = []
+var skills: Array[SkillDef] = []
+var skill_by_id: Dictionary = {}
 ## waves[n - 1] = n웨이브
 var waves: Array[WaveDef] = []
 var rules: RulesDef

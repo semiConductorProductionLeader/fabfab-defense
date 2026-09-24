@@ -12,6 +12,26 @@ static func build(raw: Dictionary) -> Defs:
 	var defs := Defs.new()
 	defs.rules = _rules(raw["rules"])
 	defs.map = MapModel.from_dict(raw["map"])
+	for d in raw["skills"]:
+		var s := SkillDef.new()
+		s.index = defs.skills.size()
+		s.id = d["id"]
+		s.trigger = d["trigger"]
+		s.n = d["n"]
+		s.interval_ticks = maxi(1, ms_to_ticks(d["interval_ms"])) if d["interval_ms"] > 0 else 0
+		s.proc_bp = d["proc_bp"]
+		s.effect = d["effect"]
+		s.mult_bp = d["mult_bp"]
+		s.radius = d["radius"]
+		s.duration_ticks = ms_to_ticks(d["duration_ms"])
+		s.speed_bp = d["speed_bp"]
+		s.dmg_bp = d["dmg_bp"]
+		s.hops = d["hops"]
+		s.decay_bp = d["decay_bp"]
+		s.coin = d["coin"]
+		s.threshold_bp = d["threshold_bp"]
+		defs.skills.append(s)
+		defs.skill_by_id[s.id] = s
 	for g in SimConst.Grade.size():
 		defs.units_by_grade.append([])
 	for d in raw["units"]:
@@ -28,6 +48,8 @@ static func build(raw: Dictionary) -> Defs:
 		u.splash_radius = d["splash_radius"]
 		u.sell_price = d["sell_price"]
 		u.skill_ids = d["skill_ids"]
+		for sid in u.skill_ids:
+			u.skills.append(defs.skill_by_id[sid])
 		defs.units.append(u)
 		defs.unit_by_id[u.id] = u
 		defs.units_by_grade[u.grade].append(u)
@@ -42,6 +64,8 @@ static func build(raw: Dictionary) -> Defs:
 		e.gimmick = d["gimmick"] if d["gimmick"] != null else {}
 		defs.enemies.append(e)
 		defs.enemy_by_id[e.id] = e
+	for e in defs.enemies:
+		_gimmick(e, defs)
 	for d in raw["recipes"]:
 		var r := RecipeDef.new()
 		r.index = defs.recipes.size()
@@ -87,4 +111,42 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.pass_max_speed = d["pass_max_speed"]
 	r.input_delay_turns = d["input_delay_turns"]
 	r.reconnect_wait_ms = d["reconnect_wait_ms"]
+	r.skill_proc_bp_per_level = d["skill_proc_bp_per_level"]
+	r.skill_power_bp_per_level = d["skill_power_bp_per_level"]
 	return r
+
+
+## enemies.json 기믹 딕셔너리 → EnemyDef 정수 필드. 분열 자식은 모든 적을 읽은 뒤에 찾는다.
+static func _gimmick(e: EnemyDef, defs: Defs) -> void:
+	var g := e.gimmick
+	if g.is_empty():
+		return
+	match g["type"]:
+		"dash":
+			e.gimmick_type = SimConst.Gimmick.DASH
+			e.g_speed_bp = g["speed_bp"]
+			e.g_ticks = ms_to_ticks(g["duration_ms"])
+		"armor":
+			e.gimmick_type = SimConst.Gimmick.ARMOR
+			e.g_reduction_bp = g["reduction_bp"]
+			e.g_charges = g["charges"]
+		"regen":
+			e.gimmick_type = SimConst.Gimmick.REGEN
+			e.g_hp_per_sec = g["hp_per_sec"]
+		"phase2":
+			e.gimmick_type = SimConst.Gimmick.PHASE2
+			e.g_threshold_bp = g["threshold_bp"]
+			e.g_speed_bp = g["speed_bp"]
+		"split":
+			e.gimmick_type = SimConst.Gimmick.SPLIT
+			e.g_child_index = defs.enemy_by_id[g["child"]].index
+			e.g_count = g["count"]
+		"aura_regen":
+			e.gimmick_type = SimConst.Gimmick.AURA_REGEN
+			e.g_radius = g["radius"]
+			e.g_hp_per_sec = g["hp_per_sec"]
+		"hack":
+			e.gimmick_type = SimConst.Gimmick.HACK
+			e.g_interval_ticks = maxi(1, ms_to_ticks(g["interval_ms"]))
+			e.g_ticks = ms_to_ticks(g["duration_ms"])
+			e.g_speed_bp = g["speed_bp"]

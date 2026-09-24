@@ -23,3 +23,5 @@ var free_max_speed: int
 var pass_max_speed: int
 var input_delay_turns: int
 var reconnect_wait_ms: int
+var skill_proc_bp_per_level: int
+var skill_power_bp_per_level: int

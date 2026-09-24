@@ -52,3 +52,47 @@ func test_rules_times_in_ticks() -> void:
 func test_recipes() -> void:
 	assert_eq(defs.recipes[0].ingredients, ["silicon", "germanium", "silicon_wafer"])
 	assert_eq(defs.recipes[0].result, "transistor")
+
+
+func test_unit_skills_resolved() -> void:
+	var cpu: UnitDef = defs.unit_by_id["cpu"]
+	assert_eq(cpu.skills.size(), 2)
+	assert_eq(cpu.skills[0].id, "cpu_burst")
+	assert_eq(cpu.skills[1].id, "cpu_critical")
+	assert_eq(defs.unit_by_id["silicon"].skills.size(), 0)
+	assert_eq(defs.skills.size(), 43)
+	assert_eq(defs.skill_by_id["cpu_critical"].effect, SimConst.Effect.CRIT)
+
+
+func test_skill_ms_converted_to_ticks() -> void:
+	var c: SkillDef = defs.skill_by_id["cooling_cryofield"]
+	assert_eq(c.trigger, SimConst.Trigger.PERIODIC)
+	assert_eq(c.interval_ticks, 30)
+	assert_eq(c.duration_ticks, 36)
+	assert_eq(c.radius, 3000)
+	assert_eq(c.speed_bp, 6000)
+	assert_eq(defs.skill_by_id["cpu_burst"].duration_ticks, 30)
+	assert_eq(defs.skill_by_id["capacitor_charge"].n, 4)
+
+
+func test_enemy_gimmicks_parsed() -> void:
+	var f: EnemyDef = defs.enemy_by_id["fast"]
+	assert_eq([f.gimmick_type, f.g_speed_bp, f.g_ticks], [SimConst.Gimmick.DASH, 25000, 6])
+	var t: EnemyDef = defs.enemy_by_id["tank"]
+	assert_eq([t.gimmick_type, t.g_reduction_bp, t.g_charges], [SimConst.Gimmick.ARMOR, 7000, 5])
+	var e: EnemyDef = defs.enemy_by_id["elite"]
+	assert_eq([e.gimmick_type, e.g_hp_per_sec], [SimConst.Gimmick.REGEN, 5])
+	var o: EnemyDef = defs.enemy_by_id["overheat"]
+	assert_eq([o.gimmick_type, o.g_threshold_bp, o.g_speed_bp], [SimConst.Gimmick.PHASE2, 5000, 20000])
+	var c: EnemyDef = defs.enemy_by_id["carrier"]
+	assert_eq([c.gimmick_type, c.g_child_index, c.g_count], [SimConst.Gimmick.SPLIT, f.index, 2])
+	var a: EnemyDef = defs.enemy_by_id["boss_commander"]
+	assert_eq([a.gimmick_type, a.g_radius, a.g_hp_per_sec], [SimConst.Gimmick.AURA_REGEN, 2000, 30])
+	var h: EnemyDef = defs.enemy_by_id["boss_hacker"]
+	assert_eq([h.gimmick_type, h.g_interval_ticks, h.g_ticks, h.g_speed_bp], [SimConst.Gimmick.HACK, 160, 160, 5000])
+	assert_eq(defs.enemy_by_id["basic"].gimmick_type, SimConst.Gimmick.NONE)
+
+
+func test_rules_skill_scaling_loaded() -> void:
+	assert_eq(defs.rules.skill_proc_bp_per_level, 500)
+	assert_eq(defs.rules.skill_power_bp_per_level, 1000)
