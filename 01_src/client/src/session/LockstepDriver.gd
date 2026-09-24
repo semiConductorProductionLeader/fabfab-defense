@@ -49,6 +49,10 @@ var _required_from: Array[int] = [0, 0]
 ## 끊긴 턴 (−1 = 연결됨)
 var _disc_turn: Array[int] = [-1, -1]
 var _abandoned: Array[bool] = [false, false]
+## 서버가 알린 나감의 포기 턴 A (구현사항 11 §5). −1 = 없음. A 전까지는 받은 입력을 쓴다
+var _left_at: Array[int] = [-1, -1]
+## peer_left를 받았지만 A를 아직 정하지 않았다 (같은 poll 묶음의 입력을 다 모은 뒤 정한다)
+var _left_pending: Array[bool] = [false, false]
 var _wait_turns := 1200
 var _my_hashes := {}
 var _peer_hashes := {}
@@ -218,6 +222,7 @@ func _collect(hashes_only: bool = false) -> void:
 		elif m["kind"] == "hash" and m["player_id"] != local_player:
 			_peer_hashes[m["turn"]] = m["hash"]
 			_check_hash(m["turn"])
+	_resolve_left()
 
 
 ## 같은 (턴, 플레이어)는 처음 것만 쓴다. 이미 지난 턴은 버린다.
@@ -233,7 +238,11 @@ func _store_input(t: int, p: int, commands: PackedInt32Array) -> void:
 func _needs(p: int, t: int) -> bool:
 	if p == local_player:
 		return true
-	if _solo or _abandoned[p] or _disc_turn[p] >= 0:
+	if _solo:
+		return false
+	if _left_at[p] >= 0:
+		return t < _left_at[p] and t >= _required_from[p]
+	if _abandoned[p] or _disc_turn[p] >= 0:
 		return false
 	return t >= _required_from[p]
 
@@ -326,15 +335,32 @@ func _on_peer_disconnected(p: int) -> void:
 	_add_system(turn, Cmd.make(Cmd.PLAYER_DISCONNECTED, SimConst.SENDER_SYSTEM, p))
 
 
-## 서버가 알린 나감 (구현사항 25 §6): 재접속 대기 없이 다음 턴에 포기
+## 서버가 알린 나감 (구현사항 11 §5, 25 §6): 재접속 대기 없이 포기.
+## 순서 약속 덕분에 p의 입력은 모두 와 있다. p가 앞서 실행한 턴은 p의 입력으로 실행해야 하므로
+## 포기 턴은 _collect가 이번 poll 묶음을 다 모은 뒤 _resolve_left에서 정한다.
 func _on_peer_left(p: int) -> void:
 	if _solo or p == local_player or p < 0 or p >= SimConst.PLAYER_COUNT:
 		return
 	if _abandoned[p] or sim.state.outcome != SimConst.Outcome.NONE:
 		return
-	_disc_turn[p] = -1
 	_abandoned[p] = true
-	_add_system(turn, Cmd.make(Cmd.PLAYER_ABANDONED, SimConst.SENDER_SYSTEM, p))
+	_left_pending[p] = true
+
+
+## 포기 턴 A = max(다음 턴, 받은 p 입력의 마지막 턴 + 1). 끊김 대기 중이었으면 다음 턴.
+func _resolve_left() -> void:
+	for p in SimConst.PLAYER_COUNT:
+		if not _left_pending[p]:
+			continue
+		_left_pending[p] = false
+		var at := turn
+		if _disc_turn[p] < 0:
+			for t in _inputs:
+				if (_inputs[t] as Dictionary).has(p):
+					at = maxi(at, t + 1)
+		_disc_turn[p] = -1
+		_left_at[p] = at
+		_add_system(at, Cmd.make(Cmd.PLAYER_ABANDONED, SimConst.SENDER_SYSTEM, p))
 
 
 func _on_peer_reconnected(p: int) -> void:
