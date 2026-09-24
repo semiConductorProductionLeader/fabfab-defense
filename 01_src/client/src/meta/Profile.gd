@@ -4,6 +4,8 @@ extends RefCounted
 
 const VERSION := 1
 
+## 저장할 때마다 1씩 (MetaContext.save). 서버 사본과 어느 쪽이 새것인지 가른다 (구현사항 29 §5)
+var rev := 0
 var gold := 0
 var diamonds := 0
 var cores := 0
@@ -58,6 +60,7 @@ func card_count(id: String) -> int:
 func to_dict() -> Dictionary:
 	return {
 		"version": VERSION,
+		"rev": rev,
 		"gold": gold, "diamonds": diamonds, "cores": cores, "parts": parts,
 		"cards": cards.duplicate(), "unit_levels": unit_levels.duplicate(), "facility_levels": facility_levels.duplicate(),
 		"pass": pass_state.duplicate(true), "ads": ads.duplicate(true),
@@ -69,6 +72,7 @@ func to_dict() -> Dictionary:
 ## 저장 dict → 프로필. 없거나 타입이 틀린 값은 기본값 (옛 저장·깨진 값도 읽는다).
 static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	var p := Profile.new()
+	p.rev = _int(d, "rev")
 	p.gold = _int(d, "gold")
 	p.diamonds = _int(d, "diamonds")
 	p.cores = _int(d, "cores")
@@ -96,6 +100,14 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.settings["sound"] = st.get("sound", true) == true
 		p.settings["vibration"] = st.get("vibration", true) == true
 	return p
+
+
+## 모든 필드를 제자리에 복사한다 (서버 것을 받을 때, 29 §5). 화면·판이 들고 있는 참조가 그대로 맞다
+func copy_from(other: Profile) -> void:
+	for prop in get_property_list():
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v: Variant = other.get(prop["name"])
+			set(prop["name"], v.duplicate(true) if v is Dictionary or v is Array else v)
 
 
 static func _int(d: Dictionary, k: String, default: int = 0) -> int:

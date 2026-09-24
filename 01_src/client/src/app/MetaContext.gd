@@ -25,6 +25,10 @@ var matchmaker: Matchmaker
 var server_url := ""
 ## 재접속 정보 (구현사항 27 §6). 시계는 now()
 var resume: ResumeStore
+## 게스트 계정 (구현사항 29 §5). setup은 메모리, create_default만 파일
+var accounts: AccountStore
+## 프로필 서버 동기화. 서버 주소가 있을 때만 (use_server)
+var sync: ProfileSync
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
 var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
 var rng: RandomNumberGenerator
@@ -42,6 +46,7 @@ static func create_default() -> MetaContext:
 	rng.randomize()
 	c.setup(LocalMetaStore.new(), func() -> int: return int(Time.get_unix_time_from_system()), rng)
 	c.utc_offset_sec = int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	c.accounts = AccountStore.new(AccountStore.DEFAULT_PATH)
 	return c
 
 
@@ -61,6 +66,7 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	iap = FakeIap.new()
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
+	accounts = AccountStore.new()
 	resume.now_unix_fn = func() -> int: return now()
 	iap.purchased.connect(_on_purchased)
 	ads.finished.connect(_on_ad_finished)
@@ -73,7 +79,27 @@ func use_server(url: String) -> void:
 	server_url = url
 	var mm := ServerMatchmaker.new(url, func() -> Dictionary: return ServerProtocol.meta_of(profile, meta, defs, now()))
 	mm.connection_factory = func() -> ServerConnection: return connection_factory.call()
+	mm.accounts = accounts
 	matchmaker = mm
+	sync = ProfileSync.new(url, accounts, func() -> Profile: return profile)
+	sync.connection_factory = func() -> ServerConnection: return connection_factory.call()
+	sync.adopted.connect(_on_adopted)
+	sync.start()
+
+
+## 매 프레임 (App._process): 프로필 동기화
+func advance(delta_sec: float) -> void:
+	if sync != null:
+		sync.advance(delta_sec)
+
+
+## 서버 프로필이 더 새것: 같은 Profile 객체에 넣고 로컬에 저장 (rev를 올리지 않는다, 29 §5)
+func _on_adopted(data: Dictionary, rev: int) -> void:
+	profile.copy_from(Profile.from_dict(ServerProtocol.ints(data), meta))
+	profile.rev = rev
+	if not store.save_profile(profile):
+		printerr("profile save failed")
+	profile_changed.emit()
 
 
 ## 끊긴 판으로 돌아가기 (27 §6)
@@ -92,11 +118,15 @@ func day() -> String:
 	return Shop.day_key(now(), utc_offset_sec)
 
 
-## 프로필을 바꾼 뒤 부른다. 화면이 다시 그리도록 profile_changed를 낸다
+## 프로필을 바꾼 뒤 부른다. rev를 올리고 서버 동기화를 표시한다 (29 §5).
+## 화면이 다시 그리도록 profile_changed를 낸다
 func save() -> bool:
+	profile.rev += 1
 	var ok := store.save_profile(profile)
 	if not ok:
 		printerr("profile save failed")
+	if sync != null:
+		sync.mark_dirty()
 	profile_changed.emit()
 	return ok
 

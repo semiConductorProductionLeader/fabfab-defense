@@ -24,6 +24,30 @@ final class TestMsgs {
         return j("{'t':'hello','version':'" + version + "'}");
     }
 
+    static JsonNode helloAs(String version, String accountId, String secret) {
+        return j("{'t':'hello','version':'" + version + "','account_id':'" + accountId + "','secret':'" + secret + "'}");
+    }
+
+    static JsonNode register() {
+        return j("{'t':'register'}");
+    }
+
+    static JsonNode profileGet() {
+        return j("{'t':'profile_get'}");
+    }
+
+    static JsonNode profilePut(long rev, String data) {
+        return j("{'t':'profile_put','rev':" + rev + ",'data':" + data + "}");
+    }
+
+    static JsonNode leave() {
+        return j("{'t':'leave'}");
+    }
+
+    static JsonNode turn(int n) {
+        return j("{'t':'turn','n':" + n + ",'c':[]}");
+    }
+
     static JsonNode findRandom(int difficulty, String meta) {
         return j("{'t':'find_random','difficulty':" + difficulty + ",'meta':" + meta.replace('"', '\'') + "}");
     }

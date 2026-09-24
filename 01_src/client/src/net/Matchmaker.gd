@@ -4,12 +4,15 @@ extends RefCounted
 
 signal matched(local_player: int)
 signal room_created(code: String)
-## reason = 글자 키 (예: "ROOM_NOT_FOUND")
+## reason = 글자 키 (예: "ROOM_NOT_FOUND"). 글자의 {…} 값은 fail_args
 signal failed(reason: String)
 
 ## 방 코드 글자: 헷갈리는 0, O, 1, I를 뺀 32자
 const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const CODE_LEN := 6
+
+## 마지막 failed 글자에 넣을 값 (예: MATCH_RESTRICTED {n: 분}). 다른 실패는 {} (29 §5)
+var fail_args := {}
 
 
 static func code_valid(code: String) -> bool:

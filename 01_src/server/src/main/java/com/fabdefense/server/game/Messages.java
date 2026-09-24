@@ -1,6 +1,9 @@
 package com.fabdefense.server.game;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +14,9 @@ public final class Messages {
     public static final int MAX_COMMAND_INTS = 160;
     public static final int MAX_LEVEL_ENTRIES = 64;
     public static final int CMD_SIZE = 5;
+    /** profile_put data의 JSON 글자 최대 (29 §3) */
+    public static final int MAX_PROFILE_BYTES = 64 * 1024;
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     public static Map<String, Object> msg(String type, Object... kv) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -31,6 +37,48 @@ public final class Messages {
             throw new BadRequest("t");
         }
         return t.asString();
+    }
+
+    /** hello: account_id·secret은 둘 다 있거나 둘 다 없다 (29 §4). */
+    public record Hello(String version, String accountId, String secret) {
+    }
+
+    public static Hello hello(JsonNode m) throws BadRequest {
+        String version = version(m);
+        boolean hasId = m.has("account_id");
+        boolean hasSecret = m.has("secret");
+        if (hasId != hasSecret) {
+            throw new BadRequest("account");
+        }
+        if (!hasId) {
+            return new Hello(version, null, null);
+        }
+        return new Hello(version, shortString(m, "account_id"), shortString(m, "secret"));
+    }
+
+    /** profile_put: data는 JSON 글자로 (서버는 해석하지 않는다, 29 §3). */
+    public record ProfilePut(long rev, String data) {
+    }
+
+    public static ProfilePut profilePut(JsonNode m) throws BadRequest {
+        JsonNode r = m.get("rev");
+        if (r == null || !r.isIntegralNumber() || !r.canConvertToLong() || r.longValue() < 1) {
+            throw new BadRequest("rev");
+        }
+        JsonNode d = m.get("data");
+        if (d == null || !d.isObject()) {
+            throw new BadRequest("data");
+        }
+        String data = JSON.writeValueAsString(d);
+        if (data.getBytes(StandardCharsets.UTF_8).length > MAX_PROFILE_BYTES) {
+            throw new BadRequest("data");
+        }
+        return new ProfilePut(r.longValue(), data);
+    }
+
+    /** 저장된 프로필 글자 → 보낼 객체 */
+    public static JsonNode parseStored(String data) {
+        return JSON.readTree(data);
     }
 
     public static String version(JsonNode m) throws BadRequest {

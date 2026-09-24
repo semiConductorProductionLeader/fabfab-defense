@@ -4,6 +4,7 @@ import static com.fabdefense.server.game.TestMsgs.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
+import tools.jackson.databind.JsonNode;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CyclicBarrier;
@@ -13,6 +14,9 @@ import org.junit.jupiter.api.Test;
 
 class LobbyTest {
     Lobby lobby;
+    MemoryAccountStore store;
+    Accounts accounts;
+    long now = 1_000_000_000L;
     FakeTimers timers;
     FakeClient a;
     FakeClient b;
@@ -20,14 +24,34 @@ class LobbyTest {
     @BeforeEach
     void setUp() {
         timers = new FakeTimers();
-        lobby = new Lobby(new GameProperties(3, 15000, 60000), new Random(7), timers);
+        store = new MemoryAccountStore();
+        accounts = new Accounts(store, new Random(11), () -> now, TestProps.props());
+        lobby = newLobby(new Random(7), timers);
         a = new FakeClient();
         b = new FakeClient();
     }
 
+    Lobby newLobby(Random rng, FakeTimers t) {
+        return new Lobby(TestProps.props(), rng, t, accounts);
+    }
+
+    /** hello + register (29 §5: 매칭 요청에 로그인이 필요하다) */
+    void enter(FakeClient c, String version) {
+        enter(lobby, c, version);
+    }
+
+    static void enter(Lobby l, FakeClient c, String version) {
+        l.handle(c, hello(version));
+        l.handle(c, register());
+    }
+
+    static String accountOf(FakeClient c) {
+        return (String) c.last("registered").get("account_id");
+    }
+
     void helloBoth(String va, String vb) {
-        lobby.handle(a, hello(va));
-        lobby.handle(b, hello(vb));
+        enter(a, va);
+        enter(b, vb);
     }
 
     @Test
@@ -78,7 +102,7 @@ class LobbyTest {
         lobby.handle(b, findRandom(1, meta(0, 2, 1)));
         assertNull(a.last("matched"));
         FakeClient c = new FakeClient();
-        lobby.handle(c, hello("p1-2"));
+        enter(c, "p1-2");
         lobby.handle(c, findRandom(0, meta(0, 2, 1)));
         assertNull(a.last("matched"), "버전이 다르면 안 모인다");
         assertNull(c.last("matched"));
@@ -131,7 +155,7 @@ class LobbyTest {
         assertEquals(1, cfg.get("difficulty"), "방 난이도");
         assertEquals(List.of(8, 2), cfg.get("facility_bonus"));
         FakeClient c = new FakeClient();
-        lobby.handle(c, hello("v"));
+        enter(c, "v");
         lobby.handle(c, joinRoom(code, meta(0, 2, 1)));
         assertEquals("ROOM_NOT_FOUND", c.last("error").get("code"), "찬 방은 닫힌다");
     }
@@ -217,8 +241,8 @@ class LobbyTest {
         for (int i = 0; i < 3000; i++) {
             FakeClient x = new FakeClient();
             FakeClient y = new FakeClient();
-            lobby.handle(x, hello("p1-1"));
-            lobby.handle(y, hello("p1-1"));
+            enter(x, "p1-1");
+            enter(y, "p1-1");
             waitAsA.accept(x);
             CyclicBarrier go = new CyclicBarrier(2);
             Thread t1 = new Thread(() -> {
@@ -310,7 +334,7 @@ class LobbyTest {
         Map<String, Object> mb = b.last("matched");
         lobby.disconnected(b);
         FakeClient b2 = new FakeClient();
-        lobby.handle(b2, hello("v"));
+        enter(b2, "v");
         lobby.handle(b2, rejoin(mb));
         assertEquals(1, a.last("peer_reconnected").get("player"));
         lobby.handle(a, j("{'t':'snapshot','n':1,'data':{'resume_turn':12}}"));
@@ -331,13 +355,13 @@ class LobbyTest {
         FakeClient x = new FakeClient();
         lobby.handle(x, rejoin(mb));
         assertEquals("BAD_REQUEST", x.last("error").get("code"), "hello 먼저");
-        lobby.handle(x, hello("v"));
+        enter(x, "v");
         lobby.handle(x, j("{'t':'rejoin','match_id':'nope','token':'" + mb.get("token") + "'}"));
         assertEquals("REJOIN_FAILED", x.last("error").get("code"));
         lobby.handle(x, j("{'t':'rejoin','match_id':'" + mb.get("match_id") + "','token':'bad'}"));
         assertEquals(2, x.of("error").stream().filter(e -> "REJOIN_FAILED".equals(e.get("code"))).count());
         FakeClient y = new FakeClient();
-        lobby.handle(y, hello("w"));
+        enter(y, "w");
         lobby.handle(y, rejoin(mb));
         assertEquals("REJOIN_FAILED", y.last("error").get("code"), "버전 다름");
         assertNull(a.last("peer_reconnected"));
@@ -349,11 +373,11 @@ class LobbyTest {
         Map<String, Object> mb = b.last("matched");
         lobby.disconnected(b);
         FakeClient b2 = new FakeClient();
-        lobby.handle(b2, hello("v"));
+        enter(b2, "v");
         lobby.handle(b2, findRandom(0, meta(0, 2, 1)));
         lobby.handle(b2, rejoin(mb));
         FakeClient c = new FakeClient();
-        lobby.handle(c, hello("v"));
+        enter(c, "v");
         lobby.handle(c, findRandom(0, meta(0, 2, 1)));
         assertNull(c.last("matched"), "rejoin한 연결은 대기열에서 빠진다");
     }
@@ -363,17 +387,17 @@ class LobbyTest {
     void deadlineRacingSnapshotPicksOne() throws Exception {
         for (int i = 0; i < 2000; i++) {
             FakeTimers t = new FakeTimers();
-            Lobby l = new Lobby(new GameProperties(3, 15000, 60000), new Random(i), t);
+            Lobby l = newLobby(new Random(i), t);
             FakeClient x = new FakeClient();
             FakeClient y = new FakeClient();
-            l.handle(x, hello("v"));
-            l.handle(y, hello("v"));
+            enter(l, x, "v");
+            enter(l, y, "v");
             l.handle(x, findRandom(0, meta(0, 2, 1)));
             l.handle(y, findRandom(0, meta(0, 2, 1)));
             Map<String, Object> my = y.last("matched");
             l.disconnected(y);
             FakeClient y2 = new FakeClient();
-            l.handle(y2, hello("v"));
+            enter(l, y2, "v");
             l.handle(y2, rejoin(my));
             CyclicBarrier go = new CyclicBarrier(2);
             Thread t1 = new Thread(() -> {
@@ -392,5 +416,192 @@ class LobbyTest {
             boolean left = x.last("peer_left") != null;
             assertTrue(rejoined ^ left, "하나만 (반복 " + i + "): rejoined=" + rejoined + " left=" + left);
         }
+    }
+
+    // ---- 29 계정 ----
+
+    @Test
+    void registerLogsInAndNextRequestWorks() {
+        lobby.handle(a, hello("v"));
+        lobby.handle(a, register());
+        Map<String, Object> r = a.last("registered");
+        assertEquals(10, ((String) r.get("account_id")).length());
+        assertEquals(64, ((String) r.get("secret")).length());
+        lobby.handle(a, findRandom(0, meta(0, 2, 1)));
+        assertNull(a.last("error"), "등록 뒤 이어서 보낸 매칭 요청은 로그인된 상태로");
+    }
+
+    @Test
+    void helloWithAccountLogsIn() {
+        enter(a, "v");
+        Map<String, Object> r = a.last("registered");
+        FakeClient c = new FakeClient();
+        lobby.handle(c, helloAs("v", (String) r.get("account_id"), (String) r.get("secret")));
+        assertEquals(1, c.of("welcome").size());
+        enter(b, "v");
+        lobby.handle(c, findRandom(0, meta(0, 2, 1)));
+        lobby.handle(b, findRandom(0, meta(0, 2, 1)));
+        assertNotNull(c.last("matched"));
+    }
+
+    @Test
+    void wrongSecretFailsButRegisterStillWorks() {
+        enter(a, "v");
+        FakeClient c = new FakeClient();
+        lobby.handle(c, helloAs("v", accountOf(a), "0".repeat(64)));
+        assertEquals("AUTH_FAILED", c.last("error").get("code"));
+        assertTrue(c.of("welcome").isEmpty());
+        lobby.handle(c, findRandom(0, meta(0, 2, 1)));
+        assertEquals("AUTH_REQUIRED", c.last("error").get("code"));
+        lobby.handle(c, register());
+        assertNotNull(c.last("registered"), "버전은 받아 두었으므로 등록할 수 있다");
+    }
+
+    @Test
+    void requestsWithoutLoginAreAuthRequired() {
+        lobby.handle(a, hello("v"));
+        List<JsonNode> reqs = List.of(findRandom(0, meta(0, 2, 1)), createRoom(0, meta(0, 2, 1)),
+                joinRoom("ABCDEF", meta(0, 2, 1)), profileGet(), profilePut(1, "{}"));
+        for (JsonNode m : reqs) {
+            int before = a.of("error").size();
+            lobby.handle(a, m);
+            assertEquals(before + 1, a.of("error").size(), m.toString());
+            assertEquals("AUTH_REQUIRED", a.last("error").get("code"), m.toString());
+        }
+        assertFalse(a.closed, "연결은 둔다");
+    }
+
+    @Test
+    void helloAgainWithoutAccountLogsOut() {
+        enter(a, "v");
+        lobby.handle(a, hello("v"));
+        lobby.handle(a, findRandom(0, meta(0, 2, 1)));
+        assertEquals("AUTH_REQUIRED", a.last("error").get("code"));
+    }
+
+    @Test
+    void registerNeedsHelloAndNoLogin() {
+        lobby.handle(a, register());
+        assertEquals("BAD_REQUEST", a.last("error").get("code"));
+        assertNull(a.last("registered"));
+        enter(b, "v");
+        lobby.handle(b, register());
+        assertEquals("BAD_REQUEST", b.last("error").get("code"));
+        assertEquals(1, b.of("registered").size());
+    }
+
+    @Test
+    void profileRoundTripAndStale() {
+        enter(a, "v");
+        lobby.handle(a, profileGet());
+        assertEquals(0L, ((Number) a.last("profile").get("rev")).longValue());
+        assertNull(a.last("profile").get("data"));
+        lobby.handle(a, profilePut(3, "{'gold':7}"));
+        assertEquals(3L, ((Number) a.last("profile_saved").get("rev")).longValue());
+        lobby.handle(a, profilePut(3, "{'gold':8}"));
+        assertEquals(3L, ((Number) a.last("profile_stale").get("rev")).longValue());
+        lobby.handle(a, profileGet());
+        JsonNode data = (JsonNode) a.last("profile").get("data");
+        assertEquals(7, data.get("gold").asInt());
+        assertEquals(3L, ((Number) a.last("profile").get("rev")).longValue());
+    }
+
+    @Test
+    void profilesAreSeparatePerAccount() {
+        enter(a, "v");
+        enter(b, "v");
+        lobby.handle(a, profilePut(5, "{'gold':1}"));
+        lobby.handle(b, profileGet());
+        assertNull(b.last("profile").get("data"), "남의 프로필은 안 보인다");
+    }
+
+    FakeClient[] matchedPair() {
+        enter(a, "v");
+        enter(b, "v");
+        lobby.handle(a, findRandom(0, meta(0, 2, 1)));
+        lobby.handle(b, findRandom(0, meta(0, 2, 1)));
+        assertNotNull(a.last("matched"));
+        return new FakeClient[] {a, b};
+    }
+
+    @Test
+    void leaveAfterTurnWithPartnerIsRecorded() {
+        matchedPair();
+        lobby.handle(a, turn(0));
+        lobby.handle(a, leave());
+        assertEquals(1, store.leavesSince(accountOf(a), 0).size());
+        assertEquals(0, store.leavesSince(accountOf(b), 0).size());
+        lobby.handle(b, leave());
+        assertEquals(0, store.leavesSince(accountOf(b), 0).size(), "동료가 떠난 판은 안 센다");
+    }
+
+    @Test
+    void leaveWithoutTurnIsNotRecorded() {
+        matchedPair();
+        lobby.handle(a, leave());
+        assertEquals(0, store.leavesSince(accountOf(a), 0).size(), "늦게 잡힌 판에서 바로 나가기");
+    }
+
+    @Test
+    void newRequestDuringMatchCountsAsLeave() {
+        matchedPair();
+        lobby.handle(a, turn(0));
+        lobby.handle(a, createRoom(0, meta(0, 2, 1)));
+        assertEquals(1, store.leavesSince(accountOf(a), 0).size(), "leave 대신 새 요청으로 피하지 못한다");
+    }
+
+    @Test
+    void disconnectIsNotRecorded() {
+        matchedPair();
+        lobby.handle(a, turn(0));
+        lobby.disconnected(a);
+        assertEquals(0, store.leavesSince(accountOf(a), 0).size());
+    }
+
+    @Test
+    void restrictedFindRandomButRoomsWork() {
+        enter(a, "v");
+        String id = accountOf(a);
+        for (int i = 0; i < 3; i++) {
+            accounts.recordLeave(id);
+        }
+        now += 60_000;
+        lobby.handle(a, findRandom(0, meta(0, 2, 1)));
+        assertEquals("MATCH_RESTRICTED", a.last("error").get("code"));
+        assertEquals(240L, ((Number) a.last("error").get("seconds")).longValue());
+        enter(b, "v");
+        lobby.handle(b, findRandom(0, meta(0, 2, 1)));
+        assertNull(b.last("matched"), "제한된 쪽은 대기열에 없다");
+        lobby.handle(a, createRoom(0, meta(0, 2, 1)));
+        assertNotNull(a.last("room_created"), "친구 방은 막지 않는다");
+        now += 4 * 60_000;
+        lobby.handle(a, findRandom(0, meta(0, 2, 1)));
+        assertNotNull(a.last("matched"), "제한이 끝나면 된다");
+    }
+
+    // ---- 29 핑 입력 지연 ----
+
+    int matchedDelay(int rttA, int rttB) {
+        a.rtt = rttA;
+        b.rtt = rttB;
+        matchedPair();
+        int da = ((Number) a.last("matched").get("delay")).intValue();
+        assertEquals(da, ((Number) b.last("matched").get("delay")).intValue(), "두 자리 같은 D");
+        return da;
+    }
+
+    @Test
+    void matchedDelayFromBothRtts() {
+        assertEquals(5, matchedDelay(180, 180));
+    }
+
+    @Test
+    void matchedDelayWithOneUnknown() {
+        assertEquals(5, matchedDelay(-1, 180));
+    }
+
+    @Test
+    void matchedDelayBothUnknownIsMin() {
+        assertEquals(3, matchedDelay(-1, -1));
     }
 }

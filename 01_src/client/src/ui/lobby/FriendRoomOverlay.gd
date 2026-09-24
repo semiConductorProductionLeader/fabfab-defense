@@ -109,7 +109,7 @@ func _on_failed(reason: String) -> void:
 	if not _active:
 		return
 	_active = false
-	error_label.text = tr(reason)
+	error_label.text = tr(reason).format(ctx.matchmaker.fail_args)
 
 
 func _on_matched(lp: int) -> void:

@@ -48,6 +48,11 @@ func boot(args: PackedStringArray) -> void:
 		show_title()
 
 
+func _process(delta: float) -> void:
+	if auto_process and ctx != null:
+		ctx.advance(delta)
+
+
 ## 서버 주소: 실행 인자 --server=… 가 프로젝트 설정 fabdefense/network/server_url보다 먼저 (구현사항 25 §6)
 static func server_url(args: PackedStringArray) -> String:
 	for a in args:
@@ -80,6 +85,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
+				if ctx.sync != null:
+					ctx.sync.flush()
 			if current is MatchScreen:
 				(current as MatchScreen).touch_resume()
 

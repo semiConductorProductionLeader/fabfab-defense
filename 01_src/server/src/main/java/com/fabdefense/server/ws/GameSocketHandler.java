@@ -3,14 +3,19 @@ package com.fabdefense.server.ws;
 import com.fabdefense.server.game.Client;
 import com.fabdefense.server.game.Lobby;
 import com.fabdefense.server.game.Messages;
+import com.fabdefense.server.game.RttMeter;
+import com.fabdefense.server.game.Timers;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -27,14 +32,20 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     private final Lobby lobby;
     private final ObjectMapper json;
+    private final Timers timers;
+    private final long pingMs;
 
-    public GameSocketHandler(Lobby lobby, ObjectMapper json) {
+    /** pingMs마다 ping 프레임으로 핑을 잰다 (29 §3) */
+    public GameSocketHandler(Lobby lobby, ObjectMapper json, Timers timers, long pingMs) {
         this.lobby = lobby;
         this.json = json;
+        this.timers = timers;
+        this.pingMs = pingMs;
     }
 
     private final class SocketClient implements Client {
         private final WebSocketSession session;
+        final RttMeter rtt = new RttMeter();
 
         SocketClient(WebSocketSession raw) {
             this.session = new ConcurrentWebSocketSessionDecorator(raw, SEND_TIME_LIMIT_MS, SEND_BUFFER_BYTES);
@@ -63,6 +74,26 @@ public class GameSocketHandler extends TextWebSocketHandler {
         }
 
         @Override
+        public int rttMs() {
+            return rtt.rttMs();
+        }
+
+        /** ping 한 번 보내고 다음을 건다. 닫힌 세션이면 멈춘다. */
+        void pingLoop() {
+            if (!session.isOpen()) {
+                return;
+            }
+            try {
+                session.sendMessage(new PingMessage(ByteBuffer.wrap(rtt.ping(System.nanoTime()))));
+            } catch (IOException | RuntimeException e) {
+                log.debug("ping failed: {}", e.toString());
+                closeWith(CloseStatus.SESSION_NOT_RELIABLE);
+                return;
+            }
+            timers.schedule(this::pingLoop, pingMs);
+        }
+
+        @Override
         public void close() {
             try {
                 session.close();
@@ -74,7 +105,19 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        session.getAttributes().put(CLIENT, new SocketClient(session));
+        SocketClient c = new SocketClient(session);
+        session.getAttributes().put(CLIENT, c);
+        c.pingLoop();
+    }
+
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+        if (session.getAttributes().get(CLIENT) instanceof SocketClient c) {
+            ByteBuffer b = message.getPayload().duplicate();
+            byte[] bytes = new byte[b.remaining()];
+            b.get(bytes);
+            c.rtt.pong(bytes, System.nanoTime());
+        }
     }
 
     @Override

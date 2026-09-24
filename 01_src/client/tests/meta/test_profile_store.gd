@@ -44,6 +44,42 @@ func test_dict_roundtrip() -> void:
 	assert_typeof(q.pass_state["claimed_free"][0], TYPE_INT)
 
 
+## 29 §5 프로필 버전
+func test_rev_roundtrip_and_old_save_is_zero() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.rev, 0)
+	p.rev = 12
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.rev, 12)
+	assert_typeof(q.rev, TYPE_INT)
+	assert_eq(Profile.from_dict({"version": 1, "gold": 3}, meta).rev, 0)
+
+
+func test_copy_from_copies_every_field() -> void:
+	var p := Profile.new_from(meta)
+	p.rev = 5
+	p.gold = 1
+	p.diamonds = 2
+	p.cores = 3
+	p.parts = 4
+	p.cards["silicon"] = 7
+	p.unit_levels["cpu"] = 4
+	p.facility_levels["cleanroom_filter"] = 3
+	p.pass_state = {"season": 2, "xp": 350, "premium": true, "claimed_free": [1, 2], "claimed_premium": [1]}
+	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
+	p.ad_free = true
+	p.starter_pack_bought = true
+	p.difficulty = 1
+	p.settings["locale"] = "ja"
+	var q := Profile.new_from(meta)
+	q.copy_from(p)
+	assert_eq(q.to_dict(), p.to_dict())
+	p.cards["silicon"] = 99
+	p.pass_state["claimed_free"].append(3)
+	assert_eq(q.cards["silicon"], 7, "깊은 복사")
+	assert_eq(q.pass_state["claimed_free"], [1, 2])
+
+
 func test_from_old_dict_fills_defaults() -> void:
 	var q := Profile.from_dict({"version": 1, "gold": 50}, meta)
 	assert_eq(q.gold, 50)

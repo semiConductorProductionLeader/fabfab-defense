@@ -45,6 +45,25 @@ class MatchTest {
         assertEquals(a.last("hash"), b.last("hash"));
     }
 
+    /** 29 §3 이탈 제재: 동료를 두고 떠난 경우만 센다 */
+    @Test
+    void leaveCountsOnlyAfterTurnWithPartnerPresent() throws Exception {
+        assertFalse(m.leave(0, a), "turn을 안 보냈다 (늦게 잡힌 판)");
+        Match m2 = match(a, b);
+        m2.relay(0, a, Messages.turn(j("{'t':'turn','n':1,'c':[]}")));
+        m2.relay(1, b, Messages.hash(j("{'t':'hash','n':1,'h':1}")));
+        assertFalse(m2.leave(1, b), "hash만 보낸 자리는 안 센다");
+        assertFalse(m2.leave(0, a), "동료가 이미 떠났다");
+        Match m3 = match(a, b);
+        m3.relay(0, a, Messages.turn(j("{'t':'turn','n':1,'c':[]}")));
+        assertTrue(m3.leave(0, a));
+        assertFalse(m3.leave(0, a), "두 번째는 없음");
+        Match m4 = match(a, b);
+        m4.relay(0, a, Messages.turn(j("{'t':'turn','n':1,'c':[]}")));
+        m4.disconnected(1, b);
+        assertTrue(m4.leave(0, a), "동료가 끊겨 돌아올 수 있으면 센다 (GONE 아님)");
+    }
+
     @Test
     void leaveTellsPartnerOnceAndStopsRelay() throws Exception {
         m.relay(0, a, Messages.turn(j("{'t':'turn','n':1,'c':[]}")));
