@@ -1,0 +1,64 @@
+extends GutTest
+## 구현사항 09 §8 레시피북 재료 표시
+
+var sim: Simulation
+
+
+func before_each() -> void:
+	sim = TestSim.make(7, true)
+
+
+func test_rows_filter_by_result_grade() -> void:
+	for g in [2, 3, 4]:
+		var rows := RecipeBookModel.rows(sim.state, sim.defs, 0, g)
+		assert_eq(rows.size(), 6, "등급 %d" % g)
+		for r in rows:
+			assert_eq(sim.defs.unit_by_id[r["result"]].grade, g)
+
+
+func test_rows_match_recipe_system() -> void:
+	# transistor = silicon + germanium + silicon_wafer
+	TestSim.give(sim, 0, "silicon", 0)
+	TestSim.put(sim, 0, "germanium", sim.defs.map.zone_tiles[0][0])
+	var row := _row_for("transistor")
+	assert_eq(row["materials"].map(func(m: Dictionary) -> bool: return m["owned"]), [true, true, false])
+	assert_false(row["can_combine"])
+	TestSim.give(sim, 0, "silicon_wafer", 1)
+	row = _row_for("transistor")
+	assert_true(row["can_combine"])
+	var recipe: RecipeDef = sim.defs.recipes[row["recipe_index"]]
+	assert_false(RecipeSystem.find_ingredients(sim.state.players[0], recipe).is_empty())
+
+
+func test_other_zone_units_not_counted() -> void:
+	TestSim.give(sim, 1, "silicon", 0)
+	var row := _row_for("transistor")
+	assert_false(row["materials"][0]["owned"])
+
+
+func test_full_bench_without_bench_material_cannot_combine() -> void:
+	var p := sim.state.players[0]
+	var zt: Array = sim.defs.map.zone_tiles[0]
+	TestSim.put(sim, 0, "silicon", zt[0])
+	TestSim.put(sim, 0, "germanium", zt[1])
+	TestSim.put(sim, 0, "silicon_wafer", zt[2])
+	for i in p.bench.size():
+		TestSim.give(sim, 0, "gold", i)
+	assert_false(_row_for("transistor")["can_combine"], "결과 넣을 칸 없음")
+
+
+func test_duplicate_materials_need_two_units() -> void:
+	var r := RecipeDef.new()
+	r.index = 0
+	r.ingredients = ["silicon", "silicon", "copper"]
+	r.result = "transistor"
+	TestSim.give(sim, 0, "silicon", 0)
+	var row := RecipeBookModel.row(sim.state.players[0], r)
+	assert_eq(row["materials"].map(func(m: Dictionary) -> bool: return m["owned"]), [true, false, false])
+
+
+func _row_for(result: String) -> Dictionary:
+	for r in RecipeBookModel.rows(sim.state, sim.defs, 0, sim.defs.unit_by_id[result].grade):
+		if r["result"] == result:
+			return r
+	return {}
