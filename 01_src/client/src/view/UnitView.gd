@@ -24,8 +24,11 @@ func setup(u: UnitState, vd: ViewData) -> void:
 	if frames:
 		_anim = AnimatedSprite2D.new()
 		_anim.sprite_frames = frames
-		var fw := frames.get_frame_texture(ViewData.ATTACK_ANIM, 0).get_width()
-		_anim.scale = Vector2.ONE * SIZE / fw
+		# 정지 스프라이트와 같은 픽셀 배율: 공격 프레임은 이펙트 여백 때문에 정지보다 클 수 있다 (09 §5)
+		if _static.texture:
+			_anim.scale = _static.scale
+		else:
+			_anim.scale = Vector2.ONE * SIZE / frames.get_frame_texture(ViewData.ATTACK_ANIM, 0).get_width()
 		_anim.visible = false
 		_anim.animation_finished.connect(_on_attack_done)
 		add_child(_anim)

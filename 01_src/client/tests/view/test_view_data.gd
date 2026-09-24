@@ -67,3 +67,16 @@ func test_translations_loaded() -> void:
 	assert_eq(tr("RETRY"), "다시 하기")
 	TranslationServer.set_locale("en")
 	assert_eq(tr("RETRY"), "Play again")
+
+
+## 공격 시트는 정지 스프라이트와 같은 픽셀 배율 (공격 때 캐릭터 크기가 바뀌지 않는다, 구현사항 09 §5)
+func test_attack_anim_same_pixel_scale_as_static() -> void:
+	var sim := TestSim.make()
+	for u in DataFiles.load_raw()["units"]:
+		var st := sim.state.new_unit(sim.defs.unit_by_id[u["id"]], 0)
+		var v := UnitView.new()
+		v.setup(st, vd)
+		var s: Sprite2D = v.get_child(0)
+		var a: AnimatedSprite2D = v.get_child(1)
+		assert_eq(a.scale, s.scale, u["id"])
+		v.free()
