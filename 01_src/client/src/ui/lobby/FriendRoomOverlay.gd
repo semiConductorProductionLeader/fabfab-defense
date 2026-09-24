@@ -1,0 +1,113 @@
+class_name FriendRoomOverlay
+extends Overlay
+## 친구 초대 (구현사항 15 §6): 방 만들기(코드 표시·복사) / 코드 입력. 닫으면 매칭을 취소한다.
+
+signal matched(local_player: int)
+
+var ctx: MetaContext
+var create_button: Button
+var join_mode_button: Button
+var code_label: Label
+var copy_button: Button
+var waiting_label: Label
+var code_edit: LineEdit
+var join_button: Button
+var error_label: Label
+var _choose: Control
+var _host: Control
+var _join: Control
+var _active := false
+
+
+func setup(p_ctx: MetaContext) -> void:
+	ctx = p_ctx
+	build_panel(Vector2(90, 520), Vector2(900, 800), tr("MODE_FRIEND"))
+	_choose = _box()
+	create_button = UiKit.button(_choose, Vector2(150, 120), Vector2(600, 150), tr("ROOM_CREATE"), 46)
+	join_mode_button = UiKit.button(_choose, Vector2(150, 320), Vector2(600, 150), tr("ROOM_JOIN"), 46)
+	_host = _box()
+	code_label = UiKit.label(_host, Vector2(0, 60), Vector2(840, 160), 110, HORIZONTAL_ALIGNMENT_CENTER)
+	copy_button = UiKit.button(_host, Vector2(270, 250), Vector2(300, 110), tr("COPY"), 40)
+	waiting_label = UiKit.label(_host, Vector2(0, 400), Vector2(840, 80), 38, HORIZONTAL_ALIGNMENT_CENTER)
+	waiting_label.text = tr("ROOM_WAITING")
+	_join = _box()
+	code_edit = LineEdit.new()
+	code_edit.position = Vector2(170, 80)
+	code_edit.size = Vector2(500, 140)
+	code_edit.max_length = Matchmaker.CODE_LEN
+	code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	code_edit.add_theme_font_size_override("font_size", 80)
+	code_edit.placeholder_text = tr("ROOM_CODE")
+	_join.add_child(code_edit)
+	join_button = UiKit.button(_join, Vector2(270, 260), Vector2(300, 120), tr("JOIN"), 42)
+	error_label = UiKit.label(_join, Vector2(0, 410), Vector2(840, 80), 36, HORIZONTAL_ALIGNMENT_CENTER)
+	error_label.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
+	create_button.pressed.connect(_on_create)
+	join_mode_button.pressed.connect(func() -> void: _show(_join))
+	copy_button.pressed.connect(func() -> void: DisplayServer.clipboard_set(code_label.text))
+	join_button.pressed.connect(_on_join)
+	ctx.matchmaker.room_created.connect(_on_room_created)
+	ctx.matchmaker.failed.connect(_on_failed)
+	ctx.matchmaker.matched.connect(_on_matched)
+
+
+func _box() -> Control:
+	var c := Control.new()
+	c.position = Vector2(30, 120)
+	c.size = Vector2(840, 640)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(c)
+	return c
+
+
+func _show(box: Control) -> void:
+	for b in [_choose, _host, _join]:
+		b.visible = b == box
+
+
+func begin() -> void:
+	_active = false
+	code_edit.text = ""
+	error_label.text = ""
+	code_label.text = ""
+	_show(_choose)
+	open()
+
+
+func _on_create() -> void:
+	_active = true
+	_show(_host)
+	ctx.matchmaker.create_room(ctx.profile.difficulty)
+
+
+func _on_room_created(code: String) -> void:
+	if _active:
+		code_label.text = code
+
+
+func _on_join() -> void:
+	error_label.text = ""
+	_active = true
+	ctx.matchmaker.join_room(code_edit.text.strip_edges().to_upper())
+
+
+func _on_failed(reason: String) -> void:
+	if not _active:
+		return
+	_active = false
+	error_label.text = tr(reason)
+
+
+func _on_matched(lp: int) -> void:
+	if not _active:
+		return
+	_active = false
+	close()
+	matched.emit(lp)
+
+
+func close() -> void:
+	if _active:
+		_active = false
+		ctx.matchmaker.cancel()
+	super()

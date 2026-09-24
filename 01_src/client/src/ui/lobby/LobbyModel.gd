@@ -1,0 +1,216 @@
+class_name LobbyModel
+extends RefCounted
+## 로비 화면용 순수 로직 (구현사항 15 §9). 모두 읽기 전용: 프로필을 바꾸지 않는다.
+
+enum { READY, MAX, NO_GOLD, NO_CARDS, NO_CORES, ACQUIRE, LEVEL_UP, NO_PARTS, NO_DIAMONDS, OWNED,
+	CLAIMED, CLAIMABLE, LOCKED, PREMIUM_LOCKED }
+
+const CURRENCIES := ["gold", "diamonds", "cores", "parts"]
+const CONFIRM_SECONDS := 7 * 86400
+
+
+static func currency(p: Profile) -> Array:
+	return CURRENCIES.map(func(k: String) -> Dictionary: return {"kind": k, "amount": p.get(k)})
+
+
+static func _owned(p: Profile, u: UnitDef) -> int:
+	return p.cores if u.grade == SimConst.Grade.LEGENDARY else p.card_count(u.id)
+
+
+## 등급 순(같은 등급은 정의 순)
+static func unit_rows(p: Profile, meta: MetaDefs, defs: Defs) -> Array:
+	var out := []
+	for g in defs.units_by_grade.size():
+		for u: UnitDef in defs.units_by_grade[g]:
+			out.append({
+				"unit_id": u.id, "grade": u.grade, "level": p.unit_level(u.id),
+				"max": meta.unit_levels()["max_level"], "owned": _owned(p, u),
+				"can_upgrade": UnitUpgrade.can_upgrade(p, meta, u),
+			})
+	return out
+
+
+## 레벨 보너스를 반영한 표시용 스탯 (구현사항 15 §5)
+static func unit_stats(p: Profile, _meta: MetaDefs, defs: Defs, unit_id: String) -> Dictionary:
+	var u: UnitDef = defs.unit_by_id[unit_id]
+	var b := defs.unit_levels.bonus(u, p.unit_level(unit_id))
+	var bp := SimConst.BP
+	return {
+		"damage": u.damage * (bp + b[0]) / bp,
+		"range_tiles_x10": u.attack_range / 100,
+		"interval_ms": u.attack_interval_ticks * SimConst.TICK_MS * bp / (bp + b[1]),
+	}
+
+
+static func upgrade_button(p: Profile, meta: MetaDefs, defs: Defs, unit_id: String) -> Dictionary:
+	var u: UnitDef = defs.unit_by_id[unit_id]
+	var c := UnitUpgrade.cost(meta, u, p.unit_level(unit_id))
+	var state := READY
+	if c.is_empty():
+		state = MAX
+	elif p.card_count(unit_id) < c["cards"]:
+		state = NO_CARDS
+	elif p.cores < c["cores"]:
+		state = NO_CORES
+	elif p.gold < c["gold"]:
+		state = NO_GOLD
+	return {"state": state, "cost": c}
+
+
+static func facility_button(p: Profile, meta: MetaDefs, id: String) -> Dictionary:
+	var lv := p.facility_level(id)
+	var c := Facility.cost(meta, id, lv)
+	var state := ACQUIRE if lv == 0 else LEVEL_UP
+	if c.is_empty():
+		state = MAX
+	elif p.parts < c["parts"]:
+		state = NO_PARTS
+	elif p.gold < c["gold"]:
+		state = NO_GOLD
+	return {"state": state, "cost": c}
+
+
+static func box_button(p: Profile, meta: MetaDefs, box_id: String) -> Dictionary:
+	var price: int = meta.box(box_id)["price_diamonds"]
+	return {"state": READY if p.diamonds >= price else NO_DIAMONDS, "price": price}
+
+
+## 오늘 남은 광고 횟수. 제한 없음이면 −1, 없는 종류면 0
+static func ad_left(p: Profile, meta: MetaDefs, kind: String, day: String) -> int:
+	var daily: Dictionary = meta.raw["ads"]["daily"]
+	if not daily.has(kind):
+		return 0
+	var limit: int = daily[kind]
+	if limit < 0:
+		return -1
+	if p.ads.get("day", "") != day:
+		return limit
+	return maxi(0, limit - int(p.ads["counts"].get(kind, 0)))
+
+
+## 지금 시각 기준 패스 상태 (새 시즌이면 빈 상태). 프로필은 바꾸지 않는다
+static func _pass_now(p: Profile, meta: MetaDefs, now: int) -> Dictionary:
+	if SeasonPass.season_index(meta, now) > p.pass_state["season"]:
+		return {"season": SeasonPass.season_index(meta, now), "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []}
+	return p.pass_state
+
+
+static func product_button(p: Profile, meta: MetaDefs, id: String, now: int) -> Dictionary:
+	var prod := meta.product(id)
+	var ok := not prod.is_empty()
+	match id:
+		"ad_free":
+			ok = ok and not p.ad_free
+		"starter_pack":
+			ok = ok and not p.starter_pack_bought
+		"pass_premium":
+			ok = ok and not _pass_now(p, meta, now)["premium"]
+	return {"state": READY if ok else OWNED, "price_krw": prod.get("price_krw", 0)}
+
+
+static func _tier_of(ps: Dictionary, meta: MetaDefs) -> int:
+	var c: Dictionary = meta.raw["pass"]
+	return mini(c["tiers"], int(ps["xp"]) / int(c["xp_per_tier"]))
+
+
+static func tier_rows(p: Profile, meta: MetaDefs, now: int) -> Array:
+	var ps := _pass_now(p, meta, now)
+	var reached := _tier_of(ps, meta)
+	var out := []
+	for t in range(1, int(meta.raw["pass"]["tiers"]) + 1):
+		var row := {"tier": t}
+		for premium in [false, true]:
+			var claimed: Array = ps["claimed_premium" if premium else "claimed_free"]
+			var state := CLAIMABLE
+			if claimed.has(t):
+				state = CLAIMED
+			elif t > reached:
+				state = LOCKED
+			elif premium and not ps["premium"]:
+				state = PREMIUM_LOCKED
+			row["premium" if premium else "free"] = {"item": SeasonPass.reward(meta, t, premium), "state": state}
+		out.append(row)
+	return out
+
+
+static func pass_summary(p: Profile, meta: MetaDefs, now: int) -> Dictionary:
+	var ps := _pass_now(p, meta, now)
+	var c: Dictionary = meta.raw["pass"]
+	var t := _tier_of(ps, meta)
+	var xpt: int = c["xp_per_tier"]
+	var left := SeasonPass.seconds_left(meta, now)
+	return {
+		"tier": t, "xp_in_tier": xpt if t >= c["tiers"] else int(ps["xp"]) % xpt, "xp_per_tier": xpt,
+		"seconds_left": left, "premium": ps["premium"], "confirm_needed": left < CONFIRM_SECONDS,
+	}
+
+
+static func time_left_text(sec: int) -> String:
+	sec = maxi(0, sec)
+	var d := sec / 86400
+	var h := sec % 86400 / 3600
+	if d > 0:
+		return TranslationServer.translate("TIME_DH").format({"d": d, "h": h})
+	return TranslationServer.translate("TIME_HM").format({"h": h, "m": sec % 3600 / 60})
+
+
+## 보상·상자 항목 설명. 정의 항목({min, max} / {grade, count} / {id})과 받은 결과({amount, unit_id?}) 모두
+static func item_text(item: Dictionary, vd: ViewData) -> String:
+	var tr := TranslationServer
+	var kind: String = item["kind"]
+	match kind:
+		"gold", "diamonds", "parts", "cores":
+			var n := ""
+			if item.has("amount"):
+				n = str(item["amount"])
+			elif item["min"] == item["max"]:
+				n = str(item["min"])
+			else:
+				n = "%d~%d" % [item["min"], item["max"]]
+			return tr.translate("ITEM_" + kind.to_upper()).format({"n": n})
+		"cards":
+			var who := ""
+			if item.has("unit_id"):
+				who = vd.name_of("units", item["unit_id"])
+			else:
+				who = tr.translate("GRADE_%d" % item["grade"])
+			return tr.translate("ITEM_CARDS").format({"who": who, "n": item.get("amount", item.get("count", 0))})
+		"box":
+			return tr.translate("BOX_" + String(item["id"]).to_upper())
+	return kind
+
+
+static func counter_limit(p: Profile, meta: MetaDefs, defs: Defs) -> int:
+	return defs.rules.counter_base + Facility.counter_bonus(p, meta)
+
+
+static func room_code_valid(code: String) -> bool:
+	return Matchmaker.code_valid(code)
+
+
+## 버튼 상태 → 버튼 글자 키 (구현사항 15 §4: 누를 수 없는 이유를 글자로)
+static func state_key(state: int) -> String:
+	return {
+		READY: "", MAX: "MAX_LEVEL", NO_GOLD: "NOT_ENOUGH_GOLD", NO_CARDS: "NOT_ENOUGH_CARDS",
+		NO_CORES: "NOT_ENOUGH_CORES", ACQUIRE: "ACQUIRE", LEVEL_UP: "LEVEL_UP",
+		NO_PARTS: "NOT_ENOUGH_PARTS", NO_DIAMONDS: "NOT_ENOUGH_DIAMONDS", OWNED: "OWNED",
+		CLAIMED: "CLAIMED", CLAIMABLE: "CLAIM", LOCKED: "LOCKED", PREMIUM_LOCKED: "PREMIUM_LOCKED",
+	}.get(state, "")
+
+
+## 레벨 구간 보너스 한 줄 ("Lv 3 피해 +10%")
+static func bonus_text(line: Dictionary) -> String:
+	return TranslationServer.translate("BONUS_LINE").format({
+		"lv": line["level"], "what": TranslationServer.translate("BONUS_" + String(line["kind"]).to_upper()),
+		"pct": line["bp"] / 100,
+	})
+
+
+## 표시용 원화 가격 "₩5,900"
+static func krw_text(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return "₩" + s + out

@@ -1,0 +1,186 @@
+class_name LobbyScreen
+extends Control
+## 로비 (구현사항 15 §4·§5): 상단 재화 줄 + 설정, 탭 내용, 하단 탭 4개, 로비 오버레이.
+
+## mode = "solo" | "random" | "friend"
+signal play_requested(mode: String, local_player: int)
+## 언어가 바뀌어 화면을 다시 만들어야 한다
+signal rebuild_requested
+
+enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
+const SCREEN := Vector2(1080, 1920)
+const TAB_KEYS := ["TAB_SHOP", "TAB_UNITS", "TAB_BATTLE", "TAB_PASS"]
+
+var ctx: MetaContext
+var auto_process := true
+var tab := TAB_BATTLE
+var currency_labels: Array[Label] = []
+var settings_button: Button
+var tab_buttons: Array[Button] = []
+var tabs: Array[Control] = []
+var battle_tab: BattleTab
+var units_tab: UnitsTab
+var shop_tab: ShopTab
+var pass_tab: PassTab
+var overlay_root: Control
+var matchmaking: MatchmakingOverlay
+var friend_room: FriendRoomOverlay
+var unit_detail: UnitDetailOverlay
+var facility_detail: FacilityDetailOverlay
+var settings: SettingsOverlay
+var box_result: BoxResultOverlay
+var probability: ProbabilityOverlay
+var confirm: ConfirmOverlay
+var toast: Toast
+
+
+func _init(p_ctx: MetaContext) -> void:
+	ctx = p_ctx
+	size = SCREEN
+	var th := Theme.new()
+	th.default_font_size = 36
+	theme = th
+	var bg := ColorRect.new()
+	bg.color = ViewPalette.BACKGROUND
+	bg.size = SCREEN
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	_build_top_bar()
+	_build_tabs()
+	_build_tab_bar()
+	overlay_root = Control.new()
+	overlay_root.size = SCREEN
+	overlay_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay_root)
+	matchmaking = MatchmakingOverlay.new()
+	matchmaking.setup(ctx)
+	friend_room = FriendRoomOverlay.new()
+	friend_room.setup(ctx)
+	unit_detail = UnitDetailOverlay.new()
+	unit_detail.setup(ctx)
+	facility_detail = FacilityDetailOverlay.new()
+	facility_detail.setup(ctx)
+	settings = SettingsOverlay.new()
+	settings.setup(ctx)
+	box_result = BoxResultOverlay.new()
+	box_result.setup(ctx)
+	probability = ProbabilityOverlay.new()
+	probability.setup(ctx)
+	confirm = ConfirmOverlay.new()
+	toast = Toast.new(Vector2(140, 1560))
+	shop_tab.setup(ctx, self)
+	pass_tab.setup(ctx, self)
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, box_result,
+			probability, confirm, toast]:
+		overlay_root.add_child(n)
+	units_tab.unit_pressed.connect(unit_detail.show_unit)
+	units_tab.facility_pressed.connect(facility_detail.show_facility)
+	settings_button.pressed.connect(settings.open)
+	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
+	matchmaking.matched.connect(func(lp: int) -> void: play_requested.emit("random", lp))
+	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
+	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
+	ctx.profile_changed.connect(refresh)
+	ctx.purchase_finished.connect(_on_purchase_finished)
+	select_tab(TAB_BATTLE)
+
+
+func _build_top_bar() -> void:
+	UiKit.panel(self, Vector2.ZERO, Vector2(1080, 140), Color(0.1, 0.11, 0.15))
+	for i in LobbyModel.CURRENCIES.size():
+		currency_labels.append(UiKit.label(self, Vector2(20 + i * 225, 20), Vector2(215, 100), 32))
+	settings_button = UiKit.button(self, Vector2(940, 20), Vector2(120, 100), tr("SETTINGS_SHORT"), 30)
+
+
+func _build_tabs() -> void:
+	for i in TAB_KEYS.size():
+		var c: Control
+		if i == TAB_BATTLE:
+			battle_tab = BattleTab.new()
+			battle_tab.setup(ctx)
+			battle_tab.mode_pressed.connect(open_mode)
+			c = battle_tab
+		elif i == TAB_SHOP:
+			shop_tab = ShopTab.new()
+			c = shop_tab
+		elif i == TAB_UNITS:
+			units_tab = UnitsTab.new()
+			units_tab.setup(ctx)
+			c = units_tab
+		else:
+			pass_tab = PassTab.new()
+			c = pass_tab
+		c.position = Vector2(0, 140)
+		c.size = Vector2(1080, 1580)
+		add_child(c)
+		tabs.append(c)
+
+
+func _build_tab_bar() -> void:
+	UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), Color(0.1, 0.11, 0.15))
+	for i in TAB_KEYS.size():
+		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40)
+		b.toggle_mode = true
+		b.pressed.connect(select_tab.bind(i))
+		tab_buttons.append(b)
+
+
+func select_tab(i: int) -> void:
+	tab = i
+	for j in tabs.size():
+		tabs[j].visible = j == i
+		tab_buttons[j].set_pressed_no_signal(j == i)
+	refresh()
+
+
+func refresh() -> void:
+	var cur := LobbyModel.currency(ctx.profile)
+	for i in cur.size():
+		currency_labels[i].text = "%s\n%d" % [tr("CUR_" + String(cur[i]["kind"]).to_upper()), cur[i]["amount"]]
+	var t := tabs[tab]
+	if t.has_method("refresh"):
+		t.refresh()
+
+
+## 결제 흐름 (구현사항 15 §7). 상점·패스 탭이 부른다
+func request_purchase(id: String) -> void:
+	if ctx.purchase_pending != "" or not Shop.can_buy(ctx.profile, ctx.meta, id, ctx.now()):
+		return
+	if id == "pass_premium":
+		var ps := LobbyModel.pass_summary(ctx.profile, ctx.meta, ctx.now())
+		if ps["confirm_needed"]:
+			var days: int = ceili(ps["seconds_left"] / 86400.0)
+			confirm.ask(tr("PREMIUM_CONFIRM").format({"n": days}), _purchase.bind(id))
+			return
+	_purchase(id)
+
+
+func _purchase(id: String) -> void:
+	ctx.purchase(id)
+
+
+func _on_purchase_finished(_id: String, granted: bool) -> void:
+	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
+
+
+## 모드 버튼 / 협동 다시 하기
+func open_mode(mode: String) -> void:
+	match mode:
+		"solo":
+			play_requested.emit("solo", 0)
+		"random":
+			matchmaking.begin()
+		"friend":
+			friend_room.begin()
+
+
+func _process(delta: float) -> void:
+	if auto_process:
+		step(delta)
+
+
+## 한 프레임 진행 (테스트가 직접 부른다)
+func step(delta: float) -> void:
+	ctx.matchmaker.advance(delta)
+	matchmaking.advance(delta)
+	toast.advance(delta)
