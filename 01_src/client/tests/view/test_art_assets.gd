@@ -95,3 +95,15 @@ func test_ui_skin_stretch_zone_is_uniform() -> void:
 				fail_test("행 %d 열 %d가 가운데 행과 다르다" % [y, x])
 				return
 	pass_test("가운데가 고르다")
+
+
+## 41 §2·§5: 스플래시 로고 (회사 → 엔진), 엔진 로고 출처, 흰 부트 화면
+func test_splash_assets() -> void:
+	for d in SplashScreen.LOGOS:
+		assert_true(ResourceLoader.exists(d["path"]), d["path"])
+		assert_not_null(load(d["path"]) as Texture2D, d["path"])
+	assert_true(FileAccess.file_exists("res://assets/sprites/splash/GODOT_LOGO_LICENSE.txt"))
+	# 개발자가 처음 넣은 자리에서 splash 폴더로 옮겼다
+	assert_false(FileAccess.file_exists("res://assets/factoryJam.png"))
+	assert_false(ProjectSettings.get_setting("application/boot_splash/show_image", true))
+	assert_eq(ProjectSettings.get_setting("application/boot_splash/bg_color"), Color(1, 1, 1, 1))
