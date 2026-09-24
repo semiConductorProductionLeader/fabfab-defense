@@ -1,0 +1,66 @@
+class_name UiKit
+extends RefCounted
+## 코드로 UI 노드를 만드는 도우미. 씬 파일 대신 코드로 배치한다 (배경 §5 에디터 작업 최소화).
+
+const ICON_DIR := "res://assets/sprites/ui/"
+
+
+static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.size = size
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "", font_size: int = 36, icon_name: String = "") -> Button:
+	var b := Button.new()
+	b.position = pos
+	b.size = size
+	b.text = text
+	b.add_theme_font_size_override("font_size", font_size)
+	if icon_name != "":
+		b.icon = icon(icon_name)
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 56)
+	b.focus_mode = Control.FOCUS_NONE
+	parent.add_child(b)
+	return b
+
+
+static func icon(name: String) -> Texture2D:
+	return load(ICON_DIR + name + ".png")
+
+
+static func icon_rect(parent: Node, pos: Vector2, size: Vector2, name: String) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = icon(name)
+	t.position = pos
+	t.size = size
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	return t
+
+
+static func panel(parent: Node, pos: Vector2, size: Vector2, color: Color) -> Panel:
+	var p := Panel.new()
+	p.position = pos
+	p.size = size
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(12)
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	return p
+
+
+static func set_panel_color(p: Panel, color: Color) -> void:
+	var sb: StyleBoxFlat = p.get_theme_stylebox("panel")
+	sb.bg_color = color

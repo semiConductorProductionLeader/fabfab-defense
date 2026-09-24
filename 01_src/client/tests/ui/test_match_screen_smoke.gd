@@ -1,0 +1,85 @@
+extends GutTest
+## 구현사항 09 §10 인게임 씬 연기(smoke) 테스트. 프레임 대신 step(0.05)를 직접 부른다.
+
+const SCENE := "res://scenes/Match.tscn"
+
+var screen: MatchScreen
+
+
+func before_each() -> void:
+	screen = load(SCENE).instantiate()
+	screen.auto_process = false
+	screen.start(TestSim.config(11, true), 0)
+	add_child_autofree(screen)
+
+
+func _state() -> MatchState:
+	return screen.session.sim.state
+
+
+func _steps(n: int) -> void:
+	for i in n:
+		screen.step(0.05)
+
+
+func _give(zone: int, def_id: String, bench_idx: int) -> UnitState:
+	var u := _state().new_unit(screen.defs.unit_by_id[def_id], zone)
+	_state().players[zone].bench[bench_idx] = u
+	return u
+
+
+func test_runs_frames_without_errors() -> void:
+	_steps(300)
+	assert_gt(_state().tick, 0)
+	assert_eq(_state().tick, 600, "2배속 300턴")
+
+
+func test_enemy_nodes_follow_state() -> void:
+	for i in 10:
+		_steps(30)
+		assert_eq(screen.enemy_layer.count(), _state().enemies.size())
+	assert_gt(_state().enemies.size(), 0)
+
+
+func test_drag_bench_to_tile_places_unit() -> void:
+	_give(0, "silicon", 0)
+	screen.step(0.0)
+	var tile: int = screen.defs.map.zone_tiles[0][0]
+	screen.debug_drag(screen.bench_bar.slot_center(0), screen.vt.tile_center_px(tile))
+	_steps(1)
+	assert_true(_state().players[0].tiles.has(tile))
+	assert_eq(screen.unit_layer.count(), 1)
+
+
+func test_drag_tile_to_bench_unplaces() -> void:
+	_give(0, "silicon", 0)
+	var tile: int = screen.defs.map.zone_tiles[0][2]
+	screen.session.submit(Cmd.make(Cmd.PLACE, 0, 0, 0, tile))
+	_steps(1)
+	screen.debug_drag(screen.vt.tile_center_px(tile), screen.bench_bar.slot_center(3))
+	_steps(1)
+	assert_false(_state().players[0].tiles.has(tile))
+	assert_eq(screen.unit_layer.count(), 0)
+
+
+func test_flip_for_local_player_zero() -> void:
+	assert_true(screen.vt.flip)
+	var own: int = screen.defs.map.zone_tiles[0][0]
+	assert_gt(screen.vt.tile_center_px(own).y, screen.vt.map_rect().get_center().y)
+
+
+func test_speed_button_submits_set_speed() -> void:
+	screen.hud.speed_button.pressed.emit()
+	_steps(2)
+	assert_eq(_state().speed, 1)
+
+
+func test_zone_toggle_switches_bench() -> void:
+	assert_true(screen.action_bar.zone_button.visible, "혼자 하기는 두 구역")
+	assert_eq(screen.active_zone, 0)
+	screen.action_bar.zone_button.pressed.emit()
+	assert_eq(screen.active_zone, 1)
+	_give(1, "copper", 4)
+	screen.step(0.0)
+	assert_not_null(screen.bench_bar.icon_texture(4))
+	assert_null(screen.bench_bar.icon_texture(0))
