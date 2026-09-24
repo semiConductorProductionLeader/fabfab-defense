@@ -1,0 +1,173 @@
+extends GutTest
+## 구현사항 09 §8 오버레이. 프레임 대신 step()을 직접 부른다.
+
+var screen: MatchScreen
+
+
+func before_each() -> void:
+	screen = _make(TestSim.config(11, true), 0)
+
+
+func _make(cfg: MatchConfig, local_player: int) -> MatchScreen:
+	var s: MatchScreen = load("res://scenes/Match.tscn").instantiate()
+	s.auto_process = false
+	s.start(cfg, local_player)
+	add_child_autofree(s)
+	return s
+
+
+func _state() -> MatchState:
+	return screen.session.sim.state
+
+
+func _steps(n: int, dt: float = 0.05) -> void:
+	for i in n:
+		screen.step(dt)
+
+
+func _give(zone: int, def_id: String, bench_idx: int) -> UnitState:
+	var u := _state().new_unit(screen.defs.unit_by_id[def_id], zone)
+	_state().players[zone].bench[bench_idx] = u
+	return u
+
+
+func test_slot_flow() -> void:
+	screen.action_bar.slot_button.pressed.emit()
+	assert_true(screen.slot_overlay.visible)
+	assert_true(screen.slot_overlay.spinning)
+	_steps(1)
+	assert_eq(_state().players[0].pending_slot.size(), 3)
+	_steps(10)
+	assert_false(screen.slot_overlay.spinning)
+	assert_eq(screen.slot_overlay.revealed, 3)
+	var want: String = _state().players[0].pending_slot[1]
+	screen.slot_overlay.reel_button(1).pressed.emit()
+	assert_false(screen.slot_overlay.visible)
+	_steps(1)
+	assert_eq(_state().players[0].bench[0].def.id, want)
+
+
+func test_slot_reopen_pending() -> void:
+	screen.action_bar.slot_button.pressed.emit()
+	screen.slot_overlay.close_button.pressed.emit()
+	assert_false(screen.slot_overlay.visible)
+	_steps(1)
+	assert_eq(screen.action_bar.slot_state, HudModel.SLOT_PENDING)
+	screen.action_bar.slot_button.pressed.emit()
+	assert_true(screen.slot_overlay.visible)
+	assert_eq(screen.slot_overlay.revealed, 3, "이미 나온 결과는 바로 보인다")
+
+
+func test_recipe_overlay_combines() -> void:
+	_give(0, "silicon", 0)
+	_give(0, "germanium", 1)
+	_give(0, "silicon_wafer", 2)
+	screen.action_bar.recipe_button.pressed.emit()
+	assert_true(screen.recipe_overlay.visible)
+	screen.recipe_overlay.select_grade(2)
+	screen.step(0.0)
+	var idx := -1
+	for r in screen.defs.recipes:
+		if r.result == "transistor":
+			idx = r.index
+	var b := screen.recipe_overlay.combine_button(idx)
+	assert_false(b.disabled)
+	b.pressed.emit()
+	_steps(1)
+	var ids := []
+	for u in _state().players[0].bench:
+		if u != null:
+			ids.append(u.def.id)
+	assert_eq(ids, ["transistor"])
+
+
+func test_recipe_button_disabled_without_materials() -> void:
+	screen.action_bar.recipe_button.pressed.emit()
+	screen.step(0.0)
+	assert_true(screen.recipe_overlay.combine_button(0).disabled)
+
+
+func test_upgrade_overlay_upgrades() -> void:
+	_state().players[0].chips = 100
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	var b := screen.upgrade_overlay.upgrade_button(0)
+	assert_false(b.disabled)
+	b.pressed.emit()
+	_steps(1)
+	assert_eq(_state().players[0].grade_levels[0], 1)
+	assert_eq(_state().players[0].chips, 92)
+
+
+func test_unit_info_sell() -> void:
+	_give(0, "silicon", 0)
+	var tile: int = screen.defs.map.zone_tiles[0][4]
+	screen.submit(Cmd.make(Cmd.PLACE, 0, 0, 0, tile))
+	_steps(1)
+	var coins := _state().players[0].coins
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_true(screen.unit_info.visible)
+	assert_true(screen.unit_info.sell_button.visible)
+	screen.unit_info.sell_button.pressed.emit()
+	assert_false(screen.unit_info.visible)
+	_steps(1)
+	assert_false(_state().players[0].tiles.has(tile))
+	assert_eq(_state().players[0].coins, coins + 8)
+
+
+func test_bench_unit_info() -> void:
+	_give(0, "cpu", 3)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(3))
+	assert_true(screen.unit_info.visible)
+	assert_eq(screen.unit_info.title_label.text, screen.vd.name_of("units", "cpu"))
+
+
+func test_partner_unit_info_has_no_sell() -> void:
+	screen = _make(TestSim.config(11, false), 0)
+	var tile: int = screen.defs.map.zone_tiles[1][0]
+	var u := _state().new_unit(screen.defs.unit_by_id["silicon"], 1)
+	u.tile = tile
+	_state().players[1].tiles[tile] = u
+	screen.step(0.0)
+	assert_false(screen.action_bar.zone_button.visible, "협동은 내 구역만")
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_true(screen.unit_info.visible)
+	assert_false(screen.unit_info.sell_button.visible)
+
+
+func test_speed_toast_and_boss_banner() -> void:
+	screen.hud.speed_button.pressed.emit()
+	_steps(1)
+	assert_true(screen.toast.visible)
+	assert_eq(screen.toast.text_label.text, tr("SPEED_SELF").format({"n": 1}))
+	_steps(60)
+	assert_false(screen.toast.visible, "2초 뒤 사라진다")
+	screen._on_event({"type": SimConst.Ev.WAVE_STARTED, "wave": 10, "boss": true})
+	assert_true(screen.banner.visible)
+
+
+func test_partner_speed_toast() -> void:
+	screen._on_event({"type": SimConst.Ev.SPEED_CHANGED, "player": 1, "speed": 4})
+	assert_eq(screen.toast.text_label.text, tr("SPEED_PARTNER").format({"n": 4}))
+
+
+func test_emote_bubble() -> void:
+	screen.action_bar.emote_button.pressed.emit()
+	assert_true(screen.emote_picker.visible)
+	screen.emote_picker.emote_button(0).pressed.emit()
+	assert_false(screen.emote_picker.visible)
+	_steps(1)
+	assert_eq(screen.last_bubble_text, EmotePicker.EMOTES[0])
+
+
+func test_result_overlay_on_outcome() -> void:
+	_steps(1)
+	_state().counter_limit = 0
+	_steps(1)
+	assert_true(screen.result_overlay.visible)
+	assert_eq(screen.result_overlay.reason_label.text, tr("REASON_COUNTER"))
+	screen.result_overlay.retry_button.pressed.emit()
+	assert_false(screen.result_overlay.visible)
+	assert_eq(_state().tick, 0)
+	assert_eq(screen.enemy_layer.count(), 0)

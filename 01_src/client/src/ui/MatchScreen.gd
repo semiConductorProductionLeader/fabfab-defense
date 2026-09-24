@@ -25,6 +25,17 @@ var bench_bar: BenchBar
 var action_bar: ActionBar
 ## 오버레이를 올리는 곳 (게임 화면 위)
 var overlay_root: Control
+var slot_overlay: SlotOverlay
+var recipe_overlay: RecipeOverlay
+var upgrade_overlay: UpgradeOverlay
+var unit_info: UnitInfoPanel
+var emote_picker: EmotePicker
+var result_overlay: ResultOverlay
+var toast: Toast
+var banner: Banner
+## 테스트용: 마지막으로 띄운 이모트 말풍선 글자
+var last_bubble_text := ""
+var _bubbles: Array[Toast] = []
 
 var _built := false
 var _press_pos := Vector2.ZERO
@@ -118,6 +129,7 @@ func step(delta: float) -> void:
 	session.advance(delta)
 	for ev in session.take_events():
 		_on_event(ev)
+	_advance_overlays(delta)
 	_refresh()
 
 
@@ -128,6 +140,7 @@ func _refresh() -> void:
 	hud.refresh(st, defs)
 	bench_bar.refresh(st.players[active_zone], vd)
 	action_bar.refresh(st, defs, active_zone, HudModel.controlled_zones(st, session.local_player))
+	_refresh_overlays()
 
 
 func submit(cmd: PackedInt32Array) -> void:
@@ -260,36 +273,144 @@ func _on_zone() -> void:
 	_refresh()
 
 
-# ── 오버레이 연결 (작업 5에서 채운다) ─────────────────────────
+# ── 오버레이 (구현사항 09 §8) ────────────────────────────────
 
 func _build_overlays() -> void:
-	pass
+	toast = Toast.new()
+	banner = Banner.new()
+	for z in SimConst.PLAYER_COUNT:
+		var bub := Toast.new(Vector2.ZERO, Vector2(200, 130), Color(1, 1, 1, 0.9), 80)
+		_bubbles.append(bub)
+	slot_overlay = SlotOverlay.new()
+	var commons: Array[String] = []
+	for d in defs.units:
+		if d.grade == 0:
+			commons.append(d.id)
+	slot_overlay.setup(vd, commons)
+	recipe_overlay = RecipeOverlay.new()
+	recipe_overlay.setup(vd)
+	upgrade_overlay = UpgradeOverlay.new()
+	unit_info = UnitInfoPanel.new()
+	emote_picker = EmotePicker.new()
+	result_overlay = ResultOverlay.new()
+	for n: Control in [banner, toast] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, result_overlay]:
+		overlay_root.add_child(n)
+	slot_overlay.picked.connect(func(i: int) -> void:
+		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
+	recipe_overlay.combine_pressed.connect(func(r: int) -> void:
+		submit(Cmd.make(Cmd.COMBINE, session.local_player, active_zone, r)))
+	upgrade_overlay.upgrade_pressed.connect(func(g: int) -> void:
+		submit(Cmd.make(Cmd.UPGRADE_GRADE, session.local_player, active_zone, g)))
+	unit_info.sell_pressed.connect(func(z: int, loc: int) -> void:
+		submit(Cmd.make(Cmd.SELL, session.local_player, z, loc)))
+	emote_picker.picked.connect(func(e: int) -> void:
+		submit(Cmd.make(Cmd.EMOTE, session.local_player, -1, e)))
+	result_overlay.retry_pressed.connect(func() -> void: start(null, session.local_player))
 
 
+## 새 판: 열려 있던 오버레이를 모두 닫는다.
 func _on_started() -> void:
-	pass
+	for n: Control in overlay_root.get_children():
+		n.visible = false
+	for i in _bubbles.size():
+		_bubbles[i].position = _zone_center(i) - _bubbles[i].size / 2
 
 
-func _on_overlay_event(_ev: Dictionary) -> void:
-	pass
+func _advance_overlays(delta: float) -> void:
+	for t: Toast in [toast, banner] + _bubbles:
+		t.advance(delta)
+	slot_overlay.advance(delta)
 
 
-func _on_tap(_loc: Dictionary) -> void:
-	pass
+func _refresh_overlays() -> void:
+	var st := session.sim.state
+	if recipe_overlay.visible:
+		recipe_overlay.refresh(st, defs, active_zone)
+	if upgrade_overlay.visible:
+		upgrade_overlay.refresh(st, defs, active_zone)
+	if unit_info.visible and not _unit_still_at(unit_info.unit, unit_info.location):
+		unit_info.close()
+
+
+func _on_overlay_event(ev: Dictionary) -> void:
+	var E := SimConst.Ev
+	var lp := session.local_player
+	match ev["type"]:
+		E.SLOT_RESULT:
+			if slot_overlay.visible and slot_overlay.spinning and ev["player"] == slot_overlay.zone:
+				slot_overlay.show_result(ev["units"])
+		E.WAVE_STARTED:
+			if ev["boss"]:
+				banner.show_text(tr("BOSS_WARNING"))
+		E.SPEED_CHANGED:
+			var key := "SPEED_SELF" if ev["player"] == lp else "SPEED_PARTNER"
+			toast.show_text(tr(key).format({"n": ev["speed"]}))
+		E.CONTROL_CHANGED:
+			if ev["player"] != lp:
+				if ev["controlled_by"] == lp:
+					toast.show_text(tr("CONTROL_TAKEOVER"))
+				elif ev["controlled_by"] == ev["player"]:
+					toast.show_text(tr("CONTROL_RETURNED"))
+			var zones := HudModel.controlled_zones(session.sim.state, lp)
+			if not zones.has(active_zone) and zones.size() > 0:
+				active_zone = zones[0]
+				map_view.set_active_zone(active_zone)
+		E.EMOTE:
+			var p: int = ev["player"]
+			var e: int = ev["emote"]
+			if p >= 0 and p < _bubbles.size() and e >= 0 and e < EmotePicker.EMOTES.size():
+				last_bubble_text = EmotePicker.EMOTES[e]
+				_bubbles[p].show_text(last_bubble_text)
+		E.OUTCOME:
+			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker]:
+				n.visible = false
+			result_overlay.show_outcome(session.sim.state, session.kills)
+
+
+func _on_tap(loc: Dictionary) -> void:
+	var u := _unit_at(loc)
+	if u == null:
+		return
+	var sell_loc: int = loc["tile"] if loc["kind"] == "tile" else Cmd.bench_location(loc["index"])
+	unit_info.show_unit(u, sell_loc, mapper.can_control(u.owner), session.sim.state, defs, vd)
+
+
+func _unit_still_at(u: UnitState, loc: int) -> bool:
+	var p := session.sim.state.players[u.owner]
+	if loc >= 0:
+		return p.tiles.get(loc) == u
+	var i := -1 - loc
+	return i < p.bench.size() and p.bench[i] == u
+
+
+func _zone_center(z: int) -> Vector2:
+	var tiles: Array = defs.map.zone_tiles[z]
+	var c := Vector2.ZERO
+	for t in tiles:
+		c += vt.tile_center_px(t)
+	return c / maxf(1.0, tiles.size())
 
 
 func _on_slot() -> void:
-	if action_bar.slot_state == HudModel.SLOT_READY:
-		submit(Cmd.make(Cmd.SPIN_SLOT, session.local_player, active_zone))
+	var st := session.sim.state
+	match action_bar.slot_state:
+		HudModel.SLOT_READY:
+			submit(Cmd.make(Cmd.SPIN_SLOT, session.local_player, active_zone))
+			slot_overlay.open_spinning(active_zone)
+		HudModel.SLOT_PENDING:
+			slot_overlay.open_result(active_zone, st.players[active_zone].pending_slot)
 
 
 func _on_recipe() -> void:
-	pass
+	recipe_overlay.select_grade(recipe_overlay.grade)
+	recipe_overlay.open()
+	recipe_overlay.refresh(session.sim.state, defs, active_zone)
 
 
 func _on_upgrade() -> void:
-	pass
+	upgrade_overlay.open()
+	upgrade_overlay.refresh(session.sim.state, defs, active_zone)
 
 
 func _on_emote() -> void:
-	pass
+	emote_picker.open()
