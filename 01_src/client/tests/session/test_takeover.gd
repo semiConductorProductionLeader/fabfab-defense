@@ -111,3 +111,28 @@ func test_rejoin_matches_host() -> void:
 	_run(5)
 	assert_eq(b2.sim.compute_hash(), _a().sim.compute_hash())
 	assert_eq(b2.kills, _a().kills)
+
+
+func test_quick_cut_restore_with_latency_stays_in_sync() -> void:
+	# 지연 중인 동료 메시지가 끊김 뒤에 도착해도 재접속 뒤 입력으로 쓰지 않는다
+	var cfg := TestSim.config(8, false)
+	cfg.facility_bonus = [100000, 100000]
+	var tr := LoopbackPairTransport.create_pair(3)
+	var a := LockstepDriver.new()
+	var b := LockstepDriver.new()
+	a.init(cfg, TestSim.defs(), 0, tr[0], 2)
+	b.init(cfg, TestSim.defs(), 1, tr[1], 2)
+	d = [a, b, tr]
+	_run(30)
+	b.submit(Cmd.make(Cmd.SPIN_SLOT, 1, 1))
+	_run(1)
+	tr[0].cut(1)
+	tr[0].restore(1)
+	var b2 := LockstepDriver.new()
+	b2.rejoin(JSON.parse_string(JSON.stringify(a.snapshot_for_rejoin())), TestSim.defs(), 1, tr[1])
+	d[1] = b2
+	_run(100)
+	assert_gt(a.hashes_compared, 3)
+	assert_false(a.desynced or b2.desynced)
+	assert_eq(b2.sim.compute_hash(), a.sim.compute_hash())
+

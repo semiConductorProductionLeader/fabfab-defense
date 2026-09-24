@@ -101,6 +101,8 @@ func submit(cmd: PackedInt32Array) -> void:
 
 func advance(delta_sec: float) -> int:
 	if _stopped():
+		# 더 진행하지 않지만 늦게 온 상대 해시(마지막 해시 포함)는 계속 비교한다
+		_collect(true)
 		return 0
 	var usec := int(round(delta_sec * 1000000.0))
 	_acc_usec += usec
@@ -206,9 +208,11 @@ func _send_local() -> void:
 		_next_send += 1
 
 
-func _collect() -> void:
+func _collect(hashes_only: bool = false) -> void:
 	for m in transport.poll():
 		if m["kind"] == "turn":
+			if hashes_only:
+				continue
 			_store_input(m["turn"], m["player_id"], m["commands"])
 		elif m["kind"] == "hash" and m["player_id"] != local_player:
 			_peer_hashes[m["turn"]] = m["hash"]

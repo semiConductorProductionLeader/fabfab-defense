@@ -64,7 +64,11 @@ func cut(player: int) -> void:
 	var gone := self if player == player_id else _peer()
 	gone._cut = true
 	gone._inbox.clear()
-	gone._peer().peer_disconnected.emit(player)
+	# 끊기기 전에 보낸 메시지는 끊김 알림보다 먼저 전달된 것으로 친다 (구현사항 11 §3 순서 약속):
+	# 아직 가는 중인 것은 버린다
+	var stay = gone._peer()
+	stay._inbox = stay._inbox.filter(func(q: Array) -> bool: return q[1]["player_id"] != player)
+	stay.peer_disconnected.emit(player)
 
 
 ## 다시 잇는다. 남은 쪽에 peer_reconnected. 끊긴 동안의 메시지는 버렸다.

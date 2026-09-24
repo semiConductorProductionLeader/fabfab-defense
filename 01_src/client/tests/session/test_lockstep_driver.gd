@@ -160,12 +160,27 @@ func test_stall_does_not_accumulate_time() -> void:
 func test_duplicate_input_used_once() -> void:
 	var d := _pair()
 	var tr: Array = d[2]
-	# 동료가 같은 턴 입력을 두 번 보낸다 (재전송): 두 번째는 무시
-	tr[1].send_turn(0, Cmd.make(Cmd.SPIN_SLOT, 1, 1))
-	tr[1].send_turn(0, Cmd.make(Cmd.SPIN_SLOT, 1, 1) + Cmd.make(Cmd.SPIN_SLOT, 1, 1))
+	# 동료가 같은 턴 입력을 두 번 보낸다 (재전송): 처음 것만 쓴다. Sim이 걸러 주지 않는 이모트로 확인
+	tr[1].send_turn(0, Cmd.make(Cmd.EMOTE, 1, -1, 1))
+	tr[1].send_turn(0, Cmd.make(Cmd.EMOTE, 1, -1, 2))
 	d[0].advance(0.05)
 	assert_eq(d[0].turn, 1)
-	assert_eq(d[0].sim.state.players[1].spin_count, 1)
+	var emotes: Array = d[0].take_events().filter(func(e: Dictionary) -> bool: return e["type"] == SimConst.Ev.EMOTE)
+	assert_eq(emotes.map(func(e: Dictionary) -> int: return e["emote"]), [1])
+	assert_eq(d[0].recording.inputs_for(0, 1), Cmd.make(Cmd.EMOTE, 1, -1, 1))
+
+
+func test_final_hash_compared_on_both_sides_with_latency() -> void:
+	var cfg := TestSim.config(7, false)
+	var d := _pair(2, 3, cfg)
+	for x: LockstepDriver in [d[0], d[1]]:
+		x.sim.state.counter_limit = 0
+	_run_pair(d, 600)
+	for x: LockstepDriver in [d[0], d[1]]:
+		assert_eq(x.sim.state.outcome, SimConst.Outcome.LOSE_COUNTER)
+		assert_eq(x.turn % LockstepDriver.HASH_INTERVAL != 0, true, "마지막 해시가 20턴 경계가 아니어야 이 경우를 본다")
+		assert_true(x._my_hashes.is_empty(), "p%d: 마지막 해시까지 비교" % x.local_player)
+	assert_false(d[0].desynced or d[1].desynced)
 
 
 func _run_pair(d: Array, turns: int) -> void:
