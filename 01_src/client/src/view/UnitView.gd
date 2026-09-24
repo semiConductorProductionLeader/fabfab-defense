@@ -2,7 +2,7 @@ class_name UnitView
 extends Node2D
 ## 배치된 유닛 하나 (구현사항 09 §5). 정지 스프라이트, 공격 시 공격 시트를 한 번 재생.
 
-const SIZE := ViewTransform.TILE_PX * 0.9
+const SIZE := ViewTransform.TILE_W * 0.9
 
 var unit_id := -1
 var grade := 0
@@ -59,7 +59,7 @@ func _on_attack_done() -> void:
 
 
 func _draw() -> void:
-	var s := ViewTransform.TILE_PX * 0.94
+	var s := ViewTransform.TILE_W * 0.94
 	var r := Rect2(-s / 2, -s / 2, s, s)
 	var gc := ViewPalette.grade_color(grade)
 	draw_rect(r, Color(gc, 0.3))

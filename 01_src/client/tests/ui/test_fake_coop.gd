@@ -31,7 +31,7 @@ func test_fake_coop_runs_and_partner_places_units() -> void:
 func test_local_player_one_sees_own_zone_bottom() -> void:
 	screen = _make(1)
 	var my_tile: int = screen.defs.map.zone_tiles[1][0]
-	assert_gt(screen.vt.tile_center_px(my_tile).y, 130 + 1215 / 2.0)
+	assert_gt(screen.vt.tile_center_px(my_tile).y, screen.vt.map_rect().get_center().y)
 	_steps(100)
 	assert_gt(screen.session.sim.state.players[0].tiles.size(), 0, "동료 = 플레이어 0 녹화")
 

@@ -62,7 +62,7 @@ func _draw() -> void:
 	if map == null:
 		return
 	draw_rect(vt.map_rect(), ViewPalette.BACKGROUND)
-	var s := ViewTransform.TILE_PX
+	var s := ViewTransform.TILE_W
 	var tex_path := MapArt.texture("tile_path")
 	var tex_shared := MapArt.texture("tile_shared")
 	var tex_floor := MapArt.texture("tile_floor")

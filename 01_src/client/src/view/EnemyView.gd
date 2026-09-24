@@ -34,7 +34,7 @@ func setup(e: EnemyState) -> void:
 	enemy_id = e.id
 	is_boss = e.def.is_boss
 	color = ViewPalette.enemy_color(e.def.id)
-	radius = ViewTransform.TILE_PX * (0.45 if is_boss else 0.3)
+	radius = ViewTransform.TILE_W * (0.45 if is_boss else 0.3)
 	_top = -radius
 	_hp_raw = e.hp
 	var tex := EnemyArt.load_sheet(e.def.id)
@@ -108,7 +108,7 @@ func advance(delta: float) -> void:
 	_ghost.visible = (_flags & F_DASH) != 0
 	if _ghost.visible:
 		_ghost.frame = f
-		var back := -_dir_vec() * ViewTransform.TILE_PX * 0.25
+		var back := -_dir_vec() * ViewTransform.TILE_W * 0.25
 		_ghost.position = sprite.position + back
 
 
@@ -141,7 +141,7 @@ func _draw() -> void:
 		_draw_circle()
 	if _flags & F_STUN:
 		draw_circle(Vector2(0, _top - 30), 9, ViewPalette.STUN)
-	var w := ViewTransform.TILE_PX * (0.9 if is_boss and sprite else 0.7)
+	var w := ViewTransform.TILE_W * (0.9 if is_boss and sprite else 0.7)
 	var h := 12.0 if is_boss and sprite else 8.0
 	var y := _top - 16
 	draw_rect(Rect2(-w / 2, y, w, h), ViewPalette.HP_BACK)
