@@ -1,0 +1,69 @@
+class_name ReplayTransport
+extends Transport
+## 가짜 동료 (구현사항 11 §3·§8). 내가 턴 T 입력을 보내면 녹화의 동료 턴 T 입력이 도착한다.
+## 녹화가 끝난 뒤에는 빈 입력을 계속 보낸다. 지연·손실(재전송 흉내)·끊김을 흉내 낸다.
+
+var recording: Recording
+var partner := 1
+## 동료 입력이 몇 poll 뒤에 도착하는가
+var latency_polls := 0
+## 메시지마다 이 확률(bp)로 latency_polls만큼 한 번 더 늦게 도착
+var loss_bp := 0
+var loss_seed := 1
+## 내 송신 턴이 이 값에 이르면 동료가 끊긴다 / 돌아온다 (−1 = 없음)
+var disconnect_at_turn := -1
+var reconnect_at_turn := -1
+
+var _inbox := []
+var _rng: RandomNumberGenerator
+var _offline := false
+var _offline_from := -1
+
+
+func _init(rec: Recording, local_player: int) -> void:
+	recording = rec
+	player_id = local_player
+	partner = 1 - local_player
+
+
+func send_turn(turn: int, commands: PackedInt32Array) -> void:
+	_inbox.append([0, Transport.turn_msg(player_id, turn, commands)])
+	if turn == disconnect_at_turn and not _offline:
+		_offline = true
+		_offline_from = turn
+		peer_disconnected.emit(partner)
+	if turn == reconnect_at_turn and _offline:
+		_offline = false
+		peer_reconnected.emit(partner)
+		for t in range(_offline_from, turn):
+			_deliver(Transport.turn_msg(partner, t, PackedInt32Array()))
+	if not _offline:
+		_deliver(Transport.turn_msg(partner, turn, recording.inputs_for(turn, partner)))
+
+
+func send_hash(turn: int, h: int) -> void:
+	_inbox.append([0, Transport.hash_msg(player_id, turn, h)])
+
+
+func poll() -> Array:
+	var out := []
+	var keep := []
+	for item in _inbox:
+		if item[0] <= 0:
+			out.append(item[1])
+		else:
+			item[0] -= 1
+			keep.append(item)
+	_inbox = keep
+	return out
+
+
+func _deliver(msg: Dictionary) -> void:
+	var wait := latency_polls
+	if loss_bp > 0:
+		if _rng == null:
+			_rng = RandomNumberGenerator.new()
+			_rng.seed = loss_seed
+		if _rng.randi_range(0, 9999) < loss_bp:
+			wait += latency_polls
+	_inbox.append([wait, msg])
