@@ -22,7 +22,8 @@ public class GameSocketHandler extends TextWebSocketHandler {
     private static final String CLIENT = "client";
     /** 느린 상대에게 보내기가 쌓일 수 있는 한도 */
     private static final int SEND_TIME_LIMIT_MS = 5000;
-    private static final int SEND_BUFFER_BYTES = 512 * 1024;
+    /** 스냅샷(최대 1MB) + 모아 둔 릴레이가 한 번에 쌓일 수 있다 (27 §3) */
+    private static final int SEND_BUFFER_BYTES = 2 * 1024 * 1024;
 
     private final Lobby lobby;
     private final ObjectMapper json;

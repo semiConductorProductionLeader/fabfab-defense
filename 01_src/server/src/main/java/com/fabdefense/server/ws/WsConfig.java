@@ -15,7 +15,8 @@ import org.springframework.web.socket.server.standard.ServletServerContainerFact
 @Configuration
 @EnableWebSocket
 public class WsConfig implements WebSocketConfigurer {
-    public static final int MAX_MESSAGE_BYTES = 64 * 1024;
+    /** 재접속 스냅샷(녹화 전체)이 가장 크다 (27 §3) */
+    public static final int MAX_MESSAGE_BYTES = 1024 * 1024;
 
     private final GameProperties props;
 

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import jakarta.websocket.ContainerProvider;
+import jakarta.websocket.WebSocketContainer;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -57,9 +59,14 @@ class GameSocketIntegrationTest {
 
     Conn connect() throws Exception {
         Conn c = new Conn();
-        c.session = new StandardWebSocketClient().execute(c, "ws://localhost:" + port + "/ws").get(5, TimeUnit.SECONDS);
+        // 스냅샷(최대 1MB)을 받을 수 있게 테스트 클라이언트 버퍼도 키운다 (기본 8KB)
+        WebSocketContainer container = ContainerProvider.getWebSocketContainer();
+        container.setDefaultMaxTextMessageBufferSize(2 * 1024 * 1024);
+        c.session = new StandardWebSocketClient(container).execute(c, "ws://localhost:" + port + "/ws").get(5, TimeUnit.SECONDS);
         return c;
     }
+
+    JsonNode lastMatchedB;
 
     Conn[] matchedPair() throws Exception {
         Conn a = connect();
@@ -72,7 +79,8 @@ class GameSocketIntegrationTest {
         Thread.sleep(100);
         b.send("{'t':'find_random','difficulty':0,'meta':" + META + "}");
         assertEquals(0, a.next("matched").get("player").asInt());
-        assertEquals(1, b.next("matched").get("player").asInt());
+        lastMatchedB = b.next("matched");
+        assertEquals(1, lastMatchedB.get("player").asInt());
         return new Conn[] {a, b};
     }
 
@@ -118,5 +126,34 @@ class GameSocketIntegrationTest {
         assertEquals("BAD_REQUEST", a.next("error").get("code").asString());
         a.send("{'t':'ping'}");
         a.next("pong");
+    }
+
+    /** 27 §8: 실제 소켓으로 끊김 → 재접속 → 스냅샷(1MB 가까이) → 이어서 릴레이. */
+    @Test
+    void rejoinWithLargeSnapshot() throws Exception {
+        Conn[] p = matchedPair();
+        JsonNode mb = lastMatchedB;
+        p[1].session.close(CloseStatus.NORMAL);
+        assertEquals(1, p[0].next("peer_disconnected").get("player").asInt());
+        Conn b2 = connect();
+        b2.send("{'t':'hello','version':'it-1'}");
+        b2.next("welcome");
+        b2.send("{'t':'rejoin','match_id':'" + mb.get("match_id").asString() + "','token':'"
+                + mb.get("token").asString() + "'}");
+        assertEquals(1, p[0].next("peer_reconnected").get("player").asInt());
+        p[0].send("{'t':'turn','n':50,'c':[]}");
+        String big = "x".repeat(900 * 1024);
+        p[0].session.sendMessage(new TextMessage("{\"t\":\"snapshot\",\"data\":{\"resume_turn\":48,\"pad\":\"" + big + "\"}}"));
+        JsonNode r = b2.next("rejoined");
+        assertEquals(1, r.get("player").asInt());
+        assertEquals(48, r.get("snapshot").get("resume_turn").asInt());
+        assertEquals(big.length(), r.get("snapshot").get("pad").asString().length());
+        assertEquals(50, b2.next("turn").get("n").asInt(), "모아 둔 릴레이가 스냅샷 뒤에");
+        b2.send("{'t':'turn','n':51,'c':[]}");
+        JsonNode t = p[0].next("turn");
+        while (t.get("n").asInt() != 51) {
+            t = p[0].next("turn");
+        }
+        assertEquals(1, t.get("p").asInt());
     }
 }

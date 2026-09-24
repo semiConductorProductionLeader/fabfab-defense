@@ -76,6 +76,31 @@ public final class Messages {
         return new Meta(intField(meta, "facility_bonus"), intField(meta, "max_speed"), out);
     }
 
+    public static String matchId(JsonNode m) throws BadRequest {
+        return shortString(m, "match_id");
+    }
+
+    public static String token(JsonNode m) throws BadRequest {
+        return shortString(m, "token");
+    }
+
+    /** 재접속 스냅샷 (27 §4). 서버는 해석하지 않고 객체인지만 본다. */
+    public static JsonNode snapshot(JsonNode m) throws BadRequest {
+        JsonNode d = m.get("data");
+        if (d == null || !d.isObject()) {
+            throw new BadRequest("data");
+        }
+        return d;
+    }
+
+    private static String shortString(JsonNode m, String key) throws BadRequest {
+        JsonNode v = m.get(key);
+        if (v == null || !v.isString() || v.asString().isEmpty() || v.asString().length() > 64) {
+            throw new BadRequest(key);
+        }
+        return v.asString();
+    }
+
     /** C→S turn → S→C turn 본문 (p는 Match가 채운다). */
     public static Map<String, Object> turn(JsonNode m) throws BadRequest {
         int n = turnNumber(m);

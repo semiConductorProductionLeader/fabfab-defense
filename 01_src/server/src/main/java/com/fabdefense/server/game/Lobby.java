@@ -56,6 +56,8 @@ public class Lobby {
                 case "join_room" -> joinRoom(c, st, Messages.code(m), Messages.meta(m));
                 case "cancel" -> cancel(c, st);
                 case "leave" -> leave(c, st);
+                case "rejoin" -> rejoin(c, st, Messages.matchId(m), Messages.token(m));
+                case "snapshot" -> snapshot(c, st, Messages.snapshot(m));
                 default -> throw new BadRequest("t");
             }
         } catch (BadRequest e) {
@@ -92,6 +94,27 @@ public class Lobby {
             throw new BadRequest("no match");
         }
         match.relay(st.seat, c, body);
+    }
+
+    private void snapshot(Client c, State st, JsonNode data) throws BadRequest {
+        Match match = st.match;
+        if (match == null) {
+            throw new BadRequest("no match");
+        }
+        match.snapshot(st.seat, c, data);
+    }
+
+    /** 끊긴 자리로 돌아가기 (27 §3). 한 연결 = 한 가지: 대기·방·판에서 먼저 뺀다. */
+    private synchronized void rejoin(Client c, State st, String matchId, String token) throws BadRequest {
+        prepare(c, st);
+        Match match = matches.get(matchId);
+        int seat = match == null ? -1 : match.rejoin(c, token, st.version);
+        if (seat < 0) {
+            c.send(Messages.error("REJOIN_FAILED"));
+            return;
+        }
+        st.seat = seat; // seat 먼저 (25 §2)
+        st.match = match;
     }
 
     private void leave(Client c, State st) {

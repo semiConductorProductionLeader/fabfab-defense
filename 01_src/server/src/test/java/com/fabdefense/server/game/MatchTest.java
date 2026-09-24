@@ -4,6 +4,7 @@ import static com.fabdefense.server.game.TestMsgs.j;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -147,5 +148,146 @@ class MatchTest {
         m.leave(0, a);
         assertTrue(m.over());
         assertEquals(0, timers.live());
+    }
+
+    // ── 6b-1 재접속 (구현사항 27 §3) ──
+
+    static final tools.jackson.databind.JsonNode SNAP = j("{'resume_turn':40}");
+
+    List<Object> types(FakeClient c) {
+        return c.sent.stream().map(x -> x.get("t")).toList();
+    }
+
+    @Test
+    void rejoinAfterDisconnectAsksPartnerForSnapshot() {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        assertEquals(1, m.rejoin(b2, "t1", "v"));
+        assertEquals(Match.SeatState.REJOINING, m.state(1));
+        assertEquals(1, a.last("peer_reconnected").get("player"));
+        assertTrue(b2.sent.isEmpty(), "스냅샷 전에는 아무것도 안 보낸다");
+        assertEquals(1, timers.live(), "마감은 스냅샷 전달까지 그대로");
+    }
+
+    @Test
+    void relayWhileRejoiningIsBufferedThenSentAfterSnapshot() throws Exception {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':41,'c':[]}")));
+        m.relay(0, a, Messages.hash(j("{'t':'hash','n':39,'h':5}")));
+        assertTrue(b2.sent.isEmpty());
+        m.snapshot(0, a, SNAP);
+        assertIterableEquals(List.of("rejoined", "turn", "hash"), types(b2));
+        Map<String, Object> r = b2.sent.get(0);
+        assertEquals(1, r.get("player"));
+        assertEquals(3, r.get("delay"));
+        assertEquals(SNAP, r.get("snapshot"));
+        assertEquals(41, b2.sent.get(1).get("n"));
+        assertEquals(Match.SeatState.CONNECTED, m.state(1));
+        assertEquals(0, timers.live(), "마감 취소");
+        m.relay(1, b2, Messages.turn(j("{'t':'turn','n':43,'c':[]}")));
+        assertEquals(1, a.last("turn").get("p"), "돌아온 쪽 입력이 릴레이된다");
+        m.relay(1, b, Messages.turn(j("{'t':'turn','n':44,'c':[]}")));
+        assertEquals(43, a.last("turn").get("n"), "옛 연결 입력은 버린다");
+    }
+
+    @Test
+    void rejoinRejectsBadTokenVersionGoneOrLonePartner() {
+        m.disconnected(1, b);
+        assertEquals(-1, m.rejoin(new FakeClient(), "nope", "v"));
+        assertEquals(-1, m.rejoin(new FakeClient(), "t1", "other"));
+        assertEquals(-1, m.rejoin(new FakeClient(), "t0", "v"), "동료(연결됨) 자리의 token → 연결된 자리는 교체되지만 상대가 끊겨 있으면 실패");
+        timers.fireAll();
+        assertEquals(-1, m.rejoin(new FakeClient(), "t1", "v"), "떠난 자리");
+    }
+
+    @Test
+    void rejoinOnConnectedSeatReplacesHalfOpenConnection() {
+        FakeClient b2 = new FakeClient();
+        assertEquals(1, m.rejoin(b2, "t1", "v"));
+        assertTrue(b.closed, "옛 연결을 닫는다");
+        assertIterableEquals(List.of("peer_disconnected", "peer_reconnected"), types(a));
+        assertEquals(Match.SeatState.REJOINING, m.state(1));
+        m.disconnected(1, b);
+        assertEquals(Match.SeatState.REJOINING, m.state(1), "옛 연결의 늦은 닫힘은 무시");
+        assertEquals(1, timers.live());
+    }
+
+    @Test
+    void disconnectWhileRejoiningKeepsDeadline() {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        m.disconnected(1, b2);
+        assertEquals(Match.SeatState.DISCONNECTED, m.state(1));
+        assertEquals(1, timers.live(), "마감은 원래 것 하나");
+        assertEquals(1, a.of("peer_disconnected").size(), "동료에게 다시 알리지 않는다");
+        timers.fireAll();
+        assertEquals(1, a.of("peer_left").size());
+    }
+
+    @Test
+    void deadlineWhileRejoiningFailsRejoiner() {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        timers.fireAll();
+        assertEquals("REJOIN_FAILED", b2.last("error").get("code"));
+        assertEquals(1, a.of("peer_left").size());
+        m.snapshot(0, a, SNAP);
+        assertNull(b2.last("rejoined"), "마감 뒤 스냅샷은 버린다");
+    }
+
+    @Test
+    void snapshotIgnoredUnlessPartnerRejoining() {
+        m.snapshot(0, a, SNAP);
+        assertNull(b.last("rejoined"));
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        m.snapshot(1, b, SNAP);
+        assertNull(b2.last("rejoined"), "돌아오는 쪽(옛 연결)이 보낸 스냅샷은 버린다");
+        m.snapshot(0, new FakeClient(), SNAP);
+        assertNull(b2.last("rejoined"), "자리의 연결이 아니면 버린다");
+    }
+
+    @Test
+    void partnerDropWhileRejoiningEndsMatch() {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        m.disconnected(0, a);
+        assertTrue(m.over());
+        assertEquals("REJOIN_FAILED", b2.last("error").get("code"));
+        assertEquals(0, timers.live());
+    }
+
+    @Test
+    void bufferOverflowGivesUpRejoin() throws Exception {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        for (int i = 0; i <= Match.MAX_BUFFERED; i++) {
+            m.relay(0, a, Messages.turn(j("{'t':'turn','n':" + i + ",'c':[]}")));
+        }
+        assertEquals("REJOIN_FAILED", b2.last("error").get("code"));
+        assertEquals(Match.SeatState.GONE, m.state(1));
+        assertEquals(1, a.of("peer_left").size());
+        assertEquals(0, timers.live());
+    }
+
+    @Test
+    void secondRejoinWhileRejoiningReplacesConnection() {
+        m.disconnected(1, b);
+        FakeClient b2 = new FakeClient();
+        FakeClient b3 = new FakeClient();
+        m.rejoin(b2, "t1", "v");
+        assertEquals(1, m.rejoin(b3, "t1", "v"));
+        assertTrue(b2.closed);
+        assertEquals(1, a.of("peer_reconnected").size(), "스냅샷은 이미 요청했다");
+        m.snapshot(0, a, SNAP);
+        assertNotNull(b3.last("rejoined"));
+        assertNull(b2.last("rejoined"));
     }
 }
