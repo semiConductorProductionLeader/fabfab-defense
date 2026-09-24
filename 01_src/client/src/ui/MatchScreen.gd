@@ -484,7 +484,7 @@ func back() -> void:
 		menu.open()
 
 
-## 판 나가기 (구현사항 19 §4): 확인을 받은 뒤 혼자 하기 = 포기(패배 보상), 협동 = 보상 없이 로비로.
+## 판 나가기 (구현사항 19 §4): 확인을 받은 뒤 결과 화면 없이 나간다. 혼자 하기 = 포기(깬 웨이브 보상), 협동 = 보상 없음.
 ## 판이 끝난 뒤(결과 화면)에는 무시한다
 func leave() -> void:
 	if session == null or forfeited or session.sim.state.outcome != SimConst.Outcome.NONE:
@@ -503,13 +503,13 @@ func _do_leave(solo: bool) -> void:
 		else:
 			exit_requested.emit("lobby")
 		return
+	if standalone:
+		start(null, 0)
+		return
+	# 포기 (구현사항 19 §4): 보상을 한 번 반영·저장하고 결과 화면 없이 로비로
 	forfeited = true
-	_set_selected({"kind": "none"})
-	for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker]:
-		n.visible = false
-	result_overlay.show_outcome(session.sim.state, session.kills, true)
 	_grant_reward()
-	result_overlay.show_reward(reward_model)
+	exit_requested.emit("forfeit")
 
 
 ## 새 판: 열려 있던 오버레이를 모두 닫는다.

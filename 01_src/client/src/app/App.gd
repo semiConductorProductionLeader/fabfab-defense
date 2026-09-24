@@ -166,6 +166,11 @@ func _on_match_exit(action: String) -> void:
 	if action == "retry" and last_mode == "solo":
 		start_match("solo")
 		return
+	var m := current as MatchScreen
+	var reward: Dictionary = m.reward_model.reward if m != null and m.reward_model != null else {}
 	var l := show_lobby()
+	# 포기는 결과 화면이 없으므로 로비에서 보상을 알린다 (구현사항 19 §4)
+	if action == "forfeit" and (reward.get("gold", 0) > 0 or reward.get("xp", 0) > 0):
+		l.toast.show_text(tr("REWARD_GOLD").format({"n": reward["gold"]}) + " · " + tr("REWARD_XP").format({"n": reward["xp"]}))
 	if action == "retry":
 		l.open_mode(last_mode)

@@ -204,18 +204,16 @@ func test_standalone_menu_hides_settings() -> void:
 	screen.menu.leave_button.pressed.emit()
 	assert_true(screen.confirm.visible)
 	assert_eq(screen.confirm.message_label.text, tr("LEAVE_CONFIRM_SOLO"))
+	var old_session := screen.session
 	screen.confirm.ok_button.pressed.emit()
 	assert_false(screen.menu.visible)
-	assert_true(screen.result_overlay.visible)
-	assert_eq(screen.result_overlay.reason_label.text, tr("REASON_FORFEIT"))
-	assert_false(screen.result_overlay.reward_label.visible, "단독 실행은 보상 없음")
+	assert_false(screen.confirm.visible)
+	assert_false(screen.result_overlay.visible, "결과 화면 없이")
+	assert_ne(screen.session, old_session, "단독 실행은 새 혼자 하기")
+	assert_false(screen.forfeited)
 	var t := _state().tick
-	_steps(5)
-	assert_eq(_state().tick, t, "포기 뒤에는 진행하지 않는다")
-	screen.result_overlay.retry_button.pressed.emit()
-	assert_false(screen.forfeited, "다시 하기 = 새 판")
 	_steps(2)
-	assert_gt(_state().tick, 0)
+	assert_gt(_state().tick, t)
 
 
 func test_leave_cancel_keeps_playing() -> void:
