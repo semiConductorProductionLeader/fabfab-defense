@@ -27,9 +27,9 @@ renderer/rendering_method="mobile"
 
 [gui]
 
-theme/custom_font="res://assets/fonts/Pretendard-Medium.otf"
+theme/custom_font="res://assets/fonts/main_font.tres"
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://assets/i18n/strings.ko.translation", "res://assets/i18n/strings.en.translation")
+locale/translations=PackedStringArray("res://assets/i18n/strings.ko.translation", "res://assets/i18n/strings.en.translation", "res://assets/i18n/strings.ja.translation")
 locale/fallback="en"

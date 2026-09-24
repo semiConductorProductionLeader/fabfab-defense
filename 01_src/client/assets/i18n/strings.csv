@@ -1,160 +1,162 @@
 keys,ko,en,ja
-SLOT,슬롯 {cost},Slot {cost},
-SLOT_FULL,보관함 가득 참,Bench full,
-SLOT_PENDING,결과 고르기,Pick result,
-SLOT_TITLE,슬롯,Slot,
-RECIPE,조합,Combine,
-UPGRADE,강화,Upgrade,
-EMOTE,이모트,Emote,
-ZONE,구역 {n},Zone {n},
-SPEED_SELF,{n}배속,Speed {n}×,
-SPEED_PARTNER,동료가 {n}배속으로 변경,Partner set speed to {n}×,
-CONTROL_TAKEOVER,동료 구역을 이어받았습니다,You took over your partner's zone,
-CONTROL_RETURNED,동료가 돌아왔습니다,Your partner is back,
-BOSS_WARNING,보스 등장!,Boss incoming!,
-RESULT_WIN,승리,Victory,
-RESULT_LOSE,패배,Defeat,
-REASON_COUNTER,카운터 초과,Too many enemies,
-REASON_BOSS_TIMEOUT,보스 제한 시간 초과,Boss time limit exceeded,
-RESULT_WAVE,도달 웨이브 {n},Reached wave {n},
-RESULT_KILLS,처치 {n},Kills {n},
-RESULT_FAST,빠른 보스 처치 {n},Fast boss kills {n},
-RETRY,다시 하기,Play again,
-CLOSE,닫기,Close,
-SELL,판매 +{n},Sell +{n},
-GRADE_0,커먼,Common,
-GRADE_1,언커먼,Uncommon,
-GRADE_2,레어,Rare,
-GRADE_3,유니크,Unique,
-GRADE_4,전설,Legendary,
-ATK_0,단일,Single,
-ATK_1,범위,Area,
-ATK_2,관통,Pierce,
-ATK_3,지원,Support,
-INFO_DAMAGE,피해 {n},Damage {n},
-INFO_RANGE,사거리 {n}칸,Range {n} tiles,
-INFO_INTERVAL,공격 간격 {n}초,Attack every {n}s,
-INFO_SKILLS,스킬,Skills,
-UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},
-UPGRADE_COST,칩 {n},{n} chips,
-UPGRADE_MAX,최대,Max,
-CHIPS,보유 칩 {n},Chips {n},
-HACKED,해킹!,Hacked!,
-TIME_SEC,{n}초,{n}s,
-FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,
-WAITING_PARTNER,동료 기다리는 중…,Waiting for partner…,
-RECONNECT_WAIT,동료 재접속 대기 {n}초,Waiting for partner to reconnect {n}s,
-PARTNER_LEFT,동료가 나갔습니다,Your partner left,
-DESYNC,동기화 오류 (턴 {n}),Desync (turn {n}),
-TIME_DH,{d}일 {h}시간,{d}d {h}h,
-TIME_HM,{h}시간 {m}분,{h}h {m}m,
-ITEM_GOLD,골드 {n},Gold {n},
-ITEM_DIAMONDS,다이아 {n},Diamonds {n},
-ITEM_PARTS,설비 부품 {n},Facility parts {n},
-ITEM_CORES,퀀텀 코어 {n},Quantum cores {n},
-ITEM_CARDS,{who} 카드 {n},{who} cards {n},
-BOX_NORMAL,일반 상자,Normal box,
-BOX_RARE,희귀 상자,Rare box,
-BOX_LEGENDARY,전설 상자,Legendary box,
-GAME_TITLE,반도체 디펜스 협동판,Fab Defense Co-op,
-TAP_TO_START,터치해서 시작,Tap to start,
-TAB_SHOP,상점,Shop,
-TAB_UNITS,유닛,Units,
-TAB_BATTLE,전투,Battle,
-TAB_PASS,패스,Pass,
-CUR_GOLD,골드,Gold,
-CUR_DIAMONDS,다이아,Diamonds,
-CUR_CORES,퀀텀 코어,Quantum cores,
-CUR_PARTS,설비 부품,Parts,
-SETTINGS_SHORT,설정,Menu,
-DIFFICULTY,난이도,Difficulty,
-DIFF_NORMAL,보통,Normal,
-DIFF_HARD,어려움,Hard,
-COUNTER_LIMIT,카운터 한도 {n},Counter limit {n},
-COUNTER_COOP_NOTE,협동에서는 두 사람 설비 보너스의 평균,In co-op the two facility bonuses are averaged,
-MAX_SPEED,최대 배속 {n}×,Max speed {n}×,
-PASS_TAG,(패스),(Pass),
-MODE_SOLO,혼자 하기,Solo,
-MODE_RANDOM,랜덤 매칭,Random match,
-MODE_FRIEND,친구 초대,Invite a friend,
-MATCHING,동료 찾는 중…,Finding a partner…,
-CANCEL,취소,Cancel,
-START_SOLO,혼자 시작,Start solo,
-ROOM_CREATE,방 만들기,Create room,
-ROOM_JOIN,코드 입력,Enter code,
-ROOM_CODE,방 코드,Room code,
-ROOM_WAITING,친구를 기다리는 중…,Waiting for your friend…,
-COPY,복사,Copy,
-JOIN,입장,Join,
-ROOM_NOT_FOUND,방을 찾을 수 없습니다,Room not found,
-REWARD_GOLD,골드 +{n},Gold +{n},
-REWARD_XP,패스 경험치 +{n},Pass XP +{n},
-DOUBLE_AD,광고 보고 골드 2배,Watch ad: double gold,
-DOUBLED,2배 받음,Doubled,
-TO_LOBBY,로비로,Lobby,
-AD_NOT_FINISHED,광고를 끝까지 보지 않았습니다,The ad was not finished,
-SUB_UNITS,유닛,Units,
-SUB_FACILITIES,설비,Facilities,
-OWNED_CARDS,카드 {n},Cards {n},
-OWNED_CORES,코어 {n},Cores {n},
-CARDS,카드,Cards,
-MAX_LEVEL,최대 레벨,Max level,
-NOT_ENOUGH_GOLD,골드 부족,Not enough gold,
-NOT_ENOUGH_CARDS,카드 부족,Not enough cards,
-NOT_ENOUGH_CORES,코어 부족,Not enough cores,
-NOT_ENOUGH_PARTS,부품 부족,Not enough parts,
-NOT_ENOUGH_DIAMONDS,다이아 부족,Not enough diamonds,
-ACQUIRE,획득,Acquire,
-LEVEL_UP,레벨업,Level up,
-OWNED,구매함,Owned,
-CLAIM,받기,Claim,
-CLAIMED,받음,Claimed,
-LOCKED,잠김,Locked,
-PREMIUM_LOCKED,프리미엄 전용,Premium only,
-COST_UNIT,비용: 골드 {gold} ({have_gold}) · {what} {n} ({have}),Cost: {gold} gold ({have_gold}) · {n} {what} ({have}),
-COST_FACILITY,비용: 부품 {parts} ({have_parts}) · 골드 {gold} ({have_gold}),Cost: {parts} parts ({have_parts}) · {gold} gold ({have_gold}),
-BONUS_LINE,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%,
-BONUS_DMG,피해,Damage,
-BONUS_SPD,공격 속도,Attack speed,
-BONUS_POWER,스킬 위력,Skill power,
-BONUS_PROC,스킬 발동 확률,Skill chance,
-FAC_CLEANROOM_FILTER,클린룸 필터,Cleanroom filter,
-FAC_EFFECT,카운터 한도 +{n},Counter limit +{n},
-SETTINGS,설정,Settings,
-LANGUAGE,언어,Language,
-LANG_AUTO,자동,Auto,
-SOUND,사운드,Sound,
-VIBRATION,진동,Vibration,
-ON,켜기,On,
-OFF,끄기,Off,
-OK,확인,OK,
-OPEN,열기,Open,
-ODDS,확률,Odds,
-GUARANTEED,확정,Guaranteed,
-ROLLS_N,{n}회 뽑기,{n} draws,
-BOX_RESULT,상자 결과,Box contents,
-SHOP_BOXES,상자,Boxes,
-SHOP_ADS,광고 보상,Ad rewards,
-SHOP_PRODUCTS,상품,Products,
-AD_FREE_BOX,무료 일반 상자,Free normal box,
-AD_GOLD,골드 {n},{n} gold,
-AD_WATCH,광고 보기 (오늘 {n}회),Watch ad ({n} left today),
-AD_DONE_TODAY,오늘 끝,Done for today,
-PRODUCT_AD_FREE,광고 제거,Remove ads,
-PRODUCT_AD_FREE_DESC,광고 없이 광고 보상을 받습니다,Get ad rewards without ads,
-PRODUCT_STARTER_PACK,스타터 팩,Starter pack,
-PRODUCT_DIAMONDS_S,다이아 (소),Diamonds (S),
-PRODUCT_DIAMONDS_M,다이아 (중),Diamonds (M),
-PRODUCT_DIAMONDS_L,다이아 (대),Diamonds (L),
-PRODUCT_PASS_PREMIUM,프리미엄 패스,Premium pass,
-PRODUCT_PASS_PREMIUM_DESC,이번 시즌 프리미엄 보상과 4배속,Premium rewards and 4× speed this season,
-PREMIUM_OWNED,프리미엄 보유,Premium owned,
-PREMIUM_CONFIRM,이번 시즌이 {n}일 남았습니다. 구매할까요?,This season ends in {n} days. Buy anyway?,
-PURCHASE_DONE,구매 완료,Purchase complete,
-PURCHASE_FAILED,구매하지 못했습니다,Purchase failed,
-PASS_FREE,무료,Free,
-PASS_PREMIUM,프리미엄,Premium,
-PASS_TIME_LEFT,시즌 남은 기간 {t},Season ends in {t},
-PASS_TIER,{t}단계 · 다음 단계까지 {xp}/{need},Tier {t} · next {xp}/{need},
-PASS_TIER_MAX,{t}단계 · 최대,Tier {t} · Max,
-PREMIUM_BUY,프리미엄 구매,Buy premium,
+SLOT,슬롯 {cost},Slot {cost},スロット {cost}
+SLOT_FULL,보관함 가득 참,Bench full,ベンチがいっぱい
+SLOT_PENDING,결과 고르기,Pick result,結果を選ぶ
+SLOT_TITLE,슬롯,Slot,スロット
+RECIPE,조합,Combine,合成
+UPGRADE,강화,Upgrade,強化
+EMOTE,이모트,Emote,エモート
+ZONE,구역 {n},Zone {n},エリア {n}
+SPEED_SELF,{n}배속,Speed {n}×,{n}倍速
+SPEED_PARTNER,동료가 {n}배속으로 변경,Partner set speed to {n}×,仲間が{n}倍速に変更
+CONTROL_TAKEOVER,동료 구역을 이어받았습니다,You took over your partner's zone,仲間のエリアを引き継ぎました
+CONTROL_RETURNED,동료가 돌아왔습니다,Your partner is back,仲間が戻ってきました
+BOSS_WARNING,보스 등장!,Boss incoming!,ボス出現！
+RESULT_WIN,승리,Victory,勝利
+RESULT_LOSE,패배,Defeat,敗北
+REASON_COUNTER,카운터 초과,Too many enemies,カウンター超過
+REASON_BOSS_TIMEOUT,보스 제한 시간 초과,Boss time limit exceeded,ボスの制限時間切れ
+RESULT_WAVE,도달 웨이브 {n},Reached wave {n},到達ウェーブ {n}
+RESULT_KILLS,처치 {n},Kills {n},撃破 {n}
+RESULT_FAST,빠른 보스 처치 {n},Fast boss kills {n},ボス速攻撃破 {n}
+RETRY,다시 하기,Play again,もう一度
+CLOSE,닫기,Close,閉じる
+SELL,판매 +{n},Sell +{n},売却 +{n}
+GRADE_0,커먼,Common,コモン
+GRADE_1,언커먼,Uncommon,アンコモン
+GRADE_2,레어,Rare,レア
+GRADE_3,유니크,Unique,ユニーク
+GRADE_4,전설,Legendary,レジェンド
+ATK_0,단일,Single,単体
+ATK_1,범위,Area,範囲
+ATK_2,관통,Pierce,貫通
+ATK_3,지원,Support,支援
+INFO_DAMAGE,피해 {n},Damage {n},ダメージ {n}
+INFO_RANGE,사거리 {n}칸,Range {n} tiles,射程 {n}マス
+INFO_INTERVAL,공격 간격 {n}초,Attack every {n}s,攻撃間隔 {n}秒
+INFO_SKILLS,스킬,Skills,スキル
+UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},Lv {lv}/{max}
+UPGRADE_COST,칩 {n},{n} chips,チップ {n}
+UPGRADE_MAX,최대,Max,最大
+CHIPS,보유 칩 {n},Chips {n},所持チップ {n}
+HACKED,해킹!,Hacked!,ハッキング！
+TIME_SEC,{n}초,{n}s,{n}秒
+FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,速攻撃破 {n}秒
+WAITING_PARTNER,동료 기다리는 중…,Waiting for partner…,仲間を待っています…
+RECONNECT_WAIT,동료 재접속 대기 {n}초,Waiting for partner to reconnect {n}s,仲間の再接続待ち {n}秒
+PARTNER_LEFT,동료가 나갔습니다,Your partner left,仲間が退出しました
+DESYNC,동기화 오류 (턴 {n}),Desync (turn {n}),同期エラー（ターン {n}）
+TIME_DH,{d}일 {h}시간,{d}d {h}h,{d}日{h}時間
+TIME_HM,{h}시간 {m}분,{h}h {m}m,{h}時間{m}分
+ITEM_GOLD,골드 {n},Gold {n},ゴールド {n}
+ITEM_DIAMONDS,다이아 {n},Diamonds {n},ダイヤ {n}
+ITEM_PARTS,설비 부품 {n},Facility parts {n},設備パーツ {n}
+ITEM_CORES,퀀텀 코어 {n},Quantum cores {n},クォンタムコア {n}
+ITEM_CARDS,{who} 카드 {n},{who} cards {n},{who}カード {n}
+BOX_NORMAL,일반 상자,Normal box,ノーマルボックス
+BOX_RARE,희귀 상자,Rare box,レアボックス
+BOX_LEGENDARY,전설 상자,Legendary box,レジェンドボックス
+GAME_TITLE,반도체 디펜스 협동판,Fab Defense Co-op,半導体ディフェンス 協力版
+TAP_TO_START,터치해서 시작,Tap to start,タップしてスタート
+TAB_SHOP,상점,Shop,ショップ
+TAB_UNITS,유닛,Units,ユニット
+TAB_BATTLE,전투,Battle,バトル
+TAB_PASS,패스,Pass,パス
+CUR_GOLD,골드,Gold,ゴールド
+CUR_DIAMONDS,다이아,Diamonds,ダイヤ
+CUR_CORES,퀀텀 코어,Quantum cores,クォンタムコア
+CUR_PARTS,설비 부품,Parts,設備パーツ
+SETTINGS_SHORT,설정,Menu,設定
+DIFFICULTY,난이도,Difficulty,難易度
+DIFF_NORMAL,보통,Normal,ノーマル
+DIFF_HARD,어려움,Hard,ハード
+COUNTER_LIMIT,카운터 한도 {n},Counter limit {n},カウンター上限 {n}
+COUNTER_COOP_NOTE,협동에서는 두 사람 설비 보너스의 평균,In co-op the two facility bonuses are averaged,協力プレイでは2人の設備ボーナスの平均
+MAX_SPEED,최대 배속 {n}×,Max speed {n}×,最大 {n}倍速
+PASS_TAG,(패스),(Pass),（パス）
+MODE_SOLO,혼자 하기,Solo,ひとりで
+MODE_RANDOM,랜덤 매칭,Random match,ランダムマッチ
+MODE_FRIEND,친구 초대,Invite a friend,フレンド招待
+MATCHING,동료 찾는 중…,Finding a partner…,仲間を探しています…
+CANCEL,취소,Cancel,キャンセル
+START_SOLO,혼자 시작,Start solo,ひとりで開始
+ROOM_CREATE,방 만들기,Create room,ルーム作成
+ROOM_JOIN,코드 입력,Enter code,コード入力
+ROOM_CODE,방 코드,Room code,ルームコード
+ROOM_WAITING,친구를 기다리는 중…,Waiting for your friend…,フレンドを待っています…
+COPY,복사,Copy,コピー
+JOIN,입장,Join,入室
+ROOM_NOT_FOUND,방을 찾을 수 없습니다,Room not found,ルームが見つかりません
+REWARD_GOLD,골드 +{n},Gold +{n},ゴールド +{n}
+REWARD_XP,패스 경험치 +{n},Pass XP +{n},パス経験値 +{n}
+DOUBLE_AD,광고 보고 골드 2배,Watch ad: double gold,広告を見てゴールド2倍
+DOUBLED,2배 받음,Doubled,2倍受け取り済み
+TO_LOBBY,로비로,Lobby,ロビーへ
+AD_NOT_FINISHED,광고를 끝까지 보지 않았습니다,The ad was not finished,広告を最後まで視聴していません
+SUB_UNITS,유닛,Units,ユニット
+SUB_FACILITIES,설비,Facilities,設備
+OWNED_CARDS,카드 {n},Cards {n},カード {n}
+OWNED_CORES,코어 {n},Cores {n},コア {n}
+CARDS,카드,Cards,カード
+MAX_LEVEL,최대 레벨,Max level,最大レベル
+NOT_ENOUGH_GOLD,골드 부족,Not enough gold,ゴールド不足
+NOT_ENOUGH_CARDS,카드 부족,Not enough cards,カード不足
+NOT_ENOUGH_CORES,코어 부족,Not enough cores,コア不足
+NOT_ENOUGH_PARTS,부품 부족,Not enough parts,パーツ不足
+NOT_ENOUGH_DIAMONDS,다이아 부족,Not enough diamonds,ダイヤ不足
+ACQUIRE,획득,Acquire,獲得
+LEVEL_UP,레벨업,Level up,レベルアップ
+OWNED,구매함,Owned,購入済み
+CLAIM,받기,Claim,受け取る
+CLAIMED,받음,Claimed,受け取り済み
+LOCKED,잠김,Locked,ロック中
+PREMIUM_LOCKED,프리미엄 전용,Premium only,プレミアム限定
+COST_UNIT,비용: 골드 {gold} ({have_gold}) · {what} {n} ({have}),Cost: {gold} gold ({have_gold}) · {n} {what} ({have}),費用: ゴールド {gold}（{have_gold}）・{what} {n}（{have}）
+COST_FACILITY,비용: 부품 {parts} ({have_parts}) · 골드 {gold} ({have_gold}),Cost: {parts} parts ({have_parts}) · {gold} gold ({have_gold}),費用: パーツ {parts}（{have_parts}）・ゴールド {gold}（{have_gold}）
+BONUS_LINE,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%
+BONUS_DMG,피해,Damage,ダメージ
+BONUS_SPD,공격 속도,Attack speed,攻撃速度
+BONUS_POWER,스킬 위력,Skill power,スキル威力
+BONUS_PROC,스킬 발동 확률,Skill chance,スキル発動率
+FAC_CLEANROOM_FILTER,클린룸 필터,Cleanroom filter,クリーンルームフィルター
+FAC_EFFECT,카운터 한도 +{n},Counter limit +{n},カウンター上限 +{n}
+SETTINGS,설정,Settings,設定
+LANGUAGE,언어,Language,言語
+LANG_AUTO,자동,Auto,自動
+SOUND,사운드,Sound,サウンド
+VIBRATION,진동,Vibration,振動
+ON,켜기,On,オン
+OFF,끄기,Off,オフ
+OK,확인,OK,OK
+OPEN,열기,Open,開ける
+ODDS,확률,Odds,確率
+GUARANTEED,확정,Guaranteed,確定
+ROLLS_N,{n}회 뽑기,{n} draws,{n}回抽選
+BOX_RESULT,상자 결과,Box contents,ボックスの中身
+SHOP_BOXES,상자,Boxes,ボックス
+SHOP_ADS,광고 보상,Ad rewards,広告報酬
+SHOP_PRODUCTS,상품,Products,商品
+AD_FREE_BOX,무료 일반 상자,Free normal box,無料ノーマルボックス
+AD_GOLD,골드 {n},{n} gold,ゴールド {n}
+AD_WATCH,광고 보기 (오늘 {n}회),Watch ad ({n} left today),広告を見る（今日あと{n}回）
+AD_DONE_TODAY,오늘 끝,Done for today,今日は終了
+PRODUCT_AD_FREE,광고 제거,Remove ads,広告削除
+PRODUCT_AD_FREE_DESC,광고 없이 광고 보상을 받습니다,Get ad rewards without ads,広告なしで広告報酬を受け取れます
+PRODUCT_STARTER_PACK,스타터 팩,Starter pack,スターターパック
+PRODUCT_DIAMONDS_S,다이아 (소),Diamonds (S),ダイヤ（小）
+PRODUCT_DIAMONDS_M,다이아 (중),Diamonds (M),ダイヤ（中）
+PRODUCT_DIAMONDS_L,다이아 (대),Diamonds (L),ダイヤ（大）
+PRODUCT_PASS_PREMIUM,프리미엄 패스,Premium pass,プレミアムパス
+PRODUCT_PASS_PREMIUM_DESC,이번 시즌 프리미엄 보상과 4배속,Premium rewards and 4× speed this season,今シーズンのプレミアム報酬と4倍速
+PREMIUM_OWNED,프리미엄 보유,Premium owned,プレミアム所持
+PREMIUM_CONFIRM,이번 시즌이 {n}일 남았습니다. 구매할까요?,This season ends in {n} days. Buy anyway?,今シーズンは残り{n}日です。購入しますか？
+PURCHASE_DONE,구매 완료,Purchase complete,購入完了
+PURCHASE_FAILED,구매하지 못했습니다,Purchase failed,購入できませんでした
+PASS_FREE,무료,Free,無料
+PASS_PREMIUM,프리미엄,Premium,プレミアム
+PASS_TIME_LEFT,시즌 남은 기간 {t},Season ends in {t},シーズン残り {t}
+PASS_TIER,{t}단계 · 다음 단계까지 {xp}/{need},Tier {t} · next {xp}/{need},{t}段階・次まで {xp}/{need}
+PASS_TIER_MAX,{t}단계 · 최대,Tier {t} · Max,{t}段階・最大
+PREMIUM_BUY,프리미엄 구매,Buy premium,プレミアム購入
+PRICE_DIAMONDS,다이아 {n},{n} diamonds,ダイヤ {n}
+QUIT_CONFIRM,게임을 끝낼까요?,Quit the game?,ゲームを終了しますか？
