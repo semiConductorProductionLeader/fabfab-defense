@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 31 §3·§4·§5·§6: PixelLab 에셋이 모두 있고 형식이 맞다
+## 구현사항 31 §3·§4·§5·§6, 33 §4·§6-4: PixelLab 에셋이 모두 있고 형식이 맞다
 
 
 func test_every_enemy_has_walk_sheet() -> void:
@@ -22,7 +22,15 @@ func test_map_tiles_exist() -> void:
 		var tex := MapArt.texture(n)
 		assert_not_null(tex, n)
 		if tex:
-			assert_eq(tex.get_size(), Vector2(32, 32), n)
+			assert_eq(tex.get_size(), Vector2(32, 8) if n == "q_slab_side" else Vector2(32, 32), n)
+	for old in ["tile_path", "tile_shared", "tile_floor"]:
+		assert_false(ResourceLoader.exists(MapArt.ROOT + old + ".png"), "옛 타일 " + old)
+
+
+func test_props_and_title_art_exist() -> void:
+	for p in MapArt.PROPS:
+		assert_not_null(MapArt.prop_texture(p["name"]), p["name"])
+	assert_true(ResourceLoader.exists("res://assets/sprites/ui/title_art.png"))
 
 
 func test_fx_sheets_exist() -> void:

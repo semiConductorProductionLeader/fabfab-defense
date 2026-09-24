@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""images.json 의 이미지를 PixelLab(항목의 tool, 기본 create_image_pixen)으로 만들고 내려받는다 (구현사항 31 §4·§5·§6).
+"""images.json 의 이미지를 PixelLab(항목의 tool, 기본 create_image_pixen)으로 만들고 내려받는다 (구현사항 31 §4·§5·§6, 33 §7).
+create_map_object 항목은 get_map_object로 조회한다.
 사용: gen_images.py [out 경로 일부 ...]   (인자가 있으면 그 글자가 들어간 항목만, 기존 파일도 다시 만든다)
 결과 작업 id는 generated.json 에 남긴다 (pixellab_assets.md 기록용)."""
 import json,os,re,subprocess,sys,time
@@ -11,7 +12,7 @@ def text(m): return "\n".join(c.get("text","") for c in m.get("result",{}).get("
 def submit(tool,args):
     while True:
         t=text(call(tool,args))
-        jid=re.search(r"^job_id: (\S+)",t,re.M)
+        jid=re.search(r"^(?:job_id|id): (\S+)",t,re.M)
         if jid: return jid.group(1)
         print("  wait slot:",t.splitlines()[0][:80] if t else "?",flush=True); time.sleep(30)
 def main():
@@ -26,7 +27,8 @@ def main():
     print("submitted",len(jobs),flush=True)
     while jobs:
         for out,jid in list(jobs.items()):
-            t=text(call("get_image",{"job_id":jid}))
+            if tools[out]=="create_map_object": t=text(call("get_map_object",{"object_id":jid}))
+            else: t=text(call("get_image",{"job_id":jid}))
             if "status: completed" in t:
                 url=re.search(r"^download: (\S+)",t,re.M).group(1)
                 dst=os.path.join(ROOT,out); os.makedirs(os.path.dirname(dst),exist_ok=True)

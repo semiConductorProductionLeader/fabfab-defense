@@ -32,9 +32,6 @@
 | 파일 | 도구 | job_id |
 |------|------|--------|
 | `assets/sprites/map/spawn_gate.png` | create_image_pixen | `9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b` |
-| `assets/sprites/map/tile_floor.png` | create_image_pixflux | `1abe5a43-b8f4-4977-b008-4473b7918833` |
-| `assets/sprites/map/tile_path.png` | create_image_pixflux | `2b7d7fb0-f79c-44d8-ae67-d4646604a8ea` |
-| `assets/sprites/map/tile_shared.png` | create_image_pixflux | `ed2c3836-6232-46e3-9b59-050c37766c83` |
 | `assets/sprites/ui/cur_cores.png` | create_image_pixen | `583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c` |
 | `assets/sprites/ui/cur_diamonds.png` | create_image_pixen | `369dc7fe-a4e7-4d9a-9989-4737ecd04f3d` |
 | `assets/sprites/ui/cur_gold.png` | create_image_pixen | `76a09bb3-a59c-42ef-b215-b3458baf6bf8` |
@@ -43,3 +40,24 @@
 | `build/art/hit_spark_0.png` | create_image_pixen | `0b369447-3278-4b6f-90b0-272b7fccd7e1` |
 | `assets/sprites/fx/hit_spark.png` | animate_image (4 → 5장) | `8c4e7c5b-3875-46ee-82b9-9973592fa5ca` |
 | `assets/sprites/fx/explode.png` | animate_image (6 → 7장) | `266090b3-0e1c-4de5-83a0-c2ebddc3eb7f` |
+
+## 7b 쿼터뷰 이미지 (2026-09-25)
+
+옛 평면 타일 `tile_floor`·`tile_path`·`tile_shared`는 쿼터뷰 타일로 바뀌어 지웠다.
+`create_map_object`의 값은 object_id다.
+
+| 파일 | 도구 | job_id / object_id |
+|------|------|--------|
+| `assets/sprites/map/bg_floor.png` | create_image_pixflux | `3b75837c-3324-428a-a745-580891422cd8` |
+| `assets/sprites/map/q_path.png` | create_image_pixflux | `a79d1efd-6172-4ef0-b7a5-d8740bf64712` |
+| `assets/sprites/map/q_shared.png` | create_image_pixflux | `a259a25f-d4a4-4ac4-9c3d-c927375f6ec5` |
+| `assets/sprites/map/q_slab_side.png` | create_image_pixflux (32×32 → 0~7행 잘라 32×8) | `6ec430da-fd71-49e7-a05e-133dc3fd620f` |
+| `assets/sprites/map/q_zone_mine.png` | create_image_pixflux | `507fa414-31d0-488d-86f7-0031698a7d06` |
+| `assets/sprites/map/q_zone_partner.png` | create_image_pixflux | `03f81682-2012-4ee0-9daf-09670369a9fc` |
+| `assets/sprites/props/prop_arm.png` | create_map_object | `cce15d78-7d78-44e2-80e7-457ae6fa8b56` |
+| `assets/sprites/props/prop_crates.png` | create_map_object | `2d8f8dd2-6c12-47f9-8d48-8e21e096dbe3` |
+| `assets/sprites/props/prop_machine.png` | create_map_object | `772411fc-392d-4970-92a9-d113543bb68d` |
+| `assets/sprites/props/prop_pipes.png` | create_map_object | `91f4a91d-2493-4701-904c-e898b2a020d0` |
+| `assets/sprites/props/prop_rack.png` | create_map_object | `a4ed4ffe-7398-47f6-ab46-f751878505a2` |
+| `assets/sprites/props/prop_tanks.png` | create_map_object | `c0fc6d65-4077-44c1-86db-8449372097b1` |
+| `assets/sprites/ui/title_art.png` | create_map_object | `1330924c-0ee0-4a02-b3ea-6cdeb1222a47` |

@@ -1,4 +1,28 @@
 {
+ "assets/sprites/map/bg_floor.png": {
+  "job_id": "3b75837c-3324-428a-a745-580891422cd8",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/q_path.png": {
+  "job_id": "a79d1efd-6172-4ef0-b7a5-d8740bf64712",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/q_shared.png": {
+  "job_id": "a259a25f-d4a4-4ac4-9c3d-c927375f6ec5",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/q_slab_side.png": {
+  "job_id": "6ec430da-fd71-49e7-a05e-133dc3fd620f",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/q_zone_mine.png": {
+  "job_id": "507fa414-31d0-488d-86f7-0031698a7d06",
+  "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/q_zone_partner.png": {
+  "job_id": "03f81682-2012-4ee0-9daf-09670369a9fc",
+  "tool": "create_image_pixflux"
+ },
  "assets/sprites/map/spawn_gate.png": {
   "job_id": "9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b",
   "tool": "create_image_pixen"
@@ -15,6 +39,30 @@
   "job_id": "ed2c3836-6232-46e3-9b59-050c37766c83",
   "tool": "create_image_pixflux"
  },
+ "assets/sprites/props/prop_arm.png": {
+  "job_id": "cce15d78-7d78-44e2-80e7-457ae6fa8b56",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_crates.png": {
+  "job_id": "2d8f8dd2-6c12-47f9-8d48-8e21e096dbe3",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_machine.png": {
+  "job_id": "772411fc-392d-4970-92a9-d113543bb68d",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_pipes.png": {
+  "job_id": "91f4a91d-2493-4701-904c-e898b2a020d0",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_rack.png": {
+  "job_id": "a4ed4ffe-7398-47f6-ab46-f751878505a2",
+  "tool": "create_map_object"
+ },
+ "assets/sprites/props/prop_tanks.png": {
+  "job_id": "c0fc6d65-4077-44c1-86db-8449372097b1",
+  "tool": "create_map_object"
+ },
  "assets/sprites/ui/cur_cores.png": {
   "job_id": "583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c",
   "tool": "create_image_pixen"
@@ -30,6 +78,10 @@
  "assets/sprites/ui/cur_parts.png": {
   "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
   "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/title_art.png": {
+  "job_id": "1330924c-0ee0-4a02-b3ea-6cdeb1222a47",
+  "tool": "create_map_object"
  },
  "build/art/explode_0.png": {
   "job_id": "3f4e9ced-ee6d-447d-8d7f-96da3a7f3b14",
