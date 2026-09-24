@@ -44,6 +44,7 @@ static func unplace(state: MatchState, p: PlayerState, tile: int) -> bool:
 	var u: UnitState = p.tiles[tile]
 	p.tiles.erase(tile)
 	u.tile = -1
+	u.reset_combat()
 	p.bench[slot] = u
 	state.emit(SimConst.Ev.UNIT_UNPLACED, {"player": p.id, "unit_id": u.id, "tile": tile, "bench": slot})
 	return true

@@ -1,8 +1,26 @@
 class_name MovementSystem
 extends RefCounted
-## 틱 처리 3단계: 적 이동. 기믹의 속도 보정은 다음 계획(스킬·기믹)에서 추가한다.
+## 틱 처리 3단계: 적 이동 (구현사항 07 §5). 적 ID 순서.
+## 속도 = 기본 × 대시 × 2페이즈 × 감속, 한 단계씩 곱하고 바로 나눈다. 기절이면 멈추지만 타이머는 줄어든다.
 
 
 static func step(state: MatchState) -> void:
 	for e in state.enemies:
-		e.progress += e.def.speed_per_tick
+		var stunned := e.stun_ticks > 0
+		var v := e.def.speed_per_tick
+		if e.dash_ticks > 0:
+			v = v * e.def.g_speed_bp / SimConst.BP
+		if e.phase2:
+			v = v * e.def.g_speed_bp / SimConst.BP
+		if e.slow_ticks > 0:
+			v = v * e.slow_bp / SimConst.BP
+		if e.stun_ticks > 0:
+			e.stun_ticks -= 1
+		if e.dash_ticks > 0:
+			e.dash_ticks -= 1
+		if e.slow_ticks > 0:
+			e.slow_ticks -= 1
+			if e.slow_ticks == 0:
+				e.slow_bp = SimConst.BP
+		if not stunned:
+			e.progress += v

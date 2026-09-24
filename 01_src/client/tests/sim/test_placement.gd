@@ -90,3 +90,26 @@ func test_sell_from_tile_and_bench() -> void:
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(3))))
 	assert_eq(p.coins, 25 + 8 + 18)
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(3))))
+
+
+func test_unplace_resets_unit_combat_state() -> void:
+	var t := TestSim.tile(sim, 2, 2)
+	var u := TestSim.put(sim, 0, "cpu", t)
+	u.cooldown = 5
+	u.atk_count = 3
+	u.periodic_acc[0] = 7
+	u.buff_ticks = 9
+	u.buff_spd_bp = 15000
+	u.hack_ticks = 4
+	u.hack_bp = 5000
+	assert_true(TestSim.apply(sim, Cmd.make(Cmd.UNPLACE, 0, 0, t)))
+	assert_eq([u.cooldown, u.atk_count, u.periodic_acc[0], u.buff_ticks, u.buff_spd_bp, u.hack_ticks, u.hack_bp], [0, 0, 0, 0, 10000, 0, 10000])
+
+
+func test_move_keeps_combat_state() -> void:
+	var t := TestSim.tile(sim, 2, 2)
+	var u := TestSim.put(sim, 0, "cpu", t)
+	u.cooldown = 5
+	u.buff_ticks = 9
+	assert_true(TestSim.apply(sim, Cmd.make(Cmd.MOVE, 0, 0, t, TestSim.tile(sim, 3, 2))))
+	assert_eq([u.cooldown, u.buff_ticks], [5, 9])

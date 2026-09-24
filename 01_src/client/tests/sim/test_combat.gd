@@ -132,3 +132,44 @@ func test_enemy_exactly_at_range_is_targeted() -> void:
 	var e := _enemy_at(0, 2)  # 중심 (500, 2500), 거리 정확히 2000
 	CombatSystem.step(sim.state, sim.defs)
 	assert_eq(e.hp, 990)
+
+
+func test_unit_damage_includes_grade_and_buff() -> void:
+	sim.state.players[0].grade_levels[SimConst.Grade.COMMON] = 2
+	var u := TestSim.put(sim, 0, "tungsten", TestSim.tile(sim, 3, 1))
+	assert_eq(CombatSystem.unit_damage(sim.state, sim.defs, u), 19)
+	u.buff_dmg_bp = 12000
+	assert_eq(CombatSystem.unit_damage(sim.state, sim.defs, u), 22)
+
+
+func test_buff_raises_damage_and_speed() -> void:
+	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 3, 1))  # 10, 20틱
+	u.buff_dmg_bp = 12000
+	u.buff_spd_bp = 15000
+	u.buff_ticks = 100
+	var e := _enemy_at(3, 0)
+	CombatSystem.step(sim.state, sim.defs)
+	assert_eq(e.hp, 988)
+	assert_eq(u.cooldown, 13, "20 × 10000 / 15000")
+
+
+func test_hack_slows_attack_interval() -> void:
+	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 3, 1))
+	u.hack_bp = 5000
+	u.hack_ticks = 100
+	_enemy_at(3, 0)
+	CombatSystem.step(sim.state, sim.defs)
+	assert_eq(u.cooldown, 40)
+
+
+func test_buff_and_hack_expire() -> void:
+	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 3, 1))
+	u.buff_dmg_bp = 12000
+	u.buff_spd_bp = 15000
+	u.buff_ticks = 2
+	u.hack_bp = 5000
+	u.hack_ticks = 1
+	CombatSystem.step(sim.state, sim.defs)
+	assert_eq([u.hack_bp, u.buff_dmg_bp], [10000, 12000])
+	CombatSystem.step(sim.state, sim.defs)
+	assert_eq([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks], [10000, 10000, 0])
