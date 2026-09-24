@@ -78,23 +78,36 @@ func test_unreachable_server_fails() -> void:
 	assert_eq(conns.size(), 2, "닫힌 연결 대신 새로 연다")
 
 
-func test_cancel_sends_cancel_and_late_match_leaves() -> void:
-	watch_signals(mm)
+func test_cancel_sends_cancel_and_closes() -> void:
 	mm.find_random(0)
+	var old := _conn()
 	mm.cancel()
-	assert_eq(_conn().sent.back(), {"t": "cancel"})
-	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	assert_eq(old.sent.back(), {"t": "cancel"})
+	assert_true(old.is_closed(), "취소하면 연결을 닫는다 (25 §6)")
+	assert_null(mm.conn)
+
+
+## 6a 최종 리뷰 중요 4: 취소 직후 다시 요청해도 옛 연결의 늦은 matched는 판이 되지 않는다
+func test_request_after_cancel_uses_new_connection() -> void:
+	watch_signals(mm)
+	mm.create_room(0)
+	var old := _conn()
+	mm.cancel()
+	mm.join_room("ABCDEF")
+	assert_eq(conns.size(), 2, "새 연결")
+	assert_eq(_conn().sent[0]["t"], "hello")
+	assert_eq(_conn().sent[1]["t"], "join_room")
+	old.push({"t": "matched", "match_id": "old", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
 	mm.advance(0.016)
 	assert_signal_not_emitted(mm, "matched")
-	assert_eq(_conn().sent.back(), {"t": "leave"}, "취소 뒤 늦게 온 매칭은 나간다")
 	assert_eq(mm.take_match(), {})
 
 
-func test_cancel_after_close_is_silent() -> void:
+func test_cancel_without_connection_is_silent() -> void:
 	watch_signals(mm)
+	mm.cancel()
 	mm.find_random(0)
 	mm.cancel()
-	_conn().simulate_close()
 	mm.advance(0.016)
 	assert_signal_not_emitted(mm, "failed")
 

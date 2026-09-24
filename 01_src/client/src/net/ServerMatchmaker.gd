@@ -31,8 +31,12 @@ func join_room(code: String) -> void:
 
 func cancel() -> void:
 	_waiting = false
-	if conn != null and not conn.is_closed():
-		conn.send({"t": "cancel"})
+	# 연결째 버린다: 서버가 cancel보다 먼저 보낸 matched가 다음 요청에 섞이지 않게 (25 §6)
+	if conn != null:
+		if not conn.is_closed():
+			conn.send({"t": "cancel"})
+		conn.close()
+		conn = null
 
 
 func advance(_delta_sec: float) -> void:
