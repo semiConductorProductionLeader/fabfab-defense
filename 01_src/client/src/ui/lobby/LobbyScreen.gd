@@ -6,6 +6,8 @@ extends Control
 signal play_requested(mode: String, local_player: int)
 ## 언어가 바뀌어 화면을 다시 만들어야 한다
 signal rebuild_requested
+## 뒤로 가기 → 끝내기 확인에서 확인
+signal quit_requested
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
@@ -161,6 +163,17 @@ func _purchase(id: String) -> void:
 
 func _on_purchase_finished(_id: String, granted: bool) -> void:
 	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
+
+
+## Android 뒤로 가기 (구현사항 17 §5): 맨 위 오버레이를 닫고, 없으면 끝내기 확인
+func back() -> void:
+	var kids := overlay_root.get_children()
+	kids.reverse()
+	for n in kids:
+		if n is Overlay and n.visible:
+			n.close()
+			return
+	confirm.ask(tr("QUIT_CONFIRM"), func() -> void: quit_requested.emit())
 
 
 ## 모드 버튼 / 협동 다시 하기

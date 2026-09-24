@@ -233,3 +233,38 @@ func test_double_ad_waiting_locks_exit_buttons() -> void:
 	assert_gt(app.ctx.profile.gold, g1)
 	assert_false(ro.lobby_button.disabled)
 	assert_false(ro.retry_button.disabled)
+
+
+# ---- 5단계: 뒤로 가기 (구현사항 17 §5) ----
+
+func test_back_during_match_does_nothing() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	s.step(0.05)
+	app.back()
+	assert_eq(app.current, s, "판 유지")
+	s.recipe_overlay.open()
+	app.back()
+	assert_false(s.recipe_overlay.visible, "열린 오버레이는 닫는다")
+	assert_eq(app.current, s)
+
+
+func test_back_on_result_goes_lobby() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var ads := app.ctx.ads as FakeAds
+	ads.hold = true
+	_match().result_overlay.double_button.pressed.emit()
+	app.back()
+	assert_true(app.current is MatchScreen, "2배 광고 대기 중에는 무시")
+	ads.resolve(false)
+	app.back()
+	assert_true(app.current is LobbyScreen)
+
+
+func test_back_on_title_quits() -> void:
+	app = _app()
+	var quit := [0]
+	app.quit_fn = func() -> void: quit[0] += 1
+	app.back()
+	assert_eq(quit[0], 1)

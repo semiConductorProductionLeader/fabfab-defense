@@ -397,3 +397,43 @@ func test_ad_result_of_other_kind_ignored() -> void:
 	assert_true(s.ad_buttons["gold"].disabled)
 	ads.resolve(true)
 	assert_eq(app.ctx.profile.gold, 200)
+
+
+# ---- 5단계: 뒤로 가기·방 코드 입력 (구현사항 17 §5·§6) ----
+
+func test_back_closes_top_overlay() -> void:
+	var l := _lobby()
+	l.settings_button.pressed.emit()
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	l.shop_tab.box_odds_buttons["normal"].pressed.emit()
+	app.back()
+	assert_false(l.probability.visible, "맨 위 닫힘")
+	assert_true(l.settings.visible, "아래는 그대로")
+	app.back()
+	assert_false(l.settings.visible)
+	assert_false(l.confirm.visible)
+
+
+func test_back_in_lobby_asks_quit() -> void:
+	var l := _lobby()
+	var quit := [0]
+	app.quit_fn = func() -> void: quit[0] += 1
+	app.back()
+	assert_true(l.confirm.visible)
+	assert_eq(l.confirm.message_label.text, tr("QUIT_CONFIRM"))
+	app.back()
+	assert_false(l.confirm.visible, "뒤로 가기로 확인 닫기")
+	assert_eq(quit[0], 0)
+	app.back()
+	l.confirm.ok_button.pressed.emit()
+	assert_eq(quit[0], 1)
+
+
+func test_room_code_uppercased_while_typing() -> void:
+	var l := _lobby()
+	l.battle_tab.friend_button.pressed.emit()
+	l.friend_room.join_mode_button.pressed.emit()
+	var e := l.friend_room.code_edit
+	e.text = "ab1o2c"
+	e.text_changed.emit(e.text)
+	assert_eq(e.text, "AB2C", "대문자, 코드 글자 밖(1·O) 제거")

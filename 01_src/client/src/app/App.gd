@@ -13,10 +13,14 @@ var auto_process := true
 var current: Control
 ## 마지막 판 모드 ("solo" | "random" | "friend"). 다시 하기가 쓴다
 var last_mode := "solo"
+## 앱 종료 (테스트가 바꾼다)
+var quit_fn := Callable()
 
 
 func _ready() -> void:
 	size = Vector2(1080, 1920)
+	if not quit_fn.is_valid():
+		quit_fn = func() -> void: get_tree().quit()
 	if auto_boot:
 		if ctx == null:
 			ctx = MetaContext.create_default()
@@ -44,6 +48,23 @@ static func resolve_locale(setting: String, os_lang: String) -> String:
 	return os_lang if LOCALES.has(os_lang) else "en"
 
 
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			back()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
+			if ctx != null:
+				ctx.save()
+
+
+## Android 뒤로 가기 (구현사항 17 §5)
+func back() -> void:
+	if current is TitleScreen:
+		quit_fn.call()
+	elif current != null and current.has_method("back"):
+		current.back()
+
+
 func _swap(node: Control) -> void:
 	if current != null:
 		remove_child(current)
@@ -62,6 +83,7 @@ func show_lobby() -> LobbyScreen:
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
+	l.quit_requested.connect(func() -> void: quit_fn.call())
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
 		show_lobby().settings.open())

@@ -21,6 +21,7 @@ func create_room(_difficulty: int) -> void:
 
 func join_room(code: String) -> void:
 	if not code_valid(code):
+		_left = -1.0
 		failed.emit("ROOM_NOT_FOUND")
 		return
 	_left = match_seconds
