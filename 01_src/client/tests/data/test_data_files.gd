@@ -89,3 +89,45 @@ func test_zones_have_18_tiles_off_path() -> void:
 
 func test_data_hash_is_stable() -> void:
 	assert_eq(DataFiles.data_hash(), DataFiles.data_hash())
+
+
+func _skill(id: String) -> Dictionary:
+	for s in raw["skills"]:
+		if s["id"] == id:
+			return s
+	return {}
+
+
+func test_skills_file_has_all_catalog_skills() -> void:
+	assert_eq(raw["skills"].size(), 43)
+	for s in raw["skills"]:
+		for k in ["trigger", "n", "interval_ms", "proc_bp", "effect", "mult_bp", "radius", "duration_ms", "speed_bp", "dmg_bp", "hops", "decay_bp", "coin", "threshold_bp"]:
+			assert_typeof(s[k], TYPE_INT, "%s.%s" % [s["id"], k])
+
+
+func test_every_unit_skill_exists() -> void:
+	for u in raw["units"]:
+		for sid in u["skill_ids"]:
+			assert_false(_skill(sid).is_empty(), "%s 의 스킬 %s 가 없다" % [u["id"], sid])
+
+
+func test_skill_values_converted() -> void:
+	var d := _skill("doping_surge")
+	assert_eq([d["trigger"], d["proc_bp"], d["effect"], d["mult_bp"]], [0, 1500, 1, 15000])
+	var c := _skill("cooling_cryofield")
+	assert_eq([c["trigger"], c["interval_ms"], c["effect"], c["speed_bp"], c["duration_ms"], c["radius"]], [2, 1500, 6, 6000, 1800, 3000])
+	var m := _skill("server_memory_leak")
+	assert_eq([m["effect"], m["hops"], m["decay_bp"], m["proc_bp"]], [9, 3, 7000, 2500])
+	var b := _skill("psu_voltage_boost")
+	assert_eq([b["effect"], b["radius"], b["dmg_bp"], b["speed_bp"], b["duration_ms"]], [5, 3000, 12000, 12000, 3000])
+	var n := _skill("capacitor_charge")
+	assert_eq([n["trigger"], n["n"], n["effect"], n["mult_bp"]], [1, 4, 0, 15000])
+	var x := _skill("supercomp_final_calc")
+	assert_eq([x["effect"], x["threshold_bp"]], [10, 1500])
+	var k := _skill("ssd_rebate")
+	assert_eq([k["trigger"], k["effect"], k["coin"]], [3, 4, 2])
+
+
+func test_rules_skill_scaling() -> void:
+	assert_eq(raw["rules"]["skill_proc_bp_per_level"], 500)
+	assert_eq(raw["rules"]["skill_power_bp_per_level"], 1000)

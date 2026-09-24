@@ -109,6 +109,37 @@ const map = {
   ],
 };
 
+// ── skills.json ── 구현사항 07 §1. 쓰지 않는 필드는 0
+const TRIGGERS = ['OnAttack', 'EveryNAttacks', 'Periodic', 'OnKill'];
+const EFFECTS = ['BURST_DAMAGE', 'CRIT', 'AOE_BURST', 'SELF_HASTE', 'LIFESTEAL_FAB', 'ALLY_BUFF', 'SLOW', 'STUN', 'GLOBAL_DAMAGE', 'CHAIN', 'EXECUTE'];
+const bp = (x) => (x === undefined ? 0 : r(x * 10000));
+const tiles = (x) => (x === undefined ? 0 : r(x * 1000));
+const skills = raw.skills.map((s) => {
+  const t = s.trigger;
+  const e = s.effect;
+  const trigger = TRIGGERS.indexOf(t.kind);
+  const effect = EFFECTS.indexOf(e.kind);
+  if (trigger < 0 || effect < 0) throw new Error(`unknown skill kind ${s.id}`);
+  return {
+    id: s.id,
+    name: s.name,
+    trigger,
+    n: t.n ?? 0,
+    interval_ms: t.intervalMs ?? 0,
+    proc_bp: bp(s.procChance),
+    effect,
+    mult_bp: bp(e.multiplier ?? e.critMult),
+    radius: tiles(e.radius),
+    duration_ms: e.durationMs ?? 0,
+    speed_bp: bp(e.speedMult ?? e.spdMult),
+    dmg_bp: bp(e.dmgMult),
+    hops: e.hops ?? 0,
+    decay_bp: bp(e.decay),
+    coin: e.coinPerHit ?? 0,
+    threshold_bp: bp(e.hpThreshold),
+  };
+});
+
 // ── rules.json ── 구현사항 04 §2 표 + 전작 GradeLevelManager
 const rules = {
   counter_base: 100,
@@ -138,6 +169,8 @@ const rules = {
   pass_max_speed: 4,
   input_delay_turns: 3,
   reconnect_wait_ms: 60000,
+  skill_proc_bp_per_level: 500,
+  skill_power_bp_per_level: 1000,
 };
 
 fs.mkdirSync(outDir, { recursive: true });
@@ -148,4 +181,5 @@ write('enemies.json', enemies);
 write('waves.json', waves);
 write('map_fig8.json', map);
 write('rules.json', rules);
-console.log(`units ${units.length}, recipes ${recipes.length}, enemies ${enemies.length}, waves ${waves.length}`);
+write('skills.json', skills);
+console.log(`units ${units.length}, recipes ${recipes.length}, enemies ${enemies.length}, waves ${waves.length}, skills ${skills.length}`);
