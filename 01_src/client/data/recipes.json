@@ -1,0 +1,152 @@
+[
+  {
+    "ingredients": [
+      "silicon",
+      "germanium",
+      "silicon_wafer"
+    ],
+    "result": "transistor"
+  },
+  {
+    "ingredients": [
+      "copper",
+      "tungsten",
+      "alloy"
+    ],
+    "result": "resistor"
+  },
+  {
+    "ingredients": [
+      "silicon",
+      "indium",
+      "substrate"
+    ],
+    "result": "capacitor"
+  },
+  {
+    "ingredients": [
+      "germanium",
+      "gold",
+      "conductor"
+    ],
+    "result": "diode"
+  },
+  {
+    "ingredients": [
+      "copper",
+      "silicon",
+      "doping"
+    ],
+    "result": "ic"
+  },
+  {
+    "ingredients": [
+      "tungsten",
+      "indium",
+      "etching"
+    ],
+    "result": "pcb"
+  },
+  {
+    "ingredients": [
+      "transistor",
+      "ic",
+      "pcb"
+    ],
+    "result": "cpu"
+  },
+  {
+    "ingredients": [
+      "transistor",
+      "resistor",
+      "capacitor"
+    ],
+    "result": "gpu"
+  },
+  {
+    "ingredients": [
+      "ic",
+      "diode",
+      "transistor"
+    ],
+    "result": "ram"
+  },
+  {
+    "ingredients": [
+      "capacitor",
+      "diode",
+      "pcb"
+    ],
+    "result": "ssd"
+  },
+  {
+    "ingredients": [
+      "pcb",
+      "resistor",
+      "ic"
+    ],
+    "result": "mainboard"
+  },
+  {
+    "ingredients": [
+      "resistor",
+      "capacitor",
+      "diode"
+    ],
+    "result": "psu"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "gpu",
+      "ram",
+      "ssd"
+    ],
+    "result": "gaming_pc"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "ram",
+      "ssd",
+      "mainboard"
+    ],
+    "result": "server"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "gpu",
+      "mainboard",
+      "psu"
+    ],
+    "result": "supercomp"
+  },
+  {
+    "ingredients": [
+      "gpu",
+      "ram",
+      "ssd",
+      "psu"
+    ],
+    "result": "smartphone"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "ram",
+      "mainboard",
+      "psu"
+    ],
+    "result": "drone"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "gpu",
+      "ram",
+      "mainboard"
+    ],
+    "result": "cooling_sys"
+  }
+]

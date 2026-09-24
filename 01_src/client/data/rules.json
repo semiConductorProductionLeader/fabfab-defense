@@ -1,0 +1,75 @@
+{
+  "counter_base": 100,
+  "difficulty_hp_bp": [
+    10000,
+    15000
+  ],
+  "wave_count": 30,
+  "normal_wave_time_ms": 60000,
+  "boss_waves": [
+    10,
+    20,
+    30
+  ],
+  "boss_time_limit_ms": 120000,
+  "boss_fast_kill_ms": 60000,
+  "start_coins": 25,
+  "slot_cost_base": 5,
+  "slot_cost_step": 3,
+  "slot_grade_bp": [
+    7500,
+    2500
+  ],
+  "bench_size": 5,
+  "grade_upgrade_max": 5,
+  "grade_upgrade_bp": 1000,
+  "grade_upgrade_chip_costs": [
+    [
+      8,
+      12,
+      18,
+      26,
+      36
+    ],
+    [
+      12,
+      18,
+      26,
+      36,
+      50
+    ],
+    [
+      20,
+      30,
+      44,
+      60,
+      80
+    ],
+    [
+      30,
+      50,
+      72,
+      98,
+      128
+    ],
+    [
+      50,
+      80,
+      114,
+      152,
+      194
+    ]
+  ],
+  "chip_drop": [
+    1,
+    2,
+    4,
+    8,
+    16
+  ],
+  "default_speed": 2,
+  "free_max_speed": 2,
+  "pass_max_speed": 4,
+  "input_delay_turns": 3,
+  "reconnect_wait_ms": 60000
+}
