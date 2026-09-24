@@ -3,7 +3,7 @@ extends RefCounted
 ## 틱 처리 5단계: 유닛 ID 순으로 쿨다운 → 대상 선정 → 피해.
 ## 대상 = 사거리 안에서 가장 가까운 살아 있는 적, 거리가 같으면 ID가 작은 적.
 ## 루프 소속과 무관하게 공격한다. 지원형은 공격하지 않는다.
-## 버프·해킹 타이머를 먼저 줄인다 (구현사항 07 §4).
+## 버프·해킹 타이머를 먼저 줄이고, 유닛마다 주기 스킬 → 공격 → 공격 스킬 → 처치 스킬 → 쿨다운 (구현사항 07 §4).
 
 
 static func step(state: MatchState, defs: Defs) -> void:
@@ -17,13 +17,14 @@ static func step(state: MatchState, defs: Defs) -> void:
 		_tick_timers(u)
 	for u in units:
 		var d := u.def
+		var upos := map.tile_center(u.tile)
+		SkillSystem.periodic(state, defs, u, upos, epos)
 		if d.attack_type == SimConst.AttackType.SUPPORT:
 			continue
 		if u.cooldown > 0:
 			u.cooldown -= 1
 			if u.cooldown > 0:
 				continue
-		var upos := map.tile_center(u.tile)
 		var ti := nearest(enemies, epos, upos, d.attack_range, {})
 		if ti < 0:
 			continue
@@ -35,8 +36,12 @@ static func step(state: MatchState, defs: Defs) -> void:
 				_pierce(enemies, epos, ti, d, dmg)
 			SimConst.AttackType.AOE:
 				_aoe(enemies, epos, ti, upos, d, dmg)
-		u.cooldown = attack_interval(u)
 		state.emit(SimConst.Ev.UNIT_ATTACK, {"unit_id": u.id, "target_id": enemies[ti].id})
+		u.atk_count += 1
+		SkillSystem.on_attack(state, defs, u, ti, epos, dmg)
+		if enemies[ti].hp <= 0:
+			SkillSystem.on_kill(state, defs, u, ti, epos, dmg)
+		u.cooldown = attack_interval(u)
 
 
 ## 유닛 공격력 = 기본 × 등급 강화 × 버프 (구현사항 07 §2).

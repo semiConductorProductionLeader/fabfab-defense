@@ -74,3 +74,38 @@ static func event_types(sim: Simulation) -> Array:
 
 static func apply(sim: Simulation, cmd: PackedInt32Array) -> bool:
 	return CommandApplier.apply(sim.state, sim.defs, cmd)
+
+
+## 정의 복제 (스크립트 변수만). 공유 정의를 테스트에서 고치지 않기 위해 쓴다.
+static func _clone(src: Object, dst: Object) -> Object:
+	for prop in src.get_property_list():
+		if prop["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v: Variant = src.get(prop["name"])
+			dst.set(prop["name"], v.duplicate() if v is Array else v)
+	return dst
+
+
+## unit_id 정의를 복제해 스킬을 skill_id 하나로 바꾼다. 스킬도 복제하고 proc_bp = 10000 에 overrides를 덮는다.
+static func with_skill(unit_id: String, skill_id: String, overrides: Dictionary = {}) -> UnitDef:
+	return with_skills(unit_id, [skill_id], overrides)
+
+
+static func with_skills(unit_id: String, skill_ids: Array, overrides: Dictionary = {}) -> UnitDef:
+	var d: UnitDef = _clone(defs().unit_by_id[unit_id], UnitDef.new())
+	d.skill_ids = skill_ids.duplicate()
+	d.skills.clear()
+	for sid in skill_ids:
+		var s: SkillDef = _clone(defs().skill_by_id[sid], SkillDef.new())
+		s.proc_bp = SimConst.BP
+		for k in overrides:
+			s.set(k, overrides[k])
+		d.skills.append(s)
+	return d
+
+
+## 정의 객체로 유닛을 타일에 직접 놓는다.
+static func put_def(sim: Simulation, player: int, def: UnitDef, tile: int) -> UnitState:
+	var u := sim.state.new_unit(def, player)
+	u.tile = tile
+	sim.state.players[player].tiles[tile] = u
+	return u

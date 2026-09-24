@@ -1,0 +1,155 @@
+class_name SkillSystem
+extends RefCounted
+## 스킬 발동과 효과 (구현사항 07 §2~§4). CombatSystem이 유닛 ID 순서로 부른다.
+## 곱셈은 한 단계씩 곱한 뒤 바로 나눈다. 피해는 모두 EnemyOps.damage를 거친다.
+
+const E := SimConst.Effect
+const T := SimConst.Trigger
+
+
+static func _level(state: MatchState, u: UnitState) -> int:
+	return state.players[u.owner].grade_levels[u.def.grade]
+
+
+static func power_bp(state: MatchState, defs: Defs, u: UnitState) -> int:
+	return SimConst.BP + _level(state, u) * defs.rules.skill_power_bp_per_level
+
+
+static func proc_chance(state: MatchState, defs: Defs, u: UnitState, s: SkillDef) -> int:
+	return mini(SimConst.BP, s.proc_bp * (SimConst.BP + _level(state, u) * defs.rules.skill_proc_bp_per_level) / SimConst.BP)
+
+
+static func _roll(state: MatchState, defs: Defs, u: UnitState, s: SkillDef) -> bool:
+	return state.combat_rng.next_int(SimConst.BP) < proc_chance(state, defs, u, s)
+
+
+## 주 공격 뒤: skill 순서로 ON_ATTACK(확률)과 EVERY_N(atk_count % n == 0).
+static func on_attack(state: MatchState, defs: Defs, u: UnitState, target: int, epos: Array[Vector2i], base: int) -> void:
+	for s in u.def.skills:
+		var fire := false
+		if s.trigger == T.ON_ATTACK:
+			fire = _roll(state, defs, u, s)
+		elif s.trigger == T.EVERY_N:
+			fire = s.n > 0 and u.atk_count % s.n == 0
+		if fire:
+			_attack_effect(state, defs, u, s, target, epos, base)
+
+
+## 주 대상이 이번 공격으로 죽었을 때 한 번.
+static func on_kill(state: MatchState, defs: Defs, u: UnitState, target: int, epos: Array[Vector2i], base: int) -> void:
+	for s in u.def.skills:
+		if s.trigger == T.ON_KILL and _roll(state, defs, u, s):
+			_attack_effect(state, defs, u, s, target, epos, base)
+
+
+## 주기 스킬: 누적 +1, interval 이상이면 0으로 되돌리고 발동.
+static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i, epos: Array[Vector2i]) -> void:
+	var skills := u.def.skills
+	for i in skills.size():
+		var s := skills[i]
+		if s.trigger != T.PERIODIC:
+			continue
+		u.periodic_acc[i] += 1
+		if u.periodic_acc[i] < s.interval_ticks:
+			continue
+		u.periodic_acc[i] = 0
+		_emit(state, u, s)
+		var enemies := state.enemies
+		match s.effect:
+			E.ALLY_BUFF:
+				for o in state.placed_units_by_id():
+					if o != u and MapModel.dist2(defs.map.tile_center(o.tile), upos) <= s.radius * s.radius:
+						_buff(o, s.dmg_bp, s.speed_bp, s.duration_ticks)
+			E.SLOW, E.STUN:
+				if s.radius <= 0:
+					continue
+				for j in enemies.size():
+					if MapModel.dist2(epos[j], upos) <= s.radius * s.radius:
+						_status(enemies[j], s)
+			E.GLOBAL_DAMAGE:
+				var dmg := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
+				for e in enemies:
+					EnemyOps.damage(e, dmg)
+
+
+static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: SkillDef, target: int, epos: Array[Vector2i], base: int) -> void:
+	_emit(state, u, s)
+	var enemies := state.enemies
+	var tgt := enemies[target]
+	var p := power_bp(state, defs, u)
+	match s.effect:
+		E.BURST_DAMAGE:
+			EnemyOps.damage(tgt, _scaled(base, s.mult_bp, p))
+		E.CRIT:
+			EnemyOps.damage(tgt, _scaled(base, s.mult_bp - SimConst.BP, p))
+		E.AOE_BURST:
+			var dmg := _scaled(base, s.mult_bp, p)
+			for j in enemies.size():
+				if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
+					EnemyOps.damage(enemies[j], dmg)
+		E.SELF_HASTE:
+			_buff(u, SimConst.BP, s.speed_bp, s.duration_ticks)
+		E.LIFESTEAL:
+			state.players[u.owner].coins += s.coin
+		E.SLOW:
+			_status(tgt, s)
+		E.STUN:
+			if s.radius <= 0:
+				_status(tgt, s)
+			else:
+				for j in enemies.size():
+					if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
+						_status(enemies[j], s)
+		E.GLOBAL_DAMAGE:
+			var dmg := _scaled(base, s.mult_bp, p)
+			for e in enemies:
+				EnemyOps.damage(e, dmg)
+		E.CHAIN:
+			_chain(enemies, epos, target, base * p / SimConst.BP, s)
+		E.EXECUTE:
+			if tgt.hp > 0 and tgt.hp * SimConst.BP <= tgt.max_hp * s.threshold_bp:
+				EnemyOps.damage(tgt, tgt.hp)
+
+
+## 대상 위치에서 hops번 점프. 점프마다 먼저 decay를 곱한다. 거리 제한 없음, 대상 자신은 맞지 않는다.
+static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, start: int, s: SkillDef) -> void:
+	var hit := {target: true}
+	var cur := target
+	var dmg := start
+	for h in s.hops:
+		dmg = dmg * s.decay_bp / SimConst.BP
+		var best := -1
+		var best_d2 := 0
+		for j in enemies.size():
+			if enemies[j].hp <= 0 or hit.has(j):
+				continue
+			var d2 := MapModel.dist2(epos[j], epos[cur])
+			if best < 0 or d2 < best_d2:
+				best = j
+				best_d2 = d2
+		if best < 0:
+			return
+		EnemyOps.damage(enemies[best], dmg)
+		hit[best] = true
+		cur = best
+
+
+static func _scaled(base: int, mult_bp: int, p: int) -> int:
+	return base * mult_bp / SimConst.BP * p / SimConst.BP
+
+
+static func _buff(u: UnitState, dmg_bp: int, spd_bp: int, ticks: int) -> void:
+	u.buff_dmg_bp = dmg_bp
+	u.buff_spd_bp = spd_bp
+	u.buff_ticks = ticks
+
+
+static func _status(e: EnemyState, s: SkillDef) -> void:
+	if s.effect == E.SLOW:
+		EnemyOps.slow(e, s.speed_bp, s.duration_ticks)
+	else:
+		EnemyOps.stun(e, s.duration_ticks)
+
+
+static func _emit(state: MatchState, u: UnitState, s: SkillDef) -> void:
+	state.emit(SimConst.Ev.SKILL_TRIGGERED, {"unit_id": u.id, "skill_id": s.id})

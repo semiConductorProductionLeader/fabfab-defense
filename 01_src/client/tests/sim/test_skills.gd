@@ -1,0 +1,240 @@
+extends GutTest
+## 구현사항 07 §2~§4 스킬. 유닛은 (3,1), 주 대상은 위 루프 (3,0) 에 둔다.
+## 위 루프 경로: 스폰 (7,0) → 왼쪽 → (0,0) → 아래 → (0,4) → 오른쪽 → (7,4) → 위
+
+var sim: Simulation
+
+
+func before_each() -> void:
+	sim = TestSim.make()
+
+
+func _enemy_at(col: int, row: int, hp: int = 10000) -> EnemyState:
+	return TestSim.add_enemy(sim, "basic", 0, TestSim.progress_at(sim, 0, col, row), hp)
+
+
+func _put(def: UnitDef, player: int = 0, col: int = 3, row: int = 1) -> UnitState:
+	return TestSim.put_def(sim, player, def, TestSim.tile(sim, col, row))
+
+
+func _combat() -> void:
+	CombatSystem.step(sim.state, sim.defs)
+
+
+func _triggered(skill_id: String) -> int:
+	var n := 0
+	for ev in sim.state.events:
+		if ev["type"] == SimConst.Ev.SKILL_TRIGGERED and ev["skill_id"] == skill_id:
+			n += 1
+	return n
+
+
+func test_burst_damage() -> void:
+	_put(TestSim.with_skill("transistor", "transistor_overclock"))  # 35, ×1.0
+	var e := _enemy_at(3, 0)
+	_combat()
+	assert_eq(e.hp, 10000 - 35 - 35)
+
+
+func test_burst_does_not_fire_when_proc_fails() -> void:
+	_put(TestSim.with_skill("transistor", "transistor_overclock", {"proc_bp": 0}))
+	var e := _enemy_at(3, 0)
+	_combat()
+	assert_eq(e.hp, 10000 - 35)
+	assert_eq(_triggered("transistor_overclock"), 0)
+
+
+func test_on_attack_always_draws_once() -> void:
+	_put(TestSim.with_skill("transistor", "transistor_overclock"))
+	_enemy_at(3, 0)
+	_combat()
+	var ref := DetRng.new(7, 3)
+	ref.next_int(SimConst.BP)
+	assert_eq(sim.state.combat_rng.state(), ref.state())
+
+
+func test_crit_adds_difference() -> void:
+	_put(TestSim.with_skill("cpu", "cpu_critical"))  # 80, ×3.0
+	var e := _enemy_at(3, 0)
+	_combat()
+	assert_eq(e.hp, 10000 - 80 - 160)
+
+
+func test_aoe_burst_hits_radius() -> void:
+	_put(TestSim.with_skill("server", "server_dataflood"))  # 250, ×0.8, 반경 1500
+	var target := _enemy_at(3, 0)
+	var near := _enemy_at(4, 0)
+	var far := _enemy_at(5, 0)
+	_combat()
+	assert_eq([target.hp, near.hp, far.hp], [10000 - 250 - 200, 10000 - 200, 10000])
+
+
+func test_global_damage_hits_all() -> void:
+	_put(TestSim.with_skill("gaming_pc", "gaming_pc_bsod", {"interval_ticks": 1}))  # 200, ×0.6, 사거리 3000
+	var a := _enemy_at(7, 4)
+	var b := _enemy_at(0, 4)
+	_combat()
+	assert_eq([a.hp, b.hp], [10000 - 120, 10000 - 120], "사거리 밖이어도 맞는다")
+
+
+func test_self_haste_shortens_next_interval() -> void:
+	var u := _put(TestSim.with_skill("cpu", "cpu_burst", {"n": 1}))  # 22틱, 속도 ×2, 30틱
+	_enemy_at(3, 0)
+	_combat()
+	assert_eq([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks], [10000, 20000, 30])
+	assert_eq(u.cooldown, 11)
+
+
+func test_lifesteal_pays_owner_only() -> void:
+	_put(TestSim.with_skill("silicon_wafer", "silicon_wafer_byproduct"), 1)
+	_enemy_at(3, 0)
+	var c0 := sim.state.players[0].coins
+	var c1 := sim.state.players[1].coins
+	_combat()
+	assert_eq([sim.state.players[0].coins, sim.state.players[1].coins], [c0, c1 + 2])
+
+
+func test_every_n_fires_on_nth_attack() -> void:
+	var u := _put(TestSim.with_skill("capacitor", "capacitor_charge"))  # 22, n=4, ×1.5
+	var e := _enemy_at(3, 0)
+	for i in 3:
+		u.cooldown = 0
+		_combat()
+	assert_eq(e.hp, 10000 - 66)
+	u.cooldown = 0
+	_combat()
+	assert_eq(e.hp, 10000 - 88 - 33)
+	assert_eq(u.atk_count, 4)
+
+
+func test_periodic_ally_buff_reaches_partner_units() -> void:
+	var sup := _put(TestSim.with_skill("substrate", "substrate_assist", {"interval_ticks": 1}))  # 반경 2000
+	var partner := _put(TestSim.defs().unit_by_id["silicon"], 1, 4, 1)
+	var far := _put(TestSim.defs().unit_by_id["silicon"], 0, 6, 1)
+	_combat()
+	assert_eq([partner.buff_dmg_bp, partner.buff_spd_bp, partner.buff_ticks], [10500, 10500, 30])
+	assert_eq(far.buff_ticks, 0)
+	assert_eq(sup.buff_ticks, 0, "자기 자신은 제외")
+
+
+func test_periodic_fires_on_interval() -> void:
+	var u := _put(TestSim.with_skill("substrate", "substrate_assist"))  # 140틱
+	var partner := _put(TestSim.defs().unit_by_id["silicon"], 1, 4, 1)
+	for i in 139:
+		_combat()
+	assert_eq(partner.buff_ticks, 0)
+	assert_eq(u.periodic_acc[0], 139)
+	_combat()
+	assert_eq(partner.buff_ticks, 30)
+	assert_eq(u.periodic_acc[0], 0)
+
+
+func test_periodic_slow_and_stun_radius() -> void:
+	_put(TestSim.with_skills("cooling_sys", ["cooling_cryofield", "cooling_flashfreeze"], {"interval_ticks": 1}))
+	var near := _enemy_at(3, 0)
+	var far := _enemy_at(7, 4)
+	_combat()
+	assert_eq([near.slow_bp, near.slow_ticks, near.stun_ticks], [6000, 36, 18])
+	assert_eq([far.slow_ticks, far.stun_ticks], [0, 0])
+
+
+func test_on_attack_slow_and_stun_target() -> void:
+	_put(TestSim.with_skills("silicon", ["resistor_strike", "diode_pulse"]))
+	var e := _enemy_at(3, 0)
+	var other := _enemy_at(4, 0)
+	_combat()
+	assert_eq([e.slow_bp, e.slow_ticks, e.stun_ticks], [7000, 30, 8])
+	assert_eq([other.slow_ticks, other.stun_ticks], [0, 0])
+
+
+func test_on_attack_stun_with_radius_hits_around_target() -> void:
+	_put(TestSim.with_skill("silicon", "diode_pulse", {"radius": 1000}))
+	var e := _enemy_at(3, 0)
+	var near := _enemy_at(4, 0)
+	var far := _enemy_at(5, 0)
+	_combat()
+	assert_eq([e.stun_ticks, near.stun_ticks, far.stun_ticks], [8, 8, 0])
+
+
+func test_chain_hops_without_range_limit() -> void:
+	_put(TestSim.with_skill("server", "server_memory_leak"))  # 250, 3번, ×0.7, 사거리 4000
+	var target := _enemy_at(3, 0)
+	var b := _enemy_at(7, 4)  # (3,0)에서 거리² 32
+	var a := _enemy_at(0, 4)  # (3,0)에서 거리² 25
+	_combat()
+	assert_eq(target.hp, 10000 - 250, "대상은 주 공격만")
+	assert_eq(a.hp, 10000 - 175)
+	assert_eq(b.hp, 10000 - 122)
+
+
+func test_execute_threshold() -> void:
+	_put(TestSim.with_skill("silicon", "ssd_force_format"))  # 10%
+	var e := _enemy_at(3, 0, 1000)
+	e.hp = 110
+	_combat()
+	assert_eq(e.hp, 0)
+	var u2 := _put(TestSim.with_skill("silicon", "ssd_force_format"), 1, 4, 1)
+	var e2 := _enemy_at(4, 0, 1000)
+	e2.hp = 120
+	u2.cooldown = 0
+	e.hp = -1
+	sim.state.events.clear()
+	_combat()
+	assert_eq(e2.hp, 110)
+
+
+func test_on_kill_fires_once_per_attack() -> void:
+	_put(TestSim.with_skills("silicon", ["transistor_overclock", "ssd_rebate"]))
+	var e := _enemy_at(3, 0, 5)
+	var c0 := sim.state.players[0].coins
+	_combat()
+	assert_eq(e.hp, -5, "죽은 뒤 스킬 피해는 무시")
+	assert_eq(sim.state.players[0].coins, c0 + 2)
+	assert_eq(_triggered("ssd_rebate"), 1)
+
+
+func test_on_kill_not_fired_when_target_survives() -> void:
+	_put(TestSim.with_skill("silicon", "ssd_rebate"))
+	_enemy_at(3, 0)
+	var c0 := sim.state.players[0].coins
+	_combat()
+	assert_eq(sim.state.players[0].coins, c0)
+
+
+func test_proc_and_power_scale_with_grade_level() -> void:
+	var u := _put(TestSim.defs().unit_by_id["conductor"])  # 등급 1, 1500
+	var s: SkillDef = u.def.skills[0]
+	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), 1500)
+	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 10000)
+	sim.state.players[0].grade_levels[1] = 2
+	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), 1650)
+	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 12000)
+
+
+func test_power_scales_skill_damage() -> void:
+	sim.state.players[0].grade_levels[2] = 2
+	_put(TestSim.with_skill("transistor", "transistor_overclock"))  # 35 → 42, ×1.2
+	var e := _enemy_at(3, 0)
+	_combat()
+	assert_eq(e.hp, 10000 - 42 - 50)
+
+
+func test_skill_triggered_event() -> void:
+	var u := _put(TestSim.with_skill("transistor", "transistor_overclock"))
+	_enemy_at(3, 0)
+	_combat()
+	var found := false
+	for ev in sim.state.events:
+		if ev["type"] == SimConst.Ev.SKILL_TRIGGERED:
+			assert_eq([ev["unit_id"], ev["skill_id"]], [u.id, "transistor_overclock"])
+			found = true
+	assert_true(found)
+
+
+func test_support_unit_runs_periodic_only() -> void:
+	_put(TestSim.with_skill("psu", "psu_overdrive", {"interval_ticks": 1}))  # 기절 반경 2500
+	var e := _enemy_at(3, 0)
+	_combat()
+	assert_eq(e.hp, 10000)
+	assert_eq(e.stun_ticks, 16)
+	assert_false(TestSim.event_types(sim).has(SimConst.Ev.UNIT_ATTACK))
