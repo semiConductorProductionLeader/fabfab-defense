@@ -35,6 +35,8 @@ func _app(args: PackedStringArray, before_boot := Callable()) -> App:
 	a.ctx = c
 	a.auto_boot = false
 	a.auto_process = false
+	# 기존 흐름은 타이틀부터 (스플래시는 41 테스트가 따로 본다)
+	a.splash_enabled = false
 	add_child_autofree(a)
 	a.boot(args)
 	if a.ctx.matchmaker is ServerMatchmaker:

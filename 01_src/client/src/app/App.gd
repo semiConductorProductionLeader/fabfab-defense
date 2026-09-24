@@ -1,6 +1,6 @@
 class_name App
 extends Control
-## 시작 장면 루트 (구현사항 15 §2): MetaContext를 만들고 타이틀 → 로비 → 판 화면을 바꾼다.
+## 시작 장면 루트 (구현사항 15 §2, 41 §4): MetaContext를 만들고 스플래시 → 타이틀 → 로비 → 판 화면을 바꾼다.
 
 const MATCH_SCENE := preload("res://scenes/Match.tscn")
 const LOCALES := ["ko", "en", "ja"]
@@ -12,6 +12,8 @@ var ctx: MetaContext
 var auto_boot := true
 ## false면 로비·판이 _process로 진행하지 않는다 (테스트가 step을 부른다)
 var auto_process := true
+## false면 boot가 스플래시 없이 바로 타이틀 (테스트용, 41 §4)
+var splash_enabled := true
 var current: Control
 ## 마지막 판 모드 ("solo" | "random" | "friend"). 다시 하기가 쓴다
 var last_mode := "solo"
@@ -52,6 +54,8 @@ func boot(args: PackedStringArray) -> void:
 	var o := MatchScreen.parse_args(args)
 	if o.get("fake_coop", false):
 		start_match("random", o.get("local", 0), o)
+	elif splash_enabled:
+		show_splash()
 	else:
 		show_title()
 
@@ -99,7 +103,7 @@ func _notification(what: int) -> void:
 
 ## Android 뒤로 가기 (구현사항 17 §5)
 func back() -> void:
-	if current is TitleScreen:
+	if current is TitleScreen or current is SplashScreen:
 		quit_fn.call()
 	elif current != null and current.has_method("back"):
 		current.back()
@@ -140,6 +144,9 @@ func _layout(node: Control) -> void:
 	elif node is TitleScreen:
 		node.position = Vector2.ZERO
 		(node as TitleScreen).fit_height(screen.y)
+	elif node is SplashScreen:
+		node.position = Vector2.ZERO
+		(node as SplashScreen).fit_height(screen.y)
 	else:
 		node.position = Vector2(0, (screen.y - 1920.0) / 2.0)
 
@@ -151,6 +158,14 @@ func _swap(node: Control) -> void:
 	current = node
 	add_child(node)
 	_layout(node)
+
+
+## 회사 로고 → 엔진 로고 → 타이틀 (41 §4)
+func show_splash() -> void:
+	var sp := SplashScreen.new()
+	sp.auto_process = auto_process
+	sp.finished.connect(show_title)
+	_swap(sp)
 
 
 func show_title() -> void:

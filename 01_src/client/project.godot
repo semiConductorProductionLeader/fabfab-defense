@@ -12,6 +12,8 @@ config_version=5
 
 config/name="Realtime Defense"
 run/main_scene="res://scenes/Main.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(1, 1, 1, 1)
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 

@@ -29,6 +29,8 @@ func _app(args: PackedStringArray = PackedStringArray()) -> App:
 	a.ctx = _ctx()
 	a.auto_boot = false
 	a.auto_process = false
+	# 기존 흐름은 타이틀부터 (스플래시는 41 테스트가 따로 본다)
+	a.splash_enabled = false
 	add_child_autofree(a)
 	a.boot(args)
 	return a
@@ -441,3 +443,50 @@ func test_coop_leave_goes_lobby_without_reward() -> void:
 	assert_true(app.current is LobbyScreen)
 	assert_eq(app.ctx.profile.gold, g0)
 	assert_eq(app.ctx.profile.pass_state["xp"], xp0)
+
+
+## 41 §4: 스플래시 → 타이틀
+func _splash_app() -> App:
+	var a := App.new()
+	a.ctx = _ctx()
+	a.auto_boot = false
+	a.auto_process = false
+	add_child_autofree(a)
+	a.boot(PackedStringArray())
+	return a
+
+
+func test_boot_shows_splash_then_title() -> void:
+	app = _splash_app()
+	assert_true(app.current is SplashScreen)
+	var sp := app.current as SplashScreen
+	assert_false(sp.auto_process)
+	sp.skip()
+	sp.skip()
+	assert_true(app.current is TitleScreen)
+
+
+func test_back_on_splash_quits() -> void:
+	app = _splash_app()
+	var quit := [0]
+	app.quit_fn = func() -> void: quit[0] += 1
+	app.back()
+	assert_eq(quit[0], 1)
+
+
+func test_splash_fills_tall_screen() -> void:
+	app = _splash_app()
+	app.fit_screen(Vector2(1080, 2424))
+	assert_eq(app.current.position, Vector2.ZERO)
+	assert_eq(app.current.size.y, 2424.0)
+
+
+func test_fake_coop_skips_splash() -> void:
+	var a := App.new()
+	a.ctx = _ctx()
+	a.auto_boot = false
+	a.auto_process = false
+	add_child_autofree(a)
+	a.boot(PackedStringArray(["--fake-coop"]))
+	app = a
+	assert_true(app.current is MatchScreen)

@@ -33,6 +33,7 @@ var friend_room: FriendRoomOverlay
 var unit_detail: UnitDetailOverlay
 var facility_detail: FacilityDetailOverlay
 var settings: SettingsOverlay
+var licenses: LicenseOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
@@ -69,6 +70,8 @@ func _init(p_ctx: MetaContext) -> void:
 	facility_detail.setup(ctx)
 	settings = SettingsOverlay.new()
 	settings.setup(ctx)
+	licenses = LicenseOverlay.new()
+	licenses.setup()
 	box_result = BoxResultOverlay.new()
 	box_result.setup(ctx)
 	probability = ProbabilityOverlay.new()
@@ -83,12 +86,13 @@ func _init(p_ctx: MetaContext) -> void:
 	toast = Toast.new(Vector2(140, 1560))
 	shop_tab.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, box_result,
 			probability, confirm, resume_dialog, reconnect, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
 	settings_button.pressed.connect(settings.open)
+	settings.license_requested.connect(licenses.open)
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
 	matchmaking.matched.connect(func(lp: int) -> void: play_requested.emit("random", lp))
 	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
