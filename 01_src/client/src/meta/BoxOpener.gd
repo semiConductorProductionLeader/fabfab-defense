@@ -1,0 +1,66 @@
+class_name BoxOpener
+extends RefCounted
+## 상자 열기와 확률 공개 (구현사항 13 §7). 보상 항목 지급(grant_item)은 패스·상품도 같이 쓴다.
+## 항목: {kind: gold|diamonds|parts|cores, min, max} | {kind: cards, grade, count} | {kind: box, id}
+
+
+## 다이아가 모자라거나 없는 상자면 빈 배열 (아무것도 안 바뀜). pay = false면 공짜로 연다 (광고·패스)
+static func open(p: Profile, meta: MetaDefs, defs: Defs, box_id: String, rng: RandomNumberGenerator, pay: bool = true) -> Array:
+	var b := meta.box(box_id)
+	if b.is_empty() or (pay and p.diamonds < b["price_diamonds"]):
+		return []
+	if pay:
+		p.diamonds -= b["price_diamonds"]
+	var out := []
+	for it in b["guaranteed"]:
+		out.append_array(grant_item(p, meta, defs, it, rng))
+	for i in b["rolls"]:
+		out.append_array(grant_item(p, meta, defs, roll_item(b, rng), rng))
+	return out
+
+
+## 표에서 항목 하나를 누적 bp로 고른다
+static func roll_item(b: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var r := rng.randi_range(0, 9999)
+	var acc := 0
+	for row in b["table"]:
+		acc += row["bp"]
+		if r < acc:
+			return row["item"]
+	return b["table"][-1]["item"]
+
+
+## 항목 하나를 프로필에 더하고 결과 [{kind, amount, unit_id?}]를 돌려준다
+static func grant_item(p: Profile, meta: MetaDefs, defs: Defs, it: Dictionary, rng: RandomNumberGenerator) -> Array:
+	match it["kind"]:
+		"gold", "diamonds", "parts", "cores":
+			var n := rng.randi_range(it["min"], it["max"])
+			p.set(it["kind"], p.get(it["kind"]) + n)
+			return [{"kind": it["kind"], "amount": n}]
+		"cards":
+			var pool: Array = defs.units_by_grade[it["grade"]]
+			var u: UnitDef = pool[rng.randi_range(0, pool.size() - 1)]
+			p.cards[u.id] = p.card_count(u.id) + it["count"]
+			return [{"kind": "cards", "amount": it["count"], "unit_id": u.id}]
+		"box":
+			return open(p, meta, defs, it["id"], rng, false)
+	push_warning("unknown reward kind: %s" % it["kind"])
+	return []
+
+
+## 확률 공개 표 (화면은 이 함수만 쓴다). 확정 항목이 먼저 (100%), 그다음 뽑기 표
+static func probability_rows(meta: MetaDefs, box_id: String) -> Array:
+	var b := meta.box(box_id)
+	var out := []
+	if b.is_empty():
+		return out
+	for it in b["guaranteed"]:
+		out.append({"item": it, "guaranteed": true, "percent_text": percent_text(10000)})
+	for row in b["table"]:
+		out.append({"item": row["item"], "guaranteed": false, "percent_text": percent_text(row["bp"])})
+	return out
+
+
+## bp → "12.34%"
+static func percent_text(bp: int) -> String:
+	return "%d.%02d%%" % [bp / 100, bp % 100]

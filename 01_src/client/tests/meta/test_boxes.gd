@@ -1,0 +1,124 @@
+extends GutTest
+## 구현사항 13 §7: 상자
+
+var meta: MetaDefs
+var defs: Defs
+var p: Profile
+
+
+func before_all() -> void:
+	meta = MetaDefs.load_default()
+	defs = TestSim.defs()
+
+
+func before_each() -> void:
+	p = Profile.new_from(meta)
+
+
+func _rng(s: int = 1) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = s
+	return r
+
+
+func _total(kind: String) -> int:
+	match kind:
+		"gold": return p.gold
+		"diamonds": return p.diamonds
+		"parts": return p.parts
+		"cores": return p.cores
+	var n := 0
+	for k in p.cards:
+		n += p.cards[k]
+	return n
+
+
+func test_open_charges_diamonds() -> void:
+	p.diamonds = 100
+	var got := BoxOpener.open(p, meta, defs, "normal", _rng())
+	assert_eq(got.size(), 3)
+	assert_eq(p.diamonds, 40)
+
+
+func test_not_enough_diamonds_changes_nothing() -> void:
+	p.diamonds = 59
+	var before := p.to_dict()
+	assert_eq(BoxOpener.open(p, meta, defs, "normal", _rng()), [])
+	assert_eq(p.to_dict(), before)
+	assert_eq(BoxOpener.open(p, meta, defs, "no_such", _rng()), [])
+
+
+func test_guaranteed_items_and_roll_count() -> void:
+	p.diamonds = 480
+	var got := BoxOpener.open(p, meta, defs, "legendary", _rng(3))
+	assert_eq(got.size(), 5, "확정 1 + 뽑기 4")
+	assert_eq(got[0], {"kind": "cores", "amount": 3})
+	assert_gte(p.cores, 3)
+
+
+func test_results_added_to_profile() -> void:
+	p.diamonds = 180
+	var gold0 := p.gold
+	var got := BoxOpener.open(p, meta, defs, "rare", _rng(9))
+	var sums := {"gold": 0, "cards": 0, "parts": 0, "cores": 0}
+	for g in got:
+		sums[g["kind"]] += g["amount"]
+	assert_eq(p.gold - gold0, sums["gold"])
+	assert_eq(_total("cards"), sums["cards"])
+	assert_eq(p.parts, sums["parts"])
+	assert_eq(p.cores, sums["cores"])
+
+
+func test_same_seed_same_result() -> void:
+	p.diamonds = 1000
+	var a := BoxOpener.open(p, meta, defs, "rare", _rng(42))
+	var b := BoxOpener.open(p, meta, defs, "rare", _rng(42))
+	assert_eq(a, b)
+
+
+func test_distribution_close_to_table() -> void:
+	var counts := {"gold": 0, 0: 0, 1: 0, 2: 0}
+	var r := _rng(7)
+	var n := 20000
+	for i in n:
+		var it: Dictionary = BoxOpener.roll_item(meta.box("normal"), r)
+		if it["kind"] == "gold":
+			counts["gold"] += 1
+		else:
+			counts[it["grade"]] += 1
+	assert_almost_eq(counts["gold"] * 100.0 / n, 50.0, 1.5)
+	assert_almost_eq(counts[0] * 100.0 / n, 30.0, 1.5)
+	assert_almost_eq(counts[1] * 100.0 / n, 15.0, 1.5)
+	assert_almost_eq(counts[2] * 100.0 / n, 5.0, 1.5)
+
+
+func test_cards_are_of_grade() -> void:
+	var r := _rng(5)
+	for i in 50:
+		var got := BoxOpener.grant_item(p, meta, defs, {"kind": "cards", "grade": 3, "count": 1}, r)
+		assert_eq((defs.unit_by_id[got[0]["unit_id"]] as UnitDef).grade, 3)
+
+
+func test_probability_rows_text() -> void:
+	var rows := BoxOpener.probability_rows(meta, "normal")
+	assert_eq(rows.size(), 4)
+	assert_eq(rows[0]["percent_text"], "50.00%")
+	assert_eq(rows[3]["percent_text"], "5.00%")
+	assert_eq(rows[3]["item"], {"kind": "cards", "grade": 2, "count": 1})
+	var leg := BoxOpener.probability_rows(meta, "legendary")
+	assert_eq(leg[0]["guaranteed"], true)
+	assert_eq(leg[0]["percent_text"], "100.00%")
+	assert_eq(BoxOpener.percent_text(1), "0.01%")
+	assert_eq(BoxOpener.percent_text(3333), "33.33%")
+
+
+func test_free_open_does_not_charge() -> void:
+	p.diamonds = 0
+	var got := BoxOpener.open(p, meta, defs, "normal", _rng(), false)
+	assert_eq(got.size(), 3)
+	assert_eq(p.diamonds, 0)
+
+
+func test_box_item_opens_nested_box() -> void:
+	var got := BoxOpener.grant_item(p, meta, defs, {"kind": "box", "id": "normal"}, _rng())
+	assert_eq(got.size(), 3, "상자 항목은 공짜로 열어 내용물을 돌려준다")
