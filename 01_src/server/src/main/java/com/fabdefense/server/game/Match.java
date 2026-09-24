@@ -29,6 +29,8 @@ public class Match {
     private final Client[] clients;
     private final SeatState[] state = {SeatState.CONNECTED, SeatState.CONNECTED};
     private final Timers.Handle[] deadline = new Timers.Handle[SEATS];
+    /** 자리가 turn을 한 번이라도 보냈나 (이탈 제재, 29 §3) */
+    private final boolean[] sentTurn = new boolean[SEATS];
     @SuppressWarnings("unchecked")
     private final List<Map<String, Object>>[] buffer = new List[] {new ArrayList<>(), new ArrayList<>()};
     private boolean over;
@@ -68,6 +70,9 @@ public class Match {
     private void relayLocked(int seat, Client from, Map<String, Object> body) {
         if (clients[seat] != from || state[seat] != SeatState.CONNECTED) {
             return;
+        }
+        if ("turn".equals(body.get("t"))) {
+            sentTurn[seat] = true;
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("t", body.get("t"));
@@ -153,15 +158,21 @@ public class Match {
         buffer[other].clear();
     }
 
-    /** 판 나가기: 재접속 대기 없이 동료에게 peer_left (19 §4). */
-    public void leave(int seat, Client from) {
+    /**
+     * 판 나가기: 재접속 대기 없이 동료에게 peer_left (19 §4).
+     * 이탈 제재에 셀 나가기면 참: 이 자리가 turn을 보냈고 동료가 떠나지 않았다 (29 §3).
+     */
+    public boolean leave(int seat, Client from) {
+        boolean counted = false;
         synchronized (this) {
             if (clients[seat] == from && state[seat] != SeatState.GONE) {
+                counted = sentTurn[seat] && state[1 - seat] != SeatState.GONE;
                 gone(seat);
                 settle();
             }
         }
         closePending();
+        return counted;
     }
 
     /** 연결이 닫힘: 재접속 대기 (27 §3). 자리의 지금 연결이 아니면(재접속으로 바뀐 옛 연결) 무시. */

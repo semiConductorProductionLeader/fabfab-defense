@@ -22,7 +22,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.fabdefense.server.game.Lobby;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.datasource.url=jdbc:h2:mem:it;DB_CLOSE_DELAY=-1")
 class GameSocketIntegrationTest {
     static final ObjectMapper JSON = JsonMapper.builder().build();
     static final String META = "{'facility_bonus':0,'max_speed':2,'unit_meta_levels':{}}";
@@ -73,8 +74,10 @@ class GameSocketIntegrationTest {
         Conn b = connect();
         a.send("{'t':'hello','version':'it-1'}");
         b.send("{'t':'hello','version':'it-1'}");
-        a.next("welcome");
-        b.next("welcome");
+        a.send("{'t':'register'}");
+        b.send("{'t':'register'}");
+        a.next("registered");
+        b.next("registered");
         a.send("{'t':'find_random','difficulty':0,'meta':" + META + "}");
         Thread.sleep(100);
         b.send("{'t':'find_random','difficulty':0,'meta':" + META + "}");
@@ -82,6 +85,31 @@ class GameSocketIntegrationTest {
         lastMatchedB = b.next("matched");
         assertEquals(1, lastMatchedB.get("player").asInt());
         return new Conn[] {a, b};
+    }
+
+    /** 29 §7: 등록 → 새 연결로 그 계정 로그인 → 프로필 왕복 (실제 DB) */
+    @Test
+    void registerLoginAndProfileRoundTrip() throws Exception {
+        Conn a = connect();
+        a.send("{'t':'hello','version':'it-1'}");
+        a.send("{'t':'register'}");
+        JsonNode r = a.next("registered");
+        String id = r.get("account_id").asString();
+        String secret = r.get("secret").asString();
+        a.session.close();
+        Conn c = connect();
+        c.send("{'t':'hello','version':'it-1','account_id':'" + id + "','secret':'" + secret + "'}");
+        c.next("welcome");
+        c.send("{'t':'profile_put','rev':4,'data':{'gold':12,'name':'한글'}}");
+        assertEquals(4, c.next("profile_saved").get("rev").asInt());
+        c.send("{'t':'profile_get'}");
+        JsonNode p = c.next("profile");
+        assertEquals(4, p.get("rev").asInt());
+        assertEquals(12, p.get("data").get("gold").asInt());
+        assertEquals("한글", p.get("data").get("name").asString());
+        c.send("{'t':'hello','version':'it-1','account_id':'" + id + "','secret':'" + "0".repeat(64) + "'}");
+        assertEquals("AUTH_FAILED", c.next("error").get("code").asString());
+        c.session.close();
     }
 
     @Test

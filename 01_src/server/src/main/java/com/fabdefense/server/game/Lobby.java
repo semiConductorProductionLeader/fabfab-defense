@@ -15,12 +15,17 @@ import java.util.random.RandomGenerator;
 /**
  * 연결 상태, 랜덤 대기열, 친구 방, 판 목록 (구현사항 25 §3).
  * 대기·방 변경은 자기 자신으로 잠그고, 판 안 릴레이는 Match가 잠근다.
+ * 계정(DB) 호출은 잠금 밖에서만 한다 (29 §3). 한 연결의 메시지는 차례로 온다.
  */
 public class Lobby {
     private static final class State {
         volatile String version;
         volatile Match match;
         volatile int seat;
+        /** 로그인한 계정 (29 §3), 없으면 null */
+        volatile String account;
+        /** 잠금 안에서 센 나가기 — handle 끝에서 잠금 밖으로 기록한다 */
+        volatile String leaveToRecord;
         String queueKey;
         String roomCode;
     }
@@ -31,15 +36,17 @@ public class Lobby {
     private final GameProperties props;
     private final RandomGenerator rng;
     private final Timers timers;
+    private final Accounts accounts;
     private final Map<Client, State> clients = new ConcurrentHashMap<>();
     private final Map<String, Deque<Waiting>> queues = new HashMap<>();
     private final Map<String, Waiting> rooms = new HashMap<>();
     private final Map<String, Match> matches = new ConcurrentHashMap<>();
 
-    public Lobby(GameProperties props, RandomGenerator rng, Timers timers) {
+    public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts) {
         this.props = props;
         this.rng = rng;
         this.timers = timers;
+        this.accounts = accounts;
     }
 
     public void handle(Client c, JsonNode m) {
@@ -50,10 +57,25 @@ public class Lobby {
                 case "ping" -> c.send(Messages.msg("pong"));
                 case "turn" -> relay(c, st, Messages.turn(m));
                 case "hash" -> relay(c, st, Messages.hash(m));
-                case "hello" -> hello(c, st, Messages.version(m));
+                case "hello" -> hello(c, st, Messages.hello(m));
+                case "register" -> register(c, st);
+                case "profile_get" -> profileGet(c, st);
+                case "profile_put" -> profilePut(c, st, Messages.profilePut(m));
                 case "find_random" -> findRandom(c, st, Messages.difficulty(m), Messages.meta(m));
-                case "create_room" -> createRoom(c, st, Messages.difficulty(m), Messages.meta(m));
-                case "join_room" -> joinRoom(c, st, Messages.code(m), Messages.meta(m));
+                case "create_room" -> {
+                    int difficulty = Messages.difficulty(m);
+                    Meta meta = Messages.meta(m);
+                    if (loggedIn(c, st)) {
+                        createRoom(c, st, difficulty, meta);
+                    }
+                }
+                case "join_room" -> {
+                    String code = Messages.code(m);
+                    Meta meta = Messages.meta(m);
+                    if (loggedIn(c, st)) {
+                        joinRoom(c, st, code, meta);
+                    }
+                }
                 case "cancel" -> cancel(c, st);
                 case "leave" -> leave(c, st);
                 case "rejoin" -> rejoin(c, st, Messages.matchId(m), Messages.token(m));
@@ -62,6 +84,79 @@ public class Lobby {
             }
         } catch (BadRequest e) {
             c.send(Messages.error("BAD_REQUEST"));
+        } finally {
+            recordLeave(st);
+        }
+    }
+
+    /** 잠금 밖: 센 나가기를 DB에 기록 (29 §3) */
+    private void recordLeave(State st) {
+        String id = st.leaveToRecord;
+        if (id != null) {
+            st.leaveToRecord = null;
+            accounts.recordLeave(id);
+        }
+    }
+
+    /** 로그인이 필요한 요청 앞: hello 없으면 BAD_REQUEST, 로그인 안 됐으면 AUTH_REQUIRED (29 §3). */
+    private boolean loggedIn(Client c, State st) throws BadRequest {
+        if (st.version == null) {
+            throw new BadRequest("hello first");
+        }
+        if (st.account == null) {
+            c.send(Messages.error("AUTH_REQUIRED"));
+            return false;
+        }
+        return true;
+    }
+
+    /** 확인은 잠금 밖에서, 상태 바꾸기는 잠금 안에서. */
+    private void hello(Client c, State st, Messages.Hello h) {
+        String account = null;
+        boolean failed = false;
+        if (h.accountId() != null) {
+            if (accounts.verify(h.accountId(), h.secret())) {
+                account = h.accountId();
+            } else {
+                failed = true;
+            }
+        }
+        helloLocked(c, st, h.version(), account, failed);
+    }
+
+    private synchronized void helloLocked(Client c, State st, String version, String account, boolean failed) {
+        detachWaiting(c, st);
+        st.version = version;
+        st.account = account;
+        c.send(failed ? Messages.error("AUTH_FAILED") : Messages.msg("welcome"));
+    }
+
+    private void register(Client c, State st) throws BadRequest {
+        if (st.version == null || st.account != null) {
+            throw new BadRequest("register");
+        }
+        Accounts.Credentials cr = accounts.register();
+        st.account = cr.accountId();
+        c.send(Messages.msg("registered", "account_id", cr.accountId(), "secret", cr.secret()));
+    }
+
+    private void profileGet(Client c, State st) throws BadRequest {
+        if (!loggedIn(c, st)) {
+            return;
+        }
+        AccountStore.StoredProfile p = accounts.profile(st.account);
+        c.send(Messages.msg("profile", "rev", p == null ? 0L : p.rev(),
+                "data", p == null ? null : Messages.parseStored(p.data())));
+    }
+
+    private void profilePut(Client c, State st, Messages.ProfilePut put) throws BadRequest {
+        if (!loggedIn(c, st)) {
+            return;
+        }
+        if (accounts.putProfile(st.account, put.rev(), put.data())) {
+            c.send(Messages.msg("profile_saved", "rev", put.rev()));
+        } else {
+            c.send(Messages.msg("profile_stale", "rev", accounts.storedRev(st.account)));
         }
     }
 
@@ -123,7 +218,9 @@ public class Lobby {
             return;
         }
         st.match = null;
-        match.leave(st.seat, c);
+        if (match.leave(st.seat, c) && st.account != null) {
+            st.leaveToRecord = st.account;
+        }
         dropIfOver(match);
     }
 
@@ -133,13 +230,20 @@ public class Lobby {
         }
     }
 
-    private synchronized void hello(Client c, State st, String version) {
-        detachWaiting(c, st);
-        st.version = version;
-        c.send(Messages.msg("welcome"));
+    /** 로그인·제재 확인은 잠금 밖에서 (29 §3). 친구 방은 막지 않는다. */
+    private void findRandom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
+        if (!loggedIn(c, st)) {
+            return;
+        }
+        long seconds = accounts.restrictedSeconds(st.account);
+        if (seconds > 0) {
+            c.send(Messages.msg("error", "code", "MATCH_RESTRICTED", "seconds", seconds));
+            return;
+        }
+        findRandomLocked(c, st, difficulty, meta);
     }
 
-    private synchronized void findRandom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
+    private synchronized void findRandomLocked(Client c, State st, int difficulty, Meta meta) throws BadRequest {
         prepare(c, st);
         String key = st.version + "|" + difficulty;
         Deque<Waiting> q = queues.computeIfAbsent(key, k -> new ArrayDeque<>());

@@ -1,7 +1,10 @@
 package com.fabdefense.server.ws;
 
+import com.fabdefense.server.game.Accounts;
 import com.fabdefense.server.game.GameProperties;
 import com.fabdefense.server.game.Lobby;
+import com.fabdefense.server.store.JdbcAccountStore;
+import javax.sql.DataSource;
 import tools.jackson.databind.json.JsonMapper;
 import java.security.SecureRandom;
 import org.springframework.context.annotation.Bean;
@@ -19,9 +22,11 @@ public class WsConfig implements WebSocketConfigurer {
     public static final int MAX_MESSAGE_BYTES = 1024 * 1024;
 
     private final GameProperties props;
+    private final DataSource dataSource;
 
-    public WsConfig(GameProperties props) {
+    public WsConfig(GameProperties props, DataSource dataSource) {
         this.props = props;
+        this.dataSource = dataSource;
     }
 
     @Bean(destroyMethod = "close")
@@ -30,8 +35,13 @@ public class WsConfig implements WebSocketConfigurer {
     }
 
     @Bean
+    public Accounts accounts() {
+        return new Accounts(new JdbcAccountStore(dataSource), new SecureRandom(), System::currentTimeMillis, props);
+    }
+
+    @Bean
     public Lobby lobby() {
-        return new Lobby(props, new SecureRandom(), timers());
+        return new Lobby(props, new SecureRandom(), timers(), accounts());
     }
 
     @Bean

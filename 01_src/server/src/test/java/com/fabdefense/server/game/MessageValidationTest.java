@@ -21,7 +21,8 @@ class MessageValidationTest {
                     Messages.code(m);
                     Messages.meta(m);
                 }
-                case "hello" -> Messages.version(m);
+                case "hello" -> Messages.hello(m);
+                case "profile_put" -> Messages.profilePut(m);
                 case "rejoin" -> {
                     Messages.matchId(m);
                     Messages.token(m);
@@ -77,6 +78,34 @@ class MessageValidationTest {
         bad("{'t':'snapshot','n':1,'data':'x'}");
         bad("{'t':'snapshot','data':{}}");
         bad("{'t':'snapshot','n':'1','data':{}}");
+    }
+
+    /** 29 §4 */
+    @Test
+    void rejectsMalformedAccountMessages() {
+        bad("{'t':'hello','version':'v','account_id':'ABC'}");
+        bad("{'t':'hello','version':'v','secret':'s'}");
+        bad("{'t':'hello','version':'v','account_id':3,'secret':'s'}");
+        bad("{'t':'hello','version':'v','account_id':'ABC','secret':" + "'" + "x".repeat(65) + "'}");
+        bad("{'t':'profile_put','rev':0,'data':{}}");
+        bad("{'t':'profile_put','rev':'1','data':{}}");
+        bad("{'t':'profile_put','rev':1}");
+        bad("{'t':'profile_put','rev':1,'data':[1]}");
+        bad("{'t':'profile_put','rev':1,'data':'x'}");
+        bad("{'t':'profile_put','rev':1,'data':{'a':'" + "x".repeat(Messages.MAX_PROFILE_BYTES) + "'}}");
+    }
+
+    @Test
+    void acceptsAccountMessages() throws Exception {
+        Messages.Hello h = Messages.hello(j("{'t':'hello','version':'v'}"));
+        assertEquals("v", h.version());
+        assertNull(h.accountId());
+        h = Messages.hello(j("{'t':'hello','version':'v','account_id':'ABC','secret':'s'}"));
+        assertEquals("ABC", h.accountId());
+        assertEquals("s", h.secret());
+        Messages.ProfilePut p = Messages.profilePut(j("{'t':'profile_put','rev':12,'data':{'gold':3}}"));
+        assertEquals(12, p.rev());
+        assertEquals("{\"gold\":3}", p.data());
     }
 
     @Test
