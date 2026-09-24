@@ -79,3 +79,10 @@ func test_fit_height_centers_logo() -> void:
 	assert_eq(s.size.y, 2400.0)
 	assert_almost_eq(s.logo.position.y + s.logo.size.y / 2, 1200.0, 1.0)
 	assert_almost_eq(y0, 960.0, 1.0)
+
+
+func test_tick_caps_big_delta() -> void:
+	s.tick(5.0)
+	assert_eq(s.logo_index, 0, "느린 첫 프레임이 회사 로고를 건너뛰지 않는다")
+	assert_almost_eq(s.logo.modulate.a, 0.25, 0.01)
+	assert_eq(_done, 0)

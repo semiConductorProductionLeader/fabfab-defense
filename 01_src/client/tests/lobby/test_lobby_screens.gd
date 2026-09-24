@@ -452,6 +452,20 @@ func test_ad_result_of_other_kind_ignored() -> void:
 	assert_eq(app.ctx.profile.gold, 200)
 
 
+func test_settings_licenses() -> void:
+	var l := _lobby()
+	l.settings_button.pressed.emit()
+	l.settings.license_button.pressed.emit()
+	assert_true(l.licenses.visible)
+	var t: String = l.licenses.text_label.text
+	assert_string_contains(t, "Andrea Calabró")
+	assert_string_contains(t, "CC BY 4.0")
+	assert_string_contains(t, "https://creativecommons.org/licenses/by/4.0/")
+	assert_string_contains(t, Engine.get_license_text().substr(0, 60))
+	app.back()
+	assert_false(l.licenses.visible, "라이선스부터 닫힘")
+	assert_true(l.settings.visible)
+
 # ---- 5단계: 뒤로 가기·방 코드 입력 (구현사항 17 §5·§6) ----
 
 func test_back_closes_top_overlay() -> void:

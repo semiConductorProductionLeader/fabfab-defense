@@ -14,6 +14,8 @@ const FADE_IN := 0.4
 const HOLD := 1.2
 const FADE_OUT := 0.4
 const BG := Color.WHITE
+## 한 프레임에 세는 시간 상한 (느린 첫 프레임이 로고를 건너뛰지 않게)
+const MAX_STEP := 0.1
 
 var logo_index := -1
 var elapsed := 0.0
@@ -44,7 +46,12 @@ func _init(logos: Array = LOGOS) -> void:
 
 func _process(delta: float) -> void:
 	if auto_process:
-		step(delta)
+		tick(delta)
+
+
+## 프레임 시간을 MAX_STEP으로 잘라 step에 넘긴다
+func tick(delta: float) -> void:
+	step(minf(delta, MAX_STEP))
 
 
 func step(delta: float) -> void:

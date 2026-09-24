@@ -1,0 +1,38 @@
+class_name LicenseOverlay
+extends Overlay
+## 라이선스 (구현사항 41 §4a): Godot 엔진 MIT, Godot 로고 CC BY 4.0, 엔진 안 제3자 구성요소. 원문 그대로 (번역 안 함).
+
+const LOGO_CREDIT := "Godot logo by Andrea Calabró, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Unmodified."
+
+var text_label: Label
+
+
+func setup() -> void:
+	build_panel(Vector2(90, 300), Vector2(900, 1320), tr("LICENSES"))
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(40, 130)
+	scroll.size = Vector2(820, 1160)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	text_label = Label.new()
+	text_label.custom_minimum_size = Vector2(800, 0)
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_label.add_theme_font_size_override("font_size", 24)
+	text_label.text = text()
+	scroll.add_child(text_label)
+
+
+static func text() -> String:
+	var parts: PackedStringArray = [
+		"Godot Engine\n\n" + Engine.get_license_text(),
+		LOGO_CREDIT,
+		"Third-party components in Godot Engine:",
+	]
+	for c: Dictionary in Engine.get_copyright_info():
+		var lines := PackedStringArray()
+		for part: Dictionary in c["parts"]:
+			for cr: String in part["copyright"]:
+				lines.append("  © " + cr)
+			lines.append("  License: " + str(part["license"]))
+		parts.append("%s\n%s" % [c["name"], "\n".join(lines)])
+	return "\n\n".join(parts)
