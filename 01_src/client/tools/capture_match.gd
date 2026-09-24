@@ -2,12 +2,14 @@ extends SceneTree
 ## 개발용 화면 캡처 (구현사항 05 §4, 31 §8). 창 모드로 실행한다:
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판을 띄우고 적 11종을 두 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
-## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)를 한 장 찍는다.
+## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`.
 
 var _screen: MatchScreen
 var _out := "user://capture"
 var _frame := 0
-var _shots := {20: "match_a", 50: "match_b", 90: "match_c", 110: "lobby"}
+var _shots := {20: "match_a", 50: "match_b", 90: "match_c", 110: "lobby", 130: "title"}
+var _app: App
 
 
 func _initialize() -> void:
@@ -25,12 +27,14 @@ func _process(_delta: float) -> bool:
 		_populate()
 	if _frame == 100:
 		_show_lobby()
+	if _frame == 115:
+		_app.show_title()
 	if _shots.has(_frame):
 		var img := root.get_viewport().get_texture().get_image()
 		var path := "%s/%s.png" % [_out, _shots[_frame]]
 		img.save_png(path)
 		print("saved ", path)
-	return _frame > 115
+	return _frame > 135
 
 
 func _populate() -> void:
@@ -56,6 +60,7 @@ func _show_lobby() -> void:
 	var c := MetaContext.new()
 	c.setup(LocalMetaStore.new(_out + "/capture_profile.json"), func() -> int: return int(Time.get_unix_time_from_system()), RandomNumberGenerator.new())
 	var app := App.new()
+	_app = app
 	app.ctx = c
 	app.auto_boot = false
 	root.add_child(app)
