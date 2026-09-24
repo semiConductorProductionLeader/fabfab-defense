@@ -43,3 +43,13 @@ func test_clear_resets_count() -> void:
 	layer.play_sheet(_sheet(), Vector2.ZERO, 5.0, 1.0)
 	layer.clear()
 	assert_eq(layer.fx_count(), 0)
+
+
+## 프레임마다 같은 시간(1/n)을 준다 — 첫 프레임과 마지막 프레임(연기 사라짐)이 반만 보이지 않는다
+func test_frames_get_equal_time() -> void:
+	var s := layer.play_sheet(_sheet(), Vector2.ZERO, 1.0, 1.0)
+	await wait_seconds(0.2)
+	assert_eq(s.frame, 0)
+	await wait_seconds(0.6)
+	assert_true(is_instance_valid(s))
+	assert_eq(s.frame, 3)

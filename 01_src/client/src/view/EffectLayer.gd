@@ -62,7 +62,9 @@ func play_sheet(tex: Texture2D, pos: Vector2, duration: float, scale_px: float) 
 	_fx += 1
 	s.tree_exiting.connect(func() -> void: _fx -= 1)
 	var tw := s.create_tween()
-	tw.tween_property(s, "frame", s.hframes - 1, duration)
+	# 반올림 트윈은 첫·마지막 프레임을 반만 보여 준다. 내림으로 프레임마다 1/n씩 준다
+	var n := s.hframes
+	tw.tween_method(func(t: float) -> void: s.frame = mini(n - 1, int(t)), 0.0, float(n), duration)
 	tw.tween_callback(s.queue_free)
 	return s
 
