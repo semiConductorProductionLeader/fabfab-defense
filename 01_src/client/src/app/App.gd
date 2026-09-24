@@ -62,6 +62,9 @@ func show_lobby() -> LobbyScreen:
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
+	l.rebuild_requested.connect(func() -> void:
+		apply_locale()
+		show_lobby().settings.open())
 	_swap(l)
 	return l
 

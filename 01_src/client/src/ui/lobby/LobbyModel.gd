@@ -186,3 +186,21 @@ static func counter_limit(p: Profile, meta: MetaDefs, defs: Defs) -> int:
 
 static func room_code_valid(code: String) -> bool:
 	return Matchmaker.code_valid(code)
+
+
+## 버튼 상태 → 버튼 글자 키 (구현사항 15 §4: 누를 수 없는 이유를 글자로)
+static func state_key(state: int) -> String:
+	return {
+		READY: "", MAX: "MAX_LEVEL", NO_GOLD: "NOT_ENOUGH_GOLD", NO_CARDS: "NOT_ENOUGH_CARDS",
+		NO_CORES: "NOT_ENOUGH_CORES", ACQUIRE: "ACQUIRE", LEVEL_UP: "LEVEL_UP",
+		NO_PARTS: "NOT_ENOUGH_PARTS", NO_DIAMONDS: "NOT_ENOUGH_DIAMONDS", OWNED: "OWNED",
+		CLAIMED: "CLAIMED", CLAIMABLE: "CLAIM", LOCKED: "LOCKED", PREMIUM_LOCKED: "PREMIUM_LOCKED",
+	}.get(state, "")
+
+
+## 레벨 구간 보너스 한 줄 ("Lv 3 피해 +10%")
+static func bonus_text(line: Dictionary) -> String:
+	return TranslationServer.translate("BONUS_LINE").format({
+		"lv": line["level"], "what": TranslationServer.translate("BONUS_" + String(line["kind"]).to_upper()),
+		"pct": line["bp"] / 100,
+	})

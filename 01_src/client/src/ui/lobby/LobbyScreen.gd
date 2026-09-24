@@ -4,6 +4,8 @@ extends Control
 
 ## mode = "solo" | "random" | "friend"
 signal play_requested(mode: String, local_player: int)
+## 언어가 바뀌어 화면을 다시 만들어야 한다
+signal rebuild_requested
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
@@ -17,9 +19,13 @@ var settings_button: Button
 var tab_buttons: Array[Button] = []
 var tabs: Array[Control] = []
 var battle_tab: BattleTab
+var units_tab: UnitsTab
 var overlay_root: Control
 var matchmaking: MatchmakingOverlay
 var friend_room: FriendRoomOverlay
+var unit_detail: UnitDetailOverlay
+var facility_detail: FacilityDetailOverlay
+var settings: SettingsOverlay
 var toast: Toast
 
 
@@ -45,9 +51,19 @@ func _init(p_ctx: MetaContext) -> void:
 	matchmaking.setup(ctx)
 	friend_room = FriendRoomOverlay.new()
 	friend_room.setup(ctx)
+	unit_detail = UnitDetailOverlay.new()
+	unit_detail.setup(ctx)
+	facility_detail = FacilityDetailOverlay.new()
+	facility_detail.setup(ctx)
+	settings = SettingsOverlay.new()
+	settings.setup(ctx)
 	toast = Toast.new(Vector2(140, 1560))
-	for n: Control in [matchmaking, friend_room, toast]:
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, toast]:
 		overlay_root.add_child(n)
+	units_tab.unit_pressed.connect(unit_detail.show_unit)
+	units_tab.facility_pressed.connect(facility_detail.show_facility)
+	settings_button.pressed.connect(settings.open)
+	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
 	matchmaking.matched.connect(func(lp: int) -> void: play_requested.emit("random", lp))
 	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
@@ -70,6 +86,10 @@ func _build_tabs() -> void:
 			battle_tab.setup(ctx)
 			battle_tab.mode_pressed.connect(open_mode)
 			c = battle_tab
+		elif i == TAB_UNITS:
+			units_tab = UnitsTab.new()
+			units_tab.setup(ctx)
+			c = units_tab
 		else:
 			c = Control.new()
 			var l := UiKit.label(c, Vector2(0, 600), Vector2(1080, 100), 44, HORIZONTAL_ALIGNMENT_CENTER)
