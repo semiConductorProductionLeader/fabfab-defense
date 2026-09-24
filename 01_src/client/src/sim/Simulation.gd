@@ -1,0 +1,73 @@
+class_name Simulation
+extends RefCounted
+## 결정론 시뮬레이션 진입점 (구현사항 02 §9).
+
+var state: MatchState
+var defs: Defs
+
+
+func init(config: MatchConfig, p_defs: Defs) -> void:
+	defs = p_defs
+	var r := defs.rules
+	state = MatchState.new()
+	state.difficulty = config.difficulty
+	state.wave_rng = DetRng.new(config.seed_value, 0)
+	var bonus := config.facility_bonus[0]
+	var max_speed := config.max_speed[0]
+	if not config.solo:
+		bonus = (config.facility_bonus[0] + config.facility_bonus[1]) / 2
+		max_speed = maxi(config.max_speed[0], config.max_speed[1])
+	state.counter_limit = r.counter_base + bonus
+	state.max_speed = max_speed
+	state.speed = mini(r.default_speed, max_speed)
+	for i in SimConst.PLAYER_COUNT:
+		var p := PlayerState.new()
+		p.id = i
+		p.controlled_by = 0 if config.solo else i
+		p.coins = r.start_coins
+		p.bench.resize(r.bench_size)
+		p.unit_meta_levels = config.unit_meta_levels[i]
+		p.slot_rng = DetRng.new(config.seed_value, 1 + i)
+		state.players.append(p)
+
+
+## 한 틱 진행 (구현사항 02 §6). 판이 끝났으면 아무것도 하지 않는다.
+func step_tick(commands: Array) -> void:
+	if state.outcome != SimConst.Outcome.NONE:
+		return
+	state.events.clear()
+	# 1~7단계는 이후 작업에서 채운다
+	state.tick += 1
+
+
+func compute_hash() -> int:
+	var h := StateHasher.new()
+	var s := state
+	h.add_ints([s.tick, s.speed, s.max_speed, s.counter_limit, s.difficulty, s.next_entity_id, s.outcome, s.fast_boss_kills])
+	h.add_ints([s.wave.number, s.wave.elapsed, s.wave.next, s.wave.schedule.size()])
+	h.add_ints(s.wave_rng.state())
+	for p in s.players:
+		h.add_ints([p.id, int(p.connected), int(p.abandoned), p.controlled_by, p.coins, p.chips, p.spin_count])
+		h.add_ints(p.grade_levels)
+		h.add_ints(p.slot_rng.state())
+		h.add_int(p.pending_slot.size())
+		for uid in p.pending_slot:
+			h.add_int(defs.unit_by_id[uid].index)
+		for u in p.bench:
+			_hash_unit(h, u)
+		var keys := p.tiles.keys()
+		keys.sort()
+		for k in keys:
+			h.add_int(k)
+			_hash_unit(h, p.tiles[k])
+	h.add_int(s.enemies.size())
+	for e in s.enemies:
+		h.add_ints([e.id, e.def.index, e.loop_id, e.progress, e.hp, e.max_hp, e.wave_number])
+	return h.value
+
+
+static func _hash_unit(h: StateHasher, u: UnitState) -> void:
+	if u == null:
+		h.add_int(-1)
+		return
+	h.add_ints([u.id, u.def.index, u.owner, u.tile, u.cooldown])

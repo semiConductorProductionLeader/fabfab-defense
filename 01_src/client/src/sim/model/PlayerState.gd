@@ -1,0 +1,36 @@
+class_name PlayerState
+extends RefCounted
+
+var id: int
+var connected: bool = true
+var abandoned: bool = false
+## 이 구역을 조작하는 플레이어 (이어받기 시 상대 번호)
+var controlled_by: int
+var coins: int = 0
+var chips: int = 0
+var spin_count: int = 0
+## 보관함. 빈칸은 null
+var bench: Array[UnitState] = []
+## 타일 번호 → UnitState
+var tiles: Dictionary = {}
+## 등급별 칩 강화 단계
+var grade_levels: Array[int] = [0, 0, 0, 0, 0]
+var unit_meta_levels: Dictionary = {}
+## 슬롯 결과 3개 (unit id). 비어 있으면 대기 중인 결과 없음
+var pending_slot: Array[String] = []
+var slot_rng: DetRng
+
+
+func first_empty_bench() -> int:
+	for i in bench.size():
+		if bench[i] == null:
+			return i
+	return -1
+
+
+func empty_bench_count() -> int:
+	var n := 0
+	for u in bench:
+		if u == null:
+			n += 1
+	return n

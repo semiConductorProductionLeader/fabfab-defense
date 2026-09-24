@@ -1,0 +1,15 @@
+class_name MatchConfig
+extends RefCounted
+## 판 시작 설정. 판 도중 바뀌지 않는다.
+
+var seed_value: int = 1
+## 0 = 보통, 1 = 어려움 (rules.difficulty_hp_bp 인덱스)
+var difficulty: int = 0
+## 혼자 하기: P1이 두 구역을 모두 조작한다
+var solo: bool = false
+## 플레이어별 설비 보너스 (카운터 한도 +)
+var facility_bonus: Array[int] = [0, 0]
+## 플레이어별 배속 권한 (2 = 무료, 4 = 패스)
+var max_speed: Array[int] = [2, 2]
+## 플레이어별 영구 유닛 레벨 {unit_id: level}. 4단계(메타)에서 사용한다.
+var unit_meta_levels: Array[Dictionary] = [{}, {}]

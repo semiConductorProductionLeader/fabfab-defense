@@ -1,0 +1,44 @@
+class_name MatchState
+extends RefCounted
+
+var tick: int = 0
+## 턴당 진행 틱 수 (락스텝 드라이버가 턴 시작 시 읽는다)
+var speed: int = 1
+var max_speed: int = 1
+var counter_limit: int = 0
+var difficulty: int = 0
+var wave := WaveState.new()
+var players: Array[PlayerState] = []
+## ID 오름차순
+var enemies: Array[EnemyState] = []
+var next_entity_id: int = 1
+var outcome: int = SimConst.Outcome.NONE
+## 빠른 처치 보너스를 받은 보스 웨이브 수
+var fast_boss_kills: int = 0
+var wave_rng: DetRng
+## 이번 틱의 표시용 이벤트. 해시에 넣지 않는다
+var events: Array[Dictionary] = []
+
+
+func emit(type: int, data: Dictionary = {}) -> void:
+	data["type"] = type
+	events.append(data)
+
+
+func new_unit(def: UnitDef, owner: int) -> UnitState:
+	var u := UnitState.new()
+	u.id = next_entity_id
+	next_entity_id += 1
+	u.def = def
+	u.owner = owner
+	return u
+
+
+## 두 플레이어의 배치된 유닛을 ID 오름차순으로
+func placed_units_by_id() -> Array[UnitState]:
+	var out: Array[UnitState] = []
+	for p in players:
+		for u in p.tiles.values():
+			out.append(u)
+	out.sort_custom(func(a: UnitState, b: UnitState) -> bool: return a.id < b.id)
+	return out
