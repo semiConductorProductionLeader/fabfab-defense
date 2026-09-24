@@ -376,11 +376,15 @@ func _build_overlays() -> void:
 	emote_picker.picked.connect(func(e: int) -> void:
 		submit(Cmd.make(Cmd.EMOTE, session.local_player, -1, e)))
 	result_overlay.retry_pressed.connect(func() -> void:
+		if _ad_waiting:
+			return
 		if standalone:
 			start(null, 0)
 		else:
 			exit_requested.emit("retry"))
-	result_overlay.lobby_pressed.connect(func() -> void: exit_requested.emit("lobby"))
+	result_overlay.lobby_pressed.connect(func() -> void:
+		if not _ad_waiting:
+			exit_requested.emit("lobby"))
 	result_overlay.double_pressed.connect(_on_double)
 
 
@@ -400,18 +404,19 @@ func _grant_reward() -> void:
 func _on_double() -> void:
 	if reward_model == null or not reward_model.can_double() or _ad_waiting:
 		return
-	if not Shop.ad_available(ctx.profile, ctx.meta, "double_reward", ctx.day()):
-		return
-	if ctx.profile.ad_free:
-		_grant_double()
-		return
+	if not ctx.ad_finished.is_connected(_on_double_ad_finished):
+		ctx.ad_finished.connect(_on_double_ad_finished)
 	_ad_waiting = true
 	result_overlay.show_reward(reward_model, true)
-	ctx.ads.finished.connect(_on_double_ad_finished, CONNECT_ONE_SHOT)
-	ctx.ads.show_rewarded("double_reward")
+	if not ctx.show_ad("double_reward"):
+		_ad_waiting = false
+		result_overlay.show_reward(reward_model)
 
 
-func _on_double_ad_finished(_kind: String, rewarded: bool) -> void:
+## 광고를 기다리는 동안 로비로·다시 하기는 잠겨 있다 (ResultOverlay.show_reward waiting)
+func _on_double_ad_finished(kind: String, rewarded: bool, _items: Array) -> void:
+	if kind != "double_reward" or not _ad_waiting:
+		return
 	_ad_waiting = false
 	if rewarded:
 		_grant_double()

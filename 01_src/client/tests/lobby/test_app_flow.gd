@@ -214,3 +214,22 @@ func test_fake_coop_arg_skips_lobby() -> void:
 	app = _app(PackedStringArray(["--fake-coop"]))
 	assert_true(app.current is MatchScreen)
 	assert_eq(_match().session.delay_turns, 3)
+
+
+## 최종 리뷰 I2: 2배 광고를 기다리는 동안 결과 화면을 떠날 수 없다
+func test_double_ad_waiting_locks_exit_buttons() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var g1 := app.ctx.profile.gold
+	var ads := app.ctx.ads as FakeAds
+	ads.hold = true
+	var ro := _match().result_overlay
+	ro.double_button.pressed.emit()
+	assert_true(ro.lobby_button.disabled)
+	assert_true(ro.retry_button.disabled)
+	ro.lobby_button.pressed.emit()
+	assert_true(app.current is MatchScreen, "떠나지 않음")
+	ads.resolve(true)
+	assert_gt(app.ctx.profile.gold, g1)
+	assert_false(ro.lobby_button.disabled)
+	assert_false(ro.retry_button.disabled)

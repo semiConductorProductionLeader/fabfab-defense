@@ -64,6 +64,8 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	double_button.visible = m != null
 	lobby_button.visible = m != null
 	retry_button.position.x = 470 if m != null else 250
+	lobby_button.disabled = waiting
+	retry_button.disabled = waiting
 	if m == null:
 		return
 	var gold: int = m.reward["gold"] + m.extra_gold()

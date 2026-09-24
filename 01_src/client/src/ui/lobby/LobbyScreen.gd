@@ -31,8 +31,6 @@ var settings: SettingsOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
-## 결제 결과를 기다리는 상품 id ("" = 없음). 기다리는 동안 모든 상품 버튼을 잠근다 (15 §7)
-var purchase_pending := ""
 var toast: Toast
 
 
@@ -83,6 +81,7 @@ func _init(p_ctx: MetaContext) -> void:
 	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
 	ctx.profile_changed.connect(refresh)
+	ctx.purchase_finished.connect(_on_purchase_finished)
 	select_tab(TAB_BATTLE)
 
 
@@ -145,7 +144,7 @@ func refresh() -> void:
 
 ## 결제 흐름 (구현사항 15 §7). 상점·패스 탭이 부른다
 func request_purchase(id: String) -> void:
-	if purchase_pending != "" or not Shop.can_buy(ctx.profile, ctx.meta, id, ctx.now()):
+	if ctx.purchase_pending != "" or not Shop.can_buy(ctx.profile, ctx.meta, id, ctx.now()):
 		return
 	if id == "pass_premium":
 		var ps := LobbyModel.pass_summary(ctx.profile, ctx.meta, ctx.now())
@@ -157,22 +156,11 @@ func request_purchase(id: String) -> void:
 
 
 func _purchase(id: String) -> void:
-	if purchase_pending != "":
-		return
-	purchase_pending = id
-	refresh()
-	ctx.iap.purchased.connect(_on_purchased, CONNECT_ONE_SHOT)
-	ctx.iap.purchase(id)
+	ctx.purchase(id)
 
 
-func _on_purchased(id: String, ok: bool) -> void:
-	purchase_pending = ""
-	if ok and Shop.grant_product(ctx.profile, ctx.meta, ctx.defs, id, ctx.now(), ctx.rng):
-		ctx.save()
-		toast.show_text(tr("PURCHASE_DONE"))
-	else:
-		toast.show_text(tr("PURCHASE_FAILED"))
-	refresh()
+func _on_purchase_finished(_id: String, granted: bool) -> void:
+	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
 
 
 ## 모드 버튼 / 협동 다시 하기

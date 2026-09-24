@@ -11,14 +11,13 @@ var box_odds_buttons := {}
 var ad_buttons := {}
 var product_buttons := {}
 var product_desc := {}
-## 광고를 보는 중인 종류 ("" = 없음)
-var ad_waiting := ""
 
 
 func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	ctx = p_ctx
 	lobby = p_lobby
 	size = Vector2(1080, 1580)
+	ctx.ad_finished.connect(_on_ad_finished)
 	var scroll := ScrollContainer.new()
 	scroll.size = size
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -83,7 +82,7 @@ func refresh() -> void:
 	for kind: String in ad_buttons:
 		var left := LobbyModel.ad_left(p, ctx.meta, kind, ctx.day())
 		var b: Button = ad_buttons[kind]
-		b.disabled = left == 0 or ad_waiting != ""
+		b.disabled = left == 0 or ctx.ad_pending != ""
 		if left == 0:
 			b.text = tr("AD_DONE_TODAY")
 		else:
@@ -93,7 +92,7 @@ func refresh() -> void:
 		var pb := LobbyModel.product_button(p, ctx.meta, id, now)
 		var b: Button = product_buttons[id]
 		var owned: bool = pb["state"] == LobbyModel.OWNED
-		b.disabled = owned or lobby.purchase_pending != ""
+		b.disabled = owned or ctx.purchase_pending != ""
 		if owned:
 			b.text = tr("PREMIUM_OWNED" if id == "pass_premium" else "OWNED")
 		else:
@@ -108,32 +107,17 @@ func _open_box(id: String) -> void:
 	lobby.box_result.show_items(items)
 
 
-## 광고 흐름 (구현사항 15 §7)
+## 광고 흐름 (구현사항 15 §7). 기다림·지급은 MetaContext가 하고, 여기서는 결과만 보여 준다
 func _on_ad(kind: String) -> void:
-	if ad_waiting != "" or LobbyModel.ad_left(ctx.profile, ctx.meta, kind, ctx.day()) == 0:
-		return
-	if ctx.profile.ad_free:
-		_grant_ad(kind)
-		return
-	ad_waiting = kind
-	refresh()
-	ctx.ads.finished.connect(_on_ad_finished, CONNECT_ONE_SHOT)
-	ctx.ads.show_rewarded(kind)
+	ctx.show_ad(kind)
 
 
-func _on_ad_finished(kind: String, ok: bool) -> void:
-	ad_waiting = ""
-	if ok:
-		_grant_ad(kind)
-	else:
+func _on_ad_finished(kind: String, rewarded: bool, items: Array) -> void:
+	if kind == "double_reward":
+		return
+	if not rewarded:
 		lobby.toast.show_text(tr("AD_NOT_FINISHED"))
-	refresh()
-
-
-func _grant_ad(kind: String) -> void:
-	var items := Shop.grant_ad(ctx.profile, ctx.meta, ctx.defs, kind, ctx.day(), ctx.rng)
-	ctx.save()
-	if kind == "free_box":
+	elif kind == "free_box":
 		lobby.box_result.show_items(items)
 	elif items.size() > 0:
 		lobby.toast.show_text(tr("REWARD_GOLD").format({"n": items[0]["amount"]}))

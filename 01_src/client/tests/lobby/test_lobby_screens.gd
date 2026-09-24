@@ -336,3 +336,64 @@ func test_premium_buy_no_confirm_early() -> void:
 	t.premium_button.pressed.emit()
 	assert_false(_lobby_now().confirm.visible)
 	assert_true(app.ctx.profile.pass_state["premium"])
+
+
+# ---- 최종 리뷰 I1·I2: 결제·광고 결과는 화면이 바뀌어도 남는다 ----
+
+func test_purchase_survives_leaving_lobby() -> void:
+	var s := _shop()
+	app.ctx.profile.diamonds = 0
+	(app.ctx.iap as FakeIap).hold = true
+	s.product_buttons["diamonds_s"].pressed.emit()
+	app.start_match("solo")
+	await wait_process_frames(2)
+	(app.ctx.iap as FakeIap).resolve(true)
+	assert_eq(app.ctx.profile.diamonds, 120)
+	assert_eq(_saved().diamonds, 120)
+
+
+func test_purchase_pending_survives_rebuild() -> void:
+	var s := _shop()
+	var iap := app.ctx.iap as FakeIap
+	var calls := [0]
+	iap.purchased.connect(func(_id: String, _ok: bool) -> void: calls[0] += 1)
+	iap.hold = true
+	s.product_buttons["starter_pack"].pressed.emit()
+	_lobby_now().settings.locale_buttons["en"].pressed.emit()
+	await wait_process_frames(2)
+	var l := _lobby_now()
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	assert_true(l.shop_tab.product_buttons["starter_pack"].disabled, "새 로비도 잠김")
+	l.shop_tab.product_buttons["starter_pack"].pressed.emit()
+	iap.resolve(true)
+	iap.resolve(true)
+	assert_eq(calls[0], 1, "결제 한 번")
+	assert_true(app.ctx.profile.starter_pack_bought)
+	assert_eq(l.toast.text_label.text, tr("PURCHASE_DONE"), "새 로비가 결과를 보여 준다")
+
+
+func test_shop_ad_survives_leaving_lobby() -> void:
+	var s := _shop()
+	app.ctx.profile.gold = 0
+	var ads := app.ctx.ads as FakeAds
+	ads.hold = true
+	s.ad_buttons["gold"].pressed.emit()
+	app.start_match("solo")
+	await wait_process_frames(2)
+	ads.resolve(true)
+	assert_eq(app.ctx.profile.gold, 200)
+	assert_eq(_saved().gold, 200)
+
+
+func test_ad_result_of_other_kind_ignored() -> void:
+	var s := _shop()
+	app.ctx.profile.gold = 0
+	var ads := app.ctx.ads as FakeAds
+	ads.hold = true
+	s.ad_buttons["gold"].pressed.emit()
+	ads.finished.emit("double_reward", true)
+	assert_eq(app.ctx.profile.gold, 0)
+	assert_eq(app.ctx.ad_pending, "gold", "아직 기다림")
+	assert_true(s.ad_buttons["gold"].disabled)
+	ads.resolve(true)
+	assert_eq(app.ctx.profile.gold, 200)

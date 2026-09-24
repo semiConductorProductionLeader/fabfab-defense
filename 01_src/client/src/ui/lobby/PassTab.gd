@@ -60,7 +60,7 @@ func refresh() -> void:
 		xp_label.text = tr("PASS_TIER_MAX").format({"t": s["tier"]})
 	else:
 		xp_label.text = tr("PASS_TIER").format({"t": s["tier"], "xp": s["xp_in_tier"], "need": s["xp_per_tier"]})
-	premium_button.disabled = s["premium"] or lobby.purchase_pending != ""
+	premium_button.disabled = s["premium"] or ctx.purchase_pending != ""
 	premium_button.text = tr("PREMIUM_OWNED") if s["premium"] else "%s %s" % [
 		tr("PREMIUM_BUY"), LobbyModel.krw_text(ctx.meta.product("pass_premium")["price_krw"])]
 	for r in LobbyModel.tier_rows(p, ctx.meta, now):
