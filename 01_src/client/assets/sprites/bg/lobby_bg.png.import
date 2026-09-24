@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tj0grh3nmfd6"
-path="res://.godot/imported/prop_machine.png-b112da03261d457c7cd3d8e12c4b93d5.ctex"
+uid="uid://dvobc2kmjvtpr"
+path="res://.godot/imported/lobby_bg.png-955577cfa1e46cd403709cb76c18d47e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/props/prop_machine.png"
-dest_files=["res://.godot/imported/prop_machine.png-b112da03261d457c7cd3d8e12c4b93d5.ctex"]
+source_file="res://assets/sprites/bg/lobby_bg.png"
+dest_files=["res://.godot/imported/lobby_bg.png-955577cfa1e46cd403709cb76c18d47e.ctex"]
 
 [params]
 

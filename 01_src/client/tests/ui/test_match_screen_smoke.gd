@@ -34,6 +34,24 @@ func test_runs_frames_without_errors() -> void:
 	assert_eq(_state().tick, 600, "2배속 300턴")
 
 
+## 43 §4: 판 아래 컨베이어가 오른쪽으로 흐른다 (보드 위, 개체 아래)
+func test_factory_belt_scrolls() -> void:
+	var b := screen.belt
+	assert_not_null(b)
+	assert_eq(b.get_index(), screen.map_view.get_index() + 1, "맵 바로 위")
+	assert_lt(b.get_index(), screen.actors.get_index(), "개체 아래")
+	assert_eq(b.stretch_mode, TextureRect.STRETCH_TILE)
+	assert_eq(b.scale, Vector2(3, 3))
+	assert_eq(b.position, Vector2(-MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y))
+	assert_eq(b.size * b.scale, Vector2(1080.0 + MapArt.BELT_PERIOD, MapArt.BELT_RECT.size.y))
+	screen.advance_belt(1.0)
+	assert_almost_eq(b.position.x, -MapArt.BELT_PERIOD + MapArt.BELT_SPEED, 0.01)
+	for i in 50:
+		screen.advance_belt(0.37)
+		assert_between(b.position.x, -MapArt.BELT_PERIOD, 0.0)
+		assert_eq(b.position.x, roundf(b.position.x), "정수 픽셀 (최종 리뷰 M-7: 떨림 방지)")
+
+
 ## 33 §3: 유닛과 적이 한 무리로 발밑 y 정렬
 func test_actors_are_y_sorted_together() -> void:
 	assert_true(screen.actors.y_sort_enabled)

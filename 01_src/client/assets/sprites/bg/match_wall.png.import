@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eayhcu75thsy"
-path="res://.godot/imported/prop_arm.png-8ef957f537a4ddfffcb17fa2a3e5d128.ctex"
+uid="uid://djxi2gpbn3rui"
+path="res://.godot/imported/match_wall.png-95ea5bcc671d25f17ad14deac51eaae7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/props/prop_arm.png"
-dest_files=["res://.godot/imported/prop_arm.png-8ef957f537a4ddfffcb17fa2a3e5d128.ctex"]
+source_file="res://assets/sprites/bg/match_wall.png"
+dest_files=["res://.godot/imported/match_wall.png-95ea5bcc671d25f17ad14deac51eaae7.ctex"]
 
 [params]
 

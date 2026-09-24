@@ -1,10 +1,16 @@
 class_name BattleTab
 extends Control
-## 전투 탭 (구현사항 15 §5): 난이도, 카운터 한도, 배속 권한, 모드 버튼 3개.
+## 전투 탭 (구현사항 15 §5, 43 §3-3): 정보 카드(난이도, 카운터 한도, 배속 권한), 공장 그림, 모드 버튼 3개.
 
 signal mode_pressed(mode: String)
 
+const HERO_PATH := "res://assets/sprites/bg/battle_hero.png"
+const HERO_SCALE := 3.0
+
 var ctx: MetaContext
+var info_card: Panel
+## 공장 그림 (없으면 null)
+var hero: TextureRect
 var normal_button: Button
 var hard_button: Button
 var counter_label: Label
@@ -17,21 +23,32 @@ var friend_button: Button
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	size = Vector2(1080, 1580)
-	var t := UiKit.label(self, Vector2(60, 60), Vector2(960, 80), 44)
+	info_card = UiKit.panel(self, Vector2(40, 30), Vector2(1000, 470), UiTheme.CARD)
+	var t := UiKit.label(info_card, Vector2(30, 20), Vector2(940, 70), 44)
 	t.text = tr("DIFFICULTY")
-	normal_button = UiKit.button(self, Vector2(60, 160), Vector2(470, 130), tr("DIFF_NORMAL"), 44)
-	hard_button = UiKit.button(self, Vector2(550, 160), Vector2(470, 130), tr("DIFF_HARD"), 44)
+	normal_button = UiKit.button(info_card, Vector2(30, 100), Vector2(460, 120), tr("DIFF_NORMAL"), 44)
+	hard_button = UiKit.button(info_card, Vector2(510, 100), Vector2(460, 120), tr("DIFF_HARD"), 44)
 	for b: Button in [normal_button, hard_button]:
 		b.toggle_mode = true
 	normal_button.pressed.connect(_set_difficulty.bind(0))
 	hard_button.pressed.connect(_set_difficulty.bind(1))
-	counter_label = UiKit.label(self, Vector2(60, 350), Vector2(960, 70), 40)
-	var note := UiKit.label(self, Vector2(60, 420), Vector2(960, 60), 30)
+	counter_label = UiKit.label(info_card, Vector2(30, 240), Vector2(940, 60), 40)
+	var note := UiKit.label(info_card, Vector2(30, 305), Vector2(940, 55), 30)
 	note.text = tr("COUNTER_COOP_NOTE")
-	speed_label = UiKit.label(self, Vector2(60, 500), Vector2(960, 70), 40)
-	solo_button = UiKit.button(self, Vector2(140, 720), Vector2(800, 170), tr("MODE_SOLO"), 52, "", &"PrimaryButton")
-	random_button = UiKit.button(self, Vector2(140, 930), Vector2(800, 170), tr("MODE_RANDOM"), 52, "", &"PrimaryButton")
-	friend_button = UiKit.button(self, Vector2(140, 1140), Vector2(800, 170), tr("MODE_FRIEND"), 52, "", &"PrimaryButton")
+	speed_label = UiKit.label(info_card, Vector2(30, 370), Vector2(940, 60), 40)
+	if ResourceLoader.exists(HERO_PATH):
+		hero = TextureRect.new()
+		hero.texture = load(HERO_PATH)
+		hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hero.stretch_mode = TextureRect.STRETCH_SCALE
+		hero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero.size = hero.texture.get_size() * HERO_SCALE
+		hero.position = Vector2((1080 - hero.size.x) / 2, 500)
+		add_child(hero)
+	solo_button = UiKit.button(self, Vector2(140, 990), Vector2(800, 140), tr("MODE_SOLO"), 52, "", &"PrimaryButton")
+	random_button = UiKit.button(self, Vector2(140, 1150), Vector2(800, 140), tr("MODE_RANDOM"), 52, "", &"PrimaryButton")
+	friend_button = UiKit.button(self, Vector2(140, 1310), Vector2(800, 140), tr("MODE_FRIEND"), 52, "", &"PrimaryButton")
 	solo_button.pressed.connect(func() -> void: mode_pressed.emit("solo"))
 	random_button.pressed.connect(func() -> void: mode_pressed.emit("random"))
 	friend_button.pressed.connect(func() -> void: mode_pressed.emit("friend"))

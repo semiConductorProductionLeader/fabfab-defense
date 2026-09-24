@@ -7,6 +7,8 @@ const BG_BOTTOM := Color("2e7d78")
 ## 39 §3-4: 픽셀 스킨의 하이라이트·두께가 보이는 중간 밝기
 const PANEL := Color("3d5a8a")
 const SLOT := Color("2d4270")
+## 그림 배경 위 반투명 카드 (43 §3-2)
+const CARD := Color(PANEL, 0.9)
 const PANEL_BORDER := Color("3a4466")
 const BUTTON := Color("5b86d6")
 const BUTTON_EDGE := Color("151a2a")
@@ -112,6 +114,25 @@ static func _flat_box(bg: Color, edge: Color) -> StyleBoxFlat:
 ## 패널 바탕 = 스킨에 색 (39 §3-3). 패널마다 새 스타일이라 색을 따로 바꿀 수 있다.
 static func panel_box(color: Color) -> StyleBox:
 	return skin_box(color)
+
+
+## 공장 그림 배경 (43 §2·§3)
+const TITLE_BG := "res://assets/sprites/bg/title_bg.png"
+const LOBBY_BG := "res://assets/sprites/bg/lobby_bg.png"
+
+
+## 그림 배경: 화면을 덮게 늘림(긴 화면은 좌우를 조금 자름), 최근접. 그림이 없으면 그라데이션 (43 §3)
+static func art_background(path: String, size: Vector2) -> TextureRect:
+	if not ResourceLoader.exists(path):
+		return background(size)
+	var r := TextureRect.new()
+	r.texture = load(path)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.size = size
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 ## 세로 그라데이션 배경

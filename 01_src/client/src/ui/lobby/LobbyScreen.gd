@@ -45,13 +45,15 @@ var _rejoiner: Rejoiner
 var _rejoin_deadline := 0
 var _bg: TextureRect
 var _tab_bar_panel: Panel
+## 상점·유닛·패스 탭 뒤 반투명 카드 (43 §3-2). 전투 탭에서는 숨김
+var tab_card: Panel
 
 
 func _init(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	size = SCREEN
 	theme = UiTheme.shared()
-	_bg = UiTheme.background(SCREEN)
+	_bg = UiTheme.art_background(UiTheme.LOBBY_BG, SCREEN)
 	add_child(_bg)
 	_build_top_bar()
 	_build_tabs()
@@ -125,6 +127,7 @@ func _build_top_bar() -> void:
 
 
 func _build_tabs() -> void:
+	tab_card = UiKit.panel(self, Vector2(20, 140), Vector2(1040, 1580), UiTheme.CARD)
 	for i in TAB_KEYS.size():
 		var c: Control
 		if i == TAB_BATTLE:
@@ -165,6 +168,7 @@ func fit_height(h: float) -> void:
 	_tab_bar_panel.position.y = h - 200
 	for b in tab_buttons:
 		b.position.y = h - 190
+	tab_card.size.y = h - 340
 	for t in tabs:
 		t.size = Vector2(SCREEN.x, h - 340)
 	overlay_root.size = size
@@ -175,6 +179,7 @@ func fit_height(h: float) -> void:
 
 func select_tab(i: int) -> void:
 	tab = i
+	tab_card.visible = i != TAB_BATTLE
 	for j in tabs.size():
 		tabs[j].visible = j == i
 		tab_buttons[j].set_pressed_no_signal(j == i)

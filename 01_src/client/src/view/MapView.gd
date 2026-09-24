@@ -1,6 +1,6 @@
 class_name MapView
 extends Node2D
-## 8자 맵 쿼터뷰, 밝고 깔끔하게 (구현사항 33 §4). 바깥 바닥 → 보드 판 → 공유 경로 띠 → V자·스폰 문 → 구역 섬 → 선택 칸 → 소품.
+## 8자 맵 쿼터뷰, 밝고 깔끔하게 (구현사항 33 §4, 43 §4). 바깥 바닥 → 위 공장 벽 띠 → 보드 판 → 공유 경로 띠 → V자·스폰 문 → 구역 섬 → 선택 칸. (아래 컨베이어는 MatchScreen.belt)
 ## 타일 그림 대신 넓은 단색 면 + 둥근 모서리 + 두꺼운 앞면(StyleBoxFlat 아래 테두리)으로 그린다.
 
 const GROUND := Color("d3e6e2")
@@ -134,6 +134,9 @@ func _draw() -> void:
 	if map == null:
 		return
 	_draw_ground()
+	var wall := MapArt.bg_texture(MapArt.WALL)
+	if wall:
+		draw_texture_rect(wall, MapArt.WALL_RECT, false)
 	var board := vt.map_rect()
 	draw_style_box(_board_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
 	var inner := board.grow(-PATH_BORDER)
@@ -155,10 +158,6 @@ func _draw() -> void:
 		var r := _tile_rect(selected_tile).grow(-4.0)
 		draw_rect(r.grow(4.0), Color(0, 0, 0, 0.5), false, 2.0)
 		draw_rect(r, ViewPalette.SELECT, false, 6.0)
-	for p in MapArt.PROPS:
-		var tex := MapArt.prop_texture(p["name"])
-		if tex:
-			draw_texture_rect(tex, MapArt.prop_rect(p), false)
 
 
 func _draw_ground() -> void:

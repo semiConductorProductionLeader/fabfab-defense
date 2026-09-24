@@ -85,94 +85,66 @@
   "tool": "create_image_pixen"
  },
  {
-  "out": "assets/sprites/props/prop_machine.png",
-  "tool": "create_map_object",
+  "out": "assets/sprites/bg/title_bg.png",
   "args": {
-   "description": "semiconductor wafer processing machine with glowing teal screen and robotic loader, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 48,
-   "height": 32,
-   "view": "low top-down",
+   "description": "cute bright pixel art game title background, portrait, a cheerful toy-like semiconductor chip factory town under a sunny pastel blue sky with fluffy clouds, rounded factory buildings with mint and peach walls, smokestacks with soft white steam, conveyor belts and big glowing chips, green hills in front, colorful and clean, casual mobile game style like a cozy puzzle game, empty sky area at top for the logo",
+   "width": 360,
+   "height": 640,
+   "view": "side",
    "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
  },
  {
-  "out": "assets/sprites/props/prop_tanks.png",
-  "tool": "create_map_object",
+  "out": "assets/sprites/bg/lobby_bg.png",
   "args": {
-   "description": "cluster of three chemical gas cylinders with pipes and valves, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 32,
-   "height": 32,
-   "view": "low top-down",
+   "description": "cute bright pixel art mobile game lobby background, portrait, inside a cheerful chip factory hall, pastel mint walls with big round windows showing sunny blue sky, smooth light cream floor, cute rounded yellow and teal machines with smiling screens along the left and right sides, conveyor belt with glowing chips along the bottom, clean open center, bright and airy",
+   "width": 360,
+   "height": 640,
+   "view": "side",
    "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen",
+  "note": "뒤처리: 위 360×160을 inpaint_image로 글자 지움 (43 §1)"
  },
  {
-  "out": "assets/sprites/props/prop_rack.png",
-  "tool": "create_map_object",
+  "out": "assets/sprites/bg/match_wall.png",
   "args": {
-   "description": "server rack cabinet with blinking teal and magenta lights, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 32,
-   "height": 32,
-   "view": "low top-down",
+   "description": "wide horizontal strip, front view of a cute bright factory back wall, a row of rounded teal and yellow machines with smiling screens, pipes and chip panels, pastel mint wall, cheerful casual mobile game pixel art",
+   "width": 360,
+   "height": 40,
+   "view": "side",
    "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
  },
  {
-  "out": "assets/sprites/props/prop_crates.png",
-  "tool": "create_map_object",
+  "out": "assets/sprites/bg/match_belt.png",
   "args": {
-   "description": "stacked sealed wafer carrier boxes, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 32,
-   "height": 32,
-   "view": "low top-down",
+   "description": "wide horizontal strip, top-down view of a cute bright factory conveyor belt, light grey belt with soft rollers, cream and mint side rails, small glowing golden and teal chips on the belt, pastel cheerful casual mobile game pixel art",
+   "width": 360,
+   "height": 36,
+   "view": "high top-down",
    "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen",
+  "note": "뒤처리: crop_box.py <원본> match_belt.png 95 1 38 34 (43 §2)"
  },
  {
-  "out": "assets/sprites/props/prop_arm.png",
-  "tool": "create_map_object",
+  "out": "assets/sprites/bg/battle_hero.png",
   "args": {
-   "description": "industrial robotic arm on a base, orange and grey, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 32,
-   "height": 32,
-   "view": "low top-down",
+   "description": "cute smiling rounded semiconductor factory building with a big glowing chip on the roof and a smokestack with white steam, two little cute defender robots standing in front, bright pastel mint peach and yellow, casual mobile game",
+   "width": 192,
+   "height": 160,
+   "no_background": true,
+   "view": "side",
    "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
- },
- {
-  "out": "assets/sprites/props/prop_pipes.png",
-  "tool": "create_map_object",
-  "args": {
-   "description": "long horizontal bundle of thick industrial metal pipes lying on the floor with a red valve wheel and cable ties, filling the whole canvas width, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 48,
-   "height": 32,
-   "view": "low top-down",
-   "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
- },
- {
-  "out": "assets/sprites/ui/title_art.png",
-  "tool": "create_map_object",
-  "args": {
-   "description": "futuristic semiconductor factory fortress with turrets defending against small spy robots, sci-fi semiconductor factory, dark cyberpunk palette with teal and magenta glow",
-   "width": 128,
-   "height": 96,
-   "view": "low top-down",
-   "outline": "single color outline",
-   "detail": "medium detail",
-   "shading": "medium shading"
-  }
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
  }
 ]

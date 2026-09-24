@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://pdeac85hpwux"
-path="res://.godot/imported/prop_pipes.png-5b26f3d759d4fa779961f78fda54c61d.ctex"
+uid="uid://cqbrb1s7hdd64"
+path="res://.godot/imported/match_belt.png-470bfe39bd6c5da9e30a57e2ec6a11e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/props/prop_pipes.png"
-dest_files=["res://.godot/imported/prop_pipes.png-5b26f3d759d4fa779961f78fda54c61d.ctex"]
+source_file="res://assets/sprites/bg/match_belt.png"
+dest_files=["res://.godot/imported/match_belt.png-470bfe39bd6c5da9e30a57e2ec6a11e5.ctex"]
 
 [params]
 
