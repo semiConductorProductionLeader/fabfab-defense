@@ -10,6 +10,13 @@ class FakeClient implements Client {
     /** 동시성 테스트에서 여러 스레드가 보낸다 */
     final List<Map<String, Object>> sent = Collections.synchronizedList(new ArrayList<>());
     volatile boolean closed;
+    /** 서버가 잰 핑 (모르면 −1, 29 §3) */
+    volatile int rtt = -1;
+
+    @Override
+    public int rttMs() {
+        return rtt;
+    }
 
     @Override
     public void send(Map<String, Object> msg) {

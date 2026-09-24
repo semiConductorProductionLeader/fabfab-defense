@@ -46,7 +46,7 @@ public class WsConfig implements WebSocketConfigurer {
 
     @Bean
     public GameSocketHandler gameSocketHandler() {
-        return new GameSocketHandler(lobby(), JsonMapper.builder().build());
+        return new GameSocketHandler(lobby(), JsonMapper.builder().build(), timers(), props.rttPingMs());
     }
 
     @Bean

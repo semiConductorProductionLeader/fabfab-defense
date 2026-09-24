@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.random.RandomGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 연결 상태, 랜덤 대기열, 친구 방, 판 목록 (구현사항 25 §3).
@@ -18,6 +20,8 @@ import java.util.random.RandomGenerator;
  * 계정(DB) 호출은 잠금 밖에서만 한다 (29 §3). 한 연결의 메시지는 차례로 온다.
  */
 public class Lobby {
+    private static final Logger log = LoggerFactory.getLogger(Lobby.class);
+
     private static final class State {
         volatile String version;
         volatile Match match;
@@ -325,8 +329,11 @@ public class Lobby {
         String id = UUID.randomUUID().toString();
         Client[] cs = {seats.get(0).client(), seats.get(1).client()};
         String[] tokens = {token(), token()};
-        Match match = new Match(id, cs, seats.get(0).version(), tokens, props.inputDelayTurns(), timers,
-                props.reconnectWaitMs());
+        int rttA = cs[0].rttMs();
+        int rttB = cs[1].rttMs();
+        int delay = InputDelay.turns(rttA, rttB, props.inputDelayTurns(), props.maxInputDelayTurns());
+        log.info("match {}: rtt {}/{}, delay {}", id, rttA, rttB, delay);
+        Match match = new Match(id, cs, seats.get(0).version(), tokens, delay, timers, props.reconnectWaitMs());
         matches.put(id, match);
         Map<String, Object> config = config(seats, difficulty);
         for (int s = 0; s < Match.SEATS; s++) {
@@ -336,7 +343,7 @@ public class Lobby {
                 st.match = match;
             }
             cs[s].send(Messages.msg("matched", "match_id", id, "token", tokens[s], "player", s,
-                    "config", config, "delay", props.inputDelayTurns()));
+                    "config", config, "delay", delay));
         }
     }
 

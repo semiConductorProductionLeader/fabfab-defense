@@ -578,4 +578,30 @@ class LobbyTest {
         lobby.handle(a, findRandom(0, meta(0, 2, 1)));
         assertNotNull(a.last("matched"), "제한이 끝나면 된다");
     }
+
+    // ---- 29 핑 입력 지연 ----
+
+    int matchedDelay(int rttA, int rttB) {
+        a.rtt = rttA;
+        b.rtt = rttB;
+        matchedPair();
+        int da = ((Number) a.last("matched").get("delay")).intValue();
+        assertEquals(da, ((Number) b.last("matched").get("delay")).intValue(), "두 자리 같은 D");
+        return da;
+    }
+
+    @Test
+    void matchedDelayFromBothRtts() {
+        assertEquals(5, matchedDelay(180, 180));
+    }
+
+    @Test
+    void matchedDelayWithOneUnknown() {
+        assertEquals(5, matchedDelay(-1, 180));
+    }
+
+    @Test
+    void matchedDelayBothUnknownIsMin() {
+        assertEquals(3, matchedDelay(-1, -1));
+    }
 }
