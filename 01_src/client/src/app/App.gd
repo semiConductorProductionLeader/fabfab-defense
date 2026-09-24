@@ -5,7 +5,7 @@ extends Control
 const MATCH_SCENE := preload("res://scenes/Match.tscn")
 const LOCALES := ["ko", "en", "ja"]
 
-const BACK_DEBOUNCE_MS := 250
+const BACK_REPEAT_MS := 600
 
 var ctx: MetaContext
 ## false면 _ready에서 시작하지 않는다 (테스트가 boot를 부른다)
@@ -20,7 +20,7 @@ var quit_fn := Callable()
 ## 뒤로 가기 요청 간격 판정용 시계 (테스트가 바꾼다)
 var now_ms_fn := func() -> int: return Time.get_ticks_msec()
 var _last_back_ms := -100000
-## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §7)
+## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §5a)
 var screen := Vector2(1080, 1920)
 var _bg: ColorRect
 
@@ -61,10 +61,12 @@ static func resolve_locale(setting: String, os_lang: String) -> String:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			# Android는 한 번 누름에 요청을 두 번 보낸다 (에뮬레이터 확인). 짧은 간격의 반복은 무시.
+			# Android는 한 번 누름에 같은 프레임에 요청을 두 번, 길게 누르면 반복 요청을 보낸다 (에뮬레이터 확인).
+			# 마지막 요청에서 BACK_REPEAT_MS 안에 온 요청은 무시하고 창을 연장한다 → 누르고 있는 동안 한 번만.
 			var t: int = now_ms_fn.call()
-			if t - _last_back_ms >= BACK_DEBOUNCE_MS:
-				_last_back_ms = t
+			var fresh := t - _last_back_ms >= BACK_REPEAT_MS
+			_last_back_ms = t
+			if fresh:
 				back()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
@@ -88,7 +90,7 @@ func _ensure_bg() -> void:
 		move_child(_bg, 0)
 
 
-## 긴 화면: 로비는 높이를 채우고, 타이틀·판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §7)
+## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a)
 func fit_screen(s: Vector2) -> void:
 	screen = Vector2(1080, maxf(1920.0, s.y * 1080.0 / maxf(1.0, s.x)))
 	size = screen
@@ -103,6 +105,9 @@ func _layout(node: Control) -> void:
 	if node is LobbyScreen:
 		node.position = Vector2.ZERO
 		(node as LobbyScreen).fit_height(screen.y)
+	elif node is TitleScreen:
+		node.position = Vector2.ZERO
+		(node as TitleScreen).fit_height(screen.y)
 	else:
 		node.position = Vector2(0, (screen.y - 1920.0) / 2.0)
 

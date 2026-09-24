@@ -42,7 +42,7 @@ func open() -> void:
 	visible = true
 
 
-## 부모 높이(긴 화면, 구현사항 17 §7)에 맞춰 덮개를 늘리고 패널을 세로 가운데로
+## 부모 높이(긴 화면, 구현사항 17 §5a)에 맞춰 덮개를 늘리고 패널을 세로 가운데로
 func fit_to_parent() -> void:
 	var p := get_parent() as Control
 	if p == null:

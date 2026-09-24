@@ -129,7 +129,7 @@ func _build_tab_bar() -> void:
 		tab_buttons.append(b)
 
 
-## 긴 화면 (구현사항 17 §7): 탭 줄은 맨 아래, 탭 내용이 늘어난다
+## 긴 화면 (구현사항 17 §5a): 탭 줄은 맨 아래, 탭 내용이 늘어난다
 func fit_height(h: float) -> void:
 	h = maxf(h, SCREEN.y)
 	size = Vector2(SCREEN.x, h)

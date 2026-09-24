@@ -7,7 +7,8 @@ ADB="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 PKG="com.fabdefense.coop"
 OUT="${1:-build/android/captures}"
 APK="${2:-build/android/fabdefense-emulator.apk}"
-mkdir -p "$OUT"
+mkdir -p "$OUT" build
+touch build/.gdignore  # 캡처 PNG를 Godot가 가져오지 않게
 "$ADB" wait-for-device
 "$ADB" install -r "$APK"
 "$ADB" shell am force-stop "$PKG"

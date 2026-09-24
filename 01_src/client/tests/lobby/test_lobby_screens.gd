@@ -439,7 +439,7 @@ func test_room_code_uppercased_while_typing() -> void:
 	assert_eq(e.text, "AB2C", "대문자, 코드 글자 밖(1·O) 제거")
 
 
-# ---- 5단계: 긴 화면 (구현사항 17 §7) ----
+# ---- 5단계: 긴 화면 (구현사항 17 §5a) ----
 
 func test_lobby_fits_tall_screen() -> void:
 	var l := _lobby()

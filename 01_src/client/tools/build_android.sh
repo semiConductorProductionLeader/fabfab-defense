@@ -14,6 +14,7 @@ else
 	PRESET="Android"; OUT="build/android/fabdefense-debug.apk"
 fi
 mkdir -p build/android
+touch build/.gdignore  # 캡처 PNG 등을 Godot가 가져오지 않게
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT" --headless --path . --export-debug "$PRESET" "$OUT"
 ls -la "$OUT"

@@ -1,12 +1,18 @@
 ; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
 
-config/quit_on_go_back=false
-
 config/name="Realtime Defense"
 run/main_scene="res://scenes/Main.tscn"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 
 [debug]
@@ -21,15 +27,6 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="keep_width"
 window/handheld/orientation=1
 
-[rendering]
-
-textures/vram_compression/import_etc2_astc=true
-
-textures/canvas_textures/default_texture_filter=0
-
-renderer/rendering_method="mobile"
-renderer/rendering_method.emulator="gl_compatibility"
-
 [gui]
 
 theme/custom_font="res://assets/fonts/main_font.tres"
@@ -37,4 +34,10 @@ theme/custom_font="res://assets/fonts/main_font.tres"
 [internationalization]
 
 locale/translations=PackedStringArray("res://assets/i18n/strings.ko.translation", "res://assets/i18n/strings.en.translation", "res://assets/i18n/strings.ja.translation")
-locale/fallback="en"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method.emulator="gl_compatibility"

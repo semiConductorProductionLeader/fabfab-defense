@@ -278,7 +278,8 @@ func test_tall_screen_centers_match_and_fills_lobby() -> void:
 	assert_eq(_match().position.y, 252.0, "판 화면은 세로 가운데")
 
 
-## Android가 뒤로 가기 한 번에 요청을 두 번 보낸다 (에뮬레이터 확인) → 짧은 간격의 두 번째는 무시
+## Android는 한 번 누름에 같은 프레임에 요청 두 번, 길게 누르면 약 400ms 뒤부터 반복 요청을 보낸다
+## (에뮬레이터 logcat 확인) → 마지막 요청에서 BACK_REPEAT_MS 안에 온 요청은 무시 (누르고 있는 동안 계속 연장)
 func test_back_request_debounced() -> void:
 	var lobby := _lobby()
 	var now := [1000]
@@ -287,7 +288,20 @@ func test_back_request_debounced() -> void:
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	assert_false(lobby.settings.visible, "설정 닫힘")
-	assert_false(lobby.confirm.visible, "두 번째 요청은 무시")
-	now[0] += App.BACK_DEBOUNCE_MS + 1
+	assert_false(lobby.confirm.visible, "같은 순간 두 번째 요청은 무시")
+	for k in 3:
+		now[0] += 400
+		app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_false(lobby.confirm.visible, "길게 누름 반복은 무시")
+	now[0] += App.BACK_REPEAT_MS + 1
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	assert_true(lobby.confirm.visible, "간격이 지나면 다시 받는다")
+	assert_true(lobby.confirm.visible, "손을 뗀 뒤 새로 누르면 받는다")
+
+
+## 최종 리뷰: 긴 화면에서 타이틀 위아래 띠를 눌러도 시작한다
+func test_title_fills_tall_screen() -> void:
+	app = _app()
+	app.fit_screen(Vector2(1080, 2424))
+	var t := app.current as TitleScreen
+	assert_true(t.get_global_rect().has_point(Vector2(540, 2410)), "아래 띠도 타이틀 입력 영역")
+	assert_true(t.get_global_rect().has_point(Vector2(540, 10)), "위 띠도")

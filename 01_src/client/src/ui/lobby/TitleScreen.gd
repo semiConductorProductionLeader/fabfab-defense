@@ -4,19 +4,33 @@ extends Control
 
 signal start_pressed
 
+var _bg: ColorRect
+var _content: Control
+
 
 func _init() -> void:
 	size = Vector2(1080, 1920)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
-	bg.color = ViewPalette.BACKGROUND
-	bg.size = size
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	var t := UiKit.label(self, Vector2(40, 620), Vector2(1000, 200), 96, HORIZONTAL_ALIGNMENT_CENTER)
+	_bg = ColorRect.new()
+	_bg.color = ViewPalette.BACKGROUND
+	_bg.size = size
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
+	_content = Control.new()
+	_content.size = size
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_content)
+	var t := UiKit.label(_content, Vector2(40, 620), Vector2(1000, 200), 96, HORIZONTAL_ALIGNMENT_CENTER)
 	t.text = tr("GAME_TITLE")
-	var s := UiKit.label(self, Vector2(40, 1300), Vector2(1000, 100), 44, HORIZONTAL_ALIGNMENT_CENTER)
+	var s := UiKit.label(_content, Vector2(40, 1300), Vector2(1000, 100), 44, HORIZONTAL_ALIGNMENT_CENTER)
 	s.text = tr("TAP_TO_START")
+
+
+## 긴 화면: 입력 영역은 세로 전체, 글자는 1920 기준 그대로 세로 가운데 (구현사항 17 §5a)
+func fit_height(h: float) -> void:
+	size = Vector2(1080, h)
+	_bg.size = size
+	_content.position.y = (h - 1920.0) / 2.0
 
 
 func tap() -> void:
