@@ -3,7 +3,8 @@ extends Transport
 ## 테스트용 한 쌍 (구현사항 11 §3). 한 프로세스 안에서 드라이버 두 개를 잇는다.
 ## 지연(poll 수), 도착 순서 섞기, 끊김·복구를 흉내 낸다.
 
-var peer: LoopbackPairTransport
+## 상대 끝. 서로 강한 참조를 가지면 순환 참조로 해제되지 않으므로 약한 참조로 둔다
+var _peer_ref: WeakRef
 ## 받는 쪽 poll 몇 번 뒤에 도착하는가
 var latency_polls := 0
 ## [남은 poll 수, 메시지]
@@ -18,8 +19,8 @@ static func create_pair(latency: int = 0, shuffle_seed: int = 0) -> Array:
 	var b := LoopbackPairTransport.new()
 	a.player_id = 0
 	b.player_id = 1
-	a.peer = b
-	b.peer = a
+	a._peer_ref = weakref(b)
+	b._peer_ref = weakref(a)
 	for t: LoopbackPairTransport in [a, b]:
 		t.latency_polls = latency
 		if shuffle_seed != 0:
@@ -60,23 +61,28 @@ func poll() -> Array:
 
 ## player 쪽을 끊는다. 남은 쪽에 peer_disconnected.
 func cut(player: int) -> void:
-	var gone := self if player == player_id else peer
+	var gone := self if player == player_id else _peer()
 	gone._cut = true
 	gone._inbox.clear()
-	gone.peer.peer_disconnected.emit(player)
+	gone._peer().peer_disconnected.emit(player)
 
 
 ## 다시 잇는다. 남은 쪽에 peer_reconnected. 끊긴 동안의 메시지는 버렸다.
 func restore(player: int) -> void:
-	var back := self if player == player_id else peer
+	var back := self if player == player_id else _peer()
 	back._cut = false
 	back._inbox.clear()
-	back.peer.peer_reconnected.emit(player)
+	back._peer().peer_reconnected.emit(player)
 
 
 func _broadcast(msg: Dictionary) -> void:
 	if _cut:
 		return
 	_inbox.append([0, msg])
-	if not peer._cut:
-		peer._inbox.append([latency_polls, msg])
+	var p := _peer()
+	if p != null and not p._cut:
+		p._inbox.append([latency_polls, msg])
+
+
+func _peer() -> LoopbackPairTransport:
+	return _peer_ref.get_ref()

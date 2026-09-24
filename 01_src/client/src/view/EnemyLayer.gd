@@ -5,7 +5,7 @@ extends Node2D
 var _views := {}
 
 
-func sync(session: LocalSession, vt: ViewTransform) -> void:
+func sync(session: LockstepDriver, vt: ViewTransform) -> void:
 	var st := session.sim.state
 	var map := vt.map
 	var a := session.alpha()

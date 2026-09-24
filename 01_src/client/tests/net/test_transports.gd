@@ -16,7 +16,7 @@ func before_each() -> void:
 	_events = []
 
 
-func _watch(t: Transport) -> void:
+func _watch(t: RefCounted) -> void:
 	t.peer_disconnected.connect(_on_disc)
 	t.peer_reconnected.connect(_on_back)
 

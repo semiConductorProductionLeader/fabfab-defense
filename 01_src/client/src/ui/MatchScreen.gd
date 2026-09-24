@@ -11,7 +11,7 @@ var auto_process := true
 var raw: Dictionary
 var defs: Defs
 var vd: ViewData
-var session: LocalSession
+var session: LockstepDriver
 var vt: ViewTransform
 var mapper: InputMapper
 var active_zone := 0
@@ -55,14 +55,22 @@ func _process(delta: float) -> void:
 
 
 ## 새 판. config가 없으면 혼자 하기를 시간 시드로 시작한다.
-func start(config: MatchConfig = null, local_player: int = 0) -> void:
+## transport가 없으면 혼자 하기는 LocalTransport, 협동은 가만히 있는 동료(빈 녹화 재생)로 시작한다.
+func start(config: MatchConfig = null, local_player: int = 0, transport: Transport = null, delay_turns: int = 0) -> void:
 	_ensure_built()
 	if config == null:
 		config = MatchConfig.new()
 		config.solo = true
 		config.seed_value = int(Time.get_ticks_usec() % 2147483647) + 1
-	session = LocalSession.new()
-	session.init(config, defs, local_player)
+	if transport == null:
+		if config.solo:
+			transport = LocalTransport.new(local_player)
+		else:
+			var idle := Recording.new()
+			idle.config = config
+			transport = ReplayTransport.new(idle, local_player)
+	session = LockstepDriver.new()
+	session.init(config, defs, local_player, transport, delay_turns)
 	vt = ViewTransform.for_player(defs.map, local_player)
 	mapper = InputMapper.new(session.sim.state, defs, local_player)
 	var zones := HudModel.controlled_zones(session.sim.state, local_player)
