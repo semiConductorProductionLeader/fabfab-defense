@@ -51,7 +51,7 @@ static func merge(items: Array, defs: Defs) -> Array:
 		var it: Dictionary = out[i]
 		var k := MERGE_ORDER.find(it["kind"])
 		var grade := 0
-		if it["kind"] == "cards" and defs.unit_by_id.has(it["unit_id"]):
+		if it["kind"] == "cards" and defs.unit_by_id.has(it.get("unit_id", "")):
 			grade = defs.unit_by_id[it["unit_id"]].grade
 		ranked.append([k if k >= 0 else MERGE_ORDER.size(), -grade, i])
 	ranked.sort()

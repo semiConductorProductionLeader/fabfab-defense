@@ -39,6 +39,8 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 		box_ten_buttons[id].pressed.connect(_open_ten.bind(id))
 		box_odds_buttons[id] = UiKit.button(c, Vector2(860, y + 10), Vector2(180, 110), tr("ODDS"), 32)
 		box_odds_buttons[id].pressed.connect(func() -> void: lobby.probability.show_box(id))
+		for bt: Button in [box_open_buttons[id], box_ten_buttons[id], box_odds_buttons[id]]:
+			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 좁은 버튼: 긴 영어 문구는 두 줄
 		y += 150
 	y = _header(c, y, "SHOP_ADS")
 	for kind: String in AD_KINDS:
