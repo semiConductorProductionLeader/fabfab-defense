@@ -178,6 +178,36 @@ func test_open_box_shows_result_and_charges() -> void:
 	assert_true(s.box_open_buttons["normal"].disabled, "남은 다이아 40 < 60")
 
 
+## 구현사항 23: 10개 열기
+func test_shop_open_ten() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	app.ctx.profile.diamonds = 599
+	s.refresh()
+	assert_true(s.box_ten_buttons["normal"].disabled, "다이아 부족")
+	assert_eq(s.box_ten_buttons["normal"].text, tr("NOT_ENOUGH_DIAMONDS"))
+	app.ctx.profile.diamonds = 650
+	s.refresh()
+	assert_false(s.box_ten_buttons["normal"].disabled)
+	assert_eq(s.box_ten_buttons["normal"].text, tr("OPEN_TEN").format({"n": 600}))
+	s.box_ten_buttons["normal"].pressed.emit()
+	assert_eq(app.ctx.profile.diamonds, 50)
+	assert_eq(_saved().diamonds, 50)
+	assert_true(l.box_result.visible)
+	assert_true(s.box_ten_buttons["normal"].disabled, "연 뒤 50개 남음 → 10개 열기 비활성")
+	var n: int = l.box_result.rows.size()
+	assert_gt(n, 0)
+	assert_lt(n, 30, "같은 항목은 합친다")
+	assert_true(l.box_result.list.get_parent() is ScrollContainer, "줄이 많으면 스크롤")
+
+
+func test_probability_notes_ten_open() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	s.box_odds_buttons["normal"].pressed.emit()
+	assert_string_contains(l.probability.rolls_label.text, tr("ODDS_TEN_NOTE"))
+
+
 func test_probability_rows_rendered() -> void:
 	var s := _shop()
 	var l := _lobby_now()
@@ -450,3 +480,22 @@ func test_lobby_fits_tall_screen() -> void:
 	l.settings_button.pressed.emit()
 	assert_eq(l.settings.size.y, 2424.0, "어둡게 덮기도 전체")
 	assert_eq(l.settings.panel.position.y, 460.0 + 252.0, "패널은 세로 가운데")
+
+
+func test_shop_box_buttons_fit_in_english() -> void:
+	var l := _lobby()
+	l.settings_button.pressed.emit()
+	l.settings.locale_buttons["en"].pressed.emit()
+	l = _lobby_now()
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	var s: ShopTab = l.tabs[LobbyScreen.TAB_SHOP]
+	app.ctx.profile.diamonds = 0
+	s.refresh()
+	await wait_process_frames(1)
+	for id: String in s.box_open_buttons:
+		var row: Array = [s.box_open_buttons[id], s.box_ten_buttons[id], s.box_odds_buttons[id]]
+		for i in row.size():
+			var b: Button = row[i]
+			var w: float = maxf(b.size.x, b.get_combined_minimum_size().x)
+			var right: float = 1080.0 if i == row.size() - 1 else row[i + 1].position.x
+			assert_lte(b.position.x + w, right, "%s '%s' 버튼이 옆 버튼을 덮지 않는다" % [id, b.text])

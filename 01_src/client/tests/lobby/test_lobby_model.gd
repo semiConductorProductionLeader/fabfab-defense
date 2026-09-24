@@ -109,6 +109,9 @@ func test_box_button_states() -> void:
 	assert_eq(LobbyModel.box_button(p, meta, "normal"), {"state": LobbyModel.NO_DIAMONDS, "price": 60})
 	p.diamonds = 60
 	assert_eq(LobbyModel.box_button(p, meta, "normal")["state"], LobbyModel.READY)
+	assert_eq(LobbyModel.box_button(p, meta, "normal", 10), {"state": LobbyModel.NO_DIAMONDS, "price": 600}, "10개")
+	p.diamonds = 600
+	assert_eq(LobbyModel.box_button(p, meta, "normal", 10)["state"], LobbyModel.READY)
 
 
 func test_ad_left_and_new_day() -> void:

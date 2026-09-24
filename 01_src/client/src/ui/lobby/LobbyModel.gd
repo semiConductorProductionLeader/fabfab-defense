@@ -70,8 +70,8 @@ static func facility_button(p: Profile, meta: MetaDefs, id: String) -> Dictionar
 	return {"state": state, "cost": c}
 
 
-static func box_button(p: Profile, meta: MetaDefs, box_id: String) -> Dictionary:
-	var price: int = meta.box(box_id)["price_diamonds"]
+static func box_button(p: Profile, meta: MetaDefs, box_id: String, count: int = 1) -> Dictionary:
+	var price: int = meta.box(box_id)["price_diamonds"] * count
 	return {"state": READY if p.diamonds >= price else NO_DIAMONDS, "price": price}
 
 

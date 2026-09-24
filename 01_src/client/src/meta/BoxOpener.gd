@@ -19,6 +19,48 @@ static func open(p: Profile, meta: MetaDefs, defs: Defs, box_id: String, rng: Ra
 	return out
 
 
+## 10개 열기 (구현사항 23 §2): 다이아가 가격 × n보다 적으면 빈 배열 (일부만 열지 않는다).
+## 아니면 open을 n번 부른 것과 같다
+static func open_many(p: Profile, meta: MetaDefs, defs: Defs, box_id: String, rng: RandomNumberGenerator, n: int) -> Array:
+	var b := meta.box(box_id)
+	if b.is_empty() or n < 1 or p.diamonds < b["price_diamonds"] * n:
+		return []
+	var out := []
+	for i in n:
+		out.append_array(open(p, meta, defs, box_id, rng, true))
+	return out
+
+
+const MERGE_ORDER := ["gold", "diamonds", "parts", "cores", "cards"]
+
+
+## 같은 항목(kind, 카드는 unit_id)을 합친다. 재화 먼저(골드→다이아→부품→코어), 카드는 높은 등급 먼저,
+## 같으면 처음 나온 순서. 표시 전용 (구현사항 23 §2)
+static func merge(items: Array, defs: Defs) -> Array:
+	var out := []
+	var at := {}
+	for it in items:
+		var key := "%s/%s" % [it["kind"], it.get("unit_id", "")]
+		if at.has(key):
+			out[at[key]]["amount"] += it["amount"]
+		else:
+			at[key] = out.size()
+			out.append(it.duplicate())
+	var ranked := []
+	for i in out.size():
+		var it: Dictionary = out[i]
+		var k := MERGE_ORDER.find(it["kind"])
+		var grade := 0
+		if it["kind"] == "cards" and defs.unit_by_id.has(it.get("unit_id", "")):
+			grade = defs.unit_by_id[it["unit_id"]].grade
+		ranked.append([k if k >= 0 else MERGE_ORDER.size(), -grade, i])
+	ranked.sort()
+	var sorted := []
+	for r in ranked:
+		sorted.append(out[r[2]])
+	return sorted
+
+
 ## 표에서 항목 하나를 누적 bp로 고른다
 static func roll_item(b: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var r := rng.randi_range(0, 9999)

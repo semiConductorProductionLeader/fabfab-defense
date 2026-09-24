@@ -122,3 +122,55 @@ func test_free_open_does_not_charge() -> void:
 func test_box_item_opens_nested_box() -> void:
 	var got := BoxOpener.grant_item(p, meta, defs, {"kind": "box", "id": "normal"}, _rng())
 	assert_eq(got.size(), 3, "상자 항목은 공짜로 열어 내용물을 돌려준다")
+
+
+# ── 10개 열기 (구현사항 23 §2) ───────────────────────────────
+
+func test_open_many_charges_ten_times() -> void:
+	p.diamonds = 700
+	var got := BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10)
+	assert_eq(got.size(), 30, "뽑기 3회 × 10")
+	assert_eq(p.diamonds, 100)
+
+
+func test_open_many_not_enough_changes_nothing() -> void:
+	p.diamonds = 599
+	var before := p.to_dict()
+	assert_eq(BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10), [])
+	assert_eq(p.to_dict(), before, "일부만 열지 않는다")
+	p.diamonds = 600
+	assert_eq(BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10).size(), 30, "딱 맞으면 열린다")
+	assert_eq(p.diamonds, 0)
+
+
+func test_open_many_equals_ten_opens() -> void:
+	p.diamonds = 4800
+	var q := Profile.new_from(meta)
+	q.diamonds = 4800
+	var a := BoxOpener.open_many(p, meta, defs, "legendary", _rng(5), 10)
+	var r := _rng(5)
+	var b := []
+	for i in 10:
+		b.append_array(BoxOpener.open(q, meta, defs, "legendary", r))
+	assert_eq(a, b)
+	assert_eq(p.to_dict(), q.to_dict())
+
+
+func test_merge_sums_same_items() -> void:
+	var items := [
+		{"kind": "gold", "amount": 100},
+		{"kind": "cards", "amount": 3, "unit_id": "silicon"},
+		{"kind": "gold", "amount": 250},
+		{"kind": "cards", "amount": 2, "unit_id": "copper"},
+		{"kind": "cards", "amount": 3, "unit_id": "silicon"},
+	]
+	items.append({"kind": "cards", "amount": 1, "unit_id": "cpu"})
+	items.append({"kind": "parts", "amount": 4})
+	assert_eq(BoxOpener.merge(items, defs), [
+		{"kind": "gold", "amount": 350},
+		{"kind": "parts", "amount": 4},
+		{"kind": "cards", "amount": 1, "unit_id": "cpu"},
+		{"kind": "cards", "amount": 6, "unit_id": "silicon"},
+		{"kind": "cards", "amount": 2, "unit_id": "copper"},
+	], "재화 먼저, 카드는 높은 등급 먼저")
+	assert_eq(items[0]["amount"], 100, "원본은 그대로")

@@ -8,6 +8,8 @@ var ctx: MetaContext
 var lobby: LobbyScreen
 var box_open_buttons := {}
 var box_odds_buttons := {}
+## 10개 열기 (구현사항 23 §3)
+var box_ten_buttons := {}
 var ad_buttons := {}
 var product_buttons := {}
 var product_desc := {}
@@ -29,12 +31,16 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	y = _header(c, y, "SHOP_BOXES")
 	for b in ctx.meta.raw["boxes"]:
 		var id: String = b["id"]
-		var l := UiKit.label(c, Vector2(40, y), Vector2(440, 130), 38)
+		var l := UiKit.label(c, Vector2(40, y), Vector2(330, 130), 36)
 		l.text = "%s\n%s" % [tr("BOX_" + id.to_upper()), tr("PRICE_DIAMONDS").format({"n": b["price_diamonds"]})]
-		box_open_buttons[id] = UiKit.button(c, Vector2(490, y + 10), Vector2(330, 110), tr("OPEN"), 36)
+		box_open_buttons[id] = UiKit.button(c, Vector2(380, y + 10), Vector2(210, 110), tr("OPEN"), 32)
 		box_open_buttons[id].pressed.connect(_open_box.bind(id))
-		box_odds_buttons[id] = UiKit.button(c, Vector2(840, y + 10), Vector2(200, 110), tr("ODDS"), 34)
+		box_ten_buttons[id] = UiKit.button(c, Vector2(600, y + 10), Vector2(250, 110), "", 32)
+		box_ten_buttons[id].pressed.connect(_open_ten.bind(id))
+		box_odds_buttons[id] = UiKit.button(c, Vector2(860, y + 10), Vector2(180, 110), tr("ODDS"), 32)
 		box_odds_buttons[id].pressed.connect(func() -> void: lobby.probability.show_box(id))
+		for bt: Button in [box_open_buttons[id], box_ten_buttons[id], box_odds_buttons[id]]:
+			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 좁은 버튼: 긴 영어 문구는 두 줄
 		y += 150
 	y = _header(c, y, "SHOP_ADS")
 	for kind: String in AD_KINDS:
@@ -80,6 +86,9 @@ func refresh() -> void:
 		var st: int = LobbyModel.box_button(p, ctx.meta, id)["state"]
 		box_open_buttons[id].disabled = st != LobbyModel.READY
 		box_open_buttons[id].text = tr("OPEN") if st == LobbyModel.READY else tr(LobbyModel.state_key(st))
+		var ten := LobbyModel.box_button(p, ctx.meta, id, 10)
+		box_ten_buttons[id].disabled = ten["state"] != LobbyModel.READY
+		box_ten_buttons[id].text = tr("OPEN_TEN").format({"n": ten["price"]}) if ten["state"] == LobbyModel.READY else tr(LobbyModel.state_key(ten["state"]))
 	for kind: String in ad_buttons:
 		var left := LobbyModel.ad_left(p, ctx.meta, kind, ctx.day())
 		var b: Button = ad_buttons[kind]
@@ -106,6 +115,14 @@ func _open_box(id: String) -> void:
 		return
 	ctx.save()
 	lobby.box_result.show_items(items)
+
+
+func _open_ten(id: String) -> void:
+	var items := BoxOpener.open_many(ctx.profile, ctx.meta, ctx.defs, id, ctx.rng, 10)
+	if items.is_empty():
+		return
+	ctx.save()
+	lobby.box_result.show_items(BoxOpener.merge(items, ctx.defs))
 
 
 ## 광고 흐름 (구현사항 15 §7). 기다림·지급은 MetaContext가 하고, 여기서는 결과만 보여 준다
