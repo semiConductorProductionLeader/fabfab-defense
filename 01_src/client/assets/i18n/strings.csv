@@ -171,3 +171,8 @@ SERVER_UNREACHABLE,서버에 연결할 수 없습니다,Can't reach the server,�
 VERSION_MISMATCH,게임을 업데이트해 주세요,Please update the game,ゲームをアップデートしてください
 SERVER_DISCONNECTED,서버와 연결이 끊겼습니다,Disconnected from the server,サーバーとの接続が切れました
 BAD_REQUEST,요청 오류,Request error,リクエストエラー
+RECONNECTING,다시 연결하는 중… {n}초,Reconnecting… {n}s,再接続中… {n}秒
+REJOIN_FAILED,게임에 돌아갈 수 없습니다,Can't return to the game,ゲームに戻れません
+RESUME_TITLE,진행 중인 게임이 있습니다,You have a game in progress,進行中のゲームがあります
+RESUME_BACK,돌아가기,Return,戻る
+RESUME_DISCARD,버리기,Discard,破棄

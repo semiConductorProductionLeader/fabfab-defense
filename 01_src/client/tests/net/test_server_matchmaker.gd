@@ -42,6 +42,8 @@ func test_matched_gives_match_once() -> void:
 	var m := mm.take_match()
 	assert_eq(m["player"], 1)
 	assert_eq(m["delay"], 3)
+	assert_eq(m["match_id"], "m", "재접속 정보용")
+	assert_eq(m["token"], "x")
 	assert_eq((m["config"] as MatchConfig).seed_value, 9)
 	var tr: WebSocketTransport = m["transport"]
 	assert_eq(tr.player_id, 1)

@@ -2,6 +2,8 @@
 # 끝에서 끝 확인 (구현사항 25 §7): 서버를 빈 포트로 켜고 헤드리스 클라이언트 둘로 협동 판을 돌린다.
 #  1) 둘 다 N턴 → 해시 비교 있음·desync 없음
 #  2) 한쪽이 턴 300에 나감 → 남은 쪽이 동료를 포기로 받고 N턴까지 진행
+#  3) drop: 한쪽이 턴 300에 끊고 2초 뒤 돌아옴 → 둘 다 N턴, desync 없음, 포기 없음 (27 §7)
+#  4) expire: 한쪽이 턴 300에 끊고 돌아오지 않음 → 재접속 대기(10초) 뒤 포기로 받고 N턴까지
 set -uo pipefail
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 cd "$(dirname "$0")/.."
@@ -18,7 +20,7 @@ elif J=$(/usr/libexec/java_home -v 25 2>/dev/null); then JAVA="$J/bin/java"
 else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-"$JAVA" -jar "$JAR" --server.port="$PORT" > "$LOG_DIR/server.log" 2>&1 &
+"$JAVA" -jar "$JAR" --server.port="$PORT" --game.reconnect-wait-ms=10000 > "$LOG_DIR/server.log" 2>&1 &
 SPID=$!
 trap 'kill $SPID 2>/dev/null' EXIT
 for i in $(seq 1 60); do
@@ -39,11 +41,14 @@ run_pair() {  # 이름, A 인자, B 인자
   wait $pb; local rb=$?
   echo "[$name] A: $(grep -a E2E_RESULT "$LOG_DIR/$name-a.log")"
   echo "[$name] B: $(grep -a E2E_RESULT "$LOG_DIR/$name-b.log")"
-  [ $ra -eq 0 ] && [ $rb -eq 0 ]
+  # Godot은 스크립트 파싱에 실패해도 0으로 끝난다: 결과 줄이 OK여야 성공
+  [ $ra -eq 0 ] && [ $rb -eq 0 ] && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-a.log" && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-b.log"
 }
 
 rc=0
 run_pair play "--turns=600" "--turns=600" || rc=1
 run_pair leave "--leave-at=300" "--turns=600 --expect-abandon" || rc=1
+run_pair drop "--turns=600 --expect-partner-drop" "--turns=600 --drop-at=300 --back-after=2" || rc=1
+run_pair expire "--turns=600 --expect-abandon" "--turns=600 --drop-at=300 --no-return" || rc=1
 [ $rc -eq 0 ] && echo "e2e: OK" || echo "e2e: FAIL (로그: $LOG_DIR)"
 exit $rc

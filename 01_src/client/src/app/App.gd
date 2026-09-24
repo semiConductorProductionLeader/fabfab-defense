@@ -80,6 +80,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
+			if current is MatchScreen:
+				(current as MatchScreen).touch_resume()
 
 
 ## Android 뒤로 가기 (구현사항 17 §5)
@@ -140,27 +142,25 @@ func show_lobby() -> LobbyScreen:
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
+	l.rejoined.connect(start_rejoined)
 	l.quit_requested.connect(func() -> void: quit_fn.call())
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
 		show_lobby().settings.open())
 	_swap(l)
+	l.offer_resume()
 	return l
 
 
 ## mode = "solo" | "random" | "friend". 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
 func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> void:
 	last_mode = mode
-	var s: MatchScreen = MATCH_SCENE.instantiate()
-	s.standalone = false
-	s.ctx = ctx
-	s.auto_process = auto_process
-	s.exit_requested.connect(_on_match_exit)
-	_swap(s)
+	var s := _new_match_screen()
 	var p := ctx.profile
 	var m := ctx.matchmaker.take_match() if mode != "solo" else {}
 	if not m.is_empty():
 		s.start(m["config"], m["player"], m["transport"], m["delay"])
+		s.track_resume({"url": ctx.server_url, "match_id": m["match_id"], "token": m["token"], "player": m["player"]})
 		return
 	if mode == "solo":
 		s.start(MatchSetup.solo(p, ctx.meta, ctx.defs, ctx.now(), ctx.rng.randi_range(1, 2147483646)))
@@ -175,10 +175,34 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	s.start(cfg, local_player, t, ctx.defs.rules.input_delay_turns)
 
 
+## 끊겼다가 돌아온 서버 판 (27 §6): 스냅샷으로 새 판 화면을 연다. 다시 하기는 랜덤 매칭
+func start_rejoined(result: Dictionary) -> void:
+	last_mode = "random"
+	var s := _new_match_screen()
+	s.rejoin(result["snapshot"], result["player"], result["transport"])
+	var info: Dictionary = result["info"]
+	s.track_resume({"url": info["url"], "match_id": info["match_id"], "token": info["token"], "player": result["player"]})
+
+
+func _new_match_screen() -> MatchScreen:
+	var s: MatchScreen = MATCH_SCENE.instantiate()
+	s.standalone = false
+	s.ctx = ctx
+	s.auto_process = auto_process
+	s.exit_requested.connect(_on_match_exit)
+	_swap(s)
+	return s
+
+
 func _on_match_exit(action: String) -> void:
 	var ms := current as MatchScreen
 	if ms != null and ms.session != null:
 		ms.session.transport.close()
+	if action == "rejoined":
+		start_rejoined(ms.rejoin_result)
+		return
+	# 판을 떠났다 (결과·나가기·돌아갈 수 없음): 돌아갈 판은 없다
+	ctx.resume.clear()
 	if action == "retry" and last_mode == "solo":
 		start_match("solo")
 		return
@@ -190,5 +214,7 @@ func _on_match_exit(action: String) -> void:
 		l.toast.show_text(tr("REWARD_GOLD").format({"n": reward["gold"]}) + " · " + tr("REWARD_XP").format({"n": reward["xp"]}))
 	if action == "disconnected":
 		l.toast.show_text(tr("SERVER_DISCONNECTED"))
+	if action == "rejoin_failed":
+		l.toast.show_text(tr("REJOIN_FAILED"))
 	if action == "retry":
 		l.open_mode(last_mode)

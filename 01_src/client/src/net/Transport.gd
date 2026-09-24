@@ -12,6 +12,8 @@ signal connection_lost
 
 ## 이 끝의 플레이어
 var player_id := 0
+## 서버가 재접속 마감을 정한다 (구현사항 27 §5): 드라이버는 스스로 포기하지 않고 peer_left를 기다린다
+var server_decides_abandon := false
 
 
 ## commands: 명령 5개씩 이어 붙인 배열 (빈 배열 가능)
@@ -20,6 +22,11 @@ func send_turn(_turn: int, _commands: PackedInt32Array) -> void:
 
 
 func send_hash(_turn: int, _hash: int) -> void:
+	pass
+
+
+## 재접속 스냅샷을 돌아오는 동료에게 (서버가 전달, 27 §3)
+func send_snapshot(_snapshot: Dictionary) -> void:
 	pass
 
 

@@ -8,6 +8,8 @@ signal play_requested(mode: String, local_player: int)
 signal rebuild_requested
 ## 뒤로 가기 → 끝내기 확인에서 확인
 signal quit_requested
+## 앱을 다시 켜고 진행 중인 판으로 돌아옴 (27 §6): Rejoiner.rejoined 결과
+signal rejoined(result: Dictionary)
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
@@ -33,7 +35,12 @@ var settings: SettingsOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
+## 진행 중인 게임 [돌아가기] [버리기] (27 §6)
+var resume_dialog: ConfirmOverlay
+var reconnect: ReconnectOverlay
 var toast: Toast
+var _rejoiner: Rejoiner
+var _rejoin_deadline := 0
 var _bg: ColorRect
 var _tab_bar_panel: Panel
 
@@ -71,11 +78,17 @@ func _init(p_ctx: MetaContext) -> void:
 	probability = ProbabilityOverlay.new()
 	probability.setup(ctx)
 	confirm = ConfirmOverlay.new()
+	resume_dialog = ConfirmOverlay.new()
+	resume_dialog.ok_button.text = tr("RESUME_BACK")
+	resume_dialog.cancel_button.text = tr("RESUME_DISCARD")
+	resume_dialog.cancel_button.pressed.connect(func() -> void: ctx.resume.clear())
+	reconnect = ReconnectOverlay.new()
+	reconnect.leave_pressed.connect(_on_reconnect_leave)
 	toast = Toast.new(Vector2(140, 1560))
 	shop_tab.setup(ctx, self)
 	pass_tab.setup(ctx, self)
 	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, box_result,
-			probability, confirm, toast]:
+			probability, confirm, resume_dialog, reconnect, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
@@ -194,8 +207,43 @@ func back() -> void:
 	confirm.ask(tr("QUIT_CONFIRM"), func() -> void: quit_requested.emit())
 
 
-## 모드 버튼 / 협동 다시 하기
+## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)
+func offer_resume() -> void:
+	if ctx.server_url == "":
+		return
+	var info := ctx.resume.resumable(ctx.server_url)
+	if info.is_empty():
+		return
+	resume_dialog.ask(tr("RESUME_TITLE"), _resume.bind(info))
+
+
+func _resume(info: Dictionary) -> void:
+	_rejoin_deadline = int(info["alive_at"]) + ResumeStore.WAIT_SEC
+	_rejoiner = ctx.new_rejoiner()
+	_rejoiner.rejoined.connect(func(res: Dictionary) -> void:
+		_rejoiner = null
+		reconnect.dismiss()
+		rejoined.emit(res))
+	_rejoiner.failed.connect(func(_code: String) -> void:
+		_rejoiner = null
+		ctx.resume.clear()
+		reconnect.dismiss()
+		toast.show_text(tr("REJOIN_FAILED")))
+	reconnect.show_seconds(_rejoin_deadline - ctx.now())
+	_rejoiner.start(ctx.server_url, info, _rejoin_deadline)
+
+
+func _on_reconnect_leave() -> void:
+	if _rejoiner != null:
+		_rejoiner.cancel()
+		_rejoiner = null
+	ctx.resume.clear()
+	reconnect.dismiss()
+
+
+## 모드 버튼 / 협동 다시 하기. 새 판을 시작하면 돌아갈 판은 버린다 (한 번에 한 판)
 func open_mode(mode: String) -> void:
+	ctx.resume.clear()
 	match mode:
 		"solo":
 			play_requested.emit("solo", 0)
@@ -212,6 +260,10 @@ func _process(delta: float) -> void:
 
 ## 한 프레임 진행 (테스트가 직접 부른다)
 func step(delta: float) -> void:
+	if _rejoiner != null:
+		_rejoiner.advance(delta)
+		if _rejoiner != null:
+			reconnect.show_seconds(_rejoin_deadline - ctx.now())
 	ctx.matchmaker.advance(delta)
 	matchmaking.advance(delta)
 	toast.advance(delta)

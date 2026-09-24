@@ -22,6 +22,11 @@ class MessageValidationTest {
                     Messages.meta(m);
                 }
                 case "hello" -> Messages.version(m);
+                case "rejoin" -> {
+                    Messages.matchId(m);
+                    Messages.token(m);
+                }
+                case "snapshot" -> Messages.snapshot(m);
                 default -> throw new BadRequest("type");
             }
         }, json);
@@ -59,5 +64,28 @@ class MessageValidationTest {
         assertEquals(12, m.facilityBonus());
         assertEquals(4, m.maxSpeed());
         assertEquals(Map.of("silicon", 7), m.unitMetaLevels());
+    }
+
+    @Test
+    void rejectsMalformedRejoinAndSnapshot() {
+        bad("{'t':'rejoin'}");
+        bad("{'t':'rejoin','match_id':'m'}");
+        bad("{'t':'rejoin','match_id':3,'token':'x'}");
+        bad("{'t':'rejoin','match_id':'m','token':''}");
+        bad("{'t':'snapshot'}");
+        bad("{'t':'snapshot','n':1,'data':[1,2]}");
+        bad("{'t':'snapshot','n':1,'data':'x'}");
+        bad("{'t':'snapshot','data':{}}");
+        bad("{'t':'snapshot','n':'1','data':{}}");
+    }
+
+    @Test
+    void acceptsRejoinAndSnapshot() throws Exception {
+        var r = j("{'t':'rejoin','match_id':'m-1','token':'abc'}");
+        assertEquals("m-1", Messages.matchId(r));
+        assertEquals("abc", Messages.token(r));
+        var s = Messages.snapshot(j("{'t':'snapshot','n':2,'data':{'resume_turn':7}}"));
+        assertEquals(2, s.n());
+        assertEquals(7, s.data().get("resume_turn").asInt());
     }
 }
