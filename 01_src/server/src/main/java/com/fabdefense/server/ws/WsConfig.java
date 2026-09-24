@@ -23,9 +23,14 @@ public class WsConfig implements WebSocketConfigurer {
         this.props = props;
     }
 
+    @Bean(destroyMethod = "close")
+    public ExecutorTimers timers() {
+        return new ExecutorTimers();
+    }
+
     @Bean
     public Lobby lobby() {
-        return new Lobby(props, new SecureRandom());
+        return new Lobby(props, new SecureRandom(), timers());
     }
 
     @Bean

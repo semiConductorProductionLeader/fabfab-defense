@@ -30,14 +30,16 @@ public class Lobby {
 
     private final GameProperties props;
     private final RandomGenerator rng;
+    private final Timers timers;
     private final Map<Client, State> clients = new ConcurrentHashMap<>();
     private final Map<String, Deque<Waiting>> queues = new HashMap<>();
     private final Map<String, Waiting> rooms = new HashMap<>();
     private final Map<String, Match> matches = new ConcurrentHashMap<>();
 
-    public Lobby(GameProperties props, RandomGenerator rng) {
+    public Lobby(GameProperties props, RandomGenerator rng, Timers timers) {
         this.props = props;
         this.rng = rng;
+        this.timers = timers;
     }
 
     public void handle(Client c, JsonNode m) {
@@ -46,14 +48,14 @@ public class Lobby {
             String t = Messages.type(m);
             switch (t) {
                 case "ping" -> c.send(Messages.msg("pong"));
-                case "turn" -> relay(st, Messages.turn(m));
-                case "hash" -> relay(st, Messages.hash(m));
+                case "turn" -> relay(c, st, Messages.turn(m));
+                case "hash" -> relay(c, st, Messages.hash(m));
                 case "hello" -> hello(c, st, Messages.version(m));
                 case "find_random" -> findRandom(c, st, Messages.difficulty(m), Messages.meta(m));
                 case "create_room" -> createRoom(c, st, Messages.difficulty(m), Messages.meta(m));
                 case "join_room" -> joinRoom(c, st, Messages.code(m), Messages.meta(m));
                 case "cancel" -> cancel(c, st);
-                case "leave" -> leave(st);
+                case "leave" -> leave(c, st);
                 default -> throw new BadRequest("t");
             }
         } catch (BadRequest e) {
@@ -61,7 +63,7 @@ public class Lobby {
         }
     }
 
-    /** 연결이 닫힘: 대기·방에서 빼고, 판이면 나감과 같다 (6a는 재접속 없음, 25 §1). */
+    /** 연결이 닫힘: 대기·방에서 빼고, 판이면 재접속 대기 (27 §3). */
     public void disconnected(Client c) {
         State st;
         // 빼기와 대기 정리를 한 잠금 안에서: 사이에 매칭이 끼면 끊긴 쪽과 peer_left 없는 판이 생긴다 (25 §2)
@@ -72,28 +74,37 @@ public class Lobby {
             }
             detachWaiting(c, st);
         }
-        leave(st);
+        Match match = st.match;
+        if (match != null) {
+            st.match = null;
+            match.disconnected(st.seat, c);
+            dropIfOver(match);
+        }
     }
 
     public int matchCount() {
         return matches.size();
     }
 
-    private void relay(State st, Map<String, Object> body) throws BadRequest {
+    private void relay(Client c, State st, Map<String, Object> body) throws BadRequest {
         Match match = st.match;
         if (match == null) {
             throw new BadRequest("no match");
         }
-        match.relay(st.seat, body);
+        match.relay(st.seat, c, body);
     }
 
-    private void leave(State st) {
+    private void leave(Client c, State st) {
         Match match = st.match;
         if (match == null) {
             return;
         }
         st.match = null;
-        match.leave(st.seat);
+        match.leave(st.seat, c);
+        dropIfOver(match);
+    }
+
+    private void dropIfOver(Match match) {
         if (match.over()) {
             matches.remove(match.id());
         }
@@ -163,7 +174,7 @@ public class Lobby {
             throw new BadRequest("hello first");
         }
         detachWaiting(c, st);
-        leave(st);
+        leave(c, st);
     }
 
     private void detachWaiting(Client c, State st) {
@@ -186,7 +197,9 @@ public class Lobby {
     private void start(List<Waiting> seats, int difficulty) {
         String id = UUID.randomUUID().toString();
         Client[] cs = {seats.get(0).client(), seats.get(1).client()};
-        Match match = new Match(id, cs);
+        String[] tokens = {token(), token()};
+        Match match = new Match(id, cs, seats.get(0).version(), tokens, props.inputDelayTurns(), timers,
+                props.reconnectWaitMs());
         matches.put(id, match);
         Map<String, Object> config = config(seats, difficulty);
         for (int s = 0; s < Match.SEATS; s++) {
@@ -195,7 +208,7 @@ public class Lobby {
                 st.seat = s; // seat 먼저: 잠금 없이 읽는 relay가 새 판 + 옛 자리를 보지 않게 (25 §2)
                 st.match = match;
             }
-            cs[s].send(Messages.msg("matched", "match_id", id, "token", token(), "player", s,
+            cs[s].send(Messages.msg("matched", "match_id", id, "token", tokens[s], "player", s,
                     "config", config, "delay", props.inputDelayTurns()));
         }
     }

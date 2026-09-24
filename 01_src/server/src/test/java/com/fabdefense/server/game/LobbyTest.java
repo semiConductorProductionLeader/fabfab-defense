@@ -13,12 +13,14 @@ import org.junit.jupiter.api.Test;
 
 class LobbyTest {
     Lobby lobby;
+    FakeTimers timers;
     FakeClient a;
     FakeClient b;
 
     @BeforeEach
     void setUp() {
-        lobby = new Lobby(new GameProperties(3, 15000), new Random(7));
+        timers = new FakeTimers();
+        lobby = new Lobby(new GameProperties(3, 15000, 60000), new Random(7), timers);
         a = new FakeClient();
         b = new FakeClient();
     }
@@ -232,7 +234,7 @@ class LobbyTest {
             t1.join();
             t2.join();
             if (y.last("matched") != null) {
-                assertNotNull(y.last("peer_left"), "끊긴 상대와 판이 생겼는데 peer_left 없음 (반복 " + i + ")");
+                assertNotNull(y.last("peer_disconnected"), "끊긴 상대와 판이 생겼는데 알림 없음 (반복 " + i + ")");
             }
             lobby.disconnected(y);
             assertEquals(0, lobby.matchCount(), "남은 판 (반복 " + i + ")");
@@ -257,5 +259,42 @@ class LobbyTest {
     void disconnectRacingJoinRoomLeavesNoGhostMatch() throws Exception {
         raceDisconnectWith(x -> lobby.handle(x, createRoom(0, meta(0, 2, 1))),
                 (x, y) -> lobby.handle(y, joinRoom((String) x.last("room_created").get("code"), meta(0, 2, 1))));
+    }
+
+    // ── 6b-1 끊김 대기 (구현사항 27 §3) ──
+
+    void matchAB() {
+        helloBoth("v", "v");
+        lobby.handle(a, findRandom(0, meta(0, 2, 1)));
+        lobby.handle(b, findRandom(0, meta(0, 2, 1)));
+    }
+
+    @Test
+    void disconnectDuringMatchWaitsThenPeerLeft() {
+        matchAB();
+        lobby.disconnected(a);
+        assertEquals(0, b.last("peer_disconnected").get("player"));
+        assertNull(b.last("peer_left"), "끊김은 바로 나감이 아니다");
+        assertEquals(1, lobby.matchCount());
+        timers.fireAll();
+        assertEquals(0, b.last("peer_left").get("player"), "마감 → peer_left");
+        lobby.handle(b, j("{'t':'turn','n':0,'c':[]}"));
+        assertNotNull(b.last("turn"), "남은 쪽은 계속 릴레이");
+        lobby.disconnected(b);
+        assertEquals(0, lobby.matchCount());
+    }
+
+    @Test
+    void leaveIsStillImmediate() {
+        matchAB();
+        lobby.handle(a, j("{'t':'leave'}"));
+        assertEquals(0, b.last("peer_left").get("player"));
+        assertNull(b.last("peer_disconnected"));
+    }
+
+    @Test
+    void matchedCarriesDifferentTokensPerSeat() {
+        matchAB();
+        assertNotEquals(a.last("matched").get("token"), b.last("matched").get("token"));
     }
 }
