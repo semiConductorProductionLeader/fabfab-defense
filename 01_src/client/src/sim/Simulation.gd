@@ -31,11 +31,11 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		state.players.append(p)
 
 
-## 한 틱 진행 (구현사항 02 §6). 판이 끝났으면 아무것도 하지 않는다.
+## 한 틱 진행 (구현사항 02 §6). 판이 끝났으면 이벤트만 비우고 아무것도 하지 않는다.
 func step_tick(commands: Array) -> void:
+	state.events.clear()
 	if state.outcome != SimConst.Outcome.NONE:
 		return
-	state.events.clear()
 	CommandApplier.apply_all(state, defs, commands)
 	WaveSystem.spawn_step(state, defs)
 	MovementSystem.step(state)

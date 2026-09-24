@@ -54,3 +54,12 @@ func test_hash_changes_with_state() -> void:
 	var before := sim.compute_hash()
 	sim.state.players[0].coins += 1
 	assert_ne(sim.compute_hash(), before)
+
+
+func test_step_after_game_end_clears_events_and_keeps_tick() -> void:
+	var sim := TestSim.make()
+	sim.state.outcome = SimConst.Outcome.WIN
+	sim.state.emit(SimConst.Ev.OUTCOME)
+	sim.step_tick([])
+	assert_eq(sim.state.events.size(), 0, "끝난 판의 이벤트가 다음 틱에 다시 보이면 안 된다")
+	assert_eq(sim.state.tick, 0)
