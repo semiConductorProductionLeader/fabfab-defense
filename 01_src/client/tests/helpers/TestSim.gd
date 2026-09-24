@@ -70,3 +70,6 @@ static func progress_at(sim: Simulation, loop_id: int, col: int, row: int) -> in
 
 static func event_types(sim: Simulation) -> Array:
 	return sim.state.events.map(func(e: Dictionary) -> int: return e["type"])
+
+static func apply(sim: Simulation, cmd: PackedInt32Array) -> bool:
+	return CommandApplier.apply(sim.state, sim.defs, cmd)

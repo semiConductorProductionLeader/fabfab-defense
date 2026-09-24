@@ -36,7 +36,8 @@ func step_tick(commands: Array) -> void:
 	if state.outcome != SimConst.Outcome.NONE:
 		return
 	state.events.clear()
-	# 1~7단계는 이후 작업에서 채운다
+	CommandApplier.apply_all(state, defs, commands)
+	# 2~7단계는 이후 작업에서 채운다
 	state.tick += 1
 
 
