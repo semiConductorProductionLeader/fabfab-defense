@@ -437,3 +437,16 @@ func test_room_code_uppercased_while_typing() -> void:
 	e.text = "ab1o2c"
 	e.text_changed.emit(e.text)
 	assert_eq(e.text, "AB2C", "대문자, 코드 글자 밖(1·O) 제거")
+
+
+# ---- 5단계: 긴 화면 (구현사항 17 §7) ----
+
+func test_lobby_fits_tall_screen() -> void:
+	var l := _lobby()
+	l.fit_height(2424)
+	assert_eq(l.size.y, 2424.0)
+	assert_eq(l.tab_buttons[0].position.y, 2424.0 - 190.0, "탭 줄은 맨 아래")
+	assert_eq(l.tabs[LobbyScreen.TAB_BATTLE].size.y, 2424.0 - 340.0, "내용이 늘어난다")
+	l.settings_button.pressed.emit()
+	assert_eq(l.settings.size.y, 2424.0, "어둡게 덮기도 전체")
+	assert_eq(l.settings.panel.position.y, 460.0 + 252.0, "패널은 세로 가운데")

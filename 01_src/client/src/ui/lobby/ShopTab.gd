@@ -20,6 +20,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	ctx.ad_finished.connect(_on_ad_finished)
 	var scroll := ScrollContainer.new()
 	scroll.size = size
+	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var c := Control.new()

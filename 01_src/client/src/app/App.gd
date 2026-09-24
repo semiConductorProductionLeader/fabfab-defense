@@ -5,6 +5,8 @@ extends Control
 const MATCH_SCENE := preload("res://scenes/Match.tscn")
 const LOCALES := ["ko", "en", "ja"]
 
+const BACK_DEBOUNCE_MS := 250
+
 var ctx: MetaContext
 ## false면 _ready에서 시작하지 않는다 (테스트가 boot를 부른다)
 var auto_boot := true
@@ -15,10 +17,18 @@ var current: Control
 var last_mode := "solo"
 ## 앱 종료 (테스트가 바꾼다)
 var quit_fn := Callable()
+## 뒤로 가기 요청 간격 판정용 시계 (테스트가 바꾼다)
+var now_ms_fn := func() -> int: return Time.get_ticks_msec()
+var _last_back_ms := -100000
+## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §7)
+var screen := Vector2(1080, 1920)
+var _bg: ColorRect
 
 
 func _ready() -> void:
-	size = Vector2(1080, 1920)
+	_ensure_bg()
+	fit_screen(get_viewport_rect().size)
+	get_viewport().size_changed.connect(func() -> void: fit_screen(get_viewport_rect().size))
 	if not quit_fn.is_valid():
 		quit_fn = func() -> void: get_tree().quit()
 	if auto_boot:
@@ -51,7 +61,11 @@ static func resolve_locale(setting: String, os_lang: String) -> String:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			back()
+			# Android는 한 번 누름에 요청을 두 번 보낸다 (에뮬레이터 확인). 짧은 간격의 반복은 무시.
+			var t: int = now_ms_fn.call()
+			if t - _last_back_ms >= BACK_DEBOUNCE_MS:
+				_last_back_ms = t
+				back()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
@@ -65,12 +79,41 @@ func back() -> void:
 		current.back()
 
 
+func _ensure_bg() -> void:
+	if _bg == null:
+		_bg = ColorRect.new()
+		_bg.color = ViewPalette.BACKGROUND
+		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_bg)
+		move_child(_bg, 0)
+
+
+## 긴 화면: 로비는 높이를 채우고, 타이틀·판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §7)
+func fit_screen(s: Vector2) -> void:
+	screen = Vector2(1080, maxf(1920.0, s.y * 1080.0 / maxf(1.0, s.x)))
+	size = screen
+	_ensure_bg()
+	_bg.size = screen
+	_layout(current)
+
+
+func _layout(node: Control) -> void:
+	if node == null:
+		return
+	if node is LobbyScreen:
+		node.position = Vector2.ZERO
+		(node as LobbyScreen).fit_height(screen.y)
+	else:
+		node.position = Vector2(0, (screen.y - 1920.0) / 2.0)
+
+
 func _swap(node: Control) -> void:
 	if current != null:
 		remove_child(current)
 		current.queue_free()
 	current = node
 	add_child(node)
+	_layout(node)
 
 
 func show_title() -> void:

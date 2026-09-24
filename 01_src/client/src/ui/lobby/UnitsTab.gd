@@ -39,6 +39,7 @@ func _scroll() -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.position = Vector2(0, 140)
 	s.size = Vector2(1080, 1440)
+	s.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(s)
 	return s

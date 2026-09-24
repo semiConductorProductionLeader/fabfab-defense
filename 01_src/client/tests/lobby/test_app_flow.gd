@@ -268,3 +268,26 @@ func test_back_on_title_quits() -> void:
 	app.quit_fn = func() -> void: quit[0] += 1
 	app.back()
 	assert_eq(quit[0], 1)
+
+
+func test_tall_screen_centers_match_and_fills_lobby() -> void:
+	var l := _lobby()
+	app.fit_screen(Vector2(1080, 2424))
+	assert_eq(l.size.y, 2424.0)
+	l.battle_tab.solo_button.pressed.emit()
+	assert_eq(_match().position.y, 252.0, "판 화면은 세로 가운데")
+
+
+## Android가 뒤로 가기 한 번에 요청을 두 번 보낸다 (에뮬레이터 확인) → 짧은 간격의 두 번째는 무시
+func test_back_request_debounced() -> void:
+	var lobby := _lobby()
+	var now := [1000]
+	app.now_ms_fn = func() -> int: return now[0]
+	lobby.settings.open()
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_false(lobby.settings.visible, "설정 닫힘")
+	assert_false(lobby.confirm.visible, "두 번째 요청은 무시")
+	now[0] += App.BACK_DEBOUNCE_MS + 1
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_true(lobby.confirm.visible, "간격이 지나면 다시 받는다")

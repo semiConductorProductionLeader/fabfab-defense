@@ -34,6 +34,8 @@ var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
 var toast: Toast
+var _bg: ColorRect
+var _tab_bar_panel: Panel
 
 
 func _init(p_ctx: MetaContext) -> void:
@@ -42,11 +44,11 @@ func _init(p_ctx: MetaContext) -> void:
 	var th := Theme.new()
 	th.default_font_size = 36
 	theme = th
-	var bg := ColorRect.new()
-	bg.color = ViewPalette.BACKGROUND
-	bg.size = SCREEN
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = ViewPalette.BACKGROUND
+	_bg.size = SCREEN
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
 	_build_top_bar()
 	_build_tabs()
 	_build_tab_bar()
@@ -119,12 +121,28 @@ func _build_tabs() -> void:
 
 
 func _build_tab_bar() -> void:
-	UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), Color(0.1, 0.11, 0.15))
+	_tab_bar_panel = UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), Color(0.1, 0.11, 0.15))
 	for i in TAB_KEYS.size():
 		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40)
 		b.toggle_mode = true
 		b.pressed.connect(select_tab.bind(i))
 		tab_buttons.append(b)
+
+
+## 긴 화면 (구현사항 17 §7): 탭 줄은 맨 아래, 탭 내용이 늘어난다
+func fit_height(h: float) -> void:
+	h = maxf(h, SCREEN.y)
+	size = Vector2(SCREEN.x, h)
+	_bg.size = size
+	_tab_bar_panel.position.y = h - 200
+	for b in tab_buttons:
+		b.position.y = h - 190
+	for t in tabs:
+		t.size = Vector2(SCREEN.x, h - 340)
+	overlay_root.size = size
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			n.fit_to_parent()
 
 
 func select_tab(i: int) -> void:

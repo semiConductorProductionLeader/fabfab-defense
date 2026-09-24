@@ -57,10 +57,12 @@ func test_fonts_cover_japanese() -> void:
 
 func test_theme_font_has_jp_fallback() -> void:
 	var f: Font = load(ProjectSettings.get_setting("gui/theme/custom_font"))
-	var names := []
-	for fb in f.fallbacks:
-		names.append(fb.resource_path)
-	assert_has(names, JP_FONT)
+	assert_eq(f.fallbacks.size(), 1)
+	var fb := f.fallbacks[0] as FontVariation
+	assert_not_null(fb, "굵기를 맞추려고 FontVariation으로 감싼다")
+	assert_eq(fb.base_font.resource_path, JP_FONT)
+	# 한자가 Pretendard Medium의 가나보다 얇아 보이지 않게 Medium(500)
+	assert_eq(int(fb.variation_opentype.get(TextServerManager.get_primary_interface().name_to_tag("wght"), 0)), 500)
 
 
 func test_lobby_in_japanese() -> void:
