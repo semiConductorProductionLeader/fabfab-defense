@@ -267,3 +267,72 @@ func test_purchase_locks_while_pending() -> void:
 	assert_eq(calls[0], 1, "결제 요청은 한 번")
 	assert_eq(app.ctx.profile.diamonds, 120)
 	assert_false(s.product_buttons["diamonds_m"].disabled, "잠금 해제")
+
+
+# ---- 작업 6: 패스 ----
+
+func _pass_tab(xp: int) -> PassTab:
+	var l := _lobby()
+	app.ctx.profile.pass_state = {"season": 0, "xp": xp, "premium": false, "claimed_free": [], "claimed_premium": []}
+	l.select_tab(LobbyScreen.TAB_PASS)
+	return l.pass_tab
+
+
+func test_pass_claim_free_tier() -> void:
+	var t := _pass_tab(250)
+	var p := app.ctx.profile
+	assert_string_contains(t.xp_label.text, "50/100")
+	assert_false(t.free_buttons[0].disabled)
+	assert_false(t.free_buttons[1].disabled)
+	assert_true(t.free_buttons[2].disabled)
+	assert_eq(t.free_buttons[2].text, tr("LOCKED"))
+	assert_eq(t.premium_buttons[0].text, tr("PREMIUM_LOCKED"))
+	var gold := p.gold
+	t.free_buttons[0].pressed.emit()
+	assert_eq(p.gold, gold + 200)
+	assert_eq(_saved().pass_state["claimed_free"], [1])
+	assert_true(t.free_buttons[0].disabled)
+	assert_eq(t.free_buttons[0].text, tr("CLAIMED"))
+	assert_eq(_lobby_now().toast.text_label.text, tr("ITEM_GOLD").format({"n": 200}))
+
+
+func test_pass_claim_box_shows_result() -> void:
+	var t := _pass_tab(500)
+	t.free_buttons[4].pressed.emit()
+	assert_true(_lobby_now().box_result.visible, "5단계 = 일반 상자")
+
+
+func test_premium_buy_confirm_under_7_days() -> void:
+	_now = E + 24 * 86400
+	var t := _pass_tab(250)
+	var l := _lobby_now()
+	var calls := [0]
+	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool) -> void: calls[0] += 1)
+	assert_string_contains(t.time_label.text, tr("TIME_DH").format({"d": 6, "h": 0}))
+	t.premium_button.pressed.emit()
+	assert_true(l.confirm.visible, "확인 먼저")
+	assert_eq(calls[0], 0)
+	assert_string_contains(l.confirm.message_label.text, "6")
+	l.confirm.ok_button.pressed.emit()
+	assert_eq(calls[0], 1)
+	assert_true(app.ctx.profile.pass_state["premium"])
+	assert_true(_saved().pass_state["premium"])
+	assert_true(t.premium_button.disabled)
+	assert_eq(t.premium_button.text, tr("PREMIUM_OWNED"))
+	assert_false(t.premium_buttons[0].disabled, "프리미엄 받기 가능")
+
+
+func test_premium_buy_confirm_cancel() -> void:
+	_now = E + 24 * 86400
+	var t := _pass_tab(0)
+	t.premium_button.pressed.emit()
+	_lobby_now().confirm.cancel_button.pressed.emit()
+	assert_false(app.ctx.profile.pass_state["premium"])
+	assert_false(t.premium_button.disabled)
+
+
+func test_premium_buy_no_confirm_early() -> void:
+	var t := _pass_tab(0)
+	t.premium_button.pressed.emit()
+	assert_false(_lobby_now().confirm.visible)
+	assert_true(app.ctx.profile.pass_state["premium"])

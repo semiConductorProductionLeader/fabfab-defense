@@ -21,6 +21,7 @@ var tabs: Array[Control] = []
 var battle_tab: BattleTab
 var units_tab: UnitsTab
 var shop_tab: ShopTab
+var pass_tab: PassTab
 var overlay_root: Control
 var matchmaking: MatchmakingOverlay
 var friend_room: FriendRoomOverlay
@@ -70,6 +71,7 @@ func _init(p_ctx: MetaContext) -> void:
 	confirm = ConfirmOverlay.new()
 	toast = Toast.new(Vector2(140, 1560))
 	shop_tab.setup(ctx, self)
+	pass_tab.setup(ctx, self)
 	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, box_result,
 			probability, confirm, toast]:
 		overlay_root.add_child(n)
@@ -107,9 +109,8 @@ func _build_tabs() -> void:
 			units_tab.setup(ctx)
 			c = units_tab
 		else:
-			c = Control.new()
-			var l := UiKit.label(c, Vector2(0, 600), Vector2(1080, 100), 44, HORIZONTAL_ALIGNMENT_CENTER)
-			l.text = tr("COMING_SOON")
+			pass_tab = PassTab.new()
+			c = pass_tab
 		c.position = Vector2(0, 140)
 		c.size = Vector2(1080, 1580)
 		add_child(c)
