@@ -34,6 +34,15 @@ func test_runs_frames_without_errors() -> void:
 	assert_eq(_state().tick, 600, "2배속 300턴")
 
 
+## 33 §3: 유닛과 적이 한 무리로 발밑 y 정렬
+func test_actors_are_y_sorted_together() -> void:
+	assert_true(screen.actors.y_sort_enabled)
+	assert_eq(screen.unit_layer.get_parent(), screen.actors)
+	assert_eq(screen.enemy_layer.get_parent(), screen.actors)
+	assert_true(screen.unit_layer.y_sort_enabled)
+	assert_true(screen.enemy_layer.y_sort_enabled)
+
+
 func test_enemy_nodes_follow_state() -> void:
 	for i in 10:
 		_steps(30)

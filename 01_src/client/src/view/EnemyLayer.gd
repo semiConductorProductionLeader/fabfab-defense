@@ -5,6 +5,11 @@ extends Node2D
 var _views := {}
 
 
+func _init() -> void:
+	# 유닛과 한 무리로 발밑 y 정렬 (33 §3)
+	y_sort_enabled = true
+
+
 func sync(session: LockstepDriver, vt: ViewTransform) -> void:
 	var st := session.sim.state
 	var map := vt.map
