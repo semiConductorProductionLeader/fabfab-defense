@@ -1,0 +1,123 @@
+class_name Profile
+extends RefCounted
+## 영구 데이터 한 덩어리 (구현사항 13 §4). 재화를 바꾸는 규칙은 UnitUpgrade·Facility·BoxOpener 등이 맡는다.
+
+const VERSION := 1
+
+var gold := 0
+var diamonds := 0
+var cores := 0
+var parts := 0
+## 유닛 카드 {unit_id: 장수} (커먼~유니크)
+var cards: Dictionary = {}
+## 영구 레벨 {unit_id: 레벨}. 없으면 1
+var unit_levels: Dictionary = {}
+## 설비 레벨 {facility_id: 레벨}. 없으면 0 (미보유)
+var facility_levels: Dictionary = {}
+## 시즌 패스 (dict 키 "pass")
+var pass_state: Dictionary = _default_pass()
+## 광고 하루 횟수
+var ads: Dictionary = {"day": "", "counts": {}}
+var ad_free := false
+var starter_pack_bought := false
+## 로비에서 고른 난이도 (0 보통, 1 어려움)
+var difficulty := 0
+var settings: Dictionary = _default_settings()
+
+
+static func _default_pass() -> Dictionary:
+	return {"season": -1, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []}
+
+
+static func _default_settings() -> Dictionary:
+	return {"locale": "", "sound": true, "vibration": true}
+
+
+static func new_from(meta: MetaDefs) -> Profile:
+	var p := Profile.new()
+	var s: Dictionary = meta.raw["start_profile"]
+	p.gold = s["gold"]
+	p.diamonds = s["diamonds"]
+	p.cores = s["cores"]
+	p.parts = s["parts"]
+	return p
+
+
+func unit_level(id: String) -> int:
+	return unit_levels.get(id, 1)
+
+
+func facility_level(id: String) -> int:
+	return facility_levels.get(id, 0)
+
+
+func card_count(id: String) -> int:
+	return cards.get(id, 0)
+
+
+func to_dict() -> Dictionary:
+	return {
+		"version": VERSION,
+		"gold": gold, "diamonds": diamonds, "cores": cores, "parts": parts,
+		"cards": cards.duplicate(), "unit_levels": unit_levels.duplicate(), "facility_levels": facility_levels.duplicate(),
+		"pass": pass_state.duplicate(true), "ads": ads.duplicate(true),
+		"ad_free": ad_free, "starter_pack_bought": starter_pack_bought,
+		"difficulty": difficulty, "settings": settings.duplicate(),
+	}
+
+
+## 저장 dict → 프로필. 없거나 타입이 틀린 값은 기본값 (옛 저장·깨진 값도 읽는다).
+static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
+	var p := Profile.new()
+	p.gold = _int(d, "gold")
+	p.diamonds = _int(d, "diamonds")
+	p.cores = _int(d, "cores")
+	p.parts = _int(d, "parts")
+	p.cards = _int_map(d.get("cards"))
+	p.unit_levels = _int_map(d.get("unit_levels"))
+	p.facility_levels = _int_map(d.get("facility_levels"))
+	var ps: Variant = d.get("pass")
+	if ps is Dictionary:
+		p.pass_state["season"] = _int(ps, "season", -1)
+		p.pass_state["xp"] = _int(ps, "xp")
+		p.pass_state["premium"] = ps.get("premium", false) == true
+		p.pass_state["claimed_free"] = _int_list(ps.get("claimed_free"))
+		p.pass_state["claimed_premium"] = _int_list(ps.get("claimed_premium"))
+	var ad: Variant = d.get("ads")
+	if ad is Dictionary:
+		p.ads["day"] = str(ad.get("day", ""))
+		p.ads["counts"] = _int_map(ad.get("counts"))
+	p.ad_free = d.get("ad_free", false) == true
+	p.starter_pack_bought = d.get("starter_pack_bought", false) == true
+	p.difficulty = clampi(_int(d, "difficulty"), 0, 1)
+	var st: Variant = d.get("settings")
+	if st is Dictionary:
+		p.settings["locale"] = str(st.get("locale", ""))
+		p.settings["sound"] = st.get("sound", true) == true
+		p.settings["vibration"] = st.get("vibration", true) == true
+	return p
+
+
+static func _int(d: Dictionary, k: String, default: int = 0) -> int:
+	var v: Variant = d.get(k)
+	if v is int or v is float:
+		return int(v)
+	return default
+
+
+static func _int_map(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v:
+			if v[k] is int or v[k] is float:
+				out[str(k)] = int(v[k])
+	return out
+
+
+static func _int_list(v: Variant) -> Array:
+	var out := []
+	if v is Array:
+		for x in v:
+			if x is int or x is float:
+				out.append(int(x))
+	return out

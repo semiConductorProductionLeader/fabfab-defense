@@ -1,0 +1,80 @@
+extends GutTest
+## 구현사항 13 §4: 프로필과 저장
+
+const PATH := "user://test_profile.json"
+
+var meta: MetaDefs
+
+
+func before_all() -> void:
+	meta = MetaDefs.load_default()
+
+
+func after_each() -> void:
+	for p in [PATH, PATH + ".tmp"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+
+
+func test_new_profile_has_start_currencies() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq([p.gold, p.diamonds, p.cores, p.parts], [500, 100, 0, 0])
+	assert_eq(p.unit_level("silicon"), 1)
+	assert_eq(p.facility_level("cleanroom_filter"), 0)
+	assert_eq(p.card_count("silicon"), 0)
+	assert_false(p.ad_free)
+
+
+func test_dict_roundtrip() -> void:
+	var p := Profile.new_from(meta)
+	p.gold = 1234
+	p.cards["silicon"] = 7
+	p.unit_levels["cpu"] = 4
+	p.facility_levels["cleanroom_filter"] = 3
+	p.pass_state = {"season": 2, "xp": 350, "premium": true, "claimed_free": [1, 2], "claimed_premium": [1]}
+	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
+	p.ad_free = true
+	p.starter_pack_bought = true
+	p.difficulty = 1
+	p.settings["locale"] = "en"
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.to_dict(), p.to_dict())
+	assert_typeof(q.gold, TYPE_INT)
+	assert_typeof(q.cards["silicon"], TYPE_INT)
+	assert_typeof(q.pass_state["claimed_free"][0], TYPE_INT)
+
+
+func test_from_old_dict_fills_defaults() -> void:
+	var q := Profile.from_dict({"version": 1, "gold": 50}, meta)
+	assert_eq(q.gold, 50)
+	assert_eq(q.diamonds, 0, "없는 재화는 0 (새 프로필 재화는 새로 만들 때만)")
+	assert_eq(q.unit_level("cpu"), 1)
+	assert_eq(q.pass_state["xp"], 0)
+	assert_eq(q.settings["sound"], true)
+	var r := Profile.from_dict({"gold": "x", "cards": 3}, meta)
+	assert_eq(r.gold, 0, "타입이 틀리면 기본값")
+	assert_eq(r.cards, {})
+
+
+func test_file_save_load() -> void:
+	var store := LocalMetaStore.new(PATH)
+	var p := store.load_profile(meta)
+	assert_eq(p.gold, 500, "파일이 없으면 새 프로필")
+	p.gold = 777
+	assert_true(store.save_profile(p))
+	assert_eq(LocalMetaStore.new(PATH).load_profile(meta).gold, 777)
+
+
+func test_corrupt_file_gives_new_profile() -> void:
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	f.store_string("{not json")
+	f.close()
+	assert_eq(LocalMetaStore.new(PATH).load_profile(meta).gold, 500)
+
+
+func test_save_is_atomic_temp_then_rename() -> void:
+	var store := LocalMetaStore.new(PATH)
+	var p := Profile.new_from(meta)
+	store.save_profile(p)
+	assert_false(FileAccess.file_exists(PATH + ".tmp"), "임시 파일은 이름이 바뀌어 사라진다")
+	assert_true(FileAccess.file_exists(PATH))
