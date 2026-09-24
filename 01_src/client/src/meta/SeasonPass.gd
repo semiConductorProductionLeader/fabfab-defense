@@ -23,10 +23,10 @@ static func seconds_left(meta: MetaDefs, now: int) -> int:
 	return next_start - now
 
 
-## 프로필 시즌이 지금과 다르면 새 시즌으로 비운다
+## 지금 시즌이 프로필 시즌보다 크면 새 시즌으로 비운다 (시계를 뒤로 돌린 경우는 그대로)
 static func refresh(p: Profile, meta: MetaDefs, now: int) -> void:
 	var s := season_index(meta, now)
-	if p.pass_state["season"] != s:
+	if s > p.pass_state["season"]:
 		p.pass_state = {"season": s, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []}
 
 

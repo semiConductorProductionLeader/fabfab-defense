@@ -27,7 +27,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		p.controlled_by = 0 if config.solo else i
 		p.coins = r.start_coins
 		p.bench.resize(r.bench_size)
-		p.unit_meta_levels = config.unit_meta_levels[i]
+		p.unit_meta_levels = config.unit_meta_levels[0 if config.solo else i]
 		for u in defs.units:
 			p.meta_bonus.append(defs.unit_levels.bonus(u, p.unit_meta_levels.get(u.id, 1)))
 		p.slot_rng = DetRng.new(config.seed_value, 1 + i)

@@ -17,7 +17,8 @@ func load_profile(meta: MetaDefs) -> Profile:
 	var ok := json.parse(FileAccess.get_file_as_string(path)) == OK
 	var d: Variant = json.data if ok else null
 	if not d is Dictionary:
-		printerr("profile file corrupt, starting new: ", path)
+		printerr("profile file corrupt, starting new (kept as .corrupt): ", path)
+		DirAccess.rename_absolute(path, path + ".corrupt")
 		return Profile.new_from(meta)
 	return Profile.from_dict(d, meta)
 
@@ -28,5 +29,8 @@ func save_profile(p: Profile) -> bool:
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(p.to_dict()))
+	var err := f.get_error()
 	f.close()
+	if err != OK:
+		return false
 	return DirAccess.rename_absolute(tmp, path) == OK

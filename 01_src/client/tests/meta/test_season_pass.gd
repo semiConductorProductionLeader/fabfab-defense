@@ -51,6 +51,14 @@ func test_new_season_resets() -> void:
 	assert_eq(p.pass_state, {"season": 1, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []})
 
 
+func test_clock_back_keeps_state() -> void:
+	SeasonPass.add_xp(p, meta, E + D, 300)
+	SeasonPass.buy_premium(p, meta, E + D)
+	assert_true(SeasonPass.has_premium(p, meta, E + D - 5), "시계를 뒤로 돌려도 산 프리미엄은 남는다")
+	assert_eq(p.pass_state["season"], 1)
+	assert_eq(p.pass_state["xp"], 300)
+
+
 func test_tier_from_xp_capped() -> void:
 	SeasonPass.add_xp(p, meta, E, 99)
 	assert_eq(SeasonPass.tier(p, meta, E), 0)

@@ -11,7 +11,7 @@ func before_all() -> void:
 
 
 func after_each() -> void:
-	for p in [PATH, PATH + ".tmp"]:
+	for p in [PATH, PATH + ".tmp", PATH + ".corrupt"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 
@@ -70,6 +70,7 @@ func test_corrupt_file_gives_new_profile() -> void:
 	f.store_string("{not json")
 	f.close()
 	assert_eq(LocalMetaStore.new(PATH).load_profile(meta).gold, 500)
+	assert_eq(FileAccess.get_file_as_string(PATH + ".corrupt"), "{not json", "깨진 파일은 옆에 옮겨 둔다")
 
 
 func test_save_is_atomic_temp_then_rename() -> void:

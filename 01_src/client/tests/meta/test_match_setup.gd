@@ -52,6 +52,15 @@ func test_fake_coop_replaces_local_slot_only() -> void:
 	assert_eq(rec.facility_bonus, [50, 50] as Array[int], "녹화 설정은 그대로")
 
 
+func test_solo_bonus_applies_in_both_zones() -> void:
+	p.unit_levels = {"tungsten": 15}
+	var sim := Simulation.new()
+	sim.init(MatchSetup.solo(p, meta, defs, E, 5), defs)
+	var idx: int = defs.unit_by_id["tungsten"].index
+	assert_eq(sim.state.players[1].meta_bonus[idx], sim.state.players[0].meta_bonus[idx], "혼자 하기: 두 번째 구역 유닛도 내 레벨")
+	assert_eq(sim.state.players[1].meta_bonus[idx][0], 4000)
+
+
 func _run(levels: Dictionary) -> Array:
 	p.unit_levels = levels
 	var sim := Simulation.new()
