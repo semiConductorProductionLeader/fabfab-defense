@@ -96,9 +96,18 @@ class GameSocketIntegrationTest {
         p[1].next("turn");
         assertEquals(0, p[1].next("peer_left").get("player").asInt());
 
+        // 순서 약속 (11 §3): 끊긴 쪽이 마지막으로 보낸 turn이 peer_left보다 먼저 온다
         Conn[] q = matchedPair();
+        q[1].send("{'t':'turn','n':0,'c':[]}");
         q[1].session.close(CloseStatus.NORMAL);
-        assertEquals(1, q[0].next("peer_left").get("player").asInt());
+        JsonNode first = q[0].in.poll(5, TimeUnit.SECONDS);
+        assertNotNull(first);
+        assertEquals("turn", first.get("t").asText());
+        assertEquals(1, first.get("p").asInt());
+        JsonNode second = q[0].in.poll(5, TimeUnit.SECONDS);
+        assertNotNull(second);
+        assertEquals("peer_left", second.get("t").asText());
+        assertEquals(1, second.get("player").asInt());
     }
 
     @Test

@@ -45,8 +45,18 @@ public class GameSocketHandler extends TextWebSocketHandler {
             }
             try {
                 session.sendMessage(new TextMessage(json.writeValueAsString(msg)));
-            } catch (IOException | IllegalStateException e) {
+            } catch (IOException | RuntimeException e) {
+                // 느리거나 망가진 세션은 닫는다: 보낸 쪽(멀쩡한 세션)으로 예외가 번지지 않게 (25 §2)
                 log.debug("send failed: {}", e.toString());
+                closeWith(CloseStatus.SESSION_NOT_RELIABLE);
+            }
+        }
+
+        private void closeWith(CloseStatus status) {
+            try {
+                session.close(status);
+            } catch (IOException | RuntimeException e) {
+                log.debug("close failed: {}", e.toString());
             }
         }
 

@@ -63,4 +63,20 @@ class MatchTest {
         assertTrue(m.over());
         assertTrue(a.of("peer_left").size() == 1 && b.of("peer_left").isEmpty());
     }
+
+    /** 6a 최종 리뷰 중요 3: 한 자리 보내기가 실패해도 다른 자리는 받고, 실패한 자리는 닫힌다. */
+    @Test
+    void sendFailureOnOneSeatStillReachesOther() throws Exception {
+        FakeClient broken = new FakeClient() {
+            @Override
+            public void send(java.util.Map<String, Object> msg) {
+                throw new IllegalStateException("buffer full");
+            }
+        };
+        Match m2 = new Match("m2", new Client[] {broken, b});
+        assertDoesNotThrow(() -> m2.relay(1, Messages.turn(j("{'t':'turn','n':3,'c':[]}"))));
+        assertEquals(1, b.of("turn").size());
+        assertTrue(broken.closed, "실패한 자리는 닫는다");
+        assertFalse(b.closed);
+    }
 }

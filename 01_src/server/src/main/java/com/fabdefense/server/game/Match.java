@@ -38,7 +38,7 @@ public class Match {
         });
         for (int s = 0; s < SEATS; s++) {
             if (!gone[s]) {
-                seats[s].send(out);
+                send(s, out);
             }
         }
     }
@@ -50,7 +50,16 @@ public class Match {
         gone[seat] = true;
         int other = 1 - seat;
         if (!gone[other]) {
-            seats[other].send(Messages.msg("peer_left", "player", seat));
+            send(other, Messages.msg("peer_left", "player", seat));
+        }
+    }
+
+    /** 한 자리 실패가 다른 자리 보내기를 막지 않게. 실패한 자리는 닫는다 → 끊김 처리로 peer_left (25 §2). */
+    private void send(int seat, Map<String, Object> msg) {
+        try {
+            seats[seat].send(msg);
+        } catch (RuntimeException e) {
+            seats[seat].close();
         }
     }
 

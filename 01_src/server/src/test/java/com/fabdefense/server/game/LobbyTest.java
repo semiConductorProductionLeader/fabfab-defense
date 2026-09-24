@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CyclicBarrier;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -202,5 +204,58 @@ class LobbyTest {
         lobby.handle(a, hello("v"));
         lobby.handle(a, j("{'t':'turn','n':0,'c':[]}"));
         assertEquals("BAD_REQUEST", a.last("error").get("code"));
+    }
+
+    /**
+     * 6a 최종 리뷰 중요 2: 끊김과 매칭이 동시에 오면 끊긴 쪽과 판이 생겨도
+     * 동료가 peer_left를 받아야 한다 (유령 판 없음). 경쟁을 여러 번 반복한다.
+     */
+    void raceDisconnectWith(Consumer<FakeClient> waitAsA, java.util.function.BiConsumer<FakeClient, FakeClient> joinAsB)
+            throws Exception {
+        for (int i = 0; i < 3000; i++) {
+            FakeClient x = new FakeClient();
+            FakeClient y = new FakeClient();
+            lobby.handle(x, hello("p1-1"));
+            lobby.handle(y, hello("p1-1"));
+            waitAsA.accept(x);
+            CyclicBarrier go = new CyclicBarrier(2);
+            Thread t1 = new Thread(() -> {
+                await(go);
+                lobby.disconnected(x);
+            });
+            Thread t2 = new Thread(() -> {
+                await(go);
+                joinAsB.accept(x, y);
+            });
+            t1.start();
+            t2.start();
+            t1.join();
+            t2.join();
+            if (y.last("matched") != null) {
+                assertNotNull(y.last("peer_left"), "끊긴 상대와 판이 생겼는데 peer_left 없음 (반복 " + i + ")");
+            }
+            lobby.disconnected(y);
+            assertEquals(0, lobby.matchCount(), "남은 판 (반복 " + i + ")");
+        }
+    }
+
+    static void await(CyclicBarrier b) {
+        try {
+            b.await();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void disconnectRacingFindRandomLeavesNoGhostMatch() throws Exception {
+        raceDisconnectWith(x -> lobby.handle(x, findRandom(0, meta(0, 2, 1))),
+                (x, y) -> lobby.handle(y, findRandom(0, meta(0, 2, 1))));
+    }
+
+    @Test
+    void disconnectRacingJoinRoomLeavesNoGhostMatch() throws Exception {
+        raceDisconnectWith(x -> lobby.handle(x, createRoom(0, meta(0, 2, 1))),
+                (x, y) -> lobby.handle(y, joinRoom((String) x.last("room_created").get("code"), meta(0, 2, 1))));
     }
 }

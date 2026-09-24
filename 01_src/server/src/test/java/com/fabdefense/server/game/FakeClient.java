@@ -1,13 +1,15 @@
 package com.fabdefense.server.game;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /** 테스트용 연결: 보낸 메시지를 모은다. */
 class FakeClient implements Client {
-    final List<Map<String, Object>> sent = new ArrayList<>();
-    boolean closed;
+    /** 동시성 테스트에서 여러 스레드가 보낸다 */
+    final List<Map<String, Object>> sent = Collections.synchronizedList(new ArrayList<>());
+    volatile boolean closed;
 
     @Override
     public void send(Map<String, Object> msg) {
@@ -20,7 +22,7 @@ class FakeClient implements Client {
     }
 
     List<Map<String, Object>> of(String type) {
-        return sent.stream().filter(m -> type.equals(m.get("t"))).toList();
+        return List.copyOf(sent).stream().filter(m -> type.equals(m.get("t"))).toList();
     }
 
     Map<String, Object> last(String type) {

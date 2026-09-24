@@ -63,11 +63,13 @@ public class Lobby {
 
     /** 연결이 닫힘: 대기·방에서 빼고, 판이면 나감과 같다 (6a는 재접속 없음, 25 §1). */
     public void disconnected(Client c) {
-        State st = clients.remove(c);
-        if (st == null) {
-            return;
-        }
+        State st;
+        // 빼기와 대기 정리를 한 잠금 안에서: 사이에 매칭이 끼면 끊긴 쪽과 peer_left 없는 판이 생긴다 (25 §2)
         synchronized (this) {
+            st = clients.remove(c);
+            if (st == null) {
+                return;
+            }
             detachWaiting(c, st);
         }
         leave(st);
@@ -190,8 +192,8 @@ public class Lobby {
         for (int s = 0; s < Match.SEATS; s++) {
             State st = clients.get(cs[s]);
             if (st != null) {
+                st.seat = s; // seat 먼저: 잠금 없이 읽는 relay가 새 판 + 옛 자리를 보지 않게 (25 §2)
                 st.match = match;
-                st.seat = s;
             }
             cs[s].send(Messages.msg("matched", "match_id", id, "token", token(), "player", s,
                     "config", config, "delay", props.inputDelayTurns()));
