@@ -59,3 +59,39 @@ func test_fx_sheets_exist() -> void:
 func test_currency_icons_exist() -> void:
 	for k in LobbyModel.CURRENCIES:
 		assert_true(ResourceLoader.exists(LobbyModel.currency_icon(k)), k)
+
+
+## 39 §2-2: 9분할 UI 스킨 — 163×163, 모서리 투명, 가운데 불투명
+func test_ui_skin_texture() -> void:
+	assert_true(ResourceLoader.exists(UiTheme.SKIN_PATH))
+	var tex: Texture2D = load(UiTheme.SKIN_PATH)
+	if tex == null:
+		return
+	assert_eq(tex.get_size(), Vector2(163, 163))
+	var img := tex.get_image()
+	for p in [Vector2i(0, 0), Vector2i(162, 0), Vector2i(0, 162), Vector2i(162, 162)]:
+		assert_eq(img.get_pixelv(p).a, 0.0, str(p))
+	assert_eq(img.get_pixel(81, 81).a, 1.0)
+
+
+## 39 §2-2 (최종 리뷰): 9분할에서 늘어나는 가운데 열·행은 모두 같아야 한다 (다르면 넓은 패널에 줄무늬·홈이 생긴다)
+func test_ui_skin_stretch_zone_is_uniform() -> void:
+	var tex: Texture2D = load(UiTheme.SKIN_PATH)
+	if tex == null:
+		return
+	var img := tex.get_image()
+	var w := img.get_width()
+	var h := img.get_height()
+	var mid_x := w / 2
+	for x in range(UiTheme.SKIN_MARGIN_SIDE, w - UiTheme.SKIN_MARGIN_SIDE):
+		for y in h:
+			if img.get_pixel(x, y) != img.get_pixel(mid_x, y):
+				fail_test("열 %d 행 %d가 가운데 열과 다르다" % [x, y])
+				return
+	var mid_y := (UiTheme.SKIN_MARGIN_TOP + h - UiTheme.SKIN_MARGIN_BOTTOM) / 2
+	for y in range(UiTheme.SKIN_MARGIN_TOP, h - UiTheme.SKIN_MARGIN_BOTTOM):
+		for x in w:
+			if img.get_pixel(x, y) != img.get_pixel(x, mid_y):
+				fail_test("행 %d 열 %d가 가운데 행과 다르다" % [y, x])
+				return
+	pass_test("가운데가 고르다")

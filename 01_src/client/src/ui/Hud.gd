@@ -16,7 +16,7 @@ func _init() -> void:
 	position = Vector2.ZERO
 	size = Vector2(1080, 130)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.panel(self, Vector2.ZERO, size, Color(0.05, 0.06, 0.08, 0.95))
+	UiKit.panel(self, Vector2.ZERO, size, UiTheme.PANEL)
 	wave_label = UiKit.label(self, Vector2(24, 20), Vector2(200, 90), 44)
 	time_label = UiKit.label(self, Vector2(230, 20), Vector2(140, 90), 40)
 	fast_label = UiKit.label(self, Vector2(370, 20), Vector2(190, 90), 26)
