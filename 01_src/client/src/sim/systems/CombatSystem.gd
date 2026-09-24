@@ -27,7 +27,7 @@ static func step(state: MatchState, defs: Defs) -> void:
 		var dmg := d.damage * (SimConst.BP + owner.grade_levels[d.grade] * defs.rules.grade_upgrade_bp) / SimConst.BP
 		match d.attack_type:
 			SimConst.AttackType.SINGLE:
-				enemies[ti].hp -= dmg
+				EnemyOps.damage(enemies[ti], dmg)
 			SimConst.AttackType.PIERCE:
 				_pierce(enemies, epos, ti, d, dmg)
 			SimConst.AttackType.AOE:
@@ -56,7 +56,7 @@ static func _pierce(enemies: Array[EnemyState], epos: Array[Vector2i], first: in
 	var cur := first
 	var hop := dmg
 	for i in d.pierce_chain:
-		enemies[cur].hp -= maxi(1, hop)
+		EnemyOps.damage(enemies[cur], maxi(1, hop))
 		hit[cur] = true
 		var nxt := nearest(enemies, epos, epos[cur], d.attack_range, hit)
 		if nxt < 0:
@@ -74,4 +74,4 @@ static func _aoe(enemies: Array[EnemyState], epos: Array[Vector2i], target: int,
 		radius = d.splash_radius
 	for i in enemies.size():
 		if enemies[i].hp > 0 and MapModel.dist2(epos[i], center) <= radius * radius:
-			enemies[i].hp -= dmg
+			EnemyOps.damage(enemies[i], dmg)

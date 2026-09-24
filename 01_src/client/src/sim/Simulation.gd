@@ -12,6 +12,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 	state = MatchState.new()
 	state.difficulty = config.difficulty
 	state.wave_rng = DetRng.new(config.seed_value, 0)
+	state.combat_rng = DetRng.new(config.seed_value, 3)
 	var bonus := config.facility_bonus[0]
 	var max_speed := config.max_speed[0]
 	if not config.solo:
@@ -52,6 +53,7 @@ func compute_hash() -> int:
 	h.add_ints([s.tick, s.speed, s.max_speed, s.counter_limit, s.difficulty, s.next_entity_id, s.outcome, s.fast_boss_kills])
 	h.add_ints([s.wave.number, s.wave.elapsed, s.wave.next, s.wave.schedule.size()])
 	h.add_ints(s.wave_rng.state())
+	h.add_ints(s.combat_rng.state())
 	for p in s.players:
 		h.add_ints([p.id, int(p.connected), int(p.abandoned), p.controlled_by, p.coins, p.chips, p.spin_count])
 		h.add_ints(p.grade_levels)
@@ -69,6 +71,7 @@ func compute_hash() -> int:
 	h.add_int(s.enemies.size())
 	for e in s.enemies:
 		h.add_ints([e.id, e.def.index, e.loop_id, e.progress, e.hp, e.max_hp, e.wave_number])
+		h.add_ints([e.slow_bp, e.slow_ticks, e.stun_ticks, e.dash_ticks, e.armor_charges, e.regen_acc, int(e.phase2), e.hack_cd])
 	return h.value
 
 
@@ -76,4 +79,6 @@ static func _hash_unit(h: StateHasher, u: UnitState) -> void:
 	if u == null:
 		h.add_int(-1)
 		return
-	h.add_ints([u.id, u.def.index, u.owner, u.tile, u.cooldown])
+	h.add_ints([u.id, u.def.index, u.owner, u.tile, u.cooldown, u.atk_count])
+	h.add_ints(u.periodic_acc)
+	h.add_ints([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks, u.hack_bp, u.hack_ticks])

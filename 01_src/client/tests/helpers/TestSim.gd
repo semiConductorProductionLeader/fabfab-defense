@@ -56,6 +56,7 @@ static func add_enemy(sim: Simulation, def_id: String, loop_id: int, progress: i
 	e.hp = hp if hp >= 0 else e.def.max_hp
 	e.max_hp = e.hp
 	e.wave_number = sim.state.wave.number
+	EnemyOps.init_gimmick(e)
 	sim.state.enemies.append(e)
 	return e
 

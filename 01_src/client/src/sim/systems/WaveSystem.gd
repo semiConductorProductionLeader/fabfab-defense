@@ -41,17 +41,20 @@ static func spawn_step(state: MatchState, defs: Defs) -> void:
 	wv.elapsed += 1
 
 
-static func spawn_enemy(state: MatchState, defs: Defs, edef: EnemyDef, loop_id: int, wave_hp_bp: int) -> EnemyState:
+## wave_number < 0 이면 현재 웨이브. 분열 자식은 부모의 웨이브 번호·진행도를 넘긴다.
+static func spawn_enemy(state: MatchState, defs: Defs, edef: EnemyDef, loop_id: int, wave_hp_bp: int, wave_number: int = -1, progress: int = 0) -> EnemyState:
 	var e := EnemyState.new()
 	e.id = state.next_entity_id
 	state.next_entity_id += 1
 	e.def = edef
 	e.loop_id = loop_id
+	e.progress = progress
 	var diff_bp: int = defs.rules.difficulty_hp_bp[state.difficulty]
 	var hp := SimConst.ceil_div(SimConst.ceil_div(edef.max_hp * wave_hp_bp, SimConst.BP) * diff_bp, SimConst.BP)
 	e.hp = hp
 	e.max_hp = hp
-	e.wave_number = state.wave.number
+	e.wave_number = wave_number if wave_number >= 0 else state.wave.number
+	EnemyOps.init_gimmick(e)
 	state.enemies.append(e)
 	state.emit(SimConst.Ev.ENEMY_SPAWNED, {"enemy_id": e.id, "def_id": edef.id, "loop": loop_id})
 	return e

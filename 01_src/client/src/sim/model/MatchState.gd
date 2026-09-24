@@ -16,6 +16,8 @@ var outcome: int = SimConst.Outcome.NONE
 ## 빠른 처치 보너스를 받은 보스 웨이브 수
 var fast_boss_kills: int = 0
 var wave_rng: DetRng
+## 스킬 발동 확률 (스트림 3)
+var combat_rng: DetRng
 ## 이번 틱의 표시용 이벤트. 해시에 넣지 않는다
 var events: Array[Dictionary] = []
 
@@ -31,6 +33,7 @@ func new_unit(def: UnitDef, owner: int) -> UnitState:
 	next_entity_id += 1
 	u.def = def
 	u.owner = owner
+	u.reset_combat()
 	return u
 
 
