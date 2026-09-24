@@ -1,0 +1,100 @@
+extends GutTest
+## 구현사항 13 §10: 광고·결제·상점
+
+const E := 1788220800
+
+var meta: MetaDefs
+var defs: Defs
+var p: Profile
+var _got := []
+
+
+func before_all() -> void:
+	meta = MetaDefs.load_default()
+	defs = TestSim.defs()
+
+
+func before_each() -> void:
+	p = Profile.new_from(meta)
+	_got = []
+
+
+func _rng() -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = 2
+	return r
+
+
+func _on_signal(a: String, b: bool) -> void:
+	_got.append([a, b])
+
+
+func test_day_key_local_offset() -> void:
+	assert_eq(Shop.day_key(E, 0), "2026-09-01")
+	assert_eq(Shop.day_key(E - 1, 0), "2026-08-31")
+	assert_eq(Shop.day_key(E - 1, 9 * 3600), "2026-09-01", "한국 시간이면 이미 9월 1일")
+
+
+func test_ad_daily_limits_and_reset_next_day() -> void:
+	for i in 3:
+		assert_true(Shop.ad_available(p, meta, "gold", "2026-09-01"))
+		assert_eq(Shop.grant_ad(p, meta, defs, "gold", "2026-09-01", _rng()).size(), 1)
+	assert_false(Shop.ad_available(p, meta, "gold", "2026-09-01"))
+	assert_eq(Shop.grant_ad(p, meta, defs, "gold", "2026-09-01", _rng()), [])
+	assert_true(Shop.ad_available(p, meta, "gold", "2026-09-02"), "다음 날 초기화")
+	assert_true(Shop.ad_available(p, meta, "double_reward", "2026-09-01"), "2배는 제한 없음")
+	assert_false(Shop.ad_available(p, meta, "no_such", "2026-09-01"))
+
+
+func test_ad_gold_and_free_box() -> void:
+	var g0 := p.gold
+	assert_eq(Shop.grant_ad(p, meta, defs, "gold", "d", _rng()), [{"kind": "gold", "amount": 200}])
+	assert_eq(p.gold, g0 + 200)
+	var d0 := p.diamonds
+	assert_eq(Shop.grant_ad(p, meta, defs, "free_box", "d", _rng()).size(), 3, "일반 상자 공짜")
+	assert_eq(p.diamonds, d0)
+	assert_false(Shop.ad_available(p, meta, "free_box", "d"))
+
+
+func test_products_grant() -> void:
+	var d0 := p.diamonds
+	assert_true(Shop.grant_product(p, meta, defs, "diamonds_m", E, _rng()))
+	assert_eq(p.diamonds, d0 + 650)
+	assert_true(Shop.can_buy(p, meta, "diamonds_m", E), "여러 번 살 수 있다")
+	assert_false(Shop.grant_product(p, meta, defs, "no_such", E, _rng()))
+
+
+func test_once_products() -> void:
+	var g0 := p.gold
+	assert_true(Shop.can_buy(p, meta, "starter_pack", E))
+	assert_true(Shop.grant_product(p, meta, defs, "starter_pack", E, _rng()))
+	assert_eq(p.gold, g0 + 3000)
+	assert_true(p.starter_pack_bought)
+	assert_false(Shop.can_buy(p, meta, "starter_pack", E))
+	assert_false(Shop.grant_product(p, meta, defs, "starter_pack", E, _rng()))
+	assert_true(Shop.grant_product(p, meta, defs, "ad_free", E, _rng()))
+	assert_true(p.ad_free)
+	assert_false(Shop.can_buy(p, meta, "ad_free", E))
+
+
+func test_pass_premium_product() -> void:
+	assert_true(Shop.can_buy(p, meta, "pass_premium", E))
+	assert_true(Shop.grant_product(p, meta, defs, "pass_premium", E, _rng()))
+	assert_true(SeasonPass.has_premium(p, meta, E))
+	assert_false(Shop.can_buy(p, meta, "pass_premium", E))
+	assert_true(Shop.can_buy(p, meta, "pass_premium", E + 30 * 86400), "다음 시즌엔 다시 살 수 있다")
+
+
+func test_fake_services_emit() -> void:
+	var ads := FakeAds.new()
+	ads.finished.connect(_on_signal)
+	ads.show_rewarded("gold")
+	ads.fail_next = true
+	ads.show_rewarded("gold")
+	ads.show_rewarded("free_box")
+	var iap := FakeIap.new()
+	iap.purchased.connect(_on_signal)
+	iap.purchase("diamonds_s")
+	iap.fail_next = true
+	iap.purchase("ad_free")
+	assert_eq(_got, [["gold", true], ["gold", false], ["free_box", true], ["diamonds_s", true], ["ad_free", false]])
