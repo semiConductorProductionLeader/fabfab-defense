@@ -5,8 +5,18 @@ extends Control
 
 const SCREEN := Vector2(1080, 1920)
 
+## 결과 화면의 로비로("lobby") / 다시 하기("retry"). standalone이 아닐 때만 낸다 (구현사항 15 §8)
+signal exit_requested(action: String)
+
 ## false면 _process에서 진행하지 않는다 (테스트가 step()을 직접 부른다)
 var auto_process := true
+## true = Match.tscn 단독 실행 (보상 없음, 다시 하기 = 새 혼자 하기). 로비에서 열면 App이 false로 둔다
+var standalone := true
+## 로비에서 연 판의 메타 문맥 (standalone이면 null)
+var ctx: MetaContext
+## 이번 판 보상 (판이 끝난 뒤, standalone이 아닐 때)
+var reward_model: ResultRewardModel
+var _ad_waiting := false
 
 var raw: Dictionary
 var defs: Defs
@@ -50,7 +60,7 @@ var _ghost: Sprite2D
 
 
 func _ready() -> void:
-	if session == null:
+	if session == null and standalone:
 		var opts := parse_args(OS.get_cmdline_user_args())
 		if opts.get("fake_coop", false):
 			start_fake_coop(opts.get("local", 0), opts)
@@ -126,9 +136,14 @@ func _ensure_built() -> void:
 	if _built:
 		return
 	_built = true
-	raw = DataFiles.load_raw()
-	defs = DefsLoader.build(raw)
-	vd = ViewData.new(raw)
+	if ctx != null:
+		raw = ctx.raw
+		defs = ctx.defs
+		vd = ctx.vd
+	else:
+		raw = DataFiles.load_raw()
+		defs = DefsLoader.build(raw)
+		vd = ViewData.new(raw)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new()
 	th.default_font_size = 36
@@ -360,11 +375,63 @@ func _build_overlays() -> void:
 		submit(Cmd.make(Cmd.SELL, session.local_player, z, loc)))
 	emote_picker.picked.connect(func(e: int) -> void:
 		submit(Cmd.make(Cmd.EMOTE, session.local_player, -1, e)))
-	result_overlay.retry_pressed.connect(func() -> void: start(null, 0))
+	result_overlay.retry_pressed.connect(func() -> void:
+		if standalone:
+			start(null, 0)
+		else:
+			exit_requested.emit("retry"))
+	result_overlay.lobby_pressed.connect(func() -> void: exit_requested.emit("lobby"))
+	result_overlay.double_pressed.connect(_on_double)
+
+
+# ── 결과 보상 (구현사항 15 §8) ──────────────────────────────
+
+## 판이 끝난 순간 한 번: 보상을 바로 반영하고 저장한다
+func _grant_reward() -> void:
+	if standalone or ctx == null or reward_model != null:
+		return
+	var reward := MatchRewards.compute(ctx.meta, MatchRewards.result_from_state(session.sim.state))
+	MatchRewards.apply(ctx.profile, ctx.meta, ctx.now(), reward, false)
+	ctx.save()
+	reward_model = ResultRewardModel.new(reward)
+
+
+## 광고 보고 2배: 판마다 한 번, 추가분은 골드만. 광고 제거 보유자는 광고 없이
+func _on_double() -> void:
+	if reward_model == null or not reward_model.can_double() or _ad_waiting:
+		return
+	if not Shop.ad_available(ctx.profile, ctx.meta, "double_reward", ctx.day()):
+		return
+	if ctx.profile.ad_free:
+		_grant_double()
+		return
+	_ad_waiting = true
+	result_overlay.show_reward(reward_model, true)
+	ctx.ads.finished.connect(_on_double_ad_finished, CONNECT_ONE_SHOT)
+	ctx.ads.show_rewarded("double_reward")
+
+
+func _on_double_ad_finished(_kind: String, rewarded: bool) -> void:
+	_ad_waiting = false
+	if rewarded:
+		_grant_double()
+	else:
+		toast.show_text(tr("AD_NOT_FINISHED"))
+		result_overlay.show_reward(reward_model)
+
+
+func _grant_double() -> void:
+	Shop.grant_ad(ctx.profile, ctx.meta, ctx.defs, "double_reward", ctx.day(), ctx.rng)
+	MatchRewards.apply(ctx.profile, ctx.meta, ctx.now(), {"gold": reward_model.reward["gold"], "xp": 0}, false)
+	reward_model.mark_doubled()
+	ctx.save()
+	result_overlay.show_reward(reward_model)
 
 
 ## 새 판: 열려 있던 오버레이를 모두 닫는다.
 func _on_started() -> void:
+	reward_model = null
+	_ad_waiting = false
 	for n: Control in overlay_root.get_children():
 		n.visible = false
 	for i in _bubbles.size():
@@ -424,6 +491,8 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker]:
 				n.visible = false
 			result_overlay.show_outcome(session.sim.state, session.kills)
+			_grant_reward()
+			result_overlay.show_reward(reward_model)
 
 
 func _on_tap(loc: Dictionary) -> void:

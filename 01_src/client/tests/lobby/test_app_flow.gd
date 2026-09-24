@@ -1,0 +1,216 @@
+extends GutTest
+## 구현사항 15 §2·§5·§6·§8: 앱 흐름 (타이틀 → 로비 → 판 → 결과 보상 → 로비/다시 하기)
+
+const PATH := "user://test_app_profile.json"
+const E := 1788220800
+
+var app: App
+var _ad_calls := 0
+
+
+func after_each() -> void:
+	# App._swap이 queue_free한 이전 화면을 고아 집계 전에 지운다
+	await wait_process_frames(2)
+	for f in [PATH, PATH + ".tmp", PATH + ".corrupt"]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+
+
+func _ctx() -> MetaContext:
+	var c := MetaContext.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
+	return c
+
+
+func _app(args: PackedStringArray = PackedStringArray()) -> App:
+	var a := App.new()
+	a.ctx = _ctx()
+	a.auto_boot = false
+	a.auto_process = false
+	add_child_autofree(a)
+	a.boot(args)
+	return a
+
+
+func _lobby() -> LobbyScreen:
+	app = _app()
+	(app.current as TitleScreen).tap()
+	return app.current as LobbyScreen
+
+
+func _saved() -> Profile:
+	return LocalMetaStore.new(PATH).load_profile(app.ctx.meta)
+
+
+func _match() -> MatchScreen:
+	return app.current as MatchScreen
+
+
+## 적이 나올 때까지 진행한 뒤 카운터 한도 0으로 끝낸다
+func _finish_match() -> void:
+	var s := _match()
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.enemies.size() > 0:
+			break
+	s.session.sim.state.counter_limit = 0
+	for i in 3:
+		s.step(0.05)
+	assert_ne(s.session.sim.state.outcome, SimConst.Outcome.NONE, "판이 끝났다")
+
+
+func test_title_to_lobby_battle_tab() -> void:
+	app = _app()
+	assert_true(app.current is TitleScreen)
+	(app.current as TitleScreen).tap()
+	assert_true(app.current is LobbyScreen)
+	assert_eq((app.current as LobbyScreen).tab, LobbyScreen.TAB_BATTLE)
+
+
+func test_difficulty_saved() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.hard_button.pressed.emit()
+	assert_eq(app.ctx.profile.difficulty, 1)
+	assert_eq(_saved().difficulty, 1)
+
+
+func test_solo_match_uses_profile_config() -> void:
+	var lobby := _lobby()
+	app.ctx.profile.facility_levels["cleanroom_filter"] = 7
+	app.ctx.save()
+	lobby.battle_tab.solo_button.pressed.emit()
+	assert_true(app.current is MatchScreen)
+	assert_false(_match().standalone)
+	assert_true(_match().session.sim.state.counter_limit == 107)
+	assert_true(_match().session.sim.state.players[0].controlled_by == 0)
+
+
+func test_result_reward_applied_once_and_saved() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.solo_button.pressed.emit()
+	var g0 := app.ctx.profile.gold
+	_finish_match()
+	var reward := MatchRewards.compute(app.ctx.meta, MatchRewards.result_from_state(_match().session.sim.state))
+	assert_gt(reward["gold"], 0)
+	assert_eq(app.ctx.profile.gold, g0 + reward["gold"])
+	assert_eq(_saved().gold, g0 + reward["gold"], "바로 저장")
+	for i in 20:
+		_match().step(0.05)
+	assert_eq(app.ctx.profile.gold, g0 + reward["gold"], "한 번만")
+	assert_true(_match().result_overlay.visible)
+	assert_true(_match().result_overlay.reward_label.text.contains(str(reward["gold"])))
+
+
+func test_double_only_once() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var g1 := app.ctx.profile.gold
+	var reward: Dictionary = _match().reward_model.reward
+	_match().result_overlay.double_button.pressed.emit()
+	assert_eq(app.ctx.profile.gold, g1 + reward["gold"])
+	assert_eq(_saved().gold, g1 + reward["gold"])
+	assert_true(_match().result_overlay.double_button.disabled)
+	_match().result_overlay.double_button.pressed.emit()
+	assert_eq(app.ctx.profile.gold, g1 + reward["gold"], "판마다 한 번")
+
+
+func test_double_ad_failed_gives_nothing() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var g1 := app.ctx.profile.gold
+	(app.ctx.ads as FakeAds).fail_next = true
+	_match().result_overlay.double_button.pressed.emit()
+	assert_eq(app.ctx.profile.gold, g1)
+	assert_false(_match().result_overlay.double_button.disabled, "다시 시도할 수 있다")
+	_match().result_overlay.double_button.pressed.emit()
+	assert_gt(app.ctx.profile.gold, g1)
+
+
+func test_double_ad_free_skips_ad() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	app.ctx.profile.ad_free = true
+	app.ctx.ads.finished.connect(func(_k: String, _r: bool) -> void: _ad_calls += 1)
+	_finish_match()
+	var g1 := app.ctx.profile.gold
+	_match().result_overlay.double_button.pressed.emit()
+	assert_eq(_ad_calls, 0, "광고를 부르지 않는다")
+	assert_gt(app.ctx.profile.gold, g1)
+
+
+func test_retry_same_mode() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var first := _match()
+	_finish_match()
+	first.result_overlay.retry_button.pressed.emit()
+	assert_true(app.current is MatchScreen)
+	assert_ne(app.current, first, "새 판")
+	assert_true(_match().session.sim.state.players[1].controlled_by == 0, "혼자 하기 유지")
+	_finish_match()
+	_match().result_overlay.lobby_button.pressed.emit()
+	assert_true(app.current is LobbyScreen)
+	var lobby := app.current as LobbyScreen
+	lobby.battle_tab.random_button.pressed.emit()
+	lobby.step(3.1)
+	_finish_match()
+	_match().result_overlay.retry_button.pressed.emit()
+	assert_true(app.current is LobbyScreen, "협동 다시 하기는 매칭부터")
+	assert_true((app.current as LobbyScreen).matchmaking.visible)
+
+
+func test_random_match_starts_fake_coop() -> void:
+	var lobby := _lobby()
+	app.ctx.profile.facility_levels["cleanroom_filter"] = 4
+	lobby.battle_tab.random_button.pressed.emit()
+	assert_true(lobby.matchmaking.visible)
+	lobby.step(1.0)
+	assert_true(app.current is LobbyScreen)
+	lobby.step(2.1)
+	assert_true(app.current is MatchScreen)
+	var s := _match()
+	assert_eq(s.session.local_player, 0)
+	assert_eq(s.session.delay_turns, 3)
+	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
+	assert_eq(s.session.sim.state.counter_limit, 100 + (4 + rec.config.facility_bonus[1]) / 2)
+	for i in 100:
+		s.step(0.05)
+	assert_false(s.session.desynced)
+
+
+func test_matching_cancel_and_solo_start() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	lobby.matchmaking.cancel_button.pressed.emit()
+	assert_false(lobby.matchmaking.visible)
+	lobby.step(5.0)
+	assert_true(app.current is LobbyScreen, "취소하면 판이 시작되지 않는다")
+	lobby.battle_tab.random_button.pressed.emit()
+	lobby.matchmaking.solo_button.pressed.emit()
+	assert_true(app.current is MatchScreen)
+	assert_true(_match().session.sim.state.players[1].controlled_by == 0)
+
+
+func test_friend_room_create_and_join_error() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.friend_button.pressed.emit()
+	assert_true(lobby.friend_room.visible)
+	lobby.friend_room.join_mode_button.pressed.emit()
+	lobby.friend_room.code_edit.text = "abc"
+	lobby.friend_room.join_button.pressed.emit()
+	assert_eq(lobby.friend_room.error_label.text, tr("ROOM_NOT_FOUND"))
+	lobby.step(5.0)
+	assert_true(app.current is LobbyScreen)
+	lobby.friend_room.close()
+	lobby.battle_tab.friend_button.pressed.emit()
+	lobby.friend_room.create_button.pressed.emit()
+	assert_true(Matchmaker.code_valid(lobby.friend_room.code_label.text), lobby.friend_room.code_label.text)
+	lobby.step(3.1)
+	assert_true(app.current is MatchScreen)
+	assert_false(_match().session.sim.state.players[1].controlled_by == 0, "협동")
+
+
+func test_fake_coop_arg_skips_lobby() -> void:
+	app = _app(PackedStringArray(["--fake-coop"]))
+	assert_true(app.current is MatchScreen)
+	assert_eq(_match().session.delay_turns, 3)

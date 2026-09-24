@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Realtime Defense"
-run/main_scene="res://scenes/Match.tscn"
+run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 
 [debug]
