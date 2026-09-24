@@ -254,6 +254,22 @@ func test_back_mid_match_opens_menu() -> void:
 	assert_eq(app.current, s)
 
 
+## 21 §4: 선택 중 뒤로 = 선택만 푼다, 다음 뒤로 = 메뉴
+func test_back_clears_selection_first() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	var st := s.session.sim.state
+	st.players[0].bench[0] = st.new_unit(s.defs.unit_by_id["silicon"], 0)
+	s.step(0.0)
+	s.debug_tap(s.bench_bar.slot_center(0))
+	assert_eq(s.selected["kind"], "bench")
+	app.back()
+	assert_eq(s.selected["kind"], "none")
+	assert_false(s.menu.visible)
+	app.back()
+	assert_true(s.menu.visible)
+
+
 func test_back_on_result_goes_lobby() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	_finish_match()

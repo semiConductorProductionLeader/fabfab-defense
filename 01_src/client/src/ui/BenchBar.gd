@@ -9,6 +9,9 @@ const TOP := 10.0
 
 var _panels: Array[Panel] = []
 var _icons: Array[TextureRect] = []
+## 탭으로 고른 칸 (-1이면 없음, 구현사항 21 §3)
+var selected_index := -1
+var _frame: Panel
 
 
 func _init() -> void:
@@ -29,6 +32,23 @@ func build(n: int) -> void:
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(t)
 		_icons.append(t)
+	_frame = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = ViewPalette.SELECT
+	sb.set_border_width_all(8)
+	_frame.add_theme_stylebox_override("panel", sb)
+	_frame.size = Vector2(SLOT, SLOT)
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.visible = false
+	add_child(_frame)
+
+
+func set_selected(i: int) -> void:
+	selected_index = i if i >= 0 and i < _panels.size() else -1
+	_frame.visible = selected_index >= 0
+	if selected_index >= 0:
+		_frame.position = _panels[selected_index].position
 
 
 func refresh(p: PlayerState, vd: ViewData) -> void:

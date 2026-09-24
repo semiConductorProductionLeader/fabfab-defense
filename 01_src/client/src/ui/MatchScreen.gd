@@ -63,6 +63,10 @@ var _built := false
 var _press_pos := Vector2.ZERO
 var _press_from := {"kind": "none"}
 var _dragging := false
+## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
+var selected := {"kind": "none"}
+## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
+var _selected_unit: UnitState
 var _ghost: Sprite2D
 
 
@@ -219,6 +223,7 @@ func _refresh() -> void:
 	bench_bar.refresh(st.players[active_zone], vd)
 	action_bar.refresh(st, defs, active_zone, HudModel.controlled_zones(st, session.local_player))
 	_refresh_overlays()
+	_check_selection()
 
 
 func submit(cmd: PackedInt32Array) -> void:
@@ -303,6 +308,7 @@ func _motion(pos: Vector2) -> void:
 		return
 	if not _dragging and not mapper.is_tap(_press_pos, pos):
 		_dragging = true
+		_set_selected({"kind": "none"})
 		_ghost.texture = vd.unit_texture(u.def.id)
 		if _ghost.texture:
 			_ghost.scale = Vector2.ONE * UnitView.SIZE / _ghost.texture.get_width()
@@ -323,6 +329,7 @@ func _release(pos: Vector2) -> void:
 		_on_tap(_press_from)
 		return
 	submit(mapper.drop(_press_from, to, active_zone))
+	_set_selected(selected)  # 빈 곳에서 시작한 밀기는 선택이 남으므로 강조를 되살린다
 
 
 ## 테스트용: 실제 입력과 같은 경로로 드래그한다.
@@ -348,6 +355,7 @@ func _on_zone() -> void:
 		return
 	active_zone = zones[(zones.find(active_zone) + 1) % zones.size()]
 	map_view.set_active_zone(active_zone)
+	_set_selected({"kind": "none"})
 	_refresh()
 
 
@@ -469,6 +477,9 @@ func back() -> void:
 		if n is Overlay and n.visible:
 			n.close()
 			return
+	if selected["kind"] != "none":
+		_set_selected({"kind": "none"})
+		return
 	if session != null:
 		menu.open()
 
@@ -493,6 +504,7 @@ func _do_leave(solo: bool) -> void:
 			exit_requested.emit("lobby")
 		return
 	forfeited = true
+	_set_selected({"kind": "none"})
 	for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker]:
 		n.visible = false
 	result_overlay.show_outcome(session.sim.state, session.kills, true)
@@ -507,6 +519,7 @@ func _on_started() -> void:
 	_ad_waiting = false
 	for n: Control in overlay_root.get_children():
 		n.visible = false
+	_set_selected({"kind": "none"})
 	for i in _bubbles.size():
 		_bubbles[i].position = _zone_center(i) - _bubbles[i].size / 2
 
@@ -554,6 +567,7 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			if not zones.has(active_zone) and zones.size() > 0:
 				active_zone = zones[0]
 				map_view.set_active_zone(active_zone)
+				_set_selected({"kind": "none"})
 		E.EMOTE:
 			var p: int = ev["player"]
 			var e: int = ev["emote"]
@@ -568,12 +582,44 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			result_overlay.show_reward(reward_model)
 
 
+## 탭 (구현사항 21 §2): 첫 탭 = 선택, 목표 탭 = 명령, 같은 유닛·동료 유닛 = 정보 패널
 func _on_tap(loc: Dictionary) -> void:
-	var u := _unit_at(loc)
+	_check_selection()
+	var r := mapper.tap(selected, loc, active_zone)
+	submit(r["cmd"])
+	_set_selected(r["select"])
+	var info: Dictionary = r["info"]
+	var u := _unit_at(info)
 	if u == null:
 		return
-	var sell_loc: int = loc["tile"] if loc["kind"] == "tile" else Cmd.bench_location(loc["index"])
+	var sell_loc: int = info["tile"] if info["kind"] == "tile" else Cmd.bench_location(info["index"])
 	unit_info.show_unit(u, sell_loc, mapper.can_control(u.owner), session.sim.state, defs, vd)
+
+
+func _set_selected(sel: Dictionary) -> void:
+	selected = sel
+	_selected_unit = _unit_at(sel) if sel.get("kind", "none") != "none" else null
+	var kind: String = sel.get("kind", "none")
+	bench_bar.set_selected(sel["index"] if kind == "bench" else -1)
+	map_view.set_selected_tile(sel["tile"] if kind == "tile" else -1)
+	var z := -1
+	if kind == "bench":
+		z = active_zone
+	elif kind == "tile":
+		z = mapper.zone_of(sel["tile"])
+	map_view.set_drop_zone(z)
+
+
+## 선택한 유닛이 사라졌거나 오버레이가 열리면 선택을 푼다 (구현사항 21 §4)
+func _check_selection() -> void:
+	if selected["kind"] == "none":
+		return
+	var blocked := not mapper.selectable(selected, active_zone) or _unit_at(selected) != _selected_unit
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			blocked = true
+	if blocked:
+		_set_selected({"kind": "none"})
 
 
 func _unit_still_at(u: UnitState, loc: int) -> bool:
