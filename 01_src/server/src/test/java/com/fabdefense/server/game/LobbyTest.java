@@ -20,7 +20,7 @@ class LobbyTest {
     @BeforeEach
     void setUp() {
         timers = new FakeTimers();
-        lobby = new Lobby(new GameProperties(3, 15000, 60000), new Random(7), timers);
+        lobby = new Lobby(TestProps.props(), new Random(7), timers);
         a = new FakeClient();
         b = new FakeClient();
     }
@@ -363,7 +363,7 @@ class LobbyTest {
     void deadlineRacingSnapshotPicksOne() throws Exception {
         for (int i = 0; i < 2000; i++) {
             FakeTimers t = new FakeTimers();
-            Lobby l = new Lobby(new GameProperties(3, 15000, 60000), new Random(i), t);
+            Lobby l = new Lobby(TestProps.props(), new Random(i), t);
             FakeClient x = new FakeClient();
             FakeClient y = new FakeClient();
             l.handle(x, hello("v"));
