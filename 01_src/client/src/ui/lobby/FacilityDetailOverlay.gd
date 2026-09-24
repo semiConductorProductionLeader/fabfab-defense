@@ -55,6 +55,8 @@ func refresh() -> void:
 
 
 func _on_action() -> void:
-	if Facility.level_up(ctx.profile, ctx.meta, facility_id):
-		ctx.save()
+	ctx.level_up_facility(facility_id, _on_done)
+
+
+func _on_done(_ok: bool, _res: Dictionary) -> void:
 	refresh()

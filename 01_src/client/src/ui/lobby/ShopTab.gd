@@ -110,19 +110,18 @@ func refresh() -> void:
 
 
 func _open_box(id: String) -> void:
-	var items := BoxOpener.open(ctx.profile, ctx.meta, ctx.defs, id, ctx.rng, true)
-	if items.is_empty():
-		return
-	ctx.save()
-	lobby.box_result.show_items(items)
+	ctx.open_box(id, 1, _on_opened.bind(false))
 
 
 func _open_ten(id: String) -> void:
-	var items := BoxOpener.open_many(ctx.profile, ctx.meta, ctx.defs, id, ctx.rng, 10)
-	if items.is_empty():
+	ctx.open_box(id, 10, _on_opened.bind(true))
+
+
+func _on_opened(ok: bool, res: Dictionary, many: bool) -> void:
+	var items: Array = res.get("items", [])
+	if not ok or items.is_empty():
 		return
-	ctx.save()
-	lobby.box_result.show_items(BoxOpener.merge(items, ctx.defs))
+	lobby.box_result.show_items(BoxOpener.merge(items, ctx.defs) if many else items)
 
 
 ## 광고 흐름 (구현사항 15 §7). 기다림·지급은 MetaContext가 하고, 여기서는 결과만 보여 준다

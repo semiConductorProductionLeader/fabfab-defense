@@ -95,6 +95,7 @@ func _init(p_ctx: MetaContext) -> void:
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
 	ctx.profile_changed.connect(refresh)
 	ctx.purchase_finished.connect(_on_purchase_finished)
+	ctx.request_failed.connect(_on_request_failed)
 	select_tab(TAB_BATTLE)
 
 
@@ -200,6 +201,11 @@ func request_purchase(id: String) -> void:
 
 func _purchase(id: String) -> void:
 	ctx.purchase(id)
+
+
+## 서버에 닿지 않은 동작 (구현사항 37 §7). 거절(DENIED)은 조용히 받은 프로필로 다시 그린다
+func _on_request_failed(_code: String) -> void:
+	toast.show_text(tr("SERVER_UNREACHABLE"))
 
 
 func _on_purchase_finished(_id: String, granted: bool) -> void:

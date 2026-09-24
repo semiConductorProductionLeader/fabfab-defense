@@ -19,6 +19,10 @@ var last_mode := "solo"
 var quit_fn := Callable()
 ## 뒤로 가기 요청 간격 판정용 시계 (테스트가 바꾼다)
 var now_ms_fn := func() -> int: return Time.get_ticks_msec()
+## 혼자 하기 설정을 서버에 요청하는 중 (두 번 누름 무시, 구현사항 37 §7)
+var _solo_starting := false
+## 포기한 서버 판: 보상 응답이 오면 로비에서 알린다 (19 §4, 37 §7)
+var _forfeit_match_id := ""
 var _last_back_ms := -100000
 ## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §5a)
 var screen := Vector2(1080, 1920)
@@ -43,6 +47,8 @@ func _ready() -> void:
 func boot(args: PackedStringArray) -> void:
 	apply_locale()
 	ctx.use_server(server_url(args))
+	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
+		ctx.match_reward_done.connect(_on_match_reward_done)
 	var o := MatchScreen.parse_args(args)
 	if o.get("fake_coop", false):
 		start_match("random", o.get("local", 0), o)
@@ -170,15 +176,20 @@ func show_lobby() -> LobbyScreen:
 ## mode = "solo" | "random" | "friend". 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
 func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> void:
 	last_mode = mode
+	if mode == "solo":
+		# 서버가 있으면 서버가 설정·씨앗·match_id를 준다 (보상 검증, 37 §4). 없으면 바로 콜백
+		if _solo_starting:
+			return
+		_solo_starting = true
+		ctx.start_solo(_on_solo_ready)
+		return
 	var s := _new_match_screen()
 	var p := ctx.profile
-	var m := ctx.matchmaker.take_match() if mode != "solo" else {}
+	var m := ctx.matchmaker.take_match()
 	if not m.is_empty():
+		s.server_match_id = m["match_id"]
 		s.start(m["config"], m["player"], m["transport"], m["delay"])
 		s.track_resume({"url": ctx.server_url, "match_id": m["match_id"], "token": m["token"], "player": m["player"]})
-		return
-	if mode == "solo":
-		s.start(MatchSetup.solo(p, ctx.meta, ctx.defs, ctx.now(), ctx.rng.randi_range(1, 2147483646)))
 		return
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
 	var t := ReplayTransport.new(rec, local_player)
@@ -190,12 +201,43 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	s.start(cfg, local_player, t, ctx.defs.rules.input_delay_turns)
 
 
+func _on_solo_ready(ok: bool, res: Dictionary) -> void:
+	_solo_starting = false
+	if not ok:
+		# 닿지 않음: 로비에 있으면 로비가 이미 알렸다 (MetaContext.request_failed)
+		if not current is LobbyScreen:
+			show_lobby().toast.show_text(tr("SERVER_UNREACHABLE"))
+		return
+	var s := _new_match_screen()
+	s.server_match_id = res["match_id"]
+	s.start(res["config"])
+
+
+## 포기한 판의 보상 응답: 로비에 있으면 알린다
+func _on_match_reward_done(match_id: String, ok: bool, reward: Dictionary) -> void:
+	if match_id == "" or match_id != _forfeit_match_id:
+		return
+	_forfeit_match_id = ""
+	var l := current as LobbyScreen
+	if l == null:
+		return
+	if not ok:
+		l.toast.show_text(tr("REWARD_FAILED"))
+	elif reward.get("gold", 0) > 0 or reward.get("xp", 0) > 0:
+		l.toast.show_text(_reward_text(reward))
+
+
+func _reward_text(reward: Dictionary) -> String:
+	return tr("REWARD_GOLD").format({"n": reward["gold"]}) + " · " + tr("REWARD_XP").format({"n": reward["xp"]})
+
+
 ## 끊겼다가 돌아온 서버 판 (27 §6): 스냅샷으로 새 판 화면을 연다. 다시 하기는 랜덤 매칭
 func start_rejoined(result: Dictionary) -> void:
 	last_mode = "random"
 	var s := _new_match_screen()
-	s.rejoin(result["snapshot"], result["player"], result["transport"])
 	var info: Dictionary = result["info"]
+	s.server_match_id = info["match_id"]
+	s.rejoin(result["snapshot"], result["player"], result["transport"])
 	s.track_resume({"url": info["url"], "match_id": info["match_id"], "token": info["token"], "player": result["player"]})
 
 
@@ -222,11 +264,14 @@ func _on_match_exit(action: String) -> void:
 		start_match("solo")
 		return
 	var m := current as MatchScreen
-	var reward: Dictionary = m.reward_model.reward if m != null and m.reward_model != null else {}
+	var model: ResultRewardModel = m.reward_model if m != null else null
+	if action == "forfeit" and model != null and model.pending:
+		# 서버가 아직 재생 중: 응답이 오면 로비에서 알린다 (_on_match_reward_done)
+		_forfeit_match_id = m.server_match_id
 	var l := show_lobby()
 	# 포기는 결과 화면이 없으므로 로비에서 보상을 알린다 (구현사항 19 §4)
-	if action == "forfeit" and (reward.get("gold", 0) > 0 or reward.get("xp", 0) > 0):
-		l.toast.show_text(tr("REWARD_GOLD").format({"n": reward["gold"]}) + " · " + tr("REWARD_XP").format({"n": reward["xp"]}))
+	if action == "forfeit" and model != null and not model.pending and (model.reward.get("gold", 0) > 0 or model.reward.get("xp", 0) > 0):
+		l.toast.show_text(_reward_text(model.reward))
 	if action == "disconnected":
 		l.toast.show_text(tr("SERVER_DISCONNECTED"))
 	if action == "rejoin_failed":

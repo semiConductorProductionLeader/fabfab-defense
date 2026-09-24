@@ -373,3 +373,240 @@ func test_matching_failure_shows_error() -> void:
 	lobby.matchmaking.cancel_button.pressed.emit()
 	lobby.battle_tab.random_button.pressed.emit()
 	assert_eq(lobby.matchmaking.error_label.text, "", "다시 시작하면 오류 글자를 지운다")
+
+
+# ── 37 §7: 서버 재화 — 혼자 하기·판 보상·로비 동작 ─────────────────
+
+const SOLO_CONFIG := {"seed_value": 4321, "difficulty": 0, "solo": true, "facility_bonus": [0, 0], "max_speed": [2, 2], "unit_meta_levels": [{}, {}]}
+
+
+func _json(d: Dictionary) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(d))
+
+
+## 서버 메타 연결을 열고 부팅 프로필을 받는다
+func _boot_meta() -> FakeServerConnection:
+	app.ctx.advance(0.016)
+	var mc: FakeServerConnection = conns.back()
+	mc.push({"t": "profile", "rev": 1, "data": _json(app.ctx.profile.to_dict())})
+	app.ctx.advance(0.016)
+	return mc
+
+
+func _metas(mc: FakeServerConnection) -> Array:
+	return mc.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta")
+
+
+## 마지막 meta 요청에 답한다. gold_delta만큼 골드를 더한 서버 프로필을 싣는다
+func _reply(mc: FakeServerConnection, ok: bool, extra: Dictionary, gold_delta := 0) -> void:
+	var d := app.ctx.profile.to_dict()
+	d["gold"] = int(d["gold"]) + gold_delta
+	var m := {"t": "meta_result", "id": _metas(mc).back()["id"], "ok": ok, "rev": app.ctx.profile.rev + 1, "data": d}
+	m.merge(extra)
+	mc.push(_json(m))
+	app.ctx.advance(0.016)
+
+
+func _server_solo() -> Array:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.solo_button.pressed.emit()
+	app.ctx.advance(0.016)
+	_reply(mc, true, {"match_id": "S1", "config": SOLO_CONFIG})
+	return [app.current as MatchScreen, mc]
+
+
+func _finish(s: MatchScreen) -> void:
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.enemies.size() > 0:
+			break
+	s.session.sim.state.counter_limit = 0
+	for i in 3:
+		s.step(0.05)
+	assert_ne(s.session.sim.state.outcome, SimConst.Outcome.NONE, "판이 끝났다")
+
+
+func test_server_solo_waits_for_solo_start() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.solo_button.pressed.emit()
+	assert_true(app.current is LobbyScreen, "서버 응답을 기다린다")
+	lobby.battle_tab.solo_button.pressed.emit()
+	app.ctx.advance(0.016)
+	app.ctx.advance(0.016)
+	assert_eq(_metas(mc).size(), 1, "두 번 누름은 무시")
+	assert_eq(_metas(mc)[0]["op"], "solo_start")
+	assert_eq(_metas(mc)[0]["difficulty"], app.ctx.profile.difficulty)
+	_reply(mc, true, {"match_id": "S1", "config": SOLO_CONFIG})
+	var s := app.current as MatchScreen
+	assert_not_null(s)
+	assert_eq(s.server_match_id, "S1")
+	assert_eq(s.session.recording.config.seed_value, 4321, "서버 설정·씨앗")
+
+
+func test_server_solo_start_failure_toasts() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.solo_button.pressed.emit()
+	app.ctx.advance(0.016)
+	mc.simulate_close()
+	app.ctx.advance(0.016)
+	assert_true(app.current is LobbyScreen)
+	var l := app.current as LobbyScreen
+	assert_true(l.toast.visible)
+	assert_eq(l.toast.text_label.text, tr("SERVER_UNREACHABLE"))
+
+
+func test_server_solo_end_uploads_recording_then_shows_reward() -> void:
+	var r := _server_solo()
+	var s: MatchScreen = r[0]
+	var mc: FakeServerConnection = r[1]
+	var g0 := app.ctx.profile.gold
+	_finish(s)
+	assert_eq(app.ctx.profile.gold, g0, "기기에서 지급하지 않는다")
+	assert_eq(s.result_overlay.reward_label.text, tr("REWARD_PENDING"))
+	assert_true(s.result_overlay.double_button.disabled, "응답 전 2배 막힘")
+	assert_false(s.result_overlay.lobby_button.disabled, "로비로는 된다")
+	app.ctx.advance(0.016)
+	var m: Dictionary = _metas(mc).back()
+	assert_eq(m["op"], "match_result")
+	assert_eq(m["match_id"], "S1")
+	assert_eq(m["forfeit"], false)
+	assert_eq(int(m["recording"]["final_turn"]), s.session.turn)
+	assert_eq(m["recording"]["config"]["seed_value"], 4321)
+	assert_false(m.has("result"))
+	_reply(mc, true, {"reward": {"gold": 123, "xp": 4}}, 123)
+	assert_eq(app.ctx.profile.gold, g0 + 123, "서버 프로필")
+	assert_true(s.result_overlay.reward_label.text.contains("123"))
+	assert_false(s.result_overlay.double_button.disabled)
+
+
+func test_server_reward_failure_shows_failed() -> void:
+	var r := _server_solo()
+	var s: MatchScreen = r[0]
+	_finish(s)
+	app.ctx.advance(0.016)
+	_reply(r[1], false, {"code": "VERIFY_FAILED"})
+	assert_eq(s.result_overlay.reward_label.text, tr("REWARD_FAILED"))
+	assert_true(s.result_overlay.double_button.disabled)
+
+
+func test_server_double_reward_goes_to_server() -> void:
+	var r := _server_solo()
+	var s: MatchScreen = r[0]
+	var mc: FakeServerConnection = r[1]
+	_finish(s)
+	app.ctx.advance(0.016)
+	_reply(mc, true, {"reward": {"gold": 123, "xp": 4}}, 123)
+	var g1 := app.ctx.profile.gold
+	s.result_overlay.double_button.pressed.emit()
+	assert_eq(app.ctx.profile.gold, g1, "기기에서 지급하지 않는다")
+	assert_true(s.result_overlay.double_button.disabled, "응답을 기다린다")
+	app.ctx.advance(0.016)
+	var m: Dictionary = _metas(mc).back()
+	assert_eq([m["op"], m["kind"], m["match_id"]], ["ad_reward", "double_reward", "S1"])
+	_reply(mc, true, {"reward": {"gold": 123, "xp": 0}}, 123)
+	assert_eq(app.ctx.profile.gold, g1 + 123)
+	assert_eq(s.result_overlay.double_button.text, tr("DOUBLED"))
+	assert_true(s.result_overlay.reward_label.text.contains("246"))
+
+
+func test_server_solo_forfeit_toasts_after_reply() -> void:
+	var r := _server_solo()
+	var s: MatchScreen = r[0]
+	var mc: FakeServerConnection = r[1]
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.wave.number >= 2:
+			break
+	s.session.sim.state.wave.number = 8
+	s.leave()
+	s.confirm.ok_button.pressed.emit()
+	assert_true(app.current is LobbyScreen)
+	var l := app.current as LobbyScreen
+	assert_false(l.toast.visible, "응답 전")
+	app.ctx.advance(0.016)
+	var m: Dictionary = _metas(mc).back()
+	assert_eq(m["op"], "match_result")
+	assert_eq(m["forfeit"], true)
+	_reply(mc, true, {"reward": {"gold": 50, "xp": 3}}, 50)
+	assert_true(l.toast.visible)
+	assert_eq(l.toast.text_label.text, tr("REWARD_GOLD").format({"n": 50}) + " · " + tr("REWARD_XP").format({"n": 3}))
+
+
+func _server_coop() -> Array:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.random_button.pressed.emit()
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 1, "config": CONFIG, "delay": 3})
+	lobby.step(0.016)
+	return [app.current as MatchScreen, mc]
+
+
+func test_server_coop_end_uploads_match_result() -> void:
+	var r := _server_coop()
+	var s: MatchScreen = r[0]
+	assert_eq(s.server_match_id, "m")
+	s.session.sim.state.outcome = SimConst.Outcome.WIN
+	s._on_overlay_event({"type": SimConst.Ev.OUTCOME})
+	app.ctx.advance(0.016)
+	var m: Dictionary = _metas(r[1]).back()
+	assert_eq(m["op"], "match_result")
+	assert_eq(m["match_id"], "m")
+	assert_eq(m["forfeit"], false)
+
+
+func test_server_coop_leave_uploads_nothing() -> void:
+	var r := _server_coop()
+	var s: MatchScreen = r[0]
+	s.leave()
+	s.confirm.ok_button.pressed.emit()
+	app.ctx.advance(0.016)
+	assert_eq(_metas(r[1]), [], "협동 나가기 = 보상 없음")
+
+
+func test_server_box_open_goes_to_server() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.select_tab(LobbyScreen.TAB_SHOP)
+	app.ctx.profile.diamonds = 100
+	lobby.shop_tab.refresh()
+	lobby.shop_tab.box_open_buttons["normal"].pressed.emit()
+	assert_eq(app.ctx.profile.diamonds, 100, "기기에서 열지 않는다")
+	app.ctx.advance(0.016)
+	var m: Dictionary = _metas(mc).back()
+	assert_eq([m["op"], m["box"], m["n"]], ["box_open", "normal", 1])
+	var items := [{"kind": "gold", "amount": 10}, {"kind": "gold", "amount": 20}, {"kind": "parts", "amount": 1}]
+	_reply(mc, true, {"items": items})
+	assert_true(lobby.box_result.visible)
+	assert_eq(lobby.box_result.rows.size(), 3)
+
+
+func test_server_upgrade_goes_to_server() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	var id: String = app.ctx.defs.units[0].id
+	app.ctx.profile.cards[id] = 999
+	app.ctx.profile.gold = 999999
+	var lv := app.ctx.profile.unit_level(id)
+	lobby.unit_detail.show_unit(id)
+	lobby.unit_detail.upgrade_button.pressed.emit()
+	assert_eq(app.ctx.profile.unit_level(id), lv, "기기에서 올리지 않는다")
+	app.ctx.advance(0.016)
+	var m: Dictionary = _metas(mc).back()
+	assert_eq([m["op"], m["unit"]], ["unit_upgrade", id])
+
+
+func test_server_offline_action_toasts() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.select_tab(LobbyScreen.TAB_SHOP)
+	app.ctx.profile.diamonds = 100
+	lobby.shop_tab.refresh()
+	lobby.shop_tab.box_open_buttons["normal"].pressed.emit()
+	app.ctx.advance(0.016)
+	mc.simulate_close()
+	app.ctx.advance(0.016)
+	assert_true(lobby.toast.visible)
+	assert_eq(lobby.toast.text_label.text, tr("SERVER_UNREACHABLE"))

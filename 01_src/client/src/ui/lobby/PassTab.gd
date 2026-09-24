@@ -76,10 +76,13 @@ func _show_state(b: Button, state: int) -> void:
 
 
 func _claim(t: int, premium: bool) -> void:
-	var items := SeasonPass.claim(ctx.profile, ctx.meta, ctx.defs, ctx.now(), t, premium, ctx.rng)
-	if items.is_empty():
+	ctx.claim_pass(t, premium, _on_claimed.bind(t, premium))
+
+
+func _on_claimed(ok: bool, res: Dictionary, t: int, premium: bool) -> void:
+	var items: Array = res.get("items", [])
+	if not ok or items.is_empty():
 		return
-	ctx.save()
 	if SeasonPass.reward(ctx.meta, t, premium)["kind"] == "box":
 		lobby.box_result.show_items(items)
 	else:
