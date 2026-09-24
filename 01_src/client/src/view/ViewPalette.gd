@@ -21,6 +21,9 @@ const DANGER := Color(1.0, 0.25, 0.25)
 const SELECT := Color(1.0, 0.9, 0.2)
 ## 경로 흐름 V자 (구현사항 31 §4-2)
 const FLOW := Color(0.85, 0.95, 1.0, 0.25)
+## 칸 윗면 이음선, 보드 앞면 (텍스처 없을 때) (구현사항 33 §4)
+const SEAM := Color(0, 0, 0, 0.35)
+const SLAB := Color(0.16, 0.18, 0.24)
 
 const _ENEMY := {
 	"basic": Color(0.85, 0.85, 0.9),
@@ -51,3 +54,8 @@ static func enemy_color(id: String) -> Color:
 
 static func grade_color(grade: int) -> Color:
 	return _GRADE[clampi(grade, 0, _GRADE.size() - 1)]
+
+
+## 배치 칸 앞턱(옆면) 색 (구현사항 33 §4-2)
+static func lip_color(zone_color: Color) -> Color:
+	return zone_color.darkened(0.55)
