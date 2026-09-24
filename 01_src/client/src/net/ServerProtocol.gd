@@ -2,7 +2,8 @@ class_name ServerProtocol
 extends RefCounted
 ## 서버 메시지 도우미 (구현사항 25 §4). 버전, 판 값(meta), matched 설정 변환.
 
-const PROTOCOL := 1
+## 2: 재접속 (구현사항 27 §1)
+const PROTOCOL := 2
 
 
 ## 게임 로직 버전: 프로토콜 + 데이터 해시. 서버는 같은 문자열끼리만 매칭한다 (배경 §5)

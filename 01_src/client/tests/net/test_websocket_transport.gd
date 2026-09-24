@@ -65,3 +65,21 @@ func test_close_is_not_lost() -> void:
 	t.poll()
 	assert_true(conn.is_closed())
 	assert_signal_not_emitted(t, "connection_lost")
+
+
+func test_peer_disconnected_and_reconnected_signals() -> void:
+	watch_signals(t)
+	conn.push({"t": "peer_disconnected", "player": 0})
+	conn.push({"t": "peer_reconnected", "player": 0})
+	t.poll()
+	assert_signal_emitted_with_parameters(t, "peer_disconnected", [0])
+	assert_signal_emitted_with_parameters(t, "peer_reconnected", [0])
+
+
+func test_send_snapshot_message() -> void:
+	t.send_snapshot({"resume_turn": 7})
+	assert_eq(conn.sent.back(), {"t": "snapshot", "data": {"resume_turn": 7}})
+
+
+func test_server_decides_abandon() -> void:
+	assert_true(t.server_decides_abandon)

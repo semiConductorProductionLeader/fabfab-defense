@@ -93,5 +93,7 @@ func _on_matched(m: Dictionary) -> void:
 		"transport": WebSocketTransport.new(conn, p),
 		"delay": m["delay"],
 		"player": p,
+		"match_id": m["match_id"],
+		"token": m["token"],
 	}
 	conn = null

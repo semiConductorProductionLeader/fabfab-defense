@@ -8,6 +8,11 @@ func test_logic_version_has_protocol_and_data_hash() -> void:
 	assert_eq(ServerProtocol.logic_version(), "p%d-%d" % [ServerProtocol.PROTOCOL, DataFiles.data_hash()])
 
 
+func test_protocol_is_2_for_rejoin() -> void:
+	# 6b-1 메시지(rejoin·snapshot)를 모르는 클라이언트와 매칭되지 않게 (27 §1)
+	assert_true(ServerProtocol.logic_version().begins_with("p2-"))
+
+
 func test_meta_is_solo_slot_values() -> void:
 	var meta := MetaDefs.load_default()
 	var defs := TestSim.defs()
