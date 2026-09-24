@@ -87,8 +87,6 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
-				if ctx.sync != null:
-					ctx.sync.flush()
 			if current is MatchScreen:
 				(current as MatchScreen).touch_resume()
 

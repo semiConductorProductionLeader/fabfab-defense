@@ -3,8 +3,6 @@ extends Matchmaker
 ## 서버 매칭 (구현사항 25 §6). 판이 잡히면 연결을 WebSocketTransport에 넘긴다.
 
 var url := ""
-## () -> {facility_bonus, max_speed, unit_meta_levels} (ServerProtocol.meta_of)
-var meta_provider: Callable
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
 var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
 ## 게스트 계정 (29 §5). 기본은 메모리, MetaContext.use_server가 공용 것을 넣는다
@@ -14,21 +12,21 @@ var _waiting := false
 var _match := {}
 
 
-func _init(p_url: String, p_meta_provider: Callable) -> void:
+## 판 값(facility_bonus 등)은 서버가 서버 프로필로 채운다 (구현사항 37 §4)
+func _init(p_url: String) -> void:
 	url = p_url
-	meta_provider = p_meta_provider
 
 
 func find_random(difficulty: int) -> void:
-	_request({"t": "find_random", "difficulty": difficulty, "meta": meta_provider.call()})
+	_request({"t": "find_random", "difficulty": difficulty})
 
 
 func create_room(difficulty: int) -> void:
-	_request({"t": "create_room", "difficulty": difficulty, "meta": meta_provider.call()})
+	_request({"t": "create_room", "difficulty": difficulty})
 
 
 func join_room(code: String) -> void:
-	_request({"t": "join_room", "code": code, "meta": meta_provider.call()})
+	_request({"t": "join_room", "code": code})
 
 
 func cancel() -> void:

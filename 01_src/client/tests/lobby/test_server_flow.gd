@@ -82,7 +82,7 @@ func test_server_match_starts_with_server_config() -> void:
 	assert_true(s.session.transport is WebSocketTransport)
 	assert_eq(s.session.recording.config.seed_value, 4321)
 	assert_eq(_conn().sent[2]["t"], "find_random", "hello · register 뒤")
-	assert_eq(_conn().sent[2]["meta"], ServerProtocol.meta_of(app.ctx.profile, app.ctx.meta, app.ctx.defs, app.ctx.now()))
+	assert_false(_conn().sent[2].has("meta"), "판 값은 서버가 서버 프로필로 채운다 (37 §4)")
 	for i in 5:
 		s.step(0.05)
 	var turns := _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "turn")
@@ -319,24 +319,21 @@ func test_new_match_request_clears_resume() -> void:
 	assert_eq(app.ctx.resume.resumable(URL), {})
 
 
-## 29 §5: 앱이 멈추면 프로필을 바로 올린다
-func test_pause_flushes_profile_sync() -> void:
+## 37 §7: 서버가 기준이므로 앱이 멈춰도 프로필을 올리지 않는다 (로컬 저장만)
+func test_pause_does_not_upload_profile() -> void:
 	_lobby()
-	assert_not_null(app.ctx.sync)
+	assert_true(app.ctx.is_server())
 	var before := conns.size()
 	app.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	assert_eq(conns.size(), before + 1, "동기화 연결을 연다")
-	var puts: Array = (conns.back() as FakeServerConnection).sent.filter(func(m: Dictionary) -> bool: return m["t"] == "profile_put")
-	assert_eq(puts.size(), 1)
-	assert_eq(puts[0]["rev"], app.ctx.profile.rev)
+	assert_eq(conns.size(), before, "연결을 열지 않는다")
 
 
-func test_app_process_advances_sync() -> void:
+func test_app_process_advances_server_meta() -> void:
 	_lobby()
 	app.auto_process = true
 	app._process(0.016)
 	assert_eq((conns.back() as FakeServerConnection).sent.map(func(m: Dictionary) -> String: return m["t"]),
-		["hello", "register", "profile_get"], "부팅 동기화")
+		["hello", "register", "profile_get"], "부팅: 서버 프로필 받기")
 
 
 func test_pause_touches_resume() -> void:

@@ -13,10 +13,16 @@ func purchase(product_id: String) -> void:
 		return
 	var ok := not fail_next
 	fail_next = false
-	purchased.emit(product_id, ok)
+	purchased.emit(product_id, ok, _receipt(product_id, ok))
 
 
 ## hold 중인 가장 오래된 결제를 끝낸다
 func resolve(ok: bool) -> void:
 	if _pending.size() > 0:
-		purchased.emit(_pending.pop_front(), ok)
+		var id: String = _pending.pop_front()
+		purchased.emit(id, ok, _receipt(id, ok))
+
+
+## 가짜 영수증 fake:<id>:<무작위> (서버 FakeReceiptVerifier가 받는다)
+static func _receipt(id: String, ok: bool) -> String:
+	return "fake:%s:%d" % [id, randi()] if ok else ""

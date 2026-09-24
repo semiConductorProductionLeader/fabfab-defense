@@ -1,7 +1,6 @@
 extends GutTest
 ## 구현사항 25 §6: 서버 매칭 (가짜 연결)
 
-const META := {"facility_bonus": 3, "max_speed": 2, "unit_meta_levels": {}}
 const CONFIG := {"seed_value": 9, "difficulty": 0, "solo": false, "facility_bonus": [3, 0], "max_speed": [2, 2], "unit_meta_levels": [{}, {}]}
 
 var mm: ServerMatchmaker
@@ -10,7 +9,7 @@ var conns: Array = []
 
 func before_each() -> void:
 	conns = []
-	mm = ServerMatchmaker.new("ws://test/ws", func() -> Dictionary: return META)
+	mm = ServerMatchmaker.new("ws://test/ws")
 	mm.connection_factory = func() -> ServerConnection:
 		var c := FakeServerConnection.new()
 		conns.append(c)
@@ -28,8 +27,17 @@ func test_find_random_without_account_registers_then_requests() -> void:
 	assert_eq(_conn().sent, [
 		{"t": "hello", "version": ServerProtocol.logic_version()},
 		{"t": "register"},
-		{"t": "find_random", "difficulty": 1, "meta": META},
+		{"t": "find_random", "difficulty": 1},
 	])
+
+
+## 37 §4: 판 값은 서버가 서버 프로필로 채운다. 요청에 meta가 없다
+func test_match_requests_have_no_meta() -> void:
+	mm.find_random(0)
+	mm.create_room(1)
+	mm.join_room("QWERTY")
+	for m: Dictionary in _conn().sent:
+		assert_false(m.has("meta"), str(m))
 
 
 func test_find_random_with_account_logs_in() -> void:
@@ -37,7 +45,7 @@ func test_find_random_with_account_logs_in() -> void:
 	mm.find_random(0)
 	assert_eq(_conn().sent, [
 		{"t": "hello", "version": ServerProtocol.logic_version(), "account_id": "ABCDEFGHJK", "secret": "s3"},
-		{"t": "find_random", "difficulty": 0, "meta": META},
+		{"t": "find_random", "difficulty": 0},
 	])
 
 
@@ -102,7 +110,7 @@ func test_room_created_and_join() -> void:
 	assert_signal_emitted_with_parameters(mm, "room_created", ["ABCDEF"])
 	mm.join_room("QWERTY")
 	assert_eq(conns.size(), 1, "열린 연결을 다시 쓴다")
-	assert_eq(_conn().sent.back(), {"t": "join_room", "code": "QWERTY", "meta": META})
+	assert_eq(_conn().sent.back(), {"t": "join_room", "code": "QWERTY"})
 
 
 func test_error_fails() -> void:
