@@ -40,3 +40,9 @@ func cancel() -> void:
 ## 가짜 구현의 시간 진행 (화면이 매 프레임 부른다)
 func advance(_delta_sec: float) -> void:
 	pass
+
+
+## 매칭된 판 {config: MatchConfig, transport: Transport, delay: int, player: int}을 한 번 넘긴다.
+## 빈 딕셔너리면 App이 가짜 협동(녹화 재생)으로 판을 만든다 (구현사항 25 §6)
+func take_match() -> Dictionary:
+	return {}

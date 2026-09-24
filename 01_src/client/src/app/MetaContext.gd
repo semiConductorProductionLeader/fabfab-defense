@@ -58,6 +58,13 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	ads.finished.connect(_on_ad_finished)
 
 
+## 서버 매칭을 쓴다 (구현사항 25 §6). 빈 주소면 가짜 매칭 그대로
+func use_server(url: String) -> void:
+	if url == "":
+		return
+	matchmaker = ServerMatchmaker.new(url, func() -> Dictionary: return ServerProtocol.meta_of(profile, meta, defs, now()))
+
+
 func now() -> int:
 	return clock.call()
 

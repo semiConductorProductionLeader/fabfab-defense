@@ -40,11 +40,20 @@ func _ready() -> void:
 ## 실행 인자 --fake-coop이면 로비를 건너뛰고 가짜 협동 판 (구현사항 11 §8)
 func boot(args: PackedStringArray) -> void:
 	apply_locale()
+	ctx.use_server(server_url(args))
 	var o := MatchScreen.parse_args(args)
 	if o.get("fake_coop", false):
 		start_match("random", o.get("local", 0), o)
 	else:
 		show_title()
+
+
+## 서버 주소: 실행 인자 --server=… 가 프로젝트 설정 fabdefense/network/server_url보다 먼저 (구현사항 25 §6)
+static func server_url(args: PackedStringArray) -> String:
+	for a in args:
+		if a.begins_with("--server="):
+			return a.trim_prefix("--server=")
+	return str(ProjectSettings.get_setting("fabdefense/network/server_url", ""))
 
 
 ## 저장된 언어 (빈 값 = 기기 언어, 지원하지 않으면 영어)
@@ -149,6 +158,10 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	s.exit_requested.connect(_on_match_exit)
 	_swap(s)
 	var p := ctx.profile
+	var m := ctx.matchmaker.take_match() if mode != "solo" else {}
+	if not m.is_empty():
+		s.start(m["config"], m["player"], m["transport"], m["delay"])
+		return
 	if mode == "solo":
 		s.start(MatchSetup.solo(p, ctx.meta, ctx.defs, ctx.now(), ctx.rng.randi_range(1, 2147483646)))
 		return
@@ -163,6 +176,9 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 
 
 func _on_match_exit(action: String) -> void:
+	var ms := current as MatchScreen
+	if ms != null and ms.session != null:
+		ms.session.transport.close()
 	if action == "retry" and last_mode == "solo":
 		start_match("solo")
 		return
@@ -172,5 +188,7 @@ func _on_match_exit(action: String) -> void:
 	# 포기는 결과 화면이 없으므로 로비에서 보상을 알린다 (구현사항 19 §4)
 	if action == "forfeit" and (reward.get("gold", 0) > 0 or reward.get("xp", 0) > 0):
 		l.toast.show_text(tr("REWARD_GOLD").format({"n": reward["gold"]}) + " · " + tr("REWARD_XP").format({"n": reward["xp"]}))
+	if action == "disconnected":
+		l.toast.show_text(tr("SERVER_DISCONNECTED"))
 	if action == "retry":
 		l.open_mode(last_mode)

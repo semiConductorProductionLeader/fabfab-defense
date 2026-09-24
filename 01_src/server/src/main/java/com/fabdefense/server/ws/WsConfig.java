@@ -1,0 +1,48 @@
+package com.fabdefense.server.ws;
+
+import com.fabdefense.server.game.GameProperties;
+import com.fabdefense.server.game.Lobby;
+import tools.jackson.databind.json.JsonMapper;
+import java.security.SecureRandom;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.socket.config.annotation.EnableWebSocket;
+import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
+import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
+
+/** WebSocket /ws 하나 (구현사항 25 §2). */
+@Configuration
+@EnableWebSocket
+public class WsConfig implements WebSocketConfigurer {
+    public static final int MAX_MESSAGE_BYTES = 64 * 1024;
+
+    private final GameProperties props;
+
+    public WsConfig(GameProperties props) {
+        this.props = props;
+    }
+
+    @Bean
+    public Lobby lobby() {
+        return new Lobby(props, new SecureRandom());
+    }
+
+    @Bean
+    public GameSocketHandler gameSocketHandler() {
+        return new GameSocketHandler(lobby(), JsonMapper.builder().build());
+    }
+
+    @Bean
+    public ServletServerContainerFactoryBean createWebSocketContainer() {
+        ServletServerContainerFactoryBean c = new ServletServerContainerFactoryBean();
+        c.setMaxTextMessageBufferSize(MAX_MESSAGE_BYTES);
+        c.setMaxSessionIdleTimeout(props.idleTimeoutMs());
+        return c;
+    }
+
+    @Override
+    public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+        registry.addHandler(gameSocketHandler(), "/ws").setAllowedOriginPatterns("*");
+    }
+}

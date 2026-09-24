@@ -5,6 +5,10 @@ extends RefCounted
 
 signal peer_disconnected(player_id: int)
 signal peer_reconnected(player_id: int)
+## 동료가 나감 (서버 릴레이, 구현사항 25 §6). 재접속 대기 없이 이어받는다
+signal peer_left(player_id: int)
+## 이 끝의 서버 연결이 끊김 (판을 계속할 수 없다)
+signal connection_lost
 
 ## 이 끝의 플레이어
 var player_id := 0
@@ -16,6 +20,16 @@ func send_turn(_turn: int, _commands: PackedInt32Array) -> void:
 
 
 func send_hash(_turn: int, _hash: int) -> void:
+	pass
+
+
+## 판 나가기 (서버에 알리고 닫는다)
+func leave() -> void:
+	pass
+
+
+## 판이 끝나 연결을 닫는다
+func close() -> void:
 	pass
 
 

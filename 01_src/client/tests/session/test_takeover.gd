@@ -136,3 +136,90 @@ func test_quick_cut_restore_with_latency_stays_in_sync() -> void:
 	assert_false(a.desynced or b2.desynced)
 	assert_eq(b2.sim.compute_hash(), a.sim.compute_hash())
 
+
+
+# ── 구현사항 25 §6: 서버의 peer_left = 바로 포기 ──
+
+func test_peer_left_abandons_next_turn() -> void:
+	_run(10)
+	var t := _a().turn
+	d[2][0].cut(1)  # 동료 입력이 더 오지 않는다 (cut은 peer_disconnected도 낸다 → 아래는 끊김 대기 중 peer_left)
+	d[2][0].peer_left.emit(1)
+	_run(5, false)
+	assert_true(_a().is_abandoned(1))
+	assert_eq(_a().reconnect_seconds_left(1), -1, "재접속 대기 없음")
+	assert_true(_a().sim.state.players[1].abandoned)
+	var sys := _a().recording.inputs_for(t, SimConst.SENDER_SYSTEM)
+	assert_eq(sys.slice(Cmd.SIZE, Cmd.SIZE * 2), Cmd.make(Cmd.PLAYER_ABANDONED, -1, 1))
+
+
+func test_peer_left_while_connected_abandons() -> void:
+	_run(10)
+	var t := _a().turn
+	var last: int = d[1].turn - 1 + d[1].delay_turns  # b가 보낸 마지막 입력 턴 (실행 전에 turn + D까지 보냈다)
+	d[2][0].peer_left.emit(1)
+	assert_true(_a().is_abandoned(1), "화면 알림은 바로")
+	_run(20, false)
+	assert_gte(_a().turn, t + 19, "동료 입력 없이 진행")
+	assert_true(_a().sim.state.players[1].abandoned)
+	assert_eq(_a().sim.state.players[1].controlled_by, 0)
+	# 포기 턴 = max(다음 턴, 받은 동료 입력의 마지막 턴 + 1) (11 §5)
+	assert_eq(_a().recording.inputs_for(last + 1, SimConst.SENDER_SYSTEM), Cmd.make(Cmd.PLAYER_ABANDONED, -1, 1))
+	for tt in range(t, last + 1):
+		assert_eq(_a().recording.inputs_for(tt, SimConst.SENDER_SYSTEM), PackedInt32Array(), "포기 전 턴 %d" % tt)
+
+
+## 6a 최종 리뷰 심각 1: 떠난 동료가 앞서 실행하고 해시까지 보냈으면, 그 턴들을 동료 입력으로 실행해야 한다
+func test_peer_left_after_partner_ran_ahead_keeps_sync() -> void:
+	_a().halt_on_desync = false
+	# a는 턴 17까지(다음 18), b는 턴 19까지 실행해 해시(턴 19)를 보낸다. b는 a가 아직 안 한 턴에 명령을 넣는다
+	while _a().turn < 18:
+		_run(1)
+	d[1].submit(Cmd.make(Cmd.SPIN_SLOT, 1, 1))
+	for i in 10:
+		if d[1].turn >= 20:
+			break
+		d[1].advance(0.05)
+	assert_eq(d[1].turn, 20, "b가 앞서 턴 19 해시를 보냈다")
+	var a_turn := _a().turn
+	d[2][0].peer_left.emit(1)
+	_run(10, false)
+	var spin_turn := -1
+	for tt in 40:
+		if _a().recording.inputs_for(tt, 1).size() > 0:
+			spin_turn = tt
+	assert_gte(spin_turn, a_turn, "a가 아직 실행하지 않은 턴의 명령을 받아 실행했다")
+	assert_gte(_a().hashes_compared, 1, "턴 19 해시를 비교했다")
+	assert_false(_a().desynced, "가짜 desync 없음")
+	assert_eq(_a().recording.inputs_for(spin_turn, 1), Cmd.make(Cmd.SPIN_SLOT, 1, 1), "떠난 동료의 입력을 썼다")
+	assert_true(_a().sim.state.players[1].abandoned)
+
+
+func test_peer_left_ignored_for_self_and_after_end() -> void:
+	_run(5)
+	d[2][0].peer_left.emit(0)
+	_run(3, false)
+	assert_false(_a().is_abandoned(0))
+	_a().sim.state.outcome = SimConst.Outcome.WIN
+	d[2][0].peer_left.emit(1)
+	assert_false(_a().is_abandoned(1), "판이 끝난 뒤에는 무시")
+
+
+## 서버 Transport는 poll 도중에 peer_left를 낸다. 같은 묶음에 온 동료 입력(peer_left 앞)까지 쓰고 포기해야 한다
+func test_peer_left_in_same_batch_as_inputs_over_server_transport() -> void:
+	var conn := FakeServerConnection.new()
+	var ws := WebSocketTransport.new(conn, 0)
+	var a := LockstepDriver.new()
+	a.init(TestSim.config(8, false), TestSim.defs(), 0, ws, 2)
+	# 서버가 되돌려 준 내 입력과 동료 입력 (턴 0…5), 그 뒤 peer_left
+	for n in 6:
+		conn.push({"t": "turn", "p": 0, "n": n, "c": []})
+		conn.push({"t": "turn", "p": 1, "n": n, "c": [9, 1, -1, 1, 0] if n == 4 else []})
+	conn.push({"t": "peer_left", "player": 1})
+	for i in 10:
+		a.advance(0.05)
+		for n in range(6 + i, 8 + i):
+			conn.push({"t": "turn", "p": 0, "n": n, "c": []})
+	assert_gte(a.turn, 8)
+	assert_eq(a.recording.inputs_for(4, 1), PackedInt32Array([9, 1, -1, 1, 0]), "peer_left 앞 입력을 썼다")
+	assert_eq(a.recording.inputs_for(6, SimConst.SENDER_SYSTEM), Cmd.make(Cmd.PLAYER_ABANDONED, -1, 1), "포기 턴 = 마지막 입력 턴 + 1")

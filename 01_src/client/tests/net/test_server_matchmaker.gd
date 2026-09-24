@@ -1,0 +1,125 @@
+extends GutTest
+## 구현사항 25 §6: 서버 매칭 (가짜 연결)
+
+const META := {"facility_bonus": 3, "max_speed": 2, "unit_meta_levels": {}}
+const CONFIG := {"seed_value": 9, "difficulty": 0, "solo": false, "facility_bonus": [3, 0], "max_speed": [2, 2], "unit_meta_levels": [{}, {}]}
+
+var mm: ServerMatchmaker
+var conns: Array = []
+
+
+func before_each() -> void:
+	conns = []
+	mm = ServerMatchmaker.new("ws://test/ws", func() -> Dictionary: return META)
+	mm.connection_factory = func() -> ServerConnection:
+		var c := FakeServerConnection.new()
+		conns.append(c)
+		return c
+
+
+func _conn() -> FakeServerConnection:
+	return conns.back()
+
+
+func test_find_random_opens_and_sends_hello_then_request() -> void:
+	mm.find_random(1)
+	assert_eq(conns.size(), 1)
+	assert_eq(_conn().url, "ws://test/ws")
+	assert_eq(_conn().sent, [
+		{"t": "hello", "version": ServerProtocol.logic_version()},
+		{"t": "find_random", "difficulty": 1, "meta": META},
+	])
+
+
+func test_matched_gives_match_once() -> void:
+	watch_signals(mm)
+	mm.find_random(0)
+	var c := _conn()
+	c.push({"t": "welcome"})
+	c.push({"t": "matched", "match_id": "m", "token": "x", "player": 1, "config": CONFIG, "delay": 3})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "matched", [1])
+	var m := mm.take_match()
+	assert_eq(m["player"], 1)
+	assert_eq(m["delay"], 3)
+	assert_eq((m["config"] as MatchConfig).seed_value, 9)
+	var tr: WebSocketTransport = m["transport"]
+	assert_eq(tr.player_id, 1)
+	assert_eq(tr.conn, c, "연결은 Transport가 가져간다")
+	assert_eq(mm.take_match(), {})
+
+
+func test_room_created_and_join() -> void:
+	watch_signals(mm)
+	mm.create_room(1)
+	_conn().push({"t": "room_created", "code": "ABCDEF"})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "room_created", ["ABCDEF"])
+	mm.join_room("QWERTY")
+	assert_eq(conns.size(), 1, "열린 연결을 다시 쓴다")
+	assert_eq(_conn().sent.back(), {"t": "join_room", "code": "QWERTY", "meta": META})
+
+
+func test_error_fails() -> void:
+	watch_signals(mm)
+	mm.join_room("ABCDEF")
+	_conn().push({"t": "error", "code": "ROOM_NOT_FOUND"})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["ROOM_NOT_FOUND"])
+
+
+func test_unreachable_server_fails() -> void:
+	watch_signals(mm)
+	mm.find_random(0)
+	_conn().simulate_close()
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["SERVER_UNREACHABLE"])
+	mm.find_random(0)
+	assert_eq(conns.size(), 2, "닫힌 연결 대신 새로 연다")
+
+
+func test_cancel_sends_cancel_and_closes() -> void:
+	mm.find_random(0)
+	var old := _conn()
+	mm.cancel()
+	assert_eq(old.sent.back(), {"t": "cancel"})
+	assert_true(old.is_closed(), "취소하면 연결을 닫는다 (25 §6)")
+	assert_null(mm.conn)
+
+
+## 6a 최종 리뷰 중요 4: 취소 직후 다시 요청해도 옛 연결의 늦은 matched는 판이 되지 않는다
+func test_request_after_cancel_uses_new_connection() -> void:
+	watch_signals(mm)
+	mm.create_room(0)
+	var old := _conn()
+	mm.cancel()
+	mm.join_room("ABCDEF")
+	assert_eq(conns.size(), 2, "새 연결")
+	assert_eq(_conn().sent[0]["t"], "hello")
+	assert_eq(_conn().sent[1]["t"], "join_room")
+	old.push({"t": "matched", "match_id": "old", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	mm.advance(0.016)
+	assert_signal_not_emitted(mm, "matched")
+	assert_eq(mm.take_match(), {})
+
+
+func test_cancel_without_connection_is_silent() -> void:
+	watch_signals(mm)
+	mm.cancel()
+	mm.find_random(0)
+	mm.cancel()
+	mm.advance(0.016)
+	assert_signal_not_emitted(mm, "failed")
+
+
+func test_base_matchmaker_has_no_match() -> void:
+	assert_eq(FakeMatchmaker.new().take_match(), {})
+
+
+func test_messages_after_matched_go_to_transport() -> void:
+	mm.find_random(0)
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	_conn().push({"t": "turn", "p": 1, "n": 0, "c": []})
+	mm.advance(0.016)
+	var tr: WebSocketTransport = mm.take_match()["transport"]
+	assert_eq(tr.poll(), [Transport.turn_msg(1, 0, PackedInt32Array())], "같은 묶음에 온 동료 입력을 잃지 않는다")
