@@ -46,7 +46,7 @@ func test_skill_names_available() -> void:
 	assert_ne(vd.name_of("skills", "cpu_burst"), "cpu_burst")
 
 
-func test_strings_csv_has_ko_and_en() -> void:
+func test_strings_csv_has_ko_en_ja() -> void:
 	var f := FileAccess.open("res://assets/i18n/strings.csv", FileAccess.READ)
 	var header := f.get_csv_line()
 	assert_eq(Array(header), ["keys", "ko", "en", "ja"])
@@ -57,6 +57,7 @@ func test_strings_csv_has_ko_and_en() -> void:
 			continue
 		assert_ne(row[1], "", row[0] + " ko")
 		assert_ne(row[2], "", row[0] + " en")
+		assert_true(row.size() > 3 and row[3] != "", row[0] + " ja")
 		n += 1
 	assert_gt(n, 20)
 

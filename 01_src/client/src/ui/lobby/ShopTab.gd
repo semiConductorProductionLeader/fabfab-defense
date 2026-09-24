@@ -20,6 +20,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	ctx.ad_finished.connect(_on_ad_finished)
 	var scroll := ScrollContainer.new()
 	scroll.size = size
+	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var c := Control.new()
@@ -29,7 +30,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	for b in ctx.meta.raw["boxes"]:
 		var id: String = b["id"]
 		var l := UiKit.label(c, Vector2(40, y), Vector2(440, 130), 38)
-		l.text = "%s\n💎 %d" % [tr("BOX_" + id.to_upper()), b["price_diamonds"]]
+		l.text = "%s\n%s" % [tr("BOX_" + id.to_upper()), tr("PRICE_DIAMONDS").format({"n": b["price_diamonds"]})]
 		box_open_buttons[id] = UiKit.button(c, Vector2(490, y + 10), Vector2(330, 110), tr("OPEN"), 36)
 		box_open_buttons[id].pressed.connect(_open_box.bind(id))
 		box_odds_buttons[id] = UiKit.button(c, Vector2(840, y + 10), Vector2(200, 110), tr("ODDS"), 34)

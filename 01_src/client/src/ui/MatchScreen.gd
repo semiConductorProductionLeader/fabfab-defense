@@ -433,6 +433,23 @@ func _grant_double() -> void:
 	result_overlay.show_reward(reward_model)
 
 
+## Android 뒤로 가기 (구현사항 17 §5). 결과 화면이면 로비로(광고 대기 중 무시),
+## 아니면 맨 위 오버레이를 닫고, 판 도중에는 아무것도 하지 않는다
+func back() -> void:
+	if result_overlay != null and result_overlay.visible:
+		if not standalone and not _ad_waiting:
+			exit_requested.emit("lobby")
+		return
+	if overlay_root == null:
+		return
+	var kids := overlay_root.get_children()
+	kids.reverse()
+	for n in kids:
+		if n is Overlay and n.visible:
+			n.close()
+			return
+
+
 ## 새 판: 열려 있던 오버레이를 모두 닫는다.
 func _on_started() -> void:
 	reward_model = null

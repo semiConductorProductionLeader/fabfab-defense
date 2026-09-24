@@ -1,0 +1,14 @@
+[gd_resource type="FontVariation" load_steps=4 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Pretendard-Medium.otf" id="1"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansJP.ttf" id="2"]
+
+[sub_resource type="FontVariation" id="FontVariation_jp"]
+base_font = ExtResource("2")
+variation_opentype = {
+2003265652: 500
+}
+
+[resource]
+base_font = ExtResource("1")
+fallbacks = Array[Font]([SubResource("FontVariation_jp")])

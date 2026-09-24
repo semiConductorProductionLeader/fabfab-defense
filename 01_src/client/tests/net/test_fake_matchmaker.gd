@@ -55,3 +55,12 @@ func test_join_room_valid_and_invalid() -> void:
 	m.join_room("ABC234")
 	m.advance(3.1)
 	assert_eq(_got[1], ["matched", 0])
+
+
+## 구현사항 17 §6: 실패한 코드 입장은 앞선 대기도 없앤다
+func test_join_after_join_cancels_previous() -> void:
+	var m := _mm()
+	m.join_room("ABCDEF")
+	m.join_room("bad")
+	m.advance(10.0)
+	assert_eq(_got, [["failed", "ROOM_NOT_FOUND"]])

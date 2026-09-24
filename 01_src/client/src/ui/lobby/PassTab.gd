@@ -31,6 +31,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(0, 240)
 	scroll.size = Vector2(1080, 1340)
+	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var c := Control.new()

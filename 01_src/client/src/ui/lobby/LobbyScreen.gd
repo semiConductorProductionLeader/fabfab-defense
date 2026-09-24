@@ -6,6 +6,8 @@ extends Control
 signal play_requested(mode: String, local_player: int)
 ## 언어가 바뀌어 화면을 다시 만들어야 한다
 signal rebuild_requested
+## 뒤로 가기 → 끝내기 확인에서 확인
+signal quit_requested
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
@@ -32,6 +34,8 @@ var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
 var toast: Toast
+var _bg: ColorRect
+var _tab_bar_panel: Panel
 
 
 func _init(p_ctx: MetaContext) -> void:
@@ -40,11 +44,11 @@ func _init(p_ctx: MetaContext) -> void:
 	var th := Theme.new()
 	th.default_font_size = 36
 	theme = th
-	var bg := ColorRect.new()
-	bg.color = ViewPalette.BACKGROUND
-	bg.size = SCREEN
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = ViewPalette.BACKGROUND
+	_bg.size = SCREEN
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
 	_build_top_bar()
 	_build_tabs()
 	_build_tab_bar()
@@ -117,12 +121,28 @@ func _build_tabs() -> void:
 
 
 func _build_tab_bar() -> void:
-	UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), Color(0.1, 0.11, 0.15))
+	_tab_bar_panel = UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), Color(0.1, 0.11, 0.15))
 	for i in TAB_KEYS.size():
 		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40)
 		b.toggle_mode = true
 		b.pressed.connect(select_tab.bind(i))
 		tab_buttons.append(b)
+
+
+## 긴 화면 (구현사항 17 §5a): 탭 줄은 맨 아래, 탭 내용이 늘어난다
+func fit_height(h: float) -> void:
+	h = maxf(h, SCREEN.y)
+	size = Vector2(SCREEN.x, h)
+	_bg.size = size
+	_tab_bar_panel.position.y = h - 200
+	for b in tab_buttons:
+		b.position.y = h - 190
+	for t in tabs:
+		t.size = Vector2(SCREEN.x, h - 340)
+	overlay_root.size = size
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			n.fit_to_parent()
 
 
 func select_tab(i: int) -> void:
@@ -161,6 +181,17 @@ func _purchase(id: String) -> void:
 
 func _on_purchase_finished(_id: String, granted: bool) -> void:
 	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
+
+
+## Android 뒤로 가기 (구현사항 17 §5): 맨 위 오버레이를 닫고, 없으면 끝내기 확인
+func back() -> void:
+	var kids := overlay_root.get_children()
+	kids.reverse()
+	for n in kids:
+		if n is Overlay and n.visible:
+			n.close()
+			return
+	confirm.ask(tr("QUIT_CONFIRM"), func() -> void: quit_requested.emit())
 
 
 ## 모드 버튼 / 협동 다시 하기

@@ -233,3 +233,75 @@ func test_double_ad_waiting_locks_exit_buttons() -> void:
 	assert_gt(app.ctx.profile.gold, g1)
 	assert_false(ro.lobby_button.disabled)
 	assert_false(ro.retry_button.disabled)
+
+
+# ---- 5단계: 뒤로 가기 (구현사항 17 §5) ----
+
+func test_back_during_match_does_nothing() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	s.step(0.05)
+	app.back()
+	assert_eq(app.current, s, "판 유지")
+	s.recipe_overlay.open()
+	app.back()
+	assert_false(s.recipe_overlay.visible, "열린 오버레이는 닫는다")
+	assert_eq(app.current, s)
+
+
+func test_back_on_result_goes_lobby() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var ads := app.ctx.ads as FakeAds
+	ads.hold = true
+	_match().result_overlay.double_button.pressed.emit()
+	app.back()
+	assert_true(app.current is MatchScreen, "2배 광고 대기 중에는 무시")
+	ads.resolve(false)
+	app.back()
+	assert_true(app.current is LobbyScreen)
+
+
+func test_back_on_title_quits() -> void:
+	app = _app()
+	var quit := [0]
+	app.quit_fn = func() -> void: quit[0] += 1
+	app.back()
+	assert_eq(quit[0], 1)
+
+
+func test_tall_screen_centers_match_and_fills_lobby() -> void:
+	var l := _lobby()
+	app.fit_screen(Vector2(1080, 2424))
+	assert_eq(l.size.y, 2424.0)
+	l.battle_tab.solo_button.pressed.emit()
+	assert_eq(_match().position.y, 252.0, "판 화면은 세로 가운데")
+
+
+## Android는 한 번 누름에 같은 프레임에 요청 두 번, 길게 누르면 약 400ms 뒤부터 반복 요청을 보낸다
+## (에뮬레이터 logcat 확인) → 마지막 요청에서 BACK_REPEAT_MS 안에 온 요청은 무시 (누르고 있는 동안 계속 연장)
+func test_back_request_debounced() -> void:
+	var lobby := _lobby()
+	var now := [1000]
+	app.now_ms_fn = func() -> int: return now[0]
+	lobby.settings.open()
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_false(lobby.settings.visible, "설정 닫힘")
+	assert_false(lobby.confirm.visible, "같은 순간 두 번째 요청은 무시")
+	for k in 3:
+		now[0] += 400
+		app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_false(lobby.confirm.visible, "길게 누름 반복은 무시")
+	now[0] += App.BACK_REPEAT_MS + 1
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	assert_true(lobby.confirm.visible, "손을 뗀 뒤 새로 누르면 받는다")
+
+
+## 최종 리뷰: 긴 화면에서 타이틀 위아래 띠를 눌러도 시작한다
+func test_title_fills_tall_screen() -> void:
+	app = _app()
+	app.fit_screen(Vector2(1080, 2424))
+	var t := app.current as TitleScreen
+	assert_true(t.get_global_rect().has_point(Vector2(540, 2410)), "아래 띠도 타이틀 입력 영역")
+	assert_true(t.get_global_rect().has_point(Vector2(540, 10)), "위 띠도")

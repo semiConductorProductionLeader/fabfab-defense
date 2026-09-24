@@ -46,6 +46,7 @@ func setup(p_ctx: MetaContext) -> void:
 	join_mode_button.pressed.connect(func() -> void: _show(_join))
 	copy_button.pressed.connect(func() -> void: DisplayServer.clipboard_set(code_label.text))
 	join_button.pressed.connect(_on_join)
+	code_edit.text_changed.connect(_on_code_typed)
 	ctx.matchmaker.room_created.connect(_on_room_created)
 	ctx.matchmaker.failed.connect(_on_failed)
 	ctx.matchmaker.matched.connect(_on_matched)
@@ -85,8 +86,21 @@ func _on_room_created(code: String) -> void:
 		code_label.text = code
 
 
+## 입력 중에 대문자로 바꾸고 코드 글자 밖은 지운다 (구현사항 17 §6)
+func _on_code_typed(t: String) -> void:
+	var out := ""
+	for ch in t.to_upper():
+		if Matchmaker.CODE_CHARS.contains(ch):
+			out += ch
+	if out != t:
+		code_edit.text = out
+		code_edit.caret_column = out.length()
+
+
 func _on_join() -> void:
 	error_label.text = ""
+	if _active:
+		ctx.matchmaker.cancel()
 	_active = true
 	ctx.matchmaker.join_room(code_edit.text.strip_edges().to_upper())
 

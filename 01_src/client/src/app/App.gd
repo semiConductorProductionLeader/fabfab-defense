@@ -5,6 +5,8 @@ extends Control
 const MATCH_SCENE := preload("res://scenes/Match.tscn")
 const LOCALES := ["ko", "en", "ja"]
 
+const BACK_REPEAT_MS := 600
+
 var ctx: MetaContext
 ## false면 _ready에서 시작하지 않는다 (테스트가 boot를 부른다)
 var auto_boot := true
@@ -13,10 +15,22 @@ var auto_process := true
 var current: Control
 ## 마지막 판 모드 ("solo" | "random" | "friend"). 다시 하기가 쓴다
 var last_mode := "solo"
+## 앱 종료 (테스트가 바꾼다)
+var quit_fn := Callable()
+## 뒤로 가기 요청 간격 판정용 시계 (테스트가 바꾼다)
+var now_ms_fn := func() -> int: return Time.get_ticks_msec()
+var _last_back_ms := -100000
+## 화면 크기 (가로 1080 고정, 세로는 기기에 따라 1920 이상 — keep_width, 구현사항 17 §5a)
+var screen := Vector2(1080, 1920)
+var _bg: ColorRect
 
 
 func _ready() -> void:
-	size = Vector2(1080, 1920)
+	_ensure_bg()
+	fit_screen(get_viewport_rect().size)
+	get_viewport().size_changed.connect(func() -> void: fit_screen(get_viewport_rect().size))
+	if not quit_fn.is_valid():
+		quit_fn = func() -> void: get_tree().quit()
 	if auto_boot:
 		if ctx == null:
 			ctx = MetaContext.create_default()
@@ -44,12 +58,67 @@ static func resolve_locale(setting: String, os_lang: String) -> String:
 	return os_lang if LOCALES.has(os_lang) else "en"
 
 
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			# Android는 한 번 누름에 같은 프레임에 요청을 두 번, 길게 누르면 반복 요청을 보낸다 (에뮬레이터 확인).
+			# 마지막 요청에서 BACK_REPEAT_MS 안에 온 요청은 무시하고 창을 연장한다 → 누르고 있는 동안 한 번만.
+			var t: int = now_ms_fn.call()
+			var fresh := t - _last_back_ms >= BACK_REPEAT_MS
+			_last_back_ms = t
+			if fresh:
+				back()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
+			if ctx != null:
+				ctx.save()
+
+
+## Android 뒤로 가기 (구현사항 17 §5)
+func back() -> void:
+	if current is TitleScreen:
+		quit_fn.call()
+	elif current != null and current.has_method("back"):
+		current.back()
+
+
+func _ensure_bg() -> void:
+	if _bg == null:
+		_bg = ColorRect.new()
+		_bg.color = ViewPalette.BACKGROUND
+		_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_bg)
+		move_child(_bg, 0)
+
+
+## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a)
+func fit_screen(s: Vector2) -> void:
+	screen = Vector2(1080, maxf(1920.0, s.y * 1080.0 / maxf(1.0, s.x)))
+	size = screen
+	_ensure_bg()
+	_bg.size = screen
+	_layout(current)
+
+
+func _layout(node: Control) -> void:
+	if node == null:
+		return
+	if node is LobbyScreen:
+		node.position = Vector2.ZERO
+		(node as LobbyScreen).fit_height(screen.y)
+	elif node is TitleScreen:
+		node.position = Vector2.ZERO
+		(node as TitleScreen).fit_height(screen.y)
+	else:
+		node.position = Vector2(0, (screen.y - 1920.0) / 2.0)
+
+
 func _swap(node: Control) -> void:
 	if current != null:
 		remove_child(current)
 		current.queue_free()
 	current = node
 	add_child(node)
+	_layout(node)
 
 
 func show_title() -> void:
@@ -62,6 +131,7 @@ func show_lobby() -> LobbyScreen:
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
+	l.quit_requested.connect(func() -> void: quit_fn.call())
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
 		show_lobby().settings.open())
