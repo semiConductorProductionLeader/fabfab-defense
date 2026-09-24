@@ -75,3 +75,50 @@ func test_long_run_keeps_invariants() -> void:
 		ids[e.id] = true
 		if i > 0:
 			assert_lt(sim.state.enemies[i - 1].id, e.id, "적은 ID 오름차순")
+
+
+const SKILL_UNITS := ["cpu", "gpu", "ram", "ssd", "mainboard", "psu", "gaming_pc", "server", "supercomp", "smartphone", "drone", "cooling_sys", "substrate", "capacitor", "resistor", "diode"]
+
+
+## 강한 스킬 유닛을 두 구역에 깔고 start_wave 직전 웨이브에서 시작한다 (보스·분열·오라·해킹까지 빨리 가기 위해).
+static func _skill_heavy_sim(seed_value: int, start_wave: int) -> Simulation:
+	var sim := TestSim.make(seed_value)
+	sim.state.counter_limit = 100000
+	WaveSystem.start_wave(sim.state, sim.defs, start_wave)
+	for zone in 2:
+		var tiles: Array = sim.defs.map.zone_tiles[zone]
+		for i in mini(tiles.size(), SKILL_UNITS.size()):
+			TestSim.put(sim, zone, SKILL_UNITS[(i + zone * 5) % SKILL_UNITS.size()], tiles[i])
+	return sim
+
+
+## 두 번 돌려 매 틱 해시를 비교하고, 나온 이벤트 종류를 돌려준다.
+func _run_pair(start_wave: int, ticks: int) -> Dictionary:
+	var a := _skill_heavy_sim(2024, start_wave)
+	var b := _skill_heavy_sim(2024, start_wave)
+	var rng_a := DetRng.new(99, 0)
+	var rng_b := DetRng.new(99, 0)
+	var seen := {}
+	for t in ticks:
+		a.step_tick(random_commands(a, rng_a))
+		b.step_tick(random_commands(b, rng_b))
+		for ev in a.state.events:
+			seen[ev["type"]] = true
+		if a.compute_hash() != b.compute_hash():
+			fail_test("tick %d 해시 불일치" % t)
+			return seen
+		if a.state.outcome != SimConst.Outcome.NONE:
+			break
+	gut.p("시작 %d → 틱 %d, 웨이브 %d, 결과 %d, 이벤트 %s" % [start_wave, a.state.tick, a.state.wave.number, a.state.outcome, seen.keys()])
+	return seen
+
+
+func test_skill_heavy_runs_match_every_tick() -> void:
+	var seen := _run_pair(19, 3000)
+	for ev_type in [SimConst.Ev.SKILL_TRIGGERED, SimConst.Ev.ENEMY_KILLED, SimConst.Ev.BOSS_CLEARED]:
+		assert_true(seen.has(ev_type), "이벤트 %d 가 한 번은 나와야 한다" % ev_type)
+
+
+func test_hacker_boss_run_matches_every_tick() -> void:
+	var seen := _run_pair(29, 3000)
+	assert_true(seen.has(SimConst.Ev.UNIT_HACKED))
