@@ -106,8 +106,9 @@ func _run(o: Dictionary) -> int:
 		d.advance(0.0)
 		OS.delay_msec(5)
 	tr.close()
-	var info := "player %d turn %d hashes %d outcome %d abandoned %s partner_dropped %s rejoined_at %d" % [
-		player, d.turn, d.hashes_compared, d.sim.state.outcome, d.is_abandoned(partner), partner_dropped[0], rejoined_at]
+	# delay: 서버가 두 사람의 핑으로 정한 입력 지연 (29 §6, 같은 기기는 3)
+	var info := "player %d turn %d hashes %d outcome %d abandoned %s partner_dropped %s rejoined_at %d delay %d" % [
+		player, d.turn, d.hashes_compared, d.sim.state.outcome, d.is_abandoned(partner), partner_dropped[0], rejoined_at, m["delay"]]
 	if d.desynced:
 		return _result(1, "desync: " + info)
 	if o["expect_abandon"]:

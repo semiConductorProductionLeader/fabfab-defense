@@ -4,6 +4,7 @@
 #  2) 한쪽이 턴 300에 나감 → 남은 쪽이 동료를 포기로 받고 N턴까지 진행
 #  3) drop: 한쪽이 턴 300에 끊고 2초 뒤 돌아옴 → 둘 다 N턴, desync 없음, 포기 없음 (27 §7)
 #  4) expire: 한쪽이 턴 300에 끊고 돌아오지 않음 → 재접속 대기(10초) 뒤 포기로 받고 N턴까지
+# 클라이언트는 매칭 때 게스트 계정을 등록한다(메모리). 서버 DB도 메모리 (29 §6)
 set -uo pipefail
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 cd "$(dirname "$0")/.."
@@ -20,7 +21,8 @@ elif J=$(/usr/libexec/java_home -v 25 2>/dev/null); then JAVA="$J/bin/java"
 else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-"$JAVA" -jar "$JAR" --server.port="$PORT" --game.reconnect-wait-ms=10000 > "$LOG_DIR/server.log" 2>&1 &
+"$JAVA" -jar "$JAR" --server.port="$PORT" --game.reconnect-wait-ms=10000 \
+  --spring.datasource.url=jdbc:h2:mem:e2e > "$LOG_DIR/server.log" 2>&1 &
 SPID=$!
 trap 'kill $SPID 2>/dev/null' EXIT
 for i in $(seq 1 60); do
