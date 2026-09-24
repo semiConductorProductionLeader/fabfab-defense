@@ -1,0 +1,49 @@
+class_name MatchMenuOverlay
+extends Overlay
+## 인게임 메뉴 (구현사항 19 §3): 안내(게임은 멈추지 않음), 사운드·진동, 판 나가기.
+## 단독 실행(ctx 없음)이면 사운드·진동을 숨긴다. 언어는 로비 설정에서만 바꾼다.
+
+signal leave_pressed
+
+var ctx: MetaContext
+var note_label: Label
+var sound_button: Button
+var vibration_button: Button
+var leave_button: Button
+
+
+func _init() -> void:
+	super()
+	build_panel(Vector2(90, 560), Vector2(900, 760), tr("MENU"))
+	note_label = UiKit.label(panel, Vector2(30, 120), Vector2(840, 60), 34)
+	note_label.text = tr("MENU_NO_PAUSE")
+	note_label.modulate = ViewPalette.WARN
+	sound_button = UiKit.button(panel, Vector2(30, 220), Vector2(840, 120), "", 38)
+	vibration_button = UiKit.button(panel, Vector2(30, 370), Vector2(840, 120), "", 38)
+	leave_button = UiKit.button(panel, Vector2(30, 580), Vector2(840, 130), tr("LEAVE_MATCH"), 42)
+	leave_button.modulate = ViewPalette.DANGER
+	sound_button.pressed.connect(_toggle.bind("sound"))
+	vibration_button.pressed.connect(_toggle.bind("vibration"))
+	leave_button.pressed.connect(func() -> void: leave_pressed.emit())
+	setup(null)
+
+
+func setup(p_ctx: MetaContext) -> void:
+	ctx = p_ctx
+	sound_button.visible = ctx != null
+	vibration_button.visible = ctx != null
+	refresh()
+
+
+func refresh() -> void:
+	if ctx == null:
+		return
+	var s := ctx.profile.settings
+	sound_button.text = "%s: %s" % [tr("SOUND"), tr("ON" if s.get("sound", true) else "OFF")]
+	vibration_button.text = "%s: %s" % [tr("VIBRATION"), tr("ON" if s.get("vibration", true) else "OFF")]
+
+
+func _toggle(key: String) -> void:
+	ctx.profile.settings[key] = not ctx.profile.settings.get(key, true)
+	ctx.save()
+	refresh()

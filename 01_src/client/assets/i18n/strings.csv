@@ -160,3 +160,9 @@ PASS_TIER_MAX,{t}단계 · 최대,Tier {t} · Max,{t}段階・最大
 PREMIUM_BUY,프리미엄 구매,Buy premium,プレミアム購入
 PRICE_DIAMONDS,다이아 {n},{n} diamonds,ダイヤ {n}
 QUIT_CONFIRM,게임을 끝낼까요?,Quit the game?,ゲームを終了しますか？
+MENU,메뉴,Menu,メニュー
+MENU_NO_PAUSE,게임은 멈추지 않습니다,The game keeps running,ゲームは止まりません
+LEAVE_MATCH,판 나가기,Leave match,対戦をやめる
+LEAVE_CONFIRM_SOLO,판을 포기할까요? 지금 웨이브까지의 보상을 받습니다.,Give up this match? You get the reward for the waves reached.,この対戦をあきらめますか？到達したウェーブまでの報酬を受け取ります。
+LEAVE_CONFIRM_COOP,판에서 나갈까요? 보상을 받지 못하고 동료가 두 구역을 이어받습니다.,Leave this match? You get no reward and your partner takes over both zones.,対戦から抜けますか？報酬はもらえず、仲間が両方のエリアを引き継ぎます。
+REASON_FORFEIT,포기,Gave up,ギブアップ

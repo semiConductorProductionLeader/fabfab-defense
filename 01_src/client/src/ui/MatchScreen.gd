@@ -17,6 +17,10 @@ var ctx: MetaContext
 ## 이번 판 보상 (판이 끝난 뒤, standalone이 아닐 때)
 var reward_model: ResultRewardModel
 var _ad_waiting := false
+## 포기 보상을 받는 최소 깬 웨이브 수 (구현사항 19 §4)
+const FORFEIT_MIN_CLEARED := 5
+## 인게임 메뉴에서 혼자 하기 판을 포기했다: 진행을 멈추고 결과 화면 (구현사항 19 §4)
+var forfeited := false
 
 var raw: Dictionary
 var defs: Defs
@@ -41,6 +45,9 @@ var upgrade_overlay: UpgradeOverlay
 var unit_info: UnitInfoPanel
 var emote_picker: EmotePicker
 var result_overlay: ResultOverlay
+## 인게임 메뉴와 나가기 확인 (구현사항 19)
+var menu: MatchMenuOverlay
+var confirm: ConfirmOverlay
 var toast: Toast
 var banner: Banner
 ## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
@@ -177,6 +184,7 @@ func _ensure_built() -> void:
 	overlay_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay_root)
 	hud.speed_button.pressed.connect(_on_speed)
+	hud.menu_button.pressed.connect(func() -> void: menu.open())
 	action_bar.zone_pressed.connect(_on_zone)
 	action_bar.slot_pressed.connect(_on_slot)
 	action_bar.recipe_pressed.connect(_on_recipe)
@@ -187,6 +195,9 @@ func _ensure_built() -> void:
 
 ## 한 프레임 진행.
 func step(delta: float) -> void:
+	if forfeited:
+		_advance_overlays(delta)
+		return
 	session.advance(delta)
 	for ev in session.take_events():
 		_on_event(ev)
@@ -363,7 +374,11 @@ func _build_overlays() -> void:
 	unit_info = UnitInfoPanel.new()
 	emote_picker = EmotePicker.new()
 	result_overlay = ResultOverlay.new()
-	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, result_overlay]:
+	menu = MatchMenuOverlay.new()
+	menu.setup(ctx)
+	menu.leave_pressed.connect(leave)
+	confirm = ConfirmOverlay.new()
+	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, confirm]:
 		overlay_root.add_child(n)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
@@ -394,7 +409,13 @@ func _build_overlays() -> void:
 func _grant_reward() -> void:
 	if standalone or ctx == null or reward_model != null:
 		return
-	var reward := MatchRewards.compute(ctx.meta, MatchRewards.result_from_state(session.sim.state))
+	var result := MatchRewards.result_from_state(session.sim.state)
+	var reward := {"gold": 0, "xp": 0}
+	if forfeited:
+		# 포기 (구현사항 19 §4): 깬 웨이브까지의 패배 보상, 깬 웨이브가 적으면 없음
+		result["wave_reached"] = maxi(0, result["wave_reached"] - 1)
+	if not forfeited or result["wave_reached"] >= FORFEIT_MIN_CLEARED:
+		reward = MatchRewards.compute(ctx.meta, result)
 	MatchRewards.apply(ctx.profile, ctx.meta, ctx.now(), reward, false)
 	ctx.save()
 	reward_model = ResultRewardModel.new(reward)
@@ -433,8 +454,8 @@ func _grant_double() -> void:
 	result_overlay.show_reward(reward_model)
 
 
-## Android 뒤로 가기 (구현사항 17 §5). 결과 화면이면 로비로(광고 대기 중 무시),
-## 아니면 맨 위 오버레이를 닫고, 판 도중에는 아무것도 하지 않는다
+## Android 뒤로 가기 (구현사항 17 §5, 19 §5). 결과 화면이면 로비로(광고 대기 중 무시),
+## 아니면 맨 위 오버레이를 닫고, 열린 오버레이가 없으면 메뉴를 연다 (판을 버리지 않는다)
 func back() -> void:
 	if result_overlay != null and result_overlay.visible:
 		if not standalone and not _ad_waiting:
@@ -448,11 +469,41 @@ func back() -> void:
 		if n is Overlay and n.visible:
 			n.close()
 			return
+	if session != null:
+		menu.open()
+
+
+## 판 나가기 (구현사항 19 §4): 확인을 받은 뒤 혼자 하기 = 포기(패배 보상), 협동 = 보상 없이 로비로.
+## 판이 끝난 뒤(결과 화면)에는 무시한다
+func leave() -> void:
+	if session == null or forfeited or session.sim.state.outcome != SimConst.Outcome.NONE:
+		return
+	var solo := session.recording.config.solo
+	confirm.ask(tr("LEAVE_CONFIRM_SOLO" if solo else "LEAVE_CONFIRM_COOP"), _do_leave.bind(solo))
+
+
+func _do_leave(solo: bool) -> void:
+	if forfeited or session.sim.state.outcome != SimConst.Outcome.NONE:
+		return
+	menu.close()
+	if not solo:
+		if standalone:
+			start(null, 0)
+		else:
+			exit_requested.emit("lobby")
+		return
+	forfeited = true
+	for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker]:
+		n.visible = false
+	result_overlay.show_outcome(session.sim.state, session.kills, true)
+	_grant_reward()
+	result_overlay.show_reward(reward_model)
 
 
 ## 새 판: 열려 있던 오버레이를 모두 닫는다.
 func _on_started() -> void:
 	reward_model = null
+	forfeited = false
 	_ad_waiting = false
 	for n: Control in overlay_root.get_children():
 		n.visible = false
@@ -510,7 +561,7 @@ func _on_overlay_event(ev: Dictionary) -> void:
 				last_bubble_text = EmotePicker.EMOTES[e]
 				_bubbles[p].show_text(last_bubble_text)
 		E.OUTCOME:
-			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker]:
+			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, confirm]:
 				n.visible = false
 			result_overlay.show_outcome(session.sim.state, session.kills)
 			_grant_reward()
