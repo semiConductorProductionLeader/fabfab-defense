@@ -1,0 +1,123 @@
+class_name MatchGuide
+extends RefCounted
+## 첫 판 안내 규칙 (구현사항 89 §2). 화면 층에서 판 상태만 읽는다 — Sim은 바꾸지 않는다.
+## 단계는 순서대로, 본 적 없는 첫 단계만 본다. 앞 단계가 끝나야 뒤 단계로.
+
+const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
+## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
+const SHOW_MAX := {"combine": 10.0, "upgrade": 10.0, "counter": 6.0}
+const EPS := 0.000001
+
+var _done: Array[String] = []
+var _new_done: Array[String] = []
+## 지금 단계가 보인 시간
+var _shown := 0.0
+var _shown_step := ""
+
+
+func _init(done: Array) -> void:
+	for s: Variant in done:
+		if s is String and not _done.has(s):
+			_done.append(s)
+
+
+## 지금 보여 줄 단계 id ("" = 없음)
+func update(state: MatchState, defs: Defs, zone: int, delta: float) -> String:
+	if state.outcome != SimConst.Outcome.NONE:
+		return ""
+	var p := state.players[zone]
+	for step in STEPS:
+		if _done.has(step):
+			continue
+		if _ended(step, state, defs, p):
+			_finish(step)
+			continue
+		if not _visible(step, state, defs, p):
+			return ""
+		if _shown_step != step:
+			_shown_step = step
+			_shown = 0.0
+		if SHOW_MAX.has(step) and _shown + EPS >= SHOW_MAX[step]:
+			_finish(step)
+			continue
+		_shown += delta
+		return step
+	return ""
+
+
+## 이번에 새로 끝난 단계들 (저장용). 한 번 꺼내면 빈다
+func take_done() -> Array[String]:
+	var out := _new_done
+	_new_done = []
+	return out
+
+
+func skip_all() -> void:
+	for step in STEPS:
+		if not _done.has(step):
+			_finish(step)
+
+
+func finished() -> bool:
+	for step in STEPS:
+		if not _done.has(step):
+			return false
+	return true
+
+
+func _finish(step: String) -> void:
+	_done.append(step)
+	_new_done.append(step)
+
+
+func _ended(step: String, state: MatchState, _defs: Defs, p: PlayerState) -> bool:
+	match step:
+		"slot":
+			return _has_unit(p) or not p.pending_slot.is_empty()
+		"place":
+			return not p.tiles.is_empty()
+		"combine":
+			return _max_grade(p) >= 2
+		"upgrade":
+			return p.grade_levels.any(func(lv: int) -> bool: return lv >= 1)
+	return false
+
+
+func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool:
+	match step:
+		"slot":
+			return true
+		"place":
+			return _bench_count(p) > 0
+		"combine":
+			for r in defs.recipes:
+				if RecipeBookModel.row(p, r)["can_combine"]:
+					return true
+			return false
+		"upgrade":
+			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0])
+		"counter":
+			return state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
+	return false
+
+
+static func _bench_count(p: PlayerState) -> int:
+	var n := 0
+	for u in p.bench:
+		if u != null:
+			n += 1
+	return n
+
+
+static func _has_unit(p: PlayerState) -> bool:
+	return _bench_count(p) > 0 or not p.tiles.is_empty()
+
+
+static func _max_grade(p: PlayerState) -> int:
+	var g := -1
+	for u in p.bench:
+		if u != null:
+			g = maxi(g, u.def.grade)
+	for t in p.tiles:
+		g = maxi(g, (p.tiles[t] as UnitState).def.grade)
+	return g
