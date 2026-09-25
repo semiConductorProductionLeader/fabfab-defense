@@ -206,14 +206,19 @@ func _build_belts(data: Dictionary, root: String) -> void:
 			fbox.clip_contents = true
 			fbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			box.add_child(fbox)
-			var r := _belt_rect(fbox, fl["tex"], root)
+			# "frames" (53 §2): 가로로 붙인 장, 폭이 0이면 고를 장이 없으니 뺀다
+			var frames: bool = fl["axis"] == "frames"
+			var r := _belt_rect(fbox, fl["tex"], root) if not frames or int(fl["w"]) > 0 else null
 			if r == null:
 				fbox.queue_free()
 				continue
-			r.stretch_mode = TextureRect.STRETCH_TILE
 			var ts := r.texture.get_size()
-			r.size = Vector2(float(fl["w"]) + ts.x, float(fl["h"])) if fl["axis"] == "x" \
-				else Vector2(float(fl["w"]), float(fl["h"]) + ts.y)
+			if frames:
+				r.set_meta("frames", maxi(1, int(ts.x) / int(fl["w"])))
+			else:
+				r.stretch_mode = TextureRect.STRETCH_TILE
+				r.size = Vector2(float(fl["w"]) + ts.x, float(fl["h"])) if fl["axis"] == "x" \
+					else Vector2(float(fl["w"]), float(fl["h"]) + ts.y)
 			r.set_meta("cfg", fl)
 			floors.append(r)
 		var unders: Array[TextureRect] = []
@@ -351,6 +356,9 @@ func _place_belts() -> void:
 			fbox.position = (Vector2(fl["x"], fl["y"]) - at) * ps
 			fbox.size = Vector2(fl["w"], fl["h"]) * ps
 			r.scale = Vector2.ONE * ps
+			if r.has_meta("frames"):
+				r.position = Vector2(-(d % int(r.get_meta("frames"))) * int(fl["w"]) * ps, 0)
+				continue
 			var x_axis: bool = fl["axis"] == "x"
 			var tl := r.texture.get_width() if x_axis else r.texture.get_height()
 			var o := d % tl - tl if int(fl["dir"]) > 0 else -(d % tl)

@@ -170,7 +170,9 @@ func test_title_belts() -> void:
 			assert_not_null(tex, fl["tex"])
 			if tex == null:
 				continue
-			if fl["axis"] == "x":
+			if fl["axis"] == "frames":
+				assert_eq(tex.get_size(), Vector2(17 * int(fl["w"]), int(fl["h"])), fl["tex"] + " 17장")
+			elif fl["axis"] == "x":
 				assert_eq(tex.get_height(), int(fl["h"]), fl["tex"] + " 높이 = 바닥 높이")
 			else:
 				assert_eq(tex.get_width(), int(fl["w"]), fl["tex"] + " 폭 = 바닥 폭")
@@ -275,6 +277,155 @@ func test_title_ramp_rails_keep_width() -> void:
 			if img.get_pixel(x, y).get_luminance() > 0.72:
 				light += 1
 		assert_eq(light, 6, "행 %d 밝은 레일 칸 (3+3)" % y)
+
+
+## 53 §2: 위쪽 벨트 곡선은 새로 그린 17장 (흐른 거리 d mod 17)
+func _upper_curve() -> Dictionary:
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var upper: Dictionary = data["lanes"].filter(func(l: Dictionary) -> bool: return l["name"] == "upper")[0]
+	var fr: Array = upper["floors"].filter(func(fl: Dictionary) -> bool: return fl["axis"] == "frames")
+	assert_eq(fr.size(), 1, "곡선 frames 바닥 하나")
+	if fr.is_empty():
+		return {}
+	var img := (load(root + fr[0]["tex"] + ".png") as Texture2D).get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	return {"lane": upper, "fl": fr[0], "img": img}
+
+
+## 곡선 장 f의 그림 좌표 (x, y) 색 (상자 밖이면 투명)
+func _curve_px(c: Dictionary, f: int, x: int, y: int) -> Color:
+	var fl: Dictionary = c["fl"]
+	var q := Vector2i(x - int(fl["x"]), y - int(fl["y"]))
+	if q.x < 0 or q.y < 0 or q.x >= int(fl["w"]) or q.y >= int(fl["h"]):
+		return Color(0, 0, 0, 0)
+	var col := (c["img"] as Image).get_pixel(f * int(fl["w"]) + q.x, q.y)
+	return col if col.a > 0.5 else Color(0, 0, 0, 0)  # 투명 칸의 색 값은 가져오기가 바꿀 수 있어 하나로
+
+
+func _chipish(c: Color) -> bool:
+	var sat := maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
+	return c.a > 0.5 and sat > 0.45 and c.r > c.g
+
+
+func test_title_upper_curve_has_no_chip() -> void:
+	var c := _upper_curve()
+	if c.is_empty():
+		return
+	var fl: Dictionary = c["fl"]
+	# 장마다 칩 색 없음
+	for f in 17:
+		var n := 0
+		for y in int(fl["h"]):
+			for x in int(fl["w"]):
+				if _chipish(_curve_px(c, f, int(fl["x"]) + x, int(fl["y"]) + y)):
+					n += 1
+		assert_eq(n, 0, "장 %d 칩 색" % f)
+	# 원본 위에 아래 덮개 + 곡선 0장: 곡선에 박혀 있던 칩(124~160, 476~508)과 그 왼쪽 칩(u2, 78~128, 480~494) 자리에 칩 색 없음
+	var base := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	base.convert(Image.FORMAT_RGBA8)
+	var root := "res://assets/sprites/bg/title/"
+	for o: Dictionary in c["lane"]["under"]:
+		var u := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+		u.convert(Image.FORMAT_RGBA8)
+		base.blend_rect(u, Rect2i(Vector2i.ZERO, u.get_size()), Vector2i(o["x"], o["y"]))
+	var one := (c["img"] as Image).get_region(Rect2i(0, 0, int(fl["w"]), int(fl["h"])))
+	base.blend_rect(one, Rect2i(Vector2i.ZERO, one.get_size()), Vector2i(fl["x"], fl["y"]))
+	for r: Rect2i in [Rect2i(124, 476, 36, 32), Rect2i(78, 480, 50, 14)]:
+		var n := 0
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if _chipish(base.get_pixel(x, y)):
+					n += 1
+		assert_eq(n, 0, "%s 칩 색" % r)
+
+
+func test_title_upper_curve_flows_on_surface_only() -> void:
+	var c := _upper_curve()
+	if c.is_empty():
+		return
+	var fl: Dictionary = c["fl"]
+	var floor1 := (load("res://assets/sprites/bg/title/belt_upper_floor1.png") as Texture2D).get_image()
+	floor1.convert(Image.FORMAT_RGBA8)
+	var pal := {}
+	for y in floor1.get_height():
+		for x in floor1.get_width():
+			pal[floor1.get_pixel(x, y).to_html()] = true
+	var moving := 0
+	for y in int(fl["h"]):
+		for x in int(fl["w"]):
+			var gx := int(fl["x"]) + x
+			var gy := int(fl["y"]) + y
+			var first := _curve_px(c, 0, gx, gy)
+			for f in range(1, 17):
+				var cf := _curve_px(c, f, gx, gy)
+				if cf != first:
+					moving += 1
+					assert_true(pal.has(cf.to_html()) and pal.has(first.to_html()),
+						"(%d, %d) 바뀌는 칸은 바닥 무늬 색뿐 (테두리·레일은 고정)" % [gx, gy])
+					break
+	assert_gt(moving, 100, "곡선 바닥이 흐름")
+
+
+func test_title_upper_curve_joins_floors() -> void:
+	var c := _upper_curve()
+	if c.is_empty():
+		return
+	var fl: Dictionary = c["fl"]
+	assert_eq(int(fl["x"]) + int(fl["w"]), 166, "오른쪽 끝 = 위 바닥 시작")
+	assert_eq(int(fl["x"]), 128, "왼쪽 끝 = 가운데 바닥 끝")
+	var base := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	base.convert(Image.FORMAT_RGBA8)
+	var floor1 := (load("res://assets/sprites/bg/title/belt_upper_floor1.png") as Texture2D).get_image()
+	floor1.convert(Image.FORMAT_RGBA8)
+	var mid: Dictionary = c["lane"]["floors"].filter(func(f: Dictionary) -> bool: return f["tex"] == "belt_upper_floor1")[0]
+	assert_eq([int(mid["x"]), int(mid["y"]), int(mid["w"]), int(mid["h"])], [78, 494, 50, 14], "가운데 바닥은 위 테두리·레일을 덮지 않음")
+	for d in 17:
+		# 테두리·레일 행은 옆 벨트의 깨끗한 열과 같은 색
+		for y: int in [462, 463, 464, 465, 479, 480]:
+			assert_eq(_curve_px(c, d, 165, y), base.get_pixel(170, y), "d %d 오른쪽 이음 행 %d" % [d, y])
+		for y: int in [491, 492, 493, 508, 509, 510, 511, 512]:
+			assert_eq(_curve_px(c, d, 128, y), base.get_pixel(120, y), "d %d 왼쪽 이음 행 %d" % [d, y])
+		# 바닥 무늬: 가운데 바닥 x 127은 조각 (49 + d) 열 → 곡선 x 128은 (50 + d) 열, x 165는 (15 + d) 열
+		assert_eq(_curve_px(c, d, 128, 500), floor1.get_pixel((50 + d) % 17, 500 - 494), "d %d 왼쪽 무늬" % d)
+		assert_eq(_curve_px(c, d, 165, 471), floor1.get_pixel((15 + d) % 17, 471 - 465), "d %d 오른쪽 무늬" % d)
+
+
+func test_title_upper_curve_keeps_building_outline() -> void:
+	# 53 최종 리뷰 I-1: 옛 흔적 채우기가 초록 건물 윤곽선(x 163~165)을 넘어 건물 면 청록을 밖으로 끌어오지 않는다
+	var c := _upper_curve()
+	if c.is_empty():
+		return
+	var base := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	base.convert(Image.FORMAT_RGBA8)
+	var face := [Color.html("7cbfa6"), Color.html("6bc7a6")]
+	var leaked := []
+	for y in range(455, 520):
+		for x in range(128, 165):
+			var n := _curve_px(c, 0, x, y)
+			if n.a > 0.5 and n in face and not base.get_pixel(x, y) in face:
+				leaked.append(Vector2i(x, y))
+	assert_eq(leaked, [], "건물 면 색이 윤곽선 밖에 새로 생김")
+
+
+func test_title_upper_chips_ride_on_curve() -> void:
+	var c := _upper_curve()
+	if c.is_empty():
+		return
+	var path: Array = c["lane"]["path"]
+	var pts := PackedVector2Array()
+	for p: Array in path:
+		pts.append(Vector2(p[0], p[1]))
+	var total := AmbientLayer.path_length(pts)
+	var on := 0
+	for s in range(0, int(total)):
+		var p := AmbientLayer.path_point(pts, s)
+		if p.x < 129 or p.x >= 165:
+			continue
+		# 칩 가운데 아래 3px이 곡선 벨트 위 (칩은 가운데선보다 조금 위에 실림)
+		assert_gt(_curve_px(c, 0, floori(p.x), floori(p.y) + 3).a, 0.5, "칩 길 %s" % p)
+		on += 1
+	assert_gt(on, 20)
 
 
 func test_title_big_chip_is_erased() -> void:
