@@ -18,9 +18,12 @@ def main():
     jobs={}
     for n in names:
         it=kit["items"][n]
-        d=(kit["button"].format(c=it["c"]) if it.get("kind")=="button" else it["desc"])+kit["common"]
+        kind=it.get("kind")
+        d=(kit[kind].format(c=it["c"]) if kind in ("button","bar") else it["desc"])+kit["common"]
         st=style if "style" not in it else base64.b64encode(open(os.path.join(HERE,it["style"]),"rb").read()).decode()
-        args={"description":d,"width":384,"height":384,"no_background":False,"style_image_base64":st,"pieces":piece,"name":"kit_"+n}
+        # 막대(109 §3)는 가로로 긴 알약: 688×384 (16:9, 조각 좌표 512×288)
+        wh=it.get("size",[384,384])
+        args={"description":d,"width":wh[0],"height":wh[1],"no_background":False,"style_image_base64":st,"pieces":it.get("pieces",piece),"name":"kit_"+n}
         while True:
             t=text(call("create_ui_asset",args)); m=re.search(r"(?:ui_asset_id|id): (\S+)",t)
             if m: jobs[n]=m.group(1); break
@@ -35,7 +38,7 @@ def main():
                 src=os.path.join(raw,n+".png")
                 subprocess.run(["curl","-sf","--retry","6","-o",src,url],check=True)
                 dst=os.path.join(ROOT,"assets/sprites/ui/skin",n+".png")
-                r=subprocess.run([sys.executable,os.path.join(HERE,"pack_ui_kit.py"),src,dst]+[str(v) for v in it.get("crop",[])],capture_output=True,text=True)
+                r=subprocess.run([sys.executable,os.path.join(HERE,"pack_ui_kit.py"),src,dst]+[str(v) for v in it.get("crop",[])]+(["--k=%d" % it["k"]] if "k" in it else []),capture_output=True,text=True)
                 print("done",n,r.stdout.strip(),r.stderr.strip()[-200:],flush=True)
                 if r.returncode==0: kit.setdefault("margins",{})[n]=json.loads(r.stdout)
                 kit["jobs"][n]=j; del jobs[n]

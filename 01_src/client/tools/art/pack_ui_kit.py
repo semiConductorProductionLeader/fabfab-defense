@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """PixelLab UI 부품 그림 → 9분할 스킨 (구현사항 63 §3-2). 색은 그대로 둔다.
-사용: pack_ui_kit.py <원본.png> <결과.png> [x y w h]   (x y w h: 원본에서 먼저 자를 사각형 — 키트로 나온 그림에서 하나 고를 때)
+사용: pack_ui_kit.py <원본.png> <결과.png> [x y w h] [--k=N]   (x y w h: 원본에서 먼저 자를 사각형 — 키트로 나온 그림에서 하나 고를 때)
 1) 바깥 배경 지움: 그림 가장자리에서 어두운 유채색 외곽선(남색)을 넘지 않고 닿는 픽셀을 모두 투명으로 (체크무늬·흰 바탕 모두).
 2) 불투명 사각형으로 자름.
 3) 여백: 좌·우 = 모서리 둥근 폭(맨 윗줄 투명 폭과 x=0에 닿기 시작하는 행 중 큰 값) + 2,
    위 = 가운데 열에서 면 색이 시작하는 곳, 아래 = 면 색이 끝난 뒤(아래 두께) — 둘 다 모서리보다 작지 않게.
 4) 늘어나는 가운데 행·열을 대표 하나로.
-5) 1/2 최근접 축소. 여백(축소 뒤)을 JSON 한 줄로 출력."""
+5) 1/K 최근접 축소 (기본 2, 막대처럼 얇게 쓰는 것은 --k=4, 109 §3). 여백(축소 뒤)을 JSON 한 줄로 출력."""
 import json,sys
 from collections import Counter,deque
 from PIL import Image
@@ -16,7 +16,10 @@ def dark(c): return c[3]>128 and (0.3*c[0]+0.59*c[1]+0.11*c[2])<80
 def gray(c): return abs(c[0]-c[1])<6 and abs(c[1]-c[2])<6
 def wall(c): return dark(c) and not gray(c)
 def main():
-    a=sys.argv[1:]
+    global K
+    a=[v for v in sys.argv[1:] if not v.startswith("--k=")]
+    for v in sys.argv[1:]:
+        if v.startswith("--k="): K=int(v[4:])
     im=Image.open(a[0]).convert("RGBA")
     if len(a)>=6:
         x,y,w,h=map(int,a[2:6]); im=im.crop((x,y,x+w,y+h))

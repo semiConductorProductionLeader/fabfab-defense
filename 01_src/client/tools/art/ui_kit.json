@@ -41,6 +41,65 @@
   },
   "panel_mint": {
    "desc": "one plain rounded rectangle toolbar panel, soft mint teal face, soft light highlight along the top inner edge, darker teal thick bottom lip for a chunky 3D look"
+  },
+  "bar_track": {
+   "desc": "one plain long horizontal rounded pill shaped empty progress bar slot, deep dark navy blue recessed groove, darker inner shadow along the top inside edge, slight lighter navy along the bottom inside",
+   "size": [
+    688,
+    384
+   ],
+   "pieces": [
+    {
+     "id": "p",
+     "kind": "rounded_rect",
+     "x": 24,
+     "y": 94,
+     "w": 464,
+     "h": 100,
+     "radius": 50
+    }
+   ],
+   "k": 4
+  },
+  "bar_green": {
+   "kind": "bar",
+   "c": "bright lime green",
+   "size": [
+    688,
+    384
+   ],
+   "pieces": [
+    {
+     "id": "p",
+     "kind": "rounded_rect",
+     "x": 24,
+     "y": 94,
+     "w": 464,
+     "h": 100,
+     "radius": 50
+    }
+   ],
+   "k": 4
+  },
+  "bar_blue": {
+   "kind": "bar",
+   "c": "sky blue",
+   "size": [
+    688,
+    384
+   ],
+   "pieces": [
+    {
+     "id": "p",
+     "kind": "rounded_rect",
+     "x": 24,
+     "y": 94,
+     "w": 464,
+     "h": 100,
+     "radius": 50
+    }
+   ],
+   "k": 4
   }
  },
  "jobs": {
@@ -53,7 +112,10 @@
   "btn_yellow": "7da03cda-996a-4447-b3af-d9576b3f59ca",
   "btn_grey": "ecd25867-03fe-4d3d-af2d-7fe31e85a7a0",
   "panel_cream": "3a4954c6-256a-4c5d-8da6-ca3884da3b7d",
-  "panel_mint": "b588686c-f095-4aec-bf4f-fccb81a25eae"
+  "panel_mint": "b588686c-f095-4aec-bf4f-fccb81a25eae",
+  "bar_green": "18042e17-874f-4f6e-8105-cb6ef2ff05ce",
+  "bar_track": "43cc3a68-186e-4d42-bd53-ad5327ba0461",
+  "bar_blue": "fd147af0-9b25-414b-901c-962bfbc3f576"
  },
  "margins": {
   "btn_green": {
@@ -105,6 +167,22 @@
    "side": 18,
    "top": 16,
    "bottom": 18
+  },
+  "bar_track": {
+   "side": 16,
+   "top": 16,
+   "bottom": 16
+  },
+  "bar_green": {
+   "side": 19,
+   "top": 16,
+   "bottom": 16
+  },
+  "bar_blue": {
+   "side": 16,
+   "top": 15,
+   "bottom": 15
   }
- }
+ },
+ "bar": "one plain long horizontal rounded pill shaped progress bar fill, {c}, glossy, a lighter {c} highlight band along the top inside, darker {c} shade along the bottom inside"
 }

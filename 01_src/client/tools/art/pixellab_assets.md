@@ -213,3 +213,12 @@
 | supercomp | `9b662056-d5c3-4b94-800d-0b7b24c6f4f6` |
 | transistor | `2aff85a5-0ebe-407e-bfa6-c5ce884c7693` |
 | tungsten | `a1ffaeda-4964-48ab-bc78-a717e6bb5a56` |
+
+## 8l 카드 막대 (2026-09-26, 구현사항 109)
+
+| 파일 | 도구 | id |
+|------|------|----|
+| `assets/sprites/ui/skin/bar_track.png` | create_ui_asset 688×384 가로 알약 (`ui_kit.json`) → `pack_ui_kit.py --k=4` | `43cc3a68-186e-4d42-bd53-ad5327ba0461` |
+| `assets/sprites/ui/skin/bar_green.png` | 같음 | `18042e17-874f-4f6e-8105-cb6ef2ff05ce` |
+| `assets/sprites/ui/skin/bar_blue.png` | 같음 | `fd147af0-9b25-414b-901c-962bfbc3f576` |
+| `assets/sprites/ui/card.png` | create_image_pixen 32×32 no_background (`images.json`) | `d8ee551b-30f7-49fe-a942-a7af1ce79e85` |

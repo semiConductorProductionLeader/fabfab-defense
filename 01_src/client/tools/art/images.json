@@ -586,5 +586,17 @@
    "detail": "medium detail",
    "description": "huge mountain pile of faceted cyan diamond gems with a small golden crown on top, sparkles, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
   }
+ },
+ {
+  "out": "assets/sprites/ui/card.png",
+  "args": {
+   "description": "small upright collectible game card icon, sky blue card face with a thick white border and a tiny yellow star in the middle, slightly tilted, cute casual mobile game",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail"
+  }
  }
 ]

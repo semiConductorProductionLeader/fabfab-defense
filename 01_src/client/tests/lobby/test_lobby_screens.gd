@@ -1233,13 +1233,15 @@ func test_unit_cards_clash_style() -> void:
 	assert_eq(t.card_texts["silicon"].get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
 	assert_eq(t.card_texts["silicon"].text, "0/%d" % need)
 	assert_eq(t.card_bars["silicon"].size.x, 0.0)
-	assert_eq(t.card_bars["silicon"].color, UnitsTab.BAR_BLUE)
+	assert_eq(UiTheme.kit_name(t.card_fills["silicon"].get_theme_stylebox("panel")), "bar_blue")
+	assert_eq(t.card_icons["silicon"].texture.resource_path, UnitsTab.CARD_ICON, "아직이면 카드 그림")
 	p.gold = 100000
 	p.cards["silicon"] = need
 	t.refresh()
 	assert_eq(t.card_texts["silicon"].text, "%d/%d" % [need, need])
 	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "가득")
-	assert_eq(t.card_bars["silicon"].color, UnitsTab.BAR_GREEN, "강화 가능 초록")
+	assert_eq(UiTheme.kit_name(t.card_fills["silicon"].get_theme_stylebox("panel")), "bar_green", "강화 가능 초록")
+	assert_eq(t.card_icons["silicon"].texture.resource_path, UnitsTab.UPGRADE_ICON, "강화 가능이면 위 화살표")
 	p.cards["silicon"] = need * 2
 	t.refresh()
 	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "넘쳐도 가득까지")
@@ -1248,6 +1250,22 @@ func test_unit_cards_clash_style() -> void:
 	assert_eq(t.level_labels["germanium"].text, "Lv %d" % ul["max_level"])
 	assert_eq(t.card_texts["germanium"].text, tr("UPGRADE_MAX"))
 	assert_eq(t.card_bars["germanium"].size.x, UnitsTab.BAR.x)
+	p.cards["silicon"] = need / 2
+	t.refresh()
+	# 아이콘이 덮는 왼쪽 FILL_START를 뺀 나머지에 비율을 매긴다 (109 §2, 최종 리뷰 I-1)
+	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.FILL_START + floorf((UnitsTab.BAR.x - UnitsTab.FILL_START) * (need / 2) / float(need)), "보이는 폭 = 비율")
+	var tung_need: int = ul["upgrade_cards"][p.unit_level("tungsten") - 1]
+	p.cards["tungsten"] = 1
+	t.refresh()
+	assert_gt(t.card_bars["tungsten"].size.x, UnitsTab.FILL_START, "1/%d도 아이콘 밖에 보인다" % tung_need)
+	assert_eq(t.card_fills["silicon"].size, UnitsTab.BAR, "채움 그림은 홈 크기 그대로 (잘라 보임)")
+	assert_true(t.card_bars["silicon"].clip_contents)
+	for u: UnitDef in app.ctx.defs.units:
+		assert_eq(UiTheme.kit_name(t.card_tracks[u.id].get_theme_stylebox("panel")), "bar_track")
+		var ic: TextureRect = t.card_icons[u.id]
+		var tx: Label = t.card_texts[u.id]
+		assert_gte(tx.get_global_rect().position.x, ic.get_global_rect().end.x - 2, "막대 글자가 아이콘과 겹치지 않음 " + u.id)
+		assert_lte(_tw(tx), tx.size.x, "막대 글자 폭 " + u.id)
 	t.unit_buttons["silicon"].pressed.emit()
 	assert_eq(l.unit_detail.title_label.text, app.ctx.vd.name_of("units", "silicon"), "누르면 이름")
 
