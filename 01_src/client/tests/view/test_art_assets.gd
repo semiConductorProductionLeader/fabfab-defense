@@ -688,3 +688,26 @@ func test_shop_art() -> void:
 		assert_gt(used.size.x * used.size.y, 900, "%s 내용" % k)
 		for c in [Vector2i(0, 0), Vector2i(63, 0), Vector2i(0, 63), Vector2i(63, 63)]:
 			assert_lt(img.get_pixelv(c).a, 0.1, "%s 모서리 투명" % k)
+
+
+## 다이아 보석 색의 평균 색상 (파랑~청록, 채도·밝기 있는 칸만)
+func _gem_hue(tex: Texture2D) -> float:
+	var img := tex.get_image()
+	var sum := 0.0
+	var n := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.8 and c.h > 0.4 and c.h < 0.72 and c.s > 0.3 and c.v > 0.35:
+				sum += c.h
+				n += 1
+	return sum / maxf(1.0, n)
+
+
+## 87 §3: 큰 묶음 다이아도 기존 묶음과 같은 청록 계열 (개발자 지적: 새 그림만 파랑)
+func test_diamond_art_same_gem_color() -> void:
+	var base := 0.0
+	for k in ["dia_s", "dia_m", "dia_l"]:
+		base += _gem_hue(ShopLayout.art(k)) / 3.0
+	for k in ["dia_xl", "dia_xxl"]:
+		assert_almost_eq(_gem_hue(ShopLayout.art(k)), base, 0.03, "%s 보석 색" % k)
