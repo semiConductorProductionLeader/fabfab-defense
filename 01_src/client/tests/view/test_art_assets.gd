@@ -81,6 +81,19 @@ func test_currency_icons_exist() -> void:
 		assert_true(ResourceLoader.exists(LobbyModel.currency_icon(k)), k)
 
 
+## 57 §2: HUD 새 아이콘 넷 — 32×32, 네 모서리 투명
+func test_hud_icons() -> void:
+	for n in Hud.NEW_ICONS:
+		var path: String = UiKit.ICON_DIR + n + ".png"
+		assert_true(ResourceLoader.exists(path), n)
+		if not ResourceLoader.exists(path):
+			continue
+		var img: Image = load(path).get_image()
+		assert_eq(img.get_size(), Vector2i(32, 32), n)
+		for p in [Vector2i(0, 0), Vector2i(31, 0), Vector2i(0, 31), Vector2i(31, 31)]:
+			assert_eq(img.get_pixelv(p).a, 0.0, "%s %s" % [n, p])
+
+
 ## 39 §2-2: 9분할 UI 스킨 — 163×163, 모서리 투명, 가운데 불투명
 func test_ui_skin_texture() -> void:
 	assert_true(ResourceLoader.exists(UiTheme.SKIN_PATH))

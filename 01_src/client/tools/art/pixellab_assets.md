@@ -117,3 +117,14 @@
 ## 7g 타이틀 층 분리 (2026-09-25)
 
 새 PixelLab 생성 없음. `bg/title/`의 하늘·마을·그림 구름 7조각은 `title_bg.png`를 `tools/art/split_title_layers.py`로 나눈 것(겹치면 원본과 같음을 도구가 확인), 눈 감은 조각 3개는 `tools/art/make_title_blinks.py`로 손으로 그린 것 (47 §2).
+
+## 7l 인게임 HUD 아이콘 (2026-09-25)
+
+| 파일 | 도구 | job_id |
+|------|------|--------|
+| `assets/sprites/ui/wave.png` | create_image_pixen 32×32 no_background | `24d5d4ae-0a3b-4177-b2d6-38bb66419729` |
+| `assets/sprites/ui/clock.png` | create_image_pixen 32×32 no_background | `a498e726-7b58-474a-9990-e3041f265ebf` |
+| `assets/sprites/ui/fast.png` | create_image_pixen 32×32 no_background | `ed9ba56b-29a6-454c-82a2-5b0ec11cce53` |
+| `assets/sprites/ui/menu.png` | create_image_pixen 32×32 no_background | `3c11de97-4a87-4011-8fd8-da161b96d2f8` |
+
+- 시범에서 쓰지 않은 것: 깃발 첫 시도 (풀밭 받침이 붙어 나옴 — 설명에 `isolated object, no ground, no grass` 추가).

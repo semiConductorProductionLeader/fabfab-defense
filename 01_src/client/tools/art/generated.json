@@ -39,6 +39,10 @@
   "job_id": "c0fc6d65-4077-44c1-86db-8449372097b1",
   "tool": "create_map_object"
  },
+ "assets/sprites/ui/clock.png": {
+  "job_id": "a498e726-7b58-474a-9990-e3041f265ebf",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/cur_cores.png": {
   "job_id": "583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c",
   "tool": "create_image_pixen"
@@ -55,9 +59,21 @@
   "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/fast.png": {
+  "job_id": "ed9ba56b-29a6-454c-82a2-5b0ec11cce53",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/menu.png": {
+  "job_id": "3c11de97-4a87-4011-8fd8-da161b96d2f8",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/title_art.png": {
   "job_id": "1330924c-0ee0-4a02-b3ea-6cdeb1222a47",
   "tool": "create_map_object"
+ },
+ "assets/sprites/ui/wave.png": {
+  "job_id": "24d5d4ae-0a3b-4177-b2d6-38bb66419729",
+  "tool": "create_image_pixen"
  },
  "build/art/explode_0.png": {
   "job_id": "3f4e9ced-ee6d-447d-8d7f-96da3a7f3b14",
