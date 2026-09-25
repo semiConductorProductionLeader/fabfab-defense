@@ -64,7 +64,7 @@ static func shared() -> Theme:
 
 
 ## 모든 글자 크기 배율 (105 §2). 코드에 적힌 크기는 fs()를 거친다
-const TEXT_SCALE := 1.1
+const TEXT_SCALE := 1.3
 
 
 static func fs(n: int) -> int:

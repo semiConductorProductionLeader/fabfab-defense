@@ -225,16 +225,16 @@ func test_grade_text_outline() -> void:
 
 ## 105 §2: 모든 글자 1.1배
 func test_text_scale() -> void:
-	assert_eq(UiTheme.TEXT_SCALE, 1.1)
-	assert_eq(UiTheme.fs(40), 44)
-	assert_eq(UiTheme.fs(36), 40)
+	assert_eq(UiTheme.TEXT_SCALE, 1.3)
+	assert_eq(UiTheme.fs(40), 52)
+	assert_eq(UiTheme.fs(36), 47)
 	assert_eq(UiTheme.shared().default_font_size, UiTheme.fs(36))
 	var root := Control.new()
 	add_child_autofree(root)
 	var l := UiKit.label(root, Vector2.ZERO, Vector2(400, 60), 40)
-	assert_eq(l.get_theme_font_size("font_size"), 44)
+	assert_eq(l.get_theme_font_size("font_size"), UiTheme.fs(40))
 	var b := UiKit.button(root, Vector2.ZERO, Vector2(400, 100), "x", 36)
-	assert_eq(b.get_theme_font_size("font_size"), 40)
+	assert_eq(b.get_theme_font_size("font_size"), UiTheme.fs(36))
 	var t := Toast.new()
 	root.add_child(t)
 	assert_eq(t.text_label.get_theme_font_size("font_size"), UiTheme.fs(38))
@@ -276,3 +276,15 @@ func test_grade_colors_match_grade_kits() -> void:
 	var p := UiKit.panel(host, Vector2.ZERO, Vector2(100, 100), UiTheme.PANEL)
 	UiKit.grade_panel(p, 1)
 	assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "btn_green")
+
+
+## 107 §1: 첫 fit 전에 긴 글자를 넣어 라벨이 커져도, fit은 만들 때의 칸 폭에 맞춘다
+func test_fit_uses_box_width_even_after_grow() -> void:
+	var host := Control.new()
+	host.theme = UiTheme.shared()
+	add_child_autofree(host)
+	var l := UiKit.label(host, Vector2.ZERO, Vector2(120, 60), 40)
+	l.text = "아주 긴 글자가 칸을 넘친다"
+	UiKit.fit(l, 40)
+	assert_eq(l.size.x, 120.0)
+	assert_lt(l.get_theme_font_size("font_size"), UiTheme.fs(40))

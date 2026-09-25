@@ -373,7 +373,7 @@ func _set_currency(i: int, cur_name: String, amount: int) -> void:
 		UiKit.fit(lb, 32)  # 큰 수는 줄여서 칸 안 (105 §2)
 	else:
 		# 크기를 먼저: 큰 글자로 두 줄을 넣으면 Label이 칸보다 커진 채 남는다 (105 §2)
-		lb.add_theme_font_size_override("font_size", UiTheme.fs(28))
+		lb.add_theme_font_size_override("font_size", UiTheme.fs(24))
 		lb.text = "%s\n%d" % [cur_name, amount]
 		lb.position = Vector2(12, 0)
 		lb.size = Vector2(196, 100)

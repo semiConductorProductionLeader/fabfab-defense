@@ -104,7 +104,9 @@ func test_big_numbers_fit_chips() -> void:
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
 		bar.refresh(sim.state, sim.defs, 0, zones)
-		assert_lte(bar.coin_label.get_minimum_size().x, bar.coin_label.size.x, loc)
+		var cl := bar.coin_label
+		assert_lte(cl.get_theme_font("font").get_string_size(cl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cl.get_theme_font_size("font_size")).x, cl.size.x, loc)
+		assert_eq(cl.size.x, 128.0, "칸이 늘지 않음")
 		for l in bar.zone_labels:
 			assert_lte(l.get_minimum_size().x, l.size.x, "%s %s" % [loc, l.text])
 			assert_lte(l.position.x + l.size.x, l.get_parent().size.x, loc)

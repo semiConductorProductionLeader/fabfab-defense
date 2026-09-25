@@ -17,8 +17,10 @@ func _init() -> void:
 	chips_label = UiKit.label(panel, Vector2(30, 110), Vector2(600, 70), 36)
 	for g in 5:
 		var y := 200 + g * 145
-		var name := UiKit.label(panel, Vector2(30, y), Vector2(260, 120), 36)
+		# 단계 글자와 띄우도록 250칸에 맞춘다 (107 §1)
+		var name := UiKit.label(panel, Vector2(30, y), Vector2(250, 120), 36)
 		name.text = tr("GRADE_%d" % g)
+		UiKit.fit(name, 36)
 		UiKit.grade_text(name, g)
 		grade_names.append(name)
 		_levels.append(UiKit.label(panel, Vector2(300, y), Vector2(280, 120), 36))

@@ -10,7 +10,9 @@ const HERO_SCALE := 4.0
 ## 알약 아래 끝 (그림 자리 계산의 위쪽)
 const PILL_BOTTOM := 136.0
 ## 탭 아래에서 시작 버튼 위까지 (65 §2, 카운터 한도·배속 말풍선은 뺌)
-const BOTTOM_GROUP := 420.0
+const BOTTOM_GROUP := 450.0
+## 친구·혼자 줄 높이 (107 §1: 글자 1.3배에 혼자 아이콘 3배 + 글자가 들어가게 160 → 190)
+const ROW_H := 190.0
 
 var ctx: MetaContext
 ## 난이도 알약 (보통·어려움 토글)
@@ -47,8 +49,8 @@ func setup(p_ctx: MetaContext) -> void:
 		hero_motion = HeroMotion.attach(hero, HERO_SCALE)
 	# 협동 먼저 (65 §1): 가장 큰 버튼 = 랜덤 매칭
 	random_button = UiKit.button(self, Vector2(60, 0), Vector2(960, 220), tr("COOP_START"), 64, "mode_random", &"PrimaryButton")
-	friend_button = UiKit.button(self, Vector2(60, 0), Vector2(690, 160), tr("MODE_FRIEND"), 48, "mode_friend", &"OrangeButton")
-	solo_button = UiKit.button(self, Vector2(770, 0), Vector2(250, 160), tr("MODE_SOLO"), 32, "mode_solo", &"",
+	friend_button = UiKit.button(self, Vector2(60, 0), Vector2(690, ROW_H), tr("MODE_FRIEND"), 48, "mode_friend", &"OrangeButton")
+	solo_button = UiKit.button(self, Vector2(770, 0), Vector2(250, ROW_H), tr("MODE_SOLO"), 32, "mode_solo", &"",
 			UiButton.ICON_TOP)
 	# 아이콘 그림은 32칸 안에 여백을 둬서 (잘려 보이지 않게, 105 §4) 3배로 그려 크기를 맞춘다
 	(solo_button as UiButton).icon_px = 96
@@ -67,8 +69,8 @@ func _layout() -> void:
 	if hero != null:
 		hero.position = Vector2(floorf((1080 - hero.size.x) / 2), PILL_BOTTOM + floorf((h - BOTTOM_GROUP - PILL_BOTTOM - hero.size.y) / 2))
 	random_button.position.y = h - BOTTOM_GROUP
-	friend_button.position.y = h - 180
-	solo_button.position.y = h - 180
+	friend_button.position.y = h - ROW_H - 20
+	solo_button.position.y = h - ROW_H - 20
 
 
 ## 무대를 진행한다 (로비가 전투 탭이 보일 때만 부른다, 71 §3)

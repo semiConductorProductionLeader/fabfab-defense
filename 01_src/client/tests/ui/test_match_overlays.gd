@@ -444,3 +444,16 @@ func test_recipe_cells_use_grade_skin() -> void:
 			assert_eq(UiTheme.kit_name(cell.get_theme_stylebox("panel")), "", "없는 재료는 등급 스킨 아님")
 			assert_eq((cell.get_theme_stylebox("panel") as StyleBoxTexture).modulate_color, RecipeOverlay.MISSING)
 			assert_almost_eq(icon.modulate.a, RecipeOverlay.MISSING_ICON_ALPHA, 0.001)
+
+
+## 107 §1: 강화 등급 이름이 단계 글자에 닿지 않는다 (세 언어)
+func test_upgrade_grade_names_fit_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var o := UpgradeOverlay.new()
+		add_child_autofree(o)
+		for n: Label in o.grade_names:
+			var w := n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x
+			assert_lte(n.position.x + w, 280.0, "%s %s" % [loc, n.text])
+	TranslationServer.set_locale(prev)

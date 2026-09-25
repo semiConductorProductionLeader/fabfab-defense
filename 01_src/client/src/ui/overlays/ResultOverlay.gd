@@ -116,6 +116,7 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	else:
 		var gold: int = m.reward["gold"] + m.extra_gold()
 		reward_label.text = tr("REWARD_GOLD").format({"n": gold}) + "\n" + tr("REWARD_XP").format({"n": m.reward["xp"]})
+	UiKit.fit_wrap(reward_label, 38, 128)  # 두 줄이 보상 칸 안 (107 §1)
 	double_button.disabled = waiting or not m.can_double()
 	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD")
 

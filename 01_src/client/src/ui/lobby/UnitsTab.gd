@@ -7,8 +7,8 @@ signal facility_pressed(id: String)
 
 const CELL := Vector2(240, 300)
 ## 카드 막대 (카드 안 좌표)
-const BAR_POS := Vector2(18, 254)
-const BAR := Vector2(204, 30)
+const BAR_POS := Vector2(14, 244)
+const BAR := Vector2(212, 40)
 const BAR_GREEN := Color("5ad65a")
 const BAR_BLUE := Color("56a4e6")
 
@@ -69,14 +69,14 @@ func _build_units() -> void:
 			UiKit.grade_card(b, u.grade)
 			b.pressed.connect(func() -> void: unit_pressed.emit(u.id))
 			var icon := TextureRect.new()
-			icon.position = Vector2(20, 6)
-			icon.size = Vector2(200, 200)
+			icon.position = Vector2(25, 4)
+			icon.size = Vector2(190, 190)
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			icon.texture = ctx.vd.unit_texture(u.id)
 			b.add_child(icon)
-			level_labels[u.id] = UiKit.label(b, Vector2(0, 200), Vector2(CELL.x, 50), 34, HORIZONTAL_ALIGNMENT_CENTER)
+			level_labels[u.id] = UiKit.label(b, Vector2(0, 190), Vector2(CELL.x, 52), 34, HORIZONTAL_ALIGNMENT_CENTER)
 			var back := ColorRect.new()
 			back.position = BAR_POS
 			back.size = BAR
@@ -88,7 +88,7 @@ func _build_units() -> void:
 			fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			back.add_child(fill)
 			card_bars[u.id] = fill
-			var ct := UiKit.label(back, Vector2(0, -8), Vector2(BAR.x, BAR.y + 16), 22, HORIZONTAL_ALIGNMENT_CENTER)
+			var ct := UiKit.label(back, Vector2(0, -6), Vector2(BAR.x, BAR.y + 12), 26, HORIZONTAL_ALIGNMENT_CENTER)
 			ct.theme = UiTheme.shared()  # 크림 탭 안이지만 어두운 막대 위: 흰 글자 + 외곽선
 			card_texts[u.id] = ct
 			unit_buttons[u.id] = b
@@ -134,6 +134,6 @@ func refresh() -> void:
 			fill.size.x = floorf(BAR.x * minf(1.0, float(r["owned"]) / need))
 			t.text = "%d/%d" % [r["owned"], need]
 		fill.color = BAR_GREEN if r["can_upgrade"] else BAR_BLUE
-		UiKit.fit(t, 22)
+		UiKit.fit(t, 26)
 	for f in ctx.meta.raw["facilities"]:
 		facility_labels[f["id"]].text = FacilityDetailOverlay.summary(ctx.profile, f)

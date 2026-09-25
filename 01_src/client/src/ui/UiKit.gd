@@ -12,6 +12,7 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	l.horizontal_alignment = align
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", UiTheme.fs(font_size))
+	l.set_meta(&"box_w", size.x)  # fit이 재는 칸 폭 (글자를 넣어 라벨이 커져도 그대로, 107 §1)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 버튼 속 글자는 크림 창 안에서도 흰 글자 + 외곽선 (69 §4)
 	if parent is Button:
@@ -21,14 +22,26 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 
 
 ## 한 줄 글자가 칸보다 길면 글자 크기를 줄인다 (fs(base)에서 시작, UiButton.MIN_FONT까지, 105 §2)
-## 글자를 넣으면 라벨이 글자에 맞춰 커지므로 clip_text로 칸을 고정한다 (커진 칸에 재면 넘침을 못 찾음).
+## 글자를 넣으면 라벨이 글자에 맞춰 커지므로 만들 때의 칸 폭(box_w)에 대고 재고, 폭을 되돌리고 clip_text로 고정한다.
 static func fit(l: Label, base: int) -> void:
 	l.clip_text = true
+	var w: float = l.get_meta(&"box_w", l.size.x)
 	var font := l.get_theme_font(&"font")
 	var fs := UiTheme.fs(base)
-	while fs > UiButton.MIN_FONT and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x:
+	while fs > UiButton.MIN_FONT and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
 		fs = maxi(UiButton.MIN_FONT, fs - 2)
 	l.add_theme_font_size_override("font_size", fs)
+	l.size.x = w
+
+
+## 줄바꿈 글자가 높이 h를 넘으면 글자 크기를 줄인다 (fs(base)에서 MIN_FONT까지, 107 §1). 라벨 높이는 h로 되돌린다
+static func fit_wrap(l: Label, base: int, h: float) -> void:
+	var fs := UiTheme.fs(base)
+	l.add_theme_font_size_override("font_size", fs)
+	while fs > UiButton.MIN_FONT and l.get_minimum_size().y > h:
+		fs = maxi(UiButton.MIN_FONT, fs - 2)
+		l.add_theme_font_size_override("font_size", fs)
+	l.size = Vector2(l.size.x, maxf(h, l.get_minimum_size().y))
 
 
 ## 등급 색 글자 + 외곽선 (크림 위에서도 읽히게, 69 §4)
@@ -60,6 +73,8 @@ static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "",
 	if icon_name != "":
 		b.icon_tex = icon(icon_name)
 		b.icon_layout = layout
+	else:
+		b.base_font = UiTheme.fs(font_size)
 	b.focus_mode = Control.FOCUS_NONE
 	if variation != &"":
 		b.theme_type_variation = variation

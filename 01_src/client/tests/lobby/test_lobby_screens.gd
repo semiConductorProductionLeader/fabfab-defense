@@ -948,7 +948,7 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero/base.png", "71 §3: 파란 로봇을 뺀 바탕")
 	assert_eq(b.hero.size, Vector2(768, 640))
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - 556 - 640) / 2)))
+	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - BattleTab.BOTTOM_GROUP - 136 - 640) / 2)))
 	assert_eq(b.normal_button.get_parent(), b.diff_pill)
 	assert_eq(b.hard_button.get_parent(), b.diff_pill)
 	assert_eq(UiTheme.kit_name(b.diff_pill.get_theme_stylebox("panel")), "panel_cream")
@@ -1250,3 +1250,52 @@ func test_unit_cards_clash_style() -> void:
 	assert_eq(t.card_bars["germanium"].size.x, UnitsTab.BAR.x)
 	t.unit_buttons["silicon"].pressed.emit()
 	assert_eq(l.unit_detail.title_label.text, app.ctx.vd.name_of("units", "silicon"), "누르면 이름")
+
+
+## 글자 폭 (현재 글자 크기)
+func _tw(l: Label) -> float:
+	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+
+
+## 107 §1: 1.3배 글자에도 유닛·설비 상세 글자가 창 안 (긴 스킬 이름·큰 재화 수, 세 언어)
+func test_details_fit_panel_all_locales() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.gold = 1234567
+	p.parts = 9999
+	p.cores = 999
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for id in ["gaming_pc", "silicon"]:
+			l.unit_detail.show_unit(id)
+			var d := l.unit_detail
+			for lb: Label in [d.cost_label, d.skills_label]:
+				assert_lte(lb.position.x + lb.size.x, d.panel.size.x - 20, "%s %s 칸이 창 안" % [loc, id])
+			assert_lte(_tw(d.cost_label), d.cost_label.size.x, "%s %s 비용" % [loc, id])
+			assert_lte(d.skills_label.get_minimum_size().y, d.skills_label.size.y, "%s %s 스킬 줄" % [loc, id])
+			assert_lte(d.skills_label.position.y + d.skills_label.size.y, d.level_label.position.y, "%s 스킬이 단계 위" % loc)
+			for s in d.stats_label.text.split("\n"):
+				var w := d.stats_label.get_theme_font("font").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, d.stats_label.get_theme_font_size("font_size")).x
+				assert_lte(w, d.stats_label.size.x, "%s %s: %s" % [loc, id, s])
+		l.facility_detail.show_facility("cleanroom_filter")
+		var f := l.facility_detail
+		assert_lte(_tw(f.cost_label), f.cost_label.size.x, "%s 설비 비용 %s" % [loc, f.cost_label.text])
+	TranslationServer.set_locale(prev)
+
+
+## 107 §1: 패스 탭 프리미엄 구매 버튼 글자가 버튼 안에 (세 언어, 탭을 연 뒤)
+func test_pass_premium_button_text_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var l := _lobby()
+		l.select_tab(LobbyScreen.TAB_PASS)
+		await wait_process_frames(3)
+		var b := l.pass_tab.premium_button
+		var sb := b.get_theme_stylebox("normal")
+		var cw := b.size.x - sb.content_margin_left - sb.content_margin_right
+		var fs := b.get_theme_font_size("font_size")
+		var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_lte(tw, cw, "%s: %s (fs %d)" % [loc, b.text, fs])
+	TranslationServer.set_locale(prev)

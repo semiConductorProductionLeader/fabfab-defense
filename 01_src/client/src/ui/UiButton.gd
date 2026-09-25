@@ -33,6 +33,13 @@ var icon_px := 0:
 	set(v):
 		icon_px = v
 		queue_redraw()
+## 글자만 있는 버튼의 기준 글자 크기 (UiKit.button이 정함). 0이면 맞추지 않는다.
+## 긴 글자는 버튼을 키우지 않고 이 크기에서 MIN_FONT까지 줄여 맞춘다 (107 §1)
+var base_font := 0:
+	set(v):
+		base_font = v
+		clip_text = v > 0 or icon_tex != null
+		queue_redraw()
 var _squish: Tween
 
 
@@ -73,7 +80,7 @@ func _has_point(point: Vector2) -> bool:
 func set_icon_tex(tex: Texture2D) -> void:
 	icon_tex = tex
 	# 숨긴 기본 글자가 최소 크기를 키우지 않게 (넘치면 글자를 줄여 맞춘다 — 최종 리뷰 I-1)
-	clip_text = tex != null
+	clip_text = tex != null or base_font > 0
 	# 아이콘이 있으면 기본 글자를 숨기고 직접 그린다
 	for c in _HIDDEN_COLORS:
 		if tex != null:
@@ -93,6 +100,14 @@ func layout_parts() -> Dictionary:
 		"text_color": UiTheme.TEXT_DIM if off else UiTheme.TEXT,
 	}
 	if icon_tex == null:
+		if base_font > 0 and text != "":
+			var pf := get_theme_font(&"font")
+			var pt := atr(text)
+			var w := _content_rect().size.x
+			var f := base_font
+			while f > MIN_FONT and pf.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x > w:
+				f = maxi(MIN_FONT, f - 2)
+			parts["font_size"] = f
 		return parts
 	var c := _content_rect()
 	var font := get_theme_font(&"font")
@@ -137,6 +152,12 @@ func layout_parts() -> Dictionary:
 
 func _draw() -> void:
 	if icon_tex == null:
+		# 글자만 있는 버튼: 칸에 맞춘 크기로 기본 글자를 그린다 (다음 그리기부터)
+		var f: int = layout_parts()["font_size"]
+		if base_font > 0 and f != get_theme_font_size(&"font_size"):
+			add_theme_font_size_override(&"font_size", f)
+			# 그리는 중에 바꾼 크기는 Button이 글자 모양을 다시 잡지 않는다 (잘려 보임) → 그리기 뒤에 알린다
+			notification.call_deferred(NOTIFICATION_THEME_CHANGED)
 		return
 	var p := layout_parts()
 	draw_texture_rect(icon_tex, p["icon"], false, p["icon_color"])
