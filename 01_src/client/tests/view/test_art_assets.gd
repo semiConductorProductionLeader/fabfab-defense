@@ -48,6 +48,25 @@ func test_every_unit_has_mascot_sheets() -> void:
 
 
 ## 73 §2: 유닛 캐릭터 기록(unit_characters.json)에 데이터의 유닛 id가 빠짐없이 있다
+## 7x (81 §4): 게이밍 PC는 정면 — 좌우로 뒤집은 칸과 색이 비슷한 불투명 칸이 절반 이상
+## (옛 비스듬한 상자는 0.22, 정면 상자인 서버는 0.59)
+func test_gaming_pc_faces_front() -> void:
+	var img := (load("res://assets/sprites/units/legendary/unit_gaming_pc_sheet.png") as Texture2D).get_image()
+	var w := img.get_width()
+	var solid := 0
+	var same := 0
+	for y in img.get_height():
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a == 0.0:
+				continue
+			solid += 1
+			var m := img.get_pixel(w - 1 - x, y)
+			if m.a > 0.0 and absf(c.r - m.r) + absf(c.g - m.g) + absf(c.b - m.b) < 90.0 / 255.0:
+				same += 1
+	assert_gte(float(same) / solid, 0.5, "좌우 색 대칭")
+
+
 func test_unit_character_record_matches_units() -> void:
 	var rec: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/unit_characters.json"))
 	assert_true(rec is Dictionary)
