@@ -73,3 +73,63 @@ func test_solo_map_draws_single_zone() -> void:
 	v.queue_redraw()
 	await wait_process_frames(2)
 	assert_true(is_instance_valid(v))
+
+
+## 구현사항 77 §4-4: 벨트 움직임
+func test_belt_advances_and_wraps() -> void:
+	var v := _view(1)
+	assert_eq(v.belt_phase, 0.0)
+	v.advance(1.0)
+	assert_almost_eq(v.belt_phase, MapView.BELT_FLOW_SPEED, 0.001)
+	assert_eq(MapView.BELT_FLOW_SPEED, 36.0)
+	for i in 200:
+		v.advance(0.73)
+	assert_between(v.belt_phase, 0.0, MapView.BELT_CYCLE)
+	assert_eq(fmod(MapView.BELT_CYCLE, 64.0), 0.0)
+	assert_eq(fmod(MapView.BELT_CYCLE, 54.0), 0.0)
+
+
+## 77 §4: 공장 보드 그리기 — 두 맵·뒤집힘 모두 오류 없이
+func test_factory_board_draws_on_both_maps() -> void:
+	var solo := TestSim.defs().solo_map
+	for pair in [[solo, 0], [map, 0], [map, 1]]:
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(pair[0], ViewTransform.for_player(pair[0], pair[1]), pair[1])
+		v.advance(0.4)
+	await wait_process_frames(2)
+	assert_eq(get_child_count() >= 3, true)
+
+
+## 77 §5: 옛 흐름 V자·크림 판 상수는 없다
+func test_old_cream_board_constants_removed() -> void:
+	var consts: Dictionary = (MapView as Script).get_script_constant_map()
+	for name in ["FLOW", "PATH_TOP", "SHARED_TOP", "PATH_EDGE", "BOARD_SIDE", "PATH_BORDER"]:
+		assert_false(consts.has(name), name)
+	for name in ["BELT_TOP", "BELT_SHARED", "BELT_MARK", "BELT_RAIL", "FRAME_EDGE", "FRAME_SIDE", "HAZARD_A", "HAZARD_B", "SAFETY"]:
+		assert_true(consts.has(name), name)
+
+
+## 7v 리뷰 I-1: 판 앞면(두께)은 FRAME_SIDE, 윗면 테두리는 FRAME_EDGE (StyleBox 하나로는 한 색뿐)
+func test_frame_front_is_side_color() -> void:
+	var v := _view(1)
+	assert_eq(v._slab_box.bg_color, MapView.FRAME_SIDE)
+	assert_eq(v._board_box.border_color, MapView.FRAME_EDGE)
+	assert_eq(v._board_box.border_width_bottom, MapView.FRAME_BORDER, "윗면 상자는 앞면을 칠하지 않는다")
+
+
+## 7v 리뷰 I-2: 곧은 벨트의 V자는 칸 끝을 넘어 이어진다 (다음 칸이 회전판이어도 갑자기 사라지지 않게)
+func test_chevrons_reach_past_tile_end() -> void:
+	var v := _view(1)
+	for phase in [0.0, 10.0, 31.0, 50.0, 63.9]:
+		v.belt_phase = phase
+		for t in v._belts:
+			if v._belts[t]["turn"]:
+				continue
+			var d: Vector2 = v._belts[t]["dir"]
+			var tr := v._tile_rect(t)
+			var far := (tr.get_center() + d * (tr.size * d.abs()).length() / 2.0).dot(d)
+			var best := -INF
+			for tip in v._chevron_tips(t):
+				best = maxf(best, tip.dot(d))
+			assert_gte(best, far, "칸 %d phase %s" % [t, phase])

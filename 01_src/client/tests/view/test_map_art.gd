@@ -76,3 +76,36 @@ func test_factory_strips_frame_the_board() -> void:
 		assert_eq(belt.get_width() * 3.0, MapArt.BELT_PERIOD)
 		assert_eq(belt.get_height() * 3.0, MapArt.BELT_RECT.size.y)
 	assert_null(MapArt.bg_texture("nope"))
+
+
+## 구현사항 77 §3: 벨트 모양 (곧은 칸 / 회전판)
+func _turns(m: MapModel) -> Array:
+	var bt := MapArt.belt_tiles(m)
+	var out := []
+	for t in bt:
+		if bt[t]["kind"] == "turn":
+			out.append(Vector2i(t % m.cols, t / m.cols))
+	out.sort()
+	return out
+
+
+func test_belt_tiles_solo_corners_turn_clockwise() -> void:
+	var solo := TestSim.defs().solo_map
+	var bt := MapArt.belt_tiles(solo)
+	assert_eq(bt.size(), 28)
+	assert_eq(_turns(solo), [Vector2i(0, 0), Vector2i(0, 7), Vector2i(7, 0), Vector2i(7, 7)])
+	var flow := MapArt.flow_dirs(solo)
+	for t in bt:
+		assert_eq(bt[t]["dir"], flow[t])
+		if bt[t]["kind"] == "turn":
+			assert_eq(bt[t]["spin"], 1, "시계 루프 → 화면 시계")
+	assert_eq(bt[solo.tile_index(3, 7)]["dir"], Vector2i(-1, 0))
+
+
+func test_belt_tiles_fig8_turns_include_merge_and_split() -> void:
+	var m := TestSim.defs().map
+	assert_eq(_turns(m), [Vector2i(0, 0), Vector2i(0, 4), Vector2i(0, 8), Vector2i(7, 0), Vector2i(7, 4), Vector2i(7, 8)])
+	var bt := MapArt.belt_tiles(m)
+	assert_eq(bt[m.tile_index(7, 4)]["dir"], Vector2i.ZERO, "갈라지는 칸")
+	assert_eq(bt[m.tile_index(0, 4)]["dir"], Vector2i(1, 0), "합치는 칸")
+	assert_eq(bt[m.tile_index(3, 4)], {"kind": "straight", "dir": Vector2i(1, 0)})

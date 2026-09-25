@@ -1,15 +1,28 @@
 class_name MapView
 extends Node2D
-## 8자 맵 쿼터뷰, 밝고 깔끔하게 (구현사항 33 §4, 43 §4). 바깥 바닥 → 위 공장 벽 띠 → 보드 판 → 공유 경로 띠 → V자·스폰 문 → 구역 섬 → 선택 칸. (아래 컨베이어는 MatchScreen.belt)
-## 타일 그림 대신 넓은 단색 면 + 둥근 모서리 + 두꺼운 앞면(StyleBoxFlat 아래 테두리)으로 그린다.
+## 맵 쿼터뷰, 밝은 공장 보드 (구현사항 33 §4, 43 §4, 77). 바깥 바닥 → 위 공장 벽 띠 → 강철 판 틀(경고 줄무늬·볼트)
+## → 컨베이어 벨트(흐르는 V자)·회전판 → 스폰 문 → 구역 금속판(리벳·안전선) → 선택 칸. (아래 컨베이어는 MatchScreen.belt)
+## 타일 그림 대신 넓은 단색 면 + 적은 수의 굵은 모양으로 그린다 (깔끔하게, 33 판단).
 
 const GROUND := Color("d3e6e2")
 const GROUND_ALT := Color("c7ddd8")
-const PATH_TOP := Color("efe5cf")
-const SHARED_TOP := Color("e5d8bb")
-const PATH_EDGE := Color("cdb991")
-const BOARD_SIDE := Color("b39a70")
-const FLOW := Color("b9a57fb3")
+## 벨트 면 / 공유 경로 벨트 면 / V자 무늬 / 레일 (77 §2)
+const BELT_TOP := Color("b9c4cc")
+const BELT_SHARED := Color("adb9c2")
+const BELT_MARK := Color("dfe6eb")
+const BELT_RAIL := Color("6cc6ae")
+const BELT_RAIL_DARK := Color("3f8f7e")
+## 강철 판 틀: 윗면 테두리 / 앞면
+const FRAME_EDGE := Color("9aa8b4")
+const FRAME_SIDE := Color("6f7e8c")
+const HAZARD_A := Color("f6c945")
+const HAZARD_B := Color("3d4b6b")
+const BOLT := Color("c3ccd4")
+## 회전판 윗면 / 테두리
+const TURN_TOP := Color("dde4e9")
+const TURN_RIM := Color("8e9ca8")
+## 구역 안전선
+const SAFETY := Color(0.965, 0.788, 0.271, 0.85)
 const MINE_TOP := Color("c4efe6")
 const MINE_SIDE := Color("5aaea2")
 const MINE_LINE := Color("a3dcd1")
@@ -17,10 +30,20 @@ const MINE_LINE := Color("a3dcd1")
 const PARTNER_TOP := Color("ffd3a1")
 const PARTNER_SIDE := Color("e08a3c")
 const PARTNER_LINE := Color("f6b977")
-## 구역 섬 앞면 높이, 보드 윗면 테두리, 바깥 바닥 체크 한 칸
+## 구역 섬 앞면 높이, 판 윗면 테두리, 바깥 바닥 체크 한 칸
 const ZONE_SIDE := 22
-const PATH_BORDER := 4
+const FRAME_BORDER := 6
 const GROUND_TILE := 128.0
+## 벨트 레일 폭, 앞면 경고 줄무늬 높이·한 쌍 폭, 리벳·안전선 안쪽 거리
+const RAIL_W := 10.0
+const HAZARD_H := 14.0
+const HAZARD_W := 24.0
+const RIVET_INSET := 14.0
+const SAFETY_INSET := 10.0
+## 벨트 흐름 (화면 px/초, 판 배속과 무관) / 되돌아가는 주기 (가로 V자 간격 64·세로 54의 공배수) / 한 주기에 회전판이 도는 바퀴
+const BELT_FLOW_SPEED := 36.0
+const BELT_CYCLE := 3456.0
+const TURNS_PER_CYCLE := 8.0
 
 var map: MapModel
 var vt: ViewTransform
@@ -31,25 +54,33 @@ var drop_zone := -1
 ## 탭으로 고른 칸 (-1이면 없음, 구현사항 21 §3)
 var selected_tile := -1
 
+## 벨트 움직임 (px, 0 ~ BELT_CYCLE)
+var belt_phase := 0.0
+
 var _path_count := {}
 var _spawns := {}
-## 경로 칸 → 화면 기준 흐름 방향 (단위 벡터)
-var _flow_px := {}
+## 경로 칸 → {"turn": bool, "dir": 화면 기준 흐름 방향(단위 벡터, 갈라지는 칸은 0), "spin": 화면 기준 회전 방향}
+var _belts := {}
 var _zone_rects := [Rect2(), Rect2()]
+## 판 앞면(두께)까지 덮는 강철 받침 / 그 위 윗면 (StyleBox 하나는 테두리 색이 하나뿐, 7v 리뷰 I-1)
+var _slab_box: StyleBoxFlat
 var _board_box: StyleBoxFlat
 var _zone_box := StyleBoxFlat.new()
 var _active_box: StyleBoxFlat
 
 
 func _init() -> void:
+	_slab_box = StyleBoxFlat.new()
+	_slab_box.bg_color = FRAME_SIDE
+	_slab_box.set_corner_radius_all(28)
+	_slab_box.shadow_color = Color(0, 0, 0, 0.22)
+	_slab_box.shadow_size = 14
+	_slab_box.shadow_offset = Vector2(0, 8)
 	_board_box = StyleBoxFlat.new()
-	_board_box.bg_color = PATH_TOP
-	_board_box.border_color = PATH_EDGE
-	_board_box.set_border_width_all(PATH_BORDER)
+	_board_box.bg_color = BELT_TOP
+	_board_box.border_color = FRAME_EDGE
+	_board_box.set_border_width_all(FRAME_BORDER)
 	_board_box.set_corner_radius_all(28)
-	_board_box.shadow_color = Color(0, 0, 0, 0.22)
-	_board_box.shadow_size = 14
-	_board_box.shadow_offset = Vector2(0, 8)
 	_zone_box.set_corner_radius_all(18)
 	_zone_box.border_width_bottom = ZONE_SIDE
 	_zone_box.shadow_color = Color(0, 0, 0, 0.2)
@@ -75,18 +106,28 @@ func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
 			_path_count[t] = _path_count.get(t, 0) + 1
 		var sp: Vector2i = path[map.loop_spawn_index[loop_id]]
 		_spawns[map.tile_index(sp.x, sp.y)] = true
-	_flow_px.clear()
-	var dirs := MapArt.flow_dirs(map)
-	for t in dirs:
-		var cr: Vector2i = Vector2i(t % map.cols, t / map.cols) + dirs[t]
-		_flow_px[t] = (vt.tile_center_px(map.tile_index(cr.x, cr.y)) - vt.tile_center_px(t)).normalized()
+	_belts.clear()
+	var bt := MapArt.belt_tiles(map)
+	for t in bt:
+		var b: Dictionary = bt[t]
+		var d := Vector2.ZERO
+		if b["dir"] != Vector2i.ZERO:
+			var cr: Vector2i = Vector2i(t % map.cols, t / map.cols) + b["dir"]
+			d = (vt.tile_center_px(map.tile_index(cr.x, cr.y)) - vt.tile_center_px(t)).normalized()
+		var spin: int = b.get("spin", 0)
+		_belts[t] = {"turn": b["kind"] == "turn", "dir": d, "spin": -spin if vt.flip else spin}
 	_zone_rects.clear()
 	for z in map.zone_tiles.size():
 		var r := Rect2()
 		for t in map.zone_tiles[z]:
 			r = _tile_rect(t) if r.size == Vector2.ZERO else r.merge(_tile_rect(t))
 		_zone_rects.append(r)
-	_board_box.border_width_bottom = int(ViewTransform.SLAB)
+	queue_redraw()
+
+
+## 벨트를 흘린다 (77 §4-4). MatchScreen._process가 부른다.
+func advance(delta: float) -> void:
+	belt_phase = fmod(belt_phase + BELT_FLOW_SPEED * delta, BELT_CYCLE)
 	queue_redraw()
 
 
@@ -140,14 +181,16 @@ func _draw() -> void:
 	if wall:
 		draw_texture_rect(wall, MapArt.WALL_RECT, false)
 	var board := vt.map_rect()
-	draw_style_box(_board_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
-	var inner := board.grow(-PATH_BORDER)
-	for t in _path_count:
-		if _path_count[t] > 1:
-			draw_rect(_tile_rect(t).intersection(inner), SHARED_TOP)
-	for t in _flow_px:
-		if not _spawns.has(t):
-			_draw_chevron(vt.tile_center_px(t), _flow_px[t])
+	draw_style_box(_slab_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
+	draw_style_box(_board_box, board)
+	_draw_frame_front(board)
+	var inner := board.grow(-FRAME_BORDER)
+	for t in _belts:
+		if not _belts[t]["turn"]:
+			_draw_belt(t, inner)
+	for t in _belts:
+		if _belts[t]["turn"]:
+			_draw_turntable(t, inner)
 	var gate := MapArt.texture("spawn_gate")
 	for t in _spawns:
 		if gate:
@@ -176,7 +219,7 @@ func _draw_ground() -> void:
 		row += 1
 
 
-## 구역 섬: 앞면(아래 테두리)·그림자·윗면 → 칸 사이 선 → 활성 테두리
+## 구역 섬: 앞면(아래 테두리)·그림자·윗면 → 칸 사이 선 → 리벳·안전선 → 활성 테두리
 func _draw_zone(z: int) -> void:
 	var r: Rect2 = _zone_rects[z]
 	var c := zone_colors(z)
@@ -191,16 +234,113 @@ func _draw_zone(z: int) -> void:
 	while y < r.end.y - 1.0:
 		draw_line(Vector2(r.position.x + 6, y), Vector2(r.end.x - 6, y), c["line"], 2.0)
 		y += ViewTransform.TILE_H
+	# 금속 바닥판: 칸 모서리 리벳 넷, 섬 가장자리 안쪽 노란 안전선 (77 §4-3)
+	var rivet: Color = c["line"].darkened(0.3)
+	for t in map.zone_tiles[z]:
+		var tr := _tile_rect(t).grow(-RIVET_INSET)
+		for p in [tr.position, Vector2(tr.end.x, tr.position.y), Vector2(tr.position.x, tr.end.y), tr.end]:
+			draw_circle(p, 4.0, rivet)
+	draw_rect(r.grow(-SAFETY_INSET), SAFETY, false, 4.0)
 	if z == active_zone:
 		draw_style_box(_active_box, r)
 
 
-## 경로 흐름 V자 (31 §4-2), 쿼터뷰 눌림 적용 (33 §4-4)
-func _draw_chevron(c: Vector2, d: Vector2) -> void:
-	var k := ViewTransform.TILE_H / ViewTransform.TILE_W
-	var dd := Vector2(d.x, d.y / k).normalized()
-	var side := Vector2(-dd.y, dd.x)
-	var sq := func(v: Vector2) -> Vector2: return c + Vector2(v.x, v.y * k)
-	var tip := dd * 16.0
-	var pts := PackedVector2Array([sq.call(tip - dd * 22.0 + side * 20.0), sq.call(tip), sq.call(tip - dd * 22.0 - side * 20.0)])
-	draw_polyline(pts, FLOW, 6.0)
+## 판 앞면: 윗부분 경고 줄무늬 띠 + 칸 경계마다 볼트 (77 §4-1)
+func _draw_frame_front(board: Rect2) -> void:
+	var band := Rect2(board.position.x + 28.0, board.end.y, board.size.x - 56.0, HAZARD_H)
+	draw_rect(band, HAZARD_B)
+	var clip := PackedVector2Array([band.position, Vector2(band.end.x, band.position.y), band.end, Vector2(band.position.x, band.end.y)])
+	var x := band.position.x - HAZARD_H
+	while x < band.end.x:
+		var stripe := PackedVector2Array([
+			Vector2(x, band.end.y), Vector2(x + HAZARD_H, band.position.y),
+			Vector2(x + HAZARD_H + HAZARD_W / 2.0, band.position.y), Vector2(x + HAZARD_W / 2.0, band.end.y)])
+		for poly in Geometry2D.intersect_polygons(stripe, clip):
+			draw_colored_polygon(poly, HAZARD_A)
+		x += HAZARD_W
+	var y := board.end.y + HAZARD_H + (ViewTransform.SLAB - HAZARD_H) / 2.0
+	for k in range(1, map.cols):
+		var c := Vector2(board.position.x + ViewTransform.TILE_W * k, y)
+		draw_circle(c + Vector2(0, 1), 5.0, FRAME_SIDE.darkened(0.25))
+		draw_circle(c, 5.0, BOLT)
+
+
+## 곧은 벨트 칸: 흐름과 나란한 두 변에 레일, 가운데에 흐르는 V자 (77 §4-2)
+func _draw_belt(t: int, inner: Rect2) -> void:
+	var d: Vector2 = _belts[t]["dir"]
+	var tr := _tile_rect(t)
+	var r := tr.intersection(inner)
+	if _path_count.get(t, 0) > 1:
+		draw_rect(r, BELT_SHARED)
+	var horiz := absf(d.x) > 0.5
+	var along := tr.size.x if horiz else tr.size.y
+	var across := tr.size.y if horiz else tr.size.x
+	var side := Vector2(0, 1) if horiz else Vector2(1, 0)
+	if horiz:
+		draw_rect(Rect2(r.position.x, r.position.y, r.size.x, RAIL_W), BELT_RAIL)
+		draw_rect(Rect2(r.position.x, r.end.y - RAIL_W, r.size.x, RAIL_W), BELT_RAIL)
+		draw_rect(Rect2(r.position.x, r.position.y + RAIL_W, r.size.x, 2), BELT_RAIL_DARK)
+		draw_rect(Rect2(r.position.x, r.end.y - RAIL_W - 2, r.size.x, 2), BELT_RAIL_DARK)
+	else:
+		draw_rect(Rect2(r.position.x, r.position.y, RAIL_W, r.size.y), BELT_RAIL)
+		draw_rect(Rect2(r.end.x - RAIL_W, r.position.y, RAIL_W, r.size.y), BELT_RAIL)
+		draw_rect(Rect2(r.position.x + RAIL_W, r.position.y, 2, r.size.y), BELT_RAIL_DARK)
+		draw_rect(Rect2(r.end.x - RAIL_W - 2, r.position.y, 2, r.size.y), BELT_RAIL_DARK)
+	# 레일 위 롤러 눈금 (16px마다, 흐름과 수직)
+	var tick := BELT_RAIL_DARK
+	tick.a = 0.45
+	if horiz:
+		var x := r.position.x + 8.0
+		while x < r.end.x:
+			draw_rect(Rect2(x, r.position.y + 2, 2, RAIL_W - 4), tick)
+			draw_rect(Rect2(x, r.end.y - RAIL_W + 2, 2, RAIL_W - 4), tick)
+			x += 16.0
+	else:
+		var y := r.position.y + 8.0
+		while y < r.end.y:
+			draw_rect(Rect2(r.position.x + 2, y, RAIL_W - 4, 2), tick)
+			draw_rect(Rect2(r.end.x - RAIL_W + 2, y, RAIL_W - 4, 2), tick)
+			y += 16.0
+	var half_w := (across - 2.0 * RAIL_W) * 0.3
+	for tip in _chevron_tips(t):
+		var depth := along / 2.0 * 0.4
+		var pts := PackedVector2Array([tip - d * depth + side * half_w, tip, tip - d * depth - side * half_w])
+		draw_polyline(pts, BELT_MARK, 10.0)
+
+
+## V자 꼭짓점: 간격 = 칸 길이의 반, 셋째는 칸 끝을 넘어 다음 칸으로 (다음 칸이 회전판·스폰 문이면 그 아래로 미끄러져 들어감, 7v 리뷰 I-2).
+## 다음 칸이 곧은 벨트면 그 칸의 첫 V자와 같은 자리라 겹쳐 그려진다.
+func _chevron_tips(t: int) -> PackedVector2Array:
+	var d: Vector2 = _belts[t]["dir"]
+	var tr := _tile_rect(t)
+	var along := tr.size.x if absf(d.x) > 0.5 else tr.size.y
+	var gap := along / 2.0
+	var frac := fmod(belt_phase, gap) / gap
+	var start := tr.get_center() - d * along / 2.0
+	var out := PackedVector2Array()
+	for k in 3:
+		out.append(start + d * (k + frac) * gap)
+	return out
+
+
+## 회전판 칸: 타원 판 + 도는 볼트 넷 (77 §4-2)
+func _draw_turntable(t: int, inner: Rect2) -> void:
+	var tr := _tile_rect(t)
+	if _path_count.get(t, 0) > 1:
+		draw_rect(tr.intersection(inner), BELT_SHARED)
+	var c := tr.get_center()
+	var rad := (tr.size - Vector2(24, 24)) / 2.0
+	var pts := PackedVector2Array()
+	for i in 32:
+		var a := TAU * i / 32.0
+		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
+	draw_colored_polygon(pts, TURN_TOP)
+	pts.append(pts[0])
+	draw_polyline(pts, TURN_RIM, 4.0)
+	var spin: int = _belts[t]["spin"]
+	var base := spin * TAU * TURNS_PER_CYCLE * belt_phase / BELT_CYCLE
+	for k in 4:
+		var a := base + k * PI / 2.0
+		var p := c + Vector2(cos(a) * rad.x * 0.6, sin(a) * rad.y * 0.6)
+		draw_circle(p, 6.0, TURN_RIM)
+		draw_circle(p, 5.0, BOLT)

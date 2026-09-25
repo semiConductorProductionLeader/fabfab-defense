@@ -52,3 +52,36 @@ static func flow_dirs(map: MapModel) -> Dictionary:
 	for t in split:
 		out.erase(t)
 	return out
+
+
+## 경로 칸 → 벨트 모양 (구현사항 77 §3).
+## {"kind": "straight", "dir"}: 들어오고 나가는 방향이 모두 같은 곧은 벨트.
+## {"kind": "turn", "dir", "spin"}: 꺾임·합침·갈라짐 = 회전판. 갈라지는 칸의 dir은 (0, 0).
+## spin: 첫 루프의 들어옴 × 나감 외적 (맵 좌표, y 아래 → +1 = 뒤집지 않은 화면에서 시계).
+static func belt_tiles(map: MapModel) -> Dictionary:
+	var ins := {}
+	var outs := {}
+	var first := {}
+	for path in map.loop_paths:
+		for i in path.size():
+			var prev: Vector2i = path[(i - 1 + path.size()) % path.size()]
+			var a: Vector2i = path[i]
+			var b: Vector2i = path[(i + 1) % path.size()]
+			var t := map.tile_index(a.x, a.y)
+			if not ins.has(t):
+				ins[t] = {}
+				outs[t] = {}
+				first[t] = [a - prev, b - a]
+			ins[t][a - prev] = true
+			outs[t][b - a] = true
+	var out := {}
+	for t in ins:
+		var o: Array = outs[t].keys()
+		var dir: Vector2i = o[0] if o.size() == 1 else Vector2i.ZERO
+		if o.size() == 1 and ins[t].size() == 1 and ins[t].has(dir):
+			out[t] = {"kind": "straight", "dir": dir}
+		else:
+			var d_in: Vector2i = first[t][0]
+			var d_out: Vector2i = first[t][1]
+			out[t] = {"kind": "turn", "dir": dir, "spin": signi(d_in.x * d_out.y - d_in.y * d_out.x)}
+	return out

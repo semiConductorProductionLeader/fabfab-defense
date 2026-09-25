@@ -145,6 +145,8 @@ func _process(delta: float) -> void:
 ## 늘 도는 연출: 컨베이어와 램프 줄 (판 결과·오버레이 중에도)
 func advance_decor(delta: float) -> void:
 	advance_belt(delta)
+	if map_view != null:
+		map_view.advance(delta)
 	if lamps != null:
 		lamps.advance(delta)
 
