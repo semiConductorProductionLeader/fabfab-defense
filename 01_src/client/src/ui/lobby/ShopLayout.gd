@@ -5,7 +5,7 @@ extends RefCounted
 const ART_DIR := "res://assets/sprites/shop/"
 const FEATURED := "starter_pack"
 ## 상품 id → 그림 (다이아 묶음은 크기별, 나머지는 id와 같은 이름이 없을 때만)
-const PRODUCT_ART := {"diamonds_s": "dia_s", "diamonds_m": "dia_m", "diamonds_l": "dia_l", "pass_premium": "pass"}
+const PRODUCT_ART := {"diamonds_s": "dia_s", "diamonds_m": "dia_m", "diamonds_l": "dia_l", "diamonds_xl": "dia_xl", "diamonds_xxl": "dia_xxl", "pass_premium": "pass"}
 
 
 ## 맨 위 배너 상품: 스타터 팩을 아직 살 수 있으면 그것, 아니면 ""

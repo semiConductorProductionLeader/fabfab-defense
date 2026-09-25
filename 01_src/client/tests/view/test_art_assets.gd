@@ -677,7 +677,7 @@ func _same_px(a: Color, b: Color) -> bool:
 
 ## 83 §2: 상점 그림 10장 — 64×64, 내용 있음, 네 모서리 투명
 func test_shop_art() -> void:
-	for k in ["box_normal", "box_rare", "box_legendary", "dia_s", "dia_m", "dia_l", "gold_pile", "ad_free", "pass", "starter_pack"]:
+	for k in ["box_normal", "box_rare", "box_legendary", "dia_s", "dia_m", "dia_l", "dia_xl", "dia_xxl", "gold_pile", "ad_free", "pass", "starter_pack"]:
 		var tex := ShopLayout.art(k)
 		assert_not_null(tex, k)
 		if tex == null:

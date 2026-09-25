@@ -193,6 +193,21 @@ func test_product_ids_unique() -> void:
 	assert_true(ids.has("pass_premium") and ids.has("ad_free") and ids.has("starter_pack"))
 
 
+## 87: 다이아 묶음은 비쌀수록 원당 다이아가 많고, 5만 원대 묶음이 있다
+func test_diamond_bundles_step_up_to_50k() -> void:
+	var dias := []
+	for p in raw["meta"]["products"]:
+		var g: Array = p["grants"]
+		if g.size() == 1 and g[0]["kind"] == "diamonds":
+			dias.append(p)
+	assert_eq(dias.size(), 5)
+	for i in range(1, dias.size()):
+		assert_gt(dias[i]["price_krw"], dias[i - 1]["price_krw"], "가격 순서")
+		assert_gt(float(dias[i]["grants"][0]["min"]) / dias[i]["price_krw"], float(dias[i - 1]["grants"][0]["min"]) / dias[i - 1]["price_krw"], "원당 다이아 계단")
+	var top: int = dias[-1]["price_krw"]
+	assert_true(top >= 50000 and top < 60000, "5만 원대")
+
+
 func test_solo_map_is_loaded_and_hashed() -> void:
 	assert_true(raw.has("solo_map"), "혼자 하기 맵 (구현사항 75)")
 	assert_eq(DataFiles.FILES.get("solo_map"), "map_solo.json")

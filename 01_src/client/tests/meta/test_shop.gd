@@ -61,6 +61,10 @@ func test_products_grant() -> void:
 	assert_true(Shop.grant_product(p, meta, defs, "diamonds_m", E, _rng()))
 	assert_eq(p.diamonds, d0 + 650)
 	assert_true(Shop.can_buy(p, meta, "diamonds_m", E), "여러 번 살 수 있다")
+	assert_true(Shop.grant_product(p, meta, defs, "diamonds_xl", E, _rng()))
+	assert_eq(p.diamonds, d0 + 650 + 3600)
+	assert_true(Shop.grant_product(p, meta, defs, "diamonds_xxl", E, _rng()))
+	assert_eq(p.diamonds, d0 + 650 + 3600 + 7800)
 	assert_false(Shop.grant_product(p, meta, defs, "no_such", E, _rng()))
 
 

@@ -67,6 +67,14 @@
   "job_id": "44f2c65a-8566-4e31-ad9b-d2f4756e7832",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/shop/dia_xl.png": {
+  "job_id": "f11e91f7-0f9b-4957-bded-21f0a88e4ed5",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/dia_xxl.png": {
+  "job_id": "acdeb744-af98-40ca-8a28-208c1628f06c",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/shop/gold_pile.png": {
   "job_id": "658f4156-3ee2-4775-8a5e-8fbb0d479e51",
   "tool": "create_image_pixen"
