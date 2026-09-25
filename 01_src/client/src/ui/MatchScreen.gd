@@ -902,15 +902,26 @@ func _on_emote() -> void:
 
 # ── 첫 판 안내 (구현사항 89) ─────────────────────────────────
 
-## 팝업이 열려 있으면 숨기고 규칙도 멈춘다 (보인 시간을 세지 않는다)
+## 팝업이 열려 있으면 규칙은 멈추고(보인 시간을 세지 않는다), 슬롯 고르기·조합·강화 팝업이면
+## 팝업 위에서 누를 곳을 가리킨다 (101 §2)
 func _update_guide(delta: float) -> void:
 	if guide == null:
 		guide_view.hide_step()
+		overlay_root.move_child(guide_view, 0)
 		return
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
-			guide_view.hide_step()
+			var h := _popup_hint()
+			if h.is_empty():
+				guide_view.hide_step()
+				overlay_root.move_child(guide_view, 0)
+			else:
+				overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
+				guide_view.show_step(tr(h["text"]), h["target"])
+				guide_view.hide_drag()
+				guide_view.advance(delta)
 			return
+	overlay_root.move_child(guide_view, 0)
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
 	if id == "partner":
 		_release_partner()
@@ -926,6 +937,29 @@ func _update_guide(delta: float) -> void:
 	else:
 		guide_view.hide_drag()
 	guide_view.advance(delta)
+
+
+## 팝업 위 안내 {text, target} (101 §2). 없으면 {}
+func _popup_hint() -> Dictionary:
+	var st := session.sim.state
+	if slot_overlay.visible and not slot_overlay.spinning and slot_overlay.revealed >= 3 \
+			and not guide.is_done("more" if tutorial else "place"):
+		return {"text": "GUIDE_PICK", "target": _local_rect(slot_overlay.reel_button(1))}
+	if recipe_overlay.visible and not guide.is_done("combine"):
+		for r in RecipeBookModel.rows(st, session.sim.defs, active_zone, recipe_overlay.grade):
+			var b := recipe_overlay.combine_button(r["recipe_index"])
+			if r["can_combine"] and b != null:
+				return {"text": "GUIDE_COMBINE_TAP", "target": _local_rect(b)}
+	if upgrade_overlay.visible and not guide.is_done("upgrade"):
+		for g in 5:
+			var b := upgrade_overlay.upgrade_button(g)
+			if not b.disabled:
+				return {"text": "GUIDE_UPGRADE_TAP", "target": _local_rect(b)}
+	return {}
+
+
+func _local_rect(c: Control) -> Rect2:
+	return get_global_transform().affine_inverse() * c.get_global_rect()
 
 
 ## 튜토리얼 동료를 움직이기 시작한다 (97 §2)

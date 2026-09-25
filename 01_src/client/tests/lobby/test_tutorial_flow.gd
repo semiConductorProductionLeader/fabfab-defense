@@ -336,3 +336,63 @@ func test_more_text_fits_all_locales() -> void:
 		assert_ne(t, "GUIDE_MORE", loc)
 		assert_true(font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y <= v.label.size.y, loc)
 	TranslationServer.set_locale(prev)
+
+
+func _glow_around(s: MatchScreen, c: Control) -> void:
+	var v := s.guide_view
+	assert_true(v.visible)
+	assert_eq(v.get_index(), s.overlay_root.get_child_count() - 1, "팝업 위")
+	assert_true(v.glow.get_global_rect().encloses(c.get_global_rect()), "대상 둘레 빛")
+
+
+## 101 §2: 슬롯 고르기 팝업 위 안내
+func test_pick_hint_on_slot_popup() -> void:
+	var s := _tutorial()
+	s.action_bar.slot_button.pressed.emit()
+	for i in 60:
+		s.step(0.05)
+		if s.slot_overlay.visible and not s.slot_overlay.spinning and s.slot_overlay.revealed >= 3:
+			break
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_PICK"))
+	_glow_around(s, s.slot_overlay.reel_button(1))
+	s.slot_overlay.reel_button(1).pressed.emit()
+	s.step(0.05)
+	assert_eq(s.guide_view.get_index(), 0, "팝업이 닫히면 제자리")
+
+
+## 101 §2: 조합 팝업 위 안내
+func test_combine_hint_on_recipe_popup() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more"], true)
+	var sim := s.session.sim
+	var idx := -1
+	for i in sim.defs.recipes.size():
+		if sim.defs.recipes[i].result == "transistor":
+			idx = i
+	for ing in sim.defs.recipes[idx].ingredients:
+		TestSim.give(sim, 0, ing)
+	s.action_bar.recipe_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.recipe_overlay.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_COMBINE_TAP"))
+	_glow_around(s, s.recipe_overlay.combine_button(idx))
+
+
+## 101 §2: 강화 팝업 위 안내
+func test_upgrade_hint_on_upgrade_popup() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
+	s.action_bar.upgrade_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.upgrade_overlay.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_UPGRADE_TAP"))
+	_glow_around(s, s.upgrade_overlay.upgrade_button(0))
+
+
+## 팝업 안내가 없는 팝업(메뉴)에선 여전히 숨김
+func test_no_hint_on_menu_popup() -> void:
+	var s := _tutorial()
+	s.menu.open()
+	s.step(0.05)
+	assert_false(s.guide_view.visible)
