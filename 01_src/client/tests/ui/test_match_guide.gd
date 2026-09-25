@@ -135,8 +135,8 @@ func test_nothing_after_match_end() -> void:
 func test_tutorial_partner_last() -> void:
 	var g := MatchGuide.new([], true)
 	assert_eq(_up(g), "slot")
-	assert_eq(g.steps(), ["slot", "place", "more", "combine", "upgrade", "counter", "partner"])
-	var h := MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
+	assert_eq(g.steps(), ["slot", "place", "more", "combine", "deploy", "upgrade", "counter", "partner"])
+	var h := MatchGuide.new(["slot", "place", "more", "combine", "deploy", "upgrade", "counter"], true)
 	assert_eq(_up(h), "partner")
 	assert_eq(_up(h, 5.95), "partner")
 	assert_eq(_up(h), "", "6초 뒤 끝")
@@ -145,7 +145,7 @@ func test_tutorial_partner_last() -> void:
 
 ## 93 §3: 튜토리얼은 카운터를 조건 없이 보여 주고 6초 뒤 끝
 func test_tutorial_counter_unconditional() -> void:
-	var g := MatchGuide.new(["slot", "place", "more", "combine", "upgrade"], true)
+	var g := MatchGuide.new(["slot", "place", "more", "combine", "deploy", "upgrade"], true)
 	assert_eq(st.enemies.size(), 0)
 	assert_eq(_up(g), "counter")
 	_up(g, 6.0)
@@ -187,3 +187,40 @@ func test_tutorial_more_times_out() -> void:
 	_up(g, 14.95)
 	assert_ne(_up(g), "more", "15초 뒤 끝")
 	assert_true(g.take_done().has("more"))
+
+
+## 103 §2: 튜토리얼은 조합 뒤 보관함의 조합 유닛을 배치하라고 안내, 판에 놓으면 끝
+func test_tutorial_deploy_after_combine() -> void:
+	var g := MatchGuide.new(["slot", "place", "more"], true)
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	TestSim.give(sim, 0, "transistor")
+	assert_eq(_up(g), "deploy", "조합 결과가 보관함에 → 배치 안내")
+	assert_true(g.take_done().has("combine"))
+	st.players[0].chips = 999
+	for i in 50:
+		assert_eq(_up(g, 1.0), "deploy", "시간이 지나도 놓을 때까지 %d" % i)
+	var p := st.players[0]
+	var u: UnitState = p.bench[p.bench.find_custom(func(x: UnitState) -> bool: return x != null and x.def.grade >= 2)]
+	p.bench[p.bench.find(u)] = null
+	TestSim.put(sim, 0, "transistor", sim.defs.map.zone_tiles[0][1])
+	assert_eq(_up(g), "upgrade", "놓으면 강화 안내")
+	assert_eq(g.take_done(), ["deploy"])
+
+
+## 팔아서 보관함에 등급 2 이상이 없어도 끝 (튜토리얼이 멈추지 않게)
+func test_tutorial_deploy_ends_when_sold() -> void:
+	var g := MatchGuide.new(["slot", "place", "more", "combine"], true)
+	TestSim.give(sim, 0, "transistor")
+	assert_eq(_up(g), "deploy")
+	for i in st.players[0].bench.size():
+		st.players[0].bench[i] = null
+	assert_ne(_up(g), "deploy")
+	assert_true(g.take_done().has("deploy"))
+
+
+func test_normal_mode_has_no_deploy_step() -> void:
+	assert_false(MatchGuide.new([]).steps().has("deploy"))
+	var g := MatchGuide.new(["slot", "place"])
+	TestSim.give(sim, 0, "transistor")
+	st.players[0].chips = 999
+	assert_eq(_up(g), "upgrade", "보통 판은 바로 강화")

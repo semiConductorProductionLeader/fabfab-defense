@@ -7,7 +7,8 @@ const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
 ## 튜토리얼 판 (93 §3): 동료 구역 안내가 먼저
 ## 97: 내 설명 먼저, 동료 구역은 마지막 (그때 동료가 움직이기 시작)
 ## 99: 배치 뒤 "더 뽑기" (조합에는 재료 3개)
-const TUTORIAL_STEPS: Array[String] = ["slot", "place", "more", "combine", "upgrade", "counter", "partner"]
+## 103: 조합 뒤 조합 유닛 배치 (deploy)
+const TUTORIAL_STEPS: Array[String] = ["slot", "place", "more", "combine", "deploy", "upgrade", "counter", "partner"]
 ## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
 const SHOW_MAX := {"partner": 6.0, "more": 15.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
 const EPS := 0.000001
@@ -108,6 +109,8 @@ func _ended(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool
 			return _max_grade(p) >= 2
 		"more":
 			return _max_grade(p) >= 2 or _can_combine(p, defs)
+		"deploy":
+			return deploy_slot(p) < 0
 		"upgrade":
 			return p.grade_levels.any(func(lv: int) -> bool: return lv >= 1)
 	return false
@@ -115,7 +118,7 @@ func _ended(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool
 
 func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool:
 	match step:
-		"slot", "partner", "more":
+		"slot", "partner", "more", "deploy":
 			return true
 		"place":
 			return _bench_count(p) > 0
@@ -133,6 +136,16 @@ static func _can_combine(p: PlayerState, defs: Defs) -> bool:
 		if RecipeBookModel.row(p, r)["can_combine"]:
 			return true
 	return false
+
+
+## 배치할 조합 유닛(보관함의 등급 2 이상 중 가장 높은 등급, 앞 칸 우선) 칸. 없으면 -1 (103 §2)
+static func deploy_slot(p: PlayerState) -> int:
+	var best := -1
+	for i in p.bench.size():
+		var u := p.bench[i]
+		if u != null and u.def.grade >= 2 and (best < 0 or u.def.grade > p.bench[best].def.grade):
+			best = i
+	return best
 
 
 static func _bench_count(p: PlayerState) -> int:
