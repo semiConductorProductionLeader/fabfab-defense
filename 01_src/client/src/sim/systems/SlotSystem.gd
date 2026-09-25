@@ -29,9 +29,9 @@ static func spin(state: MatchState, defs: Defs, p: PlayerState) -> bool:
 	return true
 
 
-## 첫 판 슬롯 (구현사항 91 §2): 처음 3번은 트랜지스터 재료 중 아직 없는 것 (재료 순서). 해당 없으면 []
+## 튜토리얼 슬롯 (구현사항 91 §2·93 §2, 플레이어 0만): 처음 3번은 트랜지스터 재료 중 아직 없는 것 (재료 순서). 해당 없으면 []
 static func _tutorial_missing(state: MatchState, defs: Defs, p: PlayerState) -> Array:
-	if not state.tutorial or p.spin_count > TUTORIAL_SPINS:
+	if not state.tutorial or p.id != 0 or p.spin_count > TUTORIAL_SPINS:
 		return []
 	var owned: Array[String] = []
 	for u in p.bench:

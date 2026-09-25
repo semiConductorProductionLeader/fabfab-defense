@@ -89,10 +89,28 @@ func test_fourth_spin_is_normal() -> void:
 	assert_eq(_spin(a), _spin(b))
 
 
-func test_off_or_coop_is_normal() -> void:
+func test_off_is_normal() -> void:
 	var a := _sim(false)
-	var b := _sim(true, false)
-	assert_false(b.state.tutorial, "협동은 켜지지 않는다")
-	var c := _sim(false, false)
-	assert_eq(_spin(b), _spin(c))
 	assert_ne(_spin(a), MATS, "씨앗 7 보통 돌리기는 재료 셋이 아니다")
+
+
+## 93 §2: 협동 설정에서도 켜지고 플레이어 0만
+func test_coop_tutorial_player0_only() -> void:
+	var on := _sim(true, false)
+	var off := _sim(false, false)
+	assert_true(on.state.tutorial)
+	assert_eq(_spin(on), MATS)
+	for sim in [on, off]:
+		sim.state.players[1].coins = 999
+	assert_true(SlotSystem.spin(on.state, on.defs, on.state.players[1]))
+	assert_true(SlotSystem.spin(off.state, off.defs, off.state.players[1]))
+	assert_eq(on.state.players[1].pending_slot, off.state.players[1].pending_slot, "플레이어 1은 보통")
+
+
+## 93 §2: 시작 칩 = 첫 강화 값 (플레이어 0만)
+func test_tutorial_start_chips() -> void:
+	var cost: int = TestSim.defs().rules.grade_upgrade_chip_costs[0][0]
+	var on := _sim(true, false)
+	assert_eq(on.state.players[0].chips, cost)
+	assert_eq(on.state.players[1].chips, 0)
+	assert_eq(_sim(false, false).state.players[0].chips, 0)
