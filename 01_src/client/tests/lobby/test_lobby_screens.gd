@@ -752,6 +752,21 @@ func test_shop_daily_buy_and_new_day() -> void:
 	assert_ne(s.daily_timer.text, old_timer)
 
 
+## 리뷰 I-1: 화면이 날 바뀜을 아직 못 봤을 때 누르면 값을 치르지 않고, 새 품목으로 다시 채운다
+func test_shop_daily_stale_day_refused_and_refilled() -> void:
+	var s := _shop()
+	app.ctx.profile.gold = 5000
+	s.refresh()
+	var shown: String = s.daily_names[4].text
+	_now += 86400
+	s.daily_buttons[4].pressed.emit()
+	assert_eq(app.ctx.profile.gold, 5000, "값을 치르지 않음")
+	assert_false(_lobby_now().box_result.visible)
+	var o2: Dictionary = _daily_offers()[4]
+	assert_eq(s.daily_names[4].text, app.ctx.vd.name_of("units", o2["unit_id"]), "새 품목으로")
+	assert_ne(s.daily_names[4].text, shown)
+
+
 ## 83 §3-1: 추천 배너 — 새 프로필이면 스타터 팩, 산 뒤 새 로비에는 없고 특별 상품 칸 끝에 "구매함"
 func test_shop_featured_banner() -> void:
 	var s := _shop()

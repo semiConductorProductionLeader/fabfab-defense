@@ -211,16 +211,21 @@ func test_local_buy_daily_same_as_rules() -> void:
 	var c := _ctx()
 	var twin := _ctx()
 	var expect := DailyShop.buy(twin.profile, twin.meta, twin.defs, twin.now(), twin.utc_offset_sec, 0)
+	var today := DailyShop.day_index(c.now(), c.utc_offset_sec)
 	var got := []
-	c.buy_daily(0, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.buy_daily(0, today + 1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[0][0], "리뷰 I-1: 본 날과 오늘이 다르면 거절")
+	assert_eq(c.profile.daily["bought"], [])
+	got.clear()
+	c.buy_daily(0, today, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	assert_true(got[0][0])
 	assert_eq(got[0][1]["items"], expect)
 	assert_eq(c.profile.daily["bought"], [0])
 	var before := c.profile.to_dict()
-	c.buy_daily(0, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.buy_daily(0, today, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	assert_false(got[1][0], "오늘 이미 산 칸")
 	assert_eq(c.profile.to_dict(), before)
-	c.buy_daily(99, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.buy_daily(99, today, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	assert_false(got[2][0])
 
 
@@ -285,7 +290,7 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		[func() -> void: c.level_up_facility("f1", cb), {"op": "facility_up", "facility": "f1"}],
 		[func() -> void: c.open_box("normal", 10, cb), {"op": "box_open", "box": "normal", "n": 10}],
 		[func() -> void: c.claim_pass(3, true, cb), {"op": "pass_claim", "tier": 3, "premium": true}],
-		[func() -> void: c.buy_daily(2, cb), {"op": "daily_buy", "slot": 2}],
+		[func() -> void: c.buy_daily(2, 20697, cb), {"op": "daily_buy", "slot": 2, "day": 20697}],
 	]
 	var server := Profile.new_from(c.meta)
 	var rev := 1

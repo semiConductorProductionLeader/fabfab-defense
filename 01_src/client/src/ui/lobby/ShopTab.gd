@@ -274,7 +274,16 @@ func _refresh_daily() -> void:
 
 
 func _buy_daily(slot: int) -> void:
-	ctx.buy_daily(slot, _on_opened.bind(false))
+	ctx.buy_daily(slot, _daily_day, _on_daily_bought)
+
+
+## 거절되면 (날이 바뀌었거나 이미 샀음) 지금 날로 다시 채운다 (리뷰 I-1)
+func _on_daily_bought(ok: bool, res: Dictionary) -> void:
+	if not ok:
+		tick()
+		_refresh_daily()
+		return
+	_on_opened(ok, res, false)
 
 
 ## 83 §3-2: 무료 보상 (광고)
