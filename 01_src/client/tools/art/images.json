@@ -441,5 +441,125 @@
   },
   "tool": "create_image_pixen",
   "note": "7r (69 §5). 첫 시도는 구명 튜브처럼 보여 화살촉을 크게 다시 만듦"
+ },
+ {
+  "out": "assets/sprites/shop/box_normal.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute sturdy blue metal supply crate chest with a rounded lid, a small cyan microchip emblem on the front, riveted edges, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/box_rare.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute purple metal treasure chest with a rounded lid and silver trim, a glowing violet microchip emblem on the front, small sparkles, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/box_legendary.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute golden treasure chest with a rounded lid, bright gold trim and a glowing orange microchip emblem on the front, light rays and sparkles, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/dia_s.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "small pile of three faceted cyan diamond gems, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/dia_m.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cloth pouch bag overflowing with faceted cyan diamond gems, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/dia_l.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "open wooden treasure chest overflowing with a big heap of faceted cyan diamond gems, sparkles, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/gold_pile.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "pile of shiny gold coins with a chip circuit emblem on the top coin, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/ad_free.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "small cute retro TV screen with a big red crossed-out circle no sign over it, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/pass.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "shiny golden VIP ticket with a big star in the middle and a red stripe, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/starter_pack.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "gift bundle: a red gift box with a gold ribbon bow, with cyan diamonds and gold coins spilling around it, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
  }
 ]

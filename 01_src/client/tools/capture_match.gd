@@ -3,13 +3,17 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다).
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`.
 
 var _screen: MatchScreen
 var _out := "user://capture"
 var _frame := 0
 var _shots := {20: "match_a", 50: "match_b", 90: "match_c", 110: "lobby", 130: "title"}
 var _app: App
+var _tab := -1
+var _scrolls: Array[int] = []
+var _locale := ""
+var _lobby: LobbyScreen
 var _units: Array = ["copper", "silicon", "gold", "germanium"]
 
 
@@ -17,10 +21,22 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.substr(6)
+		if a.begins_with("--tab="):
+			_tab = int(a.substr(6))
+		if a.begins_with("--scroll="):
+			for v in a.substr(9).split(",", false):
+				_scrolls.append(int(v))
+			_scrolls = _scrolls.slice(0, 3)
+		if a.begins_with("--locale="):
+			_locale = a.substr(9)
 		if a.begins_with("--units="):
 			_units = []
 			for u in a.substr(8).split(",", false):
 				_units.append(u.strip_edges())
+	if not _scrolls.is_empty():
+		# 스크롤 캡처(101~109) 뒤 맨 위로 되돌린 다음 찍는다
+		_shots.erase(110)
+		_shots[113] = "lobby"
 	DirAccess.make_dir_recursive_absolute(_out)
 	_screen = load("res://scenes/Match.tscn").instantiate()
 	root.add_child(_screen)
@@ -32,6 +48,17 @@ func _process(_delta: float) -> bool:
 		_populate()
 	if _frame == 100:
 		_show_lobby()
+	# 스크롤 캡처: 101·104·107에 옮기고 두 프레임 뒤 찍는다
+	for i in _scrolls.size():
+		if _frame == 101 + i * 3:
+			var sc := _find_scroll(_lobby.tabs[_lobby.tab])
+			if sc != null:
+				sc.scroll_vertical = _scrolls[i]
+		if _frame == 103 + i * 3:
+			_shots[_frame] = "lobby_s%d" % i
+	# 마지막 스크롤 캡처 뒤 맨 위로 (리뷰 M-3: 108 고정이면 세 번째 캡처가 맨 위였다)
+	if not _scrolls.is_empty() and _frame == 101 + _scrolls.size() * 3:
+		_find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical = 0
 	if _frame == 115:
 		_app.show_title()
 	if _shots.has(_frame):
@@ -76,4 +103,19 @@ func _show_lobby() -> void:
 	app.auto_boot = false
 	root.add_child(app)
 	app.boot(PackedStringArray())
-	app.show_lobby()
+	if _locale != "":
+		TranslationServer.set_locale(_locale)
+	var l := app.show_lobby()
+	_lobby = l
+	if _tab >= 0:
+		l.select_tab(_tab)
+
+
+func _find_scroll(n: Node) -> ScrollContainer:
+	if n is ScrollContainer:
+		return n
+	for c in n.get_children():
+		var f := _find_scroll(c)
+		if f != null:
+			return f
+	return null

@@ -286,7 +286,7 @@ func test_open_box_shows_result_and_charges() -> void:
 	s.refresh()
 	assert_false(s.box_open_buttons["normal"].disabled)
 	assert_true(s.box_open_buttons["rare"].disabled, "다이아 부족")
-	assert_eq(s.box_open_buttons["rare"].text, tr("NOT_ENOUGH_DIAMONDS"))
+	assert_eq(s.box_open_buttons["rare"].text, "180", "모자라도 가격 그대로, 흐리게 (83 §1)")
 	s.box_open_buttons["normal"].pressed.emit()
 	assert_eq(app.ctx.profile.diamonds, 40)
 	assert_eq(_saved().diamonds, 40)
@@ -302,7 +302,7 @@ func test_shop_open_ten() -> void:
 	app.ctx.profile.diamonds = 599
 	s.refresh()
 	assert_true(s.box_ten_buttons["normal"].disabled, "다이아 부족")
-	assert_eq(s.box_ten_buttons["normal"].text, tr("NOT_ENOUGH_DIAMONDS"))
+	assert_eq(s.box_ten_buttons["normal"].text, tr("OPEN_TEN").format({"n": 600}), "모자라도 가격 그대로")
 	app.ctx.profile.diamonds = 650
 	s.refresh()
 	assert_false(s.box_ten_buttons["normal"].disabled)
@@ -614,23 +614,141 @@ func test_lobby_fits_tall_screen() -> void:
 	assert_eq(l.settings.panel.position.y, 460.0 + 252.0, "패널은 세로 가운데")
 
 
-func test_shop_box_buttons_fit_in_english() -> void:
+## 83 §3: 모든 상점 버튼은 자기 카드 안, 같은 카드의 버튼끼리 겹치지 않고, 글자는 버튼 안 (세 언어)
+func test_shop_buttons_fit_cards_in_all_languages() -> void:
+	var prev := TranslationServer.get_locale()
 	var l := _lobby()
-	l.settings_button.pressed.emit()
-	l.settings.locale_buttons["en"].pressed.emit()
-	l = _lobby_now()
-	l.select_tab(LobbyScreen.TAB_SHOP)
-	var s: ShopTab = l.tabs[LobbyScreen.TAB_SHOP]
-	app.ctx.profile.diamonds = 0
+	var seen := {}
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for bought in [false, true]:
+			# 산 스타터 팩은 특별 상품 칸으로 내려간다 (리뷰 I-1)
+			app.ctx.profile.starter_pack_bought = bought
+			var s := ShopTab.new()
+			l.add_child(s)
+			s.setup(app.ctx, l)
+			app.ctx.profile.diamonds = 0 if bought else 5000
+			s.refresh()
+			seen[s.ad_buttons["gold"].text] = true
+			var all: Array[Button] = []
+			for d: Dictionary in [s.box_open_buttons, s.box_ten_buttons, s.box_odds_buttons, s.ad_buttons, s.product_buttons]:
+				for k in d:
+					all.append(d[k])
+			assert_eq(all.size(), 3 * 3 + 2 + app.ctx.meta.raw["products"].size())
+			for btn: Button in all:
+				var card := btn.get_parent() as Control
+				assert_true(s.cards.values().has(card), "%s %s 버튼은 카드 안" % [loc, btn.text])
+				assert_true(Rect2(Vector2.ZERO, card.size).encloses(Rect2(btn.position, btn.size)), "%s '%s' 카드 밖" % [loc, btn.text])
+				var p: Dictionary = (btn as UiButton).layout_parts()
+				var fs: int = p["font_size"]
+				var tw := btn.get_theme_font("font").get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var sb := btn.get_theme_stylebox("normal")
+				assert_gte(fs, UiButton.MIN_FONT, "%s %s 글자 크기" % [loc, btn.text])
+				# 아이콘 없는 버튼은 기본 글자 (왼쪽 여백부터)
+				var left: float = p["text_pos"].x if (btn as UiButton).icon_tex != null else sb.content_margin_left
+				assert_lte(left + tw, btn.size.x - sb.content_margin_right + 0.5, "%s '%s' 글자가 버튼 안" % [loc, btn.text])
+				for o: Button in all:
+					if o != btn and o.get_parent() == card:
+						assert_false(Rect2(btn.position, btn.size).intersects(Rect2(o.position, o.size)), "%s '%s'·'%s' 겹침" % [loc, btn.text, o.text])
+			# 리뷰 I-1: 카드 안 글자(이름·설명)가 줄바꿈돼도 아래 버튼을 덮지 않는다
+			for card: Control in s.cards.values():
+				for lb in card.get_children():
+					if not lb is Label:
+						continue
+					var bottom: float = lb.position.y + maxf(lb.size.y, lb.get_minimum_size().y)
+					for btn in card.get_children():
+						if btn is Button and btn.position.y > lb.position.y \
+								and btn.position.x < lb.position.x + lb.size.x and lb.position.x < btn.position.x + btn.size.x:
+							assert_lte(bottom, btn.position.y + 0.5, "%s '%s' 글자가 '%s' 버튼 밑으로" % [loc, lb.text, btn.text])
+			s.queue_free()
+	app.ctx.profile.starter_pack_bought = false
+	assert_eq(seen.size(), 3, "세 언어를 정말 본다")
+	TranslationServer.set_locale(prev)
+
+
+## 83 §3: 카드끼리 겹치지 않고 탭 카드(x 20~1060) 안, 스크롤 내용이 마지막 카드를 덮는다
+func test_shop_cards_layout() -> void:
+	var s := _shop()
+	var rects: Array[Rect2] = []
+	for c: Control in s.cards.values():
+		if rects.has(Rect2(c.position, c.size)):
+			continue
+		rects.append(Rect2(c.position, c.size))
+	for r in rects:
+		assert_gte(r.position.x, 20.0)
+		assert_lte(r.end.x, 1060.0)
+		assert_lte(r.end.y, s.content.custom_minimum_size.y - 20.0, "스크롤 끝까지")
+		for o in rects:
+			if o != r:
+				assert_false(r.intersects(o), "카드 겹침 %s %s" % [r, o])
+	for key in ["SHOP_FREE", "SHOP_BOXES", "SHOP_DIAMONDS", "SHOP_SPECIAL"]:
+		assert_true(s.section_ribbons.has(key), key)
+	var order: Array = s.section_ribbons.keys().map(func(k: String) -> float: return s.section_ribbons[k].position.y)
+	var sorted := order.duplicate()
+	sorted.sort()
+	assert_eq(order, sorted, "무료 → 상자 → 다이아 → 특별 순서")
+
+
+## 83 §3-1: 추천 배너 — 새 프로필이면 스타터 팩, 산 뒤 새 로비에는 없고 특별 상품 칸 끝에 "구매함"
+func test_shop_featured_banner() -> void:
+	var s := _shop()
+	assert_not_null(s.featured_card)
+	assert_eq(s.product_buttons["starter_pack"].get_parent(), s.featured_card)
+	assert_eq(s.cards["starter_pack"], s.featured_card)
+	assert_not_null(s.card_art["starter_pack"].texture)
+	assert_eq(s.featured_card.position.y, s.content.get_children().map(func(c: Control) -> float: return c.position.y).min(), "맨 위")
+	app.ctx.profile.starter_pack_bought = true
+	var l := _lobby_now()
+	var s2 := ShopTab.new()
+	l.add_child(s2)
+	s2.setup(app.ctx, l)
+	s2.refresh()
+	assert_null(s2.featured_card)
+	assert_true(s2.product_buttons["starter_pack"].disabled)
+	assert_eq(s2.product_buttons["starter_pack"].text, tr("OWNED"))
+	assert_gt(s2.cards["starter_pack"].position.y, s2.section_ribbons["SHOP_SPECIAL"].position.y)
+	for id in ["ad_free", "pass_premium"]:
+		assert_lt(s2.cards[id].position.y + s2.cards[id].position.x * 0.001, s2.cards["starter_pack"].position.y + s2.cards["starter_pack"].position.x * 0.001, "스타터 팩이 맨 뒤")
+
+
+## 83 §3-3: 상자 카드 — 그림, 열기 버튼은 다이아 아이콘 + 가격
+func test_shop_box_cards() -> void:
+	var s := _shop()
+	app.ctx.profile.diamonds = 1000
 	s.refresh()
-	await wait_process_frames(1)
-	for id: String in s.box_open_buttons:
-		var row: Array = [s.box_open_buttons[id], s.box_ten_buttons[id], s.box_odds_buttons[id]]
-		for i in row.size():
-			var b: Button = row[i]
-			var w: float = maxf(b.size.x, b.get_combined_minimum_size().x)
-			var right: float = 1080.0 if i == row.size() - 1 else row[i + 1].position.x
-			assert_lte(b.position.x + w, right, "%s '%s' 버튼이 옆 버튼을 덮지 않는다" % [id, b.text])
+	for b in app.ctx.meta.raw["boxes"]:
+		var id: String = b["id"]
+		assert_not_null(s.card_art[id].texture, id)
+		var open: UiButton = s.box_open_buttons[id]
+		assert_eq(open.text, str(b["price_diamonds"]))
+		assert_not_null(open.icon_tex, "다이아 아이콘")
+		assert_not_null((s.box_ten_buttons[id] as UiButton).icon_tex)
+	assert_eq(s.box_ten_buttons["normal"].text, tr("OPEN_TEN").format({"n": 600}))
+
+
+## 83 §3-2: 광고 카드 — 남은 횟수 표, 0이면 숨김
+func test_shop_ad_badges() -> void:
+	var s := _shop()
+	assert_true(s.ad_badges["gold"].visible)
+	assert_eq(s.ad_badge_labels["gold"].text, tr("AD_LEFT").format({"n": 3}))
+	assert_eq(s.ad_buttons["gold"].text, tr("AD_WATCH_SHORT"))
+	assert_not_null(s.card_art["free_box"].texture)
+	assert_not_null(s.card_art["gold"].texture)
+	app.ctx.profile.ads = {"day": app.ctx.day(), "counts": {"gold": 3}}
+	s.refresh()
+	assert_false(s.ad_badges["gold"].visible)
+	assert_eq(s.ad_buttons["gold"].text, tr("AD_DONE_TODAY"))
+
+
+## 83 §3-4: 다이아 카드 — 수량, 최고 가치 표는 가장 이득인 카드에
+func test_shop_diamond_cards() -> void:
+	var s := _shop()
+	assert_not_null(s.best_badge)
+	assert_eq(s.best_badge.get_parent(), s.cards[ShopLayout.best_value(app.ctx.meta)])
+	for id in ShopLayout.diamond_products(app.ctx.meta):
+		assert_not_null(s.card_art[id].texture, id)
+		assert_eq(s.product_desc[id].text, str(ShopLayout.diamond_amount(app.ctx.meta, id)))
+		assert_eq(s.product_buttons[id].text, LobbyModel.krw_text(app.ctx.meta.product(id)["price_krw"]))
 
 
 ## 65 §2: 협동 먼저 — 시작(랜덤 매칭) 초록, 친구 주황, 혼자 파랑

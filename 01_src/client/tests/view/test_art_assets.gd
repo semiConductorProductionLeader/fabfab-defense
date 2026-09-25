@@ -673,3 +673,18 @@ func test_ui_kit_skins() -> void:
 ## 완전 투명끼리는 같다 (가져오기의 fix_alpha_border가 투명 픽셀 RGB를 이웃 색으로 채움)
 func _same_px(a: Color, b: Color) -> bool:
 	return a == b or (a.a == 0.0 and b.a == 0.0)
+
+
+## 83 §2: 상점 그림 10장 — 64×64, 내용 있음, 네 모서리 투명
+func test_shop_art() -> void:
+	for k in ["box_normal", "box_rare", "box_legendary", "dia_s", "dia_m", "dia_l", "gold_pile", "ad_free", "pass", "starter_pack"]:
+		var tex := ShopLayout.art(k)
+		assert_not_null(tex, k)
+		if tex == null:
+			continue
+		var img := tex.get_image()
+		assert_eq(img.get_size(), Vector2i(64, 64), k)
+		var used := img.get_used_rect()
+		assert_gt(used.size.x * used.size.y, 900, "%s 내용" % k)
+		for c in [Vector2i(0, 0), Vector2i(63, 0), Vector2i(0, 63), Vector2i(63, 63)]:
+			assert_lt(img.get_pixelv(c).a, 0.1, "%s 모서리 투명" % k)
