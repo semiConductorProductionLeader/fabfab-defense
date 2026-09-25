@@ -29,6 +29,35 @@ func test_character_record_matches_enemies() -> void:
 	assert_eq(keys, ids)
 
 
+## 73 §3: 의인화 유닛 30종 — 정지 44×44, 공격 3열 2행 132×88, 정지 아래 여백 1px
+func test_every_unit_has_mascot_sheets() -> void:
+	var vd := ViewData.new(DataFiles.load_raw())
+	for d in DataFiles.load_raw()["units"]:
+		var id: String = d["id"]
+		var tex := vd.unit_texture(id)
+		assert_eq(tex.get_size(), Vector2(44, 44), id + " 정지")
+		var img := tex.get_image()
+		assert_false(img.get_used_rect().size == Vector2i.ZERO, id + " 내용")
+		assert_eq(vd.unit_foot_margin(id), 1, id + " 발밑 여백")
+		var atk: Texture2D = load("res://assets/sprites/units/%s/unit_%s_sheet_attack.png" % [ViewData.GRADE_DIRS[d["grade"]], id])
+		assert_eq(atk.get_size(), Vector2(132, 88), id + " 공격")
+
+
+## 73 §2: 유닛 캐릭터 기록(unit_characters.json)에 데이터의 유닛 id가 빠짐없이 있다
+func test_unit_character_record_matches_units() -> void:
+	var rec: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/unit_characters.json"))
+	assert_true(rec is Dictionary)
+	if not rec is Dictionary:
+		return
+	var ids := []
+	for d in DataFiles.load_raw()["units"]:
+		ids.append(d["id"])
+	var keys: Array = rec.keys()
+	ids.sort()
+	keys.sort()
+	assert_eq(keys, ids)
+
+
 func test_map_tiles_exist() -> void:
 	assert_eq(MapArt.TILES, ["spawn_gate"])
 	var tex := MapArt.texture("spawn_gate")
