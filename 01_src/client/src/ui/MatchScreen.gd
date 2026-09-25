@@ -96,6 +96,8 @@ var _built := false
 var _press_pos := Vector2.ZERO
 var _press_from := {"kind": "none"}
 var _dragging := false
+## 튜토리얼 안내가 끝난 웨이브 번호. 이 웨이브가 끝나면 완료 (-1 = 아직, 101 §4)
+var _tutorial_wave := -1
 ## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
 var selected := {"kind": "none"}
 ## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
@@ -339,6 +341,9 @@ func step(delta: float) -> void:
 	_advance_overlays(delta)
 	_refresh()
 	_update_guide(delta)
+	if _tutorial_wave >= 0 and session.sim.state.wave.number > _tutorial_wave:
+		_finish_tutorial()
+		return
 	if not _resume_info.is_empty():
 		if session.sim.state.outcome != SimConst.Outcome.NONE:
 			_resume_info = {}
@@ -700,6 +705,9 @@ func back() -> void:
 func leave() -> void:
 	if session == null or forfeited or tutorial_over or session.sim.state.outcome != SimConst.Outcome.NONE:
 		return
+	if tutorial and _tutorial_wave >= 0:
+		_finish_tutorial()  # 안내를 다 봤다 (101 §4)
+		return
 	if tutorial:
 		confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _quit_tutorial)
 		return
@@ -933,7 +941,7 @@ func _update_guide(delta: float) -> void:
 		return
 	var target := _guide_target(id)
 	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target), _guide_park())
-	var drop := _drag_drop_rect() if id == "place" else Rect2()
+	var drop := _drag_drop_rect() if id == "place" and not _dragging else Rect2()
 	if drop.has_area():
 		guide_view.show_drag(target.get_center(), drop)
 	else:
@@ -975,8 +983,9 @@ func _guide_park() -> Rect2:
 ## 튜토리얼 동료를 움직이기 시작한다 (97 §2)
 func _release_partner() -> void:
 	var t := session.transport as ReplayTransport
-	if tutorial and t != null:
+	if tutorial and t != null and t.hold_partner:
 		t.hold_partner = false
+		_bubbles[1 - session.local_player].show_line(tr("PARTNER_HELLO"))
 
 
 ## 새로 끝난 단계를 기기 설정에 더한다. 다 끝나면 guide_done
@@ -993,7 +1002,7 @@ func _save_guide() -> void:
 		guide = null
 	ctx.save()
 	if tutorial and guide == null:
-		_finish_tutorial()
+		_tutorial_wave = session.sim.state.wave.number
 
 
 func _on_guide_skip() -> void:

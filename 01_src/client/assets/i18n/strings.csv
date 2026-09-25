@@ -213,7 +213,8 @@ GUIDE_COMBINE,재료가 모였어요! 조합으로 더 센 유닛을 만들어�
 GUIDE_UPGRADE,칩이 모였어요! 강화로 같은 등급 유닛을 모두 세게,Chips ready! Upgrade to power up every unit of a grade,チップがたまった！強化で同じ等級をまとめてパワーアップ
 GUIDE_COUNTER,쌓인 적이 한도를 넘으면 패배! 카운터를 지켜봐요,Too many enemies past the limit and you lose! Watch the counter,敵が上限を超えると負け！カウンターに注目
 GUIDE_SKIP,건너뛰기,Skip,スキップ
-GUIDE_PARTNER,옆은 동료 구역! 적은 같은 길을 지나가니 함께 막아요,"That's your partner's zone! Enemies share the path, so defend together",隣は仲間のエリア！敵は同じ道を通るので一緒に守ろう
+GUIDE_PARTNER,동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요,Your partner is here! Defend this wave together,仲間が来たよ！隣の仲間と一緒にこのウェーブを守ろう
+PARTNER_HELLO,안녕! 같이 막자!,Hi! Let's defend together!,よろしく！一緒に守ろう！
 GUIDE_LOBBY_START,"""같이 하기!""를 눌러 동료와 첫 판을 시작해요","Tap ""Play Together!"" to start your first match with a partner",「いっしょにプレイ!」を押して仲間と最初のゲームを始めよう
 TUTORIAL_DONE,튜토리얼 완료!,Tutorial complete!,チュートリアル完了！
 TUTORIAL_GO,같이 하러 가기,Play together,一緒に遊ぶ

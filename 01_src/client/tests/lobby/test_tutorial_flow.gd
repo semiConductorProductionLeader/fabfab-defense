@@ -73,6 +73,10 @@ func test_finish_rewards_and_goes_to_battle_tab() -> void:
 	var d := app.ctx.profile.diamonds
 	s.guide.skip_all()  # 모든 단계를 끝낸 것으로
 	s.step(0.05)
+	assert_false(s.tutorial_over, "101 §4: 안내가 끝나도 지금 웨이브가 끝날 때까지 같이 막는다")
+	assert_false(s.guide_view.visible)
+	s.session.sim.state.wave.number += 1  # 웨이브가 끝나고 다음 웨이브
+	s.step(0.05)
 	assert_true(s.tutorial_over)
 	assert_true(s.tutorial_done.visible)
 	assert_false(s.guide_view.visible)
@@ -420,3 +424,72 @@ func test_bubble_parks_in_partner_zone_while_held() -> void:
 	v.label.text = ""
 	s.step(0.05)
 	assert_gt(v.bubble.get_rect().get_center().y, zone.end.y, "풀린 뒤엔 대상 위 원래 자리")
+
+
+## 101 §4: 동료를 풀 때 동료 말풍선 인사
+func test_partner_says_hello_on_release() -> void:
+	var s := _tutorial()
+	var partner := 1 - s.session.local_player
+	assert_false(s._bubbles[partner].visible)
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
+	s.step(0.05)
+	assert_true(s._bubbles[partner].visible)
+	assert_eq(s._bubbles[partner].text_label.text, tr("PARTNER_HELLO"))
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var b: Toast = s._bubbles[partner]
+		b.show_line(tr("PARTNER_HELLO"))
+		var l := b.text_label
+		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+		assert_true(w <= b.size.x - 24, "%s 인사가 말풍선 안 (%d / %d)" % [loc, w, b.size.x])
+		assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(Rect2(s._zone_center(partner) - b.size / 2, b.size)), "%s 화면 안" % loc)
+	TranslationServer.set_locale("ko")
+	# 이모트는 다시 원래 크기
+	var b0: Toast = s._bubbles[partner]
+	b0.show_text("😀")
+	assert_eq(b0.size, Vector2(200, 130))
+	assert_eq(b0.text_label.get_theme_font_size("font_size"), 80)
+
+
+## 101 §5: 실제로 유닛을 끄는 동안엔 끌기 손짓을 숨긴다
+func test_drag_hint_hidden_while_dragging() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	TestSim.give(s.session.sim, 0, "silicon")
+	s.step(0.05)
+	assert_true(v.drag_cursor.visible)
+	var from := s.bench_bar.slot_rect(0).get_center()
+	s._press(from)
+	s._motion(from + Vector2(0, -200))
+	s.step(0.05)
+	assert_true(v.visible, "말풍선은 그대로")
+	assert_false(v.drag_cursor.visible, "끄는 중엔 손짓 없음")
+	assert_false(v.drag_glow.visible)
+
+
+func test_new_texts_fit_all_locales() -> void:
+	var v := _tutorial().guide_view
+	var font := v.label.get_theme_font("font")
+	var fs := v.label.get_theme_font_size("font_size")
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for k in ["GUIDE_PICK", "GUIDE_COMBINE_TAP", "GUIDE_UPGRADE_TAP", "GUIDE_PARTNER", "PARTNER_HELLO"]:
+			var t := tr(k)
+			assert_ne(t, k, "%s %s 번역" % [loc, k])
+			var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
+			assert_true(h <= v.label.size.y, "%s %s 높이 %d" % [loc, k, h])
+	TranslationServer.set_locale("ko")
+	assert_eq(tr("GUIDE_PARTNER"), "동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요")
+
+
+## 101 §4: 안내를 다 본 뒤 마지막 웨이브 중에 나가면 확인 없이 완료(보상)
+func test_leave_after_guide_finishes_with_reward() -> void:
+	var s := _tutorial()
+	var g := app.ctx.profile.gold
+	s.guide.skip_all()
+	s.step(0.05)
+	assert_false(s.tutorial_over)
+	s.leave()
+	assert_false(s.confirm.visible, "건너뛰기 확인 없음")
+	assert_true(s.tutorial_over)
+	assert_eq(app.ctx.profile.gold, g + 1000)
