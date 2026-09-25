@@ -253,6 +253,13 @@ func test_solo_is_normal_solo_while_tutorial_pending() -> void:
 	assert_not_null(s)
 	assert_false(s.tutorial)
 	assert_true(s.session.recording.config.solo)
+	# 최종 리뷰 I1: 혼자 하기 안내를 끝내거나 건너뛰어 튜토리얼 보상을 모르고 잃지 않게, 튜토리얼 전엔 안내 없음
+	assert_null(s.guide)
+	assert_false(s.guide_view.visible)
+	s.exit_requested.emit("lobby")
+	var l := app.current as LobbyScreen
+	l.step(0.016)
+	assert_true(l.guide_view.visible, "돌아온 로비에 다시 안내")
 
 
 func test_lobby_guide_text_fits_all_locales() -> void:

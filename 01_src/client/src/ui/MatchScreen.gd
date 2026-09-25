@@ -223,7 +223,9 @@ func _begin(transport: Transport, local_player: int) -> void:
 	if tutorial and ctx != null:
 		guide = MatchGuide.new([], true)
 	else:
-		guide = MatchGuide.new(gs.get("guide_steps", [])) if ctx != null and not gs.get("guide_done", false) else null
+		# 튜토리얼 전이면 판 안내 없음: 끝내거나 건너뛰면 튜토리얼 보상을 모르고 잃는다 (95 최종 리뷰 I1)
+		var show: bool = ctx != null and not gs.get("guide_done", false) and not ctx.needs_tutorial()
+		guide = MatchGuide.new(gs.get("guide_steps", [])) if show else null
 	_refresh()
 
 

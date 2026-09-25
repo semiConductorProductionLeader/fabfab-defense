@@ -2,7 +2,7 @@ class_name LobbyScreen
 extends Control
 ## 로비 (구현사항 15 §4·§5): 상단 재화 줄 + 설정, 탭 내용, 하단 탭 4개, 로비 오버레이.
 
-## mode = "solo" | "random" | "friend"
+## mode = "solo" | "random" | "friend" | "tutorial"(95)
 signal play_requested(mode: String, local_player: int)
 ## 언어가 바뀌어 화면을 다시 만들어야 한다
 signal rebuild_requested

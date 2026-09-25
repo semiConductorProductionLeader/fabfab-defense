@@ -190,7 +190,7 @@ func show_lobby() -> LobbyScreen:
 	return l
 
 
-## mode = "solo" | "random" | "friend". 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
+## mode = "solo" | "random" | "friend" | "tutorial"(93·95). 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
 func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> void:
 	if mode == "tutorial":
 		_start_tutorial()
