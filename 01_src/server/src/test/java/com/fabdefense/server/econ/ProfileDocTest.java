@@ -35,6 +35,7 @@ class ProfileDocTest {
                  "cards":{"lathe":3},"unit_levels":{"lathe":4},"facility_levels":{"cleanroom_filter":2},
                  "pass":{"season":1,"xp":250,"premium":true,"claimed_free":[1,2],"claimed_premium":[1]},
                  "ads":{"day":"2026-09-25","counts":{"gold":2}},"ad_free":true,"starter_pack_bought":true,
+                 "daily":{"day":"2026-09-25","bought":[0,5]},
                  "difficulty":1,"settings":{"locale":"ja","sound":false,"vibration":true}}""";
         ProfileDoc p = ProfileDoc.fromJson(tree(client));
         Map<String, Object> m = p.toMap();
@@ -56,6 +57,7 @@ class ProfileDocTest {
         assertEquals(Map.of("gold", 2L), ads.get("counts"));
         assertEquals(true, m.get("ad_free"));
         assertEquals(true, m.get("starter_pack_bought"));
+        assertEquals(Map.of("day", "2026-09-25", "bought", List.of(0L, 5L)), m.get("daily"));
         assertFalse(m.containsKey("difficulty"));
         assertFalse(m.containsKey("settings"));
         assertFalse(m.containsKey("rev"));
@@ -67,7 +69,7 @@ class ProfileDocTest {
     void brokenValuesBecomeDefaults() {
         ProfileDoc p = ProfileDoc.fromJson(tree("""
                 {"gold":"x","cards":[1],"unit_levels":{"a":"b","c":2},"pass":5,
-                 "ads":{"day":3,"counts":{"gold":"x"}},"ad_free":"yes"}"""));
+                 "ads":{"day":3,"counts":{"gold":"x"}},"ad_free":"yes","daily":{"day":1,"bought":"x"}}"""));
         assertEquals(0, p.gold);
         assertTrue(p.cards.isEmpty());
         assertEquals(Map.of("c", 2L), p.unitLevels);
@@ -75,6 +77,8 @@ class ProfileDocTest {
         assertEquals("", p.adsDay);
         assertTrue(p.adCounts.isEmpty());
         assertFalse(p.adFree);
+        assertEquals("", p.dailyDay);
+        assertTrue(p.dailyBought.isEmpty());
         ProfileDoc empty = ProfileDoc.fromJson(null);
         assertEquals(0, empty.gold);
         assertEquals(-1, empty.passSeason);

@@ -264,6 +264,65 @@ class MetaRulesTest {
         assertEquals("2026-09-25", MetaRules.dayKey(kstMidnight, 0));
     }
 
+    // ---- 일일 상점 (85) ----
+
+    private static final long D0 = 20721L * 86400;
+    private static final long KST = 32400;
+
+    @Test
+    void dailyPickMatchesClientTable() {
+        String[] day0 = {"gold", "germanium", "substrate", "transistor", "psu"};
+        String[] day1 = {"indium", "tungsten", "doping", "ic", "psu"};
+        List<Map<String, Object>> a = MetaRules.dailyOffers(D, 20721);
+        List<Map<String, Object>> b = MetaRules.dailyOffers(D, 20722);
+        assertEquals(6, a.size());
+        for (int i = 0; i < 5; i++) {
+            assertEquals(day0[i], a.get(i).get("unit_id"));
+            assertEquals(day1[i], b.get(i).get("unit_id"));
+        }
+        assertEquals("cores", a.get(5).get("kind"));
+        assertFalse(a.get(5).containsKey("unit_id"));
+        assertEquals(20721, MetaRules.dailyIndex(D0 - KST, KST));
+        assertEquals(20720, MetaRules.dailyIndex(D0 - KST - 1, KST));
+        assertEquals(-1, MetaRules.dailyIndex(-1, 0));
+    }
+
+    @Test
+    void dailyBuyFreeGoldAndDiamonds() {
+        ProfileDoc p = ProfileDoc.start(D);
+        long now = D0 - KST + 100;
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 5L, "unit_id", "gold")),
+                MetaRules.dailyBuy(p, D, now, KST, 0));
+        assertEquals(5, p.cardCount("gold"));
+        assertEquals("2026-09-25", p.dailyDay);
+        assertEquals(List.of(0L), p.dailyBought);
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 10L, "unit_id", "germanium")),
+                MetaRules.dailyBuy(p, D, now, KST, 1));
+        assertEquals(250, p.gold);
+        assertEquals(List.of(Map.of("kind", "cores", "amount", 1L)), MetaRules.dailyBuy(p, D, now, KST, 5));
+        assertEquals(0, p.diamonds);
+        assertEquals(1, p.cores);
+        assertEquals(List.of(0L, 1L, 5L), p.dailyBought);
+    }
+
+    @Test
+    void dailyBuyRefusals() {
+        ProfileDoc p = ProfileDoc.start(D);
+        long now = D0 - KST + 100;
+        assertNotNull(MetaRules.dailyBuy(p, D, now, KST, 0));
+        String before = json(p);
+        assertNull(MetaRules.dailyBuy(p, D, now, KST, 0)); // 오늘 이미
+        assertNull(MetaRules.dailyBuy(p, D, now, KST, 4)); // 골드 500 < 1600
+        assertNull(MetaRules.dailyBuy(p, D, now, KST, -1));
+        assertNull(MetaRules.dailyBuy(p, D, now, KST, 6));
+        assertEquals(before, json(p));
+        // 다음 날: 산 칸이 비고 품목이 바뀐다
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 5L, "unit_id", "indium")),
+                MetaRules.dailyBuy(p, D, now + 86400, KST, 0));
+        assertEquals("2026-09-26", p.dailyDay);
+        assertEquals(List.of(0L), p.dailyBought);
+    }
+
     @Test
     void adDailyLimitAndDayRoll() {
         ProfileDoc p = ProfileDoc.start(D);

@@ -8,12 +8,12 @@ import tools.jackson.databind.JsonNode;
  * meta 요청 하나 (37 §6). 형식이 틀리면 BadRequest (→ error BAD_REQUEST, meta_result가 아니다).
  * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, box_open → n,
  * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도), match_result → matchId·recording·flag(포기),
- * ad_reward double_reward → matchId, purchase → receipt.
+ * ad_reward double_reward → matchId, purchase → receipt, daily_buy → n(칸, 85).
  */
 public record MetaOp(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
         JsonNode recording) {
     public static final Set<String> OPS = Set.of("unit_upgrade", "facility_up", "box_open", "pass_claim",
-            "ad_reward", "purchase", "solo_start", "match_result");
+            "ad_reward", "purchase", "solo_start", "match_result", "daily_buy");
     public static final int MAX_STRING = 64;
     /** 영수증은 스토어마다 길다 (purchases.receipt 열 크기) */
     public static final int MAX_RECEIPT = 200;
@@ -53,6 +53,7 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
                 }
                 yield of(id, op, null, d, false, null, null, null);
             }
+            case "daily_buy" -> of(id, op, null, integer(m, "slot"), false, null, null, null);
             default -> {
                 JsonNode rec = m.get("recording");
                 if (rec == null || !rec.isObject()) {

@@ -138,6 +138,24 @@ class EconomyTest {
     }
 
     @Test
+    void dailyBuyOncePerKstDay() {
+        // START_MS = 날짜 번호 20717 (KST) → 칸 0 = tungsten
+        Map<String, Object> r = send("A", "{'id':1,'op':'daily_buy','slot':0}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 5L, "unit_id", "tungsten")), r.get("items"));
+        assertEquals(2, storedRev("A"));
+        assertTrue(store.profiles.get("A").data().contains("\"daily\""));
+        r = send("A", "{'id':2,'op':'daily_buy','slot':0}");
+        assertEquals("DENIED", r.get("code"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals("DENIED", send("A", "{'id':3,'op':'daily_buy','slot':6}").get("code"));
+        assertEquals("DENIED", send("A", "{'id':4,'op':'daily_buy','slot':4}").get("code"));
+        now += 24 * HOUR;
+        assertEquals(true, send("A", "{'id':5,'op':'daily_buy','slot':0}").get("ok"));
+    }
+
+    @Test
     void purchaseWithFakeReceipt() {
         Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
         assertEquals(true, r.get("ok"));
@@ -536,6 +554,9 @@ class EconomyTest {
             "{'id':1,'op':'pass_claim','tier':1}",
             "{'id':1,'op':'pass_claim','tier':1,'premium':1}",
             "{'id':1,'op':'solo_start','difficulty':2}",
+            "{'id':1,'op':'daily_buy'}",
+            "{'id':1,'op':'daily_buy','slot':'0'}",
+            "{'id':1,'op':'daily_buy','slot':1.5}",
             "{'id':1,'op':'ad_reward','kind':'double_reward'}",
             "{'id':1,'op':'purchase','product':'diamonds_s'}",
             "{'id':1,'op':'match_result','match_id':'m','recording':[],'forfeit':false}",

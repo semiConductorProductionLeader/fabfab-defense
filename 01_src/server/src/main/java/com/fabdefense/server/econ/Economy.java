@@ -137,6 +137,8 @@ public final class Economy {
                     : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng)));
             case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
             case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), now));
+            case "daily_buy" -> locked(account, op.id(),
+                    p -> items(MetaRules.dailyBuy(p, data, now, props.adDayOffsetMinutes() * 60L, op.n())));
             default -> throw new IllegalArgumentException(op.op());
         };
     }

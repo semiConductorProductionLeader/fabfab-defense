@@ -285,6 +285,100 @@ public final class MetaRules {
         return Instant.ofEpochSecond(now + offsetSec).atOffset(ZoneOffset.UTC).toLocalDate().toString();
     }
 
+    // ---- 일일 상점 (85 §3, 클라이언트 DailyShop과 같은 식) ----
+
+    private static final long DAY = 86400;
+    private static final long DAILY_MOD = 2147483647L;
+
+    public static long dailyIndex(long now, long offsetSec) {
+        return Math.floorDiv(now + offsetSec, DAY);
+    }
+
+    /** 날짜·칸 → 0 … n−1 */
+    public static int dailyPick(long day, int slot, int n) {
+        long h = Math.floorMod(day * 7919 + slot * 104729L + 12345, DAILY_MOD);
+        for (int i = 0; i < 3; i++) {
+            h = (h * 48271) % DAILY_MOD;
+            h = h ^ (h >> 11);
+        }
+        return (int) (h % n);
+    }
+
+    private static JsonNode dailySlots(MetaData d) {
+        JsonNode ds = d.meta().get("daily_shop");
+        return ds == null ? null : ds.get("slots");
+    }
+
+    /** 그날의 칸들: {slot, cost_kind, cost, kind, count, grade?, unit_id?} */
+    public static List<Map<String, Object>> dailyOffers(MetaData d, long day) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        JsonNode ss = dailySlots(d);
+        if (ss == null) {
+            return out;
+        }
+        for (int i = 0; i < ss.size(); i++) {
+            JsonNode s = ss.get(i);
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("slot", i);
+            o.put("cost_kind", s.get("cost_kind").asString());
+            o.put("cost", s.get("cost").longValue());
+            o.put("kind", s.get("kind").asString());
+            o.put("count", s.get("count").longValue());
+            if (s.get("kind").asString().equals("cards")) {
+                int g = s.get("grade").intValue();
+                List<MetaData.Unit> pool = d.unitsOfGrade(g);
+                o.put("grade", g);
+                o.put("unit_id", pool.get(dailyPick(day, i, pool.size())).id());
+            }
+            out.add(o);
+        }
+        return out;
+    }
+
+    public static boolean dailyCanBuy(ProfileDoc p, MetaData d, String dayKey, int slot) {
+        JsonNode ss = dailySlots(d);
+        if (ss == null || slot < 0 || slot >= ss.size()
+                || (p.dailyDay.equals(dayKey) && p.dailyBought.contains((long) slot))) {
+            return false;
+        }
+        JsonNode s = ss.get(slot);
+        long cost = s.get("cost").longValue();
+        return switch (s.get("cost_kind").asString()) {
+            case "free" -> true;
+            case "gold" -> p.gold >= cost;
+            case "diamonds" -> p.diamonds >= cost;
+            default -> false;
+        };
+    }
+
+    /** 살 수 없으면 null (아무것도 안 바뀜) */
+    public static List<Map<String, Object>> dailyBuy(ProfileDoc p, MetaData d, long now, long offsetSec, int slot) {
+        String key = dayKey(now, offsetSec);
+        if (!dailyCanBuy(p, d, key, slot)) {
+            return null;
+        }
+        Map<String, Object> o = dailyOffers(d, dailyIndex(now, offsetSec)).get(slot);
+        long cost = (long) o.get("cost");
+        switch ((String) o.get("cost_kind")) {
+            case "gold" -> p.gold -= cost;
+            case "diamonds" -> p.diamonds -= cost;
+            default -> { }
+        }
+        if (!p.dailyDay.equals(key)) {
+            p.dailyDay = key;
+            p.dailyBought = new ArrayList<>();
+        }
+        p.dailyBought.add((long) slot);
+        long count = (long) o.get("count");
+        if (o.get("kind").equals("cores")) {
+            p.cores += count;
+            return List.of(item("cores", count, null));
+        }
+        String unit = (String) o.get("unit_id");
+        p.cards.put(unit, p.cardCount(unit) + count);
+        return List.of(item("cards", count, unit));
+    }
+
     private static void rollDay(ProfileDoc p, String day) {
         if (!p.adsDay.equals(day)) {
             p.adsDay = day;
