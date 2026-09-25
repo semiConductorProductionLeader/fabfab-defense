@@ -277,7 +277,7 @@ const BELT_DATA := {
 			"floors": [{"tex": "belt_bottom_floor0", "x": 0, "y": 540, "w": 100, "h": 19, "axis": "x", "dir": 1}],
 			"path": [[-20, 549], [120, 549]], "fade": [0, 0],
 			"under": [{"tex": "belt_bottom_under0", "x": 80, "y": 520}],
-			"over": [{"tex": "belt_bottom_over0", "x": 88, "y": 514}]},
+			"over": [{"tex": "belt_right_over0", "x": 88, "y": 514}]},
 		{"name": "b", "clip": [40, 470, 40, 70],
 			"floors": [{"tex": "belt_stair_floor0", "x": 41, "y": 478, "w": 32, "h": 62, "axis": "y", "dir": -1}],
 			"path": [[60, 470], [60, 500], [100, 500]], "fade": [10, 20],
