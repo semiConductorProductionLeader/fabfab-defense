@@ -59,6 +59,10 @@
   "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/emote.png": {
+  "job_id": "36998d72-f149-49f6-82bd-9984c1871cc5",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/fast.png": {
   "job_id": "ed9ba56b-29a6-454c-82a2-5b0ec11cce53",
   "tool": "create_image_pixen"
@@ -73,6 +77,10 @@
  },
  "assets/sprites/ui/wave.png": {
   "job_id": "24d5d4ae-0a3b-4177-b2d6-38bb66419729",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/zone.png": {
+  "job_id": "207492cf-e2c9-4f9f-a58d-1a5a9664a284",
   "tool": "create_image_pixen"
  },
  "build/art/explode_0.png": {

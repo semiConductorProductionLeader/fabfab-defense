@@ -128,3 +128,12 @@
 | `assets/sprites/ui/menu.png` | create_image_pixen 32×32 no_background | `3c11de97-4a87-4011-8fd8-da161b96d2f8` |
 
 - 시범에서 쓰지 않은 것: 깃발 첫 시도 (풀밭 받침이 붙어 나옴 — 설명에 `isolated object, no ground, no grass` 추가).
+
+## 7m 인게임 아래 아이콘 (2026-09-25)
+
+| 파일 | 도구 | job_id |
+|------|------|--------|
+| `assets/sprites/ui/emote.png` | create_image_pixen 32×32 no_background | `36998d72-f149-49f6-82bd-9984c1871cc5` |
+| `assets/sprites/ui/zone.png` | create_image_pixen 32×32 no_background | `207492cf-e2c9-4f9f-a58d-1a5a9664a284` |
+
+- 시범에서 쓰지 않은 것: 이모트 첫 시도 (말풍선 옆 작은 얼굴 — 칸의 반).

@@ -239,5 +239,32 @@
    "description": "hamburger menu symbol, three thick rounded white horizontal bars stacked evenly, cute casual game icon"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/emote.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "big round yellow smiling face emoji filling the whole frame, rosy cheeks, happy closed eyes, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "첫 시도 (말풍선 옆 작은 얼굴)는 얼굴이 칸의 반이라 작아서 다시 만듦"
+ },
+ {
+  "out": "assets/sprites/ui/zone.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "two thick curved arrows chasing each other in a circle, one blue one green, swap icon, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
  }
 ]
