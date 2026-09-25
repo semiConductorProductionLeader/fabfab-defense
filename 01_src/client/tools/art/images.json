@@ -335,13 +335,13 @@
  {
   "out": "assets/sprites/ui/mode_solo.png",
   "args": {
-   "width": 32,
-   "height": 32,
+   "width": 64,
+   "height": 64,
    "no_background": true,
    "view": "side",
    "outline": "single color black outline",
    "detail": "medium detail",
-   "description": "one cute round blue robot head smiling and waving, isolated object, cute casual game icon"
+   "description": "one cute round blue robot head smiling and waving one small hand, small in the middle of the canvas with wide empty transparent space around it, cute casual game icon"
   },
   "tool": "create_image_pixen"
  },
