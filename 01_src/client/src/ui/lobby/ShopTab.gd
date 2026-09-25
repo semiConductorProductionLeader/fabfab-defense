@@ -225,14 +225,15 @@ func _diamond_card(id: String, pos: Vector2, best: bool) -> void:
 func _special_card(id: String, pos: Vector2) -> void:
 	var c := _card(id, pos, Vector2(490, 420))
 	_art(c, id, ShopLayout.product_art(id), Vector2(155, 14), Vector2(180, 180))
-	var name := UiKit.label(c, Vector2(15, 196), Vector2(460, 56), 36, HORIZONTAL_ALIGNMENT_CENTER)
+	var name := UiKit.label(c, Vector2(15, 192), Vector2(460, 52), 36, HORIZONTAL_ALIGNMENT_CENTER)
 	name.text = tr("PRODUCT_" + id.to_upper())
 	_shrink_to_fit(name)
-	var d := UiKit.label(c, Vector2(20, 250), Vector2(450, 52), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	# 설명은 두 줄까지 (영어는 줄바꿈된다, 리뷰 I-1)
+	var d := UiKit.label(c, Vector2(20, 244), Vector2(450, 76), 24, HORIZONTAL_ALIGNMENT_CENTER)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.text = _product_text(ctx.meta.product(id))
 	product_desc[id] = d
-	_product_button(c, id, Vector2(25, 308), Vector2(440, 100))
+	_product_button(c, id, Vector2(25, 322), Vector2(440, 88))
 
 
 func _product_button(c: Control, id: String, pos: Vector2, sz: Vector2) -> void:

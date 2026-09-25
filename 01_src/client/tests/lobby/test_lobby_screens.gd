@@ -621,11 +621,13 @@ func test_shop_buttons_fit_cards_in_all_languages() -> void:
 	var seen := {}
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		for dia in [0, 5000]:
+		for bought in [false, true]:
+			# 산 스타터 팩은 특별 상품 칸으로 내려간다 (리뷰 I-1)
+			app.ctx.profile.starter_pack_bought = bought
 			var s := ShopTab.new()
 			l.add_child(s)
 			s.setup(app.ctx, l)
-			app.ctx.profile.diamonds = dia
+			app.ctx.profile.diamonds = 0 if bought else 5000
 			s.refresh()
 			seen[s.ad_buttons["gold"].text] = true
 			var all: Array[Button] = []
@@ -648,7 +650,18 @@ func test_shop_buttons_fit_cards_in_all_languages() -> void:
 				for o: Button in all:
 					if o != btn and o.get_parent() == card:
 						assert_false(Rect2(btn.position, btn.size).intersects(Rect2(o.position, o.size)), "%s '%s'·'%s' 겹침" % [loc, btn.text, o.text])
+			# 리뷰 I-1: 카드 안 글자(이름·설명)가 줄바꿈돼도 아래 버튼을 덮지 않는다
+			for card: Control in s.cards.values():
+				for lb in card.get_children():
+					if not lb is Label:
+						continue
+					var bottom: float = lb.position.y + maxf(lb.size.y, lb.get_minimum_size().y)
+					for btn in card.get_children():
+						if btn is Button and btn.position.y > lb.position.y \
+								and btn.position.x < lb.position.x + lb.size.x and lb.position.x < btn.position.x + btn.size.x:
+							assert_lte(bottom, btn.position.y + 0.5, "%s '%s' 글자가 '%s' 버튼 밑으로" % [loc, lb.text, btn.text])
 			s.queue_free()
+	app.ctx.profile.starter_pack_bought = false
 	assert_eq(seen.size(), 3, "세 언어를 정말 본다")
 	TranslationServer.set_locale(prev)
 

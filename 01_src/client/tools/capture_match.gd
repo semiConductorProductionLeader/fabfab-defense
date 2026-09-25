@@ -33,6 +33,10 @@ func _initialize() -> void:
 			_units = []
 			for u in a.substr(8).split(",", false):
 				_units.append(u.strip_edges())
+	if not _scrolls.is_empty():
+		# 스크롤 캡처(101~109) 뒤 맨 위로 되돌린 다음 찍는다
+		_shots.erase(110)
+		_shots[113] = "lobby"
 	DirAccess.make_dir_recursive_absolute(_out)
 	_screen = load("res://scenes/Match.tscn").instantiate()
 	root.add_child(_screen)
@@ -52,7 +56,8 @@ func _process(_delta: float) -> bool:
 				sc.scroll_vertical = _scrolls[i]
 		if _frame == 103 + i * 3:
 			_shots[_frame] = "lobby_s%d" % i
-	if _frame == 108 and not _scrolls.is_empty():
+	# 마지막 스크롤 캡처 뒤 맨 위로 (리뷰 M-3: 108 고정이면 세 번째 캡처가 맨 위였다)
+	if not _scrolls.is_empty() and _frame == 101 + _scrolls.size() * 3:
 		_find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical = 0
 	if _frame == 115:
 		_app.show_title()
