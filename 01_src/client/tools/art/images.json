@@ -266,5 +266,110 @@
    "description": "two thick curved arrows chasing each other in a circle, one blue one green, swap icon, isolated object, cute casual game icon"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/gear.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "grey metal cog gear with a round hole in the middle, settings symbol, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/tab_shop.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute small wooden treasure chest with gold trim, lid slightly open with golden glow, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/tab_units.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute small round blue robot turret with one cannon arm and big friendly eyes, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/tab_battle.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "two crossed swords with silver blades and gold hilts, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/tab_pass.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "shiny golden ticket with a big star in the middle, season pass, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/mode_solo.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "one cute round blue robot head smiling and waving, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/mode_random.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "blue and green earth globe with a white orbit ring around it, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/mode_friend.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "two big cute round robot heads filling the whole frame, one blue one orange, cheek to cheek, small pink heart above, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "첫 시도는 머리 둘이 작게 가운데만 차지해 다시 만듦"
  }
 ]

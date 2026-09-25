@@ -48,25 +48,118 @@ func _lobby_now() -> LobbyScreen:
 	return app.current as LobbyScreen
 
 
-func test_currency_bar_has_icon_slots() -> void:
+func _color(p: Panel) -> Color:
+	var sb := p.get_theme_stylebox("panel")
+	return sb.modulate_color if sb is StyleBoxTexture else sb.bg_color
+
+
+## 61 §3: 재화 칩 — SLOT 색, 아이콘·글자가 칩 안, 누름 무시
+func test_currency_chips() -> void:
 	var l := _lobby()
-	assert_eq(l.currency_icons.size(), LobbyModel.CURRENCIES.size())
-	for i in l.currency_icons.size():
-		var has := l.currency_icons[i].texture != null
-		# 아이콘이 있으면 글자를 오른쪽으로 민다 (31 §6)
-		assert_eq(l.currency_labels[i].position.x > l.currency_icons[i].position.x + 30, has)
+	assert_eq(l.currency_chips.size(), LobbyModel.CURRENCIES.size())
+	for i in l.currency_chips.size():
+		var chip := l.currency_chips[i]
+		assert_eq(_color(chip), UiTheme.SLOT, str(i))
+		assert_eq(chip.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		assert_eq(chip.size, Vector2(218, 100))
+		assert_eq(l.currency_icons[i].get_parent(), chip)
+		assert_eq(l.currency_labels[i].get_parent(), chip)
+		assert_not_null(l.currency_icons[i].texture, "재화 아이콘 %d" % i)
+		var chip_rect := Rect2(Vector2.ZERO, chip.size)
+		assert_true(chip_rect.encloses(l.currency_icons[i].get_rect()), "아이콘 칩 안 %d" % i)
+		assert_true(chip_rect.encloses(l.currency_labels[i].get_rect()), "글자 칩 안 %d" % i)
+		assert_true(l.currency_labels[i].position.x >= l.currency_icons[i].get_rect().end.x, "글자는 아이콘 오른쪽")
 
 
-func test_currency_labels_fit_next_to_icons() -> void:
+## 61 §3: 아이콘이 있으면 숫자만
+func test_currency_labels_amount_only() -> void:
+	var l := _lobby()
+	var cur := LobbyModel.currency(l.ctx.profile)
+	for i in cur.size():
+		assert_eq(l.currency_labels[i].text, str(cur[i]["amount"]))
+
+
+## 61 §3: 9,999,999가 세 언어 모두 칸 안
+func test_currency_labels_fit_big_amount() -> void:
 	var l := _lobby()
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
 		for i in LobbyModel.CURRENCIES.size():
 			var lb := l.currency_labels[i]
-			lb.text = "%s\n%d" % [tr("CUR_" + String(LobbyModel.CURRENCIES[i]).to_upper()), 9999999]
-			assert_lte(lb.get_minimum_size().x, lb.size.x, "%s: %s" % [loc, lb.text])
+			lb.text = "9999999"
+			assert_lte(lb.get_minimum_size().x, lb.size.x, "%s: %d" % [loc, i])
 	TranslationServer.set_locale(prev)
+
+
+## 61 §3: 아이콘이 없으면 이름도 (에셋 누락), 칸 안
+func test_currency_label_without_icon_keeps_name() -> void:
+	var l := _lobby()
+	l.currency_icons[1].texture = null
+	l.refresh()
+	var cur := LobbyModel.currency(l.ctx.profile)
+	var lb := l.currency_labels[1]
+	assert_string_contains(lb.text, tr("CUR_" + String(cur[1]["kind"]).to_upper()))
+	assert_string_contains(lb.text, str(cur[1]["amount"]))
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for i in LobbyModel.CURRENCIES.size():
+			l.currency_icons[i].texture = null
+		l.refresh()
+		for i in LobbyModel.CURRENCIES.size():
+			var t := l.currency_labels[i]
+			t.text = "%s\n%d" % [tr("CUR_" + String(LobbyModel.CURRENCIES[i]).to_upper()), 9999999]
+			assert_lte(t.get_minimum_size().x, t.size.x, "%s: %s" % [loc, t.text])
+			assert_true(Rect2(Vector2.ZERO, l.currency_chips[i].size).encloses(t.get_rect()))
+	TranslationServer.set_locale(prev)
+
+
+## 61 §3: 칩·설정 버튼이 겹치지 않고 1080 안, 설정은 톱니 아이콘 버튼
+func test_top_bar_layout_and_settings_icon() -> void:
+	var l := _lobby()
+	var rects: Array[Rect2] = []
+	for c in l.currency_chips:
+		rects.append(c.get_rect())
+	rects.append(l.settings_button.get_rect())
+	for a in rects.size():
+		assert_true(Rect2(0, 0, 1080, 140).encloses(rects[a]), str(a))
+		for b in range(a + 1, rects.size()):
+			assert_false(rects[a].intersects(rects[b]), "%d-%d" % [a, b])
+	var s := l.settings_button as UiButton
+	assert_not_null(s)
+	assert_eq(s.icon_tex, UiKit.icon("gear"))
+	assert_eq(s.icon_layout, UiButton.ICON_ONLY)
+	assert_eq(s.text, "")
+	assert_eq(s.tooltip_text, tr("SETTINGS_SHORT"))
+
+
+## 61 §4: 탭은 아이콘 위·글자 아래
+func test_tab_buttons_icon_top() -> void:
+	var l := _lobby()
+	for i in l.tab_buttons.size():
+		var b := l.tab_buttons[i] as UiButton
+		assert_not_null(b)
+		assert_eq(b.icon_tex, UiKit.icon(LobbyScreen.TAB_ICONS[i]))
+		assert_eq(b.icon_layout, UiButton.ICON_TOP)
+		assert_eq(b.text, tr(LobbyScreen.TAB_KEYS[i]))
+		var parts := b.layout_parts()
+		assert_true(parts["show_text"])
+		assert_true(parts["icon"].end.y <= parts["text_pos"].y - 20, "아이콘이 글자 위 %d" % i)
+		assert_true(Rect2(Vector2.ZERO, b.size).encloses(parts["icon"]))
+
+
+## 61 §5: 모드 버튼 아이콘
+func test_mode_buttons_have_icons() -> void:
+	var b := _lobby().battle_tab
+	var names := ["mode_solo", "mode_random", "mode_friend"]
+	var btns := [b.solo_button, b.random_button, b.friend_button]
+	for k in 3:
+		var u := btns[k] as UiButton
+		assert_not_null(u)
+		assert_eq(u.icon_tex, UiKit.icon(names[k]))
+		assert_eq(u.icon_layout, UiButton.ICON_LEFT)
+		assert_eq(u.layout_parts()["icon"].size, Vector2(64, 64))
 
 
 func test_tab_switching() -> void:

@@ -67,8 +67,40 @@
   "job_id": "ed9ba56b-29a6-454c-82a2-5b0ec11cce53",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/gear.png": {
+  "job_id": "2708e161-7e16-4490-bbb1-270e5ee79252",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/menu.png": {
   "job_id": "3c11de97-4a87-4011-8fd8-da161b96d2f8",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/mode_friend.png": {
+  "job_id": "a7f06a4c-1935-41cb-a26d-86129e714bf3",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/mode_random.png": {
+  "job_id": "8cfddc52-d1f1-4dc0-9522-a13eaa0b018b",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/mode_solo.png": {
+  "job_id": "756473d1-cfd0-4363-8f27-ffda98778645",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/tab_battle.png": {
+  "job_id": "ed33e0f2-a987-4405-a7a1-9759a0894911",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/tab_pass.png": {
+  "job_id": "bc6a3421-b789-405e-ac99-594b75065b5f",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/tab_shop.png": {
+  "job_id": "7ea6aaa2-73c7-42ea-9861-09e6582e9a53",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/tab_units.png": {
+  "job_id": "92c1c551-04cf-4b55-bcc1-def3e4de9e74",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/title_art.png": {

@@ -14,12 +14,18 @@ signal rejoined(result: Dictionary)
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
 const TAB_KEYS := ["TAB_SHOP", "TAB_UNITS", "TAB_BATTLE", "TAB_PASS"]
+## 탭 아이콘 (61 §4)
+const TAB_ICONS := ["tab_shop", "tab_units", "tab_battle", "tab_pass"]
+## 7n에서 새로 만든 아이콘 (61 §2)
+const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
 var ctx: MetaContext
 var auto_process := true
 var tab := TAB_BATTLE
 var currency_labels: Array[Label] = []
 var currency_icons: Array[TextureRect] = []
+## 재화 칩 (61 §3)
+var currency_chips: Array[Panel] = []
 var settings_button: Button
 var tab_buttons: Array[Button] = []
 var tabs: Array[Control] = []
@@ -111,23 +117,24 @@ func _init(p_ctx: MetaContext) -> void:
 
 func _build_top_bar() -> void:
 	UiKit.panel(self, Vector2.ZERO, Vector2(1080, 140), UiTheme.PANEL)
+	# 칩 가운데 높이: 버튼 내용 칸 가운데와 같은 식 (57 §3)
+	var cy := (8.0 + 100.0 - 21.0) / 2.0
 	for i in LobbyModel.CURRENCIES.size():
-		var x := 20 + i * 225
+		var chip := UiKit.panel(self, Vector2(14 + i * 226, 20), Vector2(218, 100), UiTheme.SLOT)
+		currency_chips.append(chip)
 		var icon := TextureRect.new()
 		var path := LobbyModel.currency_icon(LobbyModel.CURRENCIES[i])
 		icon.texture = load(path) if ResourceLoader.exists(path) else null
-		icon.position = Vector2(x, 42)
-		icon.size = Vector2(56, 56)
+		icon.position = Vector2(12, floorf(cy - 24))
+		icon.size = Vector2(48, 48)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(icon)
+		chip.add_child(icon)
 		currency_icons.append(icon)
-		# 아이콘이 있으면 글자를 오른쪽으로 민다 (31 §6)
-		# 글자는 좁아진 칸에 맞게 30 (en "Diamonds", ja "設備パーツ"가 넘치지 않게)
-		var off := 62 if icon.texture else 0
-		currency_labels.append(UiKit.label(self, Vector2(x + off, 20), Vector2(215 - off, 100), 30 if icon.texture else 32))
-	settings_button = UiKit.button(self, Vector2(940, 20), Vector2(120, 100), tr("SETTINGS_SHORT"), 30)
+		currency_labels.append(UiKit.label(chip, Vector2(66, floorf(cy - 40)), Vector2(142, 80), 32))
+	settings_button = UiKit.icon_button(self, Vector2(930, 20), Vector2(130, 100), "gear")
+	settings_button.tooltip_text = tr("SETTINGS_SHORT")
 
 
 func _build_tabs() -> void:
@@ -158,7 +165,8 @@ func _build_tabs() -> void:
 func _build_tab_bar() -> void:
 	_tab_bar_panel = UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), UiTheme.PANEL)
 	for i in TAB_KEYS.size():
-		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40)
+		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40,
+				TAB_ICONS[i], &"", UiButton.ICON_TOP)
 		b.toggle_mode = true
 		b.pressed.connect(select_tab.bind(i))
 		tab_buttons.append(b)
@@ -194,7 +202,7 @@ func select_tab(i: int) -> void:
 func refresh() -> void:
 	var cur := LobbyModel.currency(ctx.profile)
 	for i in cur.size():
-		currency_labels[i].text = "%s\n%d" % [tr("CUR_" + String(cur[i]["kind"]).to_upper()), cur[i]["amount"]]
+		_set_currency(i, tr("CUR_" + String(cur[i]["kind"]).to_upper()), cur[i]["amount"])
 	var t := tabs[tab]
 	if t.has_method("refresh"):
 		t.refresh()
@@ -298,3 +306,18 @@ func step(delta: float) -> void:
 	matchmaking.advance(delta)
 	toast.advance(delta)
 	ambient.advance(delta)
+
+
+## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게)
+func _set_currency(i: int, cur_name: String, amount: int) -> void:
+	var lb := currency_labels[i]
+	if currency_icons[i].texture:
+		lb.text = str(amount)
+		lb.position = Vector2(66, 3)
+		lb.size = Vector2(142, 80)
+		lb.add_theme_font_size_override("font_size", 32)
+	else:
+		lb.text = "%s\n%d" % [cur_name, amount]
+		lb.position = Vector2(12, 0)
+		lb.size = Vector2(196, 100)
+		lb.add_theme_font_size_override("font_size", 28)

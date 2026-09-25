@@ -137,3 +137,19 @@
 | `assets/sprites/ui/zone.png` | create_image_pixen 32×32 no_background | `207492cf-e2c9-4f9f-a58d-1a5a9664a284` |
 
 - 시범에서 쓰지 않은 것: 이모트 첫 시도 (말풍선 옆 작은 얼굴 — 칸의 반).
+
+
+## 7n 로비 아이콘 (2026-09-25)
+
+| 파일 | 도구 | job_id |
+|------|------|--------|
+| `assets/sprites/ui/gear.png` | create_image_pixen 32×32 no_background | `2708e161-7e16-4490-bbb1-270e5ee79252` |
+| `assets/sprites/ui/tab_shop.png` | create_image_pixen 32×32 no_background | `7ea6aaa2-73c7-42ea-9861-09e6582e9a53` |
+| `assets/sprites/ui/tab_units.png` | create_image_pixen 32×32 no_background | `92c1c551-04cf-4b55-bcc1-def3e4de9e74` |
+| `assets/sprites/ui/tab_battle.png` | create_image_pixen 32×32 no_background | `ed33e0f2-a987-4405-a7a1-9759a0894911` |
+| `assets/sprites/ui/tab_pass.png` | create_image_pixen 32×32 no_background | `bc6a3421-b789-405e-ac99-594b75065b5f` |
+| `assets/sprites/ui/mode_solo.png` | create_image_pixen 32×32 no_background | `756473d1-cfd0-4363-8f27-ffda98778645` |
+| `assets/sprites/ui/mode_random.png` | create_image_pixen 32×32 no_background | `8cfddc52-d1f1-4dc0-9522-a13eaa0b018b` |
+| `assets/sprites/ui/mode_friend.png` | create_image_pixen 32×32 no_background | `a7f06a4c-1935-41cb-a26d-86129e714bf3` |
+
+- 시범에서 쓰지 않은 것: 친구 모드 첫 시도 (머리 둘이 칸 가운데 작게).
