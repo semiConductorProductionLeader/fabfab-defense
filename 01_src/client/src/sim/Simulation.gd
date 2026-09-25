@@ -11,6 +11,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 	var r := defs.rules
 	state = MatchState.new()
 	state.difficulty = config.difficulty
+	state.tutorial = config.tutorial and config.solo
 	state.wave_rng = DetRng.new(config.seed_value, 0)
 	state.combat_rng = DetRng.new(config.seed_value, 3)
 	var bonus := config.facility_bonus[0]

@@ -5,7 +5,7 @@ extends SceneTree
 ##   [--drop-at=T [--back-after=S] [--no-return]] [--expect-partner-drop] [--to-end] [--solo]
 ## 동료가 끊겨 있는 동안은 실제 시간 속도(턴 50ms)로 진행한다: 돌아오기 전에 판을 끝내지 않게.
 ## --to-end: 판이 끝날 때까지 하고 녹화를 올려 서버 보상 = 기기 계산인지 본다.
-## --solo: 서버 재화(상자·가짜 결제·광고) → solo_start → 봇으로 판 끝까지 → match_result (두 번).
+## --solo: 서버 재화(상자·가짜 결제·광고) → solo_start(tutorial) → 봇으로 판 끝까지 → match_result (두 번).
 ## 판 값은 새 계정의 서버 프로필(설비 0)이다. 봇 둘은 설비 0에서도 웨이브 17까지 간다.
 
 const MATCH_TIMEOUT_MS := 15000
@@ -219,11 +219,14 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 	var daily2 := _meta(sm, "daily_buy", {"slot": 0, "day": today})
 	if daily2.get("ok") != false or daily2.get("code") != "DENIED":
 		return _result(1, "daily_buy twice: %s" % daily2)
-	var solo := _meta(sm, "solo_start", {"difficulty": 0})
+	# 첫 판 슬롯 (91 §3): 켠 판을 서버가 같은 규칙으로 재생 검증하는지
+	var solo := _meta(sm, "solo_start", {"difficulty": 0, "tutorial": true})
 	if solo.get("ok") != true:
 		return _result(1, "solo_start: %s" % solo)
 	var d := LockstepDriver.new()
 	d.init(ServerProtocol.config_from(solo["config"]), defs, 0, LocalTransport.new(0), 0)
+	if not d.sim.state.tutorial:
+		return _result(1, "solo_start tutorial: %s" % solo["config"])
 	var start := Time.get_ticks_msec()
 	var last_submit := -1
 	while d.sim.state.outcome == SimConst.Outcome.NONE:

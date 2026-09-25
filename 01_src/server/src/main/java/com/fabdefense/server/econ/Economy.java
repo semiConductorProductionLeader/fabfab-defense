@@ -136,7 +136,7 @@ public final class Economy {
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
                     : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng)));
             case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
-            case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), now));
+            case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), op.flag(), now));
             // 화면이 본 날과 서버의 날이 다르면 (자정 무렵·기기 시계) 다른 품목에 값을 받지 않는다 (리뷰 I-1)
             case "daily_buy" -> locked(account, op.id(), p -> op.day() != MetaRules.dailyIndex(now, dayOffset())
                     ? Outcome.fail("DENIED")
@@ -170,7 +170,7 @@ public final class Economy {
     }
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
-    private Outcome soloStart(String account, String version, ProfileDoc p, int difficulty, long now) {
+    private Outcome soloStart(String account, String version, ProfileDoc p, int difficulty, boolean tutorial, long now) {
         MetaRules.SlotMeta s = MetaRules.slotMeta(p, data, now);
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("seed_value", 1 + rng.nextInt(2147483646));
@@ -179,6 +179,7 @@ public final class Economy {
         config.put("facility_bonus", List.of(s.facilityBonus(), 0L));
         config.put("max_speed", List.of(s.maxSpeed(), (long) data.freeMaxSpeed()));
         config.put("unit_meta_levels", List.of(s.unitLevels(), Map.of()));
+        config.put("tutorial", tutorial); // 91 §3: 첫 판 슬롯 (기기 안내 기록을 믿는다)
         String id = UUID.randomUUID().toString();
         book.add(id, version, config, true, difficulty, null, List.of(account));
         Map<String, Object> extra = new LinkedHashMap<>();

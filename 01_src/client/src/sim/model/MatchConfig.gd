@@ -7,6 +7,8 @@ var seed_value: int = 1
 var difficulty: int = 0
 ## 혼자 하기: P1이 두 구역을 모두 조작한다
 var solo: bool = false
+## 첫 판 슬롯 (구현사항 91): 혼자 하기에서만 뜻이 있다
+var tutorial: bool = false
 ## 플레이어별 설비 보너스 (카운터 한도 +)
 var facility_bonus: Array[int] = [0, 0]
 ## 플레이어별 배속 권한 (2 = 무료, 4 = 패스)

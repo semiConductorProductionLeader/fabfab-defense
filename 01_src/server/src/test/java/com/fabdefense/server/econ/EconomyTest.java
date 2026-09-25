@@ -246,10 +246,21 @@ class EconomyTest {
         assertEquals(List.of(0L, 0L), config.get("facility_bonus"));
         assertEquals(List.of(2L, 2L), config.get("max_speed"));
         assertEquals(List.of(Map.of(), Map.of()), config.get("unit_meta_levels"));
+        assertEquals(false, config.get("tutorial"), "91 §3: 없으면 false");
         assertEquals(1L, r.get("rev"));
         String id = (String) r.get("match_id");
         assertEquals(1, eco.book().get(id).seats.length);
         assertTrue(eco.book().get(id).solo);
+    }
+
+    /** 91 §3: 첫 판 슬롯 — 클라이언트가 보낸 tutorial을 설정·장부에 넣는다 (재생 검증이 장부 설정을 쓴다) */
+    @Test
+    @SuppressWarnings("unchecked")
+    void soloStartTutorialGoesToConfig() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'solo_start','difficulty':0,'tutorial':true}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(true, ((Map<String, Object>) r.get("config")).get("tutorial"));
+        assertEquals(true, eco.book().get((String) r.get("match_id")).config.get("tutorial"));
     }
 
     @Test
@@ -574,6 +585,7 @@ class EconomyTest {
             "{'id':1,'op':'purchase','product':'diamonds_s'}",
             "{'id':1,'op':'match_result','match_id':'m','recording':[],'forfeit':false}",
             "{'id':1,'op':'match_result','match_id':'m','recording':{}}",
+            "{'id':1,'op':'solo_start','difficulty':0,'tutorial':'yes'}",
         };
         for (String b : bad) {
             boolean thrown = false;

@@ -193,13 +193,19 @@ func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 첫 판 슬롯 (구현사항 91 §1): 안내가 끝나지 않았고 조합 안내를 아직 안 봤다
+func tutorial_match() -> bool:
+	return not profile.settings.get("guide_done", false) and not (profile.settings.get("guide_steps", []) as Array).has("combine")
+
+
 ## 혼자 하기 설정. res = {match_id (서버 없으면 ""), config: MatchConfig}
 func start_solo(cb: Callable) -> void:
 	if server == null:
 		var c := MatchSetup.solo(profile, meta, defs, now(), rng.randi_range(1, 2147483646))
+		c.tutorial = tutorial_match()
 		_reply(cb, true, {"match_id": "", "config": c})
 		return
-	server.request("solo_start", {"difficulty": profile.difficulty}, func(ok: bool, m: Dictionary) -> void:
+	server.request("solo_start", {"difficulty": profile.difficulty, "tutorial": tutorial_match()}, func(ok: bool, m: Dictionary) -> void:
 		if not ok or not m.get("config") is Dictionary:
 			_failed(cb, m)
 			return

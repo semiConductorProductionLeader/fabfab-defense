@@ -35,6 +35,8 @@ static func check(d: Dictionary) -> String:
 			return "config." + k
 	if not c.get("solo") is bool:
 		return "config.solo"
+	if c.has("tutorial") and not c["tutorial"] is bool:
+		return "config.tutorial"
 	for k in ["facility_bonus", "max_speed"]:
 		if not _ints(c.get(k), SimConst.PLAYER_COUNT):
 			return "config." + k
