@@ -3,6 +3,11 @@ extends RefCounted
 ## 슬롯: 돌리기(3개 결과) → 고르기(1개 보관함, 2개 칩). 요구사항 01 §6.
 
 
+## 첫 판 슬롯 (구현사항 91)
+const TUTORIAL_SPINS := 3
+const TUTORIAL_RECIPE := "transistor"
+
+
 static func cost(defs: Defs, p: PlayerState) -> int:
 	return defs.rules.slot_cost_base + p.spin_count * defs.rules.slot_cost_step
 
@@ -17,10 +22,34 @@ static func spin(state: MatchState, defs: Defs, p: PlayerState) -> bool:
 		return false
 	p.coins -= c
 	p.spin_count += 1
+	var missing := _tutorial_missing(state, defs, p)
 	for i in 3:
-		p.pending_slot.append(_roll(defs, p.slot_rng))
+		p.pending_slot.append(missing[i % missing.size()] if not missing.is_empty() else _roll(defs, p.slot_rng))
 	state.emit(SimConst.Ev.SLOT_RESULT, {"player": p.id, "units": p.pending_slot.duplicate()})
 	return true
+
+
+## 첫 판 슬롯 (구현사항 91 §2): 처음 3번은 트랜지스터 재료 중 아직 없는 것 (재료 순서). 해당 없으면 []
+static func _tutorial_missing(state: MatchState, defs: Defs, p: PlayerState) -> Array:
+	if not state.tutorial or p.spin_count > TUTORIAL_SPINS:
+		return []
+	var owned: Array[String] = []
+	for u in p.bench:
+		if u != null:
+			owned.append(u.def.id)
+	for t in p.tiles:
+		owned.append((p.tiles[t] as UnitState).def.id)
+	for r in defs.recipes:
+		if r.result == TUTORIAL_RECIPE:
+			var missing := []
+			for ing in r.ingredients:
+				var i := owned.find(ing)
+				if i >= 0:
+					owned.remove_at(i)
+				else:
+					missing.append(ing)
+			return missing
+	return []
 
 
 static func _roll(defs: Defs, rng: DetRng) -> String:

@@ -7,6 +7,8 @@ var speed: int = 1
 var max_speed: int = 1
 var counter_limit: int = 0
 var difficulty: int = 0
+## 첫 판 슬롯 (구현사항 91): 혼자 하기 + 설정 tutorial
+var tutorial := false
 var wave := WaveState.new()
 var players: Array[PlayerState] = []
 ## ID 오름차순
