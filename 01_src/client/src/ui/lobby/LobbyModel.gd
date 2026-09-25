@@ -31,8 +31,17 @@ static func unit_rows(p: Profile, meta: MetaDefs, defs: Defs) -> Array:
 				"unit_id": u.id, "grade": u.grade, "level": p.unit_level(u.id),
 				"max": meta.unit_levels()["max_level"], "owned": _owned(p, u),
 				"can_upgrade": UnitUpgrade.can_upgrade(p, meta, u),
+				"need": _need(meta, u, p.unit_level(u.id)),
 			})
 	return out
+
+
+## 다음 강화에 필요한 카드(전설은 코어) 수, 최대 레벨이면 0 (107 §3)
+static func _need(meta: MetaDefs, u: UnitDef, level: int) -> int:
+	var c := UnitUpgrade.cost(meta, u, level)
+	if c.is_empty():
+		return 0
+	return c["cores"] if u.grade == SimConst.Grade.LEGENDARY else c["cards"]
 
 
 ## 레벨 보너스를 반영한 표시용 스탯 (구현사항 15 §5)

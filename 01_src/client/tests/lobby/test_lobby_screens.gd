@@ -1153,7 +1153,7 @@ func test_unit_detail_title_in_ribbon() -> void:
 ## 69 §4: 크림 탭 안 버튼 속 이름은 흰 글자 + 외곽선, 등급 머리글은 외곽선
 func test_units_tab_button_labels_white() -> void:
 	var l := _lobby()
-	var lab: Label = l.units_tab.unit_labels["silicon"]
+	var lab: Label = l.units_tab.level_labels["silicon"]
 	assert_eq(lab.theme, UiTheme.shared())
 	assert_eq(lab.get_theme_color("font_color"), UiTheme.TEXT)
 	assert_eq(lab.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
@@ -1207,3 +1207,46 @@ func test_unit_detail_icon_on_grade_panel() -> void:
 		l.unit_detail.show_unit(id)
 		var g: int = app.ctx.defs.unit_by_id[id].grade
 		assert_eq(UiTheme.kit_name(l.unit_detail.icon_panel.get_theme_stylebox("panel")), UiTheme.GRADE_KITS[g], id)
+
+
+func _texts(n: Node) -> Array[String]:
+	var out: Array[String] = []
+	for c in n.find_children("*", "Label", true, false):
+		out.append((c as Label).text)
+	return out
+
+
+## 107 §3: 클래시로얄식 카드 — 등급 바탕, 이름 없음, Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
+func test_unit_cards_clash_style() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	var ul := app.ctx.meta.unit_levels()
+	var t := l.units_tab
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	for u: UnitDef in app.ctx.defs.units:
+		var b: Button = t.unit_buttons[u.id]
+		assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), UiTheme.GRADE_KITS[u.grade], u.id)
+		assert_false(app.ctx.vd.name_of("units", u.id) in _texts(b), "카드에 이름 없음 " + u.id)
+		assert_eq(t.level_labels[u.id].text, "Lv 1")
+	var need: int = ul["upgrade_cards"][0]
+	assert_eq(t.card_texts["silicon"].get_theme_color("font_color"), UiTheme.TEXT, "막대 글자는 흰 글자 + 외곽선")
+	assert_eq(t.card_texts["silicon"].get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	assert_eq(t.card_texts["silicon"].text, "0/%d" % need)
+	assert_eq(t.card_bars["silicon"].size.x, 0.0)
+	assert_eq(t.card_bars["silicon"].color, UnitsTab.BAR_BLUE)
+	p.gold = 100000
+	p.cards["silicon"] = need
+	t.refresh()
+	assert_eq(t.card_texts["silicon"].text, "%d/%d" % [need, need])
+	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "가득")
+	assert_eq(t.card_bars["silicon"].color, UnitsTab.BAR_GREEN, "강화 가능 초록")
+	p.cards["silicon"] = need * 2
+	t.refresh()
+	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "넘쳐도 가득까지")
+	p.unit_levels["germanium"] = ul["max_level"]
+	t.refresh()
+	assert_eq(t.level_labels["germanium"].text, "Lv %d" % ul["max_level"])
+	assert_eq(t.card_texts["germanium"].text, tr("UPGRADE_MAX"))
+	assert_eq(t.card_bars["germanium"].size.x, UnitsTab.BAR.x)
+	t.unit_buttons["silicon"].pressed.emit()
+	assert_eq(l.unit_detail.title_label.text, app.ctx.vd.name_of("units", "silicon"), "누르면 이름")
