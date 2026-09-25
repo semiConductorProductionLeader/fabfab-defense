@@ -1252,7 +1252,12 @@ func test_unit_cards_clash_style() -> void:
 	assert_eq(t.card_bars["germanium"].size.x, UnitsTab.BAR.x)
 	p.cards["silicon"] = need / 2
 	t.refresh()
-	assert_eq(t.card_bars["silicon"].size.x, floorf(UnitsTab.BAR.x * (need / 2) / float(need)), "보이는 폭 = 비율")
+	# 아이콘이 덮는 왼쪽 FILL_START를 뺀 나머지에 비율을 매긴다 (109 §2, 최종 리뷰 I-1)
+	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.FILL_START + floorf((UnitsTab.BAR.x - UnitsTab.FILL_START) * (need / 2) / float(need)), "보이는 폭 = 비율")
+	var tung_need: int = ul["upgrade_cards"][p.unit_level("tungsten") - 1]
+	p.cards["tungsten"] = 1
+	t.refresh()
+	assert_gt(t.card_bars["tungsten"].size.x, UnitsTab.FILL_START, "1/%d도 아이콘 밖에 보인다" % tung_need)
 	assert_eq(t.card_fills["silicon"].size, UnitsTab.BAR, "채움 그림은 홈 크기 그대로 (잘라 보임)")
 	assert_true(t.card_bars["silicon"].clip_contents)
 	for u: UnitDef in app.ctx.defs.units:

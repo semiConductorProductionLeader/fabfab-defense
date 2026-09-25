@@ -11,6 +11,8 @@ const BAR_POS := Vector2(30, 244)
 const BAR := Vector2(196, 40)
 const ICON_POS := Vector2(0, 232)
 const ICON := 64.0
+## 아이콘이 덮는 홈 왼쪽 폭: 채움은 1장이라도 있으면 여기서부터 비율로 늘어난다 (109 §2)
+const FILL_START := 22.0
 ## 막대 글자는 아이콘 오른쪽 (홈 안 좌표)
 const TEXT_X := 32.0
 const BAR_GREEN := Color("5ad65a")
@@ -160,14 +162,15 @@ func refresh() -> void:
 			clip.size.x = BAR.x
 			t.text = tr("UPGRADE_MAX")
 		else:
-			clip.size.x = floorf(BAR.x * minf(1.0, float(r["owned"]) / need))
+			var owned: int = r["owned"]
+			clip.size.x = 0.0 if owned <= 0 else FILL_START + floorf((BAR.x - FILL_START) * minf(1.0, float(owned) / need))
 			t.text = "%d/%d" % [r["owned"], need]
-		var ready: bool = r["can_upgrade"]
-		var kit := "bar_green" if ready else "bar_blue"
+		var can_up: bool = r["can_upgrade"]
+		var kit := "bar_green" if can_up else "bar_blue"
 		var fill: Panel = card_fills[id]
 		if UiTheme.kit_name(fill.get_theme_stylebox(&"panel")) != kit:
-			fill.add_theme_stylebox_override(&"panel", UiTheme.kit_box(kit, BAR_GREEN if ready else BAR_BLUE))
-		var tex_path := UPGRADE_ICON if ready else CARD_ICON
+			fill.add_theme_stylebox_override(&"panel", UiTheme.kit_box(kit, BAR_GREEN if can_up else BAR_BLUE))
+		var tex_path := UPGRADE_ICON if can_up else CARD_ICON
 		var ci: TextureRect = card_icons[id]
 		if ci.texture == null or ci.texture.resource_path != tex_path:
 			ci.texture = load(tex_path) if ResourceLoader.exists(tex_path) else null
