@@ -46,10 +46,10 @@ func refresh() -> void:
 	var p := ctx.profile
 	var u: UnitDef = ctx.defs.unit_by_id[unit_id]
 	var lv := p.unit_level(unit_id)
-	title_label.text = ctx.vd.name_of("units", unit_id)
+	set_title(ctx.vd.name_of("units", unit_id))
 	_icon.texture = ctx.vd.unit_texture(unit_id)
 	grade_label.text = "%s · %s" % [tr("GRADE_%d" % u.grade), tr("ATK_%d" % u.attack_type)]
-	grade_label.add_theme_color_override("font_color", ViewPalette.grade_color(u.grade))
+	UiKit.grade_text(grade_label, u.grade)
 	var st := LobbyModel.unit_stats(p, ctx.meta, ctx.defs, unit_id)
 	var lines: Array[String] = [
 		tr("INFO_DAMAGE").format({"n": st["damage"]}),

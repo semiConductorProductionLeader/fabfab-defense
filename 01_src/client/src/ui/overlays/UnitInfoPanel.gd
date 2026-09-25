@@ -42,10 +42,10 @@ func show_unit(u: UnitState, loc: int, can_sell: bool, state: MatchState, defs: 
 	zone = u.owner
 	location = loc
 	var d := u.def
-	title_label.text = vd.name_of("units", d.id)
+	set_title(vd.name_of("units", d.id))
 	_icon.texture = vd.unit_texture(d.id)
 	grade_label.text = "%s · %s" % [tr("GRADE_%d" % d.grade), tr("ATK_%d" % d.attack_type)]
-	grade_label.add_theme_color_override("font_color", ViewPalette.grade_color(d.grade))
+	UiKit.grade_text(grade_label, d.grade)
 	var lines: Array[String] = []
 	lines.append(tr("INFO_DAMAGE").format({"n": CombatSystem.unit_damage(state, defs, u)}))
 	lines.append(tr("INFO_RANGE").format({"n": String.num(d.attack_range / float(SimConst.TILE), 1)}))

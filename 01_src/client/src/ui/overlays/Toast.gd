@@ -14,6 +14,8 @@ func _init(pos: Vector2 = Vector2(140, 300), box: Vector2 = Vector2(800, 100), c
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel = UiKit.panel(self, Vector2.ZERO, box, color)
 	text_label = UiKit.label(self, Vector2.ZERO, box, font_size, HORIZONTAL_ALIGNMENT_CENTER)
+	if UiTheme.is_cream(color):
+		text_label.theme = UiTheme.on_cream()
 
 
 func show_text(text: String, seconds: float = 2.0) -> void:

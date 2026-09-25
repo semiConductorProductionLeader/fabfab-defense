@@ -385,5 +385,61 @@
   },
   "tool": "create_image_pixen",
   "note": "7p 동료 칩 (67 §5)"
+ },
+ {
+  "out": "assets/sprites/ui/close.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a big bold white X cross mark with thick dark outline filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "7r (69 §5)"
+ },
+ {
+  "out": "assets/sprites/ui/ad.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a small retro TV screen with a play triangle on it, purple and white, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "7r (69 §5)"
+ },
+ {
+  "out": "assets/sprites/ui/home.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a cute small house with a red roof and a round door, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "7r (69 §5)"
+ },
+ {
+  "out": "assets/sprites/ui/retry.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a single thick curved arrow bending three quarters around in a circle with a big pointed arrowhead at the end, like a refresh symbol, white arrow, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "7r (69 §5). 첫 시도는 구명 튜브처럼 보여 화살촉을 크게 다시 만듦"
  }
 ]

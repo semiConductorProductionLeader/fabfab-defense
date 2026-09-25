@@ -41,7 +41,7 @@ func setup(p_ctx: MetaContext) -> void:
 	_join.add_child(code_edit)
 	join_button = UiKit.button(_join, Vector2(270, 260), Vector2(300, 120), tr("JOIN"), 42)
 	error_label = UiKit.label(_join, Vector2(0, 410), Vector2(840, 80), 36, HORIZONTAL_ALIGNMENT_CENTER)
-	error_label.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
+	error_label.add_theme_color_override("font_color", UiTheme.DANGER_INK)
 	create_button.pressed.connect(_on_create)
 	join_mode_button.pressed.connect(func() -> void: _show(_join))
 	copy_button.pressed.connect(func() -> void: DisplayServer.clipboard_set(code_label.text))

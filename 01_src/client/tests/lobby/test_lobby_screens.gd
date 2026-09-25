@@ -895,3 +895,54 @@ func test_unit_detail_bonus_colors() -> void:
 		assert_eq(d.bonus_labels[i].modulate, Color.WHITE)
 		seen[bl[i]["reached"]] = true
 	assert_eq(seen.size(), 2, "달성·미달성 둘 다 있음")
+
+
+## 69 §2: 로비 팝업 모두 리본·X 자리 (패널 가로 안, 화면 안, 내용과 안 겹침)
+func test_lobby_overlays_ribbon_and_close() -> void:
+	var l := _lobby()
+	var all := OverlayCheck.all(l)
+	assert_gte(all.size(), 11)
+	for o in all:
+		for p in OverlayCheck.problems(o):
+			fail_test(p)
+
+
+## 69 §2: 이름이 제목인 팝업은 set_title로 리본이 보인다
+func test_unit_detail_title_in_ribbon() -> void:
+	var l := _lobby()
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	l.units_tab.unit_buttons["silicon"].pressed.emit()
+	assert_true(l.unit_detail.ribbon.visible)
+	assert_eq(l.unit_detail.title_label.text, app.ctx.vd.name_of("units", "silicon"))
+	l.facility_detail.show_facility(app.ctx.meta.raw["facilities"][0]["id"])
+	assert_true(l.facility_detail.ribbon.visible)
+	l.probability.show_box("legendary")
+	assert_true(l.probability.ribbon.visible)
+	assert_lte(l.probability.title_label.get_minimum_size().x, l.probability.title_label.size.x)
+
+
+## 69 §4: 크림 탭 안 버튼 속 이름은 흰 글자 + 외곽선, 등급 머리글은 외곽선
+func test_units_tab_button_labels_white() -> void:
+	var l := _lobby()
+	var lab: Label = l.units_tab.unit_labels["silicon"]
+	assert_eq(lab.theme, UiTheme.shared())
+	assert_eq(lab.get_theme_color("font_color"), UiTheme.TEXT)
+	assert_eq(lab.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	for id in l.units_tab.facility_labels:
+		assert_eq(l.units_tab.facility_labels[id].theme, UiTheme.shared())
+
+
+## 69 §4: 유닛 상세 등급 글자 외곽선
+func test_unit_detail_grade_outline() -> void:
+	var l := _lobby()
+	l.unit_detail.show_unit("silicon")
+	var g := l.unit_detail.grade_label
+	assert_eq(g.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	assert_eq(g.get_theme_color("font_color"), ViewPalette.grade_color(app.ctx.defs.unit_by_id["silicon"].grade))
+
+
+## 69 §4: 친구 방·매칭 오류 글자 = DANGER_INK
+func test_error_labels_danger_ink() -> void:
+	var l := _lobby()
+	assert_eq(l.friend_room.error_label.get_theme_color("font_color"), UiTheme.DANGER_INK)
+	assert_eq(l.matchmaking.error_label.get_theme_color("font_color"), UiTheme.DANGER_INK)

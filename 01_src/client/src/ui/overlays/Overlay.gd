@@ -6,12 +6,26 @@ extends Control
 signal closed
 
 const SCREEN := Vector2(1080, 1920)
+## 리본 제목·X 닫기 (69 §2)
+const NEW_ICONS: Array[String] = ["close", "ad", "home", "retry"]
+const RIBBON_MAX_W := 640.0
+const RIBBON_SIDE := 120.0
+const RIBBON_H := 100.0
+const RIBBON_Y := -34.0
+const TITLE_FONT := 44
+const TITLE_MIN_FONT := 26
+const CLOSE_SIZE := 100.0
+const CLOSE_IN := 84.0
+const CLOSE_Y := -28.0
 
 var panel: Panel
+## 패널 위에 걸친 빨간 리본. 제목이 ""이면 숨는다
+var ribbon: Panel
 var title_label: Label
 var close_button: Button
 ## build_panel에 준 y (1920 높이 기준). 화면이 더 길면 open에서 가운데로 옮긴다
 var _panel_y := 0.0
+var _title_font := TITLE_FONT
 var _dim: ColorRect
 
 
@@ -31,10 +45,41 @@ func build_panel(pos: Vector2, panel_size: Vector2, title: String) -> void:
 	_panel_y = pos.y
 	panel = UiKit.panel(self, pos, panel_size, UiTheme.WINDOW)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	title_label = UiKit.label(panel, Vector2(30, 10), Vector2(panel_size.x - 200, 90), 48)
-	title_label.text = title
-	close_button = UiKit.button(panel, Vector2(panel_size.x - 150, 15), Vector2(130, 80), tr("CLOSE"), 32)
+	var rw := minf(RIBBON_MAX_W, panel_size.x - 2 * RIBBON_SIDE)
+	ribbon = Panel.new()
+	ribbon.position = Vector2((panel_size.x - rw) / 2.0, RIBBON_Y)
+	ribbon.size = Vector2(rw, RIBBON_H)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.theme = UiTheme.shared()
+	panel.add_child(ribbon)
+	title_label = UiKit.label(ribbon, Vector2.ZERO, Vector2.ZERO, TITLE_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	set_ribbon(rw, RIBBON_H, TITLE_FONT, "btn_red")
+	close_button = UiKit.icon_button(panel, Vector2(panel_size.x - CLOSE_IN, CLOSE_Y), Vector2(CLOSE_SIZE, CLOSE_SIZE), "close", &"RedButton")
+	close_button.tooltip_text = tr("CLOSE")
 	close_button.pressed.connect(close)
+	set_title(title)
+
+
+## 리본 크기·스킨·글자 크기를 바꾼다 (결과 화면은 더 크게, 패배는 회색 — 69 §3). 가로 가운데 유지
+func set_ribbon(w: float, h: float, font_size: int, kit: String) -> void:
+	_title_font = font_size
+	ribbon.position.x = (panel.size.x - w) / 2.0
+	ribbon.size = Vector2(w, h)
+	ribbon.add_theme_stylebox_override("panel", UiTheme.kit_box(kit, UiTheme.BUTTON_FALLBACK["RedButton"] if kit == "btn_red" else UiTheme.DISABLED))
+	title_label.position = Vector2(12, 4)
+	title_label.size = Vector2(w - 24, h - 20)
+	set_title(title_label.text)
+
+
+## 제목을 바꾸고 리본 안에 들어가게 글자를 줄인다 (26까지). ""이면 리본을 숨긴다
+func set_title(text: String) -> void:
+	title_label.text = text
+	ribbon.visible = text != ""
+	var font := title_label.get_theme_font(&"font")
+	var fs := _title_font
+	while fs > TITLE_MIN_FONT and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > title_label.size.x:
+		fs = maxi(TITLE_MIN_FONT, fs - 2)
+	title_label.add_theme_font_size_override("font_size", fs)
 
 
 func open() -> void:

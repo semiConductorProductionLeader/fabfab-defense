@@ -5,6 +5,8 @@ extends Overlay
 signal upgrade_pressed(grade: int)
 
 var chips_label: Label
+## 등급 이름 글자 (69 §4 외곽선)
+var grade_names: Array[Label] = []
 var _levels: Array[Label] = []
 var _buttons: Array[Button] = []
 
@@ -17,7 +19,8 @@ func _init() -> void:
 		var y := 200 + g * 145
 		var name := UiKit.label(panel, Vector2(30, y), Vector2(260, 120), 36)
 		name.text = tr("GRADE_%d" % g)
-		name.add_theme_color_override("font_color", ViewPalette.grade_color(g))
+		UiKit.grade_text(name, g)
+		grade_names.append(name)
 		_levels.append(UiKit.label(panel, Vector2(300, y), Vector2(280, 120), 36))
 		var b := UiKit.button(panel, Vector2(600, y + 10), Vector2(330, 100), "", 32, "chip")
 		b.pressed.connect(func() -> void: upgrade_pressed.emit(g))

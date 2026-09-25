@@ -262,3 +262,147 @@ func test_result_reward_pending_and_failed() -> void:
 	o.show_reward(f)
 	assert_eq(o.reward_label.text, tr("REWARD_FAILED"))
 	assert_true(o.double_button.disabled)
+
+
+# ---- 69 팝업·결과 ----
+
+func test_match_overlays_ribbon_and_close() -> void:
+	var all := OverlayCheck.all(screen)
+	assert_gte(all.size(), 9)
+	for o in all:
+		for p in OverlayCheck.problems(o):
+			fail_test(p)
+
+
+func _result(outcome: int, solo: bool) -> ResultOverlay:
+	var o := ResultOverlay.new()
+	add_child_autofree(o)
+	var st := _state()
+	st.outcome = outcome
+	o.show_outcome(st, 42, solo)
+	return o
+
+
+func test_result_ribbon_red_on_win_grey_on_lose() -> void:
+	var o := _result(SimConst.Outcome.WIN, false)
+	assert_eq(UiTheme.kit_name(o.ribbon.get_theme_stylebox("panel")), "btn_red")
+	assert_eq(o.ribbon.size, Vector2(640, 120))
+	assert_eq(o.ribbon.position, Vector2(130, -40))
+	assert_eq(o.title_label.text, tr("RESULT_WIN"))
+	assert_eq(o.title_label.get_theme_font_size("font_size"), 64)
+	_state().outcome = SimConst.Outcome.LOSE_COUNTER
+	o.show_outcome(_state(), 0, false)
+	assert_eq(UiTheme.kit_name(o.ribbon.get_theme_stylebox("panel")), "btn_grey")
+	assert_eq(o.title_label.text, tr("RESULT_LOSE"))
+	assert_eq(o.reason_label.get_theme_color("font_color"), UiTheme.DANGER_INK)
+
+
+func test_result_team_row_coop_and_solo() -> void:
+	var o := _result(SimConst.Outcome.WIN, false)
+	assert_eq(o.team_icon.texture, UiKit.icon("mode_friend"))
+	assert_eq(o.team_label.text, tr("RESULT_TEAM_COOP"))
+	o.show_outcome(_state(), 0, true)
+	assert_eq(o.team_icon.texture, UiKit.icon("mode_solo"))
+	assert_eq(o.team_label.text, tr("RESULT_TEAM_SOLO"))
+
+
+func test_result_stat_rows() -> void:
+	_state().fast_boss_kills = 3
+	var o := _result(SimConst.Outcome.WIN, false)
+	assert_eq(o.stat_rows.size(), 3)
+	var icons := ["wave", "enemy", "fast"]
+	var want := [str(_state().wave.number), "42", "3"]
+	for i in 3:
+		var r: Panel = o.stat_rows[i]
+		assert_eq(r.position, Vector2(60, 262 + i * 96))
+		assert_eq(r.size, Vector2(780, 84))
+		assert_eq(r.theme, UiTheme.on_cream())
+		assert_eq(o.stat_icons[i].texture, UiKit.icon(icons[i]))
+		assert_eq(o.stat_values[i].text, want[i])
+	assert_false("stats_label" in o, "여러 줄 글자 대신 줄 칸")
+
+
+func test_result_buttons_and_reward_row() -> void:
+	var o := _result(SimConst.Outcome.WIN, false)
+	o.show_reward(ResultRewardModel.new({"gold": 30, "xp": 2}))
+	assert_eq(o.reward_label.get_parent(), o.reward_row)
+	assert_true(o.reward_row.visible)
+	assert_eq(o.double_button.theme_type_variation, &"PurpleButton")
+	assert_eq((o.double_button as UiButton).icon_tex, UiKit.icon("ad"))
+	assert_eq(o.lobby_button.theme_type_variation, &"")
+	assert_eq((o.lobby_button as UiButton).icon_tex, UiKit.icon("home"))
+	assert_eq((o.lobby_button as UiButton).icon_layout, UiButton.ICON_TOP)
+	assert_eq(o.retry_button.theme_type_variation, &"PrimaryButton")
+	assert_eq((o.retry_button as UiButton).icon_tex, UiKit.icon("retry"))
+	assert_eq(o.retry_button.position, Vector2(470, 890))
+	assert_eq(o.lobby_button.position, Vector2(60, 890))
+	assert_eq(o.double_button.get_rect(), Rect2(60, 730, 780, 130))
+	o.show_reward(null)
+	assert_false(o.reward_row.visible)
+	assert_eq(o.retry_button.position.x, 265.0, "보상 없으면 다시 하기 가운데")
+	assert_almost_eq(o.retry_button.get_rect().get_center().x, o.panel.size.x / 2.0, 0.5)
+
+
+## 세 언어에서 줄 이름·값·보상 글자가 칸 안
+func test_result_text_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		_state().fast_boss_kills = 12
+		var o := _result(SimConst.Outcome.LOSE_BOSS_TIMEOUT, false)
+		var m := ResultRewardModel.new({"gold": 12345, "xp": 999})
+		o.show_reward(m)
+		var labels: Array[Label] = [o.team_label, o.reason_label, o.reward_label]
+		labels.append_array(o.stat_names)
+		labels.append_array(o.stat_values)
+		for l in labels:
+			assert_lte(l.get_minimum_size().x, l.size.x, "%s: %s" % [loc, l.text])
+			assert_lte(l.get_minimum_size().y, l.size.y, "%s: %s" % [loc, l.text])
+		for s in ["REWARD_PENDING", "REWARD_FAILED"]:
+			m.pending = s == "REWARD_PENDING"
+			m.failed = s == "REWARD_FAILED"
+			o.show_reward(m)
+			assert_lte(o.reward_label.get_minimum_size().y, o.reward_label.size.y, "%s: %s" % [loc, s])
+		for b: UiButton in [o.double_button, o.lobby_button, o.retry_button]:
+			assert_gte(b.layout_parts()["font_size"], UiButton.MIN_FONT, "%s: %s" % [loc, b.text])
+	TranslationServer.set_locale(prev)
+
+
+func test_result_passes_solo_from_match() -> void:
+	screen = _make(TestSim.config(11, true), 0)
+	_steps(1)
+	_state().counter_limit = 0
+	_steps(1)
+	assert_eq(screen.result_overlay.team_label.text,
+		tr("RESULT_TEAM_SOLO") if screen.session.recording.config.solo else tr("RESULT_TEAM_COOP"))
+
+
+func test_unit_info_title_in_ribbon() -> void:
+	_give(0, "cpu", 0)
+	screen.unit_info.show_unit(_state().players[0].bench[0], 0, true, _state(), screen.defs, screen.vd)
+	assert_true(screen.unit_info.ribbon.visible)
+	assert_eq(screen.unit_info.grade_label.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+
+
+## 69 §4: 메뉴 안내 = 경고 글자색, 나가기 = 빨간 버튼 (곱하기 없음)
+func test_menu_colors() -> void:
+	assert_eq(screen.menu.note_label.get_theme_color("font_color"), UiTheme.WARN_INK)
+	assert_eq(screen.menu.note_label.modulate, Color.WHITE)
+	assert_eq(screen.menu.leave_button.theme_type_variation, &"RedButton")
+	assert_eq(screen.menu.leave_button.modulate, Color.WHITE)
+
+
+## 69 §4: 강화 등급 이름 외곽선, 슬롯 릴 이름은 흰 글자
+func test_grade_and_reel_text() -> void:
+	for n: Label in screen.upgrade_overlay.grade_names:
+		assert_eq(n.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	for n: Label in screen.slot_overlay._names:
+		assert_eq(n.theme, UiTheme.shared())
+
+
+## 69 §4: 이모트 말풍선은 크림 스킨, 글자는 진한 남색
+func test_emote_bubble_cream() -> void:
+	for b: Toast in screen._bubbles:
+		var p: Panel = b.get_child(0)
+		assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "panel_cream")
+		assert_eq(b.text_label.get_theme_color("font_color"), UiTheme.INK)

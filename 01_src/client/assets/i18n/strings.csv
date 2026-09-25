@@ -185,3 +185,8 @@ RESUME_TITLE,진행 중인 게임이 있습니다,You have a game in progress,�
 RESUME_BACK,돌아가기,Return,戻る
 RESUME_DISCARD,버리기,Discard,破棄
 LICENSES,라이선스,Licenses,ライセンス
+RESULT_TEAM_COOP,둘이 함께,Together,ふたりで
+RESULT_TEAM_SOLO,혼자,Solo,ひとりで
+RESULT_ROW_WAVE,도달 웨이브,Wave reached,到達ウェーブ
+RESULT_ROW_KILLS,처치,Kills,撃破
+RESULT_ROW_FAST,빠른 보스 처치,Fast boss kills,ボス速攻撃破

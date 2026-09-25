@@ -42,7 +42,7 @@ func refresh() -> void:
 	var p := ctx.profile
 	var f := ctx.meta.facility(facility_id)
 	var lv := p.facility_level(facility_id)
-	title_label.text = tr("FAC_" + facility_id.to_upper())
+	set_title(tr("FAC_" + facility_id.to_upper()))
 	effect_label.text = tr("FAC_EFFECT").format({"n": lv * f.get("counter_per_level", 0)})
 	level_label.text = tr("UPGRADE_LEVEL").format({"lv": lv, "max": f["max_level"]})
 	var btn := LobbyModel.facility_button(p, ctx.meta, facility_id)

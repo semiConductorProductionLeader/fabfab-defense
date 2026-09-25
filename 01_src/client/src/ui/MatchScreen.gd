@@ -528,7 +528,7 @@ func _build_overlays() -> void:
 	waiting_banner.text_label.text = tr("WAITING_PARTNER")
 	desync_banner = Banner.new()
 	for z in SimConst.PLAYER_COUNT:
-		var bub := Toast.new(Vector2.ZERO, Vector2(200, 130), Color(1, 1, 1, 0.9), 80)
+		var bub := Toast.new(Vector2.ZERO, Vector2(200, 130), UiTheme.WINDOW, 80)
 		_bubbles.append(bub)
 	slot_overlay = SlotOverlay.new()
 	var commons: Array[String] = []
@@ -773,7 +773,7 @@ func _on_overlay_event(ev: Dictionary) -> void:
 		E.OUTCOME:
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, confirm]:
 				n.visible = false
-			result_overlay.show_outcome(session.sim.state, session.kills)
+			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo)
 			_grant_reward()
 			result_overlay.show_reward(reward_model)
 

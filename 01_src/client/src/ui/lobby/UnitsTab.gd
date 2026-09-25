@@ -52,7 +52,7 @@ func _build_units() -> void:
 	for g in ctx.defs.units_by_grade.size():
 		var h := UiKit.label(content, Vector2(40, y), Vector2(1000, 60), 38)
 		h.text = tr("GRADE_%d" % g)
-		h.add_theme_color_override("font_color", ViewPalette.grade_color(g))
+		UiKit.grade_text(h, g)
 		y += 70
 		var units: Array = ctx.defs.units_by_grade[g]
 		for i in units.size():

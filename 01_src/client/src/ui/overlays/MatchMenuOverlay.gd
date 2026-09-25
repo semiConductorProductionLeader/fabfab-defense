@@ -17,11 +17,10 @@ func _init() -> void:
 	build_panel(Vector2(90, 560), Vector2(900, 760), tr("MENU"))
 	note_label = UiKit.label(panel, Vector2(30, 120), Vector2(840, 60), 34)
 	note_label.text = tr("MENU_NO_PAUSE")
-	note_label.modulate = ViewPalette.WARN
+	note_label.add_theme_color_override("font_color", UiTheme.WARN_INK)
 	sound_button = UiKit.button(panel, Vector2(30, 220), Vector2(840, 120), "", 38)
 	vibration_button = UiKit.button(panel, Vector2(30, 370), Vector2(840, 120), "", 38)
-	leave_button = UiKit.button(panel, Vector2(30, 580), Vector2(840, 130), tr("LEAVE_MATCH"), 42)
-	leave_button.modulate = ViewPalette.DANGER
+	leave_button = UiKit.button(panel, Vector2(30, 580), Vector2(840, 130), tr("LEAVE_MATCH"), 42, "", &"RedButton")
 	sound_button.pressed.connect(_toggle.bind("sound"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
 	leave_button.pressed.connect(func() -> void: leave_pressed.emit())
