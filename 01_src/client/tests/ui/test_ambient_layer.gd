@@ -169,3 +169,14 @@ func test_title_and_lobby_configs() -> void:
 	assert_false(AmbientLayer.LOBBY.has("drone_y"))
 	assert_eq(AmbientLayer.LOBBY["puffs"].size(), 2)
 	assert_eq(AmbientLayer.LOBBY["sparkles"].size(), 4)
+
+
+func test_config_points_visible_on_tall_screen() -> void:
+	# 최종 리뷰 I-1: 긴 화면(1080×2424, 17 §5a)은 그림 좌우를 약 37px씩 잘라낸다 → 조각은 그림 x 40~320 안
+	for cfg: Dictionary in [AmbientLayer.TITLE, AmbientLayer.LOBBY]:
+		for p: Vector2 in cfg.get("puffs", []) + cfg.get("sparkles", []):
+			assert_between(p.x, AmbientLayer.SAFE_X.x, AmbientLayer.SAFE_X.y, str(p))
+	var l := _layer(AmbientLayer.LOBBY, Vector2(1080, 2424))
+	for r in l.puffs + l.sparkles:
+		var c := _center(r)
+		assert_between(c.x, 0.0, 1080.0, "화면 안")

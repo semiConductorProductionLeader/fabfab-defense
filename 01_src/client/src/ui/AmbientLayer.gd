@@ -17,6 +17,9 @@ const DRONE_FRAME := 48.0
 const DRONE_FRAMES := 4
 const DRONE_FPS := 8.0
 
+## 긴 화면(1080×2424)에서도 보이는 그림 x 범위 (최종 리뷰 I-1: 덮기 식이라 좌우 약 37px가 잘린다)
+const SAFE_X := Vector2(40, 320)
+
 ## 45 §3-3
 const TITLE := {
 	"clouds": [
@@ -25,12 +28,12 @@ const TITLE := {
 		{"tex": "cloud_a", "x": 300.0, "y": 150.0, "speed": 3.5},
 	],
 	"puffs": [Vector2(48, 211), Vector2(78, 211), Vector2(145, 251), Vector2(265, 241), Vector2(305, 245)],
-	"sparkles": [Vector2(212, 303), Vector2(105, 485), Vector2(196, 460), Vector2(262, 462), Vector2(103, 540), Vector2(330, 545)],
+	"sparkles": [Vector2(212, 303), Vector2(105, 485), Vector2(196, 460), Vector2(262, 462), Vector2(103, 540), Vector2(142, 490)],
 	"drone_y": 70.0,
 }
 const LOBBY := {
-	"puffs": [Vector2(40, 338), Vector2(345, 368)],
-	"sparkles": [Vector2(40, 510), Vector2(342, 525), Vector2(22, 470), Vector2(338, 480)],
+	"puffs": [Vector2(44, 338), Vector2(316, 368)],
+	"sparkles": [Vector2(44, 510), Vector2(316, 525), Vector2(44, 470), Vector2(316, 480)],
 }
 
 var time := 0.0
