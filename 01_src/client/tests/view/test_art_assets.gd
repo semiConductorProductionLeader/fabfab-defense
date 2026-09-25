@@ -153,3 +153,111 @@ func test_title_layers() -> void:
 		assert_eq((load(root + b["name"] + ".png") as Texture2D).get_size(), Vector2(b["w"], b["h"]), b["name"])
 		assert_eq(bl[i]["tex"], root + b["name"] + ".png")
 		assert_eq(Vector2(bl[i]["x"], bl[i]["y"]), Vector2(b["x"], b["y"]), b["name"])
+
+
+func test_title_belts() -> void:
+	# 7h 타이틀 컨베이어 (49 §2·§3): 길 여섯, json의 텍스처가 모두 있고 크기가 맞다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var names: Array = data["lanes"].map(func(l: Dictionary) -> String: return l["name"])
+	# drop이 bottom보다 먼저 (내려온 칩이 아래 벨트 칩 뒤로 — 49 최종 리뷰 I-3)
+	assert_eq(names, ["drop", "bottom", "right", "upper", "stair", "ramp"])
+	for c: Dictionary in data["chips"]:
+		assert_eq((load(root + c["name"] + ".png") as Texture2D).get_size(), Vector2(c["w"], c["h"]), c["name"])
+	for l: Dictionary in data["lanes"]:
+		for fl: Dictionary in l["floors"]:
+			var tex := load(root + fl["tex"] + ".png") as Texture2D
+			assert_not_null(tex, fl["tex"])
+			if tex == null:
+				continue
+			if fl["axis"] == "x":
+				assert_eq(tex.get_height(), int(fl["h"]), fl["tex"] + " 높이 = 바닥 높이")
+			else:
+				assert_eq(tex.get_width(), int(fl["w"]), fl["tex"] + " 폭 = 바닥 폭")
+		for key: String in ["under", "over"]:
+			for o: Dictionary in l[key]:
+				assert_not_null(load(root + o["tex"] + ".png"), o["tex"])
+
+
+func test_title_belt_floors_have_no_outline() -> void:
+	# 49 최종 리뷰 I-2: 바닥 조각에 칩 윤곽(아주 어두운 세로 줄)이 없다 — 있으면 조각마다 검은 줄이 흐른다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	for l: Dictionary in data["lanes"]:
+		for fl: Dictionary in l["floors"]:
+			if fl["axis"] != "x":
+				continue
+			var img := (load(root + fl["tex"] + ".png") as Texture2D).get_image()
+			for x in img.get_width():
+				var run := 0
+				var longest := 0
+				for y in img.get_height():
+					run = run + 1 if img.get_pixel(x, y).get_luminance() < 0.2 else 0
+					longest = maxi(longest, run)
+				assert_lt(longest, 5, "%s 열 %d" % [fl["tex"], x])
+
+
+func test_title_belt_unders_have_no_chip_colors() -> void:
+	# 49 최종 리뷰 I-1(2차): 지운 자리 덮개에 칩·파이프 주황이 옮겨 붙지 않는다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	for l: Dictionary in data["lanes"]:
+		for o: Dictionary in l["under"]:
+			var img := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+			var warm := 0
+			for y in img.get_height():
+				for x in img.get_width():
+					var c := img.get_pixel(x, y)
+					if c.a > 0.5 and c.r > c.g + 0.1 and c.r > 0.55:
+						warm += 1
+			assert_eq(warm, 0, o["tex"])
+
+
+func test_title_big_chip_is_erased() -> void:
+	# 49 §1: 아래 벨트 가운데 큰 칩(처리 장치)과 빛 고리는 지운다 — 가운데 (106, 530)을 덮개가 벨트 색으로 덮는다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var bottom: Dictionary = data["lanes"].filter(func(l: Dictionary) -> bool: return l["name"] == "bottom")[0]
+	assert_eq(bottom["over"].size(), 0, "큰 칩 위 덮개 없음")
+	var covered := false
+	for o: Dictionary in bottom["under"]:
+		var img := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+		var q := Vector2i(106 - int(o["x"]), 530 - int(o["y"]))
+		if q.x < 0 or q.y < 0 or q.x >= img.get_width() or q.y >= img.get_height():
+			continue
+		var c := img.get_pixel(q.x, q.y)
+		if c.a > 0.5:
+			covered = true
+			assert_false(c.r > c.g + 0.1 and c.r > 0.55, "주황 칩 색이 아님: %s" % c)
+	assert_true(covered, "큰 칩 자리를 덮음")
+
+
+func test_title_belt_chips_have_clean_edges() -> void:
+	# 49 최종 리뷰 I-1: 칩 가장자리(투명에 닿은 칸)에 빛 고리·벨트 바닥 색이 없다
+	var root := "res://assets/sprites/bg/title/"
+	for i in 4:
+		var img := (load(root + "chip_%d.png" % i) as Texture2D).get_image()
+		var bad := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a < 0.5 or not _touches_clear(img, x, y):
+					continue
+				# 빛: 파랑이 강하고 밝음 / 바닥: 채도 낮은 중간 밝기 회보라
+				var glow := c.b > 0.67 and c.b >= c.r + 0.12 and c.get_luminance() > 0.59
+				var sat := maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
+				var floor_col := sat < 0.2 and c.get_luminance() > 0.35 and c.get_luminance() < 0.8
+				if glow or floor_col:
+					bad += 1
+		assert_eq(bad, 0, "chip_%d 가장자리" % i)
+
+
+func _touches_clear(img: Image, x: int, y: int) -> bool:
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var q := Vector2i(x, y) + d
+		if q.x < 0 or q.y < 0 or q.x >= img.get_width() or q.y >= img.get_height():
+			return true
+		if img.get_pixel(q.x, q.y).a < 0.5:
+			return true
+	return false
+

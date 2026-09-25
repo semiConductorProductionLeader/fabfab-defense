@@ -1,6 +1,7 @@
 class_name AmbientLayer
 extends Control
-## 움직이는 배경 층 (구현사항 45 §3, 47 §3): 그림 배경 위 구름·김·반짝이·드론, 오가는 그림 구름, 눈 깜빡임.
+## 움직이는 배경 층 (구현사항 45 §3, 47 §3, 49 §3): 그림 배경 위 구름·김·반짝이·드론, 오가는 그림 구름, 눈 깜빡임,
+## 흐르는 컨베이어.
 ## 설정은 배경 그림 픽셀(360×640) 좌표, 화면에는 배경과 같은 덮기 식으로 옮긴다. 시간만으로 정해진다 (advance).
 
 const IMG := Vector2(360, 640)
@@ -25,6 +26,9 @@ const BLINK_PERIOD := 4.0
 const BLINK_TIME := 0.16
 const BLINK_STAGGER := 1.37
 const TITLE_ROOT := "res://assets/sprites/bg/title/"
+## 49 §3: 컨베이어 기본값 (그림 px/초, 칩 간격) — belts.json에 없을 때
+const BELT_SPEED := 8.0
+const CHIP_GAP := 42
 
 ## 긴 화면(1080×2424)에서도 보이는 그림 x 범위 (최종 리뷰 I-1: 덮기 식이라 좌우 약 37px가 잘린다)
 const SAFE_X := Vector2(40, 320)
@@ -48,8 +52,10 @@ const TITLE_BACK := {
 }
 ## 타이틀 앞층 (45 §3-3, 47 §4): 깜빡임은 blinks.json과 같아야 함
 const TITLE := {
+	# 49 §3: 길 여섯은 json을 실행 중에 읽는다
+	"belts": TITLE_ROOT + "belts.json",
 	"puffs": [Vector2(48, 211), Vector2(78, 211), Vector2(145, 251), Vector2(265, 241), Vector2(305, 245)],
-	"sparkles": [Vector2(212, 303), Vector2(105, 485), Vector2(196, 460), Vector2(262, 462), Vector2(103, 540), Vector2(142, 490)],
+	"sparkles": [Vector2(212, 303), Vector2(196, 460)],
 	"drone_y": 70.0,
 	"blinks": [
 		{"tex": TITLE_ROOT + "blink_0.png", "x": 244.0, "y": 368.0},
@@ -72,6 +78,14 @@ var puffs: Array[TextureRect] = []
 var sparkles: Array[TextureRect] = []
 var drone: TextureRect
 var sways: Array[TextureRect] = []
+## 컨베이어 길마다: 잘라 보이는 상자, 바닥들, 아래 덮개들, 실린 칩들, 위 덮개들 (49 §3)
+var belt_boxes: Array[Control] = []
+var belt_floors: Array = []
+var belt_unders: Array = []
+var belt_chips: Array = []
+var belt_overs: Array = []
+var _belt_speed := BELT_SPEED
+var _belt_gap := CHIP_GAP
 var blinks: Array[TextureRect] = []
 var _cfg: Dictionary
 var _cloud_cfg: Array = []
@@ -84,6 +98,12 @@ var _blink_cfg: Array = []
 func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
 	_cfg = cfg
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if cfg.has("belts"):
+		var b: Variant = cfg["belts"]
+		if b is String:
+			_build_belts(_read_json(b), (b as String).get_base_dir() + "/")
+		elif b is Dictionary:
+			_build_belts(b, cfg.get("belts_root", TITLE_ROOT))
 	for c: Dictionary in cfg.get("clouds", []):
 		var tex := FactoryDeco.texture(c["tex"])
 		if tex:
@@ -142,6 +162,118 @@ static func cloud_x(x0: float, speed: float, t: float, w: float) -> float:
 	return fposmod(x0 + speed * t + w, IMG.x + w) - w
 
 
+static func _read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	return json.data if json.data is Dictionary else {}
+
+
+func _belt_rect(parent: Control, tex_name: String, root: String) -> TextureRect:
+	var tex := FactoryDeco.texture(root + tex_name + ".png")
+	if tex == null:
+		return null
+	var r := TextureRect.new()
+	r.texture = tex
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size = tex.get_size()
+	parent.add_child(r)
+	return r
+
+
+func _build_belts(data: Dictionary, root: String) -> void:
+	if data.is_empty():
+		return
+	_belt_speed = float(data.get("speed", BELT_SPEED))
+	_belt_gap = maxi(1, int(data.get("gap", CHIP_GAP)))
+	var chip_tex: Array[Texture2D] = []
+	for c: Dictionary in data.get("chips", []):
+		var tex := FactoryDeco.texture(root + str(c["name"]) + ".png")
+		if tex:
+			chip_tex.append(tex)
+	for lane: Dictionary in data.get("lanes", []):
+		var li := belt_boxes.size()
+		var box := Control.new()
+		box.clip_contents = true
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(box)
+		var floors: Array[TextureRect] = []
+		for fl: Dictionary in lane.get("floors", []):
+			var fbox := Control.new()
+			fbox.clip_contents = true
+			fbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(fbox)
+			var r := _belt_rect(fbox, fl["tex"], root)
+			if r == null:
+				fbox.queue_free()
+				continue
+			r.stretch_mode = TextureRect.STRETCH_TILE
+			var ts := r.texture.get_size()
+			r.size = Vector2(float(fl["w"]) + ts.x, float(fl["h"])) if fl["axis"] == "x" \
+				else Vector2(float(fl["w"]), float(fl["h"]) + ts.y)
+			r.set_meta("cfg", fl)
+			floors.append(r)
+		var unders: Array[TextureRect] = []
+		for o: Dictionary in lane.get("under", []):
+			var r := _belt_rect(box, o["tex"], root)
+			if r:
+				r.set_meta("at", Vector2(o["x"], o["y"]))
+				unders.append(r)
+		var path := PackedVector2Array()
+		for p: Array in lane.get("path", []):
+			path.append(Vector2(p[0], p[1]))
+		var chips: Array[TextureRect] = []
+		if path.size() >= 2 and not chip_tex.is_empty():
+			var n := maxi(1, ceili(path_length(path) / _belt_gap))
+			for k in n:
+				var r := TextureRect.new()
+				r.texture = chip_tex[(li + k) % chip_tex.size()]
+				r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				r.size = r.texture.get_size()
+				box.add_child(r)
+				chips.append(r)
+		var overs: Array[TextureRect] = []
+		for o: Dictionary in lane.get("over", []):
+			var r := _belt_rect(box, o["tex"], root)
+			if r:
+				r.set_meta("at", Vector2(o["x"], o["y"]))
+				overs.append(r)
+		box.set_meta("clip", lane.get("clip", [0, 0, 0, 0]))
+		box.set_meta("path", path)
+		box.set_meta("fade", lane.get("fade", [0, 0]))
+		belt_boxes.append(box)
+		belt_floors.append(floors)
+		belt_unders.append(unders)
+		belt_chips.append(chips)
+		belt_overs.append(overs)
+
+
+## 흐른 거리 (정수 그림 px). 시간 합의 소수 오차로 한 칸 덜 세지 않게 아주 작은 값을 더한다
+static func belt_distance(t: float, speed: float = BELT_SPEED) -> int:
+	return floori(speed * t + 1e-4)
+
+
+static func path_length(path: PackedVector2Array) -> float:
+	var total := 0.0
+	for i in path.size() - 1:
+		total += path[i].distance_to(path[i + 1])
+	return total
+
+
+## 꺾은선 위 거리 s의 점 (끝을 넘으면 마지막 선을 따라 늘인다)
+static func path_point(path: PackedVector2Array, s: float) -> Vector2:
+	for i in path.size() - 1:
+		var seg := path[i].distance_to(path[i + 1])
+		if s <= seg or i == path.size() - 2:
+			return path[i] if seg == 0.0 else path[i].lerp(path[i + 1], s / seg)
+		s -= seg
+	return path[0] if path.size() > 0 else Vector2.ZERO
+
+
 ## i번째 그림 구름의 x 어긋남 (그림 px). edge ±1이면 그쪽 바깥으로만 (47 §3)
 static func sway_dx(i: int, edge: int, t: float) -> float:
 	var a := TAU * t / (SWAY_PERIOD + SWAY_PERIOD_STEP * i) + SWAY_PHASE * i
@@ -190,6 +322,7 @@ func _place() -> void:
 		var p := fposmod(time / SPARKLE_PERIOD + i * SPARKLE_STAGGER, 1.0)
 		_put_center(sparkles[i], _sparkle_at[i], 1.0)
 		sparkles[i].modulate.a = sparkle_alpha(p)
+	_place_belts()
 	for i in sways.size():
 		var c: Dictionary = _sway_cfg[i]
 		sways[i].scale = Vector2.ONE * pixel_scale
@@ -201,6 +334,54 @@ func _place() -> void:
 		blinks[i].visible = fposmod(time + BLINK_STAGGER * i, BLINK_PERIOD) < BLINK_TIME
 	if drone:
 		_place_drone()
+
+
+func _place_belts() -> void:
+	var d := belt_distance(time, _belt_speed)
+	var ps := pixel_scale
+	for i in belt_boxes.size():
+		var box := belt_boxes[i]
+		var clip: Array = box.get_meta("clip")
+		var at := Vector2(clip[0], clip[1])
+		box.position = to_screen(at)
+		box.size = Vector2(clip[2], clip[3]) * ps
+		for r: TextureRect in belt_floors[i]:
+			var fl: Dictionary = r.get_meta("cfg")
+			var fbox := r.get_parent() as Control
+			fbox.position = (Vector2(fl["x"], fl["y"]) - at) * ps
+			fbox.size = Vector2(fl["w"], fl["h"]) * ps
+			r.scale = Vector2.ONE * ps
+			var x_axis: bool = fl["axis"] == "x"
+			var tl := r.texture.get_width() if x_axis else r.texture.get_height()
+			var o := d % tl - tl if int(fl["dir"]) > 0 else -(d % tl)
+			r.position = Vector2(o * ps, 0) if x_axis else Vector2(0, o * ps)
+		for r: TextureRect in belt_unders[i] + belt_overs[i]:
+			r.scale = Vector2.ONE * ps
+			r.position = (r.get_meta("at") - at) * ps
+		var chips: Array = belt_chips[i]
+		if chips.is_empty():
+			continue
+		var path: PackedVector2Array = box.get_meta("path")
+		var fade: Array = box.get_meta("fade")
+		var total := path_length(path)
+		var loop := chips.size() * _belt_gap
+		for k in chips.size():
+			var r: TextureRect = chips[k]
+			var s := (d + k * _belt_gap) % loop
+			r.visible = s <= total
+			if not r.visible:
+				continue
+			var p := path_point(path, s)
+			var w := int(r.size.x)
+			var h := int(r.size.y)
+			r.scale = Vector2.ONE * ps
+			r.position = (Vector2(floori(p.x) - w / 2, floori(p.y) - h / 2) - at) * ps
+			var a := 1.0
+			if float(fade[0]) > 0.0:
+				a *= minf(1.0, s / float(fade[0]))
+			if float(fade[1]) > 0.0:
+				a *= minf(1.0, (total - s) / float(fade[1]))
+			r.modulate.a = a
 
 
 func _place_drone() -> void:
