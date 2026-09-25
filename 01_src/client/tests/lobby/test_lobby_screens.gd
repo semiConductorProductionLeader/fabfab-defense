@@ -856,6 +856,15 @@ func test_battle_tab_button_kinds() -> void:
 	assert_eq(b.solo_button.theme_type_variation, &"")
 	assert_eq(b.random_button.text, tr("COOP_START"))
 	assert_ne(tr("COOP_START"), "COOP_START", "문자열 있음")
+	# 105 §3: "같이 하기!" → "협동 시작!", "친구 초대" → "친구와 함께"
+	assert_eq(b.random_button.text, "협동 시작!")
+	assert_eq(b.friend_button.text, "친구와 함께")
+	for loc in ["en", "ja"]:
+		TranslationServer.set_locale(loc)
+		assert_eq([tr("COOP_START"), tr("MODE_FRIEND")], {"en": ["Start Co-op!", "With a Friend"], "ja": ["協力スタート!", "フレンドと一緒に"]}[loc])
+		assert_string_contains(tr("GUIDE_LOBBY_START"), tr("COOP_START"))
+	TranslationServer.set_locale("ko")
+	assert_string_contains(tr("GUIDE_LOBBY_START"), tr("COOP_START"))
 	assert_eq(lobby.theme, UiTheme.shared())
 
 
