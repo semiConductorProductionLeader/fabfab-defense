@@ -1,0 +1,143 @@
+extends GutTest
+## 구현사항 55 §2: UiButton — 아이콘+글자 가운데 묶음, 눌림 찌그러짐
+
+
+func _host() -> Control:
+	var host := Control.new()
+	host.theme = UiTheme.shared()
+	host.size = Vector2(1080, 1920)
+	add_child_autofree(host)
+	return host
+
+
+func _btn(size: Vector2, text: String, layout: int = UiButton.ICON_LEFT, font_size: int = 34, icon_name: String = "slot") -> UiButton:
+	var b := UiButton.new()
+	b.size = size
+	b.text = text
+	b.add_theme_font_size_override("font_size", font_size)
+	if icon_name != "":
+		b.icon_tex = UiKit.icon(icon_name)
+	b.icon_layout = layout
+	_host().add_child(b)
+	return b
+
+
+## 지금 그리기 상태 스타일의 내용 칸
+func _content(b: Button, state: String = "normal") -> Rect2:
+	var sb := b.get_theme_stylebox(state)
+	var tl := Vector2(sb.content_margin_left, sb.content_margin_top)
+	var br := b.size - Vector2(sb.content_margin_right, sb.content_margin_bottom)
+	return Rect2(tl, br - tl)
+
+
+func _text_w(b: Button, font_size: int) -> float:
+	return b.get_theme_font("font").get_string_size(b.atr(b.text), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+
+func test_hides_native_text_only_with_icon() -> void:
+	var b := _btn(Vector2(270, 100), "슬롯 5")
+	assert_null(b.icon, "Button.icon은 쓰지 않는다")
+	assert_eq(b.get_theme_color("font_color").a, 0.0)
+	assert_eq(b.get_theme_color("font_outline_color").a, 0.0)
+	b.icon_tex = null
+	assert_false(b.has_theme_color_override("font_color"), "아이콘을 빼면 덮어쓰기 지움")
+	assert_eq(b.get_theme_color("font_color"), UiTheme.TEXT)
+	var plain := _btn(Vector2(270, 100), "확인", UiButton.ICON_LEFT, 34, "")
+	assert_false(plain.has_theme_color_override("font_color"))
+
+
+func test_left_group_is_centered() -> void:
+	var b := _btn(Vector2(270, 100), "슬롯 5")
+	var p := b.layout_parts()
+	var c := _content(b)
+	var ic: Rect2 = p["icon"]
+	assert_eq(ic.size, Vector2(64, 64), "100 높이 → 64")
+	assert_eq(ic.position, ic.position.floor(), "정수 px")
+	assert_true(p["show_text"])
+	var right: float = p["text_pos"].x + _text_w(b, p["font_size"])
+	assert_almost_eq((ic.position.x + right) / 2.0, c.get_center().x, 1.0, "묶음 가운데")
+	assert_almost_eq(ic.get_center().y, c.get_center().y, 1.0, "아이콘 세로 가운데")
+	assert_almost_eq(p["text_pos"].x - ic.end.x, float(UiButton.GAP), 0.01)
+
+
+func test_small_button_gets_small_icon() -> void:
+	var b := _btn(Vector2(240, 60), "구역", UiButton.ICON_LEFT, 30)
+	assert_eq(b.layout_parts()["icon"].size, Vector2(32, 32))
+
+
+func test_long_text_shrinks_icon_then_font() -> void:
+	# 영어 "Upgrade" 190px: 아이콘을 먼저 32로 (번역 키가 아닌 글자 — 키면 atr이 바꾼다)
+	var b := _btn(Vector2(190, 100), "Upgrade")
+	var p := b.layout_parts()
+	var c := _content(b)
+	assert_eq(p["icon"].size, Vector2(32, 32))
+	assert_true(p["icon"].position.x >= c.position.x - 0.01)
+	assert_true(p["text_pos"].x + _text_w(b, p["font_size"]) <= c.end.x + 0.01, "묶음이 내용 칸 안")
+	# 더 길면 글자를 줄인다
+	b.text = "Upgrade all"
+	p = b.layout_parts()
+	assert_lt(p["font_size"], 34)
+	assert_true(p["text_pos"].x + _text_w(b, p["font_size"]) <= c.end.x + 0.01)
+	# 아무리 길어도 MIN_FONT 아래로는 안 간다
+	b.text = "A VERY VERY VERY LONG LABEL"
+	assert_eq(b.layout_parts()["font_size"], UiButton.MIN_FONT)
+
+
+func test_pressed_moves_content_down() -> void:
+	var b := _btn(Vector2(270, 100), "슬롯 5")
+	b.toggle_mode = true
+	var up := b.layout_parts()
+	b.button_pressed = true
+	var down := b.layout_parts()
+	var shift := _content(b, "pressed").get_center().y - _content(b).get_center().y
+	assert_eq(shift, float(UiTheme.PRESS_SHIFT))
+	assert_almost_eq(down["icon"].position.y - up["icon"].position.y, shift, 1.0)
+	assert_almost_eq(down["text_pos"].y - up["text_pos"].y, shift, 1.0)
+
+
+func test_icon_only_is_centered_and_big() -> void:
+	var b := _btn(Vector2(100, 100), "무시", UiButton.ICON_ONLY)
+	var p := b.layout_parts()
+	assert_eq(p["icon"].size, Vector2(64, 64))
+	assert_false(p["show_text"])
+	assert_almost_eq(p["icon"].get_center().x, _content(b).get_center().x, 1.0)
+	assert_almost_eq(p["icon"].get_center().y, _content(b).get_center().y, 1.0)
+
+
+func test_top_layout_stacks_icon_over_text() -> void:
+	var b := _btn(Vector2(200, 140), "상점", UiButton.ICON_TOP, 28)
+	var p := b.layout_parts()
+	var c := _content(b)
+	var f := b.get_theme_font("font")
+	var ic: Rect2 = p["icon"]
+	var text_top: float = p["text_pos"].y - f.get_ascent(p["font_size"])
+	var text_bottom: float = p["text_pos"].y + f.get_descent(p["font_size"])
+	assert_true(ic.end.y <= text_top + 0.01, "아이콘이 글자 위")
+	assert_almost_eq((ic.position.y + text_bottom) / 2.0, c.get_center().y, 1.0, "묶음 세로 가운데")
+	assert_almost_eq(ic.get_center().x, c.get_center().x, 1.0)
+	var tx: float = p["text_pos"].x + _text_w(b, p["font_size"]) / 2.0
+	assert_almost_eq(tx, c.get_center().x, 1.0)
+
+
+func test_empty_text_centers_icon() -> void:
+	var b := _btn(Vector2(310, 100), "")
+	var p := b.layout_parts()
+	assert_false(p["show_text"])
+	assert_almost_eq(p["icon"].get_center().x, _content(b).get_center().x, 1.0)
+
+
+func test_disabled_colors() -> void:
+	var b := _btn(Vector2(270, 100), "슬롯 5")
+	assert_eq(b.layout_parts()["icon_color"], Color.WHITE)
+	assert_eq(b.layout_parts()["text_color"], UiTheme.TEXT)
+	b.disabled = true
+	assert_eq(b.layout_parts()["icon_color"], UiTheme.DISABLED_ICON)
+	assert_eq(b.layout_parts()["text_color"], UiTheme.TEXT_DIM)
+
+
+func test_text_change_redraws() -> void:
+	# 55 리뷰 포인트 4: 글자를 나중에 넣어도 자리가 바뀐다
+	var b := _btn(Vector2(310, 100), "")
+	var before: Rect2 = b.layout_parts()["icon"]
+	b.text = "판매 12"
+	assert_ne(b.layout_parts()["icon"].position.x, before.position.x)
