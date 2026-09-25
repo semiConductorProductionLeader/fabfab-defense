@@ -106,6 +106,11 @@ func slot_at(pos: Vector2) -> int:
 	return -1
 
 
+## 칸 사각형 (화면(부모) 좌표, 89 §3 안내 대상)
+func slot_rect(i: int) -> Rect2:
+	return Rect2(position + _panels[i].position, _panels[i].size)
+
+
 func slot_center(i: int) -> Vector2:
 	return position + _panels[i].position + _panels[i].size / 2
 

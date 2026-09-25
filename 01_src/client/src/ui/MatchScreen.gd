@@ -61,6 +61,9 @@ var result_overlay: ResultOverlay
 ## 인게임 메뉴와 나가기 확인 (구현사항 19)
 var menu: MatchMenuOverlay
 var confirm: ConfirmOverlay
+## 첫 판 안내 (구현사항 89). ctx가 있고 안내를 다 보지 않았을 때만 guide가 있다
+var guide: MatchGuide
+var guide_view: GuideView
 var toast: Toast
 var banner: Banner
 ## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
@@ -210,6 +213,8 @@ func _begin(transport: Transport, local_player: int) -> void:
 	map_view.setup(mdefs.map, vt, local_player)
 	map_view.set_active_zone(active_zone)
 	_on_started()
+	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
+	guide = MatchGuide.new(gs.get("guide_steps", [])) if ctx != null and not gs.get("guide_done", false) else null
 	_refresh()
 
 
@@ -322,6 +327,7 @@ func step(delta: float) -> void:
 		toast.show_text(tr("PARTNER_LEFT"))
 	_advance_overlays(delta)
 	_refresh()
+	_update_guide(delta)
 	if not _resume_info.is_empty():
 		if session.sim.state.outcome != SimConst.Outcome.NONE:
 			_resume_info = {}
@@ -343,6 +349,7 @@ func step(delta: float) -> void:
 
 ## 끊긴 쪽 (27 §6): 판을 멈추고 마감(지금 + 대기)까지 다시 연결한다
 func _begin_reconnect() -> void:
+	guide_view.hide_step()
 	for n in overlay_root.get_children():
 		if n is Overlay and n != reconnect:
 			(n as Overlay).close()
@@ -526,6 +533,10 @@ func _on_zone() -> void:
 # ── 오버레이 (구현사항 09 §8) ────────────────────────────────
 
 func _build_overlays() -> void:
+	# 안내는 첫 자식: 팝업이 위에 덮는다 (89 §3)
+	guide_view = GuideView.new()
+	overlay_root.add_child(guide_view)
+	guide_view.skip_pressed.connect(_on_guide_skip)
 	toast = Toast.new()
 	banner = Banner.new()
 	waiting_banner = Toast.new(Vector2(140, 860), Vector2(800, 100))
@@ -862,3 +873,67 @@ func _on_upgrade() -> void:
 
 func _on_emote() -> void:
 	emote_picker.open()
+
+
+# ── 첫 판 안내 (구현사항 89) ─────────────────────────────────
+
+## 팝업이 열려 있으면 숨기고 규칙도 멈춘다 (보인 시간을 세지 않는다)
+func _update_guide(delta: float) -> void:
+	if guide == null:
+		guide_view.hide_step()
+		return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			guide_view.hide_step()
+			return
+	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
+	_save_guide()
+	if id == "":
+		guide_view.hide_step()
+		return
+	guide_view.show_step(tr("GUIDE_" + id.to_upper()), _guide_target(id))
+	guide_view.advance(delta)
+
+
+## 새로 끝난 단계를 기기 설정에 더한다. 다 끝나면 guide_done
+func _save_guide() -> void:
+	var fresh := guide.take_done()
+	if fresh.is_empty():
+		return
+	var steps: Array = ctx.profile.settings["guide_steps"]
+	for s in fresh:
+		if not steps.has(s):
+			steps.append(s)
+	if guide.finished():
+		ctx.profile.settings["guide_done"] = true
+		guide = null
+	ctx.save()
+
+
+func _on_guide_skip() -> void:
+	if guide == null:
+		return
+	guide.skip_all()
+	_save_guide()
+	guide_view.hide_step()
+
+
+## 안내 대상 사각형 (이 화면 좌표 = guide_view 좌표)
+func _guide_target(id: String) -> Rect2:
+	var c: Control
+	match id:
+		"slot":
+			c = action_bar.slot_button
+		"place":
+			var bench := session.sim.state.players[active_zone].bench
+			for i in bench.size():
+				if bench[i] != null:
+					return bench_bar.slot_rect(i)
+			c = bench_bar
+		"combine":
+			c = action_bar.recipe_button
+		"upgrade":
+			c = action_bar.upgrade_button
+		_:
+			c = hud.counter_chip
+	return get_global_transform().affine_inverse() * c.get_global_rect()

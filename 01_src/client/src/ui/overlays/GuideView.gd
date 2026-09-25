@@ -1,0 +1,120 @@
+class_name GuideView
+extends Control
+## 첫 판 안내 그리기 (구현사항 89 §3): 크림 말풍선 + 꼬리, 대상 둘레 노란 빛 테두리, 흔들리는 화살표.
+## 판 조작을 막지 않는다 — "건너뛰기" 버튼만 누름을 받는다.
+
+signal skip_pressed
+
+const BUBBLE := Vector2(760, 240)
+const FONT := 34
+const MARGIN := 40.0
+## 대상 ↔ 화살표 끝 / 화살표 길이 / 꼬리
+const ARROW_GAP := 60.0
+const ARROW := Vector2(68, 60)
+const TAIL := Vector2(48, 44)
+const GLOW_PAD := 10.0
+const GLOW_WIDTH := 10
+const GLOW_PERIOD := 0.8
+const BOB := 12.0
+const BOB_PERIOD := 1.0
+const SKIP := Vector2(190, 58)
+
+var bubble: Panel
+var label: Label
+var skip_button: Button
+var glow: Panel
+var arrow: Polygon2D
+var _arrow_edge: Polygon2D
+var tail: Polygon2D
+## 대상이 화면 위쪽 절반이면 말풍선이 아래, 꼬리·화살표가 위를 가리킨다
+var pointing_up := false
+var _target := Rect2()
+var _arrow_y := 0.0
+var _t := 0.0
+
+
+func _init() -> void:
+	size = MatchScreen.SCREEN
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	glow = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UiTheme.ACCENT, 0.12)
+	sb.border_color = UiTheme.ACCENT
+	sb.set_border_width_all(GLOW_WIDTH)
+	sb.set_corner_radius_all(18)
+	sb.shadow_color = Color(UiTheme.ACCENT, 0.55)
+	sb.shadow_size = 14
+	glow.add_theme_stylebox_override("panel", sb)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+	arrow = Polygon2D.new()
+	arrow.color = UiTheme.ACCENT
+	add_child(arrow)
+	# 화살표 테두리: 같은 모양을 조금 크게 뒤에
+	_arrow_edge = Polygon2D.new()
+	_arrow_edge.color = UiTheme.OUTLINE
+	_arrow_edge.show_behind_parent = true
+	arrow.add_child(_arrow_edge)
+	tail = Polygon2D.new()
+	tail.color = UiTheme.WINDOW
+	add_child(tail)
+	bubble = UiKit.panel(self, Vector2.ZERO, BUBBLE, UiTheme.WINDOW)
+	label = UiKit.label(bubble, Vector2(32, 16), Vector2(BUBBLE.x - 64, BUBBLE.y - SKIP.y - 40), FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skip_button = UiKit.button(bubble, BUBBLE - SKIP - Vector2(28, 22), SKIP, "", 26)
+	for st: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		var g := StyleBoxFlat.new()
+		g.bg_color = UiTheme.DISABLED if st in [&"normal", &"hover"] else UiTheme.DISABLED.darkened(0.2)
+		g.set_corner_radius_all(14)
+		skip_button.add_theme_stylebox_override(st, g)
+	skip_button.pressed.connect(func() -> void: skip_pressed.emit())
+
+
+## target: 이 노드 좌표의 대상 사각형
+func show_step(text: String, target: Rect2) -> void:
+	skip_button.text = tr("GUIDE_SKIP")
+	visible = true
+	if label.text == text and _target == target:
+		return
+	label.text = text
+	_target = target
+	pointing_up = target.get_center().y < size.y / 2.0
+	glow.position = target.position - Vector2(GLOW_PAD, GLOW_PAD)
+	glow.size = target.size + Vector2(GLOW_PAD, GLOW_PAD) * 2.0
+	var cx := target.get_center().x
+	var bx := clampf(cx - BUBBLE.x / 2.0, MARGIN, size.x - MARGIN - BUBBLE.x)
+	var tail_x := clampf(cx - bx, 40.0, BUBBLE.x - 40.0)
+	var h := TAIL.x / 2.0
+	if pointing_up:
+		_arrow_y = target.end.y + GLOW_PAD + 6.0
+		arrow.polygon = PackedVector2Array([Vector2(0, 0), Vector2(ARROW.x / 2, ARROW.y), Vector2(-ARROW.x / 2, ARROW.y)])
+		var by := target.end.y + ARROW_GAP + ARROW.y + TAIL.y
+		bubble.position = Vector2(bx, by)
+		tail.polygon = PackedVector2Array([Vector2(bx + tail_x - h, by + 2), Vector2(bx + tail_x, by - TAIL.y), Vector2(bx + tail_x + h, by + 2)])
+	else:
+		_arrow_y = target.position.y - GLOW_PAD - 6.0
+		arrow.polygon = PackedVector2Array([Vector2(0, 0), Vector2(ARROW.x / 2, -ARROW.y), Vector2(-ARROW.x / 2, -ARROW.y)])
+		var by := target.position.y - ARROW_GAP - ARROW.y - TAIL.y - BUBBLE.y
+		bubble.position = Vector2(bx, by)
+		var bottom := by + BUBBLE.y - UiTheme.SKIN_MARGIN_BOTTOM
+		tail.polygon = PackedVector2Array([Vector2(bx + tail_x - h, bottom - 2), Vector2(bx + tail_x, bottom + TAIL.y), Vector2(bx + tail_x + h, bottom - 2)])
+	var edge := PackedVector2Array()
+	var mid := (arrow.polygon[0] + arrow.polygon[1] + arrow.polygon[2]) / 3.0
+	for v in arrow.polygon:
+		edge.append(mid + (v - mid) * 1.18)
+	_arrow_edge.polygon = edge
+	arrow.position = Vector2(cx, _arrow_y)
+	advance(0.0)
+
+
+func hide_step() -> void:
+	visible = false
+
+
+## 빛 깜빡임·화살표 흔들림
+func advance(delta: float) -> void:
+	_t += delta
+	glow.modulate.a = 0.725 + 0.275 * cos(TAU * _t / GLOW_PERIOD)
+	var bob := BOB * sin(TAU * _t / BOB_PERIOD)
+	arrow.position.y = _arrow_y + (bob if pointing_up else -bob)
