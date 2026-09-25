@@ -92,7 +92,11 @@ func refresh(state: MatchState, defs: Defs) -> void:
 	var n := state.enemies.size()
 	counter_label.text = "%d/%d" % [n, state.counter_limit]
 	var level := HudModel.counter_level(state)
-	counter_label.modulate = [Color.WHITE, ViewPalette.WARN, ViewPalette.DANGER][level]
+	# 크림 칩 위: 보통은 테마 INK, 주의·위험은 진한 주황·빨강 (63 §4-4)
+	if level == 0:
+		counter_label.remove_theme_color_override("font_color")
+	else:
+		counter_label.add_theme_color_override("font_color", [UiTheme.WARN_INK, UiTheme.DANGER_INK][level - 1])
 	var ratio := 0.0 if state.counter_limit <= 0 else minf(1.0, float(n) / state.counter_limit)
 	counter_fill.size.x = floorf(counter_gauge.size.x * ratio)
 	counter_fill.color = GAUGE_COLORS[level]

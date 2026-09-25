@@ -14,6 +14,10 @@ func before_each() -> void:
 	host.add_child(bar)
 
 
+func _kit(p: Panel) -> String:
+	return UiTheme.kit_name(p.get_theme_stylebox("panel"))
+
+
 func _color(p: Panel) -> Color:
 	var sb := p.get_theme_stylebox("panel")
 	return sb.modulate_color if sb is StyleBoxTexture else sb.bg_color
@@ -27,7 +31,7 @@ func _icon_of(p: Control) -> String:
 
 
 func test_coin_chip() -> void:
-	assert_eq(_color(bar.coin_chip), UiTheme.SLOT)
+	assert_eq(_kit(bar.coin_chip), "panel_cream")
 	assert_eq(_icon_of(bar.coin_chip), "coin")
 	assert_eq(bar.coin_label.get_parent(), bar.coin_chip)
 	assert_eq(bar.coin_chip.mouse_filter, Control.MOUSE_FILTER_IGNORE)
@@ -59,9 +63,9 @@ func test_zone_chips_follow_active_zone() -> void:
 	assert_string_contains(bar.zone_labels[0].text, tr("ZONE").format({"n": 1}))
 	assert_string_contains(bar.zone_labels[1].text, "130")
 	assert_eq(_color(bar.zone_chips[0]), ActionBar.ZONE_ACTIVE)
-	assert_eq(_color(bar.zone_chips[1]), UiTheme.SLOT)
+	assert_eq(_kit(bar.zone_chips[1]), "panel_cream")
 	bar.refresh(sim.state, sim.defs, 1, zones)
-	assert_eq(_color(bar.zone_chips[0]), UiTheme.SLOT)
+	assert_eq(_kit(bar.zone_chips[0]), "panel_cream")
 	assert_eq(_color(bar.zone_chips[1]), ActionBar.ZONE_ACTIVE, "강조가 지금 구역으로 옮김")
 
 

@@ -60,15 +60,29 @@ static func panel(parent: Node, pos: Vector2, size: Vector2, color: Color) -> Pa
 	var p := Panel.new()
 	p.position = pos
 	p.size = size
-	# 픽셀 스킨에 색을 곱한다 (39 §3-3)
+	# 역할 색은 부품 스킨, 아니면 픽셀 스킨에 색을 곱한다 (63 §4-3, 39 §3-3)
 	p.add_theme_stylebox_override("panel", UiTheme.panel_box(color))
+	p.theme = UiTheme.on_cream() if UiTheme.is_cream(color) else null
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
 	return p
 
 
+## 역할 색 ↔ 곱하기 색을 오가면 스타일을 바꿔 끼운다 (63 §4-3). 같은 종류면 제자리에서 (매 프레임 불러도 새로 만들지 않음)
 static func set_panel_color(p: Panel, color: Color) -> void:
 	var sb := p.get_theme_stylebox("panel")
+	var k := UiTheme.role_kit(color)
+	var cur := sb.resource_name
+	if k != "" or cur != "":
+		if k != cur:
+			sb = UiTheme.panel_box(color)
+			p.add_theme_stylebox_override("panel", sb)
+		elif sb is StyleBoxTexture:
+			sb.modulate_color = Color(1, 1, 1, UiTheme.CARD_ALPHA if color == UiTheme.CARD else 1.0)
+		p.theme = UiTheme.on_cream() if UiTheme.is_cream(color) else null
+		if k != "":
+			return
+		sb = p.get_theme_stylebox("panel")
 	if sb is StyleBoxTexture:
 		sb.modulate_color = color
 	elif sb is StyleBoxFlat:
