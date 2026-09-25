@@ -91,6 +91,10 @@
   "job_id": "eb940f53-3e75-46b4-9100-d7e2bc6141a5",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/card.png": {
+  "job_id": "d8ee551b-30f7-49fe-a942-a7af1ce79e85",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/clock.png": {
   "job_id": "a498e726-7b58-474a-9990-e3041f265ebf",
   "tool": "create_image_pixen"

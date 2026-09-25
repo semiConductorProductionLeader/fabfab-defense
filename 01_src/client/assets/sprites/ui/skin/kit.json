@@ -1,4 +1,19 @@
 {
+ "bar_blue": {
+  "bottom": 15,
+  "side": 16,
+  "top": 15
+ },
+ "bar_green": {
+  "bottom": 16,
+  "side": 19,
+  "top": 16
+ },
+ "bar_track": {
+  "bottom": 16,
+  "side": 16,
+  "top": 16
+ },
  "btn_blue": {
   "bottom": 18,
   "side": 14,

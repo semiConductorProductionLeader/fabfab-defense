@@ -7,7 +7,7 @@ SKIN=os.path.normpath(os.path.join(HERE,"..","..","assets/sprites/ui/skin"))
 kit=json.load(open(os.path.join(HERE,"ui_kit.json")))
 out={}
 for n,it in kit["items"].items():
-    r=subprocess.run([sys.executable,os.path.join(HERE,"pack_ui_kit.py"),os.path.join(HERE,"raw_ui",n+".png"),os.path.join(SKIN,n+".png")]+[str(v) for v in it.get("crop",[])],capture_output=True,text=True,check=True)
+    r=subprocess.run([sys.executable,os.path.join(HERE,"pack_ui_kit.py"),os.path.join(HERE,"raw_ui",n+".png"),os.path.join(SKIN,n+".png")]+[str(v) for v in it.get("crop",[])]+(["--k=%d" % it["k"]] if "k" in it else []),capture_output=True,text=True,check=True)
     m=json.loads(r.stdout); out[n]={"side":m["side"],"top":m["top"],"bottom":m["bottom"]}; print(n,m)
 json.dump(out,open(os.path.join(SKIN,"kit.json"),"w"),indent=1,sort_keys=True)
 kit["margins"]=out; json.dump(kit,open(os.path.join(HERE,"ui_kit.json"),"w"),indent=1,ensure_ascii=False)
