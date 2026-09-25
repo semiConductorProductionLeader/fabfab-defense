@@ -10,8 +10,9 @@ func _lamps() -> PanelLamps:
 
 func test_layout() -> void:
 	var p := _lamps()
-	assert_eq(p.position, Vector2(30, 1790))
-	assert_eq(p.size, Vector2(1020, 80))
+	# 67 §2: 버튼 줄 아래 얇게
+	assert_eq(p.position, Vector2(30, 1852))
+	assert_eq(p.size, Vector2(1020, 56))
 	assert_eq(p.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(p.lamps.size(), PanelLamps.LAMP_COUNT)
 	assert_eq(PanelLamps.LAMP_COUNT, 12)
@@ -21,7 +22,7 @@ func test_layout() -> void:
 	assert_eq(first.size * first.scale, Vector2(30, 30))
 	assert_eq(last.position.x - first.position.x, 80.0 * 11)
 	assert_almost_eq(first.position.x + (last.position.x + 30.0 - first.position.x) / 2.0, 510.0, 0.01)
-	assert_eq(first.position.y, 25.0)
+	assert_eq(first.position.y, 13.0)
 	assert_eq(first.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 
 

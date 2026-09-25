@@ -371,5 +371,19 @@
   },
   "tool": "create_image_pixen",
   "note": "첫 시도는 머리 둘이 작게 가운데만 차지해 다시 만듦"
+ },
+ {
+  "out": "assets/sprites/ui/partner.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "one big cute round orange robot head filling the whole frame, happy face, small antenna, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "7p 동료 칩 (67 §5)"
  }
 ]

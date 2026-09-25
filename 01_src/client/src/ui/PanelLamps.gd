@@ -13,8 +13,9 @@ var lamps: Array[TextureRect] = []
 
 
 func _init(tex: Texture2D = FactoryDeco.texture("lamp")) -> void:
-	position = Vector2(30, 1790)
-	size = Vector2(1020, 80)
+	# 버튼 줄 아래 얇게 (67 §2)
+	position = Vector2(30, 1852)
+	size = Vector2(1020, 56)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.panel(self, Vector2.ZERO, size, UiTheme.SLOT).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if tex == null:

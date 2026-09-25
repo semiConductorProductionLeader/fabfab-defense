@@ -87,6 +87,10 @@
   "job_id": "756473d1-cfd0-4363-8f27-ffda98778645",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/partner.png": {
+  "job_id": "72e74201-6d00-4d59-a1af-bb78d4939d66",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/tab_battle.png": {
   "job_id": "ed33e0f2-a987-4405-a7a1-9759a0894911",
   "tool": "create_image_pixen"

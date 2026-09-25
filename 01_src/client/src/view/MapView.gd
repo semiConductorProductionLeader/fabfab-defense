@@ -13,9 +13,10 @@ const FLOW := Color("b9a57fb3")
 const MINE_TOP := Color("c4efe6")
 const MINE_SIDE := Color("5aaea2")
 const MINE_LINE := Color("a3dcd1")
-const PARTNER_TOP := Color("fbe3c2")
-const PARTNER_SIDE := Color("d4995a")
-const PARTNER_LINE := Color("efcfa1")
+## 동료 구역 주황 (67 §4)
+const PARTNER_TOP := Color("ffd3a1")
+const PARTNER_SIDE := Color("e08a3c")
+const PARTNER_LINE := Color("f6b977")
 ## 구역 섬 앞면 높이, 보드 윗면 테두리, 바깥 바닥 체크 한 칸
 const ZONE_SIDE := 22
 const PATH_BORDER := 4
@@ -93,7 +94,7 @@ func zone_rect(owner: int) -> Rect2:
 	return _zone_rects[owner]
 
 
-## 구역 섬 색 {top, side, line}: 로컬 구역은 민트, 동료는 살구. 놓기 구역은 밝게, 활성 아닌 구역은 어둡게.
+## 구역 섬 색 {top, side, line}: 로컬 구역은 민트, 동료는 주황. 놓기 구역은 밝게, 활성 아닌 구역은 어둡게.
 func zone_colors(owner: int) -> Dictionary:
 	var mine := owner == local_player
 	var c := {

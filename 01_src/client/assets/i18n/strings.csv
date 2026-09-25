@@ -45,6 +45,8 @@ FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,速攻撃破 {n}秒
 WAITING_PARTNER,동료 기다리는 중…,Waiting for partner…,仲間を待っています…
 RECONNECT_WAIT,동료 재접속 대기 {n}초,Waiting for partner to reconnect {n}s,仲間の再接続待ち {n}秒
 PARTNER_LEFT,동료가 나갔습니다,Your partner left,仲間が退出しました
+PARTNER,동료,Partner,パートナー
+PARTNER_OUT,동료 나감,Partner left,パートナー離脱
 DESYNC,동기화 오류 (턴 {n}),Desync (turn {n}),同期エラー（ターン {n}）
 TIME_DH,{d}일 {h}시간,{d}d {h}h,{d}日{h}時間
 TIME_HM,{h}시간 {m}분,{h}h {m}m,{h}時間{m}分

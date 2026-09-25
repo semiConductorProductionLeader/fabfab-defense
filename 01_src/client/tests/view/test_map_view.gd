@@ -51,3 +51,10 @@ func test_inactive_zone_is_darker_and_drop_zone_lighter() -> void:
 	v.set_drop_zone(0)
 	var drop: Color = v.zone_colors(0)["top"]
 	assert_gt(drop.get_luminance(), MapView.MINE_TOP.get_luminance())
+
+
+## 67 §4: 동료 구역은 시안처럼 주황
+func test_partner_zone_is_orange() -> void:
+	assert_eq(MapView.PARTNER_TOP, Color("ffd3a1"))
+	assert_eq(MapView.PARTNER_SIDE, Color("e08a3c"))
+	assert_eq(MapView.PARTNER_LINE, Color("f6b977"))
