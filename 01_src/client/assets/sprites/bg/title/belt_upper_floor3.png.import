@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duvhso08pogkx"
-path="res://.godot/imported/belt_upper_under1.png-9c64e67a69fb3b0b793a836453f35bcf.ctex"
+uid="uid://c583cr5vmwej5"
+path="res://.godot/imported/belt_upper_floor3.png-649f60a02a69c917c074f26ddc313f4b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bg/title/belt_upper_under1.png"
-dest_files=["res://.godot/imported/belt_upper_under1.png-9c64e67a69fb3b0b793a836453f35bcf.ctex"]
+source_file="res://assets/sprites/bg/title/belt_upper_floor3.png"
+dest_files=["res://.godot/imported/belt_upper_floor3.png-649f60a02a69c917c074f26ddc313f4b.ctex"]
 
 [params]
 
