@@ -38,6 +38,17 @@ static func grade_text(l: Label, grade: int) -> void:
 	l.add_theme_constant_override("outline_size", UiTheme.OUTLINE_SIZE)
 
 
+## 등급 카드: 버튼 바탕(normal·hover)을 등급 스킨으로, 눌림은 테마 그대로 (107 §2)
+static func grade_card(b: Button, grade: int) -> void:
+	b.add_theme_stylebox_override("normal", UiTheme.grade_box(grade))
+	b.add_theme_stylebox_override("hover", UiTheme.grade_box(grade))
+
+
+static func grade_panel(p: Panel, grade: int) -> void:
+	p.add_theme_stylebox_override("panel", UiTheme.grade_box(grade))
+	p.theme = null
+
+
 ## variation: 테마 타입 변형 (예: &"PrimaryButton", 33 §6-2)
 ## 모든 버튼은 UiButton: 아이콘+글자 가운데 묶음, 눌림 찌그러짐 (55 §4)
 static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "", font_size: int = 36, icon_name: String = "", variation: StringName = &"", layout: int = UiButton.ICON_LEFT) -> Button:

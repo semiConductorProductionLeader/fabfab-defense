@@ -48,6 +48,9 @@ const BUTTON_KITS := {"Button": "btn_blue", "PrimaryButton": "btn_green", "TealB
 const BUTTON_FALLBACK := {"Button": BUTTON, "PrimaryButton": PRIMARY, "TealButton": PRIMARY,
 	"OrangeButton": Color("f08a3c"), "RedButton": Color("e04848"), "PurpleButton": Color("a45ad8")}
 
+## 등급 → 버튼 스킨. 등급 글자 색(ViewPalette.grade_color)은 이 스킨의 가운데 색 (107 §2)
+const GRADE_KITS := ["btn_grey", "btn_green", "btn_blue", "btn_purple", "btn_orange"]
+
 static var _theme: Theme
 static var _skin: Dictionary = {}
 static var _kit_margins = null
@@ -137,6 +140,14 @@ static func kit_box(kit: String, fallback: Color) -> StyleBox:
 	sb.content_margin_right = 12
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = m["bottom"]
+	return sb
+
+
+## 등급 바탕 (107 §2). 이름표 "grade_n": set_panel_color가 다른 색으로 바꿀 때 스타일을 새로 끼운다
+static func grade_box(grade: int) -> StyleBox:
+	var g := clampi(grade, 0, GRADE_KITS.size() - 1)
+	var sb := kit_box(GRADE_KITS[g], ViewPalette.grade_color(g))
+	sb.resource_name = "grade_%d" % g
 	return sb
 
 

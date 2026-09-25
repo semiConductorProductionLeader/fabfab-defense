@@ -256,3 +256,23 @@ func test_fit_shrinks_to_floor() -> void:
 	l.text = "12"
 	UiKit.fit(l, 30)
 	assert_eq(l.get_theme_font_size("font_size"), UiTheme.fs(30), "짧아지면 다시 커진다")
+
+
+## 107 §2: 등급 글자 색 = 유닛 칸 바탕 (등급마다 버튼 스킨 하나)
+func test_grade_colors_match_grade_kits() -> void:
+	var want := ["btn_grey", "btn_green", "btn_blue", "btn_purple", "btn_orange"]
+	var cols := [Color("9fb5c0"), Color("8fd91d"), Color("56a4e6"), Color("b564da"), Color("ef9b37")]
+	assert_eq(UiTheme.GRADE_KITS, want)
+	for g in 5:
+		assert_eq(UiTheme.kit_name(UiTheme.grade_box(g)), want[g])
+		assert_eq(ViewPalette.grade_color(g), cols[g])
+	var host := Control.new()
+	host.theme = UiTheme.shared()
+	add_child_autofree(host)
+	var b := UiKit.button(host, Vector2.ZERO, Vector2(200, 200))
+	UiKit.grade_card(b, 3)
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), "btn_purple")
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("hover")), "btn_purple")
+	var p := UiKit.panel(host, Vector2.ZERO, Vector2(100, 100), UiTheme.PANEL)
+	UiKit.grade_panel(p, 1)
+	assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "btn_green")
