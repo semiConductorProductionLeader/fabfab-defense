@@ -374,6 +374,9 @@ func test_ad_free_owner_skips_ad() -> void:
 	app.ctx.ads.finished.connect(func(_k: String, _ok: bool) -> void: calls[0] += 1)
 	app.ctx.profile.ad_free = true
 	app.ctx.profile.gold = 0
+	s.refresh()
+	assert_eq(s.ad_buttons["gold"].text, tr("CLAIM"), "광고 제거면 '받기'")
+	assert_null((s.ad_buttons["gold"] as UiButton).icon_tex, "광고 아이콘 없음")
 	(app.ctx.ads as FakeAds).fail_next = true
 	s.ad_buttons["gold"].pressed.emit()
 	assert_eq(calls[0], 0, "광고를 부르지 않음")

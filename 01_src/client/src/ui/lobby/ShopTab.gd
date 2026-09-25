@@ -376,7 +376,9 @@ func refresh() -> void:
 		var left := LobbyModel.ad_left(p, ctx.meta, kind, ctx.day())
 		var b: Button = ad_buttons[kind]
 		b.disabled = left == 0 or ctx.ad_pending != ""
-		b.text = tr("AD_DONE_TODAY") if left == 0 else tr("AD_WATCH_SHORT")
+		# 광고 제거를 샀으면 광고 없이 바로 받는다 → "받기", 광고 아이콘 없음
+		b.text = tr("AD_DONE_TODAY") if left == 0 else tr("CLAIM") if p.ad_free else tr("AD_WATCH_SHORT")
+		b.icon_tex = null if p.ad_free else UiKit.icon("ad")
 		ad_badges[kind].visible = left > 0
 		ad_badge_labels[kind].text = tr("AD_LEFT").format({"n": left})
 		_shrink_to_fit(ad_badge_labels[kind])
