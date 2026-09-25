@@ -741,9 +741,15 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 ## 65 §4: 세 언어에서 버튼 글자가 칸 안, 말풍선 글자가 680 안
 func test_battle_tab_text_fits() -> void:
 	var prev := TranslationServer.get_locale()
+	var starts := {}
+	# 앱 부팅이 언어를 프로필·기기 언어로 되돌리므로, 로비를 만든 뒤 언어를 바꾸고 전투 탭을 새로 짓는다
+	var l := _lobby()
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		var b := _lobby().battle_tab
+		var b := BattleTab.new()
+		b.setup(app.ctx)
+		l.add_child(b)
+		starts[b.random_button.text] = true
 		for btn: UiButton in [b.random_button, b.friend_button, b.solo_button]:
 			var p := btn.layout_parts()
 			var fs: int = p["font_size"]
@@ -756,6 +762,7 @@ func test_battle_tab_text_fits() -> void:
 		b.speed_label.text = tr("MAX_SPEED").format({"n": 4}) + " " + tr("PASS_TAG")
 		for lb: Label in [b.counter_label, b.speed_label]:
 			assert_lte(lb.get_minimum_size().x, 680.0 - 32, "%s %s" % [loc, lb.text])
+	assert_eq(starts.size(), 3, "세 언어를 정말 본다 (리뷰 I-1)")
 	TranslationServer.set_locale(prev)
 
 
