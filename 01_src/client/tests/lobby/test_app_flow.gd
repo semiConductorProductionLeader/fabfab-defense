@@ -21,6 +21,8 @@ func _ctx() -> MetaContext:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
+	# 튜토리얼 판은 test_tutorial_flow가 본다 (93): 타이틀 → 로비
+	c.profile.settings["guide_done"] = true
 	return c
 
 

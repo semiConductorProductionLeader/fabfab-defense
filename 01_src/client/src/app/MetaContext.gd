@@ -193,6 +193,11 @@ func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 첫 실행 튜토리얼 판을 열까 (93 §1): 안내가 끝나지 않았고 계정이 보상을 받지 않았다
+func needs_tutorial() -> bool:
+	return not profile.settings.get("guide_done", false) and not profile.tutorial_rewarded
+
+
 ## 튜토리얼 보상 (93 §4). 이미 받았으면 실패(DENIED)
 func claim_tutorial(cb: Callable) -> void:
 	if server != null:
