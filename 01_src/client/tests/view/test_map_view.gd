@@ -89,6 +89,65 @@ func test_belt_advances_and_wraps() -> void:
 	assert_eq(fmod(MapView.BELT_CYCLE, 54.0), 0.0)
 
 
+## 구현사항 79 §3: 공장 벽이 오른쪽으로 흐른다
+func test_wall_advances_and_wraps() -> void:
+	var v := _view(1)
+	assert_eq(v.wall_offset, 0.0)
+	v.advance(1.0)
+	assert_almost_eq(v.wall_offset, MapArt.WALL_SPEED, 0.001)
+	assert_almost_eq(v.wall_time, 1.0, 0.001)
+	for i in 300:
+		v.advance(0.73)
+	assert_between(v.wall_offset, 0.0, MapArt.WALL_PERIOD)
+
+
+func test_wall_pieces_cover_the_strip() -> void:
+	var v := _view(1)
+	for off in [0.0, 0.4, 20.0, 433.5, MapArt.WALL_PERIOD - 0.01]:
+		v.wall_offset = off
+		var xs := v.wall_xs()
+		assert_lte(xs[0], 0.0, "왼쪽 끝 덮음 %s" % off)
+		assert_gte(xs[-1] + MapArt.WALL_PERIOD, MapArt.WALL_RECT.end.x, "오른쪽 끝 덮음 %s" % off)
+		for i in xs.size():
+			assert_eq(xs[i], roundf(xs[i]), "정수 px")
+			if i > 0:
+				assert_eq(xs[i] - xs[i - 1], MapArt.WALL_PERIOD)
+	v.wall_offset = 0.0
+	var a := v.wall_xs()
+	v.wall_offset = 20.0
+	assert_eq(v.wall_xs()[0], a[0] + 20.0, "오른쪽으로 흐름")
+
+
+func test_wall_faces_ride_with_wall() -> void:
+	# 얼굴 칸은 벽 조각과 같은 x로 움직이고, 표정은 WallFaces 시간표를 따른다
+	var v := _view(1)
+	assert_false(v._faces.is_empty(), "얼굴 그림 읽음")
+	if v._faces.is_empty():
+		return
+	v.wall_offset = 37.0
+	v.wall_time = 5.0
+	var fs := v.wall_face_draws()
+	var n: int = (v._faces["faces"] as Array).size()
+	assert_eq(fs.size(), v.wall_xs().size() * n)
+	var f0: Dictionary = fs[0]
+	var face0: Vector2 = v._faces["faces"][0]
+	assert_eq(f0["rect"].position, Vector2(v.wall_xs()[0], MapArt.WALL_RECT.position.y) + face0 * 3.0)
+	assert_eq(f0["rect"].size, (v._faces["cell"] as Vector2) * 3.0)
+	for k in fs.size():
+		var i := k % n
+		assert_eq(fs[k]["src"].position.y, WallFaces.expr_at(i, 5.0) * (v._faces["cell"] as Vector2).y)
+		assert_eq(fs[k]["src"].position.x, i * (v._faces["cell"] as Vector2).x)
+
+
+func test_wall_without_faces_still_draws() -> void:
+	var v := _view(1)
+	v._faces = {}
+	assert_eq(v.wall_face_draws().size(), 0)
+	v.advance(0.5)
+	await wait_process_frames(2)
+	assert_true(is_instance_valid(v))
+
+
 ## 77 §4: 공장 보드 그리기 — 두 맵·뒤집힘 모두 오류 없이
 func test_factory_board_draws_on_both_maps() -> void:
 	var solo := TestSim.defs().solo_map

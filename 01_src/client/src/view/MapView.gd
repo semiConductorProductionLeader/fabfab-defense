@@ -56,6 +56,10 @@ var selected_tile := -1
 
 ## 벨트 움직임 (px, 0 ~ BELT_CYCLE)
 var belt_phase := 0.0
+## 벽 흐름 위치 (0 ~ MapArt.WALL_PERIOD, 79 §3)
+var wall_offset := 0.0
+## 벽 얼굴 표정 시각 (초)
+var wall_time := 0.0
 
 var _path_count := {}
 var _spawns := {}
@@ -64,12 +68,15 @@ var _belts := {}
 var _zone_rects := [Rect2(), Rect2()]
 ## 판 앞면(두께)까지 덮는 강철 받침 / 그 위 윗면 (StyleBox 하나는 테두리 색이 하나뿐, 7v 리뷰 I-1)
 var _slab_box: StyleBoxFlat
+## 벽 기계 얼굴 그림 (WallFaces.load_art, 없으면 빈 사전)
+var _faces := {}
 var _board_box: StyleBoxFlat
 var _zone_box := StyleBoxFlat.new()
 var _active_box: StyleBoxFlat
 
 
 func _init() -> void:
+	_faces = WallFaces.load_art()
 	_slab_box = StyleBoxFlat.new()
 	_slab_box.bg_color = FRAME_SIDE
 	_slab_box.set_corner_radius_all(28)
@@ -128,6 +135,8 @@ func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
 ## 벨트를 흘린다 (77 §4-4). MatchScreen._process가 부른다.
 func advance(delta: float) -> void:
 	belt_phase = fmod(belt_phase + BELT_FLOW_SPEED * delta, BELT_CYCLE)
+	wall_offset = fmod(wall_offset + MapArt.WALL_SPEED * delta, MapArt.WALL_PERIOD)
+	wall_time += delta
 	queue_redraw()
 
 
@@ -173,13 +182,51 @@ func _tile_rect(t: int) -> Rect2:
 	return Rect2(c - s / 2, s)
 
 
+## 벽 조각 왼쪽 x들 (정수 px, 한 바퀴 간격). 벽 자리 폭을 모두 덮는다.
+func wall_xs() -> Array[float]:
+	var xs: Array[float] = []
+	var x := roundf(wall_offset) - MapArt.WALL_PERIOD
+	while x < MapArt.WALL_RECT.end.x:
+		xs.append(x)
+		x += MapArt.WALL_PERIOD
+	return xs
+
+
+## 벽 얼굴 그리기 목록 [{rect: 화면, src: 시트 칸}] — 벽 조각마다 얼굴 전부
+func wall_face_draws() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _faces.is_empty():
+		return out
+	var cell: Vector2 = _faces["cell"]
+	var faces: Array = _faces["faces"]
+	var scale := MapArt.WALL_RECT.size.y / MapArt.WALL_TEX_H
+	for x in wall_xs():
+		for i in faces.size():
+			var at: Vector2 = Vector2(x, MapArt.WALL_RECT.position.y) + (faces[i] as Vector2) * scale
+			out.append({"rect": Rect2(at, cell * scale),
+				"src": Rect2(Vector2(i * cell.x, WallFaces.expr_at(i, wall_time) * cell.y), cell)})
+	return out
+
+
+func _draw_wall() -> void:
+	var wall := MapArt.bg_texture(MapArt.WALL)
+	if wall == null:
+		return
+	var r := MapArt.WALL_RECT
+	for x in wall_xs():
+		draw_texture_rect(wall, Rect2(x, r.position.y, MapArt.WALL_PERIOD, r.size.y), false)
+	if _faces.is_empty():
+		return
+	var sheet: Texture2D = _faces["sheet"]
+	for f in wall_face_draws():
+		draw_texture_rect_region(sheet, f["rect"], f["src"])
+
+
 func _draw() -> void:
 	if map == null:
 		return
 	_draw_ground()
-	var wall := MapArt.bg_texture(MapArt.WALL)
-	if wall:
-		draw_texture_rect(wall, MapArt.WALL_RECT, false)
+	_draw_wall()
 	var board := vt.map_rect()
 	draw_style_box(_slab_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
 	draw_style_box(_board_box, board)

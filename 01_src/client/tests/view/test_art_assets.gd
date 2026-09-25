@@ -175,6 +175,89 @@ func test_splash_assets() -> void:
 	assert_eq(ProjectSettings.get_setting("application/boot_splash/bg_color"), Color(1, 1, 1, 1))
 
 
+const WALL_ROOT := "res://assets/sprites/bg/"
+
+
+func _wall_faces() -> Dictionary:
+	var path := WALL_ROOT + "wall_faces.json"
+	if not FileAccess.file_exists(path):
+		return {}
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+func test_wall_loop_strip() -> void:
+	# 7w 벽 한 바퀴 (79 §2): 289×40. 끝 열 → 첫 열 차이(이음매)가 그림 안 이웃 열 차이 수준이다
+	var path := WALL_ROOT + "match_wall_loop.png"
+	assert_true(ResourceLoader.exists(path), path)
+	if not ResourceLoader.exists(path):
+		return
+	var img := (load(path) as Texture2D).get_image()
+	assert_eq(img.get_size(), Vector2i(289, 40))
+	var worst := 0.0
+	for x in img.get_width() - 1:
+		worst = maxf(worst, _col_diff(img, x, x + 1))
+	var seam := _col_diff(img, img.get_width() - 1, 0)
+	assert_lt(seam, 0.3, "이음매")
+	assert_lt(seam, worst, "이음매 ≤ 그림 안 이웃 열")
+
+
+func _col_diff(img: Image, a: int, b: int) -> float:
+	var sum := 0.0
+	for y in img.get_height():
+		var p := img.get_pixel(a, y)
+		var q := img.get_pixel(b, y)
+		sum += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0
+	return sum / img.get_height()
+
+
+func test_wall_faces_sheet() -> void:
+	# 7w 얼굴 시트 (79 §2): 12대 × 4표정, 칸 10×7, 얼굴 칸이 벽 안
+	var meta := _wall_faces()
+	assert_false(meta.is_empty(), "wall_faces.json")
+	if meta.is_empty():
+		return
+	var cell := Vector2i(int(meta["cell"][0]), int(meta["cell"][1]))
+	assert_eq(cell, Vector2i(10, 7))
+	var faces: Array = meta["faces"]
+	assert_eq(faces.size(), 12)
+	for f: Dictionary in faces:
+		assert_between(int(f["x"]), 0, 289 - cell.x, "x")
+		assert_between(int(f["y"]), 0, 40 - cell.y, "y")
+	var tex := load(WALL_ROOT + "wall_faces.png") as Texture2D
+	assert_not_null(tex)
+	if tex:
+		assert_eq(Vector2i(tex.get_size()), Vector2i(cell.x * 12, cell.y * WallFaces.EXPRS))
+
+
+## 7w 리뷰 I-1: 얼굴 json이 휴대폰 빌드에 들어간다 (json은 리소스가 아니라 따로 넣어야 한다, 49 §1)
+func test_wall_faces_json_is_exported() -> void:
+	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var n := 0
+	for line in cfg.split("\n"):
+		if line.begins_with("include_filter="):
+			n += 1
+			assert_true(line.contains("assets/sprites/bg/wall_faces.json"), line)
+	assert_gt(n, 0)
+
+
+func test_wall_face_expressions_differ() -> void:
+	# 기계마다 네 표정 칸이 서로 다르다
+	var meta := _wall_faces()
+	if meta.is_empty() or not ResourceLoader.exists(WALL_ROOT + "wall_faces.png"):
+		fail_test("wall_faces 없음")
+		return
+	var img := (load(WALL_ROOT + "wall_faces.png") as Texture2D).get_image()
+	var cw := int(meta["cell"][0])
+	var ch := int(meta["cell"][1])
+	for i in 12:
+		var cells := []
+		for e in WallFaces.EXPRS:
+			cells.append(img.get_region(Rect2i(i * cw, e * ch, cw, ch)).get_data())
+		for a in cells.size():
+			for b in range(a + 1, cells.size()):
+				assert_true(cells[a] != cells[b], "기계 %d 표정 %d·%d 같음" % [i, a, b])
+
+
 func test_title_layers() -> void:
 	# 7g 타이틀 층 (47 §2): 하늘·마을 360×640, 구름·깜빡임 조각 크기가 json과 같고 코드 상수와도 같다
 	for p in [UiTheme.TITLE_SKY, UiTheme.TITLE_TOWN]:

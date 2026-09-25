@@ -72,6 +72,12 @@ func test_factory_strips_frame_the_board() -> void:
 	var belt := MapArt.bg_texture(MapArt.BELT)
 	assert_not_null(wall)
 	assert_not_null(belt)
+	if wall:
+		# 79 §3: 흐르는 벽 한 바퀴 = 그림 폭 × 3, 높이 = 벽 자리
+		assert_eq(MapArt.WALL, "match_wall_loop")
+		assert_eq(wall.get_width() * 3.0, MapArt.WALL_PERIOD)
+		assert_eq(wall.get_height() * 3.0, MapArt.WALL_RECT.size.y)
+		assert_eq(MapArt.WALL_SPEED, 20.0)
 	if belt:
 		assert_eq(belt.get_width() * 3.0, MapArt.BELT_PERIOD)
 		assert_eq(belt.get_height() * 3.0, MapArt.BELT_RECT.size.y)
