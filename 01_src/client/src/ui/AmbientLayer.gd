@@ -55,7 +55,7 @@ const TITLE := {
 	# 49 §3: 길 여섯은 json을 실행 중에 읽는다
 	"belts": TITLE_ROOT + "belts.json",
 	"puffs": [Vector2(48, 211), Vector2(78, 211), Vector2(145, 251), Vector2(265, 241), Vector2(305, 245)],
-	"sparkles": [Vector2(212, 303), Vector2(196, 460), Vector2(103, 540)],
+	"sparkles": [Vector2(212, 303), Vector2(196, 460)],
 	"drone_y": 70.0,
 	"blinks": [
 		{"tex": TITLE_ROOT + "blink_0.png", "x": 244.0, "y": 368.0},
@@ -93,7 +93,6 @@ var _puff_at: Array = []
 var _sparkle_at: Array = []
 var _sway_cfg: Array = []
 var _blink_cfg: Array = []
-var _belt_cfg: Array = []
 
 
 func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:

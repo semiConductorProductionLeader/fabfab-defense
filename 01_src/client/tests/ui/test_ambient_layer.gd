@@ -158,12 +158,12 @@ func test_fit_keeps_time_and_repositions() -> void:
 
 
 func test_title_and_lobby_configs() -> void:
-	# 45 §3-3: 타이틀 구름 3(47 §4부터 뒤층)·김 5·반짝이 3(49 §1)·드론, 로비 김 2·반짝이 4
+	# 45 §3-3: 타이틀 구름 3(47 §4부터 뒤층)·김 5·반짝이 2(49 §1)·드론, 로비 김 2·반짝이 4
 	assert_eq(AmbientLayer.TITLE_BACK["clouds"].size(), 3)
 	assert_eq(AmbientLayer.TITLE["puffs"].size(), 5)
-	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 3)
+	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 2)
 	# 49 §1: 움직이는 칩으로 바뀌어 지운 칩 자리에는 반짝이가 없다
-	for gone: Vector2 in [Vector2(105, 485), Vector2(262, 462), Vector2(142, 490)]:
+	for gone: Vector2 in [Vector2(105, 485), Vector2(262, 462), Vector2(142, 490), Vector2(103, 540)]:
 		assert_false(AmbientLayer.TITLE["sparkles"].has(gone), str(gone))
 	assert_true(AmbientLayer.TITLE.has("drone_y"))
 	for c: Dictionary in AmbientLayer.TITLE_BACK["clouds"]:

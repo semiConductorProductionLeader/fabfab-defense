@@ -160,7 +160,8 @@ func test_title_belts() -> void:
 	var root := "res://assets/sprites/bg/title/"
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
 	var names: Array = data["lanes"].map(func(l: Dictionary) -> String: return l["name"])
-	assert_eq(names, ["bottom", "right", "drop", "upper", "stair", "ramp"])
+	# drop이 bottom보다 먼저 (내려온 칩이 아래 벨트 칩 뒤로 — 49 최종 리뷰 I-3)
+	assert_eq(names, ["drop", "bottom", "right", "upper", "stair", "ramp"])
 	for c: Dictionary in data["chips"]:
 		assert_eq((load(root + c["name"] + ".png") as Texture2D).get_size(), Vector2(c["w"], c["h"]), c["name"])
 	for l: Dictionary in data["lanes"]:
@@ -176,6 +177,59 @@ func test_title_belts() -> void:
 		for key: String in ["under", "over"]:
 			for o: Dictionary in l[key]:
 				assert_not_null(load(root + o["tex"] + ".png"), o["tex"])
+
+
+func test_title_belt_floors_have_no_outline() -> void:
+	# 49 최종 리뷰 I-2: 바닥 조각에 칩 윤곽(아주 어두운 세로 줄)이 없다 — 있으면 조각마다 검은 줄이 흐른다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	for l: Dictionary in data["lanes"]:
+		for fl: Dictionary in l["floors"]:
+			if fl["axis"] != "x":
+				continue
+			var img := (load(root + fl["tex"] + ".png") as Texture2D).get_image()
+			for x in img.get_width():
+				var run := 0
+				var longest := 0
+				for y in img.get_height():
+					run = run + 1 if img.get_pixel(x, y).get_luminance() < 0.2 else 0
+					longest = maxi(longest, run)
+				assert_lt(longest, 5, "%s 열 %d" % [fl["tex"], x])
+
+
+func test_title_belt_unders_have_no_chip_colors() -> void:
+	# 49 최종 리뷰 I-1(2차): 지운 자리 덮개에 칩·파이프 주황이 옮겨 붙지 않는다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	for l: Dictionary in data["lanes"]:
+		for o: Dictionary in l["under"]:
+			var img := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+			var warm := 0
+			for y in img.get_height():
+				for x in img.get_width():
+					var c := img.get_pixel(x, y)
+					if c.a > 0.5 and c.r > c.g + 0.1 and c.r > 0.55:
+						warm += 1
+			assert_eq(warm, 0, o["tex"])
+
+
+func test_title_big_chip_is_erased() -> void:
+	# 49 §1: 아래 벨트 가운데 큰 칩(처리 장치)과 빛 고리는 지운다 — 가운데 (106, 530)을 덮개가 벨트 색으로 덮는다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var bottom: Dictionary = data["lanes"].filter(func(l: Dictionary) -> bool: return l["name"] == "bottom")[0]
+	assert_eq(bottom["over"].size(), 0, "큰 칩 위 덮개 없음")
+	var covered := false
+	for o: Dictionary in bottom["under"]:
+		var img := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+		var q := Vector2i(106 - int(o["x"]), 530 - int(o["y"]))
+		if q.x < 0 or q.y < 0 or q.x >= img.get_width() or q.y >= img.get_height():
+			continue
+		var c := img.get_pixel(q.x, q.y)
+		if c.a > 0.5:
+			covered = true
+			assert_false(c.r > c.g + 0.1 and c.r > 0.55, "주황 칩 색이 아님: %s" % c)
+	assert_true(covered, "큰 칩 자리를 덮음")
 
 
 func test_title_belt_chips_have_clean_edges() -> void:

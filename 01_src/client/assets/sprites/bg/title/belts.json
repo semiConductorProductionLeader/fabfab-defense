@@ -25,12 +25,44 @@
  ],
  "lanes": [
   {
+   "name": "drop",
+   "clip": [
+    180,
+    500,
+    38,
+    56
+   ],
+   "floors": [],
+   "path": [
+    [
+     198,
+     494
+    ],
+    [
+     198,
+     548
+    ]
+   ],
+   "fade": [
+    10,
+    12
+   ],
+   "under": [
+    {
+     "tex": "belt_drop_under0",
+     "x": 181,
+     "y": 501
+    }
+   ],
+   "over": []
+  },
+  {
    "name": "bottom",
    "clip": [
     0,
-    540,
+    508,
     231,
-    19
+    51
    ],
    "floors": [
     {
@@ -60,8 +92,8 @@
    "under": [
     {
      "tex": "belt_bottom_under0",
-     "x": 80,
-     "y": 538
+     "x": 81,
+     "y": 512
     },
     {
      "tex": "belt_bottom_under1",
@@ -69,13 +101,7 @@
      "y": 540
     }
    ],
-   "over": [
-    {
-     "tex": "belt_bottom_over0",
-     "x": 89,
-     "y": 516
-    }
-   ]
+   "over": []
   },
   {
    "name": "right",
@@ -118,38 +144,6 @@
      "y": 540
     }
    ]
-  },
-  {
-   "name": "drop",
-   "clip": [
-    180,
-    500,
-    38,
-    56
-   ],
-   "floors": [],
-   "path": [
-    [
-     198,
-     494
-    ],
-    [
-     198,
-     552
-    ]
-   ],
-   "fade": [
-    10,
-    14
-   ],
-   "under": [
-    {
-     "tex": "belt_drop_under0",
-     "x": 181,
-     "y": 501
-    }
-   ],
-   "over": []
   },
   {
    "name": "upper",

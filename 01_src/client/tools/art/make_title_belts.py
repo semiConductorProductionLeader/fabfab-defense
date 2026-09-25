@@ -23,36 +23,39 @@ CHIP_BOXES = [(4, 538, 36, 559), (47, 538, 77, 559), (180, 500, 217, 530), (316,
 # 그림에 박힌 칩 (지울 것): 몸통 상자
 STATIC_CHIPS = {
     "b0": (4, 538, 36, 559), "b1": (47, 538, 77, 559), "b2": (136, 536, 165, 559), "b3": (316, 536, 350, 559),
-    "u2": (86, 482, 122, 516), "cv": (124, 476, 160, 504),
+    "u2": (86, 482, 122, 516), "cv": (124, 476, 160, 508),
     "e0": (242, 420, 288, 446), "e1": (242, 452, 290, 482),
     "d0": (180, 500, 217, 530), "d1": (178, 528, 218, 556),
+    "big": (86, 512, 126, 556),
 }
 
 # 길: clip 상자 [x, y, w, h], floors 바닥 [x, y, w, h, 조각 (x0, y0, x1, y1), 축, 방향],
 # path 칩 가운데 꺾은선 (앞→뒤로 흐름), fade [들어올 때, 나갈 때] 길 px,
 # under 아래 덮개 (지우기·빛 판), over 위 덮개 (앞 물건)
 LANES = [
-    {"name": "bottom", "clip": [0, 540, 231, 19],
-     "floors": [[0, 540, 231, 19, (36, 540, 48, 559), "x", 1]],
+    # drop이 먼저: 내려온 칩은 아래 벨트 바닥·칩 뒤로 들어간다 (최종 리뷰 I-3)
+    {"name": "drop", "clip": [180, 500, 38, 56],
+     "floors": [],
+     "path": [[198, 494], [198, 548]], "fade": [10, 12],
+     "under": [("erase_row", (180, 500, 218, 540), ["d0", "d1"], (182, 216))],
+     "over": []},
+    {"name": "bottom", "clip": [0, 508, 231, 51],
+     "floors": [[0, 540, 231, 19, (38, 540, 47, 559), "x", 1]],  # 칩 윤곽 없는 열 (최종 리뷰 I-2)
      "path": [[-20, 549], [251, 549]], "fade": [0, 0],
-     "under": [("glow", (76, 514, 136, 559), ["b2"]), ("glow", (170, 540, 231, 559), ["d1"])],
-     "over": [("chip", (86, 512, 126, 556))]},
+     "under": [("erase_row", (76, 508, 140, 540), ["big"], (78, 140), True),
+               ("glow", (170, 540, 231, 559), ["d1"])],
+     "over": []},
     {"name": "right", "clip": [298, 540, 62, 19],
      "floors": [[302, 540, 58, 19, (306, 540, 314, 559), "x", 1]],
      "path": [[280, 549], [380, 549]], "fade": [0, 0],
      "under": [], "over": [("crop", (298, 540, 302, 559))]},
-    {"name": "drop", "clip": [180, 500, 38, 56],
-     "floors": [],
-     "path": [[198, 494], [198, 552]], "fade": [10, 14],
-     "under": [("erase_row", (180, 500, 218, 540), ["d0", "d1"], (182, 216))],
-     "over": []},
     {"name": "upper", "clip": [0, 455, 226, 65],
      "floors": [[0, 498, 37, 18, (8, 498, 25, 516), "x", -1],
                 [78, 492, 50, 16, (8, 499, 25, 515), "x", -1],
                 [166, 463, 53, 17, (183, 463, 200, 480), "x", -1]],
      "path": [[222, 470], [166, 470], [141, 495], [58, 495], [56, 504], [-20, 504]], "fade": [12, 0],
      "under": [("erase_row", (78, 480, 128, 492), ["u2"], (78, 128)),
-               ("erase_shift", (120, 474, 162, 506), ["cv"], (16, -16))],
+               ("erase_shift", (120, 474, 162, 510), ["cv"], (16, -16))],
      "over": [("crop", (37, 484, 78, 520))]},
     {"name": "stair", "clip": [41, 478, 32, 62],
      "floors": [[41, 478, 32, 62, (41, 482, 73, 490), "y", 1]],
@@ -143,6 +146,12 @@ def build_cover(p, kind, spec):
         return sprite_from(px, lambda x, y: p[x, y])
     if kind == "erase_row":
         c0, c1 = spec[2]
+        if len(spec) > 3 and spec[3]:
+            # 빛 고리까지 지움 (처리 장치를 통째로 없앨 때)
+            masks |= grow({(x, y) for x in range(x0, x1) for y in range(y0, y1) if is_glow(p[x, y])}, 1)
+            for n in names:
+                bx0, by0, bx1, by1 = STATIC_CHIPS[n]
+                masks |= {(x, y) for x in range(bx0, bx1) for y in range(by0, by1)}
         px = {q for q in masks if inside(q)}
         fill = {}
         for y in {y for _, y in px}:
@@ -150,9 +159,22 @@ def build_cover(p, kind, spec):
             fill[y] = cs.most_common(1)[0][0] if cs else p[c0 - 1, y]
         return sprite_from(px, lambda x, y: fill[y])
     if kind == "erase_shift":
+        # 곡선 방향으로 옮겨 붙임. 위에서부터 채워 이미 채운 칸을 다시 쓰고,
+        # 원본이 따뜻한 색(칩·주황 파이프)이나 초록(건물 테)이면 옮기는 거리를 바꾼다
         dx, dy = spec[2]
         px = {q for q in grow(masks, 2) if inside(q)}
-        return sprite_from(px, lambda x, y: p[x + dx, y + dy])
+        filled = {}
+        warm = lambda c: (c[0] > c[1] + 25 and c[0] > 140) or (c[1] > c[0] + 30 and c[1] > c[2])
+        for x, y in sorted(px, key=lambda q: (q[1], -q[0])):
+            pick = None
+            for k in (1.0, 0.75, 1.25, 0.5, 1.5):
+                sx, sy = x + round(dx * k), y + round(dy * k)
+                c = filled.get((sx, sy)) if (sx, sy) in px else p[sx, sy]
+                if c is not None and not warm(c):
+                    pick = c
+                    break
+            filled[(x, y)] = pick if pick is not None else p[x + dx, y + dy]
+        return sprite_from(px, lambda x, y: filled[(x, y)])
     raise ValueError(kind)
 
 
