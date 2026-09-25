@@ -114,3 +114,20 @@ func test_tutorial_start_chips() -> void:
 	assert_eq(on.state.players[0].chips, cost)
 	assert_eq(on.state.players[1].chips, 0)
 	assert_eq(_sim(false, false).state.players[0].chips, 0)
+
+
+## 97 §2: 튜토리얼은 플레이어 0이 처음 슬롯을 돌리기 전엔 적·웨이브 시간이 멈춘다
+func test_no_enemies_before_first_spin() -> void:
+	var on := _sim(true, false)
+	for i in 200:
+		on.step_tick([])
+	assert_eq(on.state.enemies.size(), 0)
+	assert_eq(on.state.wave.number, 0)
+	assert_eq(on.state.wave.elapsed, 0)
+	assert_eq(on.state.outcome, SimConst.Outcome.NONE)
+	_spin(on)
+	on.step_tick([])
+	assert_eq(on.state.wave.number, 1, "첫 슬롯 뒤 웨이브 시작")
+	var off := _sim(false, false)
+	off.step_tick([])
+	assert_eq(off.state.wave.number, 1, "튜토리얼 아니면 바로")
