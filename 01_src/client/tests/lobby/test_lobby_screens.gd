@@ -149,7 +149,7 @@ func test_tab_buttons_icon_top() -> void:
 		assert_true(Rect2(Vector2.ZERO, b.size).encloses(parts["icon"]))
 
 
-## 61 §5: 모드 버튼 아이콘
+## 61 §5·65 §2: 모드 버튼 아이콘 — 혼자 버튼만 아이콘 위
 func test_mode_buttons_have_icons() -> void:
 	var b := _lobby().battle_tab
 	var names := ["mode_solo", "mode_random", "mode_friend"]
@@ -158,8 +158,9 @@ func test_mode_buttons_have_icons() -> void:
 		var u := btns[k] as UiButton
 		assert_not_null(u)
 		assert_eq(u.icon_tex, UiKit.icon(names[k]))
-		assert_eq(u.icon_layout, UiButton.ICON_LEFT)
-		assert_eq(u.layout_parts()["icon"].size, Vector2(64, 64))
+	assert_eq((b.solo_button as UiButton).icon_layout, UiButton.ICON_TOP)
+	assert_eq((b.random_button as UiButton).icon_layout, UiButton.ICON_LEFT)
+	assert_eq((b.friend_button as UiButton).icon_layout, UiButton.ICON_LEFT)
 
 
 func test_tab_switching() -> void:
@@ -632,11 +633,15 @@ func test_shop_box_buttons_fit_in_english() -> void:
 			assert_lte(b.position.x + w, right, "%s '%s' 버튼이 옆 버튼을 덮지 않는다" % [id, b.text])
 
 
-## 33 §6
-func test_mode_buttons_are_primary() -> void:
+## 65 §2: 협동 먼저 — 시작(랜덤 매칭) 초록, 친구 주황, 혼자 파랑
+func test_battle_tab_button_kinds() -> void:
 	var lobby := _lobby()
-	for b in [lobby.battle_tab.solo_button, lobby.battle_tab.random_button, lobby.battle_tab.friend_button]:
-		assert_eq(b.theme_type_variation, &"PrimaryButton")
+	var b := lobby.battle_tab
+	assert_eq(b.random_button.theme_type_variation, &"PrimaryButton")
+	assert_eq(b.friend_button.theme_type_variation, &"OrangeButton")
+	assert_eq(b.solo_button.theme_type_variation, &"")
+	assert_eq(b.random_button.text, tr("COOP_START"))
+	assert_ne(tr("COOP_START"), "COOP_START", "문자열 있음")
 	assert_eq(lobby.theme, UiTheme.shared())
 
 
@@ -686,17 +691,79 @@ func test_lobby_background_and_tab_card() -> void:
 
 
 func test_battle_tab_layout() -> void:
-	var b := _lobby().battle_tab
+	_check_battle_layout(_lobby().battle_tab, 1580.0)
+
+
+## 65 §2: 긴 화면 — 아래 묶음은 탭 아래에 붙고 그림은 가운데로
+func test_battle_tab_tall_screen() -> void:
+	var l := _lobby()
+	l.fit_height(2400)
+	var b := l.battle_tab
+	var h := 2400.0 - 340.0
+	assert_eq(b.size.y, h)
+	assert_eq(b.friend_button.position.y + b.friend_button.size.y, h - 20)
+	_check_battle_layout(b, h)
+	l.fit_height(1920)
+	_check_battle_layout(b, 1580.0)
+
+
+func _check_battle_layout(b: BattleTab, h: float) -> void:
 	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero.png")
-	assert_eq(b.hero.position, Vector2(252, 500))
-	assert_eq(b.hero.size, Vector2(576, 480))
+	assert_eq(b.hero.size, Vector2(768, 640))
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(b.normal_button.get_parent(), b.info_card)
-	assert_eq(b.counter_label.get_parent(), b.info_card)
-	assert_eq(UiTheme.kit_name(b.info_card.get_theme_stylebox("panel")), "panel_cream")
-	assert_true(b.hero.position.y >= b.info_card.position.y + b.info_card.size.y, "그림은 카드 아래")
-	assert_true(b.solo_button.position.y >= b.hero.position.y + b.hero.size.y, "버튼은 그림 아래")
-	assert_true(b.friend_button.position.y + b.friend_button.size.y <= 1580.0)
+	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - 696 - 640) / 2)))
+	assert_eq(b.normal_button.get_parent(), b.diff_pill)
+	assert_eq(b.hard_button.get_parent(), b.diff_pill)
+	assert_eq(b.counter_label.get_parent(), b.info_bubble)
+	assert_eq(b.speed_label.get_parent(), b.info_bubble)
+	for p: Panel in [b.diff_pill, b.info_bubble]:
+		assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "panel_cream")
+	assert_false("info_card" in b, "옛 정보 카드 없음")
+	var pill := Rect2(b.diff_pill.position, b.diff_pill.size)
+	var hero := Rect2(b.hero.position, b.hero.size)
+	var bubble := Rect2(b.info_bubble.position, b.info_bubble.size)
+	var start := Rect2(b.random_button.position, b.random_button.size)
+	var friend := Rect2(b.friend_button.position, b.friend_button.size)
+	var solo := Rect2(b.solo_button.position, b.solo_button.size)
+	assert_lte(pill.end.y, hero.position.y, "알약 아래 그림")
+	assert_lte(hero.end.y, bubble.position.y, "그림 아래 말풍선")
+	assert_lte(bubble.end.y, start.position.y, "말풍선 아래 시작")
+	assert_lte(start.end.y, friend.position.y, "시작 아래 친구")
+	assert_eq(friend.position.y, solo.position.y, "친구·혼자 한 줄")
+	assert_lte(friend.end.x, solo.position.x)
+	var area := start.get_area()
+	assert_gt(area, friend.get_area(), "시작 버튼이 가장 큼")
+	assert_gt(friend.get_area(), solo.get_area())
+	for r: Rect2 in [pill, hero, bubble, start, friend, solo]:
+		assert_true(Rect2(0, 0, 1080, h).encloses(r), str(r))
+
+
+## 65 §4: 세 언어에서 버튼 글자가 칸 안, 말풍선 글자가 680 안
+func test_battle_tab_text_fits() -> void:
+	var prev := TranslationServer.get_locale()
+	var starts := {}
+	# 앱 부팅이 언어를 프로필·기기 언어로 되돌리므로, 로비를 만든 뒤 언어를 바꾸고 전투 탭을 새로 짓는다
+	var l := _lobby()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var b := BattleTab.new()
+		b.setup(app.ctx)
+		l.add_child(b)
+		starts[b.random_button.text] = true
+		for btn: UiButton in [b.random_button, b.friend_button, b.solo_button]:
+			var p := btn.layout_parts()
+			var fs: int = p["font_size"]
+			var tw := btn.get_theme_font("font").get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var sb := btn.get_theme_stylebox("normal")
+			assert_gte(fs, 30, "%s %s 글자 크기" % [loc, btn.text])
+			assert_gte(p["text_pos"].x, sb.content_margin_left - 0.01, "%s %s" % [loc, btn.text])
+			assert_lte(p["text_pos"].x + tw, btn.size.x - sb.content_margin_right + 0.01, "%s %s" % [loc, btn.text])
+		b.counter_label.text = tr("COUNTER_LIMIT").format({"n": 150})
+		b.speed_label.text = tr("MAX_SPEED").format({"n": 4}) + " " + tr("PASS_TAG")
+		for lb: Label in [b.counter_label, b.speed_label]:
+			assert_lte(lb.get_minimum_size().x, 680.0 - 32, "%s %s" % [loc, lb.text])
+	assert_eq(starts.size(), 3, "세 언어를 정말 본다 (리뷰 I-1)")
+	TranslationServer.set_locale(prev)
 
 
 # ---- 7f 배경 움직임 (구현사항 45 §3) ----
