@@ -40,7 +40,7 @@ func advance(delta: float) -> void:
 		visible = false
 
 
-## 한 줄 글자 말풍선: 글자 폭에 맞춰 넓힌다 (이모트 말풍선에 인사 글자, 101 §4). 가운데 자리는 부르는 쪽이 맞춘다
+## 한 줄 글자 말풍선: 글자 폭에 맞춰 넓힌다 (이모트 말풍선에 인사 글자, 101 §4). 가운데 자리는 그대로
 func show_line(text: String, seconds: float = 3.0) -> void:
 	var font := text_label.get_theme_font("font")
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT).x
@@ -50,7 +50,9 @@ func show_line(text: String, seconds: float = 3.0) -> void:
 	visible = true
 
 
+## 가운데 자리는 그대로 두고 크기를 바꾼다
 func _resize(box: Vector2, font_size: int) -> void:
+	position += (size - box) / 2.0
 	size = box
 	_panel.size = box
 	text_label.size = box

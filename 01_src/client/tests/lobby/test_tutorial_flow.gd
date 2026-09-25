@@ -74,6 +74,7 @@ func test_finish_rewards_and_goes_to_battle_tab() -> void:
 	s.guide.skip_all()  # 모든 단계를 끝낸 것으로
 	s.step(0.05)
 	assert_false(s.tutorial_over, "101 §4: 안내가 끝나도 지금 웨이브가 끝날 때까지 같이 막는다")
+	assert_true(_saved().settings["tutorial_claim"], "최종 리뷰 C1: 기다리는 웨이브 중 앱이 꺼져도 로비가 보상을 받는다")
 	assert_false(s.guide_view.visible)
 	s.session.sim.state.wave.number += 1  # 웨이브가 끝나고 다음 웨이브
 	s.step(0.05)
@@ -350,6 +351,7 @@ func _glow_around(s: MatchScreen, c: Control) -> void:
 	var sb: StyleBoxFlat = v.glow.get_theme_stylebox("panel")
 	assert_eq(sb.bg_color.a, 0.0, "팝업 버튼 색을 덮지 않게 채움 없음")
 	assert_eq(sb.shadow_size, 0)
+	assert_false(v.skip_button.visible, "최종 리뷰 I2: 팝업 버튼을 가리지 않게 건너뛰기 없음")
 
 
 ## 101 §2: 슬롯 고르기 팝업 위 안내
@@ -368,6 +370,8 @@ func test_pick_hint_on_slot_popup() -> void:
 	assert_eq(s.guide_view.get_index(), 0, "팝업이 닫히면 제자리")
 	var sb: StyleBoxFlat = s.guide_view.glow.get_theme_stylebox("panel")
 	assert_gt(sb.bg_color.a, 0.0, "판 위 안내는 채움 그대로")
+	s.step(0.05)
+	assert_true(s.guide_view.skip_button.visible, "판 위 안내는 건너뛰기 있음")
 
 
 ## 101 §2: 조합 팝업 위 안내
@@ -442,12 +446,14 @@ func test_partner_says_hello_on_release() -> void:
 		var l := b.text_label
 		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
 		assert_true(w <= b.size.x - 24, "%s 인사가 말풍선 안 (%d / %d)" % [loc, w, b.size.x])
-		assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(Rect2(s._zone_center(partner) - b.size / 2, b.size)), "%s 화면 안" % loc)
+		assert_almost_eq(b.get_rect().get_center().x, s._zone_center(partner).x, 1.0, "%s 최종 리뷰 M1: 가운데" % loc)
+		assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(b.get_rect()), "%s 화면 안" % loc)
 	TranslationServer.set_locale("ko")
 	# 이모트는 다시 원래 크기
 	var b0: Toast = s._bubbles[partner]
 	b0.show_text("😀")
 	assert_eq(b0.size, Vector2(200, 130))
+	assert_almost_eq(b0.get_rect().get_center().x, s._zone_center(partner).x, 1.0)
 	assert_eq(b0.text_label.get_theme_font_size("font_size"), 80)
 
 
@@ -493,3 +499,17 @@ func test_leave_after_guide_finishes_with_reward() -> void:
 	assert_false(s.confirm.visible, "건너뛰기 확인 없음")
 	assert_true(s.tutorial_over)
 	assert_eq(app.ctx.profile.gold, g + 1000)
+
+
+## 최종 리뷰 I1: 팝업 위 안내 중 확인 창이 열리면 안내는 확인 창을 덮지 않는다
+func test_popup_hint_hides_under_confirm() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
+	s.action_bar.upgrade_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.guide_view.visible)
+	s.leave()
+	assert_true(s.confirm.visible)
+	s.step(0.05)
+	assert_false(s.guide_view.visible, "확인 창이 맨 위면 안내 숨김")
+	assert_lt(s.guide_view.get_index(), s.confirm.get_index())

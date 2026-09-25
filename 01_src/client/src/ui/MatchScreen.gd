@@ -222,6 +222,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	_on_started()
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
 	tutorial_over = false
+	_tutorial_wave = -1
 	if tutorial and ctx != null:
 		guide = MatchGuide.new([], true)
 	else:
@@ -917,21 +918,27 @@ func _update_guide(delta: float) -> void:
 		guide_view.hide_step()
 		overlay_root.move_child(guide_view, 0)
 		return
+	# 맨 위 팝업이 슬롯·조합·강화일 때만 안내 (확인 창 등이 위에 있으면 숨김, 최종 리뷰 I1)
+	var top: Overlay = null
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
-			var h := _popup_hint()
-			if h.is_empty():
-				guide_view.hide_step()
-				overlay_root.move_child(guide_view, 0)
-			else:
-				overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
-				guide_view.set_fill(false)
-				guide_view.show_step(tr(h["text"]), h["target"])
-				guide_view.hide_drag()
-				guide_view.advance(delta)
-			return
+			top = n
+	if top != null:
+		var h := _popup_hint() if top in [slot_overlay, recipe_overlay, upgrade_overlay] else {}
+		if h.is_empty():
+			guide_view.hide_step()
+			overlay_root.move_child(guide_view, 0)
+		else:
+			overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
+			guide_view.set_fill(false)
+			guide_view.show_step(tr(h["text"]), h["target"])
+			guide_view.skip_button.visible = false  # 팝업 버튼을 가리지 않게 (최종 리뷰 I2)
+			guide_view.hide_drag()
+			guide_view.advance(delta)
+		return
 	overlay_root.move_child(guide_view, 0)
 	guide_view.set_fill(true)
+	guide_view.skip_button.visible = true
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
 	if id == "partner":
 		_release_partner()
@@ -1000,9 +1007,11 @@ func _save_guide() -> void:
 	if guide.finished():
 		ctx.profile.settings["guide_done"] = true
 		guide = null
+		if tutorial:
+			_tutorial_wave = session.sim.state.wave.number
+			# 기다리는 웨이브 중 앱이 꺼져도 로비가 보상을 받는다 (guide_done과 같은 저장, 최종 리뷰 C1)
+			ctx.profile.settings["tutorial_claim"] = true
 	ctx.save()
-	if tutorial and guide == null:
-		_tutorial_wave = session.sim.state.wave.number
 
 
 func _on_guide_skip() -> void:
