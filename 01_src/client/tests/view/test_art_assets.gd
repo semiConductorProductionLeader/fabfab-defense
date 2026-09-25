@@ -489,3 +489,45 @@ func _touches_clear(img: Image, x: int, y: int) -> bool:
 			return true
 	return false
 
+
+
+## 63 §3: UI 부품 한 벌 — kit.json의 스킨 10장, 모서리 투명·가운데 불투명, 여백 합 < 크기, 늘어나는 칸이 한결같다
+func test_ui_kit_skins() -> void:
+	var path := UiTheme.KIT_DIR + "kit.json"
+	assert_true(FileAccess.file_exists(path))
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_eq(m.size(), 10)
+	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint"]:
+		assert_true(m.has(n), n)
+	for n: String in m:
+		var tex: Texture2D = load(UiTheme.KIT_DIR + n + ".png")
+		assert_not_null(tex, n)
+		if tex == null:
+			continue
+		var img := tex.get_image()
+		var w := img.get_width()
+		var h := img.get_height()
+		var s := int(m[n]["side"])
+		var t := int(m[n]["top"])
+		var b := int(m[n]["bottom"])
+		assert_lt(2 * s, w, n)
+		assert_lt(t + b, h, n)
+		for p in [Vector2i(0, 0), Vector2i(w - 1, 0), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]:
+			assert_eq(img.get_pixelv(p).a, 0.0, "%s %s" % [n, p])
+		assert_eq(img.get_pixel(w / 2, h / 2).a, 1.0, n)
+		var bad := false
+		for x in range(s, w - s):
+			for y in h:
+				if not _same_px(img.get_pixel(x, y), img.get_pixel(w / 2, y)):
+					bad = true
+		var my := (t + h - b) / 2
+		for y in range(t, h - b):
+			for x in w:
+				if not _same_px(img.get_pixel(x, y), img.get_pixel(x, my)):
+					bad = true
+		assert_false(bad, "%s 늘어나는 칸이 한결같다" % n)
+
+
+## 완전 투명끼리는 같다 (가져오기의 fix_alpha_border가 투명 픽셀 RGB를 이웃 색으로 채움)
+func _same_px(a: Color, b: Color) -> bool:
+	return a == b or (a.a == 0.0 and b.a == 0.0)

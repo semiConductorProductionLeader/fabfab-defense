@@ -28,9 +28,27 @@ const SKIN_MARGIN_SIDE := 16
 const SKIN_MARGIN_TOP := 16
 const SKIN_MARGIN_BOTTOM := 21
 const PRESS_SHIFT := 6
+## UI 부품 한 벌 (63 §3·§4): 색별 PixelLab 스킨, 여백은 kit.json
+const KIT_DIR := "res://assets/sprites/ui/skin/"
+## 크림 바탕 위 글자 (63 §2)
+const INK := Color("2b2d42")
+const WARN_INK := Color("c46a00")
+const DANGER_INK := Color("c62828")
+## 역할 색: 창(오버레이) 바탕 (63 §4-3). 값은 스킨이 없을 때 대신 그리는 색
+const WINDOW := Color("f7e6c8")
+## 카드(CARD) 크림 스킨의 불투명도 — 그림 배경이 살짝 비친다 (43 §3-2)
+const CARD_ALPHA := 0.92
+## 버튼 종류 → 스킨 (63 §4-2)
+const BUTTON_KITS := {"Button": "btn_blue", "PrimaryButton": "btn_green", "TealButton": "btn_teal",
+	"OrangeButton": "btn_orange", "RedButton": "btn_red", "PurpleButton": "btn_purple"}
+## 스킨이 없을 때 대신 그리는 버튼 색
+const BUTTON_FALLBACK := {"Button": BUTTON, "PrimaryButton": PRIMARY, "TealButton": PRIMARY,
+	"OrangeButton": Color("f08a3c"), "RedButton": Color("e04848"), "PurpleButton": Color("a45ad8")}
 
 static var _theme: Theme
 static var _skin: Dictionary = {}
+static var _kit_margins = null
+static var _cream: Theme
 
 
 static func shared() -> Theme:
@@ -42,13 +60,13 @@ static func shared() -> Theme:
 static func _build() -> Theme:
 	var th := Theme.new()
 	th.default_font_size = 36
-	_button_styles(th, "Button", BUTTON, BUTTON_EDGE)
-	th.set_type_variation("PrimaryButton", "Button")
-	_button_styles(th, "PrimaryButton", PRIMARY, PRIMARY_EDGE)
-	for t in ["Button", "PrimaryButton"]:
+	for t: String in BUTTON_KITS:
+		if t != "Button":
+			th.set_type_variation(t, "Button")
+		_button_styles(th, t, BUTTON_KITS[t], BUTTON_FALLBACK[t])
 		th.set_color("font_color", t, TEXT)
 		th.set_color("font_hover_color", t, TEXT)
-		# 눌림은 노란 쪽 버튼이라 글자는 흰색 (39 §3-3)
+		# 눌림은 노란 버튼이라 글자는 흰색 (39 §3-3)
 		th.set_color("font_pressed_color", t, TEXT)
 		th.set_color("font_hover_pressed_color", t, TEXT)
 		th.set_color("font_disabled_color", t, TEXT_DIM)
@@ -62,16 +80,78 @@ static func _build() -> Theme:
 	return th
 
 
-static func _button_styles(th: Theme, type: String, bg: Color, edge: Color) -> void:
-	th.set_stylebox("normal", type, skin_box(bg, SKIN_PATH, edge))
-	th.set_stylebox("hover", type, skin_box(bg.lightened(0.1), SKIN_PATH, edge))
-	# 눌림 = 글자가 내려가고 강조색 쪽으로 물든다. 켜진 토글(선택된 탭)도 이 모양 (39 §3-3)
-	var pressed := skin_box(bg.lerp(ACCENT, 0.9), SKIN_PATH, edge)
+static func _button_styles(th: Theme, type: String, kit: String, fallback: Color) -> void:
+	var normal := kit_box(kit, fallback)
+	th.set_stylebox("normal", type, normal)
+	th.set_stylebox("hover", type, kit_box(kit, fallback))
+	# 눌림 = 노란 버튼, 내용 칸은 높이 그대로 PRESS_SHIFT만 내려간다. 켜진 토글(선택된 탭)도 이 모양 (63 §4-2)
+	var pressed := kit_box("btn_yellow", ACCENT)
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		pressed.set_content_margin(side, normal.get_content_margin(side))
 	pressed.content_margin_top += PRESS_SHIFT
 	pressed.content_margin_bottom -= PRESS_SHIFT
 	th.set_stylebox("pressed", type, pressed)
 	th.set_stylebox("hover_pressed", type, pressed)
-	th.set_stylebox("disabled", type, skin_box(bg.lerp(DISABLED, 0.8).darkened(0.15), SKIN_PATH, edge))
+	th.set_stylebox("disabled", type, kit_box("btn_grey", DISABLED))
+
+
+## 색별 PixelLab 스킨 (63 §4-1). 스킨이 없으면 fallback 색의 둥근 상자
+static func kit_box(kit: String, fallback: Color) -> StyleBox:
+	var m: Dictionary = _kit().get(kit, {})
+	var tex: Texture2D = _skin_texture(KIT_DIR + kit + ".png") if not m.is_empty() else null
+	if tex == null:
+		return _flat_box(fallback, PANEL_BORDER)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = m["side"]
+	sb.texture_margin_right = m["side"]
+	sb.texture_margin_top = m["top"]
+	sb.texture_margin_bottom = m["bottom"]
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = m["bottom"]
+	return sb
+
+
+## 스타일의 부품 이름 (kit.json에 있는 스킨이면), 아니면 ""
+static func kit_name(sb: StyleBox) -> String:
+	var tex: Texture2D = (sb as StyleBoxTexture).texture if sb is StyleBoxTexture else null
+	if tex != null:
+		var n: String = tex.resource_path.get_file().get_basename()
+		if tex.resource_path.begins_with(KIT_DIR) and _kit().has(n):
+			return n
+	return ""
+
+
+static func _kit() -> Dictionary:
+	if _kit_margins == null:
+		var path := KIT_DIR + "kit.json"
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_kit_margins = d if d is Dictionary else {}
+	return _kit_margins
+
+
+## 역할 색 → 부품 (63 §4-3). 역할이 아니면 ""
+static func role_kit(color: Color) -> String:
+	if color == PANEL:
+		return "panel_mint"
+	if is_cream(color):
+		return "panel_cream"
+	return ""
+
+
+static func is_cream(color: Color) -> bool:
+	return color == SLOT or color == WINDOW or color == CARD
+
+
+## 크림 바탕 안의 글자: 진한 남색, 외곽선 없음 (63 §2). 버튼 등 나머지는 위 테마로 이어진다
+static func on_cream() -> Theme:
+	if _cream == null:
+		_cream = Theme.new()
+		_cream.set_color("font_color", "Label", INK)
+		_cream.set_constant("outline_size", "Label", 0)
+	return _cream
 
 
 ## 9분할 픽셀 스킨에 color를 곱한 스타일 (39 §3-2). 텍스처가 없으면 코드로 그린 둥근 상자 (33 §6-2 모양).
@@ -114,9 +194,16 @@ static func _flat_box(bg: Color, edge: Color) -> StyleBoxFlat:
 	return sb
 
 
-## 패널 바탕 = 스킨에 색 (39 §3-3). 패널마다 새 스타일이라 색을 따로 바꿀 수 있다.
+## 패널 바탕 (39 §3-3). 패널마다 새 스타일이라 색을 따로 바꿀 수 있다.
+## 역할 색(63 §4-3)이면 그 부품 스킨, 아니면 곱하기 스킨
 static func panel_box(color: Color) -> StyleBox:
-	return skin_box(color)
+	var k := role_kit(color)
+	if k == "":
+		return skin_box(color)
+	var sb := kit_box(k, color)
+	if color == CARD and sb is StyleBoxTexture:
+		sb.modulate_color = Color(1, 1, 1, CARD_ALPHA)
+	return sb
 
 
 ## 공장 그림 배경 (43 §2·§3)

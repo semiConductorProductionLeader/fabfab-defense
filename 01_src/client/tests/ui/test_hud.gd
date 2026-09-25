@@ -31,7 +31,7 @@ func _chip_icon(p: Panel) -> String:
 func test_chips_have_icons() -> void:
 	var chips := {hud.wave_chip: "wave", hud.time_chip: "clock", hud.fast_chip: "speed", hud.counter_chip: "enemy"}
 	for chip in chips:
-		assert_eq(_chip_color(chip), UiTheme.SLOT)
+		assert_eq(UiTheme.kit_name(chip.get_theme_stylebox("panel")), "panel_cream")
 		assert_eq(_chip_icon(chip), chips[chip])
 		assert_eq(chip.mouse_filter, Control.MOUSE_FILTER_IGNORE, "맵 누름을 막지 않는다")
 	assert_eq(hud.wave_label.get_parent(), hud.wave_chip)
@@ -94,7 +94,7 @@ func test_zero_limit_gauge_is_empty() -> void:
 
 func test_boss_wave_chip_colors() -> void:
 	hud.refresh(sim.state, sim.defs)
-	assert_eq(_chip_color(hud.time_chip), UiTheme.SLOT)
+	assert_eq(UiTheme.kit_name(hud.time_chip.get_theme_stylebox("panel")), "panel_cream")
 	assert_false(hud.fast_chip.visible)
 	WaveSystem.start_wave(sim.state, sim.defs, 10)
 	sim.state.wave.elapsed = 20
@@ -106,5 +106,32 @@ func test_boss_wave_chip_colors() -> void:
 	# 보통 웨이브로 돌아오면 원래대로
 	WaveSystem.start_wave(sim.state, sim.defs, 11)
 	hud.refresh(sim.state, sim.defs)
-	assert_eq(_chip_color(hud.time_chip), UiTheme.SLOT)
+	assert_eq(UiTheme.kit_name(hud.time_chip.get_theme_stylebox("panel")), "panel_cream")
 	assert_false(hud.fast_chip.visible)
+
+
+## 크림 칩 위 카운터 글자: 보통 INK, 주의·위험은 진한 주황·빨강 (63 §4-4)
+func test_counter_ink_on_cream() -> void:
+	sim.state.counter_limit = 10
+	hud.refresh(sim.state, sim.defs)
+	assert_eq(hud.counter_label.get_theme_color("font_color"), UiTheme.INK)
+	assert_eq(hud.counter_label.modulate, Color.WHITE)
+	for i in 8:
+		TestSim.add_enemy(sim, "basic", 0, 0)
+	hud.refresh(sim.state, sim.defs)
+	assert_eq(hud.counter_label.get_theme_color("font_color"), UiTheme.WARN_INK)
+	TestSim.add_enemy(sim, "basic", 0, 0)
+	hud.refresh(sim.state, sim.defs)
+	assert_eq(hud.counter_label.get_theme_color("font_color"), UiTheme.DANGER_INK)
+	sim.state.enemies.clear()
+	hud.refresh(sim.state, sim.defs)
+	assert_eq(hud.counter_label.get_theme_color("font_color"), UiTheme.INK, "되돌림")
+
+
+## 보스 빨간 칩 위 시간 글자는 흰색 (크림 테마를 뗀다)
+func test_boss_chip_text_white() -> void:
+	hud.refresh(sim.state, sim.defs)
+	assert_eq(hud.time_label.get_theme_color("font_color"), UiTheme.INK)
+	WaveSystem.start_wave(sim.state, sim.defs, 10)
+	hud.refresh(sim.state, sim.defs)
+	assert_eq(hud.time_label.get_theme_color("font_color"), UiTheme.TEXT)

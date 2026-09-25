@@ -59,7 +59,7 @@ func test_currency_chips() -> void:
 	assert_eq(l.currency_chips.size(), LobbyModel.CURRENCIES.size())
 	for i in l.currency_chips.size():
 		var chip := l.currency_chips[i]
-		assert_eq(_color(chip), UiTheme.SLOT, str(i))
+		assert_eq(UiTheme.kit_name(chip.get_theme_stylebox("panel")), "panel_cream", str(i))
 		assert_eq(chip.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 		assert_eq(chip.size, Vector2(218, 100))
 		assert_eq(l.currency_icons[i].get_parent(), chip)
@@ -655,7 +655,8 @@ func test_title_factory_background() -> void:
 	assert_eq(t.tap_pill.position, Vector2(270, 1720), "언덕 위 알약 패널")
 	assert_eq(t.tap_pill.size, Vector2(540, 120))
 	assert_eq(t._tap.get_parent(), t.tap_pill, "글자는 패널 안")
-	assert_eq(t.tap_pill.get_theme_stylebox("panel").modulate_color, UiTheme.CARD)
+	assert_eq(UiTheme.kit_name(t.tap_pill.get_theme_stylebox("panel")), "panel_cream")
+	assert_almost_eq(t.tap_pill.get_theme_stylebox("panel").modulate_color.a, UiTheme.CARD_ALPHA, 0.001)
 	assert_false("art" in t, "옛 타이틀 그림 없음")
 
 
@@ -676,7 +677,7 @@ func test_lobby_background_and_tab_card() -> void:
 	# 최종 리뷰 M-6: 카드가 탭 내용 영역 전체를 덮는다 (스크롤 목록이 틈으로 비치지 않게)
 	assert_eq(l.tab_card.position.y, l.tabs[0].position.y)
 	assert_eq(l.tab_card.position.y + l.tab_card.size.y, l.tabs[0].position.y + l.tabs[0].size.y)
-	assert_eq(l.tab_card.get_theme_stylebox("panel").modulate_color, UiTheme.CARD)
+	assert_eq(UiTheme.kit_name(l.tab_card.get_theme_stylebox("panel")), "panel_cream")
 	assert_false(l.tab_card.visible, "전투 탭은 카드 없음")
 	l.select_tab(LobbyScreen.TAB_SHOP)
 	assert_true(l.tab_card.visible)
@@ -692,7 +693,7 @@ func test_battle_tab_layout() -> void:
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 	assert_eq(b.normal_button.get_parent(), b.info_card)
 	assert_eq(b.counter_label.get_parent(), b.info_card)
-	assert_eq(b.info_card.get_theme_stylebox("panel").modulate_color, UiTheme.CARD)
+	assert_eq(UiTheme.kit_name(b.info_card.get_theme_stylebox("panel")), "panel_cream")
 	assert_true(b.hero.position.y >= b.info_card.position.y + b.info_card.size.y, "그림은 카드 아래")
 	assert_true(b.solo_button.position.y >= b.hero.position.y + b.hero.size.y, "버튼은 그림 아래")
 	assert_true(b.friend_button.position.y + b.friend_button.size.y <= 1580.0)
