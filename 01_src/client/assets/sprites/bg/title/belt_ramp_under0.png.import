@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d05ns8v1ifgiq"
-path="res://.godot/imported/belt_c.png-f3c721585876af50b82854322db16f65.ctex"
+uid="uid://csmnbcdhiuv1v"
+path="res://.godot/imported/belt_ramp_under0.png-a332a3abe6f780819ec4d94d743b4f6e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bg/title/belt_c.png"
-dest_files=["res://.godot/imported/belt_c.png-f3c721585876af50b82854322db16f65.ctex"]
+source_file="res://assets/sprites/bg/title/belt_ramp_under0.png"
+dest_files=["res://.godot/imported/belt_ramp_under0.png-a332a3abe6f780819ec4d94d743b4f6e.ctex"]
 
 [params]
 

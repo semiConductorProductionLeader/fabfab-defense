@@ -156,23 +156,54 @@ func test_title_layers() -> void:
 
 
 func test_title_belts() -> void:
-	# 7h 타이틀 컨베이어 (49 §2): 조각 크기가 json과 같고 코드 상수와도 같다
+	# 7h 타이틀 컨베이어 (49 §2·§3): 길 여섯, json의 텍스처가 모두 있고 크기가 맞다
 	var root := "res://assets/sprites/bg/title/"
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
-	var belts: Dictionary = AmbientLayer.TITLE["belts"]
-	assert_eq(belts["segments"].size(), data["segments"].size())
-	for i in mini(belts["segments"].size(), data["segments"].size()):
-		var j: Dictionary = data["segments"][i]
-		var s: Dictionary = belts["segments"][i]
-		assert_eq(s["tile"], root + j["tile"] + ".png")
-		assert_eq(Rect2(s["x"], s["y"], s["w"], s["h"]), Rect2(j["x"], j["y"], j["w"], j["h"]), j["tile"])
-		var tex := load(s["tile"]) as Texture2D
-		assert_eq(tex.get_height(), int(j["h"]), j["tile"])
-	assert_eq(belts["chips"].size(), data["chips"].size())
-	for i in mini(belts["chips"].size(), data["chips"].size()):
-		var j: Dictionary = data["chips"][i]
-		var c: Dictionary = belts["chips"][i]
-		assert_eq(c["tex"], root + j["name"] + ".png")
-		assert_eq(int(c["dy"]), int(j["dy"]))
-		assert_eq((load(c["tex"]) as Texture2D).get_size(), Vector2(j["w"], j["h"]), j["name"])
-		assert_lte(int(j["w"]), AmbientLayer.CHIP_MAX_W, "가장 넓은 칩 이하")
+	var names: Array = data["lanes"].map(func(l: Dictionary) -> String: return l["name"])
+	assert_eq(names, ["bottom", "right", "drop", "upper", "stair", "ramp"])
+	for c: Dictionary in data["chips"]:
+		assert_eq((load(root + c["name"] + ".png") as Texture2D).get_size(), Vector2(c["w"], c["h"]), c["name"])
+	for l: Dictionary in data["lanes"]:
+		for fl: Dictionary in l["floors"]:
+			var tex := load(root + fl["tex"] + ".png") as Texture2D
+			assert_not_null(tex, fl["tex"])
+			if tex == null:
+				continue
+			if fl["axis"] == "x":
+				assert_eq(tex.get_height(), int(fl["h"]), fl["tex"] + " 높이 = 바닥 높이")
+			else:
+				assert_eq(tex.get_width(), int(fl["w"]), fl["tex"] + " 폭 = 바닥 폭")
+		for key: String in ["under", "over"]:
+			for o: Dictionary in l[key]:
+				assert_not_null(load(root + o["tex"] + ".png"), o["tex"])
+
+
+func test_title_belt_chips_have_clean_edges() -> void:
+	# 49 최종 리뷰 I-1: 칩 가장자리(투명에 닿은 칸)에 빛 고리·벨트 바닥 색이 없다
+	var root := "res://assets/sprites/bg/title/"
+	for i in 4:
+		var img := (load(root + "chip_%d.png" % i) as Texture2D).get_image()
+		var bad := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if c.a < 0.5 or not _touches_clear(img, x, y):
+					continue
+				# 빛: 파랑이 강하고 밝음 / 바닥: 채도 낮은 중간 밝기 회보라
+				var glow := c.b > 0.67 and c.b >= c.r + 0.12 and c.get_luminance() > 0.59
+				var sat := maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b))
+				var floor_col := sat < 0.2 and c.get_luminance() > 0.35 and c.get_luminance() < 0.8
+				if glow or floor_col:
+					bad += 1
+		assert_eq(bad, 0, "chip_%d 가장자리" % i)
+
+
+func _touches_clear(img: Image, x: int, y: int) -> bool:
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var q := Vector2i(x, y) + d
+		if q.x < 0 or q.y < 0 or q.x >= img.get_width() or q.y >= img.get_height():
+			return true
+		if img.get_pixel(q.x, q.y).a < 0.5:
+			return true
+	return false
+

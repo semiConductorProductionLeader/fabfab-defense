@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl1av4cr88e1w"
-path="res://.godot/imported/belt_a.png-03b7a92c00a7c7c5a33acb326b561945.ctex"
+uid="uid://dwuuulo31md4k"
+path="res://.godot/imported/belt_upper_over0.png-e8412f4707b6057a53a9c4716b2aee6b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bg/title/belt_a.png"
-dest_files=["res://.godot/imported/belt_a.png-03b7a92c00a7c7c5a33acb326b561945.ctex"]
+source_file="res://assets/sprites/bg/title/belt_upper_over0.png"
+dest_files=["res://.godot/imported/belt_upper_over0.png-e8412f4707b6057a53a9c4716b2aee6b.ctex"]
 
 [params]
 

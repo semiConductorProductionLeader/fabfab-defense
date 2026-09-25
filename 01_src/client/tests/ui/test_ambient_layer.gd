@@ -158,10 +158,13 @@ func test_fit_keeps_time_and_repositions() -> void:
 
 
 func test_title_and_lobby_configs() -> void:
-	# 45 §3-3: 타이틀 구름 3(47 §4부터 뒤층)·김 5·반짝이 6·드론, 로비 김 2·반짝이 4
+	# 45 §3-3: 타이틀 구름 3(47 §4부터 뒤층)·김 5·반짝이 3(49 §1)·드론, 로비 김 2·반짝이 4
 	assert_eq(AmbientLayer.TITLE_BACK["clouds"].size(), 3)
 	assert_eq(AmbientLayer.TITLE["puffs"].size(), 5)
-	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 6)
+	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 3)
+	# 49 §1: 움직이는 칩으로 바뀌어 지운 칩 자리에는 반짝이가 없다
+	for gone: Vector2 in [Vector2(105, 485), Vector2(262, 462), Vector2(142, 490)]:
+		assert_false(AmbientLayer.TITLE["sparkles"].has(gone), str(gone))
 	assert_true(AmbientLayer.TITLE.has("drone_y"))
 	for c: Dictionary in AmbientLayer.TITLE_BACK["clouds"]:
 		assert_lt(float(c["y"]), 190.0, "하늘 띠에서 출발")
@@ -265,77 +268,158 @@ func test_a_back_cloud_passes_behind_chimneys() -> void:
 
 # ---- 7h 타이틀 컨베이어 (구현사항 49 §3) ----
 
-const BELT_CFG := {"belts": {
-	"segments": [
-		{"tile": TITLE_ROOT + "belt_a.png", "x": 0.0, "y": 540.0, "w": 80.0, "h": 19.0},
-		{"tile": TITLE_ROOT + "belt_c.png", "x": 302.0, "y": 540.0, "w": 58.0, "h": 19.0},
+## 실제 에셋 텍스처로 만든 작은 설정 (json 대신 사전을 바로 넘긴다)
+const BELT_DATA := {
+	"speed": 8.0, "gap": 42,
+	"chips": [{"name": "chip_0", "w": 29, "h": 19}, {"name": "chip_1", "w": 29, "h": 18}],
+	"lanes": [
+		{"name": "a", "clip": [0, 540, 100, 19],
+			"floors": [{"tex": "belt_bottom_floor0", "x": 0, "y": 540, "w": 100, "h": 19, "axis": "x", "dir": 1}],
+			"path": [[-20, 549], [120, 549]], "fade": [0, 0],
+			"under": [{"tex": "belt_bottom_under0", "x": 80, "y": 520}],
+			"over": [{"tex": "belt_bottom_over0", "x": 88, "y": 514}]},
+		{"name": "b", "clip": [40, 470, 40, 70],
+			"floors": [{"tex": "belt_stair_floor0", "x": 41, "y": 478, "w": 32, "h": 62, "axis": "y", "dir": -1}],
+			"path": [[60, 470], [60, 500], [100, 500]], "fade": [10, 20],
+			"under": [], "over": []},
 	],
-	"chips": [{"tex": TITLE_ROOT + "chip_0.png", "dy": 0.0}, {"tex": TITLE_ROOT + "chip_1.png", "dy": 0.0}],
-}}
+}
 
 
-func test_belt_segments_are_clipped_boxes() -> void:
-	var l := _layer(BELT_CFG)
+func _belt_layer(data: Dictionary = BELT_DATA) -> AmbientLayer:
+	return _layer({"belts": data})
+
+
+func test_belt_lanes_are_clipped_boxes() -> void:
+	var l := _belt_layer()
 	assert_eq(l.belt_boxes.size(), 2)
 	var b := l.belt_boxes[0]
 	assert_true(b.clip_contents)
 	assert_eq(b.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(b.position, Vector2(0, 540 * 3))
-	assert_eq(b.size, Vector2(80 * 3, 19 * 3))
-	assert_eq(l.belt_boxes[1].position, Vector2(302 * 3, 540 * 3))
+	assert_eq(b.size, Vector2(100 * 3, 19 * 3))
+	assert_eq(l.belt_boxes[1].position, Vector2(40 * 3, 470 * 3))
 	# 긴 화면: 배경과 같은 덮기 식
 	l.fit(Vector2(1080, 2424))
 	var s := 2424.0 / 640.0
 	assert_almost_eq(b.position.x, (1080.0 - 360.0 * s) / 2.0, 0.01)
-	assert_almost_eq(b.size.x, 80.0 * s, 0.01)
+	assert_almost_eq(b.size.x, 100.0 * s, 0.01)
 
 
-func test_belt_floor_scrolls_and_wraps() -> void:
-	var l := _layer(BELT_CFG)
-	var floor_rect: TextureRect = l.belt_floors[0]
-	assert_eq(floor_rect.stretch_mode, TextureRect.STRETCH_TILE)
-	assert_eq(floor_rect.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(floor_rect.scale, Vector2(3, 3))
-	assert_eq(floor_rect.position.x, -12.0 * 3, "d 0 → -tw")
+func test_belt_floor_scrolls_forward_on_x() -> void:
+	var l := _belt_layer()
+	var fl: TextureRect = l.belt_floors[0][0]
+	var fbox := fl.get_parent() as Control
+	assert_true(fbox.clip_contents, "바닥마다 잘라 보임")
+	assert_eq(fbox.position, Vector2.ZERO)
+	assert_eq(fbox.size, Vector2(100 * 3, 19 * 3))
+	assert_eq(fl.stretch_mode, TextureRect.STRETCH_TILE)
+	assert_eq(fl.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(fl.scale, Vector2(3, 3))
+	var tw := fl.texture.get_width()
+	assert_eq(fl.position, Vector2(-tw * 3, 0), "d 0 → -tw")
 	l.advance(0.5)  # d = 4
-	assert_eq(floor_rect.position.x, (4.0 - 12.0) * 3)
-	l.advance(1.0)  # d = 12 → 0 → -tw
-	assert_eq(floor_rect.position.x, -12.0 * 3)
-	assert_gte(floor_rect.size.x * 3, (80.0 + 12.0) * 3, "구간을 늘 덮는다")
+	assert_eq(fl.position, Vector2((4 - tw) * 3, 0))
+	assert_gte(fl.size.x, 100.0 + tw, "바닥을 늘 덮는다")
 
 
-func test_belt_chips_ride_and_wrap() -> void:
-	var l := _layer(BELT_CFG)
+func test_belt_floor_scrolls_backward_on_y() -> void:
+	var l := _belt_layer()
+	var fl: TextureRect = l.belt_floors[1][0]
+	assert_eq(fl.get_parent().position, Vector2((41 - 40) * 3, (478 - 470) * 3))
+	var th := fl.texture.get_height()
+	assert_eq(fl.position, Vector2.ZERO, "dir −1, d 0 → 0")
+	l.advance(0.5)  # d = 4
+	assert_eq(fl.position, Vector2(0, -4 * 3))
+	l.advance(float(th) / 8.0)  # d = 4 + th
+	assert_eq(fl.position, Vector2(0, -4 * 3))
+	assert_gte(fl.size.y, 62.0 + th)
+
+
+func test_belt_chips_follow_path() -> void:
+	var l := _belt_layer()
 	var chips: Array = l.belt_chips[0]
-	var n := ceili((80.0 + AmbientLayer.CHIP_MAX_W) / AmbientLayer.CHIP_GAP) + 1
-	assert_eq(chips.size(), n)
-	# 칩 k: (d + 42k) mod (42n) − 34, 텍스처는 차례로
-	assert_eq(chips[0].position.x, -34.0 * 3)
-	assert_eq(chips[1].position.x, (42.0 - 34.0) * 3)
+	# 길이 140 → 칩 ceil(140/42) = 4, 한 바퀴 168
+	assert_eq(chips.size(), 4)
+	var c0: TextureRect = chips[0]
+	# 가운데 = 꺾은선 위 s (그림 px 내림), 왼쪽 위 = 가운데 − 크기 반 (정수 나눗셈), 상자 기준
+	assert_eq(c0.position, Vector2((-20 - 29 / 2 - 0) * 3, (549 - 19 / 2 - 540) * 3))
+	assert_true(c0.visible)
 	assert_ne(chips[0].texture, chips[1].texture)
-	l.advance(1.0)  # d = 8
-	assert_eq(chips[0].position.x, (8.0 - 34.0) * 3)
-	l.advance(0.06)  # d = floor(8.48) = 8 → 정수 그림 px
-	assert_eq(chips[0].position.x, (8.0 - 34.0) * 3)
-	l.advance(42.0 * n / 8.0 - 1.06)  # 한 바퀴
-	assert_almost_eq(chips[0].position.x, -34.0 * 3, 0.01)
-	# 둘째 구간은 칩 순서가 하나 밀린다 (구간 i의 칩 k = chips[(i + k) mod 2])
+	l.advance(1.06)  # d = floor(8.48) = 8
+	assert_eq(c0.position.x, (-12 - 29 / 2) * 3.0)
+	# 칩 3: s = 126 > 140? 아님 → 보임. 한 바퀴 168에서 s 140 넘는 칩은 숨김
+	l.advance((150.0 - 8.0) / 8.0)  # d = 150 → 칩 0 s 150 > 140
+	assert_false(c0.visible, "길을 지나면 숨김")
+	# 둘째 길은 칩 순서가 하나 밀린다 (길 i의 칩 k = chips[(i + k) mod 2])
 	assert_eq(l.belt_chips[1][0].texture, chips[1].texture)
 
 
-func test_belt_missing_textures() -> void:
-	var cfg := {"belts": {
-		"segments": [{"tile": "res://no/such.png", "x": 0.0, "y": 0.0, "w": 10.0, "h": 5.0},
-			{"tile": TITLE_ROOT + "belt_a.png", "x": 0.0, "y": 540.0, "w": 80.0, "h": 19.0}],
-		"chips": [{"tex": "res://no/chip.png", "dy": 0.0}],
-	}}
-	var l := _layer(cfg)
-	assert_eq(l.belt_boxes.size(), 1, "텍스처 없는 구간은 없음")
+func test_belt_chip_turns_corner_and_fades() -> void:
+	var l := _belt_layer()
+	var c: TextureRect = l.belt_chips[1][0]  # 칩 1 (29×18), 길 (60,470)→(60,500)→(100,500), 길이 70
+	assert_almost_eq(c.modulate.a, 0.0, 0.001, "들어올 때 흐려짐 s 0")
+	l.advance(0.625)  # d = 5 → s 5, 절반
+	assert_almost_eq(c.modulate.a, 0.5, 0.001)
+	l.advance(3.125)  # d = 30 → 모퉁이 (60, 500)
+	assert_eq(c.position, Vector2((60 - 14 - 40) * 3, (500 - 9 - 470) * 3))
+	assert_almost_eq(c.modulate.a, 1.0, 0.001)
+	l.advance(3.125)  # d = 55 → (85, 500), 끝까지 15 → 나갈 때 0.75
+	assert_eq(c.position.x, (85 - 14 - 40) * 3.0)
+	assert_almost_eq(c.modulate.a, 0.75, 0.001)
+
+
+func test_belt_cover_order() -> void:
+	# 상자 안: 바닥 → 아래 덮개 → 칩 → 위 덮개 (49 §3)
+	var l := _belt_layer()
+	var box := l.belt_boxes[0]
+	var under: TextureRect = l.belt_unders[0][0]
+	var over: TextureRect = l.belt_overs[0][0]
+	assert_eq(under.get_parent(), box)
+	assert_lt(l.belt_floors[0][0].get_parent().get_index(), under.get_index())
+	assert_lt(under.get_index(), l.belt_chips[0][0].get_index())
+	assert_lt(l.belt_chips[0][3].get_index(), over.get_index())
+	assert_eq(under.position, Vector2(80 * 3, (520 - 540) * 3))
+	assert_eq(over.scale, Vector2(3, 3))
+
+
+func test_belt_path_helpers() -> void:
+	var p := PackedVector2Array([Vector2(0, 0), Vector2(30, 0), Vector2(30, 40)])
+	assert_almost_eq(AmbientLayer.path_length(p), 70.0, 0.001)
+	assert_eq(AmbientLayer.path_point(p, 10.0), Vector2(10, 0))
+	assert_eq(AmbientLayer.path_point(p, 50.0), Vector2(30, 20))
+	assert_eq(AmbientLayer.path_point(p, 70.0), Vector2(30, 40))
+
+
+func test_belt_missing_textures_and_json() -> void:
+	var data := BELT_DATA.duplicate(true)
+	data["chips"] = [{"name": "no_chip", "w": 1, "h": 1}]
+	data["lanes"][0]["floors"][0]["tex"] = "no_floor"
+	data["lanes"][0]["over"][0]["tex"] = "no_over"
+	var l := _belt_layer(data)
+	assert_eq(l.belt_boxes.size(), 2, "길 상자는 남음")
+	assert_eq(l.belt_floors[0].size(), 0, "텍스처 없는 바닥만 빠짐")
+	assert_eq(l.belt_overs[0].size(), 0)
+	assert_eq(l.belt_unders[0].size(), 1)
 	assert_eq(l.belt_chips[0].size(), 0, "칩이 없으면 바닥만")
 	l.advance(1.0)
+	# json 경로가 없거나 깨짐 → 벨트 없음
+	assert_eq(_layer({"belts": "res://no/belts.json"}).belt_boxes.size(), 0)
+	assert_eq(_layer({"belts": "res://project.godot"}).belt_boxes.size(), 0)
 
 
-func test_title_front_has_belts_below_puffs() -> void:
+func test_title_front_has_all_belts_below_puffs() -> void:
+	assert_eq(AmbientLayer.TITLE["belts"], TITLE_ROOT + "belts.json")
 	var l := _layer(AmbientLayer.TITLE)
-	assert_eq(l.belt_boxes.size(), 3)
-	assert_lt(l.belt_boxes[2].get_index(), l.puffs[0].get_index(), "벨트는 김·반짝이 아래")
+	assert_eq(l.belt_boxes.size(), 6, "길 여섯")
+	assert_lt(l.belt_boxes[5].get_index(), l.puffs[0].get_index(), "벨트는 김·반짝이 아래")
+	for i in 6:
+		assert_gt(l.belt_floors[i].size() + l.belt_chips[i].size(), 0, "길 %d이 움직임" % i)
+
+
+func test_belt_json_is_exported() -> void:
+	# 실행 중에 읽는 json은 내보내기 목록에 있어야 함 (49 §1)
+	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
+	for line in cfg.split("\n"):
+		if line.begins_with("include_filter="):
+			assert_true(line.contains("assets/sprites/bg/title/belts.json"), line)
