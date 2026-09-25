@@ -209,3 +209,55 @@ func test_uikit_icon_button() -> void:
 	assert_eq(b.position, Vector2(5, 5))
 	assert_eq(b.size, Vector2(100, 100))
 	assert_eq(b.focus_mode, Control.FOCUS_NONE)
+
+
+func test_long_text_does_not_grow_button() -> void:
+	# 최종 리뷰 I-1: 숨긴 기본 글자가 최소 크기를 키워 버튼이 넓어지면 안 된다 (글자를 줄여 맞춤)
+	var b := _btn(Vector2(190, 100), "A VERY VERY VERY LONG LABEL")
+	await wait_process_frames(2)
+	assert_eq(b.size, Vector2(190, 100))
+	assert_eq(b.layout_parts()["font_size"], UiButton.MIN_FONT)
+
+
+func test_hidden_while_held_resets_scale() -> void:
+	# 최종 리뷰 I-2: 누른 채 숨겨지면 button_up이 오지 않는다 → 다시 보일 때 줄어 있으면 안 된다
+	var b := _btn(Vector2(200, 100), "확인", UiButton.ICON_LEFT, 34, "")
+	b.button_down.emit()
+	await wait_seconds(UiButton.PRESS_IN + 0.1)
+	b.visible = false
+	b.visible = true
+	await wait_seconds(0.2)
+	assert_eq(b.scale, Vector2.ONE)
+
+
+func _mouse(at: Vector2, down: int) -> void:
+	# down: 1 누름, 0 뗌, -1 움직임
+	var ev: InputEvent
+	if down < 0:
+		ev = InputEventMouseMotion.new()
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+	else:
+		ev = InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down == 1
+	ev.position = at
+	ev.global_position = at
+	get_tree().root.push_input(ev)
+
+
+func test_edge_press_is_not_cancelled_by_squish() -> void:
+	# 55 리뷰 포인트 1 / 최종 리뷰 I-3: 가장자리를 누르고 (줄어든 뒤) 조금 움직여 떼도 눌림
+	# 헤드리스 루트 창은 64×64라 입력이 버튼에 닿지 않는다 → 크기를 키운다
+	var old := get_tree().root.size
+	get_tree().root.size = Vector2i(1080, 1920)
+	var b := _btn(Vector2(200, 100), "확인", UiButton.ICON_LEFT, 34, "")
+	b.position = Vector2(100, 100)
+	watch_signals(b)
+	_mouse(Vector2(102, 102), 1)
+	await wait_seconds(UiButton.PRESS_IN + 0.1)
+	assert_lt(b.scale.x, 0.95, "눌러서 줄었다")
+	_mouse(Vector2(103, 103), -1)
+	_mouse(Vector2(103, 103), 0)
+	await wait_process_frames(2)
+	get_tree().root.size = old
+	assert_signal_emit_count(b, "pressed", 1)

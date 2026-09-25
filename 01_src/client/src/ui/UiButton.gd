@@ -43,8 +43,8 @@ func _init() -> void:
 
 
 func _notification(what: int) -> void:
-	# 다시 붙은 버튼이 줄어 있지 않게
-	if what == NOTIFICATION_EXIT_TREE:
+	# 다시 붙거나 다시 보인 버튼이 줄어 있지 않게 (누른 채 숨겨지면 button_up이 오지 않는다)
+	if what == NOTIFICATION_EXIT_TREE or (what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
 		if _squish != null:
 			_squish.kill()
 			_squish = null
@@ -62,7 +62,8 @@ func _press_to(target: float, secs: float) -> void:
 		tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## 줄어 있어도 원래 크기만큼 누를 수 있다 (가장자리를 누르고 떼도 취소되지 않게)
+## 줄어 있어도 원래 크기만큼 누를 수 있다 (가장자리를 누르고 떼도 취소되지 않게).
+## 기준점이 가운데(pivot_offset_ratio 0.5)라고 본다.
 func _has_point(point: Vector2) -> bool:
 	var c := size / 2.0
 	var d := ((point - c) * scale).abs()
@@ -71,6 +72,8 @@ func _has_point(point: Vector2) -> bool:
 
 func set_icon_tex(tex: Texture2D) -> void:
 	icon_tex = tex
+	# 숨긴 기본 글자가 최소 크기를 키우지 않게 (넘치면 글자를 줄여 맞춘다 — 최종 리뷰 I-1)
+	clip_text = tex != null
 	# 아이콘이 있으면 기본 글자를 숨기고 직접 그린다
 	for c in _HIDDEN_COLORS:
 		if tex != null:
