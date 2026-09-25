@@ -176,3 +176,40 @@
 | `02_doc/03_구현사항/img/63_mock_game_coop.png` | create_image_pro 384×688 | `f64786cf-0d49-4d87-a984-156ffe71bb44` |
 
 - 쓰지 않은 것: seed 고정 시도 9장(키트), 주황 키트 셋·노랑 키트 둘·초록 키트 둘·보라 키트 하나, 황갈 칸 둘 (스펙 63 §2).
+
+## 유닛 30종 — 의인화 치비 (구현사항 73, 2026-09-25)
+
+`create_character` v3 48px + 남쪽 공격 `animate_character` v3 (`animation_name "attack"`, 구리만 원형 때 `custom-quick attack: leans back then`). 설명 `unit_chars.json`, 묶기 `pack_unit_sheet.py`. 옛 유닛 그림은 전작 자산이라 id가 없다 (git 기록에 남음).
+
+| 유닛 | character_id |
+|------|--------------|
+| alloy | `40dc974c-6218-4082-8ab5-8a7b1c2e3d51` |
+| capacitor | `a6174465-f7c6-4f29-b071-0e2604a7fab6` |
+| conductor | `aaa25d5e-92a0-42dd-9020-e56a0a1901d5` |
+| cooling_sys | `16846ce0-4607-4216-beb8-acf60fd8e2ce` |
+| copper | `29729258-75d1-4f81-86c9-69b544318c5d` |
+| cpu | `837fffcd-4d68-4b24-ab67-d8b5586afc2c` |
+| diode | `f64874b4-2181-412d-8c41-a11ebcef5039` |
+| doping | `a5918cdb-5dca-4652-a37b-f613b2316e99` |
+| drone | `9e24942b-bbe4-4a7c-b968-184050e83c6d` |
+| etching | `7fc2733f-e0b4-4dd0-90f6-b0ff3e4fdaed` |
+| gaming_pc | `0859c122-0dbb-4908-9164-bf3b4c4de7fc` |
+| germanium | `349b571e-6a8e-4b74-a953-88654ec0fedc` |
+| gold | `fc61219d-eaae-4f39-9789-2b4d2e47c5e3` |
+| gpu | `264d411a-aab1-46a8-97b0-50302d1f0a16` |
+| ic | `a849826c-7d69-488f-89bb-a4d37dd6b113` |
+| indium | `f1320600-c762-4722-b6a0-20ca3d01269f` |
+| mainboard | `6c90bf6b-c4a9-4742-826f-0dc571ad75d5` |
+| pcb | `4c0daa42-06fe-4252-9ae5-c10d06122806` |
+| psu | `328d79ee-3109-4198-a830-816002c257cd` |
+| ram | `9742821b-c463-46fd-b439-ee47b614adf5` |
+| resistor | `c3f4024b-7df0-4db9-af9c-bcfd6eccf0cc` |
+| server | `bf2ad02e-691f-48ec-b1b8-117083f9a380` |
+| silicon | `7be4d75d-c3da-4f36-9782-ea97e083c259` |
+| silicon_wafer | `46d9632a-2e7c-45ff-acfa-c6d7b6122d3b` |
+| smartphone | `36c911c3-62da-4f6a-8f62-58c952dbc674` |
+| ssd | `da7faf59-34b1-4e86-a25a-ae4cd06d3342` |
+| substrate | `c0d91dfc-11f6-4693-8ea8-d8afbb8de72b` |
+| supercomp | `9b662056-d5c3-4b94-800d-0b7b24c6f4f6` |
+| transistor | `2aff85a5-0ebe-407e-bfa6-c5ce884c7693` |
+| tungsten | `a1ffaeda-4964-48ab-bc78-a717e6bb5a56` |

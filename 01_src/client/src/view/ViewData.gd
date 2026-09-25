@@ -1,6 +1,6 @@
 class_name ViewData
 extends RefCounted
-## 화면이 쓰는 이름·텍스처 (구현사항 09 §9). 데이터 파일의 name{ko,en,ja}와 전작 유닛 스프라이트.
+## 화면이 쓰는 이름·텍스처 (구현사항 09 §9). 데이터 파일의 name{ko,en,ja}와 유닛 스프라이트 (73: 의인화 치비, 정지 44 정사각·공격 3×2).
 
 const ATTACK_ANIM := &"attack"
 const ATTACK_FPS := 16.0
