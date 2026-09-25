@@ -191,3 +191,9 @@ func test_product_ids_unique() -> void:
 		assert_false(ids.has(p["id"]))
 		ids[p["id"]] = true
 	assert_true(ids.has("pass_premium") and ids.has("ad_free") and ids.has("starter_pack"))
+
+
+func test_solo_map_is_loaded_and_hashed() -> void:
+	assert_true(raw.has("solo_map"), "혼자 하기 맵 (구현사항 75)")
+	assert_eq(DataFiles.FILES.get("solo_map"), "map_solo.json")
+	assert_typeof(raw["solo_map"]["loops"][0]["path"][0][0], TYPE_INT)

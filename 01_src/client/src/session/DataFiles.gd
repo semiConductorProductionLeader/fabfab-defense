@@ -10,6 +10,7 @@ const FILES := {
 	"waves": "waves.json",
 	"rules": "rules.json",
 	"map": "map_fig8.json",
+	"solo_map": "map_solo.json",
 	"skills": "skills.json",
 	"meta": "meta.json",
 }

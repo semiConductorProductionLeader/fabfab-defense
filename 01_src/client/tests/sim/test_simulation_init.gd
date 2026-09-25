@@ -29,10 +29,10 @@ func test_counter_limit_solo_uses_own_bonus() -> void:
 	assert_eq(sim.state.counter_limit, 120)
 
 
-func test_solo_player_controls_both_zones() -> void:
+func test_solo_player_2_is_controlled_by_nobody() -> void:
 	var sim := TestSim.make(7, true)
 	assert_eq(sim.state.players[0].controlled_by, 0)
-	assert_eq(sim.state.players[1].controlled_by, 0)
+	assert_eq(sim.state.players[1].controlled_by, -1, "혼자 하기 맵은 구역이 하나 (구현사항 75)")
 
 
 func test_room_max_speed_is_higher_entitlement() -> void:

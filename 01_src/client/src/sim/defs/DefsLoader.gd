@@ -12,6 +12,7 @@ static func build(raw: Dictionary) -> Defs:
 	var defs := Defs.new()
 	defs.rules = _rules(raw["rules"])
 	defs.map = MapModel.from_dict(raw["map"])
+	defs.solo_map = MapModel.from_dict(raw["solo_map"]) if raw.has("solo_map") else null
 	for d in raw["skills"]:
 		var s := SkillDef.new()
 		s.index = defs.skills.size()
