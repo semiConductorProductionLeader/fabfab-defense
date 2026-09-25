@@ -186,5 +186,58 @@
   },
   "tool": "create_image_pixen",
   "note": "뒤처리: animate_image(frame_count 4, action \"propeller spinning fast, drone hovering and bobbing gently in place\") → 1~4번 칸을 48×48 가로로 이어 붙임 (45 §2)"
+ },
+ {
+  "out": "assets/sprites/ui/wave.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "single bright red triangular pennant flag on a thin grey pole, isolated object, no ground, no grass, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "첫 시도 (설명에 isolated·no ground 없음)는 풀밭이 같이 나와 다시 만듦"
+ },
+ {
+  "out": "assets/sprites/ui/clock.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "round red alarm clock with white face, two bells on top, black hands, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/fast.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "fast forward symbol, two bright yellow right-pointing triangles side by side, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/menu.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "hamburger menu symbol, three thick rounded white horizontal bars stacked evenly, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
  }
 ]

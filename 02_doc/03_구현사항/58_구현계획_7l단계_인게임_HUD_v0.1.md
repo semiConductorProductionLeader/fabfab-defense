@@ -17,12 +17,17 @@
 
 ## 작업
 1. [x] 아이콘 넷 생성 (PixelLab) — 깃발은 풀밭이 나와 한 번 다시.
-2. [ ] 에셋 테스트 먼저 → 아이콘 기록(`pixellab_assets.md`).
-3. [ ] `test_hud` 먼저 (칩·아이콘·버튼·겹침·값·막대·보스) + `test_fast_label_fits_all_locales` 고침 → `Hud.gd`.
-4. [ ] 전체 테스트 + 서버 + e2e, 캡처 (보통·보스·위험).
+2. [x] 에셋 테스트 먼저 → 아이콘 기록(`pixellab_assets.md`).
+3. [x] `test_hud` 먼저 (칩·아이콘·버튼·겹침·값·막대·보스) + `test_fast_label_fits_all_locales` 고침 → `Hud.gd`.
+4. [x] 전체 테스트 + 서버 + e2e, 캡처 (보통·보스·위험).
 5. [ ] 새 리뷰어(opus) → 고침 → 최종 리뷰 기록 → 병합 → 병합본 테스트 → 브랜치 삭제 → 문서 목록.
 
 ---
 
 ## 진행 기록
 - 작업 1: `wave` 첫 시도에 풀밭 받침이 붙어 나옴 → 설명에 `isolated object, no ground, no grass`를 넣어 다시 (작은 받침만 남음, 써도 됨). `clock`·`fast`·`menu`는 첫 시도 그대로.
+- 작업 2: `test_hud_icons` — `Hud.NEW_ICONS` 없음으로 실패 확인 → 작업 3 뒤 통과. job id를 `pixellab_assets.md`에 기록.
+- 작업 3: `test_hud` 6개(칩·아이콘·`mouse_filter`, 배속·메뉴 버튼, 겹침·HUD 안·재접속 줄 위, 값·막대 비례·단계 색·넘침, 한도 0, 보스↔보통) — `GAUGE_COLORS` 등 없음으로 실패 확인 → `Hud.gd` → 통과. `test_fast_label_fits_all_locales`는 `TIME_SEC` 120·`fast_label` 칸으로 고침.
+  - Ruling: `BOSS_CHIP`은 `DANGER.darkened(0.35)`를 상수로 풀어 쓴 `Color(0.65, 0.1625, 0.1625)` — GDScript 상수에서 메서드를 부를 수 없다. 틀리면: DANGER를 바꿀 때 이 색이 따라가지 않음.
+  - Ruling: 칩 아이콘은 40px (32의 1.25배). 7k의 "32 정수배"는 버튼 아이콘 규칙이고, 칩 면 높이(59)에 32는 작고 64는 넘친다. 확대 캡처에서 픽셀 고르지 않음이 눈에 띄지 않았다 (기존 코인 아이콘도 56). 틀리면: 아이콘 가장자리가 조금 고르지 않게 보임.
+- 작업 4: 전체 805/805, 서버 통과, `e2e_coop.sh` OK. 캡처(임시 스크립트, 지움): 보통(빠른 처치 칩 숨김 — 그 자리는 빈칸, 보스 때 칩이 끼어들어 배치가 흔들리지 않게 둠), 보스(빨간 시간 칩·번개 칩), 영어·일본어 30/30·105s·120/100 모두 칩 안, 막대 초록·주황·빨강.
