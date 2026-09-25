@@ -110,7 +110,8 @@ func _ended(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool
 		"more":
 			return _max_grade(p) >= 2 or _can_combine(p, defs)
 		"deploy":
-			return deploy_slot(p) < 0
+			# 놓을 빈 칸이 없어도 끝 (8i 최종 리뷰 M1)
+			return deploy_slot(p) < 0 or defs.map.zone_tiles[state.players.find(p)].all(func(t: int) -> bool: return p.tiles.has(t))
 		"upgrade":
 			return p.grade_levels.any(func(lv: int) -> bool: return lv >= 1)
 	return false

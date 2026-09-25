@@ -224,3 +224,14 @@ func test_normal_mode_has_no_deploy_step() -> void:
 	TestSim.give(sim, 0, "transistor")
 	st.players[0].chips = 999
 	assert_eq(_up(g), "upgrade", "보통 판은 바로 강화")
+
+
+## 8i 최종 리뷰 M1: 내 구역에 빈 칸이 없으면 놓을 수 없으니 deploy는 끝 (튜토리얼이 멈추지 않게)
+func test_tutorial_deploy_ends_when_zone_full() -> void:
+	var g := MatchGuide.new(["slot", "place", "more", "combine"], true)
+	TestSim.give(sim, 0, "transistor")
+	assert_eq(_up(g), "deploy")
+	for t in defs.map.zone_tiles[0]:
+		TestSim.put(sim, 0, "copper", t)
+	assert_ne(_up(g), "deploy")
+	assert_true(g.take_done().has("deploy"))
