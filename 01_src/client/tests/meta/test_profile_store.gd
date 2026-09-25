@@ -73,6 +73,8 @@ func test_copy_from_copies_every_field() -> void:
 	p.daily = {"day": "2026-09-25", "bought": [2]}
 	p.difficulty = 1
 	p.settings["locale"] = "ja"
+	p.settings["guide_done"] = true
+	p.settings["guide_steps"] = ["slot", "place"]
 	var q := Profile.new_from(meta)
 	q.copy_from(p)
 	assert_eq(q.to_dict(), p.to_dict())
@@ -90,6 +92,8 @@ func test_from_old_dict_fills_defaults() -> void:
 	assert_eq(q.pass_state["xp"], 0)
 	assert_eq(q.settings["sound"], true)
 	assert_eq(q.daily, {"day": "", "bought": []}, "85 §3: 일일 상점 기록 없음")
+	assert_eq(q.settings["guide_done"], false, "89 §3: 안내 안 봄")
+	assert_eq(q.settings["guide_steps"], [])
 	var r := Profile.from_dict({"gold": "x", "cards": 3}, meta)
 	assert_eq(r.gold, 0, "타입이 틀리면 기본값")
 	assert_eq(r.cards, {})
@@ -118,3 +122,16 @@ func test_save_is_atomic_temp_then_rename() -> void:
 	store.save_profile(p)
 	assert_false(FileAccess.file_exists(PATH + ".tmp"), "임시 파일은 이름이 바뀌어 사라진다")
 	assert_true(FileAccess.file_exists(PATH))
+
+
+## 89 §3: 안내 기록 왕복, 틀린 값은 기본값
+func test_guide_settings_round_trip() -> void:
+	var p := Profile.new_from(meta)
+	p.settings["guide_done"] = true
+	p.settings["guide_steps"] = ["slot", "combine"]
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.settings["guide_done"], true)
+	assert_eq(q.settings["guide_steps"], ["slot", "combine"])
+	var r := Profile.from_dict({"settings": {"guide_done": "yes", "guide_steps": [1, "place", null]}}, meta)
+	assert_eq(r.settings["guide_done"], false)
+	assert_eq(r.settings["guide_steps"], ["place"], "글자만")

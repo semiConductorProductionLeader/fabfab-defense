@@ -34,7 +34,8 @@ static func _default_pass() -> Dictionary:
 
 
 static func _default_settings() -> Dictionary:
-	return {"locale": "", "sound": true, "vibration": true}
+	# guide_*: 첫 판 안내 (구현사항 89 §3) — 기기 값
+	return {"locale": "", "sound": true, "vibration": true, "guide_done": false, "guide_steps": []}
 
 
 static func new_from(meta: MetaDefs) -> Profile:
@@ -68,7 +69,7 @@ func to_dict() -> Dictionary:
 		"pass": pass_state.duplicate(true), "ads": ads.duplicate(true),
 		"ad_free": ad_free, "starter_pack_bought": starter_pack_bought,
 		"daily": daily.duplicate(true),
-		"difficulty": difficulty, "settings": settings.duplicate(),
+		"difficulty": difficulty, "settings": settings.duplicate(true),
 	}
 
 
@@ -106,6 +107,13 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.settings["locale"] = str(st.get("locale", ""))
 		p.settings["sound"] = st.get("sound", true) == true
 		p.settings["vibration"] = st.get("vibration", true) == true
+		var gd: Variant = st.get("guide_done", false)
+		p.settings["guide_done"] = gd is bool and gd
+		var steps: Variant = st.get("guide_steps")
+		if steps is Array:
+			for x: Variant in steps:
+				if x is String:
+					p.settings["guide_steps"].append(x)
 	return p
 
 

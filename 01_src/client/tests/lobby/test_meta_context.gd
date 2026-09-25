@@ -117,6 +117,7 @@ func test_adopted_updates_same_profile_object_and_keeps_device_values() -> void:
 	var c := _server_ctx(conns)
 	c.profile.difficulty = 1
 	c.profile.settings["lang"] = "ja"
+	c.profile.settings["guide_steps"] = ["slot"]
 	var p := c.profile
 	_changed = 0
 	c.profile_changed.connect(func() -> void: _changed += 1)
@@ -132,6 +133,7 @@ func test_adopted_updates_same_profile_object_and_keeps_device_values() -> void:
 	assert_eq(p.rev, 40)
 	assert_eq(p.difficulty, 1, "난이도는 기기 값")
 	assert_eq(p.settings["lang"], "ja", "설정은 기기 값")
+	assert_eq(p.settings["guide_steps"], ["slot"], "89: 안내 기록도 기기 값")
 	assert_eq(_changed, 1)
 	var again := _ctx()
 	assert_eq(again.profile.gold, 4321, "로컬 파일에도")
