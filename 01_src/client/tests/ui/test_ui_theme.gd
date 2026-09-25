@@ -197,3 +197,27 @@ func test_role_fallback_without_kit() -> void:
 	UiKit.set_panel_color(p, UiTheme.SLOT)
 	assert_eq(p.theme, UiTheme.on_cream())
 	UiTheme._kit_margins = saved
+
+
+## 69 §4: 크림 위 버튼 속 라벨은 흰 글자 + 외곽선
+func test_label_inside_button_uses_shared_theme() -> void:
+	var p := UiKit.panel(self, Vector2.ZERO, Vector2(400, 400), UiTheme.WINDOW)
+	autofree(p)
+	var b := UiKit.button(p, Vector2(10, 10), Vector2(200, 200))
+	var in_btn := UiKit.label(b, Vector2.ZERO, Vector2(200, 60))
+	var on_panel := UiKit.label(p, Vector2(0, 300), Vector2(200, 60))
+	assert_eq(in_btn.theme, UiTheme.shared())
+	assert_eq(in_btn.get_theme_color("font_color"), UiTheme.TEXT)
+	assert_eq(on_panel.get_theme_color("font_color"), UiTheme.INK)
+	assert_null(on_panel.theme)
+
+
+## 69 §4: 등급 글자 = 등급 색 + 외곽선 (크림 테마의 외곽선 0을 덮는다)
+func test_grade_text_outline() -> void:
+	var p := UiKit.panel(self, Vector2.ZERO, Vector2(400, 400), UiTheme.WINDOW)
+	autofree(p)
+	var l := UiKit.label(p, Vector2.ZERO, Vector2(200, 60))
+	UiKit.grade_text(l, 3)
+	assert_eq(l.get_theme_color("font_color"), ViewPalette.grade_color(3))
+	assert_eq(l.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	assert_eq(l.get_theme_color("font_outline_color"), UiTheme.OUTLINE)

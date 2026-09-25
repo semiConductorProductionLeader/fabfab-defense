@@ -21,7 +21,7 @@ func setup(p_ctx: MetaContext) -> void:
 	close_button.visible = false
 	elapsed_label = UiKit.label(panel, Vector2(30, 180), Vector2(840, 160), 80, HORIZONTAL_ALIGNMENT_CENTER)
 	error_label = UiKit.label(panel, Vector2(30, 360), Vector2(840, 90), 36, HORIZONTAL_ALIGNMENT_CENTER)
-	error_label.add_theme_color_override("font_color", Color(1, 0.5, 0.45))
+	error_label.add_theme_color_override("font_color", UiTheme.DANGER_INK)
 	error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cancel_button = UiKit.button(panel, Vector2(60, 480), Vector2(370, 130), tr("CANCEL"), 42)
 	solo_button = UiKit.button(panel, Vector2(470, 480), Vector2(370, 130), tr("START_SOLO"), 42)

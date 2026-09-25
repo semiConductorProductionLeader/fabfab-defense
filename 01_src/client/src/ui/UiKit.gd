@@ -13,8 +13,18 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", font_size)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 버튼 속 글자는 크림 창 안에서도 흰 글자 + 외곽선 (69 §4)
+	if parent is Button:
+		l.theme = UiTheme.shared()
 	parent.add_child(l)
 	return l
+
+
+## 등급 색 글자 + 외곽선 (크림 위에서도 읽히게, 69 §4)
+static func grade_text(l: Label, grade: int) -> void:
+	l.add_theme_color_override("font_color", ViewPalette.grade_color(grade))
+	l.add_theme_color_override("font_outline_color", UiTheme.OUTLINE)
+	l.add_theme_constant_override("outline_size", UiTheme.OUTLINE_SIZE)
 
 
 ## variation: 테마 타입 변형 (예: &"PrimaryButton", 33 §6-2)

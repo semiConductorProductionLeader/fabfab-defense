@@ -39,8 +39,16 @@
   "job_id": "c0fc6d65-4077-44c1-86db-8449372097b1",
   "tool": "create_map_object"
  },
+ "assets/sprites/ui/ad.png": {
+  "job_id": "eb940f53-3e75-46b4-9100-d7e2bc6141a5",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/clock.png": {
   "job_id": "a498e726-7b58-474a-9990-e3041f265ebf",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/close.png": {
+  "job_id": "0b272c4d-4ce3-4bb8-80fe-3fe4f4fd29ed",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/cur_cores.png": {
@@ -71,6 +79,10 @@
   "job_id": "2708e161-7e16-4490-bbb1-270e5ee79252",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/home.png": {
+  "job_id": "7db91376-6e97-4138-a064-50ab53a96a4a",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/menu.png": {
   "job_id": "3c11de97-4a87-4011-8fd8-da161b96d2f8",
   "tool": "create_image_pixen"
@@ -89,6 +101,10 @@
  },
  "assets/sprites/ui/partner.png": {
   "job_id": "72e74201-6d00-4d59-a1af-bb78d4939d66",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/retry.png": {
+  "job_id": "89e32c4c-4b28-4b92-b51a-c674dfb7ee95",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/tab_battle.png": {
