@@ -207,6 +207,23 @@ func test_local_open_box_refused_changes_nothing() -> void:
 	assert_eq(c.profile.to_dict(), before)
 
 
+func test_local_buy_daily_same_as_rules() -> void:
+	var c := _ctx()
+	var twin := _ctx()
+	var expect := DailyShop.buy(twin.profile, twin.meta, twin.defs, twin.now(), twin.utc_offset_sec, 0)
+	var got := []
+	c.buy_daily(0, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["items"], expect)
+	assert_eq(c.profile.daily["bought"], [0])
+	var before := c.profile.to_dict()
+	c.buy_daily(0, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[1][0], "오늘 이미 산 칸")
+	assert_eq(c.profile.to_dict(), before)
+	c.buy_daily(99, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[2][0])
+
+
 func test_local_start_solo() -> void:
 	var c := _ctx()
 	c.profile.difficulty = 1
@@ -268,6 +285,7 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		[func() -> void: c.level_up_facility("f1", cb), {"op": "facility_up", "facility": "f1"}],
 		[func() -> void: c.open_box("normal", 10, cb), {"op": "box_open", "box": "normal", "n": 10}],
 		[func() -> void: c.claim_pass(3, true, cb), {"op": "pass_claim", "tier": 3, "premium": true}],
+		[func() -> void: c.buy_daily(2, cb), {"op": "daily_buy", "slot": 2}],
 	]
 	var server := Profile.new_from(c.meta)
 	var rev := 1
@@ -285,7 +303,7 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		before = c.profile.to_dict()
 		assert_eq(c.profile.gold, 1000 + rev, "응답의 프로필")
 		assert_eq(c.profile.rev, rev)
-	assert_eq(got.size(), 4)
+	assert_eq(got.size(), 5)
 	assert_eq(got[2][1]["items"], [{"kind": "gold", "amount": 3}])
 	assert_eq(typeof(got[2][1]["items"][0]["amount"]), TYPE_INT, "정수로")
 

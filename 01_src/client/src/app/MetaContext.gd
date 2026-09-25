@@ -172,6 +172,15 @@ func open_box(id: String, n: int, cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 일일 상점 칸 사기 (구현사항 85 §5). res.items = [{kind, amount, unit_id?}]
+func buy_daily(slot: int, cb: Callable) -> void:
+	if server != null:
+		_request("daily_buy", {"slot": slot}, cb)
+		return
+	var items := DailyShop.buy(profile, meta, defs, now(), utc_offset_sec, slot)
+	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
 func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
 	if server != null:
 		_request("pass_claim", {"tier": tier, "premium": premium}, cb)
