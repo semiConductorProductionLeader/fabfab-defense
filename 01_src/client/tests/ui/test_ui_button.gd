@@ -182,3 +182,30 @@ func test_leaving_tree_resets_scale() -> void:
 	await wait_seconds(0.2)
 	assert_eq(b.scale, Vector2.ONE, "트윈이 다시 줄이지 않는다")
 
+
+
+func test_uikit_button_is_ui_button() -> void:
+	var host := _host()
+	var b := UiKit.button(host, Vector2(10, 20), Vector2(270, 100), "슬롯", 34, "slot", &"PrimaryButton")
+	assert_true(b is UiButton)
+	assert_null(b.icon)
+	assert_eq((b as UiButton).icon_tex, UiKit.icon("slot"))
+	assert_eq((b as UiButton).icon_layout, UiButton.ICON_LEFT)
+	assert_eq(b.theme_type_variation, &"PrimaryButton")
+	assert_eq(b.focus_mode, Control.FOCUS_NONE)
+	assert_false(b.has_theme_constant_override("icon_max_width"))
+	var top := UiKit.button(host, Vector2.ZERO, Vector2(200, 140), "상점", 28, "coin", &"", UiButton.ICON_TOP)
+	assert_eq((top as UiButton).icon_layout, UiButton.ICON_TOP)
+	var plain := UiKit.button(host, Vector2.ZERO, Vector2(200, 100), "확인")
+	assert_true(plain is UiButton)
+	assert_null((plain as UiButton).icon_tex)
+
+
+func test_uikit_icon_button() -> void:
+	var b := UiKit.icon_button(_host(), Vector2(5, 5), Vector2(100, 100), "coin")
+	assert_true(b is UiButton)
+	assert_eq((b as UiButton).icon_layout, UiButton.ICON_ONLY)
+	assert_eq(b.text, "")
+	assert_eq(b.position, Vector2(5, 5))
+	assert_eq(b.size, Vector2(100, 100))
+	assert_eq(b.focus_mode, Control.FOCUS_NONE)
