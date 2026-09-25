@@ -73,3 +73,38 @@ func test_solo_map_draws_single_zone() -> void:
 	v.queue_redraw()
 	await wait_process_frames(2)
 	assert_true(is_instance_valid(v))
+
+
+## 구현사항 77 §4-4: 벨트 움직임
+func test_belt_advances_and_wraps() -> void:
+	var v := _view(1)
+	assert_eq(v.belt_phase, 0.0)
+	v.advance(1.0)
+	assert_almost_eq(v.belt_phase, MapView.BELT_FLOW_SPEED, 0.001)
+	assert_eq(MapView.BELT_FLOW_SPEED, 36.0)
+	for i in 200:
+		v.advance(0.73)
+	assert_between(v.belt_phase, 0.0, MapView.BELT_CYCLE)
+	assert_eq(fmod(MapView.BELT_CYCLE, 64.0), 0.0)
+	assert_eq(fmod(MapView.BELT_CYCLE, 54.0), 0.0)
+
+
+## 77 §4: 공장 보드 그리기 — 두 맵·뒤집힘 모두 오류 없이
+func test_factory_board_draws_on_both_maps() -> void:
+	var solo := TestSim.defs().solo_map
+	for pair in [[solo, 0], [map, 0], [map, 1]]:
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(pair[0], ViewTransform.for_player(pair[0], pair[1]), pair[1])
+		v.advance(0.4)
+	await wait_process_frames(2)
+	assert_eq(get_child_count() >= 3, true)
+
+
+## 77 §5: 옛 흐름 V자·크림 판 상수는 없다
+func test_old_cream_board_constants_removed() -> void:
+	var consts: Dictionary = (MapView as Script).get_script_constant_map()
+	for name in ["FLOW", "PATH_TOP", "SHARED_TOP", "PATH_EDGE", "BOARD_SIDE", "PATH_BORDER"]:
+		assert_false(consts.has(name), name)
+	for name in ["BELT_TOP", "BELT_SHARED", "BELT_MARK", "BELT_RAIL", "FRAME_EDGE", "FRAME_SIDE", "HAZARD_A", "HAZARD_B", "SAFETY"]:
+		assert_true(consts.has(name), name)

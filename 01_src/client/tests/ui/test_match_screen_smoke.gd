@@ -43,6 +43,12 @@ func test_runs_frames_without_errors() -> void:
 
 
 ## 43 §4: 판 아래 컨베이어가 오른쪽으로 흐른다 (보드 위, 개체 아래)
+## 77 §4-4: 판 위 벨트도 _process로 흐른다 (auto_process와 상관없이)
+func test_board_belt_flows_in_process() -> void:
+	screen._process(0.5)
+	assert_gt(screen.map_view.belt_phase, 0.0)
+
+
 func test_factory_belt_scrolls() -> void:
 	var b := screen.belt
 	assert_not_null(b)
