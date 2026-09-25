@@ -79,3 +79,25 @@ func test_parse_args() -> void:
 	var o := MatchScreen.parse_args(PackedStringArray(["--fake-coop", "--local=1", "--latency=3", "--loss=500", "--drop-at=100", "--back-at=300"]))
 	assert_eq(o, {"fake_coop": true, "local": 1, "latency": 3, "loss": 500, "drop_at": 100, "back_at": 300})
 	assert_eq(MatchScreen.parse_args(PackedStringArray()), {})
+
+
+## 67 §3: 동료 칩 — 협동에서 보이고 주황 "동료", 이탈 확정 뒤 회색 "동료 나감"
+func test_partner_tag() -> void:
+	screen = _make(0, {"drop_at": 20})
+	screen.session._wait_turns = 10
+	_steps(1)
+	var tag := screen.partner_tag
+	assert_true(tag.visible)
+	assert_eq(tag.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(screen.partner_label.text, tr("PARTNER"))
+	assert_eq(tag.get_theme_stylebox("panel").modulate_color, MapView.PARTNER_SIDE)
+	var icon_found := false
+	for c in tag.get_children():
+		if c is TextureRect and c.texture == UiKit.icon("partner"):
+			icon_found = true
+	assert_true(icon_found, "주황 로봇 아이콘")
+	assert_true(Rect2(0, 130, 1080, 130).encloses(Rect2(tag.position, tag.size)), "HUD 아래 벽 띠")
+	_steps(40)
+	assert_true(screen.session.is_abandoned(1))
+	assert_eq(screen.partner_label.text, tr("PARTNER_OUT"))
+	assert_eq(tag.get_theme_stylebox("panel").modulate_color, UiTheme.DISABLED)

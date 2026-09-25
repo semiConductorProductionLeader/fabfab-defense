@@ -4,6 +4,8 @@ extends Control
 ## 화면은 Sim 상태를 읽기만 하고, 조작은 명령으로 session.submit()에 넘긴다.
 
 const SCREEN := Vector2(1080, 1920)
+## 67 §5: 이 화면에서 처음 쓰는 아이콘
+const NEW_ICONS: Array[String] = ["partner"]
 
 ## 결과 화면의 로비로("lobby") / 다시 하기("retry"). standalone이 아닐 때만 낸다 (구현사항 15 §8)
 ## 재접속 (27 §6): 돌아옴("rejoined", rejoin_result를 읽는다) / 돌아갈 수 없음("rejoin_failed")
@@ -93,6 +95,9 @@ var _selected_unit: UnitState
 var _ghost: Sprite2D
 ## 보관함·버튼 줄 뒤 받침 (33 §4-5)
 var dock: Panel
+## 동료 칩 (67 §3): 협동에서만, 이탈 확정 뒤 회색
+var partner_tag: Panel
+var partner_label: Label
 
 
 func _ready() -> void:
@@ -257,6 +262,11 @@ func _ensure_built() -> void:
 	add_child(bench_bar)
 	action_bar = ActionBar.new()
 	add_child(action_bar)
+	partner_tag = UiKit.panel(self, Vector2(14, 142), Vector2(236, 72), MapView.PARTNER_SIDE)
+	var cy := (8.0 + 72.0 - UiTheme.SKIN_MARGIN_BOTTOM) / 2.0
+	UiKit.icon_rect(partner_tag, Vector2(12, floorf(cy - 24)), Vector2(48, 48), "partner")
+	partner_label = UiKit.label(partner_tag, Vector2(68, floorf(cy - 30)), Vector2(160, 60), 30)
+	partner_tag.visible = false
 	_ghost = Sprite2D.new()
 	_ghost.visible = false
 	_ghost.modulate = Color(1, 1, 1, 0.75)
@@ -367,6 +377,7 @@ func _refresh() -> void:
 	hud.refresh(st, defs)
 	hud.set_reconnect_seconds(session.reconnect_seconds_left(1 - session.local_player))
 	waiting_banner.visible = session.is_waiting()
+	_refresh_partner_tag()
 	bench_bar.refresh(st.players[active_zone], vd)
 	action_bar.refresh(st, defs, active_zone, HudModel.controlled_zones(st, session.local_player))
 	_refresh_overlays()
@@ -700,6 +711,23 @@ func _advance_overlays(delta: float) -> void:
 	for t: Toast in [toast, banner] + _bubbles:
 		t.advance(delta)
 	slot_overlay.advance(delta)
+
+
+## 동료 칩 (67 §3): 혼자면 숨김, 이탈 확정 뒤 회색 "동료 나감". 글자가 넘치면 줄인다
+func _refresh_partner_tag() -> void:
+	partner_tag.visible = not session.recording.config.solo
+	if not partner_tag.visible:
+		return
+	var left := session.is_abandoned(1 - session.local_player)
+	var t := tr("PARTNER_OUT" if left else "PARTNER")
+	if partner_label.text != t:
+		partner_label.text = t
+		var fs := 30
+		var font := partner_label.get_theme_font("font")
+		while fs > 22 and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > partner_label.size.x:
+			fs -= 2
+		partner_label.add_theme_font_size_override("font_size", fs)
+	UiKit.set_panel_color(partner_tag, UiTheme.DISABLED if left else MapView.PARTNER_SIDE)
 
 
 func _refresh_overlays() -> void:

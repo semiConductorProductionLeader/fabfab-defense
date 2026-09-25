@@ -267,6 +267,10 @@ func test_control_panel_decor() -> void:
 	assert_eq(screen.dock_stripe.get_index(), screen.dock.get_index() + 1, "받침 바로 위")
 	var l := screen.lamps
 	assert_not_null(l)
+	# 67 §2: 버튼 아래 얇게
+	assert_eq(l.position, Vector2(30, 1852))
+	assert_eq(l.size, Vector2(1020, 56))
+	assert_gte(l.position.y, screen.action_bar.position.y + 272.0, "버튼 줄 아래")
 	assert_gt(l.get_index(), screen.dock.get_index())
 	assert_lt(l.get_index(), screen.overlay_root.get_index(), "오버레이 아래")
 	var t0 := l.time
@@ -274,3 +278,9 @@ func test_control_panel_decor() -> void:
 	screen.advance_decor(0.5)
 	assert_almost_eq(l.time - t0, 0.5, 0.001)
 	assert_almost_eq(screen.belt_offset, fmod(b0 + MapArt.BELT_SPEED * 0.5, MapArt.BELT_PERIOD), 0.001, "컨베이어도 같이")
+
+
+## 67 §3: 혼자 하기에서는 동료 칩을 숨긴다
+func test_partner_tag_hidden_in_solo() -> void:
+	_steps(1)
+	assert_false(screen.partner_tag.visible)

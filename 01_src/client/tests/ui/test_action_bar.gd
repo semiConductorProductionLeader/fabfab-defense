@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 59 §3: 아래 버튼 줄 — 코인 칩, 이모트·구역 아이콘 버튼, 구역별 코인 칩
+## 구현사항 59 §3·67 §2: 아래 버튼 줄 — 코인 칩, 크고 네모난 색 행동 버튼 넷, 구역 버튼·구역별 코인 칩
 
 var sim: Simulation
 var bar: ActionBar
@@ -108,4 +108,46 @@ func test_big_numbers_fit_chips() -> void:
 		for l in bar.zone_labels:
 			assert_lte(l.get_minimum_size().x, l.size.x, "%s %s" % [loc, l.text])
 			assert_lte(l.position.x + l.size.x, l.get_parent().size.x, loc)
+	TranslationServer.set_locale(prev)
+
+
+## 67 §2: 행동 버튼 넷 — 색 종류·아이콘 위·한 줄 252×184
+func test_action_buttons_are_big_colored_squares() -> void:
+	var want := {bar.slot_button: [&"OrangeButton", "slot"], bar.recipe_button: [&"RedButton", "combine"],
+		bar.upgrade_button: [&"PrimaryButton", "upgrade"], bar.emote_button: [&"", "emote"]}
+	var x := 18.0
+	for b: Button in [bar.slot_button, bar.recipe_button, bar.upgrade_button, bar.emote_button]:
+		var u := b as UiButton
+		assert_eq(u.theme_type_variation, want[b][0], want[b][1])
+		assert_eq(u.icon_tex, UiKit.icon(want[b][1]))
+		assert_eq(u.icon_layout, UiButton.ICON_ONLY if b == bar.emote_button else UiButton.ICON_TOP, want[b][1])
+		assert_eq(b.size, Vector2(252, 184), want[b][1])
+		assert_eq(b.position, Vector2(x, 88), want[b][1])
+		assert_eq(u.layout_parts()["icon"].size, Vector2(ActionBar.BTN_ICON, ActionBar.BTN_ICON), "아이콘 크기 같게: " + want[b][1])
+		x += 264
+	assert_eq(bar.position, Vector2(0, 1565))
+	assert_eq(bar.coin_chip.position, Vector2(18, 0))
+	assert_eq(bar.coin_chip.size, Vector2(240, 72))
+	for c in [bar.zone_button] + bar.zone_chips:
+		assert_eq(c.position.y, 0.0)
+		assert_eq(c.size.y, 72.0)
+
+
+## 67 §2·리뷰 포인트 1: 세 언어 슬롯 글자(가득 참·결과 고르기 포함)가 버튼 안, 글자 24 이상
+func test_action_button_text_fits() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var texts := {bar.slot_button: [tr("SLOT").format({"cost": 999}), tr("SLOT_FULL"), tr("SLOT_PENDING")],
+			bar.recipe_button: [tr("RECIPE")], bar.upgrade_button: [tr("UPGRADE")]}
+		for b: UiButton in texts:
+			for t: String in texts[b]:
+				b.text = t
+				var p := b.layout_parts()
+				var fs: int = p["font_size"]
+				var tw := b.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var sb := b.get_theme_stylebox("normal")
+				assert_gte(fs, 24, "%s %s" % [loc, t])
+				assert_gte(p["text_pos"].x, sb.content_margin_left - 0.01, "%s %s" % [loc, t])
+				assert_lte(p["text_pos"].x + tw, b.size.x - sb.content_margin_right + 0.01, "%s %s" % [loc, t])
 	TranslationServer.set_locale(prev)

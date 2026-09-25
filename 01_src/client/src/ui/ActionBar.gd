@@ -1,12 +1,20 @@
 class_name ActionBar
 extends Control
-## 하단 버튼 줄 (구현사항 09 §6, 59 §3): 코인 칩, 슬롯, 조합, 강화, 이모트, 활성 구역 전환 + 구역별 코인 칩.
+## 하단 버튼 줄 (구현사항 09 §6, 59 §3, 67 §2): 위 줄 = 코인 칩·활성 구역 전환·구역별 코인 칩,
+## 아래 줄 = 크고 네모난 색 행동 버튼 넷 (슬롯 주황·조합 빨강·강화 초록·이모트 파랑).
 
 ## 59 §2: 이 줄에서 처음 쓰는 아이콘
 const NEW_ICONS: Array[String] = ["emote", "zone"]
 ## 지금 구역 코인 칩 색 (59 §3)
 const ZONE_ACTIVE := Color(0.1147, 0.5412, 0.4706)  # UiTheme.PRIMARY.darkened(0.25)
 const ZONE_CHIPS := 2
+## 위 줄 높이, 행동 버튼 크기·간격 (67 §2)
+const ROW_H := 72.0
+const BTN := Vector2(252, 184)
+const BTN_Y := 88.0
+const BTN_STEP := 264.0
+## 행동 버튼 넷의 아이콘 크기 — 같게 (67 §2)
+const BTN_ICON := 96
 
 signal slot_pressed
 signal recipe_pressed
@@ -28,25 +36,27 @@ var slot_state := HudModel.SLOT_READY
 
 
 func _init() -> void:
-	position = Vector2(0, 1575)
-	size = Vector2(1080, 190)
+	position = Vector2(0, 1565)
+	size = Vector2(1080, 280)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin_chip = UiKit.panel(self, Vector2(14, 10), Vector2(206, 100), UiTheme.SLOT)
-	var cy := _cy(100)
-	UiKit.icon_rect(coin_chip, Vector2(12, floorf(cy - 24)), Vector2(48, 48), "coin")
-	coin_label = UiKit.label(coin_chip, Vector2(68, floorf(cy - 40)), Vector2(128, 80), 44)
-	slot_button = UiKit.button(self, Vector2(235, 10), Vector2(270, 100), "", 34, "slot", &"PrimaryButton")
-	recipe_button = UiKit.button(self, Vector2(515, 10), Vector2(190, 100), tr("RECIPE"), 34, "combine")
-	upgrade_button = UiKit.button(self, Vector2(715, 10), Vector2(190, 100), tr("UPGRADE"), 34, "upgrade")
-	emote_button = UiKit.icon_button(self, Vector2(915, 10), Vector2(145, 100), "emote")
-	zone_button = UiKit.button(self, Vector2(20, 122), Vector2(240, 60), "", 30, "zone")
+	var cy := _cy(ROW_H)
+	coin_chip = UiKit.panel(self, Vector2(18, 0), Vector2(240, ROW_H), UiTheme.SLOT)
+	UiKit.icon_rect(coin_chip, Vector2(12, floorf(cy - 22)), Vector2(44, 44), "coin")
+	coin_label = UiKit.label(coin_chip, Vector2(64, floorf(cy - 32)), Vector2(164, 64), 40)
+	zone_button = UiKit.button(self, Vector2(270, 0), Vector2(220, ROW_H), "", 28, "zone")
 	for k in ZONE_CHIPS:
-		var chip := UiKit.panel(self, Vector2(280 + k * 290, 122), Vector2(280, 60), UiTheme.SLOT)
-		var zy := _cy(60)
-		UiKit.icon_rect(chip, Vector2(12, floorf(zy - 16)), Vector2(32, 32), "coin")
-		zone_labels.append(UiKit.label(chip, Vector2(52, floorf(zy - 25)), Vector2(218, 50), 28))
+		var chip := UiKit.panel(self, Vector2(502 + k * 284, 0), Vector2(272, ROW_H), UiTheme.SLOT)
+		UiKit.icon_rect(chip, Vector2(12, floorf(cy - 16)), Vector2(32, 32), "coin")
+		zone_labels.append(UiKit.label(chip, Vector2(52, floorf(cy - 25)), Vector2(210, 50), 28))
 		chip.visible = false
 		zone_chips.append(chip)
+	# 행동 버튼: 색으로 구분 (67 §2)
+	slot_button = UiKit.button(self, Vector2(18, BTN_Y), BTN, "", 30, "slot", &"OrangeButton", UiButton.ICON_TOP)
+	recipe_button = UiKit.button(self, Vector2(18 + BTN_STEP, BTN_Y), BTN, tr("RECIPE"), 30, "combine", &"RedButton", UiButton.ICON_TOP)
+	upgrade_button = UiKit.button(self, Vector2(18 + BTN_STEP * 2, BTN_Y), BTN, tr("UPGRADE"), 30, "upgrade", &"PrimaryButton", UiButton.ICON_TOP)
+	emote_button = UiKit.icon_button(self, Vector2(18 + BTN_STEP * 3, BTN_Y), BTN, "emote")
+	for b: UiButton in [slot_button, recipe_button, upgrade_button, emote_button]:
+		b.icon_px = BTN_ICON
 	slot_button.pressed.connect(func() -> void: slot_pressed.emit())
 	recipe_button.pressed.connect(func() -> void: recipe_pressed.emit())
 	upgrade_button.pressed.connect(func() -> void: upgrade_pressed.emit())
@@ -81,6 +91,6 @@ func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> voi
 			UiKit.set_panel_color(zone_chips[k], ZONE_ACTIVE if z == zone else UiTheme.SLOT)
 
 
-## 칩 안 가운데 높이 — 버튼 내용 칸 가운데와 같은 식 (57 §3)
+## 칩 안 가운데 높이 — 버튼 내용 칸 가운데와 같은 식 (57 §3). 크림 스킨 아래 여백 19 (63 §3)
 static func _cy(h: float) -> float:
-	return (8 + h - 21) / 2.0
+	return (8 + h - 19) / 2.0
