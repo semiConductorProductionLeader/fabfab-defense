@@ -62,7 +62,8 @@ func test_title_starts_coop_tutorial() -> void:
 	assert_true(s.session.recording.config.tutorial)
 	assert_true(s.partner_tag.visible, "동료 칩")
 	assert_true(s.guide_view.visible)
-	assert_eq(s.guide_view.label.text, tr("GUIDE_PARTNER"))
+	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"), "97: 내 설명 먼저")
+	assert_true((s.session.transport as ReplayTransport).hold_partner, "동료는 붙잡힘")
 	assert_eq(app.last_mode, "solo", "튜토리얼은 마지막 모드를 바꾸지 않는다")
 
 
@@ -132,6 +133,7 @@ func test_rewarded_account_has_no_lobby_guide() -> void:
 
 func test_match_end_counts_as_finished() -> void:
 	var s := _tutorial()
+	s.session.sim.state.players[0].spin_count = 1  # 첫 슬롯 뒤 (97: 그 전엔 끝 판정도 멈춤)
 	TestSim.add_enemy(s.session.sim, "basic", 0, 100)
 	s.session.sim.state.counter_limit = 0
 	for i in 5:
@@ -275,3 +277,20 @@ func test_lobby_guide_text_fits_all_locales() -> void:
 		var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
 		assert_true(h <= v.label.size.y, "%s 높이 %d" % [loc, h])
 	TranslationServer.set_locale(prev)
+
+
+## 97 §2: 첫 슬롯 전엔 적 없음, 동료는 안내가 partner에 이를 때까지 움직이지 않는다
+func test_partner_waits_until_partner_step() -> void:
+	var s := _tutorial()
+	var st := s.session.sim.state
+	for i in 40:
+		s.step(0.05)
+	assert_eq(st.enemies.size(), 0, "첫 슬롯 전 적 없음")
+	assert_eq(st.players[1].spin_count, 0, "동료 멈춤")
+	s.guide = MatchGuide.new(["slot", "place", "combine", "upgrade", "counter"], true)
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_PARTNER"))
+	assert_false((s.session.transport as ReplayTransport).hold_partner, "풀림")
+	for i in 40:
+		s.step(0.05)
+	assert_gt(st.players[1].spin_count, 0, "동료가 움직인다")

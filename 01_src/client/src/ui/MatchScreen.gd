@@ -912,6 +912,8 @@ func _update_guide(delta: float) -> void:
 			guide_view.hide_step()
 			return
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
+	if id == "partner":
+		_release_partner()
 	_save_guide()
 	if id == "":
 		guide_view.hide_step()
@@ -919,6 +921,13 @@ func _update_guide(delta: float) -> void:
 	var target := _guide_target(id)
 	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target))
 	guide_view.advance(delta)
+
+
+## 튜토리얼 동료를 움직이기 시작한다 (97 §2)
+func _release_partner() -> void:
+	var t := session.transport as ReplayTransport
+	if tutorial and t != null:
+		t.hold_partner = false
 
 
 ## 새로 끝난 단계를 기기 설정에 더한다. 다 끝나면 guide_done
