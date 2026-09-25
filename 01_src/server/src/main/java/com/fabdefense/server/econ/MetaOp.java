@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * meta 요청 하나 (37 §6). 형식이 틀리면 BadRequest (→ error BAD_REQUEST, meta_result가 아니다).
  * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, box_open → n,
- * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도), match_result → matchId·recording·flag(포기),
+ * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도)·flag(첫 판 슬롯 tutorial), match_result → matchId·recording·flag(포기),
  * ad_reward double_reward → matchId, purchase → receipt, daily_buy → n(칸)·day(화면이 본 날짜 번호, 85·리뷰 I-1).
  */
 public record MetaOp(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
@@ -51,7 +51,9 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
                 if (d != 0 && d != 1) {
                     throw new BadRequest("difficulty");
                 }
-                yield of(id, op, null, d, false, null, null, null);
+                // 91 §3: 첫 판 슬롯 (선택, 없으면 false)
+                boolean tutorial = m.has("tutorial") && bool(m, "tutorial");
+                yield of(id, op, null, d, tutorial, null, null, null);
             }
             case "daily_buy" -> new MetaOp(id, op, null, integer(m, "slot"), false, null, null, null,
                     integer(m, "day"));
