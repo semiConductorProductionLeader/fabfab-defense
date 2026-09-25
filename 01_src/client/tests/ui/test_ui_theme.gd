@@ -288,3 +288,12 @@ func test_fit_uses_box_width_even_after_grow() -> void:
 	UiKit.fit(l, 40)
 	assert_eq(l.size.x, 120.0)
 	assert_lt(l.get_theme_font_size("font_size"), UiTheme.fs(40))
+
+
+## 109 §3: 막대 스킨 위·아래 여백 합이 막대 높이보다 작다
+func test_bar_skins_fit_bar_height() -> void:
+	for n in ["bar_track", "bar_green", "bar_blue"]:
+		var sb := UiTheme.kit_box(n, Color.RED)
+		assert_eq(UiTheme.kit_name(sb), n)
+		var tb := sb as StyleBoxTexture
+		assert_lt(tb.texture_margin_top + tb.texture_margin_bottom, UnitsTab.BAR.y, n)
