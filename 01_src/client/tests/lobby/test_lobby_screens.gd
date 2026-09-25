@@ -925,34 +925,30 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero/base.png", "71 §3: 파란 로봇을 뺀 바탕")
 	assert_eq(b.hero.size, Vector2(768, 640))
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - 696 - 640) / 2)))
+	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - 556 - 640) / 2)))
 	assert_eq(b.normal_button.get_parent(), b.diff_pill)
 	assert_eq(b.hard_button.get_parent(), b.diff_pill)
-	assert_eq(b.counter_label.get_parent(), b.info_bubble)
-	assert_eq(b.speed_label.get_parent(), b.info_bubble)
-	for p: Panel in [b.diff_pill, b.info_bubble]:
-		assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "panel_cream")
+	assert_eq(UiTheme.kit_name(b.diff_pill.get_theme_stylebox("panel")), "panel_cream")
 	assert_false("info_card" in b, "옛 정보 카드 없음")
+	assert_false("info_bubble" in b, "카운터 한도·배속 말풍선 없음")
 	var pill := Rect2(b.diff_pill.position, b.diff_pill.size)
 	var hero := Rect2(b.hero.position, b.hero.size)
-	var bubble := Rect2(b.info_bubble.position, b.info_bubble.size)
 	var start := Rect2(b.random_button.position, b.random_button.size)
 	var friend := Rect2(b.friend_button.position, b.friend_button.size)
 	var solo := Rect2(b.solo_button.position, b.solo_button.size)
 	assert_lte(pill.end.y, hero.position.y, "알약 아래 그림")
-	assert_lte(hero.end.y, bubble.position.y, "그림 아래 말풍선")
-	assert_lte(bubble.end.y, start.position.y, "말풍선 아래 시작")
+	assert_lte(hero.end.y, start.position.y, "그림 아래 시작")
 	assert_lte(start.end.y, friend.position.y, "시작 아래 친구")
 	assert_eq(friend.position.y, solo.position.y, "친구·혼자 한 줄")
 	assert_lte(friend.end.x, solo.position.x)
 	var area := start.get_area()
 	assert_gt(area, friend.get_area(), "시작 버튼이 가장 큼")
 	assert_gt(friend.get_area(), solo.get_area())
-	for r: Rect2 in [pill, hero, bubble, start, friend, solo]:
+	for r: Rect2 in [pill, hero, start, friend, solo]:
 		assert_true(Rect2(0, 0, 1080, h).encloses(r), str(r))
 
 
-## 65 §4: 세 언어에서 버튼 글자가 칸 안, 말풍선 글자가 680 안
+## 65 §4: 세 언어에서 버튼 글자가 칸 안
 func test_battle_tab_text_fits() -> void:
 	var prev := TranslationServer.get_locale()
 	var starts := {}
@@ -972,10 +968,6 @@ func test_battle_tab_text_fits() -> void:
 			assert_gte(fs, 30, "%s %s 글자 크기" % [loc, btn.text])
 			assert_gte(p["text_pos"].x, sb.content_margin_left - 0.01, "%s %s" % [loc, btn.text])
 			assert_lte(p["text_pos"].x + tw, btn.size.x - sb.content_margin_right + 0.01, "%s %s" % [loc, btn.text])
-		b.counter_label.text = tr("COUNTER_LIMIT").format({"n": 150})
-		b.speed_label.text = tr("MAX_SPEED").format({"n": 4}) + " " + tr("PASS_TAG")
-		for lb: Label in [b.counter_label, b.speed_label]:
-			assert_lte(lb.get_minimum_size().x, 680.0 - 32, "%s %s" % [loc, lb.text])
 	assert_eq(starts.size(), 3, "세 언어를 정말 본다 (리뷰 I-1)")
 	TranslationServer.set_locale(prev)
 
