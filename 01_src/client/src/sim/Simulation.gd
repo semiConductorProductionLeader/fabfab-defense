@@ -45,12 +45,16 @@ func step_tick(commands: Array) -> void:
 	if state.outcome != SimConst.Outcome.NONE:
 		return
 	CommandApplier.apply_all(state, defs, commands)
-	WaveSystem.spawn_step(state, defs)
+	# 튜토리얼: 플레이어 0이 처음 슬롯을 돌리기 전엔 적·웨이브 시간이 멈춘다 (구현사항 97 §2)
+	var hold := state.tutorial and state.players[0].spin_count == 0
+	if not hold:
+		WaveSystem.spawn_step(state, defs)
 	MovementSystem.step(state)
 	GimmickSystem.step(state, defs)
 	CombatSystem.step(state, defs)
 	EconomySystem.cleanup_kills(state, defs)
-	OutcomeSystem.check(state, defs)
+	if not hold:
+		OutcomeSystem.check(state, defs)
 	state.tick += 1
 
 

@@ -5,7 +5,8 @@ extends RefCounted
 
 const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
 ## 튜토리얼 판 (93 §3): 동료 구역 안내가 먼저
-const TUTORIAL_STEPS: Array[String] = ["partner", "slot", "place", "combine", "upgrade", "counter"]
+## 97: 내 설명 먼저, 동료 구역은 마지막 (그때 동료가 움직이기 시작)
+const TUTORIAL_STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter", "partner"]
 ## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
 const SHOW_MAX := {"partner": 6.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
 const EPS := 0.000001

@@ -145,3 +145,21 @@ func test_replay_disconnect_reconnect_signals() -> void:
 		var want: int = {2: 0, 3: 0, 4: 3}.get(turn, 1)
 		assert_eq(partner.size(), want, "turn %d (재접속 때 끊긴 동안의 턴은 빈 입력으로 채운다)" % turn)
 	assert_eq(_events, [["disc", 1], ["back", 1]])
+
+
+## 97 §2: 붙잡는 동안 동료는 빈 입력, 풀면 녹화를 붙잡은 턴만큼 늦춰 튼다
+func test_replay_hold_partner() -> void:
+	var t := ReplayTransport.new(_rec(), 0)
+	t.hold_partner = true
+	for turn in 3:
+		t.send_turn(turn, PackedInt32Array())
+		var p := _turns(t.poll()).filter(func(m: Dictionary) -> bool: return m["player_id"] == 1)
+		assert_eq(p[0]["turn"], turn)
+		assert_eq(p[0]["commands"].size(), 0, "붙잡는 중")
+	t.hold_partner = false
+	t.send_turn(3, PackedInt32Array())
+	t.send_turn(4, PackedInt32Array())
+	var p := _turns(t.poll()).filter(func(m: Dictionary) -> bool: return m["player_id"] == 1)
+	assert_eq(p[0]["turn"], 3)
+	assert_eq(p[0]["commands"], _rec().inputs_for(0, 1), "녹화 턴 0이 내 턴 3에")
+	assert_eq(p[1]["commands"], _rec().inputs_for(1, 1))

@@ -48,6 +48,9 @@ static func spawn_step(state: MatchState, defs: Defs) -> void:
 	while wv.next < wv.schedule.size() and wv.schedule[wv.next][0] <= wv.elapsed:
 		var edef := defs.enemies[wv.schedule[wv.next][3]]
 		for loop_id in defs.map.loop_paths.size():
+			# 튜토리얼: 동료가 첫 슬롯을 돌리기 전엔 동료 루프(1)는 비운다 (구현사항 97 최종 리뷰 I-1)
+			if state.tutorial and loop_id == 1 and state.players[1].spin_count == 0:
+				continue
 			spawn_enemy(state, defs, edef, loop_id, hp_bp)
 		wv.next += 1
 	wv.elapsed += 1

@@ -228,7 +228,9 @@ func _start_tutorial() -> void:
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
 	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
 	cfg.tutorial = true
-	s.start(cfg, 0, ReplayTransport.new(rec, 0), ctx.defs.rules.input_delay_turns)
+	var t := ReplayTransport.new(rec, 0)
+	t.hold_partner = true  # 내 설명이 끝날 때까지 동료 멈춤 (97 §2)
+	s.start(cfg, 0, t, ctx.defs.rules.input_delay_turns)
 
 
 func _on_solo_ready(ok: bool, res: Dictionary) -> void:

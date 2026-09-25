@@ -13,6 +13,9 @@ var loss_seed := 1
 ## 내 송신 턴이 이 값에 이르면 동료가 끊긴다 / 돌아온다 (−1 = 없음)
 var disconnect_at_turn := -1
 var reconnect_at_turn := -1
+## 튜토리얼: 켜져 있는 동안 동료는 빈 입력, 풀면 붙잡은 턴만큼 녹화를 늦춰 튼다 (구현사항 97 §2)
+var hold_partner := false
+var _held := 0
 
 var _inbox := []
 var _rng: RandomNumberGenerator
@@ -38,7 +41,11 @@ func send_turn(turn: int, commands: PackedInt32Array) -> void:
 		for t in range(_offline_from, turn):
 			_deliver(Transport.turn_msg(partner, t, PackedInt32Array()))
 	if not _offline:
-		_deliver(Transport.turn_msg(partner, turn, recording.inputs_for(turn, partner)))
+		if hold_partner:
+			_held += 1
+			_deliver(Transport.turn_msg(partner, turn, PackedInt32Array()))
+		else:
+			_deliver(Transport.turn_msg(partner, turn, recording.inputs_for(turn - _held, partner)))
 
 
 func send_hash(turn: int, h: int) -> void:
