@@ -34,7 +34,7 @@ STATIC_CHIPS = {
 # under 아래 덮개 (지우기·빛 판), over 위 덮개 (앞 물건)
 LANES = [
     # drop이 먼저: 내려온 칩은 아래 벨트 바닥·칩 뒤로 들어간다 (최종 리뷰 I-3)
-    {"name": "drop", "clip": [180, 500, 38, 56],
+    {"name": "drop", "clip": [174, 500, 54, 56],
      "floors": [],
      "path": [[198, 494], [198, 548]], "fade": [10, 12],
      "under": [("erase_row", (174, 500, 228, 540), ["d0", "d1"], (182, 216), "glow")],
@@ -63,7 +63,7 @@ LANES = [
      "floors": [],  # 경사가 아래로 넓어져 같은 폭 조각이 맞지 않음 (51 §1) — 칩만 움직임
      "path": [[265, 414], [265, 505]], "fade": [14, 0],
      "under": [("erase_row", (243, 419, 288, 446), ["e0"], (244, 287)),
-               ("erase_ramp", (238, 450, 293, 489), ["e1"], (249, 282), (444, 452))],
+               ("erase_ramp", (238, 456, 293, 486), [], (246, 243), (279, 282), (444, 452), (456, 486))],
      "over": []},
 ]
 
@@ -177,22 +177,31 @@ def build_cover(p, kind, spec):
             filled[(x, y)] = pick if pick is not None else p[x + dx, y + dy]
         return sprite_from(px, lambda x, y: filled[(x, y)])
     if kind == "erase_ramp":
-        # 경사 빛 판을 통째로 (51 §1): 안쪽 열은 위 깨끗한 줄(8px 주기)을 되풀이해 칠하고,
-        # 레일에 걸친 빛 고리 칸은 같은 열 위아래 가까운 회색 칸으로 (칩 빛이 비친 따뜻한 색은 쓰지 않음)
-        (c0, c1), (r0, r1) = spec[2], spec[3]
-        # 고리: 빛 색·크림 테·푸른 빛, 칩 주황 빛이 비친 밝은 칸
-        ring = lambda c: is_glow(c) or (lum(c) > 215 and c[0] >= c[2]) or (c[2] > c[0] + 40) or (lum(c) > 190 and c[0] > c[2] + 40)
-        px = {(x, y) for x in range(c0, c1) for y in range(y0, y1)}
-        px |= {(x, y) for x in range(x0, x1) for y in range(y0, y1) if (x, y) in masks or ring(p[x, y])}
-        def fill(x, y):
-            if c0 <= x < c1:
-                return p[x, r0 + (y - r0) % (r1 - r0)]
-            for k in range(1, 40):
-                for q in ((x, y - k), (x, y + k)):
-                    if q not in px and not ring(p[q]) and sat(p[q]) < 40:
-                        return p[q]
-            return p[x, y]
-        return sprite_from(px, fill)
+        # 경사 빛 판을 통째로 (51 §1, 최종 리뷰 I-1·I-2): 행마다 레일 안쪽 폭 [L, R)을 위(y 450)→아래(y 480)로
+        # 이어 잡고, 안쪽은 깨끗한 줄(8px 주기), 레일(어두운 테-밝은 3-어두운 테 5px)은 y 450 레일을 옮겨 그린다.
+        # 레일 밖은 빛 고리 칸만 같은 행 바깥쪽 초록으로
+        (lt, lb), (rt, rb), (r0, r1), (ya, yb) = spec[2], spec[3], spec[4], spec[5]
+        ring = lambda c: is_glow(c) or lum(c) > 185 or c[0] > c[2] + 30
+        green = lambda c: c[1] > c[0] + 30 and not is_glow(c)
+        out = {}
+        for y in range(ya, yb):
+            f = min(1.0, max(0.0, (y - 450) / 30))
+            L, R = round(lt + (lb - lt) * f), round(rt + (rb - rt) * f)
+            sy = r0 + (y - r0) % (r1 - r0)
+            for x in range(x0, x1):
+                if L <= x < R:
+                    out[(x, y)] = p[min(max(x, lt), rt - 1), sy]
+                elif L - 5 <= x < L:
+                    out[(x, y)] = p[lt - 5 + (x - (L - 5)), 450]
+                elif R <= x < R + 5:
+                    out[(x, y)] = p[rt + (x - R), 450]
+                elif ring(p[x, y]):
+                    step = -1 if x < L else 1
+                    q = x
+                    while x0 <= q < x1 and not green(p[q, y]):
+                        q += step
+                    out[(x, y)] = p[q, y] if x0 <= q < x1 else p[x, y]
+        return sprite_from(set(out), lambda x, y: out[(x, y)])
     raise ValueError(kind)
 
 
