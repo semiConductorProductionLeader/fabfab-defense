@@ -36,8 +36,8 @@ static func _default_pass() -> Dictionary:
 
 
 static func _default_settings() -> Dictionary:
-	# guide_*: 첫 판 안내 (구현사항 89 §3) — 기기 값
-	return {"locale": "", "sound": true, "vibration": true, "guide_done": false, "guide_steps": []}
+	# guide_*: 첫 판 안내 (구현사항 89 §3) — 기기 값. tutorial_claim: 튜토리얼 보상을 아직 못 받음 (93 §4)
+	return {"locale": "", "sound": true, "vibration": true, "guide_done": false, "guide_steps": [], "tutorial_claim": false}
 
 
 static func new_from(meta: MetaDefs) -> Profile:
@@ -113,6 +113,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.settings["vibration"] = st.get("vibration", true) == true
 		var gd: Variant = st.get("guide_done", false)
 		p.settings["guide_done"] = gd is bool and gd
+		p.settings["tutorial_claim"] = st.get("tutorial_claim", false) == true
 		var steps: Variant = st.get("guide_steps")
 		if steps is Array:
 			for x: Variant in steps:

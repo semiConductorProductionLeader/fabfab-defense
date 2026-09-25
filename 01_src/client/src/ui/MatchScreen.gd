@@ -572,6 +572,7 @@ func _build_overlays() -> void:
 	confirm = ConfirmOverlay.new()
 	tutorial_done = TutorialDoneOverlay.new()
 	tutorial_done.go_pressed.connect(func() -> void: exit_requested.emit("tutorial_done"))
+	tutorial_done.retry_pressed.connect(_claim_tutorial)
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
 	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
@@ -670,7 +671,8 @@ func _on_double_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> voi
 ## 아니면 맨 위 오버레이를 닫고, 열린 오버레이가 없으면 메뉴를 연다 (판을 버리지 않는다)
 func back() -> void:
 	if tutorial_over:
-		exit_requested.emit("tutorial_done")
+		if not tutorial_done.go_button.disabled:  # 받는 중엔 막음 (최종 리뷰 M2)
+			exit_requested.emit("tutorial_done")
 		return
 	if result_overlay != null and result_overlay.visible:
 		if not standalone and not _ad_waiting:
@@ -1002,6 +1004,12 @@ func _mark_guide_done() -> void:
 func _finish_tutorial() -> void:
 	if tutorial_over:
 		return
+	_finish_tutorial_ui()
+	_claim_tutorial()
+
+
+## 판을 멈추고 안내를 끝으로, 받을 보상을 남긴다 (받기 실패면 로비가 다시 받는다, 최종 리뷰 I1)
+func _finish_tutorial_ui() -> void:
 	tutorial_over = true
 	guide = null
 	guide_view.hide_step()
@@ -1009,9 +1017,24 @@ func _finish_tutorial() -> void:
 		if n is Overlay and n.visible:
 			n.visible = false
 	_set_selected({"kind": "none"})
+	ctx.profile.settings["tutorial_claim"] = true
 	_mark_guide_done()
-	ctx.claim_tutorial(func(ok: bool, res: Dictionary) -> void:
-		tutorial_done.show_items(res.get("items", []) if ok else [], vd))
+	tutorial_done.show_claiming()
+
+
+func _claim_tutorial() -> void:
+	tutorial_done.show_claiming()
+	ctx.claim_tutorial(_on_tutorial_claim)
+
+
+## 받음 또는 이미 받음(DENIED)이면 끝, 그 밖(연결 실패)은 다시 받기
+func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
+	if not ok and res.get("code") != "DENIED":
+		tutorial_done.show_failed()
+		return
+	ctx.profile.settings["tutorial_claim"] = false
+	ctx.save()
+	tutorial_done.show_items(res.get("items", []) if ok else [], vd)
 
 
 ## 건너뛰기·나가기 확인 뒤: 보상 없이 로비로

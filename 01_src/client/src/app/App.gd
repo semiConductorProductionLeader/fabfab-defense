@@ -190,6 +190,7 @@ func show_lobby() -> LobbyScreen:
 		show_lobby().settings.open())
 	_swap(l)
 	l.offer_resume()
+	l.retry_tutorial_claim()
 	return l
 
 

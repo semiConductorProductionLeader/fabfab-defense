@@ -139,3 +139,48 @@ func test_partner_target_is_partner_zone() -> void:
 		assert_true(r.has_point(s.vt.tile_center_px(t)))
 	for t in s.session.sim.defs.map.zone_tiles[s.session.local_player]:
 		assert_false(r.has_point(s.vt.tile_center_px(t)), "내 구역 칸은 밖")
+
+
+## 최종 리뷰 I1: 받기 실패는 "이미 받음"이 아니라 연결 실패 + 다시 받기. 기다리는 동안은 받는 중
+func test_claim_failure_offers_retry() -> void:
+	var s := _tutorial()
+	s._finish_tutorial_ui()
+	assert_true(s.tutorial_done.visible, "바로 창")
+	assert_eq(s.tutorial_done.reward_label.text, tr("TUTORIAL_CLAIMING"))
+	assert_true(s.tutorial_done.go_button.disabled, "받는 중엔 못 나감")
+	s.back()
+	assert_eq(app.current, s, "받는 중엔 뒤로도 막음 (M2)")
+	s._on_tutorial_claim(false, {"code": "OFFLINE"})
+	assert_eq(s.tutorial_done.reward_label.text, tr("SERVER_UNREACHABLE"))
+	assert_true(s.tutorial_done.retry_button.visible)
+	assert_false(s.tutorial_done.go_button.disabled)
+	assert_true(app.ctx.profile.settings["tutorial_claim"], "로비에서 다시 받게 남김")
+	# 다시 받기 → (로컬) 받음
+	s.tutorial_done.retry_button.pressed.emit()
+	assert_true(app.ctx.profile.tutorial_rewarded)
+	assert_string_contains(s.tutorial_done.reward_label.text, "1000")
+	assert_false(s.tutorial_done.retry_button.visible)
+	assert_false(_saved().settings["tutorial_claim"])
+
+
+func test_claim_denied_is_already_taken() -> void:
+	var s := _tutorial()
+	s._finish_tutorial_ui()
+	s._on_tutorial_claim(false, {"code": "DENIED"})
+	assert_eq(s.tutorial_done.reward_label.text, tr("TUTORIAL_REWARD_TAKEN"))
+	assert_false(s.tutorial_done.retry_button.visible)
+	assert_false(app.ctx.profile.settings["tutorial_claim"])
+
+
+## 받지 못하고 나갔으면 로비가 다시 받는다
+func test_lobby_retries_pending_claim() -> void:
+	var s := _tutorial()
+	s._finish_tutorial_ui()
+	s._on_tutorial_claim(false, {"code": "OFFLINE"})
+	var g := app.ctx.profile.gold
+	s.tutorial_done.go_button.pressed.emit()
+	var l := app.current as LobbyScreen
+	assert_not_null(l)
+	assert_eq(app.ctx.profile.gold, g + 1000)
+	assert_false(app.ctx.profile.settings["tutorial_claim"])
+	assert_true(l.toast.visible)
