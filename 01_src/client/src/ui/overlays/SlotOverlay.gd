@@ -111,13 +111,17 @@ func _refresh_reels() -> void:
 				_reels[i].remove_theme_stylebox_override("hover")
 			else:
 				UiKit.grade_card(_reels[i], _vd.grade_of(_ids[i]))
+		var label := "?"
 		if shown:
 			_icons[i].texture = _vd.unit_texture(_ids[i]) if _vd else null
-			_names[i].text = _vd.name_of("units", _ids[i]) if _vd else _ids[i]
+			label = _vd.name_of("units", _ids[i]) if _vd else _ids[i]
 		else:
 			var n := _spin_ids.size()
 			_icons[i].texture = _vd.unit_texture(_spin_ids[(_spin_i + i * 2) % n]) if _vd and n > 0 else null
-			_names[i].text = "?"
+		# 긴 이름은 릴 폭에 맞춘다 (107 §1). 매 프레임 불리므로 글자가 바뀔 때만
+		if _names[i].text != label:
+			_names[i].text = label
+			UiKit.fit(_names[i], 32)
 
 
 func _on_reel(i: int) -> void:

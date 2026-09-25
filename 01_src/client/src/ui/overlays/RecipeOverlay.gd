@@ -67,7 +67,9 @@ func _build_row(i: int, r: Dictionary, defs: Defs) -> void:
 	var res: String = r["result"]
 	var result := _unit_cell(Vector2(30, y), res, MISSING)
 	UiKit.grade_panel(result, defs.unit_by_id[res].grade)
-	UiKit.label(_rows_root, Vector2(30, y + 110), Vector2(200, 36), 24, HORIZONTAL_ALIGNMENT_CENTER).text = _vd.name_of("units", res) if _vd else res
+	var name_label := UiKit.label(_rows_root, Vector2(30, y + 110), Vector2(200, 36), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	name_label.text = _vd.name_of("units", res) if _vd else res
+	UiKit.fit(name_label, 24)
 	var mats: Array[Panel] = []
 	var grades: Array[int] = []
 	var mat_list: Array = r["materials"]

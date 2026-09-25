@@ -457,3 +457,34 @@ func test_upgrade_grade_names_fit_all_locales() -> void:
 			var w := n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x
 			assert_lte(n.position.x + w, 280.0, "%s %s" % [loc, n.text])
 	TranslationServer.set_locale(prev)
+
+
+func _label_w(n: Label) -> float:
+	return n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x
+
+
+## 107 §1 (최종 리뷰 I-1): 슬롯 릴·조합 결과 이름이 칸 안 (세 언어, 모든 유닛)
+func test_slot_and_recipe_names_fit_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	var so := screen.slot_overlay
+	var ro := screen.recipe_overlay
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for u: UnitDef in screen.defs.units:
+			so.open_result(0, [u.id, u.id, u.id] as Array[String])
+			so.revealed = 3
+			so._refresh_reels()
+			assert_lte(_label_w(so._names[0]), SlotOverlay.REEL.x, "%s 슬롯 %s" % [loc, so._names[0].text])
+		so.close()
+		screen.action_bar.recipe_button.pressed.emit()
+		var seen := 0
+		for g in RecipeOverlay.GRADES:
+			ro.select_grade(g)
+			screen.step(0.0)
+			for n in ro._rows_root.get_children():
+				if n is Label:
+					seen += 1
+					assert_lte(_label_w(n), 200.0, "%s 조합 %s" % [loc, n.text])
+		assert_gt(seen, 10, "조합 이름을 봤다")
+		ro.close()
+	TranslationServer.set_locale(prev)
