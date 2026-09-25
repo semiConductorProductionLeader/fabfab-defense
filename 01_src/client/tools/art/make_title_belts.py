@@ -207,9 +207,10 @@ def curve_band(t, r):
     return "floor"
 
 
-def _fill_away(p, x, y, step, erase):
+def _fill_away(p, x, y, step, erase, cross_dark=True):
     """(x, y)에서 step 방향으로 가며 지울 것이 아닌 가장 가까운 칸 색.
-    처음 만난 칸이 어두우면 (옛 윤곽선) 4칸 더 가 보고 초록이 있으면 그 색."""
+    처음 만난 칸이 어두우면 (옛 윤곽선) 4칸 더 가 보고 초록이 있으면 그 색.
+    cross_dark=False면 어두운 칸에서 멈춘다 (건물 윤곽선 너머 면 색을 끌어오지 않게 — 53 최종 리뷰 I-1)."""
     first = None
     for s in range(1, 30):
         q = (round(x + step[0] * s), round(y + step[1] * s))
@@ -218,7 +219,7 @@ def _fill_away(p, x, y, step, erase):
         c = p[q]
         if first is None:
             first = c
-            if lum(c) >= 60:
+            if lum(c) >= 60 or not cross_dark:
                 return c
             limit = s + 4
         elif c[1] > c[0] + 20:
@@ -257,7 +258,8 @@ def build_curve(p):
             elif 0 < v <= CURVE_IN and ((x, y) in cv or not greenish(p[x, y]) and (x < CURVE_EDGE or lum(p[x, y]) >= 60)):
                 # 안, 그 밖: 멀어지는 쪽 초록 (건물·잔디)
                 inward = (-out[0], -out[1])
-                fixed[(x, y)] = _fill_away(p, x, y, inward, lambda q: q in cv or not greenish(p[q]) and (q[0] < CURVE_EDGE or lum(p[q]) >= 60))
+                fixed[(x, y)] = _fill_away(p, x, y, inward, lambda q: q in cv or not greenish(p[q]) and (q[0] < CURVE_EDGE or lum(p[q]) >= 60),
+                                           cross_dark=False)
     cells = set(band) | set(fixed)
     y0, y1 = min(y for _, y in cells), max(y for _, y in cells) + 1
     x0, x1 = CURVE_X

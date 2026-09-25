@@ -391,6 +391,23 @@ func test_title_upper_curve_joins_floors() -> void:
 		assert_eq(_curve_px(c, d, 165, 471), floor1.get_pixel((15 + d) % 17, 471 - 465), "d %d 오른쪽 무늬" % d)
 
 
+func test_title_upper_curve_keeps_building_outline() -> void:
+	# 53 최종 리뷰 I-1: 옛 흔적 채우기가 초록 건물 윤곽선(x 163~165)을 넘어 건물 면 청록을 밖으로 끌어오지 않는다
+	var c := _upper_curve()
+	if c.is_empty():
+		return
+	var base := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	base.convert(Image.FORMAT_RGBA8)
+	var face := [Color.html("7cbfa6"), Color.html("6bc7a6")]
+	var leaked := []
+	for y in range(455, 520):
+		for x in range(128, 165):
+			var n := _curve_px(c, 0, x, y)
+			if n.a > 0.5 and n in face and not base.get_pixel(x, y) in face:
+				leaked.append(Vector2i(x, y))
+	assert_eq(leaked, [], "건물 면 색이 윤곽선 밖에 새로 생김")
+
+
 func test_title_upper_chips_ride_on_curve() -> void:
 	var c := _upper_curve()
 	if c.is_empty():
