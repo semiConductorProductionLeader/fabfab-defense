@@ -9,7 +9,7 @@ const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
 ## 99: 배치 뒤 "더 뽑기" (조합에는 재료 3개)
 const TUTORIAL_STEPS: Array[String] = ["slot", "place", "more", "combine", "upgrade", "counter", "partner"]
 ## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
-const SHOW_MAX := {"partner": 6.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
+const SHOW_MAX := {"partner": 6.0, "more": 15.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
 const EPS := 0.000001
 ## 처음 후보가 된 뒤 이 시간(초) 동안은 안내 없음 (말풍선이 연달아 바뀌지 않게, 99 §1)
 const DELAY := {"more": 1.5}

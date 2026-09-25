@@ -175,3 +175,15 @@ func test_tutorial_more_after_pause() -> void:
 
 func test_normal_mode_has_no_more_step() -> void:
 	assert_false(MatchGuide.new([]).steps().has("more"))
+
+
+## 99 최종 리뷰 I1: 재료를 팔아 조합이 안 돼도 "더 뽑기"는 15초 뒤 끝 (튜토리얼이 멈추지 않게)
+func test_tutorial_more_times_out() -> void:
+	var g := MatchGuide.new(["slot", "place"], true)
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	for i in 4:
+		_up(g, 0.5)
+	assert_eq(_up(g), "more")
+	_up(g, 14.95)
+	assert_ne(_up(g), "more", "15초 뒤 끝")
+	assert_true(g.take_done().has("more"))
