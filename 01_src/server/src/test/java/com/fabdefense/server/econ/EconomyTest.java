@@ -263,6 +263,19 @@ class EconomyTest {
         assertEquals(true, eco.book().get((String) r.get("match_id")).config.get("tutorial"));
     }
 
+    /** 93 §4: 튜토리얼 보상은 계정당 한 번 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void tutorialRewardOnce() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'tutorial_reward'}");
+        assertEquals(true, r.get("ok"));
+        List<Map<String, Object>> items = (List<Map<String, Object>>) r.get("items");
+        assertEquals(2, items.size());
+        Map<String, Object> data = (Map<String, Object>) r.get("data");
+        assertEquals(true, data.get("tutorial_rewarded"));
+        assertEquals("DENIED", send("A", "{'id':2,'op':'tutorial_reward'}").get("code"));
+    }
+
     @Test
     void finishedMatchGrantsOnce() {
         String id = (String) soloStart("A").get("match_id");

@@ -22,6 +22,8 @@ var pass_state: Dictionary = _default_pass()
 var ads: Dictionary = {"day": "", "counts": {}}
 var ad_free := false
 var starter_pack_bought := false
+## 튜토리얼 보상을 받았다 (구현사항 93 §4, 계정 값)
+var tutorial_rewarded := false
 ## 일일 상점 오늘 산 칸 (구현사항 85 §3)
 var daily: Dictionary = {"day": "", "bought": []}
 ## 로비에서 고른 난이도 (0 보통, 1 어려움)
@@ -67,7 +69,7 @@ func to_dict() -> Dictionary:
 		"gold": gold, "diamonds": diamonds, "cores": cores, "parts": parts,
 		"cards": cards.duplicate(), "unit_levels": unit_levels.duplicate(), "facility_levels": facility_levels.duplicate(),
 		"pass": pass_state.duplicate(true), "ads": ads.duplicate(true),
-		"ad_free": ad_free, "starter_pack_bought": starter_pack_bought,
+		"ad_free": ad_free, "starter_pack_bought": starter_pack_bought, "tutorial_rewarded": tutorial_rewarded,
 		"daily": daily.duplicate(true),
 		"difficulty": difficulty, "settings": settings.duplicate(true),
 	}
@@ -97,6 +99,8 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.ads["counts"] = _int_map(ad.get("counts"))
 	p.ad_free = d.get("ad_free", false) == true
 	p.starter_pack_bought = d.get("starter_pack_bought", false) == true
+	var tr_done: Variant = d.get("tutorial_rewarded")
+	p.tutorial_rewarded = tr_done is bool and tr_done
 	var dl: Variant = d.get("daily")
 	if dl is Dictionary:
 		p.daily["day"] = str(dl.get("day", ""))

@@ -482,3 +482,24 @@ func test_server_double_reward_ad_only_notifies() -> void:
 	c.advance(0.016)
 	assert_eq(fin, [["double_reward", true, []]], "지급은 double_reward()")
 	assert_eq(conns.back().sent.size(), n, "광고만으로는 보내지 않는다")
+
+
+## 93 §4: 튜토리얼 보상 — 로컬은 바로, 서버면 tutorial_reward 요청
+func test_local_claim_tutorial() -> void:
+	var c := _ctx()
+	var got := []
+	c.claim_tutorial(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["items"].size(), 2)
+	assert_true(c.profile.tutorial_rewarded)
+	c.claim_tutorial(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[1][0], "두 번째는 거절")
+
+
+func test_server_claim_tutorial() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.claim_tutorial(func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "tutorial_reward")

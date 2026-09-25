@@ -384,6 +384,20 @@
     "xp_per_wave": 2,
     "win_xp": 40
   },
+  "tutorial": {
+    "grants": [
+      {
+        "kind": "gold",
+        "min": 1000,
+        "max": 1000
+      },
+      {
+        "kind": "diamonds",
+        "min": 50,
+        "max": 50
+      }
+    ]
+  },
   "ads": {
     "daily": {
       "double_reward": -1,

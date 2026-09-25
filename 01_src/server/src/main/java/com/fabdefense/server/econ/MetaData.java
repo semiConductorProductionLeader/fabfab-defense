@@ -81,6 +81,11 @@ public final class MetaData {
         return meta.get("match_rewards");
     }
 
+    /** 튜토리얼 보상 (93 §4) */
+    public JsonNode tutorial() {
+        return meta.get("tutorial");
+    }
+
     public JsonNode ads() {
         return meta.get("ads");
     }

@@ -193,6 +193,15 @@ func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 튜토리얼 보상 (93 §4). 이미 받았으면 실패(DENIED)
+func claim_tutorial(cb: Callable) -> void:
+	if server != null:
+		_request("tutorial_reward", {}, cb)
+		return
+	var items := Tutorial.grant(profile, meta, defs, rng)
+	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
 ## 혼자 하기 설정. res = {match_id (서버 없으면 ""), config: MatchConfig}
 func start_solo(cb: Callable) -> void:
 	if server == null:
