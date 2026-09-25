@@ -135,8 +135,8 @@ func test_nothing_after_match_end() -> void:
 func test_tutorial_partner_last() -> void:
 	var g := MatchGuide.new([], true)
 	assert_eq(_up(g), "slot")
-	assert_eq(g.steps(), ["slot", "place", "combine", "upgrade", "counter", "partner"])
-	var h := MatchGuide.new(["slot", "place", "combine", "upgrade", "counter"], true)
+	assert_eq(g.steps(), ["slot", "place", "more", "combine", "upgrade", "counter", "partner"])
+	var h := MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
 	assert_eq(_up(h), "partner")
 	assert_eq(_up(h, 5.95), "partner")
 	assert_eq(_up(h), "", "6초 뒤 끝")
@@ -145,7 +145,7 @@ func test_tutorial_partner_last() -> void:
 
 ## 93 §3: 튜토리얼은 카운터를 조건 없이 보여 주고 6초 뒤 끝
 func test_tutorial_counter_unconditional() -> void:
-	var g := MatchGuide.new(["slot", "place", "combine", "upgrade"], true)
+	var g := MatchGuide.new(["slot", "place", "more", "combine", "upgrade"], true)
 	assert_eq(st.enemies.size(), 0)
 	assert_eq(_up(g), "counter")
 	_up(g, 6.0)
@@ -157,3 +157,33 @@ func test_normal_mode_has_no_partner_step() -> void:
 	assert_eq(_up(g), "slot")
 	assert_false(g.steps().has("partner"))
 	assert_true(MatchGuide.new([], true).steps().has("partner"))
+
+
+## 99 §2: 튜토리얼은 배치 뒤 1.5초 쉬고 "더 뽑기", 조합할 수 있으면 끝 → 조합
+func test_tutorial_more_after_pause() -> void:
+	var g := MatchGuide.new(["slot"], true)
+	TestSim.give(sim, 0, "silicon")
+	assert_eq(_up(g), "place")
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	for i in 3:
+		assert_eq(_up(g, 0.5), "", "1.5초 쉼 %d" % i)
+	assert_eq(_up(g), "more")
+	_give_recipe()
+	assert_eq(_up(g), "combine", "재료가 모이면 조합")
+	assert_true(g.take_done().has("more"))
+
+
+func test_normal_mode_has_no_more_step() -> void:
+	assert_false(MatchGuide.new([]).steps().has("more"))
+
+
+## 99 최종 리뷰 I1: 재료를 팔아 조합이 안 돼도 "더 뽑기"는 15초 뒤 끝 (튜토리얼이 멈추지 않게)
+func test_tutorial_more_times_out() -> void:
+	var g := MatchGuide.new(["slot", "place"], true)
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	for i in 4:
+		_up(g, 0.5)
+	assert_eq(_up(g), "more")
+	_up(g, 14.95)
+	assert_ne(_up(g), "more", "15초 뒤 끝")
+	assert_true(g.take_done().has("more"))

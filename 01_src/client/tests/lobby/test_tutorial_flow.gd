@@ -287,10 +287,52 @@ func test_partner_waits_until_partner_step() -> void:
 		s.step(0.05)
 	assert_eq(st.enemies.size(), 0, "첫 슬롯 전 적 없음")
 	assert_eq(st.players[1].spin_count, 0, "동료 멈춤")
-	s.guide = MatchGuide.new(["slot", "place", "combine", "upgrade", "counter"], true)
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
 	s.step(0.05)
 	assert_eq(s.guide_view.label.text, tr("GUIDE_PARTNER"))
 	assert_false((s.session.transport as ReplayTransport).hold_partner, "풀림")
 	for i in 40:
 		s.step(0.05)
 	assert_gt(st.players[1].spin_count, 0, "동료가 움직인다")
+
+
+## 99 §2: 배치 안내는 보관함 칸 → 내 구역 빈 칸으로 끄는 커서와 놓을 칸 테두리
+func test_place_shows_drag_hint() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	assert_false(v.drag_cursor.visible, "슬롯 안내엔 없음")
+	var sim := s.session.sim
+	TestSim.give(sim, 0, "silicon")
+	s.step(0.05)
+	assert_eq(v.label.text, tr("GUIDE_PLACE"))
+	assert_true(v.drag_cursor.visible)
+	assert_true(v.drag_glow.visible)
+	var p := sim.state.players[0]
+	var target := Rect2(v.drag_glow.position, v.drag_glow.size)
+	var hit := -1
+	for t in sim.defs.map.zone_tiles[0]:
+		if target.has_point(s.vt.tile_center_px(t)):
+			hit = t
+	assert_ne(hit, -1, "놓을 칸 = 내 구역 칸")
+	assert_false(p.tiles.has(hit), "빈 칸")
+	assert_false(v.bubble.get_rect().intersects(target), "말풍선에 가리지 않음")
+	var a := v.drag_cursor.position
+	s.step(0.3)
+	assert_ne(v.drag_cursor.position, a, "커서가 움직인다")
+	TestSim.put(sim, 0, "copper", hit)
+	s.step(0.05)
+	assert_false(v.drag_cursor.visible, "배치 뒤 숨김")
+	assert_false(v.drag_glow.visible)
+
+
+func test_more_text_fits_all_locales() -> void:
+	var v := _tutorial().guide_view
+	var font := v.label.get_theme_font("font")
+	var fs := v.label.get_theme_font_size("font_size")
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t := tr("GUIDE_MORE")
+		assert_ne(t, "GUIDE_MORE", loc)
+		assert_true(font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y <= v.label.size.y, loc)
+	TranslationServer.set_locale(prev)

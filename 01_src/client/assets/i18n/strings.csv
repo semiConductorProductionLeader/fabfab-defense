@@ -205,6 +205,7 @@ RESULT_ROW_KILLS,처치,Kills,撃破
 RESULT_ROW_FAST,빠른 보스 처치,Fast boss kills,ボス速攻撃破
 GUIDE_SLOT,코인으로 슬롯을 돌려 유닛을 뽑아요!,Spin the slot with coins to get a unit!,コインでスロットを回してユニットをゲット！
 GUIDE_PLACE,보관함의 유닛을 끌어서 내 구역 빈 칸에 놓아요,Drag a unit from your storage onto an empty tile in your zone,保管箱のユニットを自分のエリアの空きマスへドラッグ
+GUIDE_MORE,조합하려면 재료 3개가 필요해요! 슬롯을 더 돌려요,Combining needs 3 ingredients! Spin the slot again,合成には素材が3つ必要！スロットをもっと回そう
 GUIDE_COMBINE,재료가 모였어요! 조합으로 더 센 유닛을 만들어요,Ingredients ready! Combine them into a stronger unit,素材がそろった！合成でもっと強いユニットに
 GUIDE_UPGRADE,칩이 모였어요! 강화로 같은 등급 유닛을 모두 세게,Chips ready! Upgrade to power up every unit of a grade,チップがたまった！強化で同じ等級をまとめてパワーアップ
 GUIDE_COUNTER,쌓인 적이 한도를 넘으면 패배! 카운터를 지켜봐요,Too many enemies past the limit and you lose! Watch the counter,敵が上限を超えると負け！カウンターに注目
