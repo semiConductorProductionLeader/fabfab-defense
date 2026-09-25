@@ -7,7 +7,7 @@ const TILE_W := 128.0
 const TILE_H := 108.0
 const ORIGIN_X := 28.0
 const BOARD_TOP := 240.0
-## 기준 행 수 (8자 맵). 행이 적은 판은 그만큼 아래에서 시작해 앞면 자리가 같다 (구현사항 75 §4).
+## 기준 행 수 (8자 맵). 행이 적은 판은 모자란 높이의 반만큼 아래에서 시작해 판 가운데 자리가 같다 (구현사항 75 §4).
 const REF_ROWS := 9
 ## 보드 앞면(두께) 높이
 const SLAB := 32.0
@@ -25,7 +25,7 @@ var board_top: float
 func _init(p_map: MapModel, p_flip: bool) -> void:
 	map = p_map
 	flip = p_flip
-	board_top = BOARD_TOP + (REF_ROWS - map.rows) * TILE_H
+	board_top = BOARD_TOP + (REF_ROWS - map.rows) * TILE_H / 2.0
 
 
 ## 플레이어 0(위 구역)이면 반전한다. 구역이 하나인 맵(혼자 하기)은 뒤집지 않는다.
