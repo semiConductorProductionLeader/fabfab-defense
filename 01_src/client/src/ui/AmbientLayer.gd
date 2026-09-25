@@ -63,7 +63,11 @@ const TITLE := {
 		{"tex": TITLE_ROOT + "blink_2.png", "x": 244.0, "y": 533.0},
 	],
 }
+const LOBBY_ROOT := "res://assets/sprites/bg/lobby/"
+## 로비 (45 §3-3, 71 §2-1): 위 컨베이어, 노란 기계 얼굴 깜빡임 (belts.json의 blinks와 같아야 함)
 const LOBBY := {
+	"belts": LOBBY_ROOT + "belts.json",
+	"blinks": [{"tex": LOBBY_ROOT + "blink_0.png", "x": 19.0, "y": 126.0}],
 	"puffs": [Vector2(44, 338), Vector2(316, 368)],
 	"sparkles": [Vector2(44, 510), Vector2(316, 525), Vector2(44, 470), Vector2(316, 480)],
 }

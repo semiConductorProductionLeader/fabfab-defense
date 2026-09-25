@@ -19,6 +19,8 @@ var diff_pill: Panel
 var info_bubble: Panel
 ## 공장 그림 (없으면 null)
 var hero: TextureRect
+## 무대 움직임 (71 §3, 조각이 없으면 null)
+var hero_motion: HeroMotion
 var normal_button: Button
 var hard_button: Button
 var counter_label: Label
@@ -46,6 +48,7 @@ func setup(p_ctx: MetaContext) -> void:
 		hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hero.size = hero.texture.get_size() * HERO_SCALE
 		add_child(hero)
+		hero_motion = HeroMotion.attach(hero, HERO_SCALE)
 	info_bubble = UiKit.panel(self, Vector2(200, 0), Vector2(680, 120), UiTheme.SLOT)
 	counter_label = UiKit.label(info_bubble, Vector2(0, 8), Vector2(680, 52), 32, HORIZONTAL_ALIGNMENT_CENTER)
 	speed_label = UiKit.label(info_bubble, Vector2(0, 60), Vector2(680, 52), 32, HORIZONTAL_ALIGNMENT_CENTER)
@@ -72,6 +75,12 @@ func _layout() -> void:
 	random_button.position.y = h - 420
 	friend_button.position.y = h - 180
 	solo_button.position.y = h - 180
+
+
+## 무대를 진행한다 (로비가 전투 탭이 보일 때만 부른다, 71 §3)
+func advance(delta: float) -> void:
+	if hero_motion != null:
+		hero_motion.advance(delta)
 
 
 func _set_difficulty(d: int) -> void:

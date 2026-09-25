@@ -459,3 +459,39 @@ func test_belt_json_is_exported() -> void:
 	for line in cfg.split("\n"):
 		if line.begins_with("include_filter="):
 			assert_true(line.contains("assets/sprites/bg/title/belts.json"), line)
+
+
+# ---- 7s 로비 위 컨베이어·깜빡임 (구현사항 71 §2-1) ----
+
+func test_lobby_belt_flows_right() -> void:
+	assert_eq(AmbientLayer.LOBBY["belts"], "res://assets/sprites/bg/lobby/belts.json")
+	assert_eq(AmbientLayer.LOBBY["blinks"].size(), 1)
+	var l := _layer(AmbientLayer.LOBBY)
+	assert_eq(l.belt_boxes.size(), 1)
+	assert_eq(l.belt_floors[0].size(), 1)
+	assert_gte(l.belt_chips[0].size(), 6)
+	assert_eq(l.blinks.size(), 1)
+	var box := l.belt_boxes[0]
+	assert_eq(box.position, l.to_screen(Vector2(84, 140)))
+	var chip: TextureRect = l.belt_chips[0][0]
+	var f: TextureRect = l.belt_floors[0][0]
+	l.advance(1.0)
+	var x0 := chip.position.x
+	var fx0 := f.position.x
+	l.advance(0.5)
+	assert_gt(chip.position.x, x0, "동전은 오른쪽으로")
+	assert_ne(f.position.x, fx0, "바닥도 흐름")
+
+
+func test_lobby_belt_inside_machines_on_tall_screen() -> void:
+	var l := _layer(AmbientLayer.LOBBY, Vector2(1080, 2424))
+	var box := l.belt_boxes[0]
+	assert_between(box.position.x, 0.0, 1080.0)
+	assert_lte(box.position.x + box.size.x, 1080.0)
+
+
+func test_lobby_blink_matches_json() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AmbientLayer.LOBBY["belts"]))
+	var c: Dictionary = AmbientLayer.LOBBY["blinks"][0]
+	assert_eq(float(d["blinks"][0]["x"]), c["x"])
+	assert_eq(float(d["blinks"][0]["y"]), c["y"])
