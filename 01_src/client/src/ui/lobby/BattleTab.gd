@@ -50,6 +50,8 @@ func setup(p_ctx: MetaContext) -> void:
 	friend_button = UiKit.button(self, Vector2(60, 0), Vector2(690, 160), tr("MODE_FRIEND"), 48, "mode_friend", &"OrangeButton")
 	solo_button = UiKit.button(self, Vector2(770, 0), Vector2(250, 160), tr("MODE_SOLO"), 32, "mode_solo", &"",
 			UiButton.ICON_TOP)
+	# 아이콘 그림은 32칸 안에 여백을 둬서 (잘려 보이지 않게, 105 §4) 3배로 그려 크기를 맞춘다
+	(solo_button as UiButton).icon_px = 96
 	solo_button.pressed.connect(func() -> void: mode_pressed.emit("solo"))
 	random_button.pressed.connect(func() -> void: mode_pressed.emit("random"))
 	friend_button.pressed.connect(func() -> void: mode_pressed.emit("friend"))

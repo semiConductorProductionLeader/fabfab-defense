@@ -60,9 +60,17 @@ static func shared() -> Theme:
 	return _theme
 
 
+## 모든 글자 크기 배율 (105 §2). 코드에 적힌 크기는 fs()를 거친다
+const TEXT_SCALE := 1.1
+
+
+static func fs(n: int) -> int:
+	return roundi(n * TEXT_SCALE)
+
+
 static func _build() -> Theme:
 	var th := Theme.new()
-	th.default_font_size = 36
+	th.default_font_size = fs(36)
 	for t: String in BUTTON_KITS:
 		if t != "Button":
 			th.set_type_variation(t, "Button")

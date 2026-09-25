@@ -291,7 +291,7 @@ func test_result_ribbon_red_on_win_grey_on_lose() -> void:
 	assert_eq(o.ribbon.size, Vector2(640, 120))
 	assert_eq(o.ribbon.position, Vector2(130, -40))
 	assert_eq(o.title_label.text, tr("RESULT_WIN"))
-	assert_eq(o.title_label.get_theme_font_size("font_size"), 64)
+	assert_eq(o.title_label.get_theme_font_size("font_size"), UiTheme.fs(64))
 	_state().outcome = SimConst.Outcome.LOSE_COUNTER
 	o.show_outcome(_state(), 0, false)
 	assert_eq(UiTheme.kit_name(o.ribbon.get_theme_stylebox("panel")), "btn_grey")

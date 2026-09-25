@@ -148,7 +148,7 @@
 | `assets/sprites/ui/tab_units.png` | create_image_pixen 32×32 no_background | `92c1c551-04cf-4b55-bcc1-def3e4de9e74` |
 | `assets/sprites/ui/tab_battle.png` | create_image_pixen 32×32 no_background | `ed33e0f2-a987-4405-a7a1-9759a0894911` |
 | `assets/sprites/ui/tab_pass.png` | create_image_pixen 32×32 no_background | `bc6a3421-b789-405e-ac99-594b75065b5f` |
-| `assets/sprites/ui/mode_solo.png` | create_image_pixen 64×64 no_background → 내용 둘레 여백 두고 24×24로 자름 (105 §4) | `38e25fa1-b331-4c6d-9631-2f5ee50337b8` |
+| `assets/sprites/ui/mode_solo.png` | create_image_pixen 40×40 no_background → 내용(23×18)만 잘라 32×32 가운데 (105 §4) | `d2dd3a65-79d8-4ae9-8783-9be0095d6727` |
 | `assets/sprites/ui/mode_random.png` | create_image_pixen 32×32 no_background | `8cfddc52-d1f1-4dc0-9522-a13eaa0b018b` |
 | `assets/sprites/ui/mode_friend.png` | create_image_pixen 32×32 no_background | `a7f06a4c-1935-41cb-a26d-86129e714bf3` |
 

@@ -95,6 +95,7 @@ func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> voi
 		if show:
 			var z := zones[k]
 			zone_labels[k].text = "%s  %d" % [tr("ZONE").format({"n": z + 1}), state.players[z].coins]
+			UiKit.fit(zone_labels[k], 24)  # 105 §2
 			UiKit.set_panel_color(zone_chips[k], ZONE_ACTIVE if z == zone else UiTheme.SLOT)
 
 

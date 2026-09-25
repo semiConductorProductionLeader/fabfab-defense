@@ -454,7 +454,7 @@ func test_partner_says_hello_on_release() -> void:
 	b0.show_text("😀")
 	assert_eq(b0.size, Vector2(200, 130))
 	assert_almost_eq(b0.get_rect().get_center().x, s._zone_center(partner).x, 1.0)
-	assert_eq(b0.text_label.get_theme_font_size("font_size"), 80)
+	assert_eq(b0.text_label.get_theme_font_size("font_size"), UiTheme.fs(80))
 
 
 ## 101 §5: 실제로 유닛을 끄는 동안엔 끌기 손짓을 숨긴다

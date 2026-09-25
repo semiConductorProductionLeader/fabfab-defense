@@ -36,7 +36,7 @@ func setup(p_ctx: MetaContext) -> void:
 	code_edit.size = Vector2(500, 140)
 	code_edit.max_length = Matchmaker.CODE_LEN
 	code_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	code_edit.add_theme_font_size_override("font_size", 80)
+	code_edit.add_theme_font_size_override("font_size", UiTheme.fs(80))
 	code_edit.placeholder_text = tr("ROOM_CODE")
 	_join.add_child(code_edit)
 	join_button = UiKit.button(_join, Vector2(270, 260), Vector2(300, 120), tr("JOIN"), 42)

@@ -16,7 +16,7 @@ func _init(pos: Vector2 = Vector2(140, 300), box: Vector2 = Vector2(800, 100), c
 	position = pos
 	size = box
 	_box = box
-	_font_size = font_size
+	_font_size = UiTheme.fs(font_size)
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel = UiKit.panel(self, Vector2.ZERO, box, color)
@@ -43,8 +43,8 @@ func advance(delta: float) -> void:
 ## 한 줄 글자 말풍선: 글자 폭에 맞춰 넓힌다 (이모트 말풍선에 인사 글자, 101 §4). 가운데 자리는 그대로
 func show_line(text: String, seconds: float = 3.0) -> void:
 	var font := text_label.get_theme_font("font")
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT).x
-	_resize(Vector2(maxf(_box.x, w + LINE_PAD), _box.y), LINE_FONT)
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(LINE_FONT)).x
+	_resize(Vector2(maxf(_box.x, w + LINE_PAD), _box.y), UiTheme.fs(LINE_FONT))
 	text_label.text = text
 	_left = seconds
 	visible = true

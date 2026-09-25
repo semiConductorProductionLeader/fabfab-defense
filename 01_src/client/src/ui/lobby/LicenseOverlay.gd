@@ -17,7 +17,7 @@ func setup() -> void:
 	text_label = Label.new()
 	text_label.custom_minimum_size = Vector2(800, 0)
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_label.add_theme_font_size_override("font_size", 24)
+	text_label.add_theme_font_size_override("font_size", UiTheme.fs(24))
 	text_label.text = text()
 	scroll.add_child(text_label)
 

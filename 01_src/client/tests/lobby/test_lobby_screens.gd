@@ -87,7 +87,7 @@ func test_currency_labels_fit_big_amount() -> void:
 		TranslationServer.set_locale(loc)
 		for i in LobbyModel.CURRENCIES.size():
 			var lb := l.currency_labels[i]
-			lb.text = "9999999"
+			l._set_currency(i, "x", 9999999)  # 105 §2: 큰 수는 줄여서 맞춘다
 			assert_lte(lb.get_minimum_size().x, lb.size.x, "%s: %d" % [loc, i])
 	TranslationServer.set_locale(prev)
 
@@ -111,7 +111,7 @@ func test_currency_label_without_icon_keeps_name() -> void:
 			var t := l.currency_labels[i]
 			t.text = "%s\n%d" % [tr("CUR_" + String(LobbyModel.CURRENCIES[i]).to_upper()), 9999999]
 			assert_lte(t.get_minimum_size().x, t.size.x, "%s: %s" % [loc, t.text])
-			assert_true(Rect2(Vector2.ZERO, l.currency_chips[i].size).encloses(t.get_rect()))
+			assert_true(Rect2(Vector2.ZERO, l.currency_chips[i].size).encloses(t.get_rect()), "%s: %s 칩 %s fs %d min %s" % [loc, t.get_rect(), l.currency_chips[i].size, t.get_theme_font_size("font_size"), t.get_minimum_size()])
 	TranslationServer.set_locale(prev)
 
 
@@ -161,6 +161,20 @@ func test_mode_buttons_have_icons() -> void:
 	assert_eq((b.solo_button as UiButton).icon_layout, UiButton.ICON_TOP)
 	assert_eq((b.random_button as UiButton).icon_layout, UiButton.ICON_LEFT)
 	assert_eq((b.friend_button as UiButton).icon_layout, UiButton.ICON_LEFT)
+	# 105 §4: 여백 있는 혼자 아이콘을 3배(96)로, 아이콘·글자가 버튼 안
+	var solo := b.solo_button as UiButton
+	var p := solo.layout_parts()
+	assert_eq(p["icon"].size, Vector2(96, 96))
+	var inner := Rect2(Vector2.ZERO, solo.size)
+	assert_true(inner.encloses(p["icon"]), "아이콘이 버튼 안 %s" % p["icon"])
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		solo.text = tr("MODE_SOLO")
+		p = solo.layout_parts()
+		var f := solo.get_theme_font(&"font")
+		assert_lte(p["text_pos"].y + f.get_descent(p["font_size"]), solo.size.y, "%s 글자가 버튼 안" % loc)
+		assert_gte(p["text_pos"].y - f.get_ascent(p["font_size"]), p["icon"].end.y, "%s 글자가 아이콘 아래" % loc)
+	TranslationServer.set_locale("ko")
 
 
 func test_tab_switching() -> void:

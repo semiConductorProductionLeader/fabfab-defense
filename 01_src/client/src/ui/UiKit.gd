@@ -11,7 +11,7 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	l.size = size
 	l.horizontal_alignment = align
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_font_size_override("font_size", UiTheme.fs(font_size))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 버튼 속 글자는 크림 창 안에서도 흰 글자 + 외곽선 (69 §4)
 	if parent is Button:
@@ -20,10 +20,10 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	return l
 
 
-## 한 줄 글자가 칸보다 길면 글자 크기를 줄인다 (base에서 시작, UiButton.MIN_FONT까지, 105 §2)
+## 한 줄 글자가 칸보다 길면 글자 크기를 줄인다 (fs(base)에서 시작, UiButton.MIN_FONT까지, 105 §2)
 static func fit(l: Label, base: int) -> void:
 	var font := l.get_theme_font(&"font")
-	var fs := base
+	var fs := UiTheme.fs(base)
 	while fs > UiButton.MIN_FONT and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x:
 		fs -= 2
 	l.add_theme_font_size_override("font_size", fs)
@@ -43,7 +43,7 @@ static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "",
 	b.position = pos
 	b.size = size
 	b.text = text
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", UiTheme.fs(font_size))
 	if icon_name != "":
 		b.icon_tex = icon(icon_name)
 		b.icon_layout = layout
