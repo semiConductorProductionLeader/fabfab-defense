@@ -81,9 +81,9 @@ func test_currency_icons_exist() -> void:
 		assert_true(ResourceLoader.exists(LobbyModel.currency_icon(k)), k)
 
 
-## 57 §2: HUD 새 아이콘 넷 — 32×32, 네 모서리 투명
+## 57 §2·59 §2: HUD·아래 버튼 줄 새 아이콘 — 32×32, 네 모서리 투명
 func test_hud_icons() -> void:
-	for n in Hud.NEW_ICONS:
+	for n in Hud.NEW_ICONS + ActionBar.NEW_ICONS:
 		var path: String = UiKit.ICON_DIR + n + ".png"
 		assert_true(ResourceLoader.exists(path), n)
 		if not ResourceLoader.exists(path):
