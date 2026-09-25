@@ -158,13 +158,13 @@ func test_fit_keeps_time_and_repositions() -> void:
 
 
 func test_title_and_lobby_configs() -> void:
-	# 45 §3-3: 타이틀 구름 3·김 5·반짝이 6·드론, 로비 김 2·반짝이 4
-	assert_eq(AmbientLayer.TITLE["clouds"].size(), 3)
+	# 45 §3-3: 타이틀 구름 3(47 §4부터 뒤층)·김 5·반짝이 6·드론, 로비 김 2·반짝이 4
+	assert_eq(AmbientLayer.TITLE_BACK["clouds"].size(), 3)
 	assert_eq(AmbientLayer.TITLE["puffs"].size(), 5)
 	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 6)
 	assert_true(AmbientLayer.TITLE.has("drone_y"))
-	for c: Dictionary in AmbientLayer.TITLE["clouds"]:
-		assert_lt(float(c["y"]) + 32.0, 190.0, "하늘 띠 안")
+	for c: Dictionary in AmbientLayer.TITLE_BACK["clouds"]:
+		assert_lt(float(c["y"]), 190.0, "하늘 띠에서 출발")
 	assert_false(AmbientLayer.LOBBY.has("clouds"))
 	assert_false(AmbientLayer.LOBBY.has("drone_y"))
 	assert_eq(AmbientLayer.LOBBY["puffs"].size(), 2)
@@ -180,3 +180,84 @@ func test_config_points_visible_on_tall_screen() -> void:
 	for r in l.puffs + l.sparkles:
 		var c := _center(r)
 		assert_between(c.x, 0.0, 1080.0, "화면 안")
+
+
+# ---- 7g 오가는 구름·깜빡임 (구현사항 47 §3) ----
+
+const TITLE_ROOT := "res://assets/sprites/bg/title/"
+
+
+func test_sway_offset() -> void:
+	# edge 0: A sin(2πt/P + φ), i = 0 → P 18, φ 0
+	assert_almost_eq(AmbientLayer.sway_dx(0, 0, 4.5), 12.0, 0.001)
+	assert_almost_eq(AmbientLayer.sway_dx(0, 0, 13.5), -12.0, 0.001)
+	# i = 1 → P 20.5, φ 1.1
+	assert_almost_eq(AmbientLayer.sway_dx(1, 0, 2.0), 12.0 * sin(TAU * 2.0 / 20.5 + 1.1), 0.001)
+	# 가장자리 구름은 바깥쪽으로만 (0 ~ A)
+	for t in [0.0, 3.0, 9.0, 11.0, 17.0]:
+		assert_between(AmbientLayer.sway_dx(0, -1, t), -12.0, 0.0)
+		assert_between(AmbientLayer.sway_dx(0, 1, t), 0.0, 12.0)
+	assert_almost_eq(AmbientLayer.sway_dx(0, 1, 9.0), 12.0, 0.001)
+
+
+func test_sway_clouds_placed() -> void:
+	var cfg := {"sway": [{"tex": TITLE_ROOT + "cloud_0.png", "x": 138.0, "y": 4.0, "edge": 0}]}
+	var l := _layer(cfg)
+	assert_eq(l.sways.size(), 1)
+	var r := l.sways[0]
+	assert_eq(r.position, Vector2(138 * 3, 12))
+	assert_eq(r.scale, Vector2(3, 3))
+	l.advance(4.5)
+	assert_almost_eq(r.position.x, (138.0 + 12.0) * 3.0, 0.01)
+	assert_eq(r.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+
+
+func test_blinks_show_briefly() -> void:
+	var cfg := {"blinks": [
+		{"tex": TITLE_ROOT + "blink_0.png", "x": 244.0, "y": 368.0},
+		{"tex": TITLE_ROOT + "blink_1.png", "x": 314.0, "y": 500.0},
+	]}
+	var l := _layer(cfg)
+	assert_eq(l.blinks.size(), 2)
+	assert_eq(l.blinks[0].position, Vector2(244 * 3, 368 * 3))
+	assert_eq(l.blinks[0].scale, Vector2(3, 3))
+	assert_true(l.blinks[0].visible, "t 0: 첫 얼굴 감음")
+	assert_false(l.blinks[1].visible, "둘째는 1.37초 어긋남")
+	l.advance(0.2)
+	assert_false(l.blinks[0].visible)
+	l.advance(4.0 - 1.37 - 0.2 + 0.05)  # 둘째 t + 1.37 = 4.05 → 0.05
+	assert_true(l.blinks[1].visible)
+	assert_false(l.blinks[0].visible)
+
+
+func test_res_paths_and_missing() -> void:
+	assert_not_null(FactoryDeco.texture(TITLE_ROOT + "cloud_0.png"))
+	assert_null(FactoryDeco.texture("res://no/such.png"))
+	var l := _layer({"sway": [{"tex": "res://no/such.png", "x": 0.0, "y": 0.0, "edge": 0}],
+		"blinks": [{"tex": "res://no/such.png", "x": 0.0, "y": 0.0}]})
+	assert_eq(l.sways.size(), 0)
+	assert_eq(l.blinks.size(), 0)
+	l.advance(1.0)
+	assert_eq(l.get_child_count(), 0)
+
+
+func test_title_front_back_configs() -> void:
+	# 47 §4: 귀여운 구름은 뒤층으로, 앞층은 김·반짝이·드론·깜빡임
+	assert_eq(AmbientLayer.TITLE_BACK["clouds"].size(), 3)
+	assert_false(AmbientLayer.TITLE.has("clouds"))
+	assert_eq(AmbientLayer.TITLE["blinks"].size(), 3)
+	assert_true(AmbientLayer.TITLE.has("drone_y"))
+
+
+func test_a_back_cloud_passes_behind_chimneys() -> void:
+	# 최종 리뷰 I-2 (47 §4): 뒤층 구름 중 하나는 마을(굴뚝 꼭대기, 그림 y 205~)에 걸려 건물 뒤로 지나간다
+	var town := (load(UiTheme.TITLE_TOWN) as Texture2D).get_image()
+	var behind := false
+	for c: Dictionary in AmbientLayer.TITLE_BACK["clouds"]:
+		var tex := FactoryDeco.texture(c["tex"])
+		var y0 := int(c["y"])
+		for y in range(y0, mini(640, y0 + int(tex.get_height()))):
+			for x in 360:
+				if town.get_pixel(x, y).a > 0.5:
+					behind = true
+	assert_true(behind)

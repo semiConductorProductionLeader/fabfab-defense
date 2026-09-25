@@ -558,7 +558,7 @@ func test_title_blinks() -> void:
 func test_title_factory_background() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
-	assert_eq(t._bg.texture.resource_path, UiTheme.TITLE_BG)
+	assert_eq(t._bg.texture.resource_path, UiTheme.TITLE_SKY, "47 §4: 하늘 층")
 	assert_eq(t.tap_pill.position, Vector2(270, 1720), "언덕 위 알약 패널")
 	assert_eq(t.tap_pill.size, Vector2(540, 120))
 	assert_eq(t._tap.get_parent(), t.tap_pill, "글자는 패널 안")
@@ -611,8 +611,8 @@ func test_title_ambient_layer_above_background() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
 	assert_not_null(t.ambient)
-	assert_eq(t.ambient.get_index(), t._bg.get_index() + 1, "배경 바로 위, 글자 아래")
-	assert_eq(t.ambient.clouds.size(), 3)
+	assert_lt(t.ambient.get_index(), t._content.get_index(), "글자 아래")
+	assert_eq(t.ambient_back.clouds.size(), 3, "47 §4: 귀여운 구름은 뒤층")
 	assert_not_null(t.ambient.drone)
 
 
@@ -645,3 +645,56 @@ func test_lobby_ambient_layer() -> void:
 	assert_almost_eq(l.ambient.time, 0.5, 0.001, "step이 층을 진행")
 	l.fit_height(2424)
 	assert_eq(l.ambient.size, Vector2(1080, 2424))
+
+
+# ---- 7g 타이틀 층 분리 (구현사항 47 §4) ----
+
+func test_title_layer_order() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_not_null(t.town)
+	assert_eq(t.town.texture.resource_path, UiTheme.TITLE_TOWN)
+	var order := [t._bg, t.ambient_back, t.town, t.ambient, t._content]
+	for i in order.size() - 1:
+		assert_eq(order[i + 1].get_index(), order[i].get_index() + 1, "하늘 → 뒤층 → 마을 → 앞층 → 글자 (%d)" % i)
+	assert_eq(t.ambient_back.sways.size(), 7, "그림 구름 7조각")
+	assert_eq(t.ambient.blinks.size(), 3)
+	assert_eq(t.ambient.clouds.size(), 0)
+	for r: TextureRect in [t._bg, t.town]:
+		assert_eq(r.stretch_mode, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+		assert_eq(r.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(r.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_title_layers_fit_tall_screen() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	t.fit_height(2424)
+	for c: Control in [t._bg, t.town, t.ambient_back, t.ambient]:
+		assert_eq(c.size, Vector2(1080, 2424))
+	assert_almost_eq(t.ambient_back.origin.x, (1080.0 - 360.0 * 2424.0 / 640.0) / 2.0, 0.01)
+
+
+func test_title_advance_moves_both_layers() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	t.advance(1.0)
+	assert_almost_eq(t.ambient_back.time, 1.0, 0.001)
+	assert_almost_eq(t.ambient.time, 1.0, 0.001)
+
+
+func test_title_falls_back_to_single_picture() -> void:
+	# 47 §4: 하늘이나 마을이 없으면 7e처럼 한 장, 그림 구름·깜빡임 없음
+	var t: TitleScreen = autofree(TitleScreen.new("res://no/sky.png", UiTheme.TITLE_TOWN))
+	add_child(t)
+	assert_eq(t._bg.texture.resource_path, UiTheme.TITLE_BG)
+	assert_null(t.town)
+	assert_eq(t.ambient_back.sways.size(), 0)
+	assert_eq(t.ambient_back.clouds.size(), 3)
+	assert_eq(t.ambient.blinks.size(), 0)
+	t.advance(1.0)
+	t.fit_height(2424)
+	var t2: TitleScreen = autofree(TitleScreen.new(UiTheme.TITLE_SKY, "res://no/town.png"))
+	add_child(t2)
+	assert_eq(t2._bg.texture.resource_path, UiTheme.TITLE_BG)
+	assert_null(t2.town)

@@ -1,6 +1,6 @@
 class_name AmbientLayer
 extends Control
-## 움직이는 배경 층 (구현사항 45 §3): 그림 배경 위 구름·김·반짝이·드론.
+## 움직이는 배경 층 (구현사항 45 §3, 47 §3): 그림 배경 위 구름·김·반짝이·드론, 오가는 그림 구름, 눈 깜빡임.
 ## 설정은 배경 그림 픽셀(360×640) 좌표, 화면에는 배경과 같은 덮기 식으로 옮긴다. 시간만으로 정해진다 (advance).
 
 const IMG := Vector2(360, 640)
@@ -16,20 +16,46 @@ const DRONE_DELAY := 3.0
 const DRONE_FRAME := 48.0
 const DRONE_FRAMES := 4
 const DRONE_FPS := 8.0
+## 47 §3: 그림 구름이 제자리에서 오감, 웃는 건물 눈 깜빡임
+const SWAY_AMP := 12.0
+const SWAY_PERIOD := 18.0
+const SWAY_PERIOD_STEP := 2.5
+const SWAY_PHASE := 1.1
+const BLINK_PERIOD := 4.0
+const BLINK_TIME := 0.16
+const BLINK_STAGGER := 1.37
+const TITLE_ROOT := "res://assets/sprites/bg/title/"
 
 ## 긴 화면(1080×2424)에서도 보이는 그림 x 범위 (최종 리뷰 I-1: 덮기 식이라 좌우 약 37px가 잘린다)
 const SAFE_X := Vector2(40, 320)
 
-## 45 §3-3
-const TITLE := {
+## 타이틀 뒤층 (마을 뒤, 47 §4): 귀여운 구름(45 §3-3) + 그림 구름 (clouds.json과 같아야 함)
+const TITLE_BACK := {
 	"clouds": [
 		{"tex": "cloud_a", "x": 20.0, "y": 40.0, "speed": 5.0},
 		{"tex": "cloud_b", "x": 210.0, "y": 105.0, "speed": 8.0},
-		{"tex": "cloud_a", "x": 300.0, "y": 150.0, "speed": 3.5},
+		{"tex": "cloud_a", "x": 300.0, "y": 188.0, "speed": 3.5},
 	],
+	"sway": [
+		{"tex": TITLE_ROOT + "cloud_0.png", "x": 137.0, "y": 4.0, "edge": 0},
+		{"tex": TITLE_ROOT + "cloud_1.png", "x": 256.0, "y": 19.0, "edge": 1},
+		{"tex": TITLE_ROOT + "cloud_2.png", "x": 83.0, "y": 80.0, "edge": 0},
+		{"tex": TITLE_ROOT + "cloud_3.png", "x": 308.0, "y": 111.0, "edge": 1},
+		{"tex": TITLE_ROOT + "cloud_4.png", "x": 0.0, "y": 123.0, "edge": -1},
+		{"tex": TITLE_ROOT + "cloud_5.png", "x": 178.0, "y": 139.0, "edge": 0},
+		{"tex": TITLE_ROOT + "cloud_6.png", "x": 334.0, "y": 154.0, "edge": 1},
+	],
+}
+## 타이틀 앞층 (45 §3-3, 47 §4): 깜빡임은 blinks.json과 같아야 함
+const TITLE := {
 	"puffs": [Vector2(48, 211), Vector2(78, 211), Vector2(145, 251), Vector2(265, 241), Vector2(305, 245)],
 	"sparkles": [Vector2(212, 303), Vector2(105, 485), Vector2(196, 460), Vector2(262, 462), Vector2(103, 540), Vector2(142, 490)],
 	"drone_y": 70.0,
+	"blinks": [
+		{"tex": TITLE_ROOT + "blink_0.png", "x": 244.0, "y": 368.0},
+		{"tex": TITLE_ROOT + "blink_1.png", "x": 314.0, "y": 500.0},
+		{"tex": TITLE_ROOT + "blink_2.png", "x": 244.0, "y": 533.0},
+	],
 }
 const LOBBY := {
 	"puffs": [Vector2(44, 338), Vector2(316, 368)],
@@ -45,10 +71,14 @@ var clouds: Array[TextureRect] = []
 var puffs: Array[TextureRect] = []
 var sparkles: Array[TextureRect] = []
 var drone: TextureRect
+var sways: Array[TextureRect] = []
+var blinks: Array[TextureRect] = []
 var _cfg: Dictionary
 var _cloud_cfg: Array = []
 var _puff_at: Array = []
 var _sparkle_at: Array = []
+var _sway_cfg: Array = []
+var _blink_cfg: Array = []
 
 
 func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
@@ -70,6 +100,16 @@ func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
 		for p: Vector2 in cfg.get("sparkles", []):
 			_sparkle_at.append(p)
 			sparkles.append(_piece(sparkle_tex))
+	for c: Dictionary in cfg.get("sway", []):
+		var tex := FactoryDeco.texture(c["tex"])
+		if tex:
+			_sway_cfg.append(c)
+			sways.append(_piece(tex))
+	for c: Dictionary in cfg.get("blinks", []):
+		var tex := FactoryDeco.texture(c["tex"])
+		if tex:
+			_blink_cfg.append(c)
+			blinks.append(_piece(tex))
 	if cfg.has("drone_y"):
 		var sheet := FactoryDeco.texture(cfg.get("drone_tex", "drone"))
 		if sheet:
@@ -100,6 +140,14 @@ func advance(delta: float) -> void:
 ## 구름 왼쪽 끝 그림 x: 오른쪽으로 흐르다 360을 넘으면 -w에서 다시
 static func cloud_x(x0: float, speed: float, t: float, w: float) -> float:
 	return fposmod(x0 + speed * t + w, IMG.x + w) - w
+
+
+## i번째 그림 구름의 x 어긋남 (그림 px). edge ±1이면 그쪽 바깥으로만 (47 §3)
+static func sway_dx(i: int, edge: int, t: float) -> float:
+	var a := TAU * t / (SWAY_PERIOD + SWAY_PERIOD_STEP * i) + SWAY_PHASE * i
+	if edge == 0:
+		return SWAY_AMP * sin(a)
+	return edge * SWAY_AMP * (0.5 - 0.5 * cos(a))
 
 
 static func puff_alpha(p: float) -> float:
@@ -142,6 +190,15 @@ func _place() -> void:
 		var p := fposmod(time / SPARKLE_PERIOD + i * SPARKLE_STAGGER, 1.0)
 		_put_center(sparkles[i], _sparkle_at[i], 1.0)
 		sparkles[i].modulate.a = sparkle_alpha(p)
+	for i in sways.size():
+		var c: Dictionary = _sway_cfg[i]
+		sways[i].scale = Vector2.ONE * pixel_scale
+		sways[i].position = to_screen(Vector2(c["x"] + sway_dx(i, c["edge"], time), c["y"]))
+	for i in blinks.size():
+		var c: Dictionary = _blink_cfg[i]
+		blinks[i].scale = Vector2.ONE * pixel_scale
+		blinks[i].position = to_screen(Vector2(c["x"], c["y"]))
+		blinks[i].visible = fposmod(time + BLINK_STAGGER * i, BLINK_PERIOD) < BLINK_TIME
 	if drone:
 		_place_drone()
 

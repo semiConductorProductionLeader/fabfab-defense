@@ -8,9 +8,9 @@ const PIXEL := 3.0
 const HAZARD_H := 18.0
 
 
-## 조각 텍스처. 없으면 null
+## 조각 텍스처. name이 res://로 시작하면 그 경로 그대로 (47 §3). 없으면 null
 static func texture(name: String) -> Texture2D:
-	var path := ROOT + name + ".png"
+	var path := name if name.begins_with("res://") else ROOT + name + ".png"
 	if not ResourceLoader.exists(path):
 		return null
 	return load(path) as Texture2D

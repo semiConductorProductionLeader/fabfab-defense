@@ -127,3 +127,29 @@ func test_splash_assets() -> void:
 	assert_false(FileAccess.file_exists("res://assets/factoryJam.png"))
 	assert_false(ProjectSettings.get_setting("application/boot_splash/show_image", true))
 	assert_eq(ProjectSettings.get_setting("application/boot_splash/bg_color"), Color(1, 1, 1, 1))
+
+
+func test_title_layers() -> void:
+	# 7g 타이틀 층 (47 §2): 하늘·마을 360×640, 구름·깜빡임 조각 크기가 json과 같고 코드 상수와도 같다
+	for p in [UiTheme.TITLE_SKY, UiTheme.TITLE_TOWN]:
+		assert_true(ResourceLoader.exists(p), p)
+		if ResourceLoader.exists(p):
+			assert_eq((load(p) as Texture2D).get_size(), Vector2(360, 640), p)
+	var root := "res://assets/sprites/bg/title/"
+	var clouds: Array = JSON.parse_string(FileAccess.get_file_as_string(root + "clouds.json"))["clouds"]
+	var sway: Array = AmbientLayer.TITLE_BACK["sway"]
+	assert_eq(sway.size(), clouds.size())
+	for i in mini(sway.size(), clouds.size()):
+		var c: Dictionary = clouds[i]
+		var tex := load(root + c["name"] + ".png") as Texture2D
+		assert_eq(tex.get_size(), Vector2(c["w"], c["h"]), c["name"])
+		assert_eq(sway[i]["tex"], root + c["name"] + ".png")
+		assert_eq(Vector3(sway[i]["x"], sway[i]["y"], sway[i]["edge"]), Vector3(c["x"], c["y"], c["edge"]), c["name"])
+	var blinks: Array = JSON.parse_string(FileAccess.get_file_as_string(root + "blinks.json"))["blinks"]
+	var bl: Array = AmbientLayer.TITLE["blinks"]
+	assert_eq(bl.size(), blinks.size())
+	for i in mini(bl.size(), blinks.size()):
+		var b: Dictionary = blinks[i]
+		assert_eq((load(root + b["name"] + ".png") as Texture2D).get_size(), Vector2(b["w"], b["h"]), b["name"])
+		assert_eq(bl[i]["tex"], root + b["name"] + ".png")
+		assert_eq(Vector2(bl[i]["x"], bl[i]["y"]), Vector2(b["x"], b["y"]), b["name"])

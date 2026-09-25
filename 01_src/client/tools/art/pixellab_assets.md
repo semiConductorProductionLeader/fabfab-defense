@@ -113,3 +113,7 @@
 | `assets/sprites/fx_bg/puff.png`·`sparkle.png`·`lamp.png`·`hazard.png` | 손으로 찍음: `tools/art/make_fx_bits.py` | — |
 
 - 시범에서 쓰지 않은 것: HUD 띠 `e7442b4f…`(유리창 두 칸이 글자 자리와 안 맞음), 받침 판 `c16a68ff…`(두꺼운 틀·어두운 가운데), 김 `50040af1…`·`07ef58e3…`(얼굴이 들어감), 반짝이 `4b018590…`(작고 뭉개짐), 램프 `e7a8f8a8…`(전구 모양).
+
+## 7g 타이틀 층 분리 (2026-09-25)
+
+새 PixelLab 생성 없음. `bg/title/`의 하늘·마을·그림 구름 7조각은 `title_bg.png`를 `tools/art/split_title_layers.py`로 나눈 것(겹치면 원본과 같음을 도구가 확인), 눈 감은 조각 3개는 `tools/art/make_title_blinks.py`로 손으로 그린 것 (47 §2).
