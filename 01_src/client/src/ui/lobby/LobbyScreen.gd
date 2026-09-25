@@ -2,7 +2,7 @@ class_name LobbyScreen
 extends Control
 ## 로비 (구현사항 15 §4·§5): 상단 재화 줄 + 설정, 탭 내용, 하단 탭 4개, 로비 오버레이.
 
-## mode = "solo" | "random" | "friend"
+## mode = "solo" | "random" | "friend" | "tutorial"(95)
 signal play_requested(mode: String, local_player: int)
 ## 언어가 바뀌어 화면을 다시 만들어야 한다
 signal rebuild_requested
@@ -47,6 +47,8 @@ var confirm: ConfirmOverlay
 var resume_dialog: ConfirmOverlay
 var reconnect: ReconnectOverlay
 var toast: Toast
+## 튜토리얼 시작 안내: 같이 하기를 가리킨다 (95 §2)
+var guide_view: GuideView
 var _rejoiner: Rejoiner
 var _rejoin_deadline := 0
 var _bg: TextureRect
@@ -96,6 +98,11 @@ func _init(p_ctx: MetaContext) -> void:
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
 	toast = Toast.new(Vector2(140, 1560))
+	guide_view = GuideView.new()
+	guide_view.size = SCREEN
+	guide_view.clear_fill()
+	guide_view.skip_pressed.connect(func() -> void: confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _skip_tutorial))
+	overlay_root.add_child(guide_view)
 	shop_tab.setup(ctx, self)
 	pass_tab.setup(ctx, self)
 	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, box_result,
@@ -188,6 +195,7 @@ func fit_height(h: float) -> void:
 	for t in tabs:
 		t.size = Vector2(SCREEN.x, h - 340)
 	overlay_root.size = size
+	guide_view.size = size
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
 			n.fit_to_parent()
@@ -248,7 +256,6 @@ func back() -> void:
 	confirm.ask(tr("QUIT_CONFIRM"), func() -> void: quit_requested.emit())
 
 
-## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)
 ## 튜토리얼 판에서 못 받은 보상을 다시 받는다 (93 §4, 최종 리뷰 I1)
 func retry_tutorial_claim() -> void:
 	if ctx.profile.settings.get("tutorial_claim", false):
@@ -265,6 +272,7 @@ func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
 		refresh()
 
 
+## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)
 func offer_resume() -> void:
 	if ctx.server_url == "":
 		return
@@ -305,7 +313,11 @@ func open_mode(mode: String) -> void:
 		"solo":
 			play_requested.emit("solo", 0)
 		"random":
-			matchmaking.begin()
+			# 튜토리얼 전이면 매칭 대신 협동 튜토리얼 판 (95 §2)
+			if ctx.needs_tutorial():
+				play_requested.emit("tutorial", 0)
+			else:
+				matchmaking.begin()
 		"friend":
 			friend_room.begin()
 
@@ -327,6 +339,28 @@ func step(delta: float) -> void:
 	ambient.advance(delta)
 	if battle_tab.visible:
 		battle_tab.advance(delta)
+	_update_guide(delta)
+
+
+## 튜토리얼 전·전투 탭·팝업 없음일 때만 같이 하기 안내 (95 §2)
+func _update_guide(delta: float) -> void:
+	var show := ctx.needs_tutorial() and tab == TAB_BATTLE
+	if show:
+		for n in overlay_root.get_children():
+			if n is Overlay and n.visible:
+				show = false
+				break
+	if not show:
+		guide_view.hide_step()
+		return
+	var b := battle_tab.random_button
+	guide_view.show_step(tr("GUIDE_LOBBY_START"), Rect2(b.global_position - global_position, b.size))
+	guide_view.advance(delta)
+
+
+func _skip_tutorial() -> void:
+	ctx.finish_guide()
+	guide_view.hide_step()
 
 
 ## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게)

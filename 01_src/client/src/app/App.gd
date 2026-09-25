@@ -170,12 +170,8 @@ func show_splash() -> void:
 
 func show_title() -> void:
 	var t := TitleScreen.new()
-	# 첫 실행 (93 §1): 로비 대신 협동 튜토리얼 판
-	t.start_pressed.connect(func() -> void:
-		if ctx.needs_tutorial():
-			start_match("tutorial")
-		else:
-			show_lobby())
+	# 첫 실행도 로비: 전투 탭 안내가 같이 하기를 가리킨다 (95 §1)
+	t.start_pressed.connect(func() -> void: show_lobby())
 	_swap(t)
 
 
@@ -194,7 +190,7 @@ func show_lobby() -> LobbyScreen:
 	return l
 
 
-## mode = "solo" | "random" | "friend". 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
+## mode = "solo" | "random" | "friend" | "tutorial"(93·95). 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
 func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> void:
 	if mode == "tutorial":
 		_start_tutorial()

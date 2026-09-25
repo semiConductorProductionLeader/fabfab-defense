@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 93: 협동 튜토리얼 판 (타이틀 → 튜토리얼 → 완료·보상 → 로비)
+## 구현사항 93·95: 협동 튜토리얼 (타이틀 → 로비 안내 → 같이 하기 → 튜토리얼 판 → 완료·보상 → 로비)
 
 const PATH := "user://test_tutorial_profile.json"
 const E := 1788220800
@@ -33,11 +33,20 @@ func _tap() -> void:
 	(app.current as TitleScreen).tap()
 
 
+## 타이틀 → 로비 (전투 탭)
+func _lobby() -> LobbyScreen:
+	_tap()
+	var l := app.current as LobbyScreen
+	assert_not_null(l, "타이틀 → 로비")
+	l.step(0.016)
+	return l
+
+
 func _tutorial() -> MatchScreen:
 	app = _app()
-	_tap()
+	_lobby().battle_tab.random_button.pressed.emit()
 	var s := app.current as MatchScreen
-	assert_not_null(s, "타이틀 → 튜토리얼 판")
+	assert_not_null(s, "같이 하기 → 튜토리얼 판")
 	s.step(0.05)
 	return s
 
@@ -90,10 +99,10 @@ func test_skip_asks_then_lobby_without_reward() -> void:
 	assert_eq(app.ctx.profile.gold, g, "보상 없음")
 	assert_false(_saved().tutorial_rewarded)
 	assert_true(_saved().settings["guide_done"])
-	# 다음 실행은 로비
+	# 다음 실행은 안내 없는 로비
 	app = _app()
-	_tap()
-	assert_true(app.current is LobbyScreen)
+	var l := _lobby()
+	assert_false(l.guide_view.visible)
 
 
 func test_skip_cancel_keeps_tutorial() -> void:
@@ -111,11 +120,14 @@ func test_menu_leave_asks_same_confirm() -> void:
 	assert_eq(s.confirm.message_label.text, tr("TUTORIAL_SKIP_CONFIRM"))
 
 
-func test_rewarded_account_goes_to_lobby() -> void:
+func test_rewarded_account_has_no_lobby_guide() -> void:
 	app = _app()
 	app.ctx.profile.tutorial_rewarded = true
-	_tap()
-	assert_true(app.current is LobbyScreen)
+	var l := _lobby()
+	assert_false(l.guide_view.visible)
+	l.battle_tab.random_button.pressed.emit()
+	assert_eq(app.current, l, "보통 매칭")
+	assert_true(l.matchmaking.visible)
 
 
 func test_match_end_counts_as_finished() -> void:
@@ -184,3 +196,82 @@ func test_lobby_retries_pending_claim() -> void:
 	assert_eq(app.ctx.profile.gold, g + 1000)
 	assert_false(app.ctx.profile.settings["tutorial_claim"])
 	assert_true(l.toast.visible)
+
+
+## 95 §1·§2: 타이틀은 로비, 전투 탭 안내가 같이 하기를 가리킨다
+func test_title_goes_to_lobby_with_start_guide() -> void:
+	app = _app()
+	var l := _lobby()
+	assert_eq(l.tab, LobbyScreen.TAB_BATTLE)
+	var v := l.guide_view
+	assert_eq(v.get_parent(), l.overlay_root)
+	assert_eq(v.get_index(), 0, "팝업이 위에 덮게 첫 자식")
+	assert_true(v.visible)
+	assert_eq(v.label.text, tr("GUIDE_LOBBY_START"))
+	var btn := l.battle_tab.random_button.get_global_rect()
+	assert_true(v.glow.get_global_rect().encloses(btn), "빛 테두리가 같이 하기 둘레")
+	assert_true(Rect2(Vector2.ZERO, l.size).encloses(v.bubble.get_global_rect()), "말풍선이 화면 안")
+	assert_false(v.bubble.get_global_rect().intersects(btn), "말풍선이 버튼을 가리지 않음")
+	var sb: StyleBoxFlat = v.glow.get_theme_stylebox("panel")
+	assert_eq(sb.bg_color.a, 0.0, "버튼 색을 덮지 않게 빛 안쪽은 비움")
+	assert_eq(sb.shadow_size, 0, "그림자도 안쪽을 덮는다")
+
+
+func test_lobby_guide_hidden_on_other_tab_and_popup() -> void:
+	app = _app()
+	var l := _lobby()
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	l.step(0.016)
+	assert_false(l.guide_view.visible)
+	l.select_tab(LobbyScreen.TAB_BATTLE)
+	l.step(0.016)
+	assert_true(l.guide_view.visible)
+	l.settings.open()
+	l.step(0.016)
+	assert_false(l.guide_view.visible)
+
+
+func test_lobby_skip_ends_guide_then_normal_matching() -> void:
+	app = _app()
+	var l := _lobby()
+	l.guide_view.skip_button.pressed.emit()
+	assert_true(l.confirm.visible)
+	assert_eq(l.confirm.message_label.text, tr("TUTORIAL_SKIP_CONFIRM"))
+	l.confirm.ok_button.pressed.emit()
+	l.step(0.016)
+	assert_false(l.guide_view.visible)
+	assert_true(_saved().settings["guide_done"])
+	assert_eq(_saved().settings["guide_steps"].size(), MatchGuide.TUTORIAL_STEPS.size())
+	l.battle_tab.random_button.pressed.emit()
+	assert_true(l.matchmaking.visible, "보통 매칭")
+
+
+func test_solo_is_normal_solo_while_tutorial_pending() -> void:
+	app = _app()
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := app.current as MatchScreen
+	assert_not_null(s)
+	assert_false(s.tutorial)
+	assert_true(s.session.recording.config.solo)
+	# 최종 리뷰 I1: 혼자 하기 안내를 끝내거나 건너뛰어 튜토리얼 보상을 모르고 잃지 않게, 튜토리얼 전엔 안내 없음
+	assert_null(s.guide)
+	assert_false(s.guide_view.visible)
+	s.exit_requested.emit("lobby")
+	var l := app.current as LobbyScreen
+	l.step(0.016)
+	assert_true(l.guide_view.visible, "돌아온 로비에 다시 안내")
+
+
+func test_lobby_guide_text_fits_all_locales() -> void:
+	app = _app()
+	var v := _lobby().guide_view
+	var font := v.label.get_theme_font("font")
+	var fs := v.label.get_theme_font_size("font_size")
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t := tr("GUIDE_LOBBY_START")
+		assert_ne(t, "GUIDE_LOBBY_START", loc)
+		var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
+		assert_true(h <= v.label.size.y, "%s 높이 %d" % [loc, h])
+	TranslationServer.set_locale(prev)

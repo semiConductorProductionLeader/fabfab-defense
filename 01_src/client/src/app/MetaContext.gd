@@ -198,6 +198,16 @@ func needs_tutorial() -> bool:
 	return not profile.settings.get("guide_done", false) and not profile.tutorial_rewarded
 
 
+## 안내·튜토리얼을 끝으로 저장 (완료·건너뛰기 모두, 93 §4·95 §3)
+func finish_guide() -> void:
+	profile.settings["guide_done"] = true
+	var steps: Array = profile.settings["guide_steps"]
+	for st in MatchGuide.TUTORIAL_STEPS:
+		if not steps.has(st):
+			steps.append(st)
+	save()
+
+
 ## 튜토리얼 보상 (93 §4). 이미 받았으면 실패(DENIED)
 func claim_tutorial(cb: Callable) -> void:
 	if server != null:

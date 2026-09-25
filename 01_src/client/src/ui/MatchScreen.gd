@@ -223,7 +223,9 @@ func _begin(transport: Transport, local_player: int) -> void:
 	if tutorial and ctx != null:
 		guide = MatchGuide.new([], true)
 	else:
-		guide = MatchGuide.new(gs.get("guide_steps", [])) if ctx != null and not gs.get("guide_done", false) else null
+		# 튜토리얼 전이면 판 안내 없음: 끝내거나 건너뛰면 튜토리얼 보상을 모르고 잃는다 (95 최종 리뷰 I1)
+		var show: bool = ctx != null and not gs.get("guide_done", false) and not ctx.needs_tutorial()
+		guide = MatchGuide.new(gs.get("guide_steps", [])) if show else null
 	_refresh()
 
 
@@ -992,12 +994,7 @@ func _zone_rect(z: int) -> Rect2:
 
 ## 안내 기록을 끝으로 (완료·건너뛰기 모두)
 func _mark_guide_done() -> void:
-	ctx.profile.settings["guide_done"] = true
-	var steps: Array = ctx.profile.settings["guide_steps"]
-	for st in MatchGuide.TUTORIAL_STEPS:
-		if not steps.has(st):
-			steps.append(st)
-	ctx.save()
+	ctx.finish_guide()
 
 
 ## 모든 단계 끝 (또는 판이 먼저 끝남): 판을 멈추고 보상 → 완료 창
