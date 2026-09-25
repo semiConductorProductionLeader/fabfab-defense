@@ -13,6 +13,7 @@ static func start_wave(state: MatchState, defs: Defs, number: int) -> void:
 	wv.is_boss = w.is_boss
 	var sched: Array[PackedInt32Array] = []
 	var extra := maxi(0, SimConst.SPAWN_STREAMS - defs.map.loop_paths.size())
+	var limit := defs.rules.normal_wave_ticks
 	for ei in w.entries.size():
 		var e: Dictionary = w.entries[ei]
 		var half := maxi(1, int(e["interval_ticks"]) / 2)
@@ -21,7 +22,11 @@ static func start_wave(state: MatchState, defs: Defs, number: int) -> void:
 			sched.append(PackedInt32Array([t, ei, i, e["enemy_index"]]))
 			# 루프가 줄 수보다 적으면 같은 적을 반 간격 늦게 더 낸다 → 적 수는 협동과 같다
 			for k in extra:
-				sched.append(PackedInt32Array([t + (k + 1) * half, ei, i, e["enemy_index"]]))
+				var t2 := t + (k + 1) * half
+				# 일반 웨이브는 제한 시간 안에 (넘으면 다음 웨이브가 스케줄을 바꿔 적이 빠진다, 7u 리뷰 I-1)
+				if not w.is_boss and t < limit:
+					t2 = mini(t2, limit - 1)
+				sched.append(PackedInt32Array([t2, ei, i, e["enemy_index"]]))
 	sched.sort_custom(_schedule_less)
 	wv.schedule = sched
 	state.emit(SimConst.Ev.WAVE_STARTED, {"wave": number, "boss": w.is_boss})

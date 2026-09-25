@@ -96,3 +96,23 @@ func test_solo_boss_wave_has_two_bosses_per_boss_entry() -> void:
 	WaveSystem.start_wave(s.state, s.defs, 10)
 	WaveSystem.start_wave(c.state, c.defs, 10)
 	assert_eq(s.state.wave.schedule.size(), c.state.wave.schedule.size() * 2)
+
+
+## 7u 리뷰 I-1: 두 번째 줄도 일반 웨이브 제한 시간 안에 모두 나온다 (모든 웨이브 적 수 = 협동)
+func test_solo_second_stream_fits_every_normal_wave() -> void:
+	var s := TestSim.make(7, true)
+	var c := TestSim.make(7, false)
+	var limit: int = s.defs.rules.normal_wave_ticks
+	for n in range(1, s.defs.waves.size() + 1):
+		WaveSystem.start_wave(s.state, s.defs, n)
+		WaveSystem.start_wave(c.state, c.defs, n)
+		assert_eq(s.state.wave.schedule.size(), c.state.wave.schedule.size() * 2, "웨이브 %d" % n)
+		if s.defs.waves[n - 1].is_boss:
+			continue
+		var c_max := 0
+		for row in c.state.wave.schedule:
+			c_max = maxi(c_max, row[0])
+		if c_max >= limit:
+			continue
+		for row in s.state.wave.schedule:
+			assert_lt(row[0], limit, "웨이브 %d 두 번째 줄 시각 %d" % [n, row[0]])
