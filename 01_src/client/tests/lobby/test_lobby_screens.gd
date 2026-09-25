@@ -948,7 +948,7 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero/base.png", "71 §3: 파란 로봇을 뺀 바탕")
 	assert_eq(b.hero.size, Vector2(768, 640))
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - 556 - 640) / 2)))
+	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - BattleTab.BOTTOM_GROUP - 136 - 640) / 2)))
 	assert_eq(b.normal_button.get_parent(), b.diff_pill)
 	assert_eq(b.hard_button.get_parent(), b.diff_pill)
 	assert_eq(UiTheme.kit_name(b.diff_pill.get_theme_stylebox("panel")), "panel_cream")
@@ -1153,7 +1153,7 @@ func test_unit_detail_title_in_ribbon() -> void:
 ## 69 §4: 크림 탭 안 버튼 속 이름은 흰 글자 + 외곽선, 등급 머리글은 외곽선
 func test_units_tab_button_labels_white() -> void:
 	var l := _lobby()
-	var lab: Label = l.units_tab.unit_labels["silicon"]
+	var lab: Label = l.units_tab.level_labels["silicon"]
 	assert_eq(lab.theme, UiTheme.shared())
 	assert_eq(lab.get_theme_color("font_color"), UiTheme.TEXT)
 	assert_eq(lab.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
@@ -1198,3 +1198,104 @@ func test_solo_icon_has_margin() -> void:
 	var used := img.get_used_rect()
 	assert_true(used.position.x >= 1 and used.position.y >= 1, "왼쪽·위 여백 %s" % used)
 	assert_true(used.end.x <= img.get_width() - 1 and used.end.y <= img.get_height() - 1, "오른쪽·아래 여백 %s" % used)
+
+
+## 107 §2: 유닛 상세 그림 뒤 = 등급 바탕
+func test_unit_detail_icon_on_grade_panel() -> void:
+	var l := _lobby()
+	for id in ["silicon", "transistor", "gaming_pc"]:
+		l.unit_detail.show_unit(id)
+		var g: int = app.ctx.defs.unit_by_id[id].grade
+		assert_eq(UiTheme.kit_name(l.unit_detail.icon_panel.get_theme_stylebox("panel")), UiTheme.GRADE_KITS[g], id)
+
+
+func _texts(n: Node) -> Array[String]:
+	var out: Array[String] = []
+	for c in n.find_children("*", "Label", true, false):
+		out.append((c as Label).text)
+	return out
+
+
+## 107 §3: 클래시로얄식 카드 — 등급 바탕, 이름 없음, Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
+func test_unit_cards_clash_style() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	var ul := app.ctx.meta.unit_levels()
+	var t := l.units_tab
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	for u: UnitDef in app.ctx.defs.units:
+		var b: Button = t.unit_buttons[u.id]
+		assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), UiTheme.GRADE_KITS[u.grade], u.id)
+		assert_false(app.ctx.vd.name_of("units", u.id) in _texts(b), "카드에 이름 없음 " + u.id)
+		assert_eq(t.level_labels[u.id].text, "Lv 1")
+	var need: int = ul["upgrade_cards"][0]
+	assert_eq(t.card_texts["silicon"].get_theme_color("font_color"), UiTheme.TEXT, "막대 글자는 흰 글자 + 외곽선")
+	assert_eq(t.card_texts["silicon"].get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	assert_eq(t.card_texts["silicon"].text, "0/%d" % need)
+	assert_eq(t.card_bars["silicon"].size.x, 0.0)
+	assert_eq(t.card_bars["silicon"].color, UnitsTab.BAR_BLUE)
+	p.gold = 100000
+	p.cards["silicon"] = need
+	t.refresh()
+	assert_eq(t.card_texts["silicon"].text, "%d/%d" % [need, need])
+	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "가득")
+	assert_eq(t.card_bars["silicon"].color, UnitsTab.BAR_GREEN, "강화 가능 초록")
+	p.cards["silicon"] = need * 2
+	t.refresh()
+	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "넘쳐도 가득까지")
+	p.unit_levels["germanium"] = ul["max_level"]
+	t.refresh()
+	assert_eq(t.level_labels["germanium"].text, "Lv %d" % ul["max_level"])
+	assert_eq(t.card_texts["germanium"].text, tr("UPGRADE_MAX"))
+	assert_eq(t.card_bars["germanium"].size.x, UnitsTab.BAR.x)
+	t.unit_buttons["silicon"].pressed.emit()
+	assert_eq(l.unit_detail.title_label.text, app.ctx.vd.name_of("units", "silicon"), "누르면 이름")
+
+
+## 글자 폭 (현재 글자 크기)
+func _tw(l: Label) -> float:
+	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+
+
+## 107 §1: 1.3배 글자에도 유닛·설비 상세 글자가 창 안 (긴 스킬 이름·큰 재화 수, 세 언어)
+func test_details_fit_panel_all_locales() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.gold = 1234567
+	p.parts = 9999
+	p.cores = 999
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for id in ["gaming_pc", "silicon"]:
+			l.unit_detail.show_unit(id)
+			var d := l.unit_detail
+			for lb: Label in [d.cost_label, d.skills_label]:
+				assert_lte(lb.position.x + lb.size.x, d.panel.size.x - 20, "%s %s 칸이 창 안" % [loc, id])
+			assert_lte(_tw(d.cost_label), d.cost_label.size.x, "%s %s 비용" % [loc, id])
+			assert_lte(d.skills_label.get_minimum_size().y, d.skills_label.size.y, "%s %s 스킬 줄" % [loc, id])
+			assert_lte(d.skills_label.position.y + d.skills_label.size.y, d.level_label.position.y, "%s 스킬이 단계 위" % loc)
+			for s in d.stats_label.text.split("\n"):
+				var w := d.stats_label.get_theme_font("font").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, d.stats_label.get_theme_font_size("font_size")).x
+				assert_lte(w, d.stats_label.size.x, "%s %s: %s" % [loc, id, s])
+		l.facility_detail.show_facility("cleanroom_filter")
+		var f := l.facility_detail
+		assert_lte(_tw(f.cost_label), f.cost_label.size.x, "%s 설비 비용 %s" % [loc, f.cost_label.text])
+	TranslationServer.set_locale(prev)
+
+
+## 107 §1: 패스 탭 프리미엄 구매 버튼 글자가 버튼 안에 (세 언어, 탭을 연 뒤)
+func test_pass_premium_button_text_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var l := _lobby()
+		l.select_tab(LobbyScreen.TAB_PASS)
+		await wait_process_frames(3)
+		var b := l.pass_tab.premium_button
+		var sb := b.get_theme_stylebox("normal")
+		var cw := b.size.x - sb.content_margin_left - sb.content_margin_right
+		var fs := b.get_theme_font_size("font_size")
+		var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_lte(tw, cw, "%s: %s (fs %d)" % [loc, b.text, fs])
+	TranslationServer.set_locale(prev)

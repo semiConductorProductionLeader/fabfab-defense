@@ -99,7 +99,8 @@ func test_lobby_in_japanese() -> void:
 	for u in DataFiles.load_raw()["units"]:
 		if u["id"] == "silicon":
 			unit_ja = u["name"]["ja"]
-	assert_string_contains(l.units_tab.unit_labels["silicon"].text, unit_ja)
+	l.units_tab.unit_buttons["silicon"].pressed.emit()
+	assert_eq(l.unit_detail.title_label.text, unit_ja, "이름은 상세 제목 (107 §3)")
 	TranslationServer.set_locale("en")
 
 

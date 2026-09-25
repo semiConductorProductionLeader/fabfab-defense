@@ -49,6 +49,7 @@ func refresh() -> void:
 	var c: Dictionary = btn["cost"]
 	cost_label.text = "" if c.is_empty() else tr("COST_FACILITY").format({
 		"parts": c["parts"], "have_parts": p.parts, "gold": c["gold"], "have_gold": p.gold})
+	UiKit.fit(cost_label, 36)  # 큰 재화 수도 창 안 (107 §1)
 	var s: int = btn["state"]
 	action_button.disabled = s != LobbyModel.ACQUIRE and s != LobbyModel.LEVEL_UP
 	action_button.text = tr(LobbyModel.state_key(s))

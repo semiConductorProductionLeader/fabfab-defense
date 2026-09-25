@@ -29,12 +29,13 @@ const _ENEMY := {
 	"boss_hacker": Color(0.5, 0.25, 0.95),
 }
 
+## 등급 색 = 등급 버튼 스킨의 가운데 색 (UiTheme.GRADE_KITS, 107 §2)
 const _GRADE := [
-	Color(0.55, 0.55, 0.58),
-	Color(0.3, 0.75, 0.35),
-	Color(0.25, 0.5, 0.95),
-	Color(0.7, 0.35, 0.9),
-	Color(1.0, 0.7, 0.15),
+	Color("9fb5c0"),
+	Color("8fd91d"),
+	Color("56a4e6"),
+	Color("b564da"),
+	Color("ef9b37"),
 ]
 
 

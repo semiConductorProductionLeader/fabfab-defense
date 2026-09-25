@@ -65,6 +65,17 @@ func test_unit_rows_sorted_and_upgradable() -> void:
 	assert_eq(srv["owned"], 5, "전설은 코어 수")
 
 
+## 107 §3: 카드 막대 — 다음 강화에 필요한 카드(전설은 코어), 최대 레벨은 0
+func test_unit_rows_need() -> void:
+	var ul := meta.unit_levels()
+	var row := func(id: String) -> Dictionary:
+		return LobbyModel.unit_rows(p, meta, defs).filter(func(r: Dictionary) -> bool: return r["unit_id"] == id)[0]
+	assert_eq(row.call("silicon")["need"], ul["upgrade_cards"][0])
+	assert_eq(row.call("server")["need"], ul["upgrade_cores"][0], "전설은 코어")
+	p.unit_levels["silicon"] = ul["max_level"]
+	assert_eq(row.call("silicon")["need"], 0, "최대")
+
+
 func test_unit_stats_include_level_bonus() -> void:
 	var u := _u("silicon")
 	var base := LobbyModel.unit_stats(p, meta, defs, "silicon")

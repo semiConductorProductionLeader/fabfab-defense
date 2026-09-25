@@ -261,3 +261,35 @@ func test_edge_press_is_not_cancelled_by_squish() -> void:
 	await wait_process_frames(2)
 	get_tree().root.size = old
 	assert_signal_emit_count(b, "pressed", 1)
+
+
+## 107 §1: 글자만 있는 버튼도 긴 글자에 커지지 않고 글자를 줄인다 (UiKit.button이 정한 크기에서 시작)
+func test_plain_text_button_shrinks_font_not_button() -> void:
+	var b := UiKit.button(_host(), Vector2.ZERO, Vector2(300, 100), "프리미엄 구매 ₩9,900", 34) as UiButton
+	await wait_process_frames(2)
+	assert_eq(b.size, Vector2(300, 100))
+	var fs: int = b.layout_parts()["font_size"]
+	assert_lt(fs, UiTheme.fs(34))
+	assert_gte(fs, UiButton.MIN_FONT)
+	assert_lte(_text_w(b, fs), _content(b).size.x)
+	assert_eq(b.get_theme_font_size("font_size"), fs, "그리는 크기도 같다")
+	b.text = "짧게"
+	await wait_process_frames(2)
+	assert_eq(b.layout_parts()["font_size"], UiTheme.fs(34), "짧아지면 원래 크기")
+	assert_eq(b.get_theme_font_size("font_size"), UiTheme.fs(34))
+
+
+## 107 §1: 만든 뒤 글자를 바꿔도(패스 탭 refresh) 그리는 크기가 칸에 맞는다
+func test_plain_text_button_fits_text_set_later() -> void:
+	var b := UiKit.button(_host(), Vector2.ZERO, Vector2(400, 110), "", 34) as UiButton
+	await wait_process_frames(2)
+	b.text = "프리미엄 구매 ₩9,900"
+	await wait_process_frames(3)
+	assert_eq(b.size, Vector2(400, 110))
+	var fs := b.get_theme_font_size("font_size")
+	assert_lte(_text_w(b, fs), _content(b).size.x, "그리는 크기 %d" % fs)
+	# 버튼이 실제로 그리는 글자(모양 잡힌 글자)도 줄어든 크기여야 한다: clip을 잠깐 끄고 최소 폭으로 잰다
+	b.clip_text = false
+	var shaped := b.get_minimum_size().x
+	b.clip_text = true
+	assert_lte(shaped, b.size.x, "모양 잡힌 글자 폭")

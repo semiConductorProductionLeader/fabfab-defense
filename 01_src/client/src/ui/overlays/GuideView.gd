@@ -5,7 +5,8 @@ extends Control
 
 signal skip_pressed
 
-const BUBBLE := Vector2(760, 240)
+## 107 §1: 글자 1.3배에 세 줄이 들어가게 760×240 → 840×270
+const BUBBLE := Vector2(840, 270)
 const FONT := 34
 const MARGIN := 40.0
 ## 대상 ↔ 화살표 끝 / 화살표 길이 / 꼬리

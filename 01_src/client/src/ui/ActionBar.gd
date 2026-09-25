@@ -72,6 +72,7 @@ func _init() -> void:
 
 func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> void:
 	coin_label.text = str(state.players[zone].coins)
+	UiKit.fit(coin_label, 40)  # 네 자리 코인도 칩 안 (107 §1)
 	chip_label.text = str(state.players[zone].chips)
 	var sb := HudModel.slot_button(state, defs, zone)
 	slot_state = sb["state"]

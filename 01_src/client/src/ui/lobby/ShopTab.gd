@@ -324,7 +324,7 @@ func _box_card(id: String, pos: Vector2) -> void:
 func _diamond_card(id: String, pos: Vector2, best: bool) -> void:
 	var c := _card(id, pos, Vector2(320, 440))
 	_art(c, id, ShopLayout.product_art(id), Vector2(50, 22), Vector2(220, 220))
-	var n := UiKit.label(c, Vector2(10, 244), Vector2(300, 70), 50, HORIZONTAL_ALIGNMENT_CENTER)
+	var n := UiKit.label(c, Vector2(10, 244), Vector2(300, 70), 44, HORIZONTAL_ALIGNMENT_CENTER)
 	n.theme = UiTheme.shared()
 	n.add_theme_color_override("font_color", Color("7fe8ff"))
 	n.text = str(ShopLayout.diamond_amount(ctx.meta, id))
@@ -345,6 +345,7 @@ func _special_card(id: String, pos: Vector2) -> void:
 	var d := UiKit.label(c, Vector2(20, 244), Vector2(450, 76), 24, HORIZONTAL_ALIGNMENT_CENTER)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.text = _product_text(ctx.meta.product(id))
+	UiKit.fit_wrap(d, 24, 76)  # 두 줄이 버튼을 덮지 않게 (107 §1)
 	product_desc[id] = d
 	_product_button(c, id, Vector2(25, 322), Vector2(440, 88))
 

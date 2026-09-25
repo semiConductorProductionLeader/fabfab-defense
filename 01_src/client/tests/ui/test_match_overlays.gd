@@ -408,3 +408,83 @@ func test_emote_bubble_cream() -> void:
 		var p: Panel = b.get_child(0)
 		assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "panel_cream")
 		assert_eq(b.text_label.get_theme_color("font_color"), UiTheme.INK)
+
+
+## 107 §2: 슬롯 결과 릴 바탕 = 그 유닛 등급 스킨
+func test_slot_reels_use_grade_skin() -> void:
+	screen.action_bar.slot_button.pressed.emit()
+	_steps(11)
+	assert_eq(screen.slot_overlay.revealed, 3)
+	for i in 3:
+		var id: String = _state().players[0].pending_slot[i]
+		var g: int = screen.defs.unit_by_id[id].grade
+		assert_eq(UiTheme.kit_name(screen.slot_overlay.reel_button(i).get_theme_stylebox("normal")), UiTheme.GRADE_KITS[g], id)
+
+
+## 107 §2: 조합 결과 칸 = 결과 등급, 가진 재료 = 재료 등급, 없는 재료 = 어두운 회색 + 그림 흐림
+func test_recipe_cells_use_grade_skin() -> void:
+	_give(0, "silicon", 0)
+	screen.action_bar.recipe_button.pressed.emit()
+	screen.recipe_overlay.select_grade(2)
+	screen.step(0.0)
+	var r: RecipeDef = null
+	for x in screen.defs.recipes:
+		if x.result == "transistor":
+			r = x
+	var ro := screen.recipe_overlay
+	assert_eq(UiTheme.kit_name(ro.result_cell(r.index).get_theme_stylebox("panel")), "btn_blue")
+	var mats: Array = RecipeBookModel.rows(_state(), screen.defs, 0, 2).filter(func(x): return x["recipe_index"] == r.index)[0]["materials"]
+	for j in mats.size():
+		var cell: Panel = ro.material_cell(r.index, j)
+		var icon: TextureRect = cell.get_child(0)
+		if mats[j]["id"] == "silicon":
+			assert_eq(UiTheme.kit_name(cell.get_theme_stylebox("panel")), "btn_grey", "가진 커먼 재료")
+			assert_eq(icon.modulate.a, 1.0)
+		else:
+			assert_eq(UiTheme.kit_name(cell.get_theme_stylebox("panel")), "", "없는 재료는 등급 스킨 아님")
+			assert_eq((cell.get_theme_stylebox("panel") as StyleBoxTexture).modulate_color, RecipeOverlay.MISSING)
+			assert_almost_eq(icon.modulate.a, RecipeOverlay.MISSING_ICON_ALPHA, 0.001)
+
+
+## 107 §1: 강화 등급 이름이 단계 글자에 닿지 않는다 (세 언어)
+func test_upgrade_grade_names_fit_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var o := UpgradeOverlay.new()
+		add_child_autofree(o)
+		for n: Label in o.grade_names:
+			var w := n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x
+			assert_lte(n.position.x + w, 280.0, "%s %s" % [loc, n.text])
+	TranslationServer.set_locale(prev)
+
+
+func _label_w(n: Label) -> float:
+	return n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x
+
+
+## 107 §1 (최종 리뷰 I-1): 슬롯 릴·조합 결과 이름이 칸 안 (세 언어, 모든 유닛)
+func test_slot_and_recipe_names_fit_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	var so := screen.slot_overlay
+	var ro := screen.recipe_overlay
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for u: UnitDef in screen.defs.units:
+			so.open_result(0, [u.id, u.id, u.id] as Array[String])
+			so.revealed = 3
+			so._refresh_reels()
+			assert_lte(_label_w(so._names[0]), SlotOverlay.REEL.x, "%s 슬롯 %s" % [loc, so._names[0].text])
+		so.close()
+		screen.action_bar.recipe_button.pressed.emit()
+		var seen := 0
+		for g in RecipeOverlay.GRADES:
+			ro.select_grade(g)
+			screen.step(0.0)
+			for n in ro._rows_root.get_children():
+				if n is Label:
+					seen += 1
+					assert_lte(_label_w(n), 200.0, "%s 조합 %s" % [loc, n.text])
+		assert_gt(seen, 10, "조합 이름을 봤다")
+		ro.close()
+	TranslationServer.set_locale(prev)
