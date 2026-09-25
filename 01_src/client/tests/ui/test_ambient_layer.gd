@@ -336,6 +336,42 @@ func test_belt_floor_scrolls_backward_on_y() -> void:
 	assert_gte(fl.size.y, 62.0 + th)
 
 
+## 53 §2: "frames" 바닥 — 가로로 붙인 장 중 d mod 장 수번째를 상자(w×h)에 보인다
+func _frames_data(w: int) -> Dictionary:
+	var data := BELT_DATA.duplicate(true)
+	data["lanes"][0]["floors"] = [{"tex": "belt_bottom_floor0", "x": 10, "y": 540, "w": w, "h": 19, "axis": "frames"}]
+	return data
+
+
+func test_belt_frames_floor_picks_frame_by_distance() -> void:
+	var l := _belt_layer(_frames_data(3))
+	var fl: TextureRect = l.belt_floors[0][0]
+	var tw := fl.texture.get_width()
+	var n := tw / 3
+	assert_gt(n, 1, "시험 그림이 여러 장")
+	var fbox := fl.get_parent() as Control
+	assert_true(fbox.clip_contents)
+	assert_eq(fbox.position, Vector2(10 * 3, 0))
+	assert_eq(fbox.size, Vector2(3 * 3, 19 * 3), "상자는 한 장 크기")
+	assert_ne(fl.stretch_mode, TextureRect.STRETCH_TILE, "이어 붙이지 않음")
+	assert_eq(fl.size, Vector2(tw, 19))
+	assert_eq(fl.position, Vector2.ZERO, "d 0 → 0번째 장")
+	l.advance(0.25)  # d = 2
+	assert_eq(fl.position, Vector2(-(2 % n) * 3 * 3, 0))
+	l.advance(float(n) / 8.0)  # d = 2 + n → 되감김
+	assert_eq(fl.position, Vector2(-(2 % n) * 3 * 3, 0))
+
+
+func test_belt_frames_floor_bad_width() -> void:
+	# 폭이 그림보다 넓으면 한 장, 0이면 그 바닥만 빠짐 (멈추지 않음)
+	var l := _belt_layer(_frames_data(1000))
+	l.advance(1.0)
+	assert_eq(l.belt_floors[0][0].position, Vector2.ZERO)
+	var l0 := _belt_layer(_frames_data(0))
+	l0.advance(1.0)
+	assert_eq(l0.belt_floors[0].size(), 0)
+
+
 func test_belt_chips_follow_path() -> void:
 	var l := _belt_layer()
 	var chips: Array = l.belt_chips[0]
