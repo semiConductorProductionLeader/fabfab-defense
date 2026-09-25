@@ -6,12 +6,19 @@ const ROOT := "res://assets/sprites/map/"
 const TILES := ["spawn_gate"]
 const BG_ROOT := "res://assets/sprites/bg/"
 ## 판 위 여백 = 공장 벽, 아래 여백 = 컨베이어 (43 §4). 화면 고정 (반전과 무관)
-const WALL := "match_wall"
+## 벽은 끊김 없는 한 바퀴 그림을 오른쪽으로 흘린다 (79 §3)
+const WALL := "match_wall_loop"
 const BELT := "match_belt"
 ## 위 여백 130~240 + 보드 윗면 아래로 10px (보드가 덮음)
 const WALL_RECT := Rect2(0, 130, 1080, 120)
 ## 보드 앞면(1212~1244) 바로 아래 ~ 아래 받침(1345) 위
 const BELT_RECT := Rect2(0, 1243, 1080, 102)
+## 벽 한 바퀴 = 그림 폭 289 × 배율 3 (화면 px)
+const WALL_PERIOD := 867.0
+## 벽 흐름 속도 (화면 px/초, 아래 컨베이어보다 느리게 — 배경이라 눈을 빼앗지 않게)
+const WALL_SPEED := 20.0
+## 벽 그림 높이 (배율 = WALL_RECT 높이 / 이 값 = 3)
+const WALL_TEX_H := 40.0
 ## 컨베이어 반복 주기 = 벨트 그림 폭 38 × 배율 3 (화면 px)
 const BELT_PERIOD := 114.0
 ## 컨베이어 흐름 속도 (화면 px/초, 판 배속과 무관한 연출)

@@ -15,6 +15,8 @@ const MOOD_TIME := 1.2
 const BLINK_PERIOD := 3.3
 const BLINK_TIME := 0.16
 const BLINK_OFFSET := 0.41
+## 표정 시간표가 되풀이되는 주기 (7과 3.3의 공배수, 초)
+const CYCLE := 231.0
 const SHEET := "res://assets/sprites/bg/wall_faces.png"
 const META := "res://assets/sprites/bg/wall_faces.json"
 

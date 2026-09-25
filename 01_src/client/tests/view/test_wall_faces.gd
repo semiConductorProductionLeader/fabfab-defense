@@ -84,3 +84,10 @@ func test_load_reads_meta() -> void:
 	assert_eq(d["cell"], Vector2(10, 7))
 	assert_eq((d["faces"] as Array).size(), 12)
 	assert_true(d["sheet"] is Texture2D)
+
+
+func test_cycle_repeats() -> void:
+	# 표정 시간표는 CYCLE마다 똑같이 되풀이된다 (MapView가 시각을 감아도 끊김 없음)
+	for i in 12:
+		for t in [0.0, 1.3, 50.7, 123.4]:
+			assert_eq(WallFaces.expr_at(i, t), WallFaces.expr_at(i, t + WallFaces.CYCLE), "%d %s" % [i, t])
