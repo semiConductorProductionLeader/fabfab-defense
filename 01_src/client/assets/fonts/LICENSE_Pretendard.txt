@@ -1,4 +1,0 @@
-Pretendard (Pretendard-Medium.otf)
-Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard)
-Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
-Copied from the previous title (FabDefense) assets.

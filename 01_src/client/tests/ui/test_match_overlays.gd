@@ -234,7 +234,9 @@ func test_fast_label_fits_all_locales() -> void:
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
 		l.text = tr("TIME_SEC").format({"n": 120})
+		UiKit.fit(l, Hud.FAST_FONT)  # refresh가 하는 대로 (105 §2)
 		assert_lte(l.get_minimum_size().x, l.size.x, "%s: %s" % [loc, l.text])
+		assert_gte(l.get_theme_font_size("font_size"), UiButton.MIN_FONT)
 	TranslationServer.set_locale(prev)
 
 
@@ -289,7 +291,7 @@ func test_result_ribbon_red_on_win_grey_on_lose() -> void:
 	assert_eq(o.ribbon.size, Vector2(640, 120))
 	assert_eq(o.ribbon.position, Vector2(130, -40))
 	assert_eq(o.title_label.text, tr("RESULT_WIN"))
-	assert_eq(o.title_label.get_theme_font_size("font_size"), 64)
+	assert_eq(o.title_label.get_theme_font_size("font_size"), UiTheme.fs(64))
 	_state().outcome = SimConst.Outcome.LOSE_COUNTER
 	o.show_outcome(_state(), 0, false)
 	assert_eq(UiTheme.kit_name(o.ribbon.get_theme_stylebox("panel")), "btn_grey")

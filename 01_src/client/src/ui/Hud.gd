@@ -16,6 +16,8 @@ var fast_chip: Panel
 var counter_chip: Panel
 var wave_label: Label
 var time_label: Label
+## 빠른 처치 남은 초 글자 크기 (넘치면 줄임, 105 §2)
+const FAST_FONT := 30
 var fast_label: Label
 var counter_label: Label
 ## 카운터 위험도 막대: 바탕과 채움
@@ -40,7 +42,7 @@ func _init() -> void:
 	time_chip = _chip(204, 170, "clock")
 	time_label = _chip_label(time_chip, 36)
 	fast_chip = _chip(382, 150, "speed")
-	fast_label = _chip_label(fast_chip, 30)
+	fast_label = _chip_label(fast_chip, FAST_FONT)
 	fast_chip.visible = false
 	counter_chip = _chip(540, 240, "enemy")
 	counter_label = _chip_label(counter_chip, 32)
@@ -77,18 +79,23 @@ func _chip(x: int, w: int, icon_name: String) -> Panel:
 
 
 func _chip_label(chip: Panel, font_size: int) -> Label:
-	return UiKit.label(chip, Vector2(60, floorf(_chip_cy() - 30)), Vector2(chip.size.x - 70, 60), font_size)
+	var l := UiKit.label(chip, Vector2(60, floorf(_chip_cy() - 30)), Vector2(chip.size.x - 70, 60), font_size)
+	l.clip_text = true  # 칸 폭 고정 — 넘치면 refresh의 UiKit.fit이 글자를 줄인다
+	return l
 
 
 func refresh(state: MatchState, defs: Defs) -> void:
 	wave_label.text = "%d/%d" % [maxi(1, state.wave.number), defs.rules.wave_count]
+	UiKit.fit(wave_label, 36)
 	time_label.text = tr("TIME_SEC").format({"n": HudModel.seconds_left(state, defs)})
+	UiKit.fit(time_label, 36)
 	# 보스 웨이브는 빨간 칩 + 흰 글자 (57 §4)
 	UiKit.set_panel_color(time_chip, BOSS_CHIP if state.wave.is_boss else UiTheme.SLOT)
 	var fast := HudModel.fast_kill_seconds_left(state, defs)
 	fast_chip.visible = fast >= 0
 	if fast >= 0:
 		fast_label.text = tr("TIME_SEC").format({"n": fast})
+		UiKit.fit(fast_label, FAST_FONT)
 	var n := state.enemies.size()
 	counter_label.text = "%d/%d" % [n, state.counter_limit]
 	var level := HudModel.counter_level(state)

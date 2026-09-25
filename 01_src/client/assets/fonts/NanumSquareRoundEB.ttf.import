@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://4815saxtfi23"
-path="res://.godot/imported/NotoSansJP.ttf-2659246e986fc2d136c17e42de851678.fontdata"
+uid="uid://cj4m8sfcvqsvn"
+path="res://.godot/imported/NanumSquareRoundEB.ttf-441a50ff3cdef11f64a979ed13418d2a.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/NotoSansJP.ttf"
-dest_files=["res://.godot/imported/NotoSansJP.ttf-2659246e986fc2d136c17e42de851678.fontdata"]
+source_file="res://assets/fonts/NanumSquareRoundEB.ttf"
+dest_files=["res://.godot/imported/NanumSquareRoundEB.ttf-441a50ff3cdef11f64a979ed13418d2a.fontdata"]
 
 [params]
 

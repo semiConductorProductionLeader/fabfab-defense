@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dlgjvt0qr3an5"
-path="res://.godot/imported/Pretendard-Medium.otf-38b7e8428b68ea05158620404bacd677.fontdata"
+uid="uid://2jn45cvdkp0j"
+path="res://.godot/imported/MPLUSRounded1c-ExtraBold.ttf-9d74343956a030d0b46de2c37d3be9b7.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-Medium.otf"
-dest_files=["res://.godot/imported/Pretendard-Medium.otf-38b7e8428b68ea05158620404bacd677.fontdata"]
+source_file="res://assets/fonts/MPLUSRounded1c-ExtraBold.ttf"
+dest_files=["res://.godot/imported/MPLUSRounded1c-ExtraBold.ttf-9d74343956a030d0b46de2c37d3be9b7.fontdata"]
 
 [params]
 

@@ -4,7 +4,7 @@ extends GutTest
 
 func test_shared_is_single_instance() -> void:
 	assert_eq(UiTheme.shared(), UiTheme.shared())
-	assert_eq(UiTheme.shared().default_font_size, 36)
+	assert_eq(UiTheme.shared().default_font_size, UiTheme.fs(36))  # 105 §2
 
 
 ## 63 §4-2: 버튼 종류마다 색별 PixelLab 스킨, 눌림·켜진 토글 = 노랑, 꺼짐 = 회색
@@ -221,3 +221,38 @@ func test_grade_text_outline() -> void:
 	assert_eq(l.get_theme_color("font_color"), ViewPalette.grade_color(3))
 	assert_eq(l.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
 	assert_eq(l.get_theme_color("font_outline_color"), UiTheme.OUTLINE)
+
+
+## 105 §2: 모든 글자 1.1배
+func test_text_scale() -> void:
+	assert_eq(UiTheme.TEXT_SCALE, 1.1)
+	assert_eq(UiTheme.fs(40), 44)
+	assert_eq(UiTheme.fs(36), 40)
+	assert_eq(UiTheme.shared().default_font_size, UiTheme.fs(36))
+	var root := Control.new()
+	add_child_autofree(root)
+	var l := UiKit.label(root, Vector2.ZERO, Vector2(400, 60), 40)
+	assert_eq(l.get_theme_font_size("font_size"), 44)
+	var b := UiKit.button(root, Vector2.ZERO, Vector2(400, 100), "x", 36)
+	assert_eq(b.get_theme_font_size("font_size"), 40)
+	var t := Toast.new()
+	root.add_child(t)
+	assert_eq(t.text_label.get_theme_font_size("font_size"), UiTheme.fs(38))
+
+
+## 105 §2: UiKit.fit — fs(base)에서 시작, 칸에 안 맞으면 줄이되 MIN_FONT 밑으로는 안 간다, 칸은 늘지 않는다
+func test_fit_shrinks_to_floor() -> void:
+	var host := Control.new()
+	host.theme = UiTheme.shared()
+	add_child_autofree(host)
+	var l := UiKit.label(host, Vector2.ZERO, Vector2(200, 60), 30)
+	l.text = "12"
+	UiKit.fit(l, 30)
+	assert_eq(l.get_theme_font_size("font_size"), UiTheme.fs(30))
+	l.text = "아주 아주 긴 글자가 칸을 넘친다"
+	UiKit.fit(l, 30)
+	assert_eq(l.get_theme_font_size("font_size"), UiButton.MIN_FONT)
+	assert_eq(l.size.x, 200.0)
+	l.text = "12"
+	UiKit.fit(l, 30)
+	assert_eq(l.get_theme_font_size("font_size"), UiTheme.fs(30), "짧아지면 다시 커진다")

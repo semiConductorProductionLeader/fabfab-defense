@@ -73,7 +73,7 @@ func float_text(pos: Vector2, text: String, color: Color = Color.WHITE, duration
 	var lb := Label.new()
 	lb.text = text
 	lb.modulate = color
-	lb.add_theme_font_size_override("font_size", 30)
+	lb.add_theme_font_size_override("font_size", UiTheme.fs(30))
 	lb.position = pos - Vector2(60, 40)
 	lb.size = Vector2(120, 40)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -25,7 +25,7 @@ var title_label: Label
 var close_button: Button
 ## build_panel에 준 y (1920 높이 기준). 화면이 더 길면 open에서 가운데로 옮긴다
 var _panel_y := 0.0
-var _title_font := TITLE_FONT
+var _title_font := UiTheme.fs(TITLE_FONT)
 var _dim: ColorRect
 
 
@@ -62,7 +62,7 @@ func build_panel(pos: Vector2, panel_size: Vector2, title: String) -> void:
 
 ## 리본 크기·스킨·글자 크기를 바꾼다 (결과 화면은 더 크게, 패배는 회색 — 69 §3). 가로 가운데 유지
 func set_ribbon(w: float, h: float, font_size: int, kit: String) -> void:
-	_title_font = font_size
+	_title_font = UiTheme.fs(font_size)
 	ribbon.position.x = (panel.size.x - w) / 2.0
 	ribbon.size = Vector2(w, h)
 	ribbon.add_theme_stylebox_override("panel", UiTheme.kit_box(kit, UiTheme.BUTTON_FALLBACK["RedButton"] if kit == "btn_red" else UiTheme.DISABLED))

@@ -29,7 +29,7 @@ func show_items(items: Array) -> void:
 		var l := Label.new()
 		l.custom_minimum_size = Vector2(780, 70)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 40)
+		l.add_theme_font_size_override("font_size", UiTheme.fs(40))
 		l.text = LobbyModel.item_text(it, ctx.vd)
 		list.add_child(l)
 		rows.append(l)

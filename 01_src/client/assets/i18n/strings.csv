@@ -78,8 +78,8 @@ MAX_SPEED,최대 배속 {n}×,Max speed {n}×,最大 {n}倍速
 PASS_TAG,(패스),(Pass),（パス）
 MODE_SOLO,혼자 하기,Solo,ひとりで
 MODE_RANDOM,랜덤 매칭,Random match,ランダムマッチ
-MODE_FRIEND,친구 초대,Invite a friend,フレンド招待
-COOP_START,같이 하기!,Play Together!,いっしょにプレイ!
+MODE_FRIEND,친구와 함께,With a Friend,フレンドと一緒に
+COOP_START,협동 시작!,Start Co-op!,協力スタート!
 MATCHING,동료 찾는 중…,Finding a partner…,仲間を探しています…
 CANCEL,취소,Cancel,キャンセル
 START_SOLO,혼자 시작,Start solo,ひとりで開始
@@ -216,7 +216,7 @@ GUIDE_COUNTER,쌓인 적이 한도를 넘으면 패배! 카운터를 지켜봐�
 GUIDE_SKIP,건너뛰기,Skip,スキップ
 GUIDE_PARTNER,동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요,Your partner is here! Defend this wave together,仲間が来たよ！隣の仲間と一緒にこのウェーブを守ろう
 PARTNER_HELLO,안녕! 같이 막자!,Hi! Let's defend together!,よろしく！一緒に守ろう！
-GUIDE_LOBBY_START,"""같이 하기!""를 눌러 동료와 첫 판을 시작해요","Tap ""Play Together!"" to start your first match with a partner",「いっしょにプレイ!」を押して仲間と最初のゲームを始めよう
+GUIDE_LOBBY_START,"""협동 시작!""을 눌러 동료와 첫 판을 시작해요","Tap ""Start Co-op!"" to start your first match with a partner",「協力スタート!」を押して仲間と最初のゲームを始めよう
 TUTORIAL_DONE,튜토리얼 완료!,Tutorial complete!,チュートリアル完了！
 TUTORIAL_GO,같이 하러 가기,Play together,一緒に遊ぶ
 TUTORIAL_SKIP_CONFIRM,튜토리얼을 그만할까요? 튜토리얼 보상은 받을 수 없어요,Quit the tutorial? You won't get the tutorial reward,チュートリアルをやめますか？報酬はもらえません

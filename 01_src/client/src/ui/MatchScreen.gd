@@ -768,11 +768,7 @@ func _refresh_partner_tag() -> void:
 	var t := tr("PARTNER_OUT" if left else "PARTNER")
 	if partner_label.text != t:
 		partner_label.text = t
-		var fs := 30
-		var font := partner_label.get_theme_font("font")
-		while fs > 22 and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > partner_label.size.x:
-			fs -= 2
-		partner_label.add_theme_font_size_override("font_size", fs)
+		UiKit.fit(partner_label, 30)
 	UiKit.set_panel_color(partner_tag, UiTheme.DISABLED if left else MapView.PARTNER_SIDE)
 
 

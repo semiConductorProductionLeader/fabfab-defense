@@ -135,3 +135,20 @@ func test_boss_chip_text_white() -> void:
 	WaveSystem.start_wave(sim.state, sim.defs, 10)
 	hud.refresh(sim.state, sim.defs)
 	assert_eq(hud.time_label.get_theme_color("font_color"), UiTheme.TEXT)
+
+
+## 105 §2: 글자가 커져도 보스 첫 "120초"·두 자리 웨이브가 칩 칸을 넘지 않는다
+func test_time_and_wave_labels_fit_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	WaveSystem.start_wave(sim.state, sim.defs, sim.defs.rules.wave_count)
+	sim.state.wave.is_boss = true
+	sim.state.wave.elapsed = 0
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		hud.refresh(sim.state, sim.defs)
+		for pair in [[hud.time_label, 100.0], [hud.wave_label, 114.0]]:
+			var l: Label = pair[0]
+			var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			assert_eq(l.size.x, pair[1], "%s: 칸이 늘지 않음" % loc)
+			assert_lte(w, l.size.x, "%s: %s" % [loc, l.text])
+	TranslationServer.set_locale(prev)

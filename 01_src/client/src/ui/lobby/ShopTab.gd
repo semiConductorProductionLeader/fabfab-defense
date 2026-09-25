@@ -230,7 +230,7 @@ func _fill_daily() -> void:
 			name.text = tr("CUR_" + String(o["kind"]).to_upper())
 		(daily_plates[i] as Panel).self_modulate = GRADE_PLATE[clampi(grade, 0, GRADE_PLATE.size() - 1)]
 		UiKit.grade_text(name, grade)
-		name.add_theme_font_size_override("font_size", 32)
+		name.add_theme_font_size_override("font_size", UiTheme.fs(32))
 		_shrink_to_fit(name)
 		daily_counts[i].text = tr("DAILY_COUNT").format({"n": o["count"]})
 

@@ -37,7 +37,7 @@ func test_title_inside_ribbon() -> void:
 	assert_eq(o.title_label.text, "제목")
 	assert_eq(o.title_label.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
 	assert_true(_inside(o.title_label.get_rect(), Rect2(Vector2.ZERO, o.ribbon.size)))
-	assert_eq(o.title_label.get_theme_font_size("font_size"), 44)
+	assert_eq(o.title_label.get_theme_font_size("font_size"), UiTheme.fs(44))
 
 
 func test_empty_title_hides_ribbon() -> void:
@@ -54,11 +54,11 @@ func test_long_title_shrinks_to_fit() -> void:
 	var o := _overlay()
 	o.set_title("Transistor Amplifier Supreme Deluxe")
 	var fs := o.title_label.get_theme_font_size("font_size")
-	assert_lt(fs, 44)
+	assert_lt(fs, UiTheme.fs(44))
 	assert_gte(fs, Overlay.TITLE_MIN_FONT)
 	assert_lte(o.title_label.get_minimum_size().x, o.title_label.size.x)
 	o.set_title("짧음")
-	assert_eq(o.title_label.get_theme_font_size("font_size"), 44, "짧은 제목은 다시 원래 크기")
+	assert_eq(o.title_label.get_theme_font_size("font_size"), UiTheme.fs(44), "짧은 제목은 다시 원래 크기")
 
 
 func test_close_button_is_red_x() -> void:

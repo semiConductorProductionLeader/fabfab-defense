@@ -76,6 +76,7 @@ static func server_url(args: PackedStringArray) -> String:
 ## 저장된 언어 (빈 값 = 기기 언어, 지원하지 않으면 영어)
 func apply_locale() -> void:
 	TranslationServer.set_locale(resolve_locale(ctx.profile.settings.get("locale", ""), OS.get_locale_language()))
+	UiTheme.apply_locale_font(TranslationServer.get_locale())
 
 
 static func resolve_locale(setting: String, os_lang: String) -> String:

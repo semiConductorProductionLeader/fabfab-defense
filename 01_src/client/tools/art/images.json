@@ -335,15 +335,16 @@
  {
   "out": "assets/sprites/ui/mode_solo.png",
   "args": {
-   "width": 32,
-   "height": 32,
+   "width": 40,
+   "height": 40,
    "no_background": true,
    "view": "side",
    "outline": "single color black outline",
    "detail": "medium detail",
-   "description": "one cute round blue robot head smiling and waving, isolated object, cute casual game icon"
+   "description": "one cute round blue robot head smiling and waving one small hand, centered with a little empty transparent space around it, cute casual game icon"
   },
-  "tool": "create_image_pixen"
+  "tool": "create_image_pixen",
+  "post": "내용만 잘라 32×32 가운데 (105 §4)"
  },
  {
   "out": "assets/sprites/ui/mode_random.png",
