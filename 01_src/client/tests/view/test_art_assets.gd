@@ -213,6 +213,70 @@ func test_title_belt_unders_have_no_chip_colors() -> void:
 			assert_eq(warm, 0, o["tex"])
 
 
+func test_title_belt_glow_rings_are_gone() -> void:
+	# 51 §1: 합류점·경사의 빛 고리는 지운다 — 덮개에 빛 색이 없고, 경사 빛 판 자리에 고리 테(크림색)가 안 남음
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var base := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	base.convert(Image.FORMAT_RGBA8)
+	for l: Dictionary in data["lanes"]:
+		for key: String in ["under", "over"]:
+			for o: Dictionary in l[key]:
+				var img := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+				img.convert(Image.FORMAT_RGBA8)
+				var glow := 0
+				for y in img.get_height():
+					for x in img.get_width():
+						var c := img.get_pixel(x, y)
+						if c.a > 0.5 and c.b > 0.67 and c.b >= c.r + 0.12 and c.get_luminance() > 0.59:
+							glow += 1
+				assert_eq(glow, 0, o["tex"] + " 빛 색")
+				if key == "under":
+					base.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(o["x"], o["y"]))
+		if l["name"] == "ramp":
+			assert_eq(l["floors"].size(), 0, "경사는 폭이 달라 바닥을 흘리지 않음")
+	var ring := 0
+	for y in range(450, 489):
+		for x in range(238, 293):
+			var c := base.get_pixel(x, y)
+			if c.get_luminance() > 0.88 and c.r >= c.b:
+				ring += 1
+	assert_eq(ring, 0, "경사 빛 판 테")
+
+
+func test_title_belt_covers_inside_clip() -> void:
+	# 51 최종 리뷰: 덮개가 길 상자 밖으로 나가면 잘려서 지운 것이 다시 보인다 (합류점 하늘색 1px)
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	for l: Dictionary in data["lanes"]:
+		var clip := Rect2i(l["clip"][0], l["clip"][1], l["clip"][2], l["clip"][3])
+		for key: String in ["under", "over"]:
+			for o: Dictionary in l[key]:
+				var sz := (load(root + o["tex"] + ".png") as Texture2D).get_size()
+				var r := Rect2i(o["x"], o["y"], int(sz.x), int(sz.y))
+				assert_true(clip.encloses(r), "%s %s ⊂ %s" % [o["tex"], r, clip])
+
+
+func test_title_ramp_rails_keep_width() -> void:
+	# 51 최종 리뷰 I-1·I-2: 경사 빛 판 자리의 행마다 밝은 레일 칸이 좌우 3칸씩만 (레일 두 겹·판 흔적 없음)
+	var img := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	for l: Dictionary in data["lanes"]:
+		if l["name"] == "ramp":
+			for o: Dictionary in l["under"]:
+				var c := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+				c.convert(Image.FORMAT_RGBA8)
+				img.blend_rect(c, Rect2i(Vector2i.ZERO, c.get_size()), Vector2i(o["x"], o["y"]))
+	for y in range(456, 486):
+		var light := 0
+		for x in range(238, 293):
+			if img.get_pixel(x, y).get_luminance() > 0.72:
+				light += 1
+		assert_eq(light, 6, "행 %d 밝은 레일 칸 (3+3)" % y)
+
+
 func test_title_big_chip_is_erased() -> void:
 	# 49 §1: 아래 벨트 가운데 큰 칩(처리 장치)과 빛 고리는 지운다 — 가운데 (106, 530)을 덮개가 벨트 색으로 덮는다
 	var root := "res://assets/sprites/bg/title/"

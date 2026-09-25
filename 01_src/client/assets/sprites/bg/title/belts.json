@@ -27,9 +27,9 @@
   {
    "name": "drop",
    "clip": [
-    180,
+    174,
     500,
-    38,
+    54,
     56
    ],
    "floors": [],
@@ -50,7 +50,7 @@
    "under": [
     {
      "tex": "belt_drop_under0",
-     "x": 181,
+     "x": 178,
      "y": 501
     }
    ],
@@ -94,11 +94,6 @@
      "tex": "belt_bottom_under0",
      "x": 81,
      "y": 512
-    },
-    {
-     "tex": "belt_bottom_under1",
-     "x": 170,
-     "y": 540
     }
    ],
    "over": []
@@ -262,22 +257,12 @@
   {
    "name": "ramp",
    "clip": [
-    243,
+    238,
     421,
-    45,
+    55,
     68
    ],
-   "floors": [
-    {
-     "tex": "belt_ramp_floor0",
-     "x": 249,
-     "y": 441,
-     "w": 32,
-     "h": 48,
-     "axis": "y",
-     "dir": 1
-    }
-   ],
+   "floors": [],
    "path": [
     [
      265,
@@ -300,8 +285,8 @@
     },
     {
      "tex": "belt_ramp_under1",
-     "x": 247,
-     "y": 463
+     "x": 238,
+     "y": 456
     }
    ],
    "over": []

@@ -34,16 +34,15 @@ STATIC_CHIPS = {
 # under 아래 덮개 (지우기·빛 판), over 위 덮개 (앞 물건)
 LANES = [
     # drop이 먼저: 내려온 칩은 아래 벨트 바닥·칩 뒤로 들어간다 (최종 리뷰 I-3)
-    {"name": "drop", "clip": [180, 500, 38, 56],
+    {"name": "drop", "clip": [174, 500, 54, 56],
      "floors": [],
      "path": [[198, 494], [198, 548]], "fade": [10, 12],
-     "under": [("erase_row", (180, 500, 218, 540), ["d0", "d1"], (182, 216))],
+     "under": [("erase_row", (174, 500, 228, 540), ["d0", "d1"], (182, 216), "glow")],
      "over": []},
     {"name": "bottom", "clip": [0, 508, 231, 51],
      "floors": [[0, 540, 231, 19, (38, 540, 47, 559), "x", 1]],  # 칩 윤곽 없는 열 (최종 리뷰 I-2)
      "path": [[-20, 549], [251, 549]], "fade": [0, 0],
-     "under": [("erase_row", (76, 508, 140, 540), ["big"], (78, 140), True),
-               ("glow", (170, 540, 231, 559), ["d1"])],
+     "under": [("erase_row", (76, 508, 140, 540), ["big"], (78, 140), "glow_rect")],
      "over": []},
     {"name": "right", "clip": [298, 540, 62, 19],
      "floors": [[302, 540, 58, 19, (306, 540, 314, 559), "x", 1]],
@@ -60,11 +59,11 @@ LANES = [
     {"name": "stair", "clip": [41, 478, 32, 62],
      "floors": [[41, 478, 32, 62, (41, 482, 73, 490), "y", 1]],
      "path": [], "fade": [0, 0], "under": [], "over": []},
-    {"name": "ramp", "clip": [243, 421, 45, 68],
-     "floors": [[249, 441, 32, 48, (249, 444, 281, 452), "y", 1]],
+    {"name": "ramp", "clip": [238, 421, 55, 68],
+     "floors": [],  # 경사가 아래로 넓어져 같은 폭 조각이 맞지 않음 (51 §1) — 칩만 움직임
      "path": [[265, 414], [265, 505]], "fade": [14, 0],
      "under": [("erase_row", (243, 419, 288, 446), ["e0"], (244, 287)),
-               ("glow", (240, 452, 291, 489), ["e1"])],
+               ("erase_ramp", (238, 456, 293, 486), [], (246, 243), (279, 282), (444, 452), (456, 486))],
      "over": []},
 ]
 
@@ -146,9 +145,11 @@ def build_cover(p, kind, spec):
         return sprite_from(px, lambda x, y: p[x, y])
     if kind == "erase_row":
         c0, c1 = spec[2]
-        if len(spec) > 3 and spec[3]:
-            # 빛 고리까지 지움 (처리 장치를 통째로 없앨 때)
+        mode = spec[3] if len(spec) > 3 else None
+        if mode in ("glow", "glow_rect"):
+            # 빛 고리까지 지움 (51 §1), glow_rect는 칩 상자 전체도 (처리 장치를 통째로 없앨 때)
             masks |= grow({(x, y) for x in range(x0, x1) for y in range(y0, y1) if is_glow(p[x, y])}, 1)
+        if mode == "glow_rect":
             for n in names:
                 bx0, by0, bx1, by1 = STATIC_CHIPS[n]
                 masks |= {(x, y) for x in range(bx0, bx1) for y in range(by0, by1)}
@@ -175,6 +176,32 @@ def build_cover(p, kind, spec):
                     break
             filled[(x, y)] = pick if pick is not None else p[x + dx, y + dy]
         return sprite_from(px, lambda x, y: filled[(x, y)])
+    if kind == "erase_ramp":
+        # 경사 빛 판을 통째로 (51 §1, 최종 리뷰 I-1·I-2): 행마다 레일 안쪽 폭 [L, R)을 위(y 450)→아래(y 480)로
+        # 이어 잡고, 안쪽은 깨끗한 줄(8px 주기), 레일(어두운 테-밝은 3-어두운 테 5px)은 y 450 레일을 옮겨 그린다.
+        # 레일 밖은 빛 고리 칸만 같은 행 바깥쪽 초록으로
+        (lt, lb), (rt, rb), (r0, r1), (ya, yb) = spec[2], spec[3], spec[4], spec[5]
+        ring = lambda c: is_glow(c) or lum(c) > 185 or c[0] > c[2] + 30
+        green = lambda c: c[1] > c[0] + 30 and not is_glow(c)
+        out = {}
+        for y in range(ya, yb):
+            f = min(1.0, max(0.0, (y - 450) / 30))
+            L, R = round(lt + (lb - lt) * f), round(rt + (rb - rt) * f)
+            sy = r0 + (y - r0) % (r1 - r0)
+            for x in range(x0, x1):
+                if L <= x < R:
+                    out[(x, y)] = p[min(max(x, lt), rt - 1), sy]
+                elif L - 5 <= x < L:
+                    out[(x, y)] = p[lt - 5 + (x - (L - 5)), 450]
+                elif R <= x < R + 5:
+                    out[(x, y)] = p[rt + (x - R), 450]
+                elif ring(p[x, y]):
+                    step = -1 if x < L else 1
+                    q = x
+                    while x0 <= q < x1 and not green(p[q, y]):
+                        q += step
+                    out[(x, y)] = p[q, y] if x0 <= q < x1 else p[x, y]
+        return sprite_from(set(out), lambda x, y: out[(x, y)])
     raise ValueError(kind)
 
 
