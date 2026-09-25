@@ -1167,3 +1167,11 @@ func test_hero_motion_runs_on_battle_tab_only() -> void:
 	l.select_tab(LobbyScreen.TAB_BATTLE)
 	l.select_tab(LobbyScreen.TAB_BATTLE)
 	assert_eq(l.battle_tab.hero.get_child_count(), 1, "탭을 오가도 조각이 쌓이지 않음")
+
+
+## 105 §4: 혼자 하기 아이콘이 잘려 보이지 않게 네 변에 투명 여백
+func test_solo_icon_has_margin() -> void:
+	var img := (load("res://assets/sprites/ui/mode_solo.png") as Texture2D).get_image()
+	var used := img.get_used_rect()
+	assert_true(used.position.x >= 1 and used.position.y >= 1, "왼쪽·위 여백 %s" % used)
+	assert_true(used.end.x <= img.get_width() - 1 and used.end.y <= img.get_height() - 1, "오른쪽·아래 여백 %s" % used)
