@@ -633,13 +633,13 @@ func _touches_clear(img: Image, x: int, y: int) -> bool:
 
 
 
-## 63 §3: UI 부품 한 벌 — kit.json의 스킨 10장, 모서리 투명·가운데 불투명, 여백 합 < 크기, 늘어나는 칸이 한결같다
+## 63 §3: UI 부품 한 벌 — kit.json의 스킨 13장 (109: 카드 막대 셋 더함), 모서리 투명·가운데 불투명, 여백 합 < 크기, 늘어나는 칸이 한결같다
 func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	assert_eq(m.size(), 10)
-	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint"]:
+	assert_eq(m.size(), 13)
+	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint", "bar_track", "bar_green", "bar_blue"]:
 		assert_true(m.has(n), n)
 	for n: String in m:
 		var tex: Texture2D = load(UiTheme.KIT_DIR + n + ".png")
