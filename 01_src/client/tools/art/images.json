@@ -185,6 +185,6 @@
    "detail": "medium detail"
   },
   "tool": "create_image_pixen",
-  "note": "뒤처리: animate_image(frame_count 4, action "propeller spinning fast, drone hovering and bobbing gently in place") → 1~4번 칸을 48×48 가로로 이어 붙임 (45 §2)"
+  "note": "뒤처리: animate_image(frame_count 4, action \"propeller spinning fast, drone hovering and bobbing gently in place\") → 1~4번 칸을 48×48 가로로 이어 붙임 (45 §2)"
  }
 ]
