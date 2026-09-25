@@ -27,7 +27,7 @@ func test_attack_frames_are_five() -> void:
 	var tex: AtlasTexture = f.get_frame_texture(ViewData.ATTACK_ANIM, 0)
 	assert_eq(tex.region.size, vd.unit_texture("silicon").get_size(), "공격 칸 = 정지 크기 (73 §3)")
 	var last: AtlasTexture = vd.unit_attack_frames("tungsten").get_frame_texture(ViewData.ATTACK_ANIM, 4)
-	assert_eq(last.region, Rect2(44, 44, 44, 44), "5번째 프레임 = 2행 2열")
+	assert_eq(last.region, Rect2(48, 48, 48, 48), "5번째 프레임 = 2행 2열")
 
 
 func test_name_of_uses_locale() -> void:

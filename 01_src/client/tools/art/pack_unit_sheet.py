@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PixelLab 캐릭터(남쪽)를 유닛 정지 그림 + 공격 시트로 만든다 (구현사항 73 §3).
 사용: pack_unit_sheet.py <unit_id> <character_id> <attack_animation> [out_dir]
-결과: <grade>/unit_<id>_sheet.png (정사각 SIDE), unit_<id>_sheet_attack.png (3열 2행, 5프레임, 칸마다 SIDE)
+결과: <grade>/unit_<id>_sheet.png (정사각 SIDE 48), unit_<id>_sheet_attack.png (3열 2행, 5프레임, 칸마다 SIDE)
 자르기 창: 정지 그림 내용의 가로 가운데·아랫변(발 아래 1px)에 맞춘 SIDE×SIDE. 공격 프레임도 같은 창으로 잘라 캐릭터가 제자리에 선다."""
 import io, json, os, re, subprocess, sys
 from PIL import Image
@@ -11,7 +11,7 @@ from pixellab import call
 HERE = os.path.dirname(os.path.abspath(__file__))
 UNITS = os.path.join(HERE, "..", "..", "assets", "sprites", "units")
 GRADE_DIRS = ["common", "uncommon", "rare", "unique", "legendary"]
-SIDE = 44
+SIDE = 48
 FRAMES = 5
 
 
@@ -26,7 +26,7 @@ def urls(cid, anim):
     text = "\n".join(c.get("text", "") for c in m["result"]["content"])
     still = re.search(r"^\s+south: (https://\S+/rotations/south\.png\S*)", text, re.M).group(1)
     lines = text.splitlines()
-    start = next(i for i, l in enumerate(lines) if re.match(r"\s+%s.*\s—" % re.escape(anim), l))
+    start = next(i for i, l in enumerate(lines) if re.match(r"\s+%s\s+—" % re.escape(anim), l))
     mm = re.match(r"\s+south: (.*)", lines[start + 1])
     return still, [u.strip() for u in mm.group(1).split(",")]
 
@@ -53,7 +53,7 @@ def pack(uid, grade, still, frames, out_dir=UNITS):
     box = window(still)
     d = os.path.join(out_dir, GRADE_DIRS[grade])
     os.makedirs(d, exist_ok=True)
-    crop(still, box).save(os.path.join(d, "unit_%s_sheet.png" % uid))
+    still_img = crop(still, box)
     sheet = Image.new("RGBA", (SIDE * 3, SIDE * 2), (0, 0, 0, 0))
     for i, f in enumerate(pick(len(frames))):
         fr = frames[f]
@@ -61,6 +61,8 @@ def pack(uid, grade, still, frames, out_dir=UNITS):
         ox, oy = (fr.width - still.width) // 2, (fr.height - still.height) // 2
         fbox = (box[0] + ox, box[1] + oy, box[2] + ox, box[3] + oy)
         sheet.alpha_composite(crop(fr, fbox), ((i % 3) * SIDE, (i // 3) * SIDE))
+    # 둘 다 만든 뒤 저장한다 (도중에 멈춰 정지·공격이 다른 캐릭터가 되지 않게)
+    still_img.save(os.path.join(d, "unit_%s_sheet.png" % uid))
     sheet.save(os.path.join(d, "unit_%s_sheet_attack.png" % uid))
     return box
 

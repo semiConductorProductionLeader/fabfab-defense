@@ -29,18 +29,22 @@ func test_character_record_matches_enemies() -> void:
 	assert_eq(keys, ids)
 
 
-## 73 §3: 의인화 유닛 30종 — 정지 44×44, 공격 3열 2행 132×88, 정지 아래 여백 1px
+## 73 §3: 의인화 유닛 30종 — 정지 48×48, 공격 3열 2행 144×96, 정지 아래 여백 1px, 위·옆으로 잘리지 않음 (리뷰 I-2)
 func test_every_unit_has_mascot_sheets() -> void:
 	var vd := ViewData.new(DataFiles.load_raw())
 	for d in DataFiles.load_raw()["units"]:
 		var id: String = d["id"]
 		var tex := vd.unit_texture(id)
-		assert_eq(tex.get_size(), Vector2(44, 44), id + " 정지")
+		assert_eq(tex.get_size(), Vector2(48, 48), id + " 정지")
 		var img := tex.get_image()
-		assert_false(img.get_used_rect().size == Vector2i.ZERO, id + " 내용")
+		var used := img.get_used_rect()
+		assert_false(used.size == Vector2i.ZERO, id + " 내용")
+		assert_gt(used.position.y, 0, id + " 위가 잘림")
+		assert_gt(used.position.x, 0, id + " 왼쪽이 잘림")
+		assert_lt(used.end.x, img.get_width(), id + " 오른쪽이 잘림")
 		assert_eq(vd.unit_foot_margin(id), 1, id + " 발밑 여백")
 		var atk: Texture2D = load("res://assets/sprites/units/%s/unit_%s_sheet_attack.png" % [ViewData.GRADE_DIRS[d["grade"]], id])
-		assert_eq(atk.get_size(), Vector2(132, 88), id + " 공격")
+		assert_eq(atk.get_size(), Vector2(144, 96), id + " 공격")
 
 
 ## 73 §2: 유닛 캐릭터 기록(unit_characters.json)에 데이터의 유닛 id가 빠짐없이 있다
