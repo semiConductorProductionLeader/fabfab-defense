@@ -153,3 +153,26 @@ func test_title_layers() -> void:
 		assert_eq((load(root + b["name"] + ".png") as Texture2D).get_size(), Vector2(b["w"], b["h"]), b["name"])
 		assert_eq(bl[i]["tex"], root + b["name"] + ".png")
 		assert_eq(Vector2(bl[i]["x"], bl[i]["y"]), Vector2(b["x"], b["y"]), b["name"])
+
+
+func test_title_belts() -> void:
+	# 7h 타이틀 컨베이어 (49 §2): 조각 크기가 json과 같고 코드 상수와도 같다
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var belts: Dictionary = AmbientLayer.TITLE["belts"]
+	assert_eq(belts["segments"].size(), data["segments"].size())
+	for i in mini(belts["segments"].size(), data["segments"].size()):
+		var j: Dictionary = data["segments"][i]
+		var s: Dictionary = belts["segments"][i]
+		assert_eq(s["tile"], root + j["tile"] + ".png")
+		assert_eq(Rect2(s["x"], s["y"], s["w"], s["h"]), Rect2(j["x"], j["y"], j["w"], j["h"]), j["tile"])
+		var tex := load(s["tile"]) as Texture2D
+		assert_eq(tex.get_height(), int(j["h"]), j["tile"])
+	assert_eq(belts["chips"].size(), data["chips"].size())
+	for i in mini(belts["chips"].size(), data["chips"].size()):
+		var j: Dictionary = data["chips"][i]
+		var c: Dictionary = belts["chips"][i]
+		assert_eq(c["tex"], root + j["name"] + ".png")
+		assert_eq(int(c["dy"]), int(j["dy"]))
+		assert_eq((load(c["tex"]) as Texture2D).get_size(), Vector2(j["w"], j["h"]), j["name"])
+		assert_lte(int(j["w"]), AmbientLayer.CHIP_MAX_W, "가장 넓은 칩 이하")

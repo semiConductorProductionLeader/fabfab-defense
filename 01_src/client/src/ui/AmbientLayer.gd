@@ -1,6 +1,7 @@
 class_name AmbientLayer
 extends Control
-## 움직이는 배경 층 (구현사항 45 §3, 47 §3): 그림 배경 위 구름·김·반짝이·드론, 오가는 그림 구름, 눈 깜빡임.
+## 움직이는 배경 층 (구현사항 45 §3, 47 §3, 49 §3): 그림 배경 위 구름·김·반짝이·드론, 오가는 그림 구름, 눈 깜빡임,
+## 흐르는 컨베이어.
 ## 설정은 배경 그림 픽셀(360×640) 좌표, 화면에는 배경과 같은 덮기 식으로 옮긴다. 시간만으로 정해진다 (advance).
 
 const IMG := Vector2(360, 640)
@@ -25,6 +26,10 @@ const BLINK_PERIOD := 4.0
 const BLINK_TIME := 0.16
 const BLINK_STAGGER := 1.37
 const TITLE_ROOT := "res://assets/sprites/bg/title/"
+## 49 §3: 컨베이어 (그림 px/초, 칩 간격, 가장 넓은 칩)
+const BELT_SPEED := 8.0
+const CHIP_GAP := 42
+const CHIP_MAX_W := 34
 
 ## 긴 화면(1080×2424)에서도 보이는 그림 x 범위 (최종 리뷰 I-1: 덮기 식이라 좌우 약 37px가 잘린다)
 const SAFE_X := Vector2(40, 320)
@@ -48,6 +53,20 @@ const TITLE_BACK := {
 }
 ## 타이틀 앞층 (45 §3-3, 47 §4): 깜빡임은 blinks.json과 같아야 함
 const TITLE := {
+	# 49 §2: belts.json과 같아야 함
+	"belts": {
+		"segments": [
+			{"tile": TITLE_ROOT + "belt_a.png", "x": 0.0, "y": 540.0, "w": 80.0, "h": 19.0},
+			{"tile": TITLE_ROOT + "belt_b.png", "x": 131.0, "y": 540.0, "w": 41.0, "h": 19.0},
+			{"tile": TITLE_ROOT + "belt_c.png", "x": 302.0, "y": 540.0, "w": 58.0, "h": 19.0},
+		],
+		"chips": [
+			{"tex": TITLE_ROOT + "chip_0.png", "dy": 0.0},
+			{"tex": TITLE_ROOT + "chip_1.png", "dy": 0.0},
+			{"tex": TITLE_ROOT + "chip_2.png", "dy": 0.0},
+			{"tex": TITLE_ROOT + "chip_3.png", "dy": 0.0},
+		],
+	},
 	"puffs": [Vector2(48, 211), Vector2(78, 211), Vector2(145, 251), Vector2(265, 241), Vector2(305, 245)],
 	"sparkles": [Vector2(212, 303), Vector2(105, 485), Vector2(196, 460), Vector2(262, 462), Vector2(103, 540), Vector2(142, 490)],
 	"drone_y": 70.0,
@@ -72,6 +91,10 @@ var puffs: Array[TextureRect] = []
 var sparkles: Array[TextureRect] = []
 var drone: TextureRect
 var sways: Array[TextureRect] = []
+## 컨베이어 구간마다: 잘라 보이는 상자, 이어 붙인 바닥, 실린 칩들 (49 §3)
+var belt_boxes: Array[Control] = []
+var belt_floors: Array[TextureRect] = []
+var belt_chips: Array = []
 var blinks: Array[TextureRect] = []
 var _cfg: Dictionary
 var _cloud_cfg: Array = []
@@ -79,11 +102,14 @@ var _puff_at: Array = []
 var _sparkle_at: Array = []
 var _sway_cfg: Array = []
 var _blink_cfg: Array = []
+var _belt_cfg: Array = []
 
 
 func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
 	_cfg = cfg
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if cfg.has("belts"):
+		_build_belts(cfg["belts"])
 	for c: Dictionary in cfg.get("clouds", []):
 		var tex := FactoryDeco.texture(c["tex"])
 		if tex:
@@ -142,6 +168,54 @@ static func cloud_x(x0: float, speed: float, t: float, w: float) -> float:
 	return fposmod(x0 + speed * t + w, IMG.x + w) - w
 
 
+func _build_belts(belts: Dictionary) -> void:
+	var chip_tex: Array[Texture2D] = []
+	var chip_dy: Array[float] = []
+	for c: Dictionary in belts.get("chips", []):
+		var tex := FactoryDeco.texture(c["tex"])
+		if tex:
+			chip_tex.append(tex)
+			chip_dy.append(float(c["dy"]))
+	for g: Dictionary in belts.get("segments", []):
+		var tile := FactoryDeco.texture(g["tile"])
+		if tile == null:
+			continue
+		var i := belt_boxes.size()
+		var box := Control.new()
+		box.clip_contents = true
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(box)
+		var fl := TextureRect.new()
+		fl.texture = tile
+		fl.stretch_mode = TextureRect.STRETCH_TILE
+		fl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fl.size = Vector2(float(g["w"]) + tile.get_width() * 2, float(g["h"]))
+		box.add_child(fl)
+		var chips: Array[TextureRect] = []
+		if not chip_tex.is_empty():
+			var n := ceili((float(g["w"]) + CHIP_MAX_W) / CHIP_GAP) + 1
+			for k in n:
+				var j := (i + k) % chip_tex.size()
+				var r := TextureRect.new()
+				r.texture = chip_tex[j]
+				r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				r.size = chip_tex[j].get_size()
+				r.set_meta("dy", chip_dy[j])
+				box.add_child(r)
+				chips.append(r)
+		_belt_cfg.append(g)
+		belt_boxes.append(box)
+		belt_floors.append(fl)
+		belt_chips.append(chips)
+
+
+## 흐른 거리 (정수 그림 px). 시간 합의 소수 오차로 한 칸 덜 세지 않게 아주 작은 값을 더한다
+static func belt_distance(t: float) -> int:
+	return floori(BELT_SPEED * t + 1e-4)
+
+
 ## i번째 그림 구름의 x 어긋남 (그림 px). edge ±1이면 그쪽 바깥으로만 (47 §3)
 static func sway_dx(i: int, edge: int, t: float) -> float:
 	var a := TAU * t / (SWAY_PERIOD + SWAY_PERIOD_STEP * i) + SWAY_PHASE * i
@@ -190,6 +264,7 @@ func _place() -> void:
 		var p := fposmod(time / SPARKLE_PERIOD + i * SPARKLE_STAGGER, 1.0)
 		_put_center(sparkles[i], _sparkle_at[i], 1.0)
 		sparkles[i].modulate.a = sparkle_alpha(p)
+	_place_belts()
 	for i in sways.size():
 		var c: Dictionary = _sway_cfg[i]
 		sways[i].scale = Vector2.ONE * pixel_scale
@@ -201,6 +276,25 @@ func _place() -> void:
 		blinks[i].visible = fposmod(time + BLINK_STAGGER * i, BLINK_PERIOD) < BLINK_TIME
 	if drone:
 		_place_drone()
+
+
+func _place_belts() -> void:
+	var d := belt_distance(time)
+	for i in belt_boxes.size():
+		var g: Dictionary = _belt_cfg[i]
+		var box := belt_boxes[i]
+		box.position = to_screen(Vector2(g["x"], g["y"]))
+		box.size = Vector2(g["w"], g["h"]) * pixel_scale
+		var fl := belt_floors[i]
+		var tw := fl.texture.get_width()
+		fl.scale = Vector2.ONE * pixel_scale
+		fl.position = Vector2((d % tw - tw) * pixel_scale, 0)
+		var chips: Array = belt_chips[i]
+		var loop := chips.size() * CHIP_GAP
+		for k in chips.size():
+			var r: TextureRect = chips[k]
+			r.scale = Vector2.ONE * pixel_scale
+			r.position = Vector2(((d + k * CHIP_GAP) % loop - CHIP_MAX_W) * pixel_scale, float(r.get_meta("dy")) * pixel_scale)
 
 
 func _place_drone() -> void:

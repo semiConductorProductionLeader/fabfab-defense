@@ -698,3 +698,13 @@ func test_title_falls_back_to_single_picture() -> void:
 	add_child(t2)
 	assert_eq(t2._bg.texture.resource_path, UiTheme.TITLE_BG)
 	assert_null(t2.town)
+
+
+func test_title_belts_in_front_layer() -> void:
+	# 49 §3: 컨베이어는 앞층 (마을 위), 한 장 그림으로 돌아가도 그대로
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_eq(t.ambient.belt_boxes.size(), 3)
+	var f: TitleScreen = autofree(TitleScreen.new("res://no/sky.png"))
+	add_child(f)
+	assert_eq(f.ambient.belt_boxes.size(), 3)
