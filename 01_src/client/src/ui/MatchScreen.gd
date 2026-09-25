@@ -96,6 +96,8 @@ var _built := false
 var _press_pos := Vector2.ZERO
 var _press_from := {"kind": "none"}
 var _dragging := false
+## 튜토리얼 안내가 끝난 웨이브 번호. 이 웨이브가 끝나면 완료 (-1 = 아직, 101 §4)
+var _tutorial_wave := -1
 ## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
 var selected := {"kind": "none"}
 ## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
@@ -220,6 +222,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	_on_started()
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
 	tutorial_over = false
+	_tutorial_wave = -1
 	if tutorial and ctx != null:
 		guide = MatchGuide.new([], true)
 	else:
@@ -339,6 +342,9 @@ func step(delta: float) -> void:
 	_advance_overlays(delta)
 	_refresh()
 	_update_guide(delta)
+	if _tutorial_wave >= 0 and session.sim.state.wave.number > _tutorial_wave:
+		_finish_tutorial()
+		return
 	if not _resume_info.is_empty():
 		if session.sim.state.outcome != SimConst.Outcome.NONE:
 			_resume_info = {}
@@ -700,6 +706,9 @@ func back() -> void:
 func leave() -> void:
 	if session == null or forfeited or tutorial_over or session.sim.state.outcome != SimConst.Outcome.NONE:
 		return
+	if tutorial and _tutorial_wave >= 0:
+		_finish_tutorial()  # 안내를 다 봤다 (101 §4)
+		return
 	if tutorial:
 		confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _quit_tutorial)
 		return
@@ -902,15 +911,34 @@ func _on_emote() -> void:
 
 # ── 첫 판 안내 (구현사항 89) ─────────────────────────────────
 
-## 팝업이 열려 있으면 숨기고 규칙도 멈춘다 (보인 시간을 세지 않는다)
+## 팝업이 열려 있으면 규칙은 멈추고(보인 시간을 세지 않는다), 슬롯 고르기·조합·강화 팝업이면
+## 팝업 위에서 누를 곳을 가리킨다 (101 §2)
 func _update_guide(delta: float) -> void:
 	if guide == null:
 		guide_view.hide_step()
+		overlay_root.move_child(guide_view, 0)
 		return
+	# 맨 위 팝업이 슬롯·조합·강화일 때만 안내 (확인 창 등이 위에 있으면 숨김, 최종 리뷰 I1)
+	var top: Overlay = null
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
+			top = n
+	if top != null:
+		var h := _popup_hint() if top in [slot_overlay, recipe_overlay, upgrade_overlay] else {}
+		if h.is_empty():
 			guide_view.hide_step()
-			return
+			overlay_root.move_child(guide_view, 0)
+		else:
+			overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
+			guide_view.set_fill(false)
+			guide_view.show_step(tr(h["text"]), h["target"])
+			guide_view.skip_button.visible = false  # 팝업 버튼을 가리지 않게 (최종 리뷰 I2)
+			guide_view.hide_drag()
+			guide_view.advance(delta)
+		return
+	overlay_root.move_child(guide_view, 0)
+	guide_view.set_fill(true)
+	guide_view.skip_button.visible = true
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
 	if id == "partner":
 		_release_partner()
@@ -919,8 +947,8 @@ func _update_guide(delta: float) -> void:
 		guide_view.hide_step()
 		return
 	var target := _guide_target(id)
-	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target))
-	var drop := _drag_drop_rect() if id == "place" else Rect2()
+	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target), _guide_park())
+	var drop := _drag_drop_rect() if id == "place" and not _dragging else Rect2()
 	if drop.has_area():
 		guide_view.show_drag(target.get_center(), drop)
 	else:
@@ -928,11 +956,43 @@ func _update_guide(delta: float) -> void:
 	guide_view.advance(delta)
 
 
+## 팝업 위 안내 {text, target} (101 §2). 없으면 {}
+func _popup_hint() -> Dictionary:
+	var st := session.sim.state
+	if slot_overlay.visible and not slot_overlay.spinning and slot_overlay.revealed >= 3 \
+			and not guide.is_done("more" if tutorial else "place"):
+		return {"text": "GUIDE_PICK", "target": _local_rect(slot_overlay.reel_button(1))}
+	if recipe_overlay.visible and not guide.is_done("combine"):
+		for r in RecipeBookModel.rows(st, session.sim.defs, active_zone, recipe_overlay.grade):
+			var b := recipe_overlay.combine_button(r["recipe_index"])
+			if r["can_combine"] and b != null:
+				return {"text": "GUIDE_COMBINE_TAP", "target": _local_rect(b)}
+	if upgrade_overlay.visible and not guide.is_done("upgrade"):
+		for g in 5:
+			var b := upgrade_overlay.upgrade_button(g)
+			if not b.disabled:
+				return {"text": "GUIDE_UPGRADE_TAP", "target": _local_rect(b)}
+	return {}
+
+
+func _local_rect(c: Control) -> Rect2:
+	return get_global_transform().affine_inverse() * c.get_global_rect()
+
+
+## 동료가 붙잡힌 튜토리얼이면 비어 있는 동료 구역 (말풍선 자리, 101 §3)
+func _guide_park() -> Rect2:
+	var t := session.transport as ReplayTransport
+	if tutorial and t != null and t.hold_partner:
+		return _zone_rect(1 - session.local_player)
+	return Rect2()
+
+
 ## 튜토리얼 동료를 움직이기 시작한다 (97 §2)
 func _release_partner() -> void:
 	var t := session.transport as ReplayTransport
-	if tutorial and t != null:
+	if tutorial and t != null and t.hold_partner:
 		t.hold_partner = false
+		_bubbles[1 - session.local_player].show_line(tr("PARTNER_HELLO"))
 
 
 ## 새로 끝난 단계를 기기 설정에 더한다. 다 끝나면 guide_done
@@ -947,9 +1007,11 @@ func _save_guide() -> void:
 	if guide.finished():
 		ctx.profile.settings["guide_done"] = true
 		guide = null
+		if tutorial:
+			_tutorial_wave = session.sim.state.wave.number
+			# 기다리는 웨이브 중 앱이 꺼져도 로비가 보상을 받는다 (guide_done과 같은 저장, 최종 리뷰 C1)
+			ctx.profile.settings["tutorial_claim"] = true
 	ctx.save()
-	if tutorial and guide == null:
-		_finish_tutorial()
 
 
 func _on_guide_skip() -> void:

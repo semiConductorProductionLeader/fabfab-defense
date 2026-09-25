@@ -72,6 +72,10 @@ func take_done() -> Array[String]:
 	return out
 
 
+func is_done(step: String) -> bool:
+	return _done.has(step)
+
+
 func steps() -> Array[String]:
 	return _steps
 

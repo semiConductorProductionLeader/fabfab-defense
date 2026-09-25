@@ -73,6 +73,11 @@ func test_finish_rewards_and_goes_to_battle_tab() -> void:
 	var d := app.ctx.profile.diamonds
 	s.guide.skip_all()  # 모든 단계를 끝낸 것으로
 	s.step(0.05)
+	assert_false(s.tutorial_over, "101 §4: 안내가 끝나도 지금 웨이브가 끝날 때까지 같이 막는다")
+	assert_true(_saved().settings["tutorial_claim"], "최종 리뷰 C1: 기다리는 웨이브 중 앱이 꺼져도 로비가 보상을 받는다")
+	assert_false(s.guide_view.visible)
+	s.session.sim.state.wave.number += 1  # 웨이브가 끝나고 다음 웨이브
+	s.step(0.05)
 	assert_true(s.tutorial_over)
 	assert_true(s.tutorial_done.visible)
 	assert_false(s.guide_view.visible)
@@ -336,3 +341,175 @@ func test_more_text_fits_all_locales() -> void:
 		assert_ne(t, "GUIDE_MORE", loc)
 		assert_true(font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y <= v.label.size.y, loc)
 	TranslationServer.set_locale(prev)
+
+
+func _glow_around(s: MatchScreen, c: Control) -> void:
+	var v := s.guide_view
+	assert_true(v.visible)
+	assert_eq(v.get_index(), s.overlay_root.get_child_count() - 1, "팝업 위")
+	assert_true(v.glow.get_global_rect().encloses(c.get_global_rect()), "대상 둘레 빛")
+	var sb: StyleBoxFlat = v.glow.get_theme_stylebox("panel")
+	assert_eq(sb.bg_color.a, 0.0, "팝업 버튼 색을 덮지 않게 채움 없음")
+	assert_eq(sb.shadow_size, 0)
+	assert_false(v.skip_button.visible, "최종 리뷰 I2: 팝업 버튼을 가리지 않게 건너뛰기 없음")
+
+
+## 101 §2: 슬롯 고르기 팝업 위 안내
+func test_pick_hint_on_slot_popup() -> void:
+	var s := _tutorial()
+	s.action_bar.slot_button.pressed.emit()
+	for i in 60:
+		s.step(0.05)
+		if s.slot_overlay.visible and not s.slot_overlay.spinning and s.slot_overlay.revealed >= 3:
+			break
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_PICK"))
+	_glow_around(s, s.slot_overlay.reel_button(1))
+	s.slot_overlay.reel_button(1).pressed.emit()
+	s.step(0.05)
+	assert_eq(s.guide_view.get_index(), 0, "팝업이 닫히면 제자리")
+	var sb: StyleBoxFlat = s.guide_view.glow.get_theme_stylebox("panel")
+	assert_gt(sb.bg_color.a, 0.0, "판 위 안내는 채움 그대로")
+	s.step(0.05)
+	assert_true(s.guide_view.skip_button.visible, "판 위 안내는 건너뛰기 있음")
+
+
+## 101 §2: 조합 팝업 위 안내
+func test_combine_hint_on_recipe_popup() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more"], true)
+	var sim := s.session.sim
+	var idx := -1
+	for i in sim.defs.recipes.size():
+		if sim.defs.recipes[i].result == "transistor":
+			idx = i
+	for ing in sim.defs.recipes[idx].ingredients:
+		TestSim.give(sim, 0, ing)
+	s.action_bar.recipe_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.recipe_overlay.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_COMBINE_TAP"))
+	_glow_around(s, s.recipe_overlay.combine_button(idx))
+
+
+## 101 §2: 강화 팝업 위 안내
+func test_upgrade_hint_on_upgrade_popup() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
+	s.action_bar.upgrade_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.upgrade_overlay.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_UPGRADE_TAP"))
+	_glow_around(s, s.upgrade_overlay.upgrade_button(0))
+
+
+## 팝업 안내가 없는 팝업(메뉴)에선 여전히 숨김
+func test_no_hint_on_menu_popup() -> void:
+	var s := _tutorial()
+	s.menu.open()
+	s.step(0.05)
+	assert_false(s.guide_view.visible)
+
+
+## 101 §3: 동료가 붙잡힌 동안 아래를 가리키는 말풍선은 비어 있는 동료 구역 가운데
+func test_bubble_parks_in_partner_zone_while_held() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	var zone := s._zone_rect(1 - s.session.local_player)
+	assert_eq(v.label.text, tr("GUIDE_SLOT"))
+	assert_false(v.pointing_up)
+	var c := v.bubble.get_rect().get_center()
+	assert_almost_eq(c.y, zone.get_center().y, 1.0, "말풍선 세로 가운데 = 동료 구역 가운데")
+	assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_rect()), "화면 안")
+	var target := s._guide_target("slot")
+	assert_true(absf(v.arrow.position.x - target.get_center().x) < 1.0, "화살표는 대상 옆 그대로")
+	# 풀리면 원래 자리 (대상 바로 위)
+	(s.session.transport as ReplayTransport).hold_partner = false
+	v.label.text = ""
+	s.step(0.05)
+	assert_gt(v.bubble.get_rect().get_center().y, zone.end.y, "풀린 뒤엔 대상 위 원래 자리")
+
+
+## 101 §4: 동료를 풀 때 동료 말풍선 인사
+func test_partner_says_hello_on_release() -> void:
+	var s := _tutorial()
+	var partner := 1 - s.session.local_player
+	assert_false(s._bubbles[partner].visible)
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
+	s.step(0.05)
+	assert_true(s._bubbles[partner].visible)
+	assert_eq(s._bubbles[partner].text_label.text, tr("PARTNER_HELLO"))
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var b: Toast = s._bubbles[partner]
+		b.show_line(tr("PARTNER_HELLO"))
+		var l := b.text_label
+		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+		assert_true(w <= b.size.x - 24, "%s 인사가 말풍선 안 (%d / %d)" % [loc, w, b.size.x])
+		assert_almost_eq(b.get_rect().get_center().x, s._zone_center(partner).x, 1.0, "%s 최종 리뷰 M1: 가운데" % loc)
+		assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(b.get_rect()), "%s 화면 안" % loc)
+	TranslationServer.set_locale("ko")
+	# 이모트는 다시 원래 크기
+	var b0: Toast = s._bubbles[partner]
+	b0.show_text("😀")
+	assert_eq(b0.size, Vector2(200, 130))
+	assert_almost_eq(b0.get_rect().get_center().x, s._zone_center(partner).x, 1.0)
+	assert_eq(b0.text_label.get_theme_font_size("font_size"), 80)
+
+
+## 101 §5: 실제로 유닛을 끄는 동안엔 끌기 손짓을 숨긴다
+func test_drag_hint_hidden_while_dragging() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	TestSim.give(s.session.sim, 0, "silicon")
+	s.step(0.05)
+	assert_true(v.drag_cursor.visible)
+	var from := s.bench_bar.slot_rect(0).get_center()
+	s._press(from)
+	s._motion(from + Vector2(0, -200))
+	s.step(0.05)
+	assert_true(v.visible, "말풍선은 그대로")
+	assert_false(v.drag_cursor.visible, "끄는 중엔 손짓 없음")
+	assert_false(v.drag_glow.visible)
+
+
+func test_new_texts_fit_all_locales() -> void:
+	var v := _tutorial().guide_view
+	var font := v.label.get_theme_font("font")
+	var fs := v.label.get_theme_font_size("font_size")
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for k in ["GUIDE_PICK", "GUIDE_COMBINE_TAP", "GUIDE_UPGRADE_TAP", "GUIDE_PARTNER", "PARTNER_HELLO"]:
+			var t := tr(k)
+			assert_ne(t, k, "%s %s 번역" % [loc, k])
+			var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
+			assert_true(h <= v.label.size.y, "%s %s 높이 %d" % [loc, k, h])
+	TranslationServer.set_locale("ko")
+	assert_eq(tr("GUIDE_PARTNER"), "동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요")
+
+
+## 101 §4: 안내를 다 본 뒤 마지막 웨이브 중에 나가면 확인 없이 완료(보상)
+func test_leave_after_guide_finishes_with_reward() -> void:
+	var s := _tutorial()
+	var g := app.ctx.profile.gold
+	s.guide.skip_all()
+	s.step(0.05)
+	assert_false(s.tutorial_over)
+	s.leave()
+	assert_false(s.confirm.visible, "건너뛰기 확인 없음")
+	assert_true(s.tutorial_over)
+	assert_eq(app.ctx.profile.gold, g + 1000)
+
+
+## 최종 리뷰 I1: 팝업 위 안내 중 확인 창이 열리면 안내는 확인 창을 덮지 않는다
+func test_popup_hint_hides_under_confirm() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
+	s.action_bar.upgrade_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.guide_view.visible)
+	s.leave()
+	assert_true(s.confirm.visible)
+	s.step(0.05)
+	assert_false(s.guide_view.visible, "확인 창이 맨 위면 안내 숨김")
+	assert_lt(s.guide_view.get_index(), s.confirm.get_index())

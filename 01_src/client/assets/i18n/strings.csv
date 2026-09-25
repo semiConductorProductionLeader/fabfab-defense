@@ -206,11 +206,15 @@ RESULT_ROW_FAST,빠른 보스 처치,Fast boss kills,ボス速攻撃破
 GUIDE_SLOT,코인으로 슬롯을 돌려 유닛을 뽑아요!,Spin the slot with coins to get a unit!,コインでスロットを回してユニットをゲット！
 GUIDE_PLACE,보관함의 유닛을 끌어서 내 구역 빈 칸에 놓아요,Drag a unit from your storage onto an empty tile in your zone,保管箱のユニットを自分のエリアの空きマスへドラッグ
 GUIDE_MORE,조합하려면 재료 3개가 필요해요! 슬롯을 더 돌려요,Combining needs 3 ingredients! Spin the slot again,合成には素材が3つ必要！スロットをもっと回そう
+GUIDE_PICK,셋 중 하나를 골라 보관함에 넣어요,Pick one of the three for your storage,3つから1つ選んで保管箱へ
+GUIDE_COMBINE_TAP,조합 버튼을 눌러요!,Tap Combine!,合成ボタンを押そう！
+GUIDE_UPGRADE_TAP,강화 버튼을 눌러요!,Tap Upgrade!,強化ボタンを押そう！
 GUIDE_COMBINE,재료가 모였어요! 조합으로 더 센 유닛을 만들어요,Ingredients ready! Combine them into a stronger unit,素材がそろった！合成でもっと強いユニットに
 GUIDE_UPGRADE,칩이 모였어요! 강화로 같은 등급 유닛을 모두 세게,Chips ready! Upgrade to power up every unit of a grade,チップがたまった！強化で同じ等級をまとめてパワーアップ
 GUIDE_COUNTER,쌓인 적이 한도를 넘으면 패배! 카운터를 지켜봐요,Too many enemies past the limit and you lose! Watch the counter,敵が上限を超えると負け！カウンターに注目
 GUIDE_SKIP,건너뛰기,Skip,スキップ
-GUIDE_PARTNER,옆은 동료 구역! 적은 같은 길을 지나가니 함께 막아요,"That's your partner's zone! Enemies share the path, so defend together",隣は仲間のエリア！敵は同じ道を通るので一緒に守ろう
+GUIDE_PARTNER,동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요,Your partner is here! Defend this wave together,仲間が来たよ！隣の仲間と一緒にこのウェーブを守ろう
+PARTNER_HELLO,안녕! 같이 막자!,Hi! Let's defend together!,よろしく！一緒に守ろう！
 GUIDE_LOBBY_START,"""같이 하기!""를 눌러 동료와 첫 판을 시작해요","Tap ""Play Together!"" to start your first match with a partner",「いっしょにプレイ!」を押して仲間と最初のゲームを始めよう
 TUTORIAL_DONE,튜토리얼 완료!,Tutorial complete!,チュートリアル完了！
 TUTORIAL_GO,같이 하러 가기,Play together,一緒に遊ぶ

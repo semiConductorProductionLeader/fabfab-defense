@@ -127,7 +127,7 @@ func test_action_buttons_are_big_colored_squares() -> void:
 		x += 264
 	assert_eq(bar.position, Vector2(0, 1565))
 	assert_eq(bar.coin_chip.position, Vector2(18, 0))
-	assert_eq(bar.coin_chip.size, Vector2(240, 72))
+	assert_eq(bar.coin_chip.size, Vector2(200, 72), "101 §1: 칩 칩 자리로 좁힘")
 	for c in [bar.zone_button] + bar.zone_chips:
 		assert_eq(c.position.y, 0.0)
 		assert_eq(c.size.y, 72.0)
@@ -151,3 +151,28 @@ func test_action_button_text_fits() -> void:
 				assert_gte(p["text_pos"].x, sb.content_margin_left - 0.01, "%s %s" % [loc, t])
 				assert_lte(p["text_pos"].x + tw, b.size.x - sb.content_margin_right + 0.01, "%s %s" % [loc, t])
 	TranslationServer.set_locale(prev)
+
+
+## 101 §1: 강화 칩을 코인 칩 옆에
+func test_chip_chip_next_to_coins() -> void:
+	assert_eq(_kit(bar.chip_chip), "panel_cream")
+	assert_eq(_icon_of(bar.chip_chip), "chip")
+	assert_eq(bar.chip_chip.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	sim.state.players[0].chips = 7
+	sim.state.players[1].chips = 3
+	var zones: Array[int] = [0, 1]
+	bar.refresh(sim.state, sim.defs, 0, zones)
+	assert_eq(bar.chip_label.text, "7")
+	bar.refresh(sim.state, sim.defs, 1, zones)
+	assert_eq(bar.chip_label.text, "3", "지금 구역 칩")
+	var coin := Rect2(bar.coin_chip.position, bar.coin_chip.size)
+	var chip := Rect2(bar.chip_chip.position, bar.chip_chip.size)
+	assert_eq(chip.position.y, coin.position.y)
+	assert_gt(chip.position.x, coin.end.x, "코인 오른쪽")
+	var row: Array[Rect2] = [coin, chip, Rect2(bar.zone_button.position, bar.zone_button.size)]
+	for c in bar.zone_chips:
+		row.append(Rect2(c.position, c.size))
+	for i in row.size():
+		assert_true(Rect2(0, 0, 1080, 200).encloses(row[i]), "화면 안 %d" % i)
+		for j in range(i + 1, row.size()):
+			assert_false(row[i].intersects(row[j]), "겹침 없음 %d %d" % [i, j])
