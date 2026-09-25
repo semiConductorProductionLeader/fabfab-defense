@@ -1,0 +1,174 @@
+extends GutTest
+## 구현사항 89 §3·§5: 첫 판 안내 그리기 (GuideView + MatchScreen)
+
+const PATH := "user://test_guide_profile.json"
+const E := 1788220800
+
+var app: App
+
+
+func after_each() -> void:
+	TranslationServer.set_locale("ko")
+	await wait_process_frames(2)
+	for f in [PATH, PATH + ".tmp", PATH + ".corrupt"]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+
+
+func _app() -> App:
+	var c := MetaContext.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
+	var a := App.new()
+	a.ctx = c
+	a.auto_boot = false
+	a.auto_process = false
+	a.splash_enabled = false
+	add_child_autofree(a)
+	a.boot(PackedStringArray())
+	return a
+
+
+## 로비에서 혼자 하기 → 판 화면
+func _solo(steps: Array = [], done := false) -> MatchScreen:
+	app = _app()
+	app.ctx.profile.settings["guide_steps"] = steps
+	app.ctx.profile.settings["guide_done"] = done
+	(app.current as TitleScreen).tap()
+	(app.current as LobbyScreen).battle_tab.solo_button.pressed.emit()
+	var s := app.current as MatchScreen
+	s.step(0.05)
+	return s
+
+
+func _saved() -> Profile:
+	return LocalMetaStore.new(PATH).load_profile(app.ctx.meta)
+
+
+func _screen_rect(c: Control) -> Rect2:
+	return c.get_global_rect()
+
+
+func test_first_match_shows_slot_guide() -> void:
+	var s := _solo()
+	var v := s.guide_view
+	assert_eq(v.get_parent(), s.overlay_root)
+	assert_eq(v.get_index(), 0, "팝업이 위에 덮게 첫 자식")
+	assert_true(v.visible)
+	assert_eq(v.label.text, tr("GUIDE_SLOT"))
+	var screen := Rect2(Vector2.ZERO, MatchScreen.SCREEN)
+	assert_true(screen.encloses(_screen_rect(v.bubble)), "말풍선이 화면 안")
+	assert_true(_screen_rect(v.glow).encloses(_screen_rect(s.action_bar.slot_button)), "빛 테두리가 슬롯 버튼 둘레")
+	assert_true(v.bubble.position.y + v.bubble.size.y <= _screen_rect(s.action_bar.slot_button).position.y, "말풍선이 대상 위")
+	assert_false(v.pointing_up)
+	assert_eq(v.mouse_filter, Control.MOUSE_FILTER_IGNORE, "판 조작을 막지 않는다")
+
+
+func test_moves_to_place_and_saves() -> void:
+	var s := _solo()
+	TestSim.give(s.session.sim, 0, "silicon")
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_PLACE"))
+	var i := s.session.sim.state.players[0].bench.find_custom(func(u: UnitState) -> bool: return u != null)
+	assert_true(_screen_rect(s.guide_view.glow).encloses(s.bench_bar.slot_rect(i)), "유닛이 든 보관함 칸 둘레")
+	assert_eq(_saved().settings["guide_steps"], ["slot"], "끝난 단계는 저장")
+	assert_false(_saved().settings["guide_done"])
+
+
+func test_hidden_while_popup_open() -> void:
+	var s := _solo()
+	s.menu.open()
+	s.step(0.05)
+	assert_false(s.guide_view.visible)
+	s.menu.close()
+	s.step(0.05)
+	assert_true(s.guide_view.visible)
+
+
+func test_skip_hides_and_saves_done() -> void:
+	var s := _solo()
+	s.guide_view.skip_button.pressed.emit()
+	assert_false(s.guide_view.visible)
+	s.step(0.05)
+	assert_false(s.guide_view.visible)
+	assert_true(_saved().settings["guide_done"])
+	assert_eq(_saved().settings["guide_steps"].size(), MatchGuide.STEPS.size())
+
+
+func test_no_guide_when_done() -> void:
+	var s := _solo([], true)
+	assert_null(s.guide)
+	assert_false(s.guide_view.visible)
+
+
+func test_counter_bubble_below_target() -> void:
+	var s := _solo(["slot", "place", "combine", "upgrade"])
+	var st := s.session.sim.state
+	st.counter_limit = 10
+	for i in 2:
+		TestSim.add_enemy(s.session.sim, "basic", 0, i * 100)
+	s.step(0.001)
+	var v := s.guide_view
+	assert_eq(v.label.text, tr("GUIDE_COUNTER"))
+	assert_true(v.pointing_up)
+	var target := _screen_rect(s.hud.counter_chip)
+	assert_true(v.bubble.position.y >= target.end.y, "말풍선이 대상 아래")
+	assert_true(_screen_rect(v.glow).encloses(target))
+
+
+func test_texts_fit_bubble_all_locales() -> void:
+	var s := _solo()
+	var v := s.guide_view
+	var font := v.label.get_theme_font("font")
+	var fs := v.label.get_theme_font_size("font_size")
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		for k in ["GUIDE_SLOT", "GUIDE_PLACE", "GUIDE_COMBINE", "GUIDE_UPGRADE", "GUIDE_COUNTER"]:
+			var t := tr(k)
+			assert_ne(t, k, "%s %s 번역" % [loc, k])
+			var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
+			assert_true(h <= v.label.size.y, "%s %s 높이 %d" % [loc, k, h])
+		assert_ne(tr("GUIDE_SKIP"), "GUIDE_SKIP")
+		var sw := font.get_string_size(tr("GUIDE_SKIP"), HORIZONTAL_ALIGNMENT_LEFT, -1, v.skip_button.get_theme_font_size("font_size")).x
+		assert_true(sw <= v.skip_button.size.x - 16, "%s 건너뛰기 글자" % loc)
+
+
+func test_fake_or_standalone_has_no_guide() -> void:
+	var s: MatchScreen = load("res://scenes/Match.tscn").instantiate()
+	s.auto_process = false
+	add_child_autofree(s)
+	s.step(0.05)
+	assert_null(s.guide)
+	assert_false(s.guide_view.visible)
+
+
+## 최종 리뷰 I1: 건너뛰기가 보관함 칸·판 칸 위에 있으면 유닛을 누르다 안내가 영영 꺼진다
+func test_skip_never_over_bench_or_tiles() -> void:
+	var s := _solo()
+	var v := s.guide_view
+	var blocked: Array[Rect2] = []
+	for i in s.defs.rules.bench_size:
+		blocked.append(s.bench_bar.slot_rect(i))
+	# 혼자 하기 판 칸 + 협동 8자 판 칸 (안내 자리는 판과 무관하게 같다)
+	var coop := TestSim.make(3, false)
+	for m in [[s.session.sim.defs.map, s.vt], [coop.defs.map, ViewTransform.for_player(coop.defs.map, 0)]]:
+		for z in m[0].zone_tiles:
+			for t in z:
+				blocked.append(Rect2(m[1].tile_center_px(t) - Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H) / 2, Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H)))
+	# 보관함을 채워 두고 (배치 안내 대상 칸 0~4) 모든 단계 대상을 돌린다
+	for id in ["slot", "place", "combine", "upgrade", "counter"]:
+		var n := 1 if id != "place" else s.defs.rules.bench_size
+		for k in n:
+			var st := s.session.sim.state
+			for j in st.players[0].bench.size():
+				st.players[0].bench[j] = null
+			if id == "place":
+				TestSim.give(s.session.sim, 0, "silicon", k)
+			var target := s._guide_target(id)
+			v.show_step(tr("GUIDE_" + id.to_upper()), target, s.guide_bottom_limit(target))
+			var skip := v.skip_button.get_global_rect()
+			assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_global_rect()), "%s 말풍선 화면 안" % id)
+			for r in blocked:
+				assert_false(skip.intersects(r), "%s %d: 건너뛰기 %s ↔ %s" % [id, k, skip, r])
+			assert_false(v.bubble.get_global_rect().intersects(target), "%s 말풍선이 대상을 가리지 않음" % id)

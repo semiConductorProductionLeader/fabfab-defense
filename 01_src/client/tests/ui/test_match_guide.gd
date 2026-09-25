@@ -1,0 +1,131 @@
+extends GutTest
+## 구현사항 89 §2: 첫 판 안내 규칙 (MatchGuide)
+
+var sim: Simulation
+var st: MatchState
+var defs: Defs
+
+
+func before_each() -> void:
+	sim = TestSim.make(7, true)
+	st = sim.state
+	defs = sim.defs
+
+
+func _up(g: MatchGuide, dt := 0.1) -> String:
+	return g.update(st, defs, 0, dt)
+
+
+## 조합할 수 있게 첫 레시피 재료를 넣는다 (재료 셋, 보관함 다섯 칸)
+func _give_recipe() -> void:
+	for ing in defs.recipes[0].ingredients:
+		TestSim.give(sim, 0, ing)
+
+
+func test_order_slot_then_place() -> void:
+	var g := MatchGuide.new([])
+	assert_eq(_up(g), "slot", "판 시작부터 슬롯")
+	TestSim.give(sim, 0, "silicon")
+	assert_eq(_up(g), "place", "보관함에 유닛 → 배치")
+	assert_eq(g.take_done(), ["slot"])
+	assert_eq(g.take_done(), [], "한 번만")
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	assert_eq(_up(g), "", "조합·강화·카운터 조건 전이면 없음")
+	assert_eq(g.take_done(), ["place"])
+
+
+func test_pending_slot_ends_slot_step() -> void:
+	var g := MatchGuide.new([])
+	st.players[0].pending_slot = ["silicon", "copper", "gold"] as Array[String]
+	assert_ne(_up(g), "slot")
+	assert_true(g.take_done().has("slot"))
+
+
+func test_already_met_steps_are_skipped() -> void:
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	var g := MatchGuide.new([])
+	assert_eq(_up(g), "", "이어서 하는 판: 슬롯·배치 조건이 이미 맞음")
+	assert_eq(g.take_done(), ["slot", "place"])
+
+
+func test_place_waits_for_bench_unit() -> void:
+	var g := MatchGuide.new(["slot"])
+	assert_eq(_up(g), "", "보관함이 비면 배치 안내 없음")
+	TestSim.give(sim, 0, "silicon")
+	assert_eq(_up(g), "place")
+
+
+func test_combine_shows_when_possible_and_times_out() -> void:
+	var g := MatchGuide.new(["slot", "place"])
+	assert_eq(_up(g), "")
+	_give_recipe()
+	assert_eq(_up(g), "combine")
+	for i in 99:
+		assert_eq(_up(g), "combine")
+	assert_eq(_up(g, 0.2), "", "보인 뒤 10초")
+	assert_eq(g.take_done(), ["combine"])
+
+
+func test_combine_ends_when_higher_grade_unit_exists() -> void:
+	var g := MatchGuide.new(["slot", "place"])
+	_give_recipe()
+	assert_eq(_up(g), "combine")
+	TestSim.give(sim, 0, "silicon_wafer")
+	assert_eq(_up(g), "combine", "등급 1은 슬롯에서도 나온다")
+	TestSim.put(sim, 0, "transistor", sim.defs.map.zone_tiles[0][0])
+	assert_ne(_up(g), "combine", "등급 2 = 조합 결과")
+	assert_eq(g.take_done(), ["combine"])
+
+
+func test_upgrade_needs_chips_and_ends_on_level() -> void:
+	var g := MatchGuide.new(["slot", "place", "combine"])
+	var cost: int = defs.rules.grade_upgrade_chip_costs[0][0]
+	st.players[0].chips = cost - 1
+	assert_eq(_up(g), "")
+	st.players[0].chips = cost
+	assert_eq(_up(g), "upgrade")
+	st.players[0].grade_levels[2] = 1
+	assert_eq(_up(g), "")
+	assert_eq(g.take_done(), ["upgrade"])
+
+
+func test_counter_at_20_percent_for_6_seconds() -> void:
+	var g := MatchGuide.new(["slot", "place", "combine", "upgrade"])
+	st.counter_limit = 100
+	for i in 19:
+		TestSim.add_enemy(sim, "basic", 0, i * 100)
+	assert_eq(_up(g), "")
+	TestSim.add_enemy(sim, "basic", 0, 2000)
+	assert_eq(_up(g), "counter")
+	assert_eq(_up(g, 5.8), "counter")
+	assert_eq(_up(g, 0.3), "counter", "보인 시간 5.9초")
+	assert_eq(_up(g), "", "6초 넘음")
+	assert_true(g.finished())
+	assert_eq(g.take_done(), ["counter"])
+
+
+func test_later_step_waits_for_earlier() -> void:
+	var g := MatchGuide.new(["slot"])
+	st.players[0].chips = 999
+	assert_eq(_up(g), "", "배치 전에는 강화 안내도 기다린다")
+
+
+func test_done_steps_not_shown() -> void:
+	var g := MatchGuide.new(["slot", "place", "combine", "upgrade", "counter"])
+	assert_true(g.finished())
+	assert_eq(_up(g), "")
+
+
+func test_skip_all() -> void:
+	var g := MatchGuide.new(["slot"])
+	g.skip_all()
+	assert_true(g.finished())
+	assert_eq(_up(g), "")
+	assert_eq(g.take_done(), ["place", "combine", "upgrade", "counter"])
+
+
+func test_nothing_after_match_end() -> void:
+	var g := MatchGuide.new([])
+	st.outcome = SimConst.Outcome.WIN
+	assert_eq(_up(g), "")
+	assert_eq(g.take_done(), [], "보던 단계는 끝나지 않은 것으로")
