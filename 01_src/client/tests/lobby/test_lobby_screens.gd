@@ -708,7 +708,7 @@ func test_battle_tab_tall_screen() -> void:
 
 
 func _check_battle_layout(b: BattleTab, h: float) -> void:
-	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero.png")
+	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero/base.png", "71 §3: 파란 로봇을 뺀 바탕")
 	assert_eq(b.hero.size, Vector2(768, 640))
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - 696 - 640) / 2)))
@@ -946,3 +946,18 @@ func test_error_labels_danger_ink() -> void:
 	var l := _lobby()
 	assert_eq(l.friend_room.error_label.get_theme_color("font_color"), UiTheme.DANGER_INK)
 	assert_eq(l.matchmaking.error_label.get_theme_color("font_color"), UiTheme.DANGER_INK)
+
+
+## 71 §3: 전투 탭이 보일 때만 무대가 움직인다
+func test_hero_motion_runs_on_battle_tab_only() -> void:
+	var l := _lobby()
+	var m := l.battle_tab.hero_motion
+	assert_not_null(m)
+	l.step(0.5)
+	assert_almost_eq(m.time, 0.5, 0.001)
+	l.select_tab(LobbyScreen.TAB_SHOP)
+	l.step(0.5)
+	assert_almost_eq(m.time, 0.5, 0.001, "다른 탭에서는 멈춤")
+	l.select_tab(LobbyScreen.TAB_BATTLE)
+	l.select_tab(LobbyScreen.TAB_BATTLE)
+	assert_eq(l.battle_tab.hero.get_child_count(), 1, "탭을 오가도 조각이 쌓이지 않음")

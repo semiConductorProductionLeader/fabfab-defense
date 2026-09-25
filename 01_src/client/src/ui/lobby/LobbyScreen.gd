@@ -309,6 +309,8 @@ func step(delta: float) -> void:
 	matchmaking.advance(delta)
 	toast.advance(delta)
 	ambient.advance(delta)
+	if battle_tab.visible:
+		battle_tab.advance(delta)
 
 
 ## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게)
