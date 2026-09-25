@@ -103,6 +103,14 @@ func _refresh_reels() -> void:
 	for i in 3:
 		var shown := i < revealed and i < _ids.size()
 		_reels[i].disabled = not shown
+		# 결과가 나온 릴은 그 유닛의 등급 바탕 (107 §2). 이름표로 매 프레임 새로 만들지 않는다
+		var want := ("grade_%d" % _vd.grade_of(_ids[i])) if shown and _vd else ""
+		if _reels[i].get_theme_stylebox("normal").resource_name != want:
+			if want == "":
+				_reels[i].remove_theme_stylebox_override("normal")
+				_reels[i].remove_theme_stylebox_override("hover")
+			else:
+				UiKit.grade_card(_reels[i], _vd.grade_of(_ids[i]))
 		if shown:
 			_icons[i].texture = _vd.unit_texture(_ids[i]) if _vd else null
 			_names[i].text = _vd.name_of("units", _ids[i]) if _vd else _ids[i]

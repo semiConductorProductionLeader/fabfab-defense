@@ -408,3 +408,39 @@ func test_emote_bubble_cream() -> void:
 		var p: Panel = b.get_child(0)
 		assert_eq(UiTheme.kit_name(p.get_theme_stylebox("panel")), "panel_cream")
 		assert_eq(b.text_label.get_theme_color("font_color"), UiTheme.INK)
+
+
+## 107 §2: 슬롯 결과 릴 바탕 = 그 유닛 등급 스킨
+func test_slot_reels_use_grade_skin() -> void:
+	screen.action_bar.slot_button.pressed.emit()
+	_steps(11)
+	assert_eq(screen.slot_overlay.revealed, 3)
+	for i in 3:
+		var id: String = _state().players[0].pending_slot[i]
+		var g: int = screen.defs.unit_by_id[id].grade
+		assert_eq(UiTheme.kit_name(screen.slot_overlay.reel_button(i).get_theme_stylebox("normal")), UiTheme.GRADE_KITS[g], id)
+
+
+## 107 §2: 조합 결과 칸 = 결과 등급, 가진 재료 = 재료 등급, 없는 재료 = 어두운 회색 + 그림 흐림
+func test_recipe_cells_use_grade_skin() -> void:
+	_give(0, "silicon", 0)
+	screen.action_bar.recipe_button.pressed.emit()
+	screen.recipe_overlay.select_grade(2)
+	screen.step(0.0)
+	var r: RecipeDef = null
+	for x in screen.defs.recipes:
+		if x.result == "transistor":
+			r = x
+	var ro := screen.recipe_overlay
+	assert_eq(UiTheme.kit_name(ro.result_cell(r.index).get_theme_stylebox("panel")), "btn_blue")
+	var mats: Array = RecipeBookModel.rows(_state(), screen.defs, 0, 2).filter(func(x): return x["recipe_index"] == r.index)[0]["materials"]
+	for j in mats.size():
+		var cell: Panel = ro.material_cell(r.index, j)
+		var icon: TextureRect = cell.get_child(0)
+		if mats[j]["id"] == "silicon":
+			assert_eq(UiTheme.kit_name(cell.get_theme_stylebox("panel")), "btn_grey", "가진 커먼 재료")
+			assert_eq(icon.modulate.a, 1.0)
+		else:
+			assert_eq(UiTheme.kit_name(cell.get_theme_stylebox("panel")), "", "없는 재료는 등급 스킨 아님")
+			assert_eq((cell.get_theme_stylebox("panel") as StyleBoxTexture).modulate_color, RecipeOverlay.MISSING)
+			assert_almost_eq(icon.modulate.a, RecipeOverlay.MISSING_ICON_ALPHA, 0.001)

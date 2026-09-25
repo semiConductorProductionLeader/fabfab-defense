@@ -1198,3 +1198,12 @@ func test_solo_icon_has_margin() -> void:
 	var used := img.get_used_rect()
 	assert_true(used.position.x >= 1 and used.position.y >= 1, "왼쪽·위 여백 %s" % used)
 	assert_true(used.end.x <= img.get_width() - 1 and used.end.y <= img.get_height() - 1, "오른쪽·아래 여백 %s" % used)
+
+
+## 107 §2: 유닛 상세 그림 뒤 = 등급 바탕
+func test_unit_detail_icon_on_grade_panel() -> void:
+	var l := _lobby()
+	for id in ["silicon", "transistor", "gaming_pc"]:
+		l.unit_detail.show_unit(id)
+		var g: int = app.ctx.defs.unit_by_id[id].grade
+		assert_eq(UiTheme.kit_name(l.unit_detail.icon_panel.get_theme_stylebox("panel")), UiTheme.GRADE_KITS[g], id)

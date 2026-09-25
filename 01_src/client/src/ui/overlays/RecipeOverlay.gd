@@ -1,19 +1,19 @@
 class_name RecipeOverlay
 extends Overlay
-## 조합 레시피북 (구현사항 09 §8): 결과 등급 탭, 레시피마다 결과 + 재료(가진 것은 초록, 없는 것은 회색) + 조합 버튼.
+## 조합 레시피북 (구현사항 09 §8): 결과 등급 탭, 레시피마다 결과 + 재료(가진 것은 재료 등급 바탕, 없는 것은 어두운 회색 + 흐린 그림, 107 §2) + 조합 버튼.
 
 signal combine_pressed(recipe_index: int)
 
 const GRADES := [2, 3, 4]
 const ROW_H := 150.0
-const OWNED := Color(0.45, 0.9, 0.5)
 const MISSING := Color(0.4, 0.4, 0.45)
+const MISSING_ICON_ALPHA := 0.35
 
 var grade := 2
 var _vd: ViewData
 var _tabs: Array[Button] = []
 var _rows_root: Control
-## recipe_index → {button, mats: [Panel]}
+## recipe_index → {button, result: Panel, mats: [Panel], grades: [int]}
 var _rows := {}
 
 
@@ -54,7 +54,7 @@ func refresh(state: MatchState, defs: Defs, zone: int) -> void:
 		var entry: Dictionary = _rows[r["recipe_index"]]
 		var mats: Array = r["materials"]
 		for j in mats.size():
-			UiKit.set_panel_color(entry["mats"][j], OWNED if mats[j]["owned"] else MISSING)
+			_set_material(entry["mats"][j], entry["grades"][j], mats[j]["owned"])
 		entry["button"].disabled = not r["can_combine"]
 
 
@@ -65,15 +65,37 @@ func combine_button(recipe_index: int) -> Button:
 func _build_row(i: int, r: Dictionary, defs: Defs) -> void:
 	var y := i * ROW_H
 	var res: String = r["result"]
-	_unit_cell(Vector2(30, y), res, ViewPalette.grade_color(defs.unit_by_id[res].grade))
+	var result := _unit_cell(Vector2(30, y), res, MISSING)
+	UiKit.grade_panel(result, defs.unit_by_id[res].grade)
 	UiKit.label(_rows_root, Vector2(30, y + 110), Vector2(200, 36), 24, HORIZONTAL_ALIGNMENT_CENTER).text = _vd.name_of("units", res) if _vd else res
 	var mats: Array[Panel] = []
+	var grades: Array[int] = []
 	var mat_list: Array = r["materials"]
 	for j in mat_list.size():
 		mats.append(_unit_cell(Vector2(250 + j * 150, y + 10), mat_list[j]["id"], MISSING, 120.0))
+		grades.append(defs.unit_by_id[mat_list[j]["id"]].grade)
+		mats[j].get_child(0).modulate.a = MISSING_ICON_ALPHA
 	var b := UiKit.button(_rows_root, Vector2(800, y + 20), Vector2(180, 90), tr("RECIPE"), 32)
 	b.pressed.connect(func() -> void: combine_pressed.emit(r["recipe_index"]))
-	_rows[r["recipe_index"]] = {"button": b, "mats": mats}
+	_rows[r["recipe_index"]] = {"button": b, "result": result, "mats": mats, "grades": grades}
+
+
+func result_cell(recipe_index: int) -> Panel:
+	return _rows[recipe_index]["result"] if _rows.has(recipe_index) else null
+
+
+func material_cell(recipe_index: int, j: int) -> Panel:
+	return _rows[recipe_index]["mats"][j] if _rows.has(recipe_index) else null
+
+
+## 가진 재료 = 재료 등급 바탕, 없는 재료 = 어두운 회색 + 흐린 그림. 바뀔 때만 스타일을 바꾼다
+func _set_material(p: Panel, g: int, owned: bool) -> void:
+	var is_grade := p.get_theme_stylebox("panel").resource_name.begins_with("grade_")
+	if owned and not is_grade:
+		UiKit.grade_panel(p, g)
+	elif not owned and is_grade:
+		UiKit.set_panel_color(p, MISSING)
+	p.get_child(0).modulate.a = 1.0 if owned else MISSING_ICON_ALPHA
 
 
 func _unit_cell(pos: Vector2, id: String, color: Color, cell: float = 110.0) -> Panel:

@@ -37,6 +37,10 @@ func name_of(kind: String, id: String) -> String:
 	return id
 
 
+func grade_of(id: String) -> int:
+	return int(_grades.get(id, 0))
+
+
 func _path(id: String, suffix: String) -> String:
 	return "%s%s/unit_%s_sheet%s.png" % [SPRITE_ROOT, GRADE_DIRS[_grades.get(id, 0)], id, suffix]
 
