@@ -39,6 +39,46 @@
   "job_id": "c0fc6d65-4077-44c1-86db-8449372097b1",
   "tool": "create_map_object"
  },
+ "assets/sprites/shop/ad_free.png": {
+  "job_id": "b1a383f4-456c-4178-889e-e48a9ee28650",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/box_legendary.png": {
+  "job_id": "541c37dc-e750-4971-909a-562404d64635",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/box_normal.png": {
+  "job_id": "28dd6829-aeb9-435a-b76e-16312d707a3c",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/box_rare.png": {
+  "job_id": "b00c59b3-26c3-460c-8247-09653a3d65e0",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/dia_l.png": {
+  "job_id": "cea96eb4-63a2-466d-a783-1b4c0ad2180a",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/dia_m.png": {
+  "job_id": "c3edccb0-5867-43c6-b687-84a0a89064fe",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/dia_s.png": {
+  "job_id": "44f2c65a-8566-4e31-ad9b-d2f4756e7832",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/gold_pile.png": {
+  "job_id": "658f4156-3ee2-4775-8a5e-8fbb0d479e51",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/pass.png": {
+  "job_id": "692fd570-420f-4a79-81d3-7f60461e373f",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/shop/starter_pack.png": {
+  "job_id": "282a37c9-c38a-422c-b5b0-d737cacc9578",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/ad.png": {
   "job_id": "eb940f53-3e75-46b4-9100-d7e2bc6141a5",
   "tool": "create_image_pixen"
