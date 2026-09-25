@@ -138,6 +138,28 @@ class EconomyTest {
     }
 
     @Test
+    void dailyBuyOncePerKstDay() {
+        // START_MS = 날짜 번호 20717 (KST) → 칸 0 = tungsten
+        Map<String, Object> r = send("A", "{'id':1,'op':'daily_buy','slot':0,'day':20717}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 5L, "unit_id", "tungsten")), r.get("items"));
+        assertEquals(2, storedRev("A"));
+        assertTrue(store.profiles.get("A").data().contains("\"daily\""));
+        r = send("A", "{'id':2,'op':'daily_buy','slot':0,'day':20717}");
+        assertEquals("DENIED", r.get("code"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals("DENIED", send("A", "{'id':3,'op':'daily_buy','slot':6,'day':20717}").get("code"));
+        assertEquals("DENIED", send("A", "{'id':4,'op':'daily_buy','slot':4,'day':20717}").get("code"));
+        now += 24 * HOUR;
+        // 리뷰 I-1: 화면이 본 날(어제)과 서버의 날이 다르면 값을 받지 않고 거절
+        r = send("A", "{'id':5,'op':'daily_buy','slot':1,'day':20717}");
+        assertEquals("DENIED", r.get("code"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(true, send("A", "{'id':6,'op':'daily_buy','slot':0,'day':20718}").get("ok"));
+    }
+
+    @Test
     void purchaseWithFakeReceipt() {
         Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
         assertEquals(true, r.get("ok"));
@@ -536,6 +558,11 @@ class EconomyTest {
             "{'id':1,'op':'pass_claim','tier':1}",
             "{'id':1,'op':'pass_claim','tier':1,'premium':1}",
             "{'id':1,'op':'solo_start','difficulty':2}",
+            "{'id':1,'op':'daily_buy','day':1}",
+            "{'id':1,'op':'daily_buy','slot':'0','day':1}",
+            "{'id':1,'op':'daily_buy','slot':1.5,'day':1}",
+            "{'id':1,'op':'daily_buy','slot':0}",
+            "{'id':1,'op':'daily_buy','slot':0,'day':'1'}",
             "{'id':1,'op':'ad_reward','kind':'double_reward'}",
             "{'id':1,'op':'purchase','product':'diamonds_s'}",
             "{'id':1,'op':'match_result','match_id':'m','recording':[],'forfeit':false}",

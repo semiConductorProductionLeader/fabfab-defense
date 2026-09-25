@@ -137,6 +137,10 @@ public final class Economy {
                     : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng)));
             case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
             case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), now));
+            // 화면이 본 날과 서버의 날이 다르면 (자정 무렵·기기 시계) 다른 품목에 값을 받지 않는다 (리뷰 I-1)
+            case "daily_buy" -> locked(account, op.id(), p -> op.day() != MetaRules.dailyIndex(now, dayOffset())
+                    ? Outcome.fail("DENIED")
+                    : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
             default -> throw new IllegalArgumentException(op.op());
         };
     }
@@ -409,7 +413,11 @@ public final class Economy {
     }
 
     private String day(long now) {
-        return MetaRules.dayKey(now, props.adDayOffsetMinutes() * 60L);
+        return MetaRules.dayKey(now, dayOffset());
+    }
+
+    private long dayOffset() {
+        return props.adDayOffsetMinutes() * 60L;
     }
 
     private static Map<String, Object> msg(String type, Object... kv) {

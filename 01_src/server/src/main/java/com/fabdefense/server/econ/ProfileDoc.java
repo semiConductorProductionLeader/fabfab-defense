@@ -29,6 +29,9 @@ public final class ProfileDoc {
     public Map<String, Long> adCounts = new LinkedHashMap<>();
     public boolean adFree;
     public boolean starterPackBought;
+    /** 일일 상점 (85 §4): 날짜 키와 그날 산 칸 */
+    public String dailyDay = "";
+    public List<Long> dailyBought = new ArrayList<>();
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -68,6 +71,12 @@ public final class ProfileDoc {
         }
         p.adFree = bool(d, "ad_free");
         p.starterPackBought = bool(d, "starter_pack_bought");
+        JsonNode dl = d.get("daily");
+        if (dl != null && dl.isObject()) {
+            JsonNode day = dl.get("day");
+            p.dailyDay = day != null && day.isString() ? day.asString() : "";
+            p.dailyBought = numList(dl.get("bought"));
+        }
         return p;
     }
 
@@ -94,6 +103,10 @@ public final class ProfileDoc {
         m.put("ads", ads);
         m.put("ad_free", adFree);
         m.put("starter_pack_bought", starterPackBought);
+        Map<String, Object> daily = new LinkedHashMap<>();
+        daily.put("day", dailyDay);
+        daily.put("bought", List.copyOf(dailyBought));
+        m.put("daily", daily);
         return m;
     }
 

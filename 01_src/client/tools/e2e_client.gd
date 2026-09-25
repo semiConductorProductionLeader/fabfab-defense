@@ -209,6 +209,16 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 	var ad := _meta(sm, "ad_reward", {"kind": "gold"})
 	if ad.get("ok") != true or int(ad["data"]["gold"]) != g1 + 200:
 		return _result(1, "ad_reward: %s" % ad)
+	# 85: 일일 상점 무료 칸 → 카드 +5, 같은 날 다시 → DENIED
+	var today := DailyShop.day_index(int(Time.get_unix_time_from_system()), ServerProtocol.AD_DAY_OFFSET_SEC)
+	var daily := _meta(sm, "daily_buy", {"slot": 0, "day": today})
+	var got: Array = daily.get("items", [])
+	if daily.get("ok") != true or got.size() != 1 or int(got[0]["amount"]) != 5 \
+			or int(daily["data"]["cards"].get(got[0]["unit_id"], 0)) != int(ad["data"]["cards"].get(got[0]["unit_id"], 0)) + 5:
+		return _result(1, "daily_buy: %s" % daily)
+	var daily2 := _meta(sm, "daily_buy", {"slot": 0, "day": today})
+	if daily2.get("ok") != false or daily2.get("code") != "DENIED":
+		return _result(1, "daily_buy twice: %s" % daily2)
 	var solo := _meta(sm, "solo_start", {"difficulty": 0})
 	if solo.get("ok") != true:
 		return _result(1, "solo_start: %s" % solo)

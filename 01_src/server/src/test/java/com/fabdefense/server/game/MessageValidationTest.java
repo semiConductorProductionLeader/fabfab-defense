@@ -101,6 +101,9 @@ class MessageValidationTest {
         bad("{'t':'meta','id':1,'op':'facility_up'}");
         bad("{'t':'meta','id':1,'op':'pass_claim','tier':'1','premium':false}");
         bad("{'t':'meta','id':1,'op':'solo_start','difficulty':-1}");
+        bad("{'t':'meta','id':1,'op':'daily_buy'}");
+        bad("{'t':'meta','id':1,'op':'daily_buy','slot':'2','day':1}");
+        bad("{'t':'meta','id':1,'op':'daily_buy','slot':2}");
         bad("{'t':'meta','id':1,'op':'purchase','product':'p','receipt':'" + "r".repeat(201) + "'}");
         bad("{'t':'meta','id':1,'op':'ad_reward','kind':'double_reward'}");
         bad("{'t':'meta','id':1,'op':'match_result','match_id':'m','recording':'x','forfeit':false}");
@@ -114,6 +117,9 @@ class MessageValidationTest {
         assertTrue(op.flag());
         op = MetaOp.parse(j("{'t':'meta','id':2,'op':'ad_reward','kind':'gold'}"));
         assertEquals("gold", op.name());
+        op = MetaOp.parse(j("{'t':'meta','id':3,'op':'daily_buy','slot':4,'day':20721}"));
+        assertEquals(4, op.n());
+        assertEquals(20721, op.day());
         Messages.checkSender(Messages.turn(j("{'t':'turn','n':1,'c':[1,1,0,0,0,2,1,0,0,0]}")), 1);
         assertThrows(BadRequest.class,
                 () -> Messages.checkSender(Messages.turn(j("{'t':'turn','n':1,'c':[1,1,0,0,0,2,0,0,0,0]}")), 1));

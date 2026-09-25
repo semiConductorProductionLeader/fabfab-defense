@@ -35,6 +35,7 @@ func test_dict_roundtrip() -> void:
 	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
 	p.ad_free = true
 	p.starter_pack_bought = true
+	p.daily = {"day": "2026-09-25", "bought": [0, 3]}
 	p.difficulty = 1
 	p.settings["locale"] = "en"
 	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
@@ -69,6 +70,7 @@ func test_copy_from_copies_every_field() -> void:
 	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
 	p.ad_free = true
 	p.starter_pack_bought = true
+	p.daily = {"day": "2026-09-25", "bought": [2]}
 	p.difficulty = 1
 	p.settings["locale"] = "ja"
 	var q := Profile.new_from(meta)
@@ -87,6 +89,7 @@ func test_from_old_dict_fills_defaults() -> void:
 	assert_eq(q.unit_level("cpu"), 1)
 	assert_eq(q.pass_state["xp"], 0)
 	assert_eq(q.settings["sound"], true)
+	assert_eq(q.daily, {"day": "", "bought": []}, "85 §3: 일일 상점 기록 없음")
 	var r := Profile.from_dict({"gold": "x", "cards": 3}, meta)
 	assert_eq(r.gold, 0, "타입이 틀리면 기본값")
 	assert_eq(r.cards, {})
