@@ -287,7 +287,7 @@ func test_partner_waits_until_partner_step() -> void:
 		s.step(0.05)
 	assert_eq(st.enemies.size(), 0, "첫 슬롯 전 적 없음")
 	assert_eq(st.players[1].spin_count, 0, "동료 멈춤")
-	s.guide = MatchGuide.new(["slot", "place", "combine", "upgrade", "counter"], true)
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
 	s.step(0.05)
 	assert_eq(s.guide_view.label.text, tr("GUIDE_PARTNER"))
 	assert_false((s.session.transport as ReplayTransport).hold_partner, "풀림")

@@ -6,10 +6,13 @@ extends RefCounted
 const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
 ## 튜토리얼 판 (93 §3): 동료 구역 안내가 먼저
 ## 97: 내 설명 먼저, 동료 구역은 마지막 (그때 동료가 움직이기 시작)
-const TUTORIAL_STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter", "partner"]
+## 99: 배치 뒤 "더 뽑기" (조합에는 재료 3개)
+const TUTORIAL_STEPS: Array[String] = ["slot", "place", "more", "combine", "upgrade", "counter", "partner"]
 ## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
 const SHOW_MAX := {"partner": 6.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
 const EPS := 0.000001
+## 처음 후보가 된 뒤 이 시간(초) 동안은 안내 없음 (말풍선이 연달아 바뀌지 않게, 99 §1)
+const DELAY := {"more": 1.5}
 
 var _steps: Array[String] = STEPS
 var _tutorial := false
@@ -18,6 +21,9 @@ var _new_done: Array[String] = []
 ## 지금 단계가 보인 시간
 var _shown := 0.0
 var _shown_step := ""
+## DELAY를 세는 단계와 기다린 시간
+var _wait_step := ""
+var _wait := 0.0
 
 
 func _init(done: Array, tutorial := false) -> void:
@@ -41,6 +47,13 @@ func update(state: MatchState, defs: Defs, zone: int, delta: float) -> String:
 			continue
 		if not _visible(step, state, defs, p):
 			return ""
+		if DELAY.has(step):
+			if _wait_step != step:
+				_wait_step = step
+				_wait = 0.0
+			if _wait + EPS < DELAY[step]:
+				_wait += delta
+				return ""
 		if _shown_step != step:
 			_shown_step = step
 			_shown = 0.0
@@ -81,7 +94,7 @@ func _finish(step: String) -> void:
 	_new_done.append(step)
 
 
-func _ended(step: String, state: MatchState, _defs: Defs, p: PlayerState) -> bool:
+func _ended(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool:
 	match step:
 		"slot":
 			return _has_unit(p) or not p.pending_slot.is_empty()
@@ -89,6 +102,8 @@ func _ended(step: String, state: MatchState, _defs: Defs, p: PlayerState) -> boo
 			return not p.tiles.is_empty()
 		"combine":
 			return _max_grade(p) >= 2
+		"more":
+			return _max_grade(p) >= 2 or _can_combine(p, defs)
 		"upgrade":
 			return p.grade_levels.any(func(lv: int) -> bool: return lv >= 1)
 	return false
@@ -96,19 +111,23 @@ func _ended(step: String, state: MatchState, _defs: Defs, p: PlayerState) -> boo
 
 func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool:
 	match step:
-		"slot", "partner":
+		"slot", "partner", "more":
 			return true
 		"place":
 			return _bench_count(p) > 0
 		"combine":
-			for r in defs.recipes:
-				if RecipeBookModel.row(p, r)["can_combine"]:
-					return true
-			return false
+			return _can_combine(p, defs)
 		"upgrade":
 			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0])
 		"counter":
 			return _tutorial or state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
+	return false
+
+
+static func _can_combine(p: PlayerState, defs: Defs) -> bool:
+	for r in defs.recipes:
+		if RecipeBookModel.row(p, r)["can_combine"]:
+			return true
 	return false
 
 
