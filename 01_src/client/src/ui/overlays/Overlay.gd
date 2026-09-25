@@ -106,6 +106,19 @@ func close() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if panel == null or not panel.get_rect().has_point(event.position):
+		if not _hits_panel(event.position):
 			close()
 		accept_event()
+
+
+## 패널, 또는 패널 위로 걸친 리본·X (리뷰 I-1)
+func _hits_panel(pos: Vector2) -> bool:
+	if panel == null:
+		return false
+	var local := pos - panel.position
+	if Rect2(Vector2.ZERO, panel.size).has_point(local):
+		return true
+	for c: Control in [ribbon, close_button]:
+		if c.visible and c.get_rect().has_point(local):
+			return true
+	return false

@@ -80,3 +80,32 @@ func test_close_button_closes_once() -> void:
 	o.close_button.pressed.emit()
 	assert_false(o.visible)
 	assert_signal_emit_count(o, "closed", 1)
+
+
+func _tap(o: Overlay, pos: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = false
+	ev.position = pos
+	o._gui_input(ev)
+
+
+## 리뷰 I-1: 패널 위로 걸친 리본·X 부분을 눌러도 "바깥 누름"으로 닫히지 않는다
+func test_tap_on_overhang_does_not_close() -> void:
+	var o := _overlay()
+	o.open()
+	var p := o.panel.position
+	_tap(o, p + Vector2(450, -20))
+	assert_true(o.visible, "리본 윗부분")
+	_tap(o, p + Vector2(900 + 8, -20))
+	assert_true(o.visible, "X의 패널 밖 부분")
+	_tap(o, p + Vector2(450, -60))
+	assert_false(o.visible, "진짜 바깥은 닫힘")
+
+
+func test_tap_above_panel_closes_when_ribbon_hidden() -> void:
+	var o := _overlay(900, "")
+	o.close_button.visible = false
+	o.open()
+	_tap(o, o.panel.position + Vector2(450, -20))
+	assert_false(o.visible)
