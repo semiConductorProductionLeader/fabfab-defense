@@ -46,9 +46,9 @@ func setup(p_ctx: MetaContext) -> void:
 		hero.size = hero.texture.get_size() * HERO_SCALE
 		hero.position = Vector2((1080 - hero.size.x) / 2, 500)
 		add_child(hero)
-	solo_button = UiKit.button(self, Vector2(140, 990), Vector2(800, 140), tr("MODE_SOLO"), 52, "", &"PrimaryButton")
-	random_button = UiKit.button(self, Vector2(140, 1150), Vector2(800, 140), tr("MODE_RANDOM"), 52, "", &"PrimaryButton")
-	friend_button = UiKit.button(self, Vector2(140, 1310), Vector2(800, 140), tr("MODE_FRIEND"), 52, "", &"PrimaryButton")
+	solo_button = UiKit.button(self, Vector2(140, 990), Vector2(800, 140), tr("MODE_SOLO"), 52, "mode_solo", &"PrimaryButton")
+	random_button = UiKit.button(self, Vector2(140, 1150), Vector2(800, 140), tr("MODE_RANDOM"), 52, "mode_random", &"PrimaryButton")
+	friend_button = UiKit.button(self, Vector2(140, 1310), Vector2(800, 140), tr("MODE_FRIEND"), 52, "mode_friend", &"PrimaryButton")
 	solo_button.pressed.connect(func() -> void: mode_pressed.emit("solo"))
 	random_button.pressed.connect(func() -> void: mode_pressed.emit("random"))
 	friend_button.pressed.connect(func() -> void: mode_pressed.emit("friend"))
