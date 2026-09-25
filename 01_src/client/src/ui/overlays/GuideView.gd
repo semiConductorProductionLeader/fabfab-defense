@@ -71,8 +71,9 @@ func _init() -> void:
 	skip_button.pressed.connect(func() -> void: skip_pressed.emit())
 
 
-## target: 이 노드 좌표의 대상 사각형
-func show_step(text: String, target: Rect2) -> void:
+## target: 이 노드 좌표의 대상 사각형. bottom_limit: 아래를 가리킬 때 말풍선(꼬리 포함)이 넘지 않을 y
+## (보관함 칸 위에 건너뛰기가 오지 않게, 최종 리뷰 I1)
+func show_step(text: String, target: Rect2, bottom_limit := INF) -> void:
 	skip_button.text = tr("GUIDE_SKIP")
 	visible = true
 	if label.text == text and _target == target:
@@ -91,12 +92,17 @@ func show_step(text: String, target: Rect2) -> void:
 		arrow.polygon = PackedVector2Array([Vector2(0, 0), Vector2(ARROW.x / 2, ARROW.y), Vector2(-ARROW.x / 2, ARROW.y)])
 		var by := target.end.y + ARROW_GAP + ARROW.y + TAIL.y
 		bubble.position = Vector2(bx, by)
+		# 말풍선이 판 칸 위에 걸치므로 건너뛰기는 위쪽 오른편 (판 칸보다 위)
+		skip_button.position = Vector2(BUBBLE.x - SKIP.x - 28, 18)
+		label.position = Vector2(32, SKIP.y + 24)
 		tail.polygon = PackedVector2Array([Vector2(bx + tail_x - h, by + 2), Vector2(bx + tail_x, by - TAIL.y), Vector2(bx + tail_x + h, by + 2)])
 	else:
 		_arrow_y = target.position.y - GLOW_PAD - 6.0
 		arrow.polygon = PackedVector2Array([Vector2(0, 0), Vector2(ARROW.x / 2, -ARROW.y), Vector2(-ARROW.x / 2, -ARROW.y)])
-		var by := target.position.y - ARROW_GAP - ARROW.y - TAIL.y - BUBBLE.y
+		var by := minf(target.position.y - ARROW_GAP - ARROW.y - TAIL.y, bottom_limit - TAIL.y) - BUBBLE.y
 		bubble.position = Vector2(bx, by)
+		skip_button.position = BUBBLE - SKIP - Vector2(28, 22)
+		label.position = Vector2(32, 16)
 		var bottom := by + BUBBLE.y - UiTheme.SKIN_MARGIN_BOTTOM
 		tail.polygon = PackedVector2Array([Vector2(bx + tail_x - h, bottom - 2), Vector2(bx + tail_x, bottom + TAIL.y), Vector2(bx + tail_x + h, bottom - 2)])
 	var edge := PackedVector2Array()

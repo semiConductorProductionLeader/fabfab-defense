@@ -891,7 +891,8 @@ func _update_guide(delta: float) -> void:
 	if id == "":
 		guide_view.hide_step()
 		return
-	guide_view.show_step(tr("GUIDE_" + id.to_upper()), _guide_target(id))
+	var target := _guide_target(id)
+	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target))
 	guide_view.advance(delta)
 
 
@@ -916,6 +917,12 @@ func _on_guide_skip() -> void:
 	guide.skip_all()
 	_save_guide()
 	guide_view.hide_step()
+
+
+## 보관함 아래 버튼을 가리킬 때 말풍선은 보관함 칸 위에서 멈춘다 (최종 리뷰 I1)
+func guide_bottom_limit(target: Rect2) -> float:
+	var bench_top := bench_bar.slot_rect(0).position.y
+	return bench_top - 12.0 if target.position.y > bench_top else INF
 
 
 ## 안내 대상 사각형 (이 화면 좌표 = guide_view 좌표)

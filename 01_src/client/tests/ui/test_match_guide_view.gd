@@ -141,3 +141,34 @@ func test_fake_or_standalone_has_no_guide() -> void:
 	s.step(0.05)
 	assert_null(s.guide)
 	assert_false(s.guide_view.visible)
+
+
+## 최종 리뷰 I1: 건너뛰기가 보관함 칸·판 칸 위에 있으면 유닛을 누르다 안내가 영영 꺼진다
+func test_skip_never_over_bench_or_tiles() -> void:
+	var s := _solo()
+	var v := s.guide_view
+	var blocked: Array[Rect2] = []
+	for i in s.defs.rules.bench_size:
+		blocked.append(s.bench_bar.slot_rect(i))
+	# 혼자 하기 판 칸 + 협동 8자 판 칸 (안내 자리는 판과 무관하게 같다)
+	var coop := TestSim.make(3, false)
+	for m in [[s.session.sim.defs.map, s.vt], [coop.defs.map, ViewTransform.for_player(coop.defs.map, 0)]]:
+		for z in m[0].zone_tiles:
+			for t in z:
+				blocked.append(Rect2(m[1].tile_center_px(t) - Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H) / 2, Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H)))
+	# 보관함을 채워 두고 (배치 안내 대상 칸 0~4) 모든 단계 대상을 돌린다
+	for id in ["slot", "place", "combine", "upgrade", "counter"]:
+		var n := 1 if id != "place" else s.defs.rules.bench_size
+		for k in n:
+			var st := s.session.sim.state
+			for j in st.players[0].bench.size():
+				st.players[0].bench[j] = null
+			if id == "place":
+				TestSim.give(s.session.sim, 0, "silicon", k)
+			var target := s._guide_target(id)
+			v.show_step(tr("GUIDE_" + id.to_upper()), target, s.guide_bottom_limit(target))
+			var skip := v.skip_button.get_global_rect()
+			assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_global_rect()), "%s 말풍선 화면 안" % id)
+			for r in blocked:
+				assert_false(skip.intersects(r), "%s %d: 건너뛰기 %s ↔ %s" % [id, k, skip, r])
+			assert_false(v.bubble.get_global_rect().intersects(target), "%s 말풍선이 대상을 가리지 않음" % id)
