@@ -55,6 +55,17 @@ func test_factory_backgrounds() -> void:
 		assert_false(FileAccess.file_exists("res://assets/sprites/props/%s.png" % old), old)
 
 
+func test_ambient_bits() -> void:
+	# 7f 움직이는 배경·조작판 조각 (45 §2)
+	var sizes := {"cloud_a": Vector2(64, 32), "cloud_b": Vector2(48, 32), "drone": Vector2(192, 48),
+		"puff": Vector2(12, 12), "sparkle": Vector2(7, 7), "lamp": Vector2(10, 10), "hazard": Vector2(12, 6)}
+	for n: String in sizes:
+		var tex := FactoryDeco.texture(n)
+		assert_not_null(tex, n)
+		if tex:
+			assert_eq(tex.get_size(), sizes[n], n)
+
+
 func test_fx_sheets_exist() -> void:
 	for n in [["hit_spark", 32], ["explode", 48]]:
 		var tex := EffectLayer.fx_texture(n[0])

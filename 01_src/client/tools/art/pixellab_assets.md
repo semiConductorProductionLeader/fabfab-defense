@@ -102,3 +102,14 @@
 | `assets/sprites/bg/battle_hero.png` | create_image_pixen 192×160 no_background | `3c7ed33f-14a1-4758-942e-44eca4a9beb1` |
 
 - 시범에서 쓰지 않은 것: 로비 다른 안 3장(`427932e6…`, `53a301c7…`, `b170bcff…`), 한 장짜리 판 바닥 2장(`faf20004…`, `ad78b5a5…` — 컨베이어가 보드 밑에 가려짐), 바닥 타일 2장(`c61675d0…`, `0f5e08bf…` — 사선 무늬), 벽 다른 안(wall_b, 회색 벽돌), 검정·노랑 벨트(belt_a, 처음 쓴 것 — 너무 무거움), 청록 벨트(`f5b7d95c…`).
+
+## 7f 배경 움직임·조작판 (2026-09-25)
+
+| 파일 | 도구 | job_id |
+|------|------|--------|
+| `assets/sprites/fx_bg/cloud_a.png` | create_image_pixen 64×32 no_background | `3317ac1c-a234-4601-bc63-c726af789d64` |
+| `assets/sprites/fx_bg/cloud_b.png` | create_image_pixen 48×32 no_background | `b3f9ac57-6a68-46ce-b550-f1de291afcad` |
+| `assets/sprites/fx_bg/drone.png` | create_image_pixen 48×48 no_background → animate_image 4칸 (1~4번 칸 이어 붙임) | `4ab22119-a252-4a34-ab36-32c473595000` → `9ee156ea-3191-4cd4-8bee-79d581d879dd` |
+| `assets/sprites/fx_bg/puff.png`·`sparkle.png`·`lamp.png`·`hazard.png` | 손으로 찍음: `tools/art/make_fx_bits.py` | — |
+
+- 시범에서 쓰지 않은 것: HUD 띠 `e7442b4f…`(유리창 두 칸이 글자 자리와 안 맞음), 받침 판 `c16a68ff…`(두꺼운 틀·어두운 가운데), 김 `50040af1…`·`07ef58e3…`(얼굴이 들어감), 반짝이 `4b018590…`(작고 뭉개짐), 램프 `e7a8f8a8…`(전구 모양).

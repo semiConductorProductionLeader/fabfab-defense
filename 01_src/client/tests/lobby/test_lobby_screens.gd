@@ -603,3 +603,45 @@ func test_battle_tab_layout() -> void:
 	assert_true(b.hero.position.y >= b.info_card.position.y + b.info_card.size.y, "그림은 카드 아래")
 	assert_true(b.solo_button.position.y >= b.hero.position.y + b.hero.size.y, "버튼은 그림 아래")
 	assert_true(b.friend_button.position.y + b.friend_button.size.y <= 1580.0)
+
+
+# ---- 7f 배경 움직임 (구현사항 45 §3) ----
+
+func test_title_ambient_layer_above_background() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_not_null(t.ambient)
+	assert_eq(t.ambient.get_index(), t._bg.get_index() + 1, "배경 바로 위, 글자 아래")
+	assert_eq(t.ambient.clouds.size(), 3)
+	assert_not_null(t.ambient.drone)
+
+
+func test_title_advance_moves_layer_and_bobs_title() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_eq(t.title_label.position.y, 300.0)
+	t.advance(0.75)  # 3초 주기의 1/4: sin(π/2) = 1 → +8
+	assert_almost_eq(t.ambient.time, 0.75, 0.001)
+	assert_almost_eq(t.title_label.position.y, 308.0, 0.01)
+	t.advance(1.5)  # 3/4 주기
+	assert_almost_eq(t.title_label.position.y, 292.0, 0.01)
+
+
+func test_title_fit_height_fits_layer() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	t.fit_height(2424)
+	assert_eq(t.ambient.size, Vector2(1080, 2424))
+	assert_almost_eq(t.ambient.pixel_scale, 2424.0 / 640.0, 0.001)
+
+
+func test_lobby_ambient_layer() -> void:
+	var l := _lobby()
+	assert_not_null(l.ambient)
+	assert_eq(l.ambient.get_index(), l._bg.get_index() + 1, "배경 바로 위")
+	assert_eq(l.ambient.puffs.size(), 4)
+	assert_null(l.ambient.drone)
+	l.step(0.5)
+	assert_almost_eq(l.ambient.time, 0.5, 0.001, "step이 층을 진행")
+	l.fit_height(2424)
+	assert_eq(l.ambient.size, Vector2(1080, 2424))

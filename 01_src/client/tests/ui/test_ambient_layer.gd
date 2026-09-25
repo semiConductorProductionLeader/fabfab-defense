@@ -1,0 +1,182 @@
+extends GutTest
+## 구현사항 45 §3: 움직이는 배경 층
+
+const CFG := {
+	"clouds": [{"tex": "cloud_a", "x": 20.0, "y": 40.0, "speed": 5.0}],
+	"puffs": [Vector2(100, 200), Vector2(200, 300)],
+	"sparkles": [Vector2(50, 500)],
+	"drone_y": 70.0,
+}
+
+
+func _layer(cfg: Dictionary = CFG, size := Vector2(1080, 1920)) -> AmbientLayer:
+	var l := AmbientLayer.new(cfg, size)
+	add_child_autofree(l)
+	return l
+
+
+func _center(r: TextureRect) -> Vector2:
+	return r.position + r.size * r.scale / 2.0
+
+
+func test_ignores_input() -> void:
+	assert_eq(_layer().mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_to_screen_matches_cover_background() -> void:
+	var l := _layer()
+	assert_almost_eq(l.pixel_scale, 3.0, 0.001)
+	assert_eq(l.to_screen(Vector2(10, 20)), Vector2(30, 60))
+	# 긴 화면: 세로에 맞춰 늘고 좌우는 가운데 맞춤 (배경 KEEP_ASPECT_COVERED와 같음)
+	l.fit(Vector2(1080, 2400))
+	assert_almost_eq(l.pixel_scale, 2400.0 / 640.0, 0.001)
+	var p := l.to_screen(Vector2(180, 320))
+	assert_almost_eq(p.x, 540.0, 0.01)
+	assert_almost_eq(p.y, 1200.0, 0.01)
+
+
+func test_builds_pieces() -> void:
+	var l := _layer()
+	assert_eq(l.clouds.size(), 1)
+	assert_eq(l.puffs.size(), 4, "곳마다 2덩이")
+	assert_eq(l.sparkles.size(), 1)
+	assert_not_null(l.drone)
+	for r in l.clouds + l.puffs + l.sparkles + [l.drone]:
+		assert_eq(r.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(r.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_cloud_drifts_right_and_wraps() -> void:
+	assert_almost_eq(AmbientLayer.cloud_x(20.0, 5.0, 2.0, 64.0), 30.0, 0.001)
+	# 오른쪽 끝(360)을 넘으면 왼쪽 밖(-64)에서 다시
+	assert_almost_eq(AmbientLayer.cloud_x(350.0, 10.0, 2.0, 64.0), -54.0, 0.001)
+	var l := _layer()
+	var x0 := l.clouds[0].position.x
+	l.advance(2.0)
+	assert_almost_eq(l.clouds[0].position.x - x0, 30.0, 0.01, "5 그림px/초 × 2초 × 배율 3")
+	assert_almost_eq(l.clouds[0].position.y, 120.0, 0.01)
+
+
+func test_puff_rises_grows_and_fades() -> void:
+	assert_almost_eq(AmbientLayer.puff_alpha(0.0), 0.0, 0.001)
+	assert_almost_eq(AmbientLayer.puff_alpha(0.5), 0.5, 0.001)
+	assert_almost_eq(AmbientLayer.puff_alpha(0.99), 0.01, 0.001)
+	var l := _layer()
+	l.advance(0.3)  # 곳 0 첫 덩이 p = 0.1
+	var a := l.puffs[0]
+	var c1 := _center(a)
+	var s1 := a.scale.x
+	l.advance(0.9)  # p = 0.4
+	var c2 := _center(a)
+	assert_lt(c2.y, c1.y, "위로 올라감")
+	assert_gt(c2.x, c1.x, "오른쪽으로 흐름")
+	assert_gt(a.scale.x, s1, "커짐")
+	# 가운데 = 굴뚝 입구 + (4p, -28p) 그림px
+	assert_almost_eq(c2.x, (100.0 + 4.0 * 0.4) * 3.0, 0.1)
+	assert_almost_eq(c2.y, (200.0 - 28.0 * 0.4) * 3.0, 0.1)
+
+
+func test_puffs_are_offset() -> void:
+	var l := _layer()
+	l.advance(0.3)
+	# 같은 곳 두 덩이는 반 주기 차이, 곳마다 0.37 어긋남 → 모두 다른 자리
+	assert_ne(_center(l.puffs[0]).y, _center(l.puffs[1]).y)
+	assert_ne(l.puffs[0].modulate.a, l.puffs[2].modulate.a)
+
+
+func test_sparkle_twinkles() -> void:
+	assert_almost_eq(AmbientLayer.sparkle_alpha(0.25), 1.0, 0.001)
+	assert_almost_eq(AmbientLayer.sparkle_alpha(0.75), 0.0, 0.001)
+	var l := _layer()
+	l.advance(0.6)  # p = 0.25
+	assert_almost_eq(l.sparkles[0].modulate.a, 1.0, 0.01)
+	l.advance(1.2)  # p = 0.75
+	assert_almost_eq(l.sparkles[0].modulate.a, 0.0, 0.01)
+	assert_almost_eq(_center(l.sparkles[0]).x, 150.0, 0.1)
+
+
+func test_drone_waits_then_crosses_then_hides() -> void:
+	var l := _layer()
+	l.advance(0.0)
+	assert_false(l.drone.visible, "처음 3초는 숨음")
+	l.advance(3.0 + 4.5)  # 건너는 중간
+	assert_true(l.drone.visible)
+	var cx := _center(l.drone).x / 3.0
+	assert_almost_eq(cx, -48.0 + 408.0 * 0.5 + 24.0, 0.5, "왼쪽 밖에서 오른쪽 밖으로 곧게")
+	var x1 := l.drone.position.x
+	l.advance(1.0)
+	assert_gt(l.drone.position.x, x1)
+	l.advance(4.0)  # 드론 시간 9.5 > 9
+	assert_false(l.drone.visible)
+	l.advance(16.0 - 9.5)  # 다음 주기 시작
+	assert_true(l.drone.visible)
+
+
+func test_drone_frames_cycle() -> void:
+	var l := _layer()
+	l.advance(3.0)
+	var atlas := l.drone.texture as AtlasTexture
+	assert_not_null(atlas)
+	var r0 := atlas.region.position.x
+	l.advance(0.125)
+	assert_ne(atlas.region.position.x, r0)
+	assert_eq(atlas.region.size, Vector2(48, 48))
+
+
+func test_missing_textures_skip_pieces() -> void:
+	var cfg := {
+		"clouds": [{"tex": "no_such_cloud", "x": 0.0, "y": 0.0, "speed": 1.0}],
+		"puffs": [Vector2(1, 1)], "sparkles": [Vector2(2, 2)], "drone_y": 10.0,
+		"puff_tex": "no_such", "sparkle_tex": "no_such", "drone_tex": "no_such",
+	}
+	var l := _layer(cfg)
+	assert_eq(l.clouds.size(), 0)
+	assert_eq(l.puffs.size(), 0)
+	assert_eq(l.sparkles.size(), 0)
+	assert_null(l.drone)
+	l.advance(5.0)  # 조각이 없어도 멀쩡히 돈다
+	assert_eq(l.get_child_count(), 0)
+
+
+func test_no_drone_without_drone_y() -> void:
+	var l := _layer({"puffs": [Vector2(1, 1)]})
+	assert_null(l.drone)
+	assert_eq(l.clouds.size(), 0)
+
+
+func test_fit_keeps_time_and_repositions() -> void:
+	var l := _layer()
+	l.advance(1.0)
+	l.fit(Vector2(1080, 2400))
+	assert_almost_eq(l.time, 1.0, 0.001)
+	assert_eq(l.size, Vector2(1080, 2400))
+	var s := 2400.0 / 640.0
+	var off_x := (1080.0 - 360.0 * s) / 2.0
+	assert_almost_eq(l.clouds[0].position.y, 40.0 * s, 0.1)
+	assert_almost_eq(l.clouds[0].position.x, off_x + 25.0 * s, 0.1)
+	assert_almost_eq(l.clouds[0].scale.x, s, 0.001)
+
+
+func test_title_and_lobby_configs() -> void:
+	# 45 §3-3: 타이틀 구름 3·김 5·반짝이 6·드론, 로비 김 2·반짝이 4
+	assert_eq(AmbientLayer.TITLE["clouds"].size(), 3)
+	assert_eq(AmbientLayer.TITLE["puffs"].size(), 5)
+	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 6)
+	assert_true(AmbientLayer.TITLE.has("drone_y"))
+	for c: Dictionary in AmbientLayer.TITLE["clouds"]:
+		assert_lt(float(c["y"]) + 32.0, 190.0, "하늘 띠 안")
+	assert_false(AmbientLayer.LOBBY.has("clouds"))
+	assert_false(AmbientLayer.LOBBY.has("drone_y"))
+	assert_eq(AmbientLayer.LOBBY["puffs"].size(), 2)
+	assert_eq(AmbientLayer.LOBBY["sparkles"].size(), 4)
+
+
+func test_config_points_visible_on_tall_screen() -> void:
+	# 최종 리뷰 I-1: 긴 화면(1080×2424, 17 §5a)은 그림 좌우를 약 37px씩 잘라낸다 → 조각은 그림 x 40~320 안
+	for cfg: Dictionary in [AmbientLayer.TITLE, AmbientLayer.LOBBY]:
+		for p: Vector2 in cfg.get("puffs", []) + cfg.get("sparkles", []):
+			assert_between(p.x, AmbientLayer.SAFE_X.x, AmbientLayer.SAFE_X.y, str(p))
+	var l := _layer(AmbientLayer.LOBBY, Vector2(1080, 2424))
+	for r in l.puffs + l.sparkles:
+		var c := _center(r)
+		assert_between(c.x, 0.0, 1080.0, "화면 안")

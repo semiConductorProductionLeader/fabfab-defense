@@ -257,3 +257,20 @@ func test_selection_cleared_when_unit_swapped() -> void:
 	_steps(1)
 	assert_eq(_state().players[0].tiles[b].def.id, "silicon")
 	assert_eq(screen.selected["kind"], "none")
+
+
+## 45 §4: 받침 윗변 줄무늬, 받침 아래 램프 줄
+func test_control_panel_decor() -> void:
+	assert_not_null(screen.dock_stripe)
+	assert_eq(screen.dock_stripe.position, Vector2(0, 1345))
+	assert_eq(screen.dock_stripe.size * screen.dock_stripe.scale, Vector2(1080, 18))
+	assert_eq(screen.dock_stripe.get_index(), screen.dock.get_index() + 1, "받침 바로 위")
+	var l := screen.lamps
+	assert_not_null(l)
+	assert_gt(l.get_index(), screen.dock.get_index())
+	assert_lt(l.get_index(), screen.overlay_root.get_index(), "오버레이 아래")
+	var t0 := l.time
+	var b0 := screen.belt_offset
+	screen.advance_decor(0.5)
+	assert_almost_eq(l.time - t0, 0.5, 0.001)
+	assert_almost_eq(screen.belt_offset, fmod(b0 + MapArt.BELT_SPEED * 0.5, MapArt.BELT_PERIOD), 0.001, "컨베이어도 같이")

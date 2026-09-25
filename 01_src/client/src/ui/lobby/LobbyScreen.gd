@@ -44,6 +44,8 @@ var toast: Toast
 var _rejoiner: Rejoiner
 var _rejoin_deadline := 0
 var _bg: TextureRect
+## 김·반짝이 (45 §3-3)
+var ambient: AmbientLayer
 var _tab_bar_panel: Panel
 ## 상점·유닛·패스 탭 뒤 반투명 카드 (43 §3-2). 전투 탭에서는 숨김
 var tab_card: Panel
@@ -55,6 +57,8 @@ func _init(p_ctx: MetaContext) -> void:
 	theme = UiTheme.shared()
 	_bg = UiTheme.art_background(UiTheme.LOBBY_BG, SCREEN)
 	add_child(_bg)
+	ambient = AmbientLayer.new(AmbientLayer.LOBBY, SCREEN)
+	add_child(ambient)
 	_build_top_bar()
 	_build_tabs()
 	_build_tab_bar()
@@ -165,6 +169,7 @@ func fit_height(h: float) -> void:
 	h = maxf(h, SCREEN.y)
 	size = Vector2(SCREEN.x, h)
 	_bg.size = size
+	ambient.fit(size)
 	_tab_bar_panel.position.y = h - 200
 	for b in tab_buttons:
 		b.position.y = h - 190
@@ -292,3 +297,4 @@ func step(delta: float) -> void:
 	ctx.matchmaker.advance(delta)
 	matchmaking.advance(delta)
 	toast.advance(delta)
+	ambient.advance(delta)

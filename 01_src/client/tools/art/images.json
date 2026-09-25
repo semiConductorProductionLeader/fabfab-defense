@@ -146,5 +146,45 @@
    "detail": "medium detail"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/fx_bg/cloud_a.png",
+  "args": {
+   "description": "one fluffy white cartoon cloud with soft light blue shading, cute pixel art",
+   "width": 64,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "low detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/fx_bg/cloud_b.png",
+  "args": {
+   "description": "one small puffy white cloud, cute pixel art, soft shading",
+   "width": 48,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "low detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/fx_bg/drone.png",
+  "args": {
+   "description": "cute small round flying delivery drone robot with a smiling screen face, propeller on top, carrying a glowing chip, pastel mint and yellow, side view",
+   "width": 48,
+   "height": 48,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen",
+  "note": "뒤처리: animate_image(frame_count 4, action \"propeller spinning fast, drone hovering and bobbing gently in place\") → 1~4번 칸을 48×48 가로로 이어 붙임 (45 §2)"
  }
 ]
