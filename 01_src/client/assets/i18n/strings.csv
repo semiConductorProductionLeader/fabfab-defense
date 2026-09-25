@@ -77,6 +77,7 @@ PASS_TAG,(패스),(Pass),（パス）
 MODE_SOLO,혼자 하기,Solo,ひとりで
 MODE_RANDOM,랜덤 매칭,Random match,ランダムマッチ
 MODE_FRIEND,친구 초대,Invite a friend,フレンド招待
+COOP_START,같이 하기!,Play Together!,いっしょにプレイ!
 MATCHING,동료 찾는 중…,Finding a partner…,仲間を探しています…
 CANCEL,취소,Cancel,キャンセル
 START_SOLO,혼자 시작,Start solo,ひとりで開始
