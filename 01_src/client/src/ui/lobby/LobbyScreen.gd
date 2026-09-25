@@ -158,6 +158,9 @@ func _build_tabs() -> void:
 			c = pass_tab
 		c.position = Vector2(0, 140)
 		c.size = Vector2(1080, 1580)
+		# 크림 카드 위 탭은 크림 테마 (63 §2, 리뷰 I-1). 전투 탭은 카드 없음
+		if i != TAB_BATTLE:
+			c.theme = UiTheme.on_cream()
 		add_child(c)
 		tabs.append(c)
 

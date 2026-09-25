@@ -802,3 +802,29 @@ func test_title_belts_in_front_layer() -> void:
 	var f: TitleScreen = autofree(TitleScreen.new("res://no/sky.png"))
 	add_child(f)
 	assert_eq(f.ambient.belt_boxes.size(), 6)
+
+
+## 63 §2·리뷰 I-1: 크림 카드 위에 놓이는 상점·유닛·패스 탭 글자도 크림 테마 (INK, 외곽선 없음)
+func test_card_tabs_use_cream_theme() -> void:
+	var l := _lobby()
+	for t: Control in [l.shop_tab, l.units_tab, l.pass_tab]:
+		assert_eq(t.theme, UiTheme.on_cream())
+	assert_null(l.battle_tab.theme, "전투 탭은 카드 없음")
+
+
+## 리뷰 I-2: 유닛 상세 보너스 줄 — 달성은 초록 글자, 미달성은 흐린 글자 (크림 위에서 구분)
+func test_unit_detail_bonus_colors() -> void:
+	var l := _lobby()
+	var ms: Array = app.ctx.meta.unit_levels()["milestones"]
+	app.ctx.profile.unit_levels["silicon"] = int(ms[0][0])
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	l.units_tab.unit_buttons["silicon"].pressed.emit()
+	var d := l.unit_detail
+	var bl := UnitUpgrade.bonus_lines(app.ctx.meta, app.ctx.defs.unit_by_id["silicon"], app.ctx.profile.unit_level("silicon"))
+	var seen := {}
+	for i in d.bonus_labels.size():
+		var want := UiTheme.GOOD_INK if bl[i]["reached"] else UiTheme.DIM_INK
+		assert_eq(d.bonus_labels[i].get_theme_color("font_color"), want, str(i))
+		assert_eq(d.bonus_labels[i].modulate, Color.WHITE)
+		seen[bl[i]["reached"]] = true
+	assert_eq(seen.size(), 2, "달성·미달성 둘 다 있음")

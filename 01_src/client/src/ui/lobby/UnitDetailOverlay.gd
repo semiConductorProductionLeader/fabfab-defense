@@ -67,7 +67,8 @@ func refresh() -> void:
 	var bl := UnitUpgrade.bonus_lines(ctx.meta, u, lv)
 	for i in bonus_labels.size():
 		bonus_labels[i].text = LobbyModel.bonus_text(bl[i])
-		bonus_labels[i].modulate = Color(0.5, 1, 0.6) if bl[i]["reached"] else Color(0.6, 0.6, 0.6)
+		# 크림 창 위: 달성 초록·미달성 흐림 (리뷰 I-2)
+		bonus_labels[i].add_theme_color_override("font_color", UiTheme.GOOD_INK if bl[i]["reached"] else UiTheme.DIM_INK)
 	var btn := LobbyModel.upgrade_button(p, ctx.meta, ctx.defs, unit_id)
 	var c: Dictionary = btn["cost"]
 	if c.is_empty():

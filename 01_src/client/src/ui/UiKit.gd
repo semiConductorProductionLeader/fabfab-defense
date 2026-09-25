@@ -72,7 +72,7 @@ static func panel(parent: Node, pos: Vector2, size: Vector2, color: Color) -> Pa
 static func set_panel_color(p: Panel, color: Color) -> void:
 	var sb := p.get_theme_stylebox("panel")
 	var k := UiTheme.role_kit(color)
-	var cur := UiTheme.kit_name(sb)
+	var cur := sb.resource_name
 	if k != "" or cur != "":
 		if k != cur:
 			sb = UiTheme.panel_box(color)

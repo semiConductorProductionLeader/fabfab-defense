@@ -34,6 +34,9 @@ const KIT_DIR := "res://assets/sprites/ui/skin/"
 const INK := Color("2b2d42")
 const WARN_INK := Color("c46a00")
 const DANGER_INK := Color("c62828")
+## 크림 위 달성(초록)·미달성(흐림) 글자 (리뷰 I-2)
+const GOOD_INK := Color("2e7d32")
+const DIM_INK := Color("8d8676")
 ## 역할 색: 창(오버레이) 바탕 (63 §4-3). 값은 스킨이 없을 때 대신 그리는 색
 const WINDOW := Color("f7e6c8")
 ## 카드(CARD) 크림 스킨의 불투명도 — 그림 배경이 살짝 비친다 (43 §3-2)
@@ -200,9 +203,12 @@ static func panel_box(color: Color) -> StyleBox:
 	var k := role_kit(color)
 	if k == "":
 		return skin_box(color)
-	var sb := kit_box(k, color)
+	# 스킨이 없을 때 크림 역할은 밝은 크림 상자 (INK 글자가 읽히게, 리뷰 I-3)
+	var sb := kit_box(k, WINDOW if is_cream(color) else color)
 	if color == CARD and sb is StyleBoxTexture:
 		sb.modulate_color = Color(1, 1, 1, CARD_ALPHA)
+	# 역할 이름표: 스킨이 없어도 set_panel_color가 역할 ↔ 곱하기를 가린다
+	sb.resource_name = k
 	return sb
 
 

@@ -67,7 +67,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 func _header(c: Control, y: int, key: String) -> int:
 	var h := UiKit.label(c, Vector2(40, y), Vector2(1000, 70), 42)
 	h.text = tr(key)
-	h.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	h.add_theme_color_override("font_color", UiTheme.WARN_INK)
 	return y + 90
 
 

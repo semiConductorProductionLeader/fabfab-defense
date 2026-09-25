@@ -177,3 +177,23 @@ func test_panels_use_kit_roles() -> void:
 	assert_eq(o.panel.theme, UiTheme.on_cream())
 
 
+
+
+## 리뷰 I-3: kit.json이 없으면 크림 역할은 밝은 크림 상자 (INK 글자가 읽힘), 매번 새로 만들지 않음
+func test_role_fallback_without_kit() -> void:
+	var saved = UiTheme._kit_margins
+	UiTheme._kit_margins = {}
+	var root := Control.new()
+	add_child_autofree(root)
+	var p := UiKit.panel(root, Vector2.ZERO, Vector2(100, 100), UiTheme.SLOT)
+	var sb := p.get_theme_stylebox("panel")
+	assert_true(sb is StyleBoxFlat)
+	if sb is StyleBoxFlat:
+		assert_eq(sb.bg_color, UiTheme.WINDOW)
+	UiKit.set_panel_color(p, UiTheme.SLOT)
+	assert_same(p.get_theme_stylebox("panel"), sb, "같은 역할이면 스타일 그대로")
+	UiKit.set_panel_color(p, Color.RED)
+	assert_null(p.theme)
+	UiKit.set_panel_color(p, UiTheme.SLOT)
+	assert_eq(p.theme, UiTheme.on_cream())
+	UiTheme._kit_margins = saved
