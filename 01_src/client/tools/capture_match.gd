@@ -1,7 +1,7 @@
 extends SceneTree
 ## 개발용 화면 캡처 (구현사항 05 §4, 31 §8). 창 모드로 실행한다:
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
-## 혼자 하기 판을 띄우고 적 11종을 두 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
+## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
 ## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`.
 
@@ -41,7 +41,7 @@ func _populate() -> void:
 	var sim := _screen.session.sim
 	var ids := ["basic", "fast", "tank", "elite", "overheat", "carrier", "boss_scout", "boss_splitter", "boss_mini", "boss_commander", "boss_hacker"]
 	for i in ids.size():
-		var loop_id := i % 2
+		var loop_id := i % sim.defs.map.loop_paths.size()
 		var e := TestSim.add_enemy(sim, ids[i], loop_id, (i / 2) * 3700 + 500)
 		match i:
 			1: e.dash_ticks = 999
@@ -49,7 +49,7 @@ func _populate() -> void:
 			4: e.phase2 = true
 			5: e.stun_ticks = 999
 	var units := ["copper", "silicon", "gold", "germanium"]
-	for p in 2:
+	for p in sim.defs.map.zone_tiles.size():
 		for j in units.size():
 			var zt: Array = sim.defs.map.zone_tiles[p]
 			TestSim.put(sim, p, units[j], zt[j * 4 + 1])

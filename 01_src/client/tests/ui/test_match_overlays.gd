@@ -183,7 +183,7 @@ func test_retry_from_coop_player1_is_playable_solo() -> void:
 	_steps(1)
 	screen.result_overlay.retry_button.pressed.emit()
 	assert_eq(screen.session.local_player, 0, "다시 하기 = 혼자 하기 (로컬 0)")
-	assert_eq(HudModel.controlled_zones(_state(), screen.session.local_player).size(), 2)
+	assert_eq(HudModel.controlled_zones(_state(), screen.session.local_player), [0], "혼자 하기 맵 구역 하나")
 
 
 # ---- 인게임 메뉴 (구현사항 19) ----

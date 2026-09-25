@@ -58,3 +58,18 @@ func test_partner_zone_is_orange() -> void:
 	assert_eq(MapView.PARTNER_TOP, Color("ffd3a1"))
 	assert_eq(MapView.PARTNER_SIDE, Color("e08a3c"))
 	assert_eq(MapView.PARTNER_LINE, Color("f6b977"))
+
+
+## 구현사항 75 §4: 구역 하나인 혼자 하기 맵
+func test_solo_map_draws_single_zone() -> void:
+	var solo := TestSim.defs().solo_map
+	var v := MapView.new()
+	add_child_autofree(v)
+	v.setup(solo, ViewTransform.for_player(solo, 0), 0)
+	var r := v.zone_rect(0)
+	assert_eq(r.size, Vector2(768, 648), "6×6 구역")
+	for t in solo.zone_tiles[0]:
+		assert_true(r.has_point(v.vt.tile_center_px(t)))
+	v.queue_redraw()
+	await wait_process_frames(2)
+	assert_true(is_instance_valid(v))

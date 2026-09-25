@@ -196,14 +196,16 @@ func _begin(transport: Transport, local_player: int) -> void:
 	transport.connection_lost.connect(func() -> void: _connection_lost = true)
 	_partner_left_shown = false
 	_connection_lost = false
-	vt = ViewTransform.for_player(defs.map, local_player)
-	mapper = InputMapper.new(session.sim.state, defs, local_player)
+	# 판마다 맵이 다르다: 혼자 하기 6×6 / 협동 8자 (구현사항 75). Sim이 고른 정의를 따른다.
+	var mdefs := session.sim.defs
+	vt = ViewTransform.for_player(mdefs.map, local_player)
+	mapper = InputMapper.new(session.sim.state, mdefs, local_player)
 	var zones := HudModel.controlled_zones(session.sim.state, local_player)
 	active_zone = local_player if zones.has(local_player) else (zones[0] if zones.size() > 0 else local_player)
 	enemy_layer.clear()
 	unit_layer.clear()
 	effect_layer.clear()
-	map_view.setup(defs.map, vt, local_player)
+	map_view.setup(mdefs.map, vt, local_player)
 	map_view.set_active_zone(active_zone)
 	_on_started()
 	_refresh()
@@ -699,7 +701,8 @@ func _on_started() -> void:
 	for n: Control in overlay_root.get_children():
 		n.visible = false
 	_set_selected({"kind": "none"})
-	for i in _bubbles.size():
+	# 말풍선은 있는 구역에만 (혼자 하기 맵은 구역 하나)
+	for i in mini(_bubbles.size(), session.sim.defs.map.zone_tiles.size()):
 		_bubbles[i].position = _zone_center(i) - _bubbles[i].size / 2
 
 
@@ -827,7 +830,7 @@ func _unit_still_at(u: UnitState, loc: int) -> bool:
 
 
 func _zone_center(z: int) -> Vector2:
-	var tiles: Array = defs.map.zone_tiles[z]
+	var tiles: Array = session.sim.defs.map.zone_tiles[z]
 	var c := Vector2.ZERO
 	for t in tiles:
 		c += vt.tile_center_px(t)
