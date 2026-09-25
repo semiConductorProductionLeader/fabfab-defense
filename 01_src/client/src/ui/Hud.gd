@@ -10,6 +10,8 @@ var speed_button: Button
 var menu_button: Button
 ## 재접속 대기 줄 (구현사항 11 §9): HUD 바로 아래
 var status_label: Label
+## HUD 아래 경고 줄무늬 (구현사항 45 §4-1). 텍스처가 없으면 null
+var stripe: TextureRect
 
 
 func _init() -> void:
@@ -17,6 +19,7 @@ func _init() -> void:
 	size = Vector2(1080, 130)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.panel(self, Vector2.ZERO, size, UiTheme.PANEL)
+	stripe = FactoryDeco.hazard_strip(self, Vector2(0, size.y), size.x)
 	wave_label = UiKit.label(self, Vector2(24, 20), Vector2(200, 90), 44)
 	time_label = UiKit.label(self, Vector2(230, 20), Vector2(140, 90), 40)
 	fast_label = UiKit.label(self, Vector2(370, 20), Vector2(190, 90), 26)

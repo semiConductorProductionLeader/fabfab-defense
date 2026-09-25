@@ -37,6 +37,9 @@ var map_view: MapView
 ## 판 아래 여백 컨베이어 (43 §4, 그림이 없으면 null)
 var belt: TextureRect
 var belt_offset := 0.0
+## 조작판 장식 (45 §4): 받침 윗변 줄무늬 (텍스처 없으면 null), 램프 줄
+var dock_stripe: TextureRect
+var lamps: PanelLamps
 ## 유닛·적을 한 무리로 발밑 y 정렬하는 부모 (33 §3)
 var actors: Node2D
 var enemy_layer: EnemyLayer
@@ -129,9 +132,16 @@ func start_fake_coop(local_player: int, opts: Dictionary = {}) -> void:
 
 
 func _process(delta: float) -> void:
-	advance_belt(delta)
+	advance_decor(delta)
 	if auto_process and session != null:
 		step(delta)
+
+
+## 늘 도는 연출: 컨베이어와 램프 줄 (판 결과·오버레이 중에도)
+func advance_decor(delta: float) -> void:
+	advance_belt(delta)
+	if lamps != null:
+		lamps.advance(delta)
 
 
 ## 컨베이어를 오른쪽으로 흘린다 (43 §4, 연출이라 판 배속과 무관)
@@ -237,6 +247,9 @@ func _ensure_built() -> void:
 	add_child(effect_layer)
 	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
 	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
+	dock_stripe = FactoryDeco.hazard_strip(self, dock.position, SCREEN.x)
+	lamps = PanelLamps.new()
+	add_child(lamps)
 	hud = Hud.new()
 	add_child(hud)
 	bench_bar = BenchBar.new()
