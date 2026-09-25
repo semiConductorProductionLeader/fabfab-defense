@@ -1,9 +1,9 @@
 extends GutTest
-## 구현사항 17 §2·§3: 일본어 글자·자리표시자·글꼴
+## 구현사항 17 §2·§3: 일본어 글자·자리표시자·글꼴 (글꼴은 105 §1로 바뀜)
 
 const CSV := "res://assets/i18n/strings.csv"
-const JP_FONT := "res://assets/fonts/NotoSansJP.ttf"
-const BASE_FONT := "res://assets/fonts/Pretendard-Medium.otf"
+const JP_FONT := "res://assets/fonts/MPLUSRounded1c-ExtraBold.ttf"
+const BASE_FONT := "res://assets/fonts/NanumSquareRoundEB.ttf"
 
 
 func _rows() -> Array:
@@ -56,13 +56,30 @@ func test_fonts_cover_japanese() -> void:
 
 
 func test_theme_font_has_jp_fallback() -> void:
-	var f: Font = load(ProjectSettings.get_setting("gui/theme/custom_font"))
+	var f: FontVariation = load(ProjectSettings.get_setting("gui/theme/custom_font"))
+	assert_eq(f.base_font.resource_path, BASE_FONT, "105 §1: 나눔스퀘어라운드 ExtraBold")
 	assert_eq(f.fallbacks.size(), 1)
-	var fb := f.fallbacks[0] as FontVariation
-	assert_not_null(fb, "굵기를 맞추려고 FontVariation으로 감싼다")
-	assert_eq(fb.base_font.resource_path, JP_FONT)
-	# 한자가 Pretendard Medium의 가나보다 얇아 보이지 않게 Medium(500)
-	assert_eq(int(fb.variation_opentype.get(TextServerManager.get_primary_interface().name_to_tag("wght"), 0)), 500)
+	assert_eq(f.fallbacks[0].resource_path, JP_FONT, "일본어는 M PLUS Rounded 1c ExtraBold (굵기 고정 파일)")
+
+
+## 105 §1: 한국어·영어 글자는 모두 기본 글꼴이 그린다 (fallback 섞임 없이)
+func test_base_font_covers_korean_and_english() -> void:
+	var base: FontFile = load(BASE_FONT)
+	var text := ""
+	for row in _rows():
+		text += row[1] + row[2]
+	var raw := DataFiles.load_raw()
+	for kind in ["units", "enemies", "skills"]:
+		for d in raw[kind]:
+			text += String(d.get("name", {}).get("ko", "")) + String(d.get("name", {}).get("en", ""))
+	var missing := {}
+	for i in text.length():
+		var c := text.unicode_at(i)
+		if c <= 32 or c > 0xFFFF:  # 이모지는 시스템 글꼴 (17 §3)
+			continue
+		if not base.has_char(c):
+			missing[String.chr(c)] = true
+	assert_eq(missing.keys(), [], "기본 글꼴에 없는 글자")
 
 
 func test_lobby_in_japanese() -> void:

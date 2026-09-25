@@ -234,7 +234,9 @@ func test_fast_label_fits_all_locales() -> void:
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
 		l.text = tr("TIME_SEC").format({"n": 120})
+		UiKit.fit(l, Hud.FAST_FONT)  # refresh가 하는 대로 (105 §2)
 		assert_lte(l.get_minimum_size().x, l.size.x, "%s: %s" % [loc, l.text])
+		assert_gte(l.get_theme_font_size("font_size"), UiButton.MIN_FONT)
 	TranslationServer.set_locale(prev)
 
 

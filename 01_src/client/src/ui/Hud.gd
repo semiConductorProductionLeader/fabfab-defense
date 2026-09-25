@@ -16,6 +16,8 @@ var fast_chip: Panel
 var counter_chip: Panel
 var wave_label: Label
 var time_label: Label
+## 빠른 처치 남은 초 글자 크기 (넘치면 줄임, 105 §2)
+const FAST_FONT := 30
 var fast_label: Label
 var counter_label: Label
 ## 카운터 위험도 막대: 바탕과 채움
@@ -40,7 +42,7 @@ func _init() -> void:
 	time_chip = _chip(204, 170, "clock")
 	time_label = _chip_label(time_chip, 36)
 	fast_chip = _chip(382, 150, "speed")
-	fast_label = _chip_label(fast_chip, 30)
+	fast_label = _chip_label(fast_chip, FAST_FONT)
 	fast_chip.visible = false
 	counter_chip = _chip(540, 240, "enemy")
 	counter_label = _chip_label(counter_chip, 32)
@@ -89,6 +91,7 @@ func refresh(state: MatchState, defs: Defs) -> void:
 	fast_chip.visible = fast >= 0
 	if fast >= 0:
 		fast_label.text = tr("TIME_SEC").format({"n": fast})
+		UiKit.fit(fast_label, FAST_FONT)
 	var n := state.enemies.size()
 	counter_label.text = "%d/%d" % [n, state.counter_limit]
 	var level := HudModel.counter_level(state)

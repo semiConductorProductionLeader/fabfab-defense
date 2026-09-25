@@ -20,6 +20,15 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	return l
 
 
+## 한 줄 글자가 칸보다 길면 글자 크기를 줄인다 (base에서 시작, UiButton.MIN_FONT까지, 105 §2)
+static func fit(l: Label, base: int) -> void:
+	var font := l.get_theme_font(&"font")
+	var fs := base
+	while fs > UiButton.MIN_FONT and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x:
+		fs -= 2
+	l.add_theme_font_size_override("font_size", fs)
+
+
 ## 등급 색 글자 + 외곽선 (크림 위에서도 읽히게, 69 §4)
 static func grade_text(l: Label, grade: int) -> void:
 	l.add_theme_color_override("font_color", ViewPalette.grade_color(grade))
