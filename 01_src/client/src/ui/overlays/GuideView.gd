@@ -18,6 +18,9 @@ const GLOW_PERIOD := 0.8
 const BOB := 12.0
 const BOB_PERIOD := 1.0
 const SKIP := Vector2(190, 58)
+## 끌기 손짓 (99 §2): 움직이는 시간 / 쉬는 시간
+const DRAG_MOVE := 1.0
+const DRAG_REST := 0.4
 
 var bubble: Panel
 var label: Label
@@ -26,6 +29,12 @@ var glow: Panel
 var arrow: Polygon2D
 var _arrow_edge: Polygon2D
 var tail: Polygon2D
+## 배치 안내 끌기 커서·놓을 칸 테두리 (99 §2)
+var drag_cursor: Polygon2D
+var drag_glow: Panel
+var _drag_from := Vector2.ZERO
+var _drag_to := Vector2.ZERO
+var _drag_t := 0.0
 ## 대상이 화면 위쪽 절반이면 말풍선이 아래, 꼬리·화살표가 위를 가리킨다
 var pointing_up := false
 var _target := Rect2()
@@ -59,6 +68,16 @@ func _init() -> void:
 	tail = Polygon2D.new()
 	tail.color = UiTheme.WINDOW
 	add_child(tail)
+	drag_glow = Panel.new()
+	var dg := StyleBoxFlat.new()
+	dg.bg_color = Color(UiTheme.ACCENT, 0.0)
+	dg.border_color = UiTheme.ACCENT
+	dg.set_border_width_all(8)
+	dg.set_corner_radius_all(14)
+	drag_glow.add_theme_stylebox_override("panel", dg)
+	drag_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_glow.visible = false
+	add_child(drag_glow)
 	bubble = UiKit.panel(self, Vector2.ZERO, BUBBLE, UiTheme.WINDOW)
 	label = UiKit.label(bubble, Vector2(32, 16), Vector2(BUBBLE.x - 64, BUBBLE.y - SKIP.y - 40), FONT, HORIZONTAL_ALIGNMENT_CENTER)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -69,6 +88,23 @@ func _init() -> void:
 		g.set_corner_radius_all(14)
 		skip_button.add_theme_stylebox_override(st, g)
 	skip_button.pressed.connect(func() -> void: skip_pressed.emit())
+	# 커서: 흰 화살표 + 테두리, 끝이 (0,0). 말풍선보다 위
+	drag_cursor = Polygon2D.new()
+	var pts := PackedVector2Array([Vector2(0, 0), Vector2(0, 64), Vector2(16, 50), Vector2(28, 76),
+			Vector2(40, 70), Vector2(28, 45), Vector2(48, 44)])
+	drag_cursor.polygon = pts
+	drag_cursor.color = Color.WHITE
+	var edge := Polygon2D.new()
+	var mid := Vector2(20, 40)
+	var big := PackedVector2Array()
+	for v in pts:
+		big.append(mid + (v - mid) * 1.2)
+	edge.polygon = big
+	edge.color = UiTheme.OUTLINE
+	edge.show_behind_parent = true
+	drag_cursor.add_child(edge)
+	drag_cursor.visible = false
+	add_child(drag_cursor)
 
 
 ## target: 이 노드 좌표의 대상 사각형. bottom_limit: 아래를 가리킬 때 말풍선(꼬리 포함)이 넘지 않을 y
@@ -123,11 +159,39 @@ func clear_fill() -> void:
 
 func hide_step() -> void:
 	visible = false
+	hide_drag()
+
+
+## 배치 안내: from(보관함 칸 가운데) → to(놓을 칸)로 커서를 되풀이해 끈다
+func show_drag(from: Vector2, to: Rect2) -> void:
+	drag_glow.position = to.position
+	drag_glow.size = to.size
+	if not drag_cursor.visible or _drag_from != from or _drag_to != to.get_center():
+		_drag_t = 0.0
+	_drag_from = from
+	_drag_to = to.get_center()
+	drag_glow.visible = true
+	drag_cursor.visible = true
+	_place_cursor()
+
+
+func hide_drag() -> void:
+	drag_cursor.visible = false
+	drag_glow.visible = false
+
+
+func _place_cursor() -> void:
+	var k := clampf(fmod(_drag_t, DRAG_MOVE + DRAG_REST) / DRAG_MOVE, 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	drag_cursor.position = _drag_from.lerp(_drag_to, k)
 
 
 ## 빛 깜빡임·화살표 흔들림
 func advance(delta: float) -> void:
 	_t += delta
+	if drag_cursor.visible:
+		_drag_t += delta
+		_place_cursor()
 	glow.modulate.a = 0.725 + 0.275 * cos(TAU * _t / GLOW_PERIOD)
 	var bob := BOB * sin(TAU * _t / BOB_PERIOD)
 	arrow.position.y = _arrow_y + (bob if pointing_up else -bob)

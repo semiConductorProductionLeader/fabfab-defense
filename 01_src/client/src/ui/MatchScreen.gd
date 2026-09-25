@@ -920,6 +920,11 @@ func _update_guide(delta: float) -> void:
 		return
 	var target := _guide_target(id)
 	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target))
+	var drop := _drag_drop_rect() if id == "place" else Rect2()
+	if drop.has_area():
+		guide_view.show_drag(target.get_center(), drop)
+	else:
+		guide_view.hide_drag()
 	guide_view.advance(delta)
 
 
@@ -968,7 +973,7 @@ func guide_bottom_limit(target: Rect2) -> float:
 func _guide_target(id: String) -> Rect2:
 	var c: Control
 	match id:
-		"slot":
+		"slot", "more":
 			c = action_bar.slot_button
 		"place":
 			var bench := session.sim.state.players[active_zone].bench
@@ -985,6 +990,26 @@ func _guide_target(id: String) -> Rect2:
 		_:
 			c = hud.counter_chip
 	return get_global_transform().affine_inverse() * c.get_global_rect()
+
+
+## 배치 안내가 끌어 놓을 칸: 내 구역 빈 칸 중 가장 위 줄, 그 줄 가운데에 가까운 칸 (99 §2). 없으면 빈 사각형
+func _drag_drop_rect() -> Rect2:
+	var p := session.sim.state.players[active_zone]
+	var tiles: Array = session.sim.defs.map.zone_tiles[active_zone]
+	var zone := _zone_rect(active_zone)
+	var best := -1
+	var best_c := Vector2.ZERO
+	for t in tiles:
+		if p.tiles.has(t):
+			continue
+		var c := vt.tile_center_px(t)
+		if best == -1 or c.y < best_c.y - 1.0 or (absf(c.y - best_c.y) <= 1.0 and absf(c.x - zone.get_center().x) < absf(best_c.x - zone.get_center().x)):
+			best = t
+			best_c = c
+	if best == -1:
+		return Rect2()
+	var half := Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H) / 2.0
+	return Rect2(best_c - half, half * 2.0)
 
 
 # ── 협동 튜토리얼 (구현사항 93) ──────────────────────────────
