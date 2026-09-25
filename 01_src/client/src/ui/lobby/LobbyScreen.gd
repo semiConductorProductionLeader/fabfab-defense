@@ -249,6 +249,22 @@ func back() -> void:
 
 
 ## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)
+## 튜토리얼 판에서 못 받은 보상을 다시 받는다 (93 §4, 최종 리뷰 I1)
+func retry_tutorial_claim() -> void:
+	if ctx.profile.settings.get("tutorial_claim", false):
+		ctx.claim_tutorial(_on_tutorial_claim)
+
+
+func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
+	if not ok and res.get("code") != "DENIED":
+		return
+	ctx.profile.settings["tutorial_claim"] = false
+	ctx.save()
+	if ok:
+		toast.show_text(tr("TUTORIAL_REWARD_GOT"))
+		refresh()
+
+
 func offer_resume() -> void:
 	if ctx.server_url == "":
 		return

@@ -209,3 +209,11 @@ GUIDE_COMBINE,재료가 모였어요! 조합으로 더 센 유닛을 만들어�
 GUIDE_UPGRADE,칩이 모였어요! 강화로 같은 등급 유닛을 모두 세게,Chips ready! Upgrade to power up every unit of a grade,チップがたまった！強化で同じ等級をまとめてパワーアップ
 GUIDE_COUNTER,쌓인 적이 한도를 넘으면 패배! 카운터를 지켜봐요,Too many enemies past the limit and you lose! Watch the counter,敵が上限を超えると負け！カウンターに注目
 GUIDE_SKIP,건너뛰기,Skip,スキップ
+GUIDE_PARTNER,옆은 동료 구역! 적은 같은 길을 지나가니 함께 막아요,"That's your partner's zone! Enemies share the path, so defend together",隣は仲間のエリア！敵は同じ道を通るので一緒に守ろう
+TUTORIAL_DONE,튜토리얼 완료!,Tutorial complete!,チュートリアル完了！
+TUTORIAL_GO,같이 하러 가기,Play together,一緒に遊ぶ
+TUTORIAL_SKIP_CONFIRM,튜토리얼을 그만할까요? 튜토리얼 보상은 받을 수 없어요,Quit the tutorial? You won't get the tutorial reward,チュートリアルをやめますか？報酬はもらえません
+TUTORIAL_REWARD_TAKEN,튜토리얼 보상은 이미 받았어요,Tutorial reward already claimed,報酬は受け取り済みです
+TUTORIAL_CLAIMING,보상을 받는 중…,Claiming reward…,報酬を受け取り中…
+TUTORIAL_RETRY,다시 받기,Try again,もう一度
+TUTORIAL_REWARD_GOT,튜토리얼 보상을 받았어요,Tutorial reward claimed,チュートリアル報酬を受け取りました

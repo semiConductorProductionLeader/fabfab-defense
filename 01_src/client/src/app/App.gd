@@ -170,7 +170,12 @@ func show_splash() -> void:
 
 func show_title() -> void:
 	var t := TitleScreen.new()
-	t.start_pressed.connect(func() -> void: show_lobby())
+	# 첫 실행 (93 §1): 로비 대신 협동 튜토리얼 판
+	t.start_pressed.connect(func() -> void:
+		if ctx.needs_tutorial():
+			start_match("tutorial")
+		else:
+			show_lobby())
 	_swap(t)
 
 
@@ -185,11 +190,15 @@ func show_lobby() -> LobbyScreen:
 		show_lobby().settings.open())
 	_swap(l)
 	l.offer_resume()
+	l.retry_tutorial_claim()
 	return l
 
 
 ## mode = "solo" | "random" | "friend". 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
 func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> void:
+	if mode == "tutorial":
+		_start_tutorial()
+		return
 	last_mode = mode
 	if mode == "solo":
 		# 서버가 있으면 서버가 설정·씨앗·match_id를 준다 (보상 검증, 37 §4). 없으면 바로 콜백
@@ -214,6 +223,16 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	t.reconnect_at_turn = opts.get("back_at", -1)
 	var cfg := MatchSetup.fake_coop(p, ctx.meta, ctx.defs, ctx.now(), rec.config, local_player)
 	s.start(cfg, local_player, t, ctx.defs.rules.input_delay_turns)
+
+
+## 협동 튜토리얼 판 (93 §2): 녹화 동료 + 설정 tutorial. 서버에 올리지 않는다
+func _start_tutorial() -> void:
+	var s := _new_match_screen()
+	s.tutorial = true
+	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
+	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
+	cfg.tutorial = true
+	s.start(cfg, 0, ReplayTransport.new(rec, 0), ctx.defs.rules.input_delay_turns)
 
 
 func _on_solo_ready(ok: bool, res: Dictionary) -> void:
@@ -279,6 +298,9 @@ func _on_match_exit(action: String) -> void:
 		return
 	# 판을 떠났다 (결과·나가기·돌아갈 수 없음): 돌아갈 판은 없다
 	ctx.resume.clear()
+	if action == "tutorial_done":
+		show_lobby().select_tab(LobbyScreen.TAB_BATTLE)
+		return
 	if action == "retry" and last_mode == "solo":
 		start_match("solo")
 		return

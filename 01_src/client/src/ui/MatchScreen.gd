@@ -64,6 +64,11 @@ var confirm: ConfirmOverlay
 ## 첫 판 안내 (구현사항 89). ctx가 있고 안내를 다 보지 않았을 때만 guide가 있다
 var guide: MatchGuide
 var guide_view: GuideView
+## 협동 튜토리얼 판 (구현사항 93). App이 start 전에 켠다
+var tutorial := false
+## 튜토리얼이 끝나 판을 멈췄다 (완료 창)
+var tutorial_over := false
+var tutorial_done: TutorialDoneOverlay
 var toast: Toast
 var banner: Banner
 ## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
@@ -214,7 +219,11 @@ func _begin(transport: Transport, local_player: int) -> void:
 	map_view.set_active_zone(active_zone)
 	_on_started()
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
-	guide = MatchGuide.new(gs.get("guide_steps", [])) if ctx != null and not gs.get("guide_done", false) else null
+	tutorial_over = false
+	if tutorial and ctx != null:
+		guide = MatchGuide.new([], true)
+	else:
+		guide = MatchGuide.new(gs.get("guide_steps", [])) if ctx != null and not gs.get("guide_done", false) else null
 	_refresh()
 
 
@@ -309,7 +318,7 @@ func touch_resume() -> void:
 
 ## 한 프레임 진행.
 func step(delta: float) -> void:
-	if forfeited:
+	if forfeited or tutorial_over:
 		_advance_overlays(delta)
 		return
 	if _rejoiner != null:
@@ -561,9 +570,12 @@ func _build_overlays() -> void:
 	menu.setup(ctx)
 	menu.leave_pressed.connect(leave)
 	confirm = ConfirmOverlay.new()
+	tutorial_done = TutorialDoneOverlay.new()
+	tutorial_done.go_pressed.connect(func() -> void: exit_requested.emit("tutorial_done"))
+	tutorial_done.retry_pressed.connect(_claim_tutorial)
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
-	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, confirm, reconnect]:
+	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
 		overlay_root.add_child(n)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
@@ -658,6 +670,10 @@ func _on_double_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> voi
 ## Android 뒤로 가기 (구현사항 17 §5, 19 §5). 결과 화면이면 로비로(광고 대기 중 무시),
 ## 아니면 맨 위 오버레이를 닫고, 열린 오버레이가 없으면 메뉴를 연다 (판을 버리지 않는다)
 func back() -> void:
+	if tutorial_over:
+		if not tutorial_done.go_button.disabled:  # 받는 중엔 막음 (최종 리뷰 M2)
+			exit_requested.emit("tutorial_done")
+		return
 	if result_overlay != null and result_overlay.visible:
 		if not standalone and not _ad_waiting:
 			exit_requested.emit("lobby")
@@ -680,7 +696,10 @@ func back() -> void:
 ## 판 나가기 (구현사항 19 §4): 확인을 받은 뒤 결과 화면 없이 나간다. 혼자 하기 = 포기(깬 웨이브 보상), 협동 = 보상 없음.
 ## 판이 끝난 뒤(결과 화면)에는 무시한다
 func leave() -> void:
-	if session == null or forfeited or session.sim.state.outcome != SimConst.Outcome.NONE:
+	if session == null or forfeited or tutorial_over or session.sim.state.outcome != SimConst.Outcome.NONE:
+		return
+	if tutorial:
+		confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _quit_tutorial)
 		return
 	var solo := session.recording.config.solo
 	confirm.ask(tr("LEAVE_CONFIRM_SOLO" if solo else "LEAVE_CONFIRM_COOP"), _do_leave.bind(solo))
@@ -787,6 +806,10 @@ func _on_overlay_event(ev: Dictionary) -> void:
 				last_bubble_text = EmotePicker.EMOTES[e]
 				_bubbles[p].show_text(last_bubble_text)
 		E.OUTCOME:
+			# 튜토리얼: 판이 먼저 끝나면 완료로 친다 (93 §1)
+			if tutorial:
+				_finish_tutorial()
+				return
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, confirm]:
 				n.visible = false
 			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo)
@@ -909,10 +932,15 @@ func _save_guide() -> void:
 		ctx.profile.settings["guide_done"] = true
 		guide = null
 	ctx.save()
+	if tutorial and guide == null:
+		_finish_tutorial()
 
 
 func _on_guide_skip() -> void:
 	if guide == null:
+		return
+	if tutorial:
+		confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _quit_tutorial)
 		return
 	guide.skip_all()
 	_save_guide()
@@ -937,6 +965,8 @@ func _guide_target(id: String) -> Rect2:
 				if bench[i] != null:
 					return bench_bar.slot_rect(i)
 			c = bench_bar
+		"partner":
+			return _zone_rect(1 - session.local_player)
 		"combine":
 			c = action_bar.recipe_button
 		"upgrade":
@@ -944,3 +974,74 @@ func _guide_target(id: String) -> Rect2:
 		_:
 			c = hud.counter_chip
 	return get_global_transform().affine_inverse() * c.get_global_rect()
+
+
+# ── 협동 튜토리얼 (구현사항 93) ──────────────────────────────
+
+## 구역 칸들을 감싼 사각형 (이 화면 좌표)
+func _zone_rect(z: int) -> Rect2:
+	var half := Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H) / 2.0
+	var r := Rect2()
+	var first := true
+	for t in session.sim.defs.map.zone_tiles[z]:
+		var c := Rect2(vt.tile_center_px(t) - half, half * 2.0)
+		r = c if first else r.merge(c)
+		first = false
+	return r
+
+
+## 안내 기록을 끝으로 (완료·건너뛰기 모두)
+func _mark_guide_done() -> void:
+	ctx.profile.settings["guide_done"] = true
+	var steps: Array = ctx.profile.settings["guide_steps"]
+	for st in MatchGuide.TUTORIAL_STEPS:
+		if not steps.has(st):
+			steps.append(st)
+	ctx.save()
+
+
+## 모든 단계 끝 (또는 판이 먼저 끝남): 판을 멈추고 보상 → 완료 창
+func _finish_tutorial() -> void:
+	if tutorial_over:
+		return
+	_finish_tutorial_ui()
+	_claim_tutorial()
+
+
+## 판을 멈추고 안내를 끝으로, 받을 보상을 남긴다 (받기 실패면 로비가 다시 받는다, 최종 리뷰 I1)
+func _finish_tutorial_ui() -> void:
+	tutorial_over = true
+	guide = null
+	guide_view.hide_step()
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			n.visible = false
+	_set_selected({"kind": "none"})
+	ctx.profile.settings["tutorial_claim"] = true
+	_mark_guide_done()
+	tutorial_done.show_claiming()
+
+
+func _claim_tutorial() -> void:
+	tutorial_done.show_claiming()
+	ctx.claim_tutorial(_on_tutorial_claim)
+
+
+## 받음 또는 이미 받음(DENIED)이면 끝, 그 밖(연결 실패)은 다시 받기
+func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
+	if not ok and res.get("code") != "DENIED":
+		tutorial_done.show_failed()
+		return
+	ctx.profile.settings["tutorial_claim"] = false
+	ctx.save()
+	tutorial_done.show_items(res.get("items", []) if ok else [], vd)
+
+
+## 건너뛰기·나가기 확인 뒤: 보상 없이 로비로
+func _quit_tutorial() -> void:
+	if tutorial_over:
+		return
+	guide = null
+	guide_view.hide_step()
+	_mark_guide_done()
+	exit_requested.emit("lobby")

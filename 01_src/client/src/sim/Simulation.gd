@@ -11,7 +11,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 	var r := defs.rules
 	state = MatchState.new()
 	state.difficulty = config.difficulty
-	state.tutorial = config.tutorial and config.solo
+	state.tutorial = config.tutorial
 	state.wave_rng = DetRng.new(config.seed_value, 0)
 	state.combat_rng = DetRng.new(config.seed_value, 3)
 	var bonus := config.facility_bonus[0]
@@ -33,6 +33,9 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		for u in defs.units:
 			p.meta_bonus.append(defs.unit_levels.bonus(u, p.unit_meta_levels.get(u.id, 1)))
 		p.slot_rng = DetRng.new(config.seed_value, 1 + i)
+		# 튜토리얼 (93 §2): 플레이어 0은 첫 강화 값만큼 칩을 들고 시작
+		if state.tutorial and i == 0:
+			p.chips = r.grade_upgrade_chip_costs[0][0]
 		state.players.append(p)
 
 

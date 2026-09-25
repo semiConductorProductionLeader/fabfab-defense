@@ -424,6 +424,19 @@ public final class MetaRules {
         }
     }
 
+    /** 튜토리얼 보상 (93 §4): 계정당 한 번. 이미 받았으면 null */
+    public static List<Map<String, Object>> grantTutorial(ProfileDoc p, MetaData d, RandomGenerator rng) {
+        if (p.tutorialRewarded) {
+            return null;
+        }
+        p.tutorialRewarded = true;
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (JsonNode it : d.tutorial().get("grants")) {
+            out.addAll(grantItem(p, d, it, rng));
+        }
+        return out;
+    }
+
     public static boolean canBuy(ProfileDoc p, MetaData d, String id, long now) {
         if (d.product(id) == null) {
             return false;

@@ -29,6 +29,8 @@ public final class ProfileDoc {
     public Map<String, Long> adCounts = new LinkedHashMap<>();
     public boolean adFree;
     public boolean starterPackBought;
+    /** 튜토리얼 보상을 받았다 (93 §4) */
+    public boolean tutorialRewarded;
     /** 일일 상점 (85 §4): 날짜 키와 그날 산 칸 */
     public String dailyDay = "";
     public List<Long> dailyBought = new ArrayList<>();
@@ -71,6 +73,7 @@ public final class ProfileDoc {
         }
         p.adFree = bool(d, "ad_free");
         p.starterPackBought = bool(d, "starter_pack_bought");
+        p.tutorialRewarded = bool(d, "tutorial_rewarded");
         JsonNode dl = d.get("daily");
         if (dl != null && dl.isObject()) {
             JsonNode day = dl.get("day");
@@ -103,6 +106,7 @@ public final class ProfileDoc {
         m.put("ads", ads);
         m.put("ad_free", adFree);
         m.put("starter_pack_bought", starterPackBought);
+        m.put("tutorial_rewarded", tutorialRewarded);
         Map<String, Object> daily = new LinkedHashMap<>();
         daily.put("day", dailyDay);
         daily.put("bought", List.copyOf(dailyBought));

@@ -242,19 +242,7 @@ func test_local_start_solo() -> void:
 	assert_true(cfg.solo)
 	assert_eq(cfg.difficulty, 1)
 	assert_between(cfg.seed_value, 1, 2147483646)
-	assert_true(cfg.tutorial, "91 §1: 안내 전 첫 판")
-
-
-## 91 §1: 조합 안내를 봤거나 안내가 끝났으면 첫 판 슬롯 끔
-func test_start_solo_tutorial_only_before_combine_guide() -> void:
-	var c := _ctx()
-	var cases := [[[], false, true], [["slot", "place"], false, true], [["slot", "place", "combine"], false, false], [[], true, false]]
-	for k in cases:
-		c.profile.settings["guide_steps"] = k[0]
-		c.profile.settings["guide_done"] = k[1]
-		var got := []
-		c.start_solo(func(ok: bool, res: Dictionary) -> void: got.append(res))
-		assert_eq((got[0]["config"] as MatchConfig).tutorial, k[2], str(k))
+	assert_false(cfg.tutorial, "93 §1: 혼자 하기는 첫 판 슬롯 끔 (튜토리얼은 협동 판)")
 
 
 func test_local_match_reward_and_forfeit() -> void:
@@ -353,7 +341,7 @@ func test_server_start_solo() -> void:
 	c.advance(0.016)
 	assert_eq(_last(conns)["op"], "solo_start")
 	assert_eq(_last(conns)["difficulty"], 1)
-	assert_eq(_last(conns)["tutorial"], true, "91 §3")
+	assert_false(_last(conns).has("tutorial"), "93 §1: 보내지 않는다")
 	var cfg := {"seed_value": 777, "difficulty": 1, "solo": true, "facility_bonus": [2, 0], "max_speed": [2, 2], "unit_meta_levels": [{"cpu": 3}, {}]}
 	_answer(c, conns, true, Profile.new_from(c.meta), 1, {"match_id": "S1", "config": cfg})
 	assert_true(got[0][0])
@@ -494,3 +482,24 @@ func test_server_double_reward_ad_only_notifies() -> void:
 	c.advance(0.016)
 	assert_eq(fin, [["double_reward", true, []]], "지급은 double_reward()")
 	assert_eq(conns.back().sent.size(), n, "광고만으로는 보내지 않는다")
+
+
+## 93 §4: 튜토리얼 보상 — 로컬은 바로, 서버면 tutorial_reward 요청
+func test_local_claim_tutorial() -> void:
+	var c := _ctx()
+	var got := []
+	c.claim_tutorial(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["items"].size(), 2)
+	assert_true(c.profile.tutorial_rewarded)
+	c.claim_tutorial(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[1][0], "두 번째는 거절")
+
+
+func test_server_claim_tutorial() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.claim_tutorial(func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "tutorial_reward")

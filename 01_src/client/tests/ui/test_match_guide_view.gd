@@ -35,6 +35,7 @@ func _solo(steps: Array = [], done := false) -> MatchScreen:
 	app = _app()
 	app.ctx.profile.settings["guide_steps"] = steps
 	app.ctx.profile.settings["guide_done"] = done
+	app.ctx.profile.tutorial_rewarded = true  # 튜토리얼 판 대신 로비 (93)
 	(app.current as TitleScreen).tap()
 	(app.current as LobbyScreen).battle_tab.solo_button.pressed.emit()
 	var s := app.current as MatchScreen
