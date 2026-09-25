@@ -1,6 +1,6 @@
 class_name ShopTab
 extends Control
-## 상점 탭 (구현사항 15 §5·§7, 83): 추천 배너 → 무료 보상 → 상자 → 다이아 → 특별 상품 그림 카드.
+## 상점 탭 (구현사항 15 §5·§7, 83, 85): 추천 배너 → 일일 상점 → 무료 보상 → 상자 → 다이아 → 특별 상품 그림 카드.
 ## 결제 흐름은 LobbyScreen.request_purchase, 누를 수 있는지는 LobbyModel이 정한다.
 
 const AD_KINDS := ["free_box", "gold"]
@@ -14,7 +14,9 @@ const W := 1000.0
 const GAP := 20.0
 const SECTION_GAP := 30.0
 const RIBBON := Vector2(560, 84)
-const SECTION_KITS := {"SHOP_FREE": "btn_purple", "SHOP_BOXES": "btn_blue", "SHOP_DIAMONDS": "btn_teal", "SHOP_SPECIAL": "btn_orange"}
+## 일일 카드 그림 받침 (등급 느낌, 85 §5 — 상자 받침과 같은 식)
+const GRADE_PLATE := [Color("dfe6ee"), Color("c8f2c4"), Color("bfe3ff"), Color("e2c8ff"), Color("ffe08a")]
+const SECTION_KITS := {"SHOP_DAILY": "btn_yellow", "SHOP_FREE": "btn_purple", "SHOP_BOXES": "btn_blue", "SHOP_DIAMONDS": "btn_teal", "SHOP_SPECIAL": "btn_orange"}
 
 var ctx: MetaContext
 var lobby: LobbyScreen
@@ -36,6 +38,16 @@ var featured_card: Panel
 var best_badge: Panel
 var ad_badges := {}
 var ad_badge_labels := {}
+## 일일 상점 (85 §5): 칸 번호 → 버튼·이름·수량 글자·받침
+var daily_buttons := {}
+var daily_names := {}
+var daily_counts := {}
+var daily_plates := {}
+var daily_timer: Label
+## 지금 카드에 채운 날짜 번호 (바뀌면 다시 채운다)
+var _daily_day := -1
+var _daily_offers: Array = []
+var _tick_acc := 0.0
 
 
 func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
@@ -54,6 +66,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	var feat := ShopLayout.featured(ctx.profile, ctx.meta, ctx.now())
 	if feat != "":
 		y = _featured(feat, y) + SECTION_GAP
+	y = _daily_section(y) + SECTION_GAP
 	y = _ribbon("SHOP_FREE", y)
 	for i in AD_KINDS.size():
 		_ad_card(AD_KINDS[i], Vector2(X0 + i * (490 + GAP), y))
@@ -176,6 +189,94 @@ func _featured(id: String, y: float) -> float:
 	return y + 380
 
 
+## 85 §5: 일일 상점 — 리본, 남은 시간, 카드 6개 (3열 × 2줄). 내용은 _fill_daily가 채운다
+func _daily_section(y: float) -> float:
+	y = _ribbon("SHOP_DAILY", y) - GAP
+	daily_timer = UiKit.label(content, Vector2(X0, y + 4), Vector2(W, 50), 30, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 64
+	var n := DailyShop.slots(ctx.meta).size()
+	for i in n:
+		var pos := Vector2(X0 + (i % 3) * (320 + GAP), y + (i / 3) * (440 + GAP))
+		var id := "daily_%d" % i
+		var c := _card(id, pos, Vector2(320, 440))
+		daily_plates[i] = UiKit.panel(c, Vector2(20, 14), Vector2(280, 208), Color.WHITE)
+		var art := _art(c, id, "", Vector2(60, 18), Vector2(200, 200))
+		art.texture = null
+		daily_names[i] = UiKit.label(c, Vector2(10, 224), Vector2(300, 52), 32, HORIZONTAL_ALIGNMENT_CENTER)
+		daily_counts[i] = UiKit.label(c, Vector2(10, 272), Vector2(300, 48), 30, HORIZONTAL_ALIGNMENT_CENTER)
+		daily_buttons[i] = UiKit.button(c, Vector2(20, 330), Vector2(280, 96), "", 34)
+		daily_buttons[i].pressed.connect(_buy_daily.bind(i))
+	_fill_daily()
+	return y + ceilf(n / 3.0) * (440 + GAP) - GAP
+
+
+## 오늘의 품목으로 카드 내용(받침 색·그림·이름·수량)을 채운다. 노드는 다시 만들지 않는다
+func _fill_daily() -> void:
+	_daily_day = DailyShop.day_index(ctx.now(), ctx.utc_offset_sec)
+	_daily_offers = DailyShop.offers(ctx.meta, ctx.defs, _daily_day)
+	for o: Dictionary in _daily_offers:
+		var i: int = o["slot"]
+		var art: TextureRect = card_art["daily_%d" % i]
+		var name: Label = daily_names[i]
+		var grade: int = o.get("grade", SimConst.Grade.LEGENDARY)
+		if o["kind"] == "cards":
+			art.texture = ctx.vd.unit_texture(o["unit_id"])
+			name.text = ctx.vd.name_of("units", o["unit_id"])
+		else:
+			art.texture = UiKit.icon("cur_" + String(o["kind"]))
+			name.text = tr("CUR_" + String(o["kind"]).to_upper())
+		(daily_plates[i] as Panel).self_modulate = GRADE_PLATE[clampi(grade, 0, GRADE_PLATE.size() - 1)]
+		UiKit.grade_text(name, grade)
+		name.add_theme_font_size_override("font_size", 32)
+		_shrink_to_fit(name)
+		daily_counts[i].text = tr("DAILY_COUNT").format({"n": o["count"]})
+
+
+## 매초: 남은 시간 글자, 날이 바뀌었으면 새 품목 (85 §5)
+func tick() -> void:
+	if daily_timer == null:
+		return
+	if DailyShop.day_index(ctx.now(), ctx.utc_offset_sec) != _daily_day:
+		_fill_daily()
+		_refresh_daily()
+	var left := DailyShop.seconds_left(ctx.now(), ctx.utc_offset_sec)
+	daily_timer.text = tr("DAILY_REFRESH_IN").format({"t": "%02d:%02d:%02d" % [left / 3600, left / 60 % 60, left % 60]})
+
+
+func _process(delta: float) -> void:
+	_tick_acc += delta
+	if _tick_acc >= 1.0:
+		_tick_acc = 0.0
+		tick()
+
+
+func _refresh_daily() -> void:
+	var p := ctx.profile
+	var key := ctx.day()
+	for o: Dictionary in _daily_offers:
+		var i: int = o["slot"]
+		var b: UiButton = daily_buttons[i]
+		var kind: String = o["cost_kind"]
+		if DailyShop.bought_today(p, key, i):
+			b.disabled = true
+			b.text = tr("OWNED")
+			b.icon_tex = null
+		elif kind == "free":
+			b.disabled = false
+			b.text = tr("DAILY_FREE")
+			b.icon_tex = null
+		else:
+			b.disabled = not DailyShop.can_buy(p, ctx.meta, key, i)
+			b.text = str(o["cost"])
+			b.icon_tex = UiKit.icon("cur_" + kind)
+		# 무료 = 초록, 값 = 파랑 (85 §5)
+		b.theme_type_variation = &"PrimaryButton" if kind == "free" else &""
+
+
+func _buy_daily(slot: int) -> void:
+	ctx.buy_daily(slot, _on_opened.bind(false))
+
+
 ## 83 §3-2: 무료 보상 (광고)
 func _ad_card(kind: String, pos: Vector2) -> void:
 	var c := _card(kind, pos, Vector2(490, 400))
@@ -252,6 +353,8 @@ func _product_text(pr: Dictionary) -> String:
 
 func refresh() -> void:
 	var p := ctx.profile
+	tick()
+	_refresh_daily()
 	for id: String in box_open_buttons:
 		var one := LobbyModel.box_button(p, ctx.meta, id)
 		_price_button(box_open_buttons[id], one, str(one["price"]))

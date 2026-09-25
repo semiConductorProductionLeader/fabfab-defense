@@ -631,10 +631,10 @@ func test_shop_buttons_fit_cards_in_all_languages() -> void:
 			s.refresh()
 			seen[s.ad_buttons["gold"].text] = true
 			var all: Array[Button] = []
-			for d: Dictionary in [s.box_open_buttons, s.box_ten_buttons, s.box_odds_buttons, s.ad_buttons, s.product_buttons]:
+			for d: Dictionary in [s.box_open_buttons, s.box_ten_buttons, s.box_odds_buttons, s.ad_buttons, s.product_buttons, s.daily_buttons]:
 				for k in d:
 					all.append(d[k])
-			assert_eq(all.size(), 3 * 3 + 2 + app.ctx.meta.raw["products"].size())
+			assert_eq(all.size(), 3 * 3 + 2 + app.ctx.meta.raw["products"].size() + 6)
 			for btn: Button in all:
 				var card := btn.get_parent() as Control
 				assert_true(s.cards.values().has(card), "%s %s 버튼은 카드 안" % [loc, btn.text])
@@ -681,12 +681,75 @@ func test_shop_cards_layout() -> void:
 		for o in rects:
 			if o != r:
 				assert_false(r.intersects(o), "카드 겹침 %s %s" % [r, o])
-	for key in ["SHOP_FREE", "SHOP_BOXES", "SHOP_DIAMONDS", "SHOP_SPECIAL"]:
+	for key in ["SHOP_DAILY", "SHOP_FREE", "SHOP_BOXES", "SHOP_DIAMONDS", "SHOP_SPECIAL"]:
 		assert_true(s.section_ribbons.has(key), key)
 	var order: Array = s.section_ribbons.keys().map(func(k: String) -> float: return s.section_ribbons[k].position.y)
 	var sorted := order.duplicate()
 	sorted.sort()
-	assert_eq(order, sorted, "무료 → 상자 → 다이아 → 특별 순서")
+	assert_eq(order, sorted, "일일 → 무료 → 상자 → 다이아 → 특별 순서")
+	assert_eq(s.section_ribbons.keys()[0], "SHOP_DAILY")
+
+
+func _daily_offers() -> Array:
+	var c := app.ctx
+	return DailyShop.offers(c.meta, c.defs, DailyShop.day_index(c.now(), c.utc_offset_sec))
+
+
+## 85 §5: 일일 상점 — 배너 다음 카드 6개, 그림·이름·수량·값 버튼, 타이머
+func test_shop_daily_cards() -> void:
+	var s := _shop()
+	app.ctx.profile.gold = 300
+	app.ctx.profile.diamonds = 100
+	s.refresh()
+	var offers := _daily_offers()
+	assert_gt(s.section_ribbons["SHOP_DAILY"].position.y, s.featured_card.position.y + s.featured_card.size.y, "배너 다음")
+	assert_lt(s.section_ribbons["SHOP_DAILY"].position.y, s.section_ribbons["SHOP_FREE"].position.y, "무료 보상 앞")
+	for i in 6:
+		var o: Dictionary = offers[i]
+		assert_true(s.cards.has("daily_%d" % i))
+		assert_eq(s.cards["daily_%d" % i].size, Vector2(320, 440))
+		assert_not_null(s.card_art["daily_%d" % i].texture, "그림 %d" % i)
+		assert_eq(s.daily_counts[i].text, tr("DAILY_COUNT").format({"n": o["count"]}))
+		if o["kind"] == "cards":
+			assert_eq(s.daily_names[i].text, app.ctx.vd.name_of("units", o["unit_id"]))
+			assert_eq(s.card_art["daily_%d" % i].texture, app.ctx.vd.unit_texture(o["unit_id"]))
+		else:
+			assert_eq(s.daily_names[i].text, tr("CUR_CORES"))
+	assert_eq(s.daily_buttons[0].text, tr("DAILY_FREE"))
+	assert_null((s.daily_buttons[0] as UiButton).icon_tex, "무료는 아이콘 없음")
+	assert_eq(s.daily_buttons[1].text, "250")
+	assert_not_null((s.daily_buttons[1] as UiButton).icon_tex, "골드 아이콘")
+	assert_false(s.daily_buttons[1].disabled)
+	assert_true(s.daily_buttons[2].disabled, "골드 300 < 400 → 흐리게")
+	assert_eq(s.daily_buttons[2].text, "400", "모자라도 값 그대로")
+	assert_eq(s.daily_buttons[5].text, "100")
+	assert_false(s.daily_buttons[5].disabled)
+	var left := DailyShop.seconds_left(app.ctx.now(), app.ctx.utc_offset_sec)
+	assert_eq(s.daily_timer.text, tr("DAILY_REFRESH_IN").format({"t": "%02d:%02d:%02d" % [left / 3600, left / 60 % 60, left % 60]}))
+
+
+## 85 §5: 누르면 지급·결과 오버레이, 산 칸은 구매함, 날이 바뀌면 새 품목
+func test_shop_daily_buy_and_new_day() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var o: Dictionary = _daily_offers()[0]
+	var before := app.ctx.profile.card_count(o["unit_id"])
+	s.daily_buttons[0].pressed.emit()
+	assert_eq(app.ctx.profile.card_count(o["unit_id"]), before + o["count"])
+	assert_eq(_saved().card_count(o["unit_id"]), before + o["count"])
+	assert_true(l.box_result.visible)
+	assert_true(s.daily_buttons[0].disabled)
+	assert_eq(s.daily_buttons[0].text, tr("OWNED"))
+	var old_timer: String = s.daily_timer.text
+	_now += 86400 + 7
+	s.tick()
+	var o2: Dictionary = _daily_offers()[0]
+	assert_ne(o2["unit_id"], o["unit_id"], "날이 바뀌면 다른 품목 (확인 표상 다름)")
+	assert_eq(s.daily_names[0].text, app.ctx.vd.name_of("units", o2["unit_id"]))
+	assert_eq(s.card_art["daily_0"].texture, app.ctx.vd.unit_texture(o2["unit_id"]))
+	assert_false(s.daily_buttons[0].disabled, "새 날엔 다시 무료")
+	assert_eq(s.daily_buttons[0].text, tr("DAILY_FREE"))
+	assert_ne(s.daily_timer.text, old_timer)
 
 
 ## 83 §3-1: 추천 배너 — 새 프로필이면 스타터 팩, 산 뒤 새 로비에는 없고 특별 상품 칸 끝에 "구매함"
