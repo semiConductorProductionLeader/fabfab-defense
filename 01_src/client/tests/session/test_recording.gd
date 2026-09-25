@@ -100,3 +100,14 @@ func test_system_commands_preserved() -> void:
 	rec.final_turn = 3
 	var sim := rec.replay(TestSim.defs())
 	assert_eq(sim.state.players[1].controlled_by, 0)
+
+
+## 91 §3: 첫 판 슬롯 설정 왕복, 옛 녹화는 false
+func test_tutorial_config_roundtrip() -> void:
+	var c := TestSim.config(9, true)
+	c.tutorial = true
+	var d := Recording.config_to_dict(c)
+	assert_eq(d["tutorial"], true)
+	assert_true(Recording.config_from_dict(JSON.parse_string(JSON.stringify(d))).tutorial)
+	d.erase("tutorial")
+	assert_false(Recording.config_from_dict(d).tutorial)

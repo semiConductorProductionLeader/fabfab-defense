@@ -55,6 +55,7 @@ func test_malformed_returns_error() -> void:
 		"config.facility_bonus": func(d: Dictionary) -> void: d["config"]["facility_bonus"] = [1],
 		"config.max_speed": func(d: Dictionary) -> void: d["config"]["max_speed"] = [2, 2.5],
 		"config.unit_meta_levels": func(d: Dictionary) -> void: d["config"]["unit_meta_levels"] = [{"a": "b"}, {}],
+		"config.tutorial": func(d: Dictionary) -> void: d["config"]["tutorial"] = "yes",
 		"final_turn": func(d: Dictionary) -> void: d["final_turn"] = -1,
 		"turns": func(d: Dictionary) -> void: d["turns"] = [[0, 0, 1, 0, 0]],
 	}
@@ -63,3 +64,20 @@ func test_malformed_returns_error() -> void:
 		cases[want].call(d)
 		var out := VerifyReplay.run(TestSim.defs(), d)
 		assert_eq(out.get("error"), want)
+
+
+## 91 §3: 첫 판 슬롯 녹화 — 설정이 녹화에 담겨 재생이 같은 규칙을 쓴다
+func test_tutorial_recording_replays_tutorial_rule() -> void:
+	var outs := []
+	for tut in [true, false]:
+		var cfg := TestSim.config(5, true)
+		cfg.tutorial = tut
+		var rec := Recording.new()
+		rec.config = cfg
+		rec.add(0, 0, Cmd.make(Cmd.SPIN_SLOT, 0, 0))
+		rec.final_turn = 3
+		var d: Dictionary = ServerProtocol.ints(JSON.parse_string(JSON.stringify(rec.to_dict())))
+		var out := VerifyReplay.run(TestSim.defs(), d)
+		assert_false(out.has("error"), str(out))
+		outs.append(out["final_hash"])
+	assert_ne(outs[0], outs[1], "켠 녹화는 재료 슬롯")

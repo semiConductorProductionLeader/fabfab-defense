@@ -89,7 +89,7 @@ static func config_to_dict(c: MatchConfig) -> Dictionary:
 	return {
 		"seed_value": c.seed_value, "difficulty": c.difficulty, "solo": c.solo,
 		"facility_bonus": Array(c.facility_bonus), "max_speed": Array(c.max_speed),
-		"unit_meta_levels": Array(c.unit_meta_levels),
+		"unit_meta_levels": Array(c.unit_meta_levels), "tutorial": c.tutorial,
 	}
 
 
@@ -101,6 +101,7 @@ static func config_from_dict(d: Dictionary) -> MatchConfig:
 	c.facility_bonus.assign(d["facility_bonus"])
 	c.max_speed.assign(d["max_speed"])
 	c.unit_meta_levels.assign(d["unit_meta_levels"])
+	c.tutorial = d.get("tutorial", false) == true
 	return c
 
 
