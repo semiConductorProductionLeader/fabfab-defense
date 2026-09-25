@@ -131,3 +131,23 @@ func test_no_enemies_before_first_spin() -> void:
 	var off := _sim(false, false)
 	off.step_tick([])
 	assert_eq(off.state.wave.number, 1, "튜토리얼 아니면 바로")
+
+
+## 97 최종 리뷰 I-1: 동료가 첫 슬롯을 돌리기 전엔 동료 루프(1)에 적을 내지 않는다 (붙잡힌 동료 쪽에 적이 쌓여 지지 않게)
+func test_partner_loop_waits_for_partner_spin() -> void:
+	var sim := _sim(true, false)
+	_spin(sim)
+	for i in 300:
+		sim.step_tick([])
+	assert_gt(sim.state.enemies.size(), 0, "내 루프엔 적")
+	for e in sim.state.enemies:
+		assert_eq(e.loop_id, 0, "동료 루프는 비어 있음")
+	sim.state.players[1].coins = 999
+	assert_true(SlotSystem.spin(sim.state, sim.defs, sim.state.players[1]))
+	for i in 300:
+		sim.step_tick([])
+	assert_true(sim.state.enemies.any(func(e: EnemyState) -> bool: return e.loop_id == 1), "동료가 돌리면 동료 루프에도")
+	var off := _sim(false, false)
+	for i in 300:
+		off.step_tick([])
+	assert_true(off.state.enemies.any(func(e: EnemyState) -> bool: return e.loop_id == 1), "튜토리얼 아니면 두 루프")
