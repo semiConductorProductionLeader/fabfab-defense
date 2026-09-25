@@ -80,7 +80,7 @@ func test_speed_cycles_within_max() -> void:
 
 
 func test_controlled_zones_solo_and_coop() -> void:
-	assert_eq(HudModel.controlled_zones(sim.state, 0), [0, 1])
+	assert_eq(HudModel.controlled_zones(sim.state, 0), [0], "혼자 하기 맵은 구역 하나 (구현사항 75)")
 	var coop := TestSim.make(7, false)
 	assert_eq(HudModel.controlled_zones(coop.state, 1), [1])
 	coop.state.players[0].controlled_by = 1

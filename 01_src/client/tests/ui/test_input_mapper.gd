@@ -8,7 +8,9 @@ var z1: Array
 
 
 func before_each() -> void:
-	sim = TestSim.make(7, true)
+	# 두 구역 조작 = 협동에서 동료 구역을 이어받은 상태 (혼자 하기는 구역 하나, 구현사항 75)
+	sim = TestSim.make(7, false)
+	sim.state.players[1].controlled_by = 0
 	im = InputMapper.new(sim.state, sim.defs, 0)
 	z0 = sim.defs.map.zone_tiles[0]
 	z1 = sim.defs.map.zone_tiles[1]

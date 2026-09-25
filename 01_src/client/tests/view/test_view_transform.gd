@@ -67,3 +67,22 @@ func test_sim_to_screen_formula() -> void:
 	assert_eq(vt.sim_to_screen(Vector2i(1000, 2000)), Vector2(28 + 128, 240 + 216))
 	var fl := ViewTransform.new(map, true)
 	assert_eq(fl.sim_to_screen(Vector2i(0, 9000)), Vector2(28, 240))
+
+
+## 구현사항 75 §4: 혼자 하기 8×8 맵
+func test_solo_map_is_not_flipped_and_centered() -> void:
+	var solo := TestSim.defs().solo_map
+	var vt := ViewTransform.for_player(solo, 0)
+	assert_false(vt.flip, "구역이 하나면 뒤집지 않는다")
+	assert_true(ViewTransform.for_player(map, 0).flip)
+	var r := vt.map_rect()
+	assert_eq(r.get_center().y, ViewTransform.new(map, false).map_rect().get_center().y, "판 가운데는 9행 판과 같은 자리")
+	assert_eq(r.position.y, 294.0)
+
+
+func test_solo_tile_round_trip() -> void:
+	var solo := TestSim.defs().solo_map
+	var vt := ViewTransform.for_player(solo, 0)
+	assert_eq(vt.tile_center_px(solo.tile_index(0, 0)), Vector2(92, 348))
+	for t in solo.cols * solo.rows:
+		assert_eq(vt.screen_to_tile(vt.tile_center_px(t)), t)

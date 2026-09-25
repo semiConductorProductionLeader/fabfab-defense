@@ -148,7 +148,7 @@ func test_retry_same_mode() -> void:
 	first.result_overlay.retry_button.pressed.emit()
 	assert_true(app.current is MatchScreen)
 	assert_ne(app.current, first, "새 판")
-	assert_true(_match().session.sim.state.players[1].controlled_by == 0, "혼자 하기 유지")
+	assert_eq(_match().session.sim.defs.map.zone_tiles.size(), 1, "혼자 하기 유지 (혼자 하기 맵)")
 	_finish_match()
 	_match().result_overlay.lobby_button.pressed.emit()
 	assert_true(app.current is LobbyScreen)
@@ -190,7 +190,7 @@ func test_matching_cancel_and_solo_start() -> void:
 	lobby.battle_tab.random_button.pressed.emit()
 	lobby.matchmaking.solo_button.pressed.emit()
 	assert_true(app.current is MatchScreen)
-	assert_true(_match().session.sim.state.players[1].controlled_by == 0)
+	assert_eq(_match().session.sim.defs.map.zone_tiles.size(), 1, "혼자 하기 맵")
 
 
 func test_friend_room_create_and_join_error() -> void:

@@ -7,7 +7,7 @@ var defs: Defs
 
 
 func init(config: MatchConfig, p_defs: Defs) -> void:
-	defs = p_defs
+	defs = p_defs.for_match(config.solo)
 	var r := defs.rules
 	state = MatchState.new()
 	state.difficulty = config.difficulty
@@ -24,7 +24,8 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 	for i in SimConst.PLAYER_COUNT:
 		var p := PlayerState.new()
 		p.id = i
-		p.controlled_by = 0 if config.solo else i
+		# 혼자 하기: 구역이 없는 플레이어는 아무도 조작하지 않는다 (구현사항 75)
+		p.controlled_by = (0 if i < defs.map.zone_tiles.size() else -1) if config.solo else i
 		p.coins = r.start_coins
 		p.bench.resize(r.bench_size)
 		p.unit_meta_levels = config.unit_meta_levels[0 if config.solo else i]

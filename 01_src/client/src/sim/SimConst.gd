@@ -21,6 +21,8 @@ enum Ev {
 
 const SENDER_SYSTEM := -1
 const PLAYER_COUNT := 2
+## 한 웨이브 스폰 줄 수. 루프가 이보다 적으면(혼자 하기) 줄을 시간차로 더 낸다 (구현사항 75).
+const SPAWN_STREAMS := 2
 const TICK_MS := 50
 const TICKS_PER_SEC := 20
 const BP := 10000

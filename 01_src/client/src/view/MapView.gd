@@ -80,11 +80,12 @@ func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
 	for t in dirs:
 		var cr: Vector2i = Vector2i(t % map.cols, t / map.cols) + dirs[t]
 		_flow_px[t] = (vt.tile_center_px(map.tile_index(cr.x, cr.y)) - vt.tile_center_px(t)).normalized()
-	for z in 2:
+	_zone_rects.clear()
+	for z in map.zone_tiles.size():
 		var r := Rect2()
 		for t in map.zone_tiles[z]:
 			r = _tile_rect(t) if r.size == Vector2.ZERO else r.merge(_tile_rect(t))
-		_zone_rects[z] = r
+		_zone_rects.append(r)
 	_board_box.border_width_bottom = int(ViewTransform.SLAB)
 	queue_redraw()
 
@@ -153,7 +154,7 @@ func _draw() -> void:
 			draw_texture_rect(gate, _tile_rect(t).grow(-8.0), false)
 		else:
 			draw_rect(_tile_rect(t).grow(-8.0), ViewPalette.SPAWN)
-	for z in 2:
+	for z in _zone_rects.size():
 		_draw_zone(z)
 	if selected_tile >= 0:
 		var r := _tile_rect(selected_tile).grow(-4.0)

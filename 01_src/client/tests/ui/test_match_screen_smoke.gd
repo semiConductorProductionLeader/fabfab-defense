@@ -22,6 +22,14 @@ func _steps(n: int) -> void:
 		screen.step(0.05)
 
 
+## 두 구역 조작 = 협동에서 동료 구역을 이어받은 상태 (혼자 하기는 구역 하나, 구현사항 75)
+func _takeover() -> void:
+	screen.start(TestSim.config(11, false), 0)
+	_state().players[1].controlled_by = 0
+	screen._on_overlay_event({"type": SimConst.Ev.CONTROL_CHANGED, "player": 1, "controlled_by": 0})
+	screen.step(0.0)
+
+
 func _give(zone: int, def_id: String, bench_idx: int) -> UnitState:
 	var u := _state().new_unit(screen.defs.unit_by_id[def_id], zone)
 	_state().players[zone].bench[bench_idx] = u
@@ -122,7 +130,8 @@ func test_drag_tile_to_bench_unplaces() -> void:
 	assert_eq(screen.unit_layer.count(), 0)
 
 
-func test_flip_for_local_player_zero() -> void:
+func test_flip_for_local_player_zero_in_coop() -> void:
+	screen.start(TestSim.config(11, false), 0)
 	assert_true(screen.vt.flip)
 	var own: int = screen.defs.map.zone_tiles[0][0]
 	assert_gt(screen.vt.tile_center_px(own).y, screen.vt.map_rect().get_center().y)
@@ -134,8 +143,21 @@ func test_speed_button_submits_set_speed() -> void:
 	assert_eq(_state().speed, 1)
 
 
+## 구현사항 75: 혼자 하기는 6×6 한 구역 — 구역 버튼 없음, 보드 8×8, 뒤집지 않음
+func test_solo_uses_single_zone_map() -> void:
+	screen.step(0.0)
+	assert_false(screen.action_bar.zone_button.visible)
+	assert_eq(screen.vt.map.rows, 8)
+	assert_false(screen.vt.flip)
+	assert_eq(screen.map_view.zone_rect(0).size, Vector2(768, 648))
+	_steps(40)
+	for e in _state().enemies:
+		assert_eq(e.loop_id, 0)
+
+
 func test_zone_toggle_switches_bench() -> void:
-	assert_true(screen.action_bar.zone_button.visible, "혼자 하기는 두 구역")
+	_takeover()
+	assert_true(screen.action_bar.zone_button.visible, "이어받으면 두 구역")
 	assert_eq(screen.active_zone, 0)
 	screen.action_bar.zone_button.pressed.emit()
 	assert_eq(screen.active_zone, 1)
@@ -179,6 +201,7 @@ func test_tap_tile_then_bench_unplaces() -> void:
 
 
 func test_selection_cleared_on_zone_switch() -> void:
+	_takeover()
 	_give(0, "silicon", 0)
 	_give(1, "copper", 0)
 	screen.step(0.0)
@@ -213,6 +236,7 @@ func test_drag_clears_selection() -> void:
 
 ## 리뷰 C1: 동료 복귀로 활성 구역이 자동으로 바뀌면 다른 구역 보관함 선택을 푼다 (같은 칸 번호로 PLACE 금지)
 func test_selection_cleared_when_control_returns() -> void:
+	_takeover()
 	_give(0, "silicon", 0)
 	_give(1, "copper", 0)
 	screen.action_bar.zone_button.pressed.emit()
