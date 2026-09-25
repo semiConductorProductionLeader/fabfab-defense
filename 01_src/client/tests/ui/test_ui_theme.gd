@@ -238,3 +238,21 @@ func test_text_scale() -> void:
 	var t := Toast.new()
 	root.add_child(t)
 	assert_eq(t.text_label.get_theme_font_size("font_size"), UiTheme.fs(38))
+
+
+## 105 §2: UiKit.fit — fs(base)에서 시작, 칸에 안 맞으면 줄이되 MIN_FONT 밑으로는 안 간다, 칸은 늘지 않는다
+func test_fit_shrinks_to_floor() -> void:
+	var host := Control.new()
+	host.theme = UiTheme.shared()
+	add_child_autofree(host)
+	var l := UiKit.label(host, Vector2.ZERO, Vector2(200, 60), 30)
+	l.text = "12"
+	UiKit.fit(l, 30)
+	assert_eq(l.get_theme_font_size("font_size"), UiTheme.fs(30))
+	l.text = "아주 아주 긴 글자가 칸을 넘친다"
+	UiKit.fit(l, 30)
+	assert_eq(l.get_theme_font_size("font_size"), UiButton.MIN_FONT)
+	assert_eq(l.size.x, 200.0)
+	l.text = "12"
+	UiKit.fit(l, 30)
+	assert_eq(l.get_theme_font_size("font_size"), UiTheme.fs(30), "짧아지면 다시 커진다")

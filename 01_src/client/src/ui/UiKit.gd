@@ -21,11 +21,13 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 
 
 ## 한 줄 글자가 칸보다 길면 글자 크기를 줄인다 (fs(base)에서 시작, UiButton.MIN_FONT까지, 105 §2)
+## 글자를 넣으면 라벨이 글자에 맞춰 커지므로 clip_text로 칸을 고정한다 (커진 칸에 재면 넘침을 못 찾음).
 static func fit(l: Label, base: int) -> void:
+	l.clip_text = true
 	var font := l.get_theme_font(&"font")
 	var fs := UiTheme.fs(base)
 	while fs > UiButton.MIN_FONT and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x:
-		fs -= 2
+		fs = maxi(UiButton.MIN_FONT, fs - 2)
 	l.add_theme_font_size_override("font_size", fs)
 
 

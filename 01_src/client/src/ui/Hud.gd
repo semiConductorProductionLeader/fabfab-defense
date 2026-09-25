@@ -79,12 +79,16 @@ func _chip(x: int, w: int, icon_name: String) -> Panel:
 
 
 func _chip_label(chip: Panel, font_size: int) -> Label:
-	return UiKit.label(chip, Vector2(60, floorf(_chip_cy() - 30)), Vector2(chip.size.x - 70, 60), font_size)
+	var l := UiKit.label(chip, Vector2(60, floorf(_chip_cy() - 30)), Vector2(chip.size.x - 70, 60), font_size)
+	l.clip_text = true  # 칸 폭 고정 — 넘치면 refresh의 UiKit.fit이 글자를 줄인다
+	return l
 
 
 func refresh(state: MatchState, defs: Defs) -> void:
 	wave_label.text = "%d/%d" % [maxi(1, state.wave.number), defs.rules.wave_count]
+	UiKit.fit(wave_label, 36)
 	time_label.text = tr("TIME_SEC").format({"n": HudModel.seconds_left(state, defs)})
+	UiKit.fit(time_label, 36)
 	# 보스 웨이브는 빨간 칩 + 흰 글자 (57 §4)
 	UiKit.set_panel_color(time_chip, BOSS_CHIP if state.wave.is_boss else UiTheme.SLOT)
 	var fast := HudModel.fast_kill_seconds_left(state, defs)

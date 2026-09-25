@@ -68,6 +68,21 @@ static func fs(n: int) -> int:
 	return roundi(n * TEXT_SCALE)
 
 
+const KO_FONT_PATH := "res://assets/fonts/NanumSquareRoundEB.ttf"
+const JP_FONT_PATH := "res://assets/fonts/MPLUSRounded1c-ExtraBold.ttf"
+
+
+## 일본어면 M PLUS를 기본 글꼴로 (나눔에도 가나가 있어 한 낱말 안에서 글꼴이 섞이므로), 아니면 나눔 (105 §1).
+## 프로젝트 기본 글꼴 자원을 그 자리에서 바꾸므로 모든 화면에 바로 적용된다.
+static func apply_locale_font(locale: String) -> void:
+	var f: FontVariation = load(ProjectSettings.get_setting("gui/theme/custom_font"))
+	var ko: Font = load(KO_FONT_PATH)
+	var jp: Font = load(JP_FONT_PATH)
+	var ja := locale.begins_with("ja")
+	f.base_font = jp if ja else ko
+	f.fallbacks = [ko if ja else jp]
+
+
 static func _build() -> Theme:
 	var th := Theme.new()
 	th.default_font_size = fs(36)

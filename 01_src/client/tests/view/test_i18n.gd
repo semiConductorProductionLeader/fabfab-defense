@@ -101,3 +101,22 @@ func test_lobby_in_japanese() -> void:
 			unit_ja = u["name"]["ja"]
 	assert_string_contains(l.units_tab.unit_labels["silicon"].text, unit_ja)
 	TranslationServer.set_locale("en")
+
+
+## 105 §1: 일본어에서는 가나를 한국어 글꼴이 그리지 않도록 M PLUS가 기본 글꼴 — 한 낱말 안에서 글꼴이 섞이지 않는다
+func test_japanese_locale_uses_jp_base_font() -> void:
+	var f: FontVariation = load(ProjectSettings.get_setting("gui/theme/custom_font"))
+	UiTheme.apply_locale_font("ja")
+	assert_eq(f.base_font.resource_path, JP_FONT)
+	assert_eq(f.fallbacks[0].resource_path, BASE_FONT, "한글 이름은 나눔으로")
+	var jp: FontFile = load(JP_FONT)
+	var missing := {}
+	for row in _rows():
+		for i in row[3].length():
+			var c: int = row[3].unicode_at(i)
+			if c > 32 and not jp.has_char(c):
+				missing[String.chr(c)] = true
+	assert_eq(missing.keys(), [], "ja 글자는 모두 M PLUS 한 글꼴로")
+	UiTheme.apply_locale_font("ko")
+	assert_eq(f.base_font.resource_path, BASE_FONT)
+	assert_eq(f.fallbacks[0].resource_path, JP_FONT)
