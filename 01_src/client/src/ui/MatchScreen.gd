@@ -947,8 +947,8 @@ func _update_guide(delta: float) -> void:
 		guide_view.hide_step()
 		return
 	var target := _guide_target(id)
-	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target), _guide_park())
-	var drop := _drag_drop_rect() if id == "place" and not _dragging else Rect2()
+	guide_view.show_step(_guide_text(id), target, guide_bottom_limit(target), _guide_park())
+	var drop := _drag_drop_rect() if id in ["place", "deploy"] and not _dragging else Rect2()
 	if drop.has_area():
 		guide_view.show_drag(target.get_center(), drop)
 	else:
@@ -1031,6 +1031,16 @@ func guide_bottom_limit(target: Rect2) -> float:
 	return bench_top - 12.0 if target.position.y > bench_top else INF
 
 
+## 안내 글자. deploy는 조합 유닛 이름을 넣는다 (103 §2)
+func _guide_text(id: String) -> String:
+	var t := tr("GUIDE_" + id.to_upper())
+	if id == "deploy":
+		var p := session.sim.state.players[active_zone]
+		var i := MatchGuide.deploy_slot(p)
+		t = t % (vd.name_of("units", p.bench[i].def.id) if i >= 0 else "")
+	return t
+
+
 ## 안내 대상 사각형 (이 화면 좌표 = guide_view 좌표)
 func _guide_target(id: String) -> Rect2:
 	var c: Control
@@ -1042,6 +1052,11 @@ func _guide_target(id: String) -> Rect2:
 			for i in bench.size():
 				if bench[i] != null:
 					return bench_bar.slot_rect(i)
+			c = bench_bar
+		"deploy":
+			var i := MatchGuide.deploy_slot(session.sim.state.players[active_zone])
+			if i >= 0:
+				return bench_bar.slot_rect(i)
 			c = bench_bar
 		"partner":
 			return _zone_rect(1 - session.local_player)

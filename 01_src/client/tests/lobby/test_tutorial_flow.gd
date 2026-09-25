@@ -513,3 +513,41 @@ func test_popup_hint_hides_under_confirm() -> void:
 	s.step(0.05)
 	assert_false(s.guide_view.visible, "확인 창이 맨 위면 안내 숨김")
 	assert_lt(s.guide_view.get_index(), s.confirm.get_index())
+
+
+## 103 §2: 조합 뒤 강화 전에 조합 유닛(이름 포함)을 끌어 배치하라는 안내
+func test_deploy_hint_after_combine() -> void:
+	var s := _tutorial()
+	var sim := s.session.sim
+	s.guide = MatchGuide.new(["slot", "place", "more"], true)
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	TestSim.give(sim, 0, "silicon")
+	TestSim.give(sim, 0, "transistor")
+	sim.state.players[0].chips = 999
+	s.step(0.05)
+	var v := s.guide_view
+	var name := s.vd.name_of("units", "transistor")
+	assert_eq(name, "트랜지스터")
+	assert_eq(v.label.text, tr("GUIDE_DEPLOY") % name)
+	var i := MatchGuide.deploy_slot(sim.state.players[0])
+	assert_eq(sim.state.players[0].bench[i].def.id, "transistor")
+	assert_true(v.glow.get_rect().encloses(s.bench_bar.slot_rect(i)), "조합 유닛 칸 둘레 (실리콘 칸 아님)")
+	assert_true(v.drag_cursor.visible, "끌기 손짓")
+	assert_true(v.drag_glow.visible)
+	assert_true(v.drag_cursor.position.distance_to(s.bench_bar.slot_rect(i).get_center()) < 200.0, "손짓은 조합 유닛 칸에서 시작")
+
+
+func test_deploy_text_fits_all_locales() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	var font := v.label.get_theme_font("font")
+	var fs := v.label.get_theme_font_size("font_size")
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t := tr("GUIDE_DEPLOY")
+		assert_ne(t, "GUIDE_DEPLOY", loc)
+		assert_string_contains(t, "%s")
+		t = t % s.vd.name_of("units", "transistor")
+		var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
+		assert_true(h <= v.label.size.y, "%s 높이 %d" % [loc, h])
+	TranslationServer.set_locale("ko")
