@@ -1,18 +1,41 @@
 class_name ShopTab
 extends Control
-## 상점 탭 (구현사항 15 §5·§7): 상자 / 광고 보상 / 상품. 결제 흐름은 LobbyScreen.request_purchase.
+## 상점 탭 (구현사항 15 §5·§7, 83): 추천 배너 → 무료 보상 → 상자 → 다이아 → 특별 상품 그림 카드.
+## 결제 흐름은 LobbyScreen.request_purchase, 누를 수 있는지는 LobbyModel이 정한다.
 
 const AD_KINDS := ["free_box", "gold"]
+const AD_ART := {"free_box": "box_normal", "gold": "gold_pile"}
+const BOX_GRADE := {"normal": SimConst.Grade.COMMON, "rare": SimConst.Grade.RARE, "legendary": SimConst.Grade.LEGENDARY}
+## 상자 그림 받침 색 (등급 느낌, 픽셀 스킨에 곱함)
+const BOX_PLATE := {"normal": Color("bfe3ff"), "rare": Color("e2c8ff"), "legendary": Color("ffe08a")}
+## 배치 (83 §3)
+const X0 := 40.0
+const W := 1000.0
+const GAP := 20.0
+const SECTION_GAP := 30.0
+const RIBBON := Vector2(560, 84)
+const SECTION_KITS := {"SHOP_FREE": "btn_purple", "SHOP_BOXES": "btn_blue", "SHOP_DIAMONDS": "btn_teal", "SHOP_SPECIAL": "btn_orange"}
 
 var ctx: MetaContext
 var lobby: LobbyScreen
+## 스크롤 안 내용 (카드·리본의 부모)
+var content: Control
 var box_open_buttons := {}
 var box_odds_buttons := {}
 ## 10개 열기 (구현사항 23 §3)
 var box_ten_buttons := {}
 var ad_buttons := {}
 var product_buttons := {}
+## 상품 내용 글자 (다이아 카드는 수량)
 var product_desc := {}
+## id(상자·광고 종류·상품) → 카드
+var cards := {}
+var card_art := {}
+var section_ribbons := {}
+var featured_card: Panel
+var best_badge: Panel
+var ad_badges := {}
+var ad_badge_labels := {}
 
 
 func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
@@ -25,50 +48,196 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
-	var c := Control.new()
-	scroll.add_child(c)
-	var y := 20
-	y = _header(c, y, "SHOP_BOXES")
-	for b in ctx.meta.raw["boxes"]:
-		var id: String = b["id"]
-		var l := UiKit.label(c, Vector2(40, y), Vector2(330, 130), 36)
-		l.text = "%s\n%s" % [tr("BOX_" + id.to_upper()), tr("PRICE_DIAMONDS").format({"n": b["price_diamonds"]})]
-		box_open_buttons[id] = UiKit.button(c, Vector2(380, y + 10), Vector2(210, 110), tr("OPEN"), 32)
-		box_open_buttons[id].pressed.connect(_open_box.bind(id))
-		box_ten_buttons[id] = UiKit.button(c, Vector2(600, y + 10), Vector2(250, 110), "", 32)
-		box_ten_buttons[id].pressed.connect(_open_ten.bind(id))
-		box_odds_buttons[id] = UiKit.button(c, Vector2(860, y + 10), Vector2(180, 110), tr("ODDS"), 32)
-		box_odds_buttons[id].pressed.connect(func() -> void: lobby.probability.show_box(id))
-		for bt: Button in [box_open_buttons[id], box_ten_buttons[id], box_odds_buttons[id]]:
-			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 좁은 버튼: 긴 영어 문구는 두 줄
-		y += 150
-	y = _header(c, y, "SHOP_ADS")
-	for kind: String in AD_KINDS:
-		var l := UiKit.label(c, Vector2(40, y), Vector2(560, 130), 38)
-		l.text = tr("AD_" + kind.to_upper()).format({"n": ctx.meta.raw["ads"]["gold_amount"]})
-		ad_buttons[kind] = UiKit.button(c, Vector2(620, y + 10), Vector2(420, 110), "", 34)
-		ad_buttons[kind].pressed.connect(_on_ad.bind(kind))
-		y += 150
-	y = _header(c, y, "SHOP_PRODUCTS")
-	for pr in ctx.meta.raw["products"]:
-		var id: String = pr["id"]
-		var l := UiKit.label(c, Vector2(40, y), Vector2(620, 70), 38)
-		l.text = tr("PRODUCT_" + id.to_upper())
-		var d := UiKit.label(c, Vector2(40, y + 65), Vector2(620, 70), 28)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.text = _product_text(pr)
-		product_desc[id] = d
-		product_buttons[id] = UiKit.button(c, Vector2(680, y + 15), Vector2(360, 110), "", 34)
-		product_buttons[id].pressed.connect(func() -> void: lobby.request_purchase(id))
-		y += 160
-	c.custom_minimum_size = Vector2(1080, y + 40)
+	content = Control.new()
+	scroll.add_child(content)
+	var y := 20.0
+	var feat := ShopLayout.featured(ctx.profile, ctx.meta, ctx.now())
+	if feat != "":
+		y = _featured(feat, y) + SECTION_GAP
+	y = _ribbon("SHOP_FREE", y)
+	for i in AD_KINDS.size():
+		_ad_card(AD_KINDS[i], Vector2(X0 + i * (490 + GAP), y))
+	y += 400 + SECTION_GAP
+	y = _ribbon("SHOP_BOXES", y)
+	var boxes: Array = ctx.meta.raw["boxes"]
+	for i in boxes.size():
+		_box_card(boxes[i]["id"], _col3(i, y))
+	y += ceilf(boxes.size() / 3.0) * (560 + GAP) - GAP + SECTION_GAP
+	# 최고 가치 표가 카드 윗변에 걸쳐 올라오므로 리본과 조금 더 띄운다
+	y = _ribbon("SHOP_DIAMONDS", y) + 20
+	var dias := ShopLayout.diamond_products(ctx.meta)
+	var best := ShopLayout.best_value(ctx.meta)
+	for i in dias.size():
+		_diamond_card(dias[i], _col3(i, y), dias[i] == best)
+	y += ceilf(dias.size() / 3.0) * (440 + GAP) - GAP + SECTION_GAP
+	var specials := ShopLayout.special_products(ctx.meta, feat)
+	if not specials.is_empty():
+		y = _ribbon("SHOP_SPECIAL", y)
+		for i in specials.size():
+			_special_card(specials[i], Vector2(X0 + (i % 2) * (490 + GAP), y + (i / 2) * (420 + GAP)))
+		y += ceilf(specials.size() / 2.0) * (420 + GAP) - GAP + SECTION_GAP
+	content.custom_minimum_size = Vector2(1080, y + 10)
 
 
-func _header(c: Control, y: int, key: String) -> int:
-	var h := UiKit.label(c, Vector2(40, y), Vector2(1000, 70), 42)
-	h.text = tr(key)
-	h.add_theme_color_override("font_color", UiTheme.WARN_INK)
-	return y + 90
+func _col3(i: int, y: float) -> Vector2:
+	return Vector2(X0 + (i % 3) * (320 + GAP), y + (i / 3) * 600)
+
+
+## 크림 카드 (63 §2): 글자는 진한 남색
+func _card(id: String, pos: Vector2, sz: Vector2) -> Panel:
+	var c := UiKit.panel(content, pos, sz, UiTheme.WINDOW)
+	cards[id] = c
+	return c
+
+
+## 색 부품 스킨 판 (리본·표·배너). 안의 글자는 흰 글자 + 외곽선
+func _kit_panel(parent: Control, pos: Vector2, sz: Vector2, kit: String) -> Panel:
+	var p := Panel.new()
+	p.position = pos
+	p.size = sz
+	p.add_theme_stylebox_override("panel", UiTheme.kit_box(kit, UiTheme.BUTTON_FALLBACK.get(_variation_of(kit), UiTheme.BUTTON)))
+	p.theme = UiTheme.shared()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	return p
+
+
+static func _variation_of(kit: String) -> String:
+	for v: String in UiTheme.BUTTON_KITS:
+		if UiTheme.BUTTON_KITS[v] == kit:
+			return v
+	return "Button"
+
+
+## 판 위 가운데 글자 (스킨 아래 두께만큼 올림)
+func _badge(parent: Control, pos: Vector2, sz: Vector2, kit: String, text: String, font_size: int) -> Panel:
+	var b := _kit_panel(parent, pos, sz, kit)
+	var l := UiKit.label(b, Vector2(8, 0), Vector2(sz.x - 16, sz.y - 10), font_size, HORIZONTAL_ALIGNMENT_CENTER)
+	l.text = text
+	_shrink_to_fit(l)
+	return b
+
+
+## 글자가 칸보다 길면 줄인다 (22까지)
+static func _shrink_to_fit(l: Label) -> void:
+	var font := l.get_theme_font(&"font")
+	var fs := l.get_theme_font_size(&"font_size")
+	while fs > UiButton.MIN_FONT and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > l.size.x:
+		fs -= 2
+	l.add_theme_font_size_override("font_size", fs)
+
+
+func _art(parent: Control, id: String, art_name: String, pos: Vector2, sz: Vector2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = ShopLayout.art(art_name)
+	t.position = pos
+	t.size = sz
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	card_art[id] = t
+	return t
+
+
+func _ribbon(key: String, y: float) -> float:
+	var r := _badge(content, Vector2((1080 - RIBBON.x) / 2.0, y), RIBBON, SECTION_KITS[key], tr(key), 40)
+	section_ribbons[key] = r
+	return y + RIBBON.y + GAP
+
+
+## 83 §3-1: 추천 배너
+func _featured(id: String, y: float) -> float:
+	var c := _kit_panel(content, Vector2(X0, y), Vector2(W, 380), "btn_orange")
+	featured_card = c
+	cards[id] = c
+	_art(c, id, ShopLayout.product_art(id), Vector2(20, 40), Vector2(300, 300))
+	_badge(c, Vector2(16, 14), Vector2(220, 64), "btn_red", tr("SHOP_ONCE"), 30)
+	var name := UiKit.label(c, Vector2(340, 24), Vector2(640, 80), 50)
+	name.text = tr("PRODUCT_" + id.to_upper())
+	_shrink_to_fit(name)
+	var grants: Array = ctx.meta.product(id)["grants"]
+	for i in grants.size():
+		var g: Dictionary = grants[i]
+		var ic := TextureRect.new()
+		var path := LobbyModel.currency_icon(g["kind"])
+		ic.texture = load(path) if ResourceLoader.exists(path) else null
+		ic.position = Vector2(340 + i * 215, 128)
+		ic.size = Vector2(56, 56)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(ic)
+		var n := UiKit.label(c, Vector2(402 + i * 215, 120), Vector2(150, 72), 38)
+		n.text = str(g["min"])
+	# 내용물은 아이콘 줄이 보여 준다 (설명 글자 줄은 두지 않음)
+	_product_button(c, id, Vector2(W - 380, 250), Vector2(360, 110))
+	return y + 380
+
+
+## 83 §3-2: 무료 보상 (광고)
+func _ad_card(kind: String, pos: Vector2) -> void:
+	var c := _card(kind, pos, Vector2(490, 400))
+	_art(c, kind, AD_ART[kind], Vector2(145, 18), Vector2(200, 200))
+	var name := UiKit.label(c, Vector2(20, 222), Vector2(450, 60), 34, HORIZONTAL_ALIGNMENT_CENTER)
+	name.text = tr("AD_" + kind.to_upper()).format({"n": ctx.meta.raw["ads"]["gold_amount"]})
+	_shrink_to_fit(name)
+	var badge := _badge(c, Vector2(490 - 194, 14), Vector2(180, 56), "btn_teal", "", 26)
+	ad_badges[kind] = badge
+	ad_badge_labels[kind] = badge.get_child(0)
+	ad_buttons[kind] = UiKit.button(c, Vector2(25, 290), Vector2(440, 96), "", 34, "ad", &"PurpleButton")
+	ad_buttons[kind].pressed.connect(_on_ad.bind(kind))
+
+
+## 83 §3-3: 상자
+func _box_card(id: String, pos: Vector2) -> void:
+	var c := _card(id, pos, Vector2(320, 560))
+	UiKit.panel(c, Vector2(20, 20), Vector2(280, 250), BOX_PLATE.get(id, Color.WHITE))
+	_art(c, id, "box_" + id, Vector2(40, 25), Vector2(240, 240))
+	var name := UiKit.label(c, Vector2(10, 278), Vector2(300, 60), 34, HORIZONTAL_ALIGNMENT_CENTER)
+	name.text = tr("BOX_" + id.to_upper())
+	UiKit.grade_text(name, BOX_GRADE.get(id, SimConst.Grade.COMMON))
+	_shrink_to_fit(name)
+	box_odds_buttons[id] = UiKit.button(c, Vector2(320 - 124, 10), Vector2(114, 64), tr("ODDS"), 26)
+	box_odds_buttons[id].pressed.connect(func() -> void: lobby.probability.show_box(id))
+	box_open_buttons[id] = UiKit.button(c, Vector2(20, 346), Vector2(280, 96), "", 34, "cur_diamonds")
+	box_open_buttons[id].pressed.connect(_open_box.bind(id))
+	box_ten_buttons[id] = UiKit.button(c, Vector2(20, 452), Vector2(280, 96), "", 30, "cur_diamonds", &"OrangeButton")
+	box_ten_buttons[id].pressed.connect(_open_ten.bind(id))
+
+
+## 83 §3-4: 다이아 묶음
+func _diamond_card(id: String, pos: Vector2, best: bool) -> void:
+	var c := _card(id, pos, Vector2(320, 440))
+	_art(c, id, ShopLayout.product_art(id), Vector2(50, 22), Vector2(220, 220))
+	var n := UiKit.label(c, Vector2(10, 244), Vector2(300, 70), 50, HORIZONTAL_ALIGNMENT_CENTER)
+	n.theme = UiTheme.shared()
+	n.add_theme_color_override("font_color", Color("7fe8ff"))
+	n.text = str(ShopLayout.diamond_amount(ctx.meta, id))
+	product_desc[id] = n
+	_product_button(c, id, Vector2(20, 330), Vector2(280, 96))
+	if best:
+		best_badge = _badge(c, Vector2(60, -30), Vector2(200, 58), "btn_red", tr("SHOP_BEST_VALUE"), 28)
+
+
+## 83 §3-5: 특별 상품
+func _special_card(id: String, pos: Vector2) -> void:
+	var c := _card(id, pos, Vector2(490, 420))
+	_art(c, id, ShopLayout.product_art(id), Vector2(155, 14), Vector2(180, 180))
+	var name := UiKit.label(c, Vector2(15, 196), Vector2(460, 56), 36, HORIZONTAL_ALIGNMENT_CENTER)
+	name.text = tr("PRODUCT_" + id.to_upper())
+	_shrink_to_fit(name)
+	var d := UiKit.label(c, Vector2(20, 250), Vector2(450, 52), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.text = _product_text(ctx.meta.product(id))
+	product_desc[id] = d
+	_product_button(c, id, Vector2(25, 308), Vector2(440, 100))
+
+
+func _product_button(c: Control, id: String, pos: Vector2, sz: Vector2) -> void:
+	product_buttons[id] = UiKit.button(c, pos, sz, "", 36, "", &"PrimaryButton")
+	product_buttons[id].pressed.connect(func() -> void: lobby.request_purchase(id))
 
 
 func _product_text(pr: Dictionary) -> String:
@@ -83,20 +252,18 @@ func _product_text(pr: Dictionary) -> String:
 func refresh() -> void:
 	var p := ctx.profile
 	for id: String in box_open_buttons:
-		var st: int = LobbyModel.box_button(p, ctx.meta, id)["state"]
-		box_open_buttons[id].disabled = st != LobbyModel.READY
-		box_open_buttons[id].text = tr("OPEN") if st == LobbyModel.READY else tr(LobbyModel.state_key(st))
+		var one := LobbyModel.box_button(p, ctx.meta, id)
+		_price_button(box_open_buttons[id], one, str(one["price"]))
 		var ten := LobbyModel.box_button(p, ctx.meta, id, 10)
-		box_ten_buttons[id].disabled = ten["state"] != LobbyModel.READY
-		box_ten_buttons[id].text = tr("OPEN_TEN").format({"n": ten["price"]}) if ten["state"] == LobbyModel.READY else tr(LobbyModel.state_key(ten["state"]))
+		_price_button(box_ten_buttons[id], ten, tr("OPEN_TEN").format({"n": ten["price"]}))
 	for kind: String in ad_buttons:
 		var left := LobbyModel.ad_left(p, ctx.meta, kind, ctx.day())
 		var b: Button = ad_buttons[kind]
 		b.disabled = left == 0 or ctx.ad_pending != ""
-		if left == 0:
-			b.text = tr("AD_DONE_TODAY")
-		else:
-			b.text = tr("AD_WATCH").format({"n": left})
+		b.text = tr("AD_DONE_TODAY") if left == 0 else tr("AD_WATCH_SHORT")
+		ad_badges[kind].visible = left > 0
+		ad_badge_labels[kind].text = tr("AD_LEFT").format({"n": left})
+		_shrink_to_fit(ad_badge_labels[kind])
 	var now := ctx.now()
 	for id: String in product_buttons:
 		var pb := LobbyModel.product_button(p, ctx.meta, id, now)
@@ -107,6 +274,12 @@ func refresh() -> void:
 			b.text = tr("PREMIUM_OWNED" if id == "pass_premium" else "OWNED")
 		else:
 			b.text = LobbyModel.krw_text(pb["price_krw"])
+
+
+## 다이아 아이콘 + 가격을 늘 보여 주고, 모자라면 눌 수 없게 흐리게 (클래시로얄식, 83 §1)
+func _price_button(b: UiButton, st: Dictionary, text: String) -> void:
+	b.disabled = st["state"] != LobbyModel.READY
+	b.text = text
 
 
 func _open_box(id: String) -> void:

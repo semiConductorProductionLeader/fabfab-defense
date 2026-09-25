@@ -146,6 +146,13 @@ SHOP_PRODUCTS,상품,Products,商品
 AD_FREE_BOX,무료 일반 상자,Free normal box,無料ノーマルボックス
 AD_GOLD,골드 {n},{n} gold,ゴールド {n}
 AD_WATCH,광고 보기 (오늘 {n}회),Watch ad ({n} left today),広告を見る（今日あと{n}回）
+SHOP_FREE,무료 보상,Free rewards,無料報酬
+SHOP_DIAMONDS,다이아,Diamonds,ダイヤ
+SHOP_SPECIAL,특별 상품,Special offers,特別商品
+SHOP_ONCE,한 번만!,One time!,1回限り！
+SHOP_BEST_VALUE,최고 가치,Best value,一番お得
+AD_LEFT,오늘 {n}회,{n} left today,今日あと{n}回
+AD_WATCH_SHORT,광고 보기,Watch ad,広告を見る
 AD_DONE_TODAY,오늘 끝,Done for today,今日は終了
 PRODUCT_AD_FREE,광고 제거,Remove ads,広告削除
 PRODUCT_AD_FREE_DESC,광고 없이 광고 보상을 받습니다,Get ad rewards without ads,広告なしで広告報酬を受け取れます
