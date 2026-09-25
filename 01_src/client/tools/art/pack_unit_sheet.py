@@ -60,6 +60,11 @@ def pack(uid, grade, still, frames, out_dir=UNITS):
         # 애니메이션 캔버스가 정지 그림보다 크면 가운데끼리 맞춘다
         ox, oy = (fr.width - still.width) // 2, (fr.height - still.height) // 2
         fbox = (box[0] + ox, box[1] + oy, box[2] + ox, box[3] + oy)
+        # 창 위로 넘치는 프레임(뛰어오르기)은 넘친 만큼 내려 위 1px을 비운다 (구현사항 81 §2, 7x 리뷰 I-2)
+        bb = fr.getbbox()
+        if bb and bb[1] < fbox[1] + 1:
+            dy = fbox[1] + 1 - bb[1]
+            fbox = (fbox[0], fbox[1] - dy, fbox[2], fbox[3] - dy)
         sheet.alpha_composite(crop(fr, fbox), ((i % 3) * SIDE, (i // 3) * SIDE))
     # 둘 다 만든 뒤 저장한다 (도중에 멈춰 정지·공격이 다른 캐릭터가 되지 않게)
     still_img.save(os.path.join(d, "unit_%s_sheet.png" % uid))

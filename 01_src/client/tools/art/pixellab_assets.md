@@ -193,7 +193,7 @@
 | doping | `a5918cdb-5dca-4652-a37b-f613b2316e99` |
 | drone | `9e24942b-bbe4-4a7c-b968-184050e83c6d` |
 | etching | `7fc2733f-e0b4-4dd0-90f6-b0ff3e4fdaed` |
-| gaming_pc | `0859c122-0dbb-4908-9164-bf3b4c4de7fc` |
+| gaming_pc | `21957fd3-3977-4d2f-8e61-e6a9d9b66429` (7x 정면, 구현사항 81) |
 | germanium | `349b571e-6a8e-4b74-a953-88654ec0fedc` |
 | gold | `fc61219d-eaae-4f39-9789-2b4d2e47c5e3` |
 | gpu | `264d411a-aab1-46a8-97b0-50302d1f0a16` |

@@ -45,6 +45,32 @@ func test_every_unit_has_mascot_sheets() -> void:
 		assert_eq(vd.unit_foot_margin(id), 1, id + " 발밑 여백")
 		var atk: Texture2D = load("res://assets/sprites/units/%s/unit_%s_sheet_attack.png" % [ViewData.GRADE_DIRS[d["grade"]], id])
 		assert_eq(atk.get_size(), Vector2(144, 96), id + " 공격")
+		# 7x 리뷰 I-2: 공격 프레임도 위가 잘리지 않는다 (뛰는 프레임)
+		var aimg := atk.get_image()
+		for f in 5:
+			var cell := aimg.get_region(Rect2i((f % 3) * 48, (f / 3) * 48, 48, 48)).get_used_rect()
+			if cell.size != Vector2i.ZERO:
+				assert_gt(cell.position.y, 0, "%s 공격 %d 위가 잘림" % [id, f])
+
+
+## 7x (81 §4): 게이밍 PC 좌우 색 대칭 회귀 방지 — 뒤집은 칸과 색이 비슷한 불투명 칸이 절반 이상
+## (옛 비스듬한 상자 0.22 → 새 정면 0.84). 정면인지를 일반적으로 재는 지표는 아니다: 비대칭 장식이 많은
+## 정면 유닛(supercomp 0.19)도 낮게 나온다 (7x 리뷰 I-3). 게이밍 PC 한 장에만 쓴다.
+func test_gaming_pc_faces_front() -> void:
+	var img := (load("res://assets/sprites/units/legendary/unit_gaming_pc_sheet.png") as Texture2D).get_image()
+	var w := img.get_width()
+	var solid := 0
+	var same := 0
+	for y in img.get_height():
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a == 0.0:
+				continue
+			solid += 1
+			var m := img.get_pixel(w - 1 - x, y)
+			if m.a > 0.0 and absf(c.r - m.r) + absf(c.g - m.g) + absf(c.b - m.b) < 90.0 / 255.0:
+				same += 1
+	assert_gte(float(same) / solid, 0.5, "좌우 색 대칭")
 
 
 ## 73 §2: 유닛 캐릭터 기록(unit_characters.json)에 데이터의 유닛 id가 빠짐없이 있다

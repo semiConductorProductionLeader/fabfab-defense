@@ -3,19 +3,24 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다).
 
 var _screen: MatchScreen
 var _out := "user://capture"
 var _frame := 0
 var _shots := {20: "match_a", 50: "match_b", 90: "match_c", 110: "lobby", 130: "title"}
 var _app: App
+var _units: Array = ["copper", "silicon", "gold", "germanium"]
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.substr(6)
+		if a.begins_with("--units="):
+			_units = []
+			for u in a.substr(8).split(",", false):
+				_units.append(u.strip_edges())
 	DirAccess.make_dir_recursive_absolute(_out)
 	_screen = load("res://scenes/Match.tscn").instantiate()
 	root.add_child(_screen)
@@ -48,7 +53,13 @@ func _populate() -> void:
 			3: e.slow_ticks = 999
 			4: e.phase2 = true
 			5: e.stun_ticks = 999
-	var units := ["copper", "silicon", "gold", "germanium"]
+	var units := []
+	for u in _units:
+		if sim.defs.unit_by_id.has(u):
+			units.append(u)
+		else:
+			push_warning("capture: 모르는 유닛 " + u)
+	units = units.slice(0, 4)
 	for p in sim.defs.map.zone_tiles.size():
 		for j in units.size():
 			var zt: Array = sim.defs.map.zone_tiles[p]
