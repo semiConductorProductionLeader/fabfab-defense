@@ -17,6 +17,9 @@ const PRIMARY_EDGE := Color("0c5a55")
 const ACCENT := Color("ffcf4a")
 const TEXT := Color("eef2ff")
 const TEXT_DIM := Color("8a93b0")
+## 꺼진 버튼: 색을 뺀 회청색 쪽으로 (55 §3)
+const DISABLED := Color("80858f")
+const DISABLED_ICON := Color(1, 1, 1, 0.45)
 const OUTLINE := Color("05060c")
 const OUTLINE_SIZE := 6
 ## 9분할 픽셀 스킨 (39 §3-1): 밝은 회색 그림 하나에 색을 곱해 모든 패널·버튼에 쓴다
@@ -68,7 +71,7 @@ static func _button_styles(th: Theme, type: String, bg: Color, edge: Color) -> v
 	pressed.content_margin_bottom -= PRESS_SHIFT
 	th.set_stylebox("pressed", type, pressed)
 	th.set_stylebox("hover_pressed", type, pressed)
-	th.set_stylebox("disabled", type, skin_box(bg.darkened(0.35), SKIN_PATH, edge))
+	th.set_stylebox("disabled", type, skin_box(bg.lerp(DISABLED, 0.8).darkened(0.15), SKIN_PATH, edge))
 
 
 ## 9분할 픽셀 스킨에 color를 곱한 스타일 (39 §3-2). 텍스처가 없으면 코드로 그린 둥근 상자 (33 §6-2 모양).

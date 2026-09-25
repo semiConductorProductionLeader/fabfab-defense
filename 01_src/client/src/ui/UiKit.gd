@@ -18,21 +18,26 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 
 
 ## variation: 테마 타입 변형 (예: &"PrimaryButton", 33 §6-2)
-static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "", font_size: int = 36, icon_name: String = "", variation: StringName = &"") -> Button:
-	var b := Button.new()
+## 모든 버튼은 UiButton: 아이콘+글자 가운데 묶음, 눌림 찌그러짐 (55 §4)
+static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "", font_size: int = 36, icon_name: String = "", variation: StringName = &"", layout: int = UiButton.ICON_LEFT) -> Button:
+	var b := UiButton.new()
 	b.position = pos
 	b.size = size
 	b.text = text
 	b.add_theme_font_size_override("font_size", font_size)
 	if icon_name != "":
-		b.icon = icon(icon_name)
-		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", 56)
+		b.icon_tex = icon(icon_name)
+		b.icon_layout = layout
 	b.focus_mode = Control.FOCUS_NONE
 	if variation != &"":
 		b.theme_type_variation = variation
 	parent.add_child(b)
 	return b
+
+
+## 아이콘만 있는 버튼 (55 §4)
+static func icon_button(parent: Node, pos: Vector2, size: Vector2, icon_name: String, variation: StringName = &"") -> Button:
+	return button(parent, pos, size, "", 36, icon_name, variation, UiButton.ICON_ONLY)
 
 
 static func icon(name: String) -> Texture2D:

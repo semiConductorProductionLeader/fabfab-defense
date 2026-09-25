@@ -1,0 +1,162 @@
+class_name UiButton
+extends Button
+## 모든 UI 버튼 (구현사항 55 §2): 아이콘과 글자를 한 묶음으로 가운데에 그린다.
+## Godot 기본 아이콘 배치는 아이콘이 끝에 붙어 글자와 따로 논다 → 아이콘이 있으면 직접 그린다.
+
+const ICON_LEFT := 0
+const ICON_TOP := 1
+const ICON_ONLY := 2
+const ICON_UNIT := 32
+const ICON_MAX := 64
+const GAP := 12
+const TOP_GAP := 4
+const MIN_FONT := 22
+## 눌림 찌그러짐 (55 §2-4)
+const PRESS_SCALE := 0.92
+const PRESS_IN := 0.05
+const PRESS_OUT := 0.14
+const _HIDDEN_COLORS: Array[StringName] = [&"font_color", &"font_focus_color", &"font_hover_color",
+	&"font_pressed_color", &"font_hover_pressed_color", &"font_disabled_color", &"font_outline_color"]
+const _STATE_STYLES := {
+	DRAW_NORMAL: &"normal", DRAW_PRESSED: &"pressed", DRAW_HOVER: &"hover",
+	DRAW_DISABLED: &"disabled", DRAW_HOVER_PRESSED: &"hover_pressed",
+}
+
+var icon_tex: Texture2D:
+	set = set_icon_tex
+var icon_layout := ICON_LEFT:
+	set(v):
+		icon_layout = v
+		queue_redraw()
+## 0 = 자동 (55 §2-3)
+var icon_px := 0:
+	set(v):
+		icon_px = v
+		queue_redraw()
+var _squish: Tween
+
+
+func _init() -> void:
+	pivot_offset_ratio = Vector2(0.5, 0.5)
+	button_down.connect(_press_to.bind(PRESS_SCALE, PRESS_IN))
+	button_up.connect(_press_to.bind(1.0, PRESS_OUT))
+
+
+func _notification(what: int) -> void:
+	# 다시 붙거나 다시 보인 버튼이 줄어 있지 않게 (누른 채 숨겨지면 button_up이 오지 않는다)
+	if what == NOTIFICATION_EXIT_TREE or (what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
+		if _squish != null:
+			_squish.kill()
+			_squish = null
+		scale = Vector2.ONE
+
+
+func _press_to(target: float, secs: float) -> void:
+	if not is_inside_tree():
+		return
+	if _squish != null:
+		_squish.kill()
+	_squish = create_tween()
+	var tw := _squish.tween_property(self, "scale", Vector2(target, target), secs)
+	if target >= 1.0:
+		tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## 줄어 있어도 원래 크기만큼 누를 수 있다 (가장자리를 누르고 떼도 취소되지 않게).
+## 기준점이 가운데(pivot_offset_ratio 0.5)라고 본다.
+func _has_point(point: Vector2) -> bool:
+	var c := size / 2.0
+	var d := ((point - c) * scale).abs()
+	return d.x <= c.x and d.y <= c.y
+
+
+func set_icon_tex(tex: Texture2D) -> void:
+	icon_tex = tex
+	# 숨긴 기본 글자가 최소 크기를 키우지 않게 (넘치면 글자를 줄여 맞춘다 — 최종 리뷰 I-1)
+	clip_text = tex != null
+	# 아이콘이 있으면 기본 글자를 숨기고 직접 그린다
+	for c in _HIDDEN_COLORS:
+		if tex != null:
+			add_theme_color_override(c, Color.TRANSPARENT)
+		else:
+			remove_theme_color_override(c)
+	queue_redraw()
+
+
+## 그릴 자리 (55 §2-2). 테스트도 이것을 본다.
+func layout_parts() -> Dictionary:
+	var off := get_draw_mode() == DRAW_DISABLED
+	var parts := {
+		"icon": Rect2(), "text_pos": Vector2.ZERO, "font_size": get_theme_font_size(&"font_size"),
+		"show_text": false,
+		"icon_color": UiTheme.DISABLED_ICON if off else Color.WHITE,
+		"text_color": UiTheme.TEXT_DIM if off else UiTheme.TEXT,
+	}
+	if icon_tex == null:
+		return parts
+	var c := _content_rect()
+	var font := get_theme_font(&"font")
+	var txt := atr(text)
+	var fs: int = parts["font_size"]
+	var show := icon_layout != ICON_ONLY and txt != ""
+	var ip := icon_px
+	if not show:
+		if ip <= 0:
+			ip = _fit_unit(minf(c.size.x, c.size.y), 1 << 20)
+		parts["icon"] = Rect2((c.get_center() - Vector2(ip, ip) / 2.0).floor(), Vector2(ip, ip))
+		return parts
+	parts["show_text"] = true
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if icon_layout == ICON_TOP:
+		while tw > c.size.x and fs > MIN_FONT:
+			fs = maxi(MIN_FONT, fs - 2)
+			tw = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var th := font.get_ascent(fs) + font.get_descent(fs)
+		if ip <= 0:
+			ip = _fit_unit(c.size.y - th - TOP_GAP, ICON_MAX)
+		var top := c.get_center().y - (ip + TOP_GAP + th) / 2.0
+		parts["icon"] = Rect2(Vector2(c.get_center().x - ip / 2.0, top).floor(), Vector2(ip, ip))
+		parts["text_pos"] = Vector2(c.get_center().x - tw / 2.0, top + ip + TOP_GAP + font.get_ascent(fs))
+	else:
+		var auto := ip <= 0
+		if auto:
+			ip = _fit_unit(c.size.y, ICON_MAX)
+		# 넘치면 아이콘을 먼저, 그다음 글자를 줄인다
+		while auto and ip > ICON_UNIT and ip + GAP + tw > c.size.x:
+			ip -= ICON_UNIT
+		while fs > MIN_FONT and ip + GAP + tw > c.size.x:
+			fs = maxi(MIN_FONT, fs - 2)
+			tw = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var left := floorf(c.get_center().x - (ip + GAP + tw) / 2.0)
+		var cy := c.get_center().y
+		parts["icon"] = Rect2(Vector2(left, floorf(cy - ip / 2.0)), Vector2(ip, ip))
+		parts["text_pos"] = Vector2(left + ip + GAP, cy + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0)
+	parts["font_size"] = fs
+	return parts
+
+
+func _draw() -> void:
+	if icon_tex == null:
+		return
+	var p := layout_parts()
+	draw_texture_rect(icon_tex, p["icon"], false, p["icon_color"])
+	if p["show_text"]:
+		var font := get_theme_font(&"font")
+		var txt := atr(text)
+		var fs: int = p["font_size"]
+		draw_string_outline(font, p["text_pos"], txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+			UiTheme.OUTLINE_SIZE, UiTheme.OUTLINE)
+		draw_string(font, p["text_pos"], txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, p["text_color"])
+
+
+## 지금 그리기 상태 스타일의 내용 칸 (눌림이면 PRESS_SHIFT만큼 아래)
+func _content_rect() -> Rect2:
+	var sb := get_theme_stylebox(_STATE_STYLES.get(get_draw_mode(), &"normal"))
+	var tl := Vector2(sb.content_margin_left, sb.content_margin_top)
+	var br := size - Vector2(sb.content_margin_right, sb.content_margin_bottom)
+	return Rect2(tl, br - tl)
+
+
+## limit 이하, cap 이하인 가장 큰 32 정수배 (최소 32)
+static func _fit_unit(limit: float, cap: int) -> int:
+	return clampi(floori(limit / ICON_UNIT) * ICON_UNIT, ICON_UNIT, maxi(ICON_UNIT, cap))

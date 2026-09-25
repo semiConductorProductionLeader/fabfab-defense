@@ -120,3 +120,15 @@ func test_panels_use_theme_colors() -> void:
 	var bench: BenchBar = autofree(BenchBar.new())
 	bench.build(5)
 	assert_eq(bench.get_child(0).get_theme_stylebox("panel").modulate_color, UiTheme.SLOT)
+
+
+func test_disabled_button_is_desaturated() -> void:
+	# 55 §3: 꺼진 버튼은 색이 빠져 켜진 버튼과 확실히 다르다
+	var th := UiTheme.shared()
+	for t in ["Button", "PrimaryButton"]:
+		var normal = th.get_stylebox("normal", t)
+		var off = th.get_stylebox("disabled", t)
+		assert_true(normal is StyleBoxTexture and off is StyleBoxTexture, t)
+		if normal is StyleBoxTexture and off is StyleBoxTexture:
+			assert_lt(off.modulate_color.s, normal.modulate_color.s * 0.5, t)
+			assert_lt(off.modulate_color.v, normal.modulate_color.v, t)
