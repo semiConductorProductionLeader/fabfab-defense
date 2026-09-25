@@ -125,3 +125,29 @@ func test_pieces_fit_picture() -> void:
 		assert_true(Rect2(Vector2.ZERO, full.get_size()).encloses(r), key)
 	for p: Array in cfg["puffs"] + cfg["sparkles"]:
 		assert_true(Rect2(Vector2.ZERO, full.get_size()).has_point(Vector2(p[0], p[1])), str(p))
+
+
+## 리뷰 I-1·I-2: 로봇이 뜨면 드러나는 바탕 칸 (로봇 칸 중 h px 아래가 로봇 아닌 칸) — 구멍 없고, 바닥 회색 (문틀 빨강 같은 색이 끌려오지 않음)
+func test_hop_uncovers_opaque_grey_floor() -> void:
+	var src := (load("res://assets/sprites/bg/battle_hero.png") as Texture2D).get_image()
+	var base := (load(ROOT + "base.png") as Texture2D).get_image()
+	var robot := (load(ROOT + "robot.png") as Texture2D).get_image()
+	var o := Vector2i(_cfg()["robot"]["x"], _cfg()["robot"]["y"])
+	var n := 0
+	for x in robot.get_width():
+		for y in robot.get_height():
+			if robot.get_pixel(x, y).a == 0.0:
+				continue
+			var p := o + Vector2i(x, y)
+			for h in range(1, int(HeroMotion.HOP_HEIGHT) + 1):
+				var below := Vector2i(x, y + h)
+				var covered := below.y < robot.get_height() and robot.get_pixelv(below).a > 0.0
+				if covered:
+					continue
+				n += 1
+				var c := base.get_pixelv(p)
+				if src.get_pixelv(p).a > 0.0:
+					assert_eq(c.a, 1.0, "구멍 %s" % p)
+				assert_lt(maxf(absf(c.r - c.g), absf(c.g - c.b)), 0.12, "바닥 회색 %s %s" % [p, c])
+				break
+	assert_gt(n, 20)

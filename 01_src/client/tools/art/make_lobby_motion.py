@@ -225,14 +225,21 @@ def hero():
     vx0, vy0, vx1, vy1 = ROBOT_VISOR
     n_eye = close_bright_eyes(blink, (vx0 - rb[0], vy0 - rb[1], vx1 - rb[0], vy1 - rb[1]), cyan_eye)
     blink.save(HERO_OUT / "robot_blink.png")
-    # 바탕: 로봇 칸을 아래(없으면 왼쪽) 첫 로봇 아닌 칸 색으로
+    # 바탕: 로봇 칸을 바닥 이음매 방향(오른쪽 아래 (2,1), 없으면 반대·다른 대각)으로 따라가 처음 만나는
+    # 로봇 아닌 불투명 회색 칸 색으로 (리뷰 I-1·I-2: 투명 칸·문틀 빨강을 끌어오지 않고 바닥 무늬·그림자를 잇는다)
+    def greyish(c):
+        return c[3] > 0 and max(abs(c[0] - c[1]), abs(c[1] - c[2])) < 30
+
     base = src.copy()
     bp = base.load()
-    for x, y in sorted(robot, key=lambda p: -p[1]):
-        yy = y + 1
-        while (x, yy) in robot:
-            yy += 1
-        bp[x, y] = px[x, yy] if yy < src.height else px[rb[0] - 1, y]
+    for x, y in robot:
+        for dx, dy in ((2, 1), (-2, -1), (2, -1), (-2, 1)):
+            q = next(((x + dx * i, y + dy * i) for i in range(1, 40)
+                      if 0 <= x + dx * i < src.width and 0 <= y + dy * i < src.height
+                      and (x + dx * i, y + dy * i) not in robot and greyish(px[x + dx * i, y + dy * i])), None)
+            if q:
+                bp[x, y] = px[q]
+                break
     base.save(HERO_OUT / "base.png")
     face, fx, fy = close_dark_eyes(src, FACE_EYES)
     face.save(HERO_OUT / "face_blink.png")
