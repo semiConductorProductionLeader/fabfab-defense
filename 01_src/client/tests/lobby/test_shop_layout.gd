@@ -22,7 +22,9 @@ func test_featured_is_starter_until_bought() -> void:
 
 
 func test_diamond_products() -> void:
-	assert_eq(ShopLayout.diamond_products(meta), ["diamonds_s", "diamonds_m", "diamonds_l"])
+	assert_eq(ShopLayout.diamond_products(meta), ["diamonds_s", "diamonds_m", "diamonds_l", "diamonds_xl", "diamonds_xxl"])
+	assert_eq(ShopLayout.product_art("diamonds_xl"), "dia_xl")
+	assert_eq(ShopLayout.product_art("diamonds_xxl"), "dia_xxl")
 
 
 func test_diamond_amount() -> void:
@@ -31,7 +33,7 @@ func test_diamond_amount() -> void:
 
 
 func test_best_value_is_most_diamonds_per_won() -> void:
-	assert_eq(ShopLayout.best_value(meta), "diamonds_l")
+	assert_eq(ShopLayout.best_value(meta), "diamonds_xxl")
 	var m := MetaDefs.load_default()
 	m.raw["products"][2]["grants"][0]["min"] = 2000
 	m.raw["products"][2]["grants"][0]["max"] = 2000

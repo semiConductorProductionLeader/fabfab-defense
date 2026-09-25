@@ -14,6 +14,8 @@ const W := 1000.0
 const GAP := 20.0
 const SECTION_GAP := 30.0
 const RIBBON := Vector2(560, 84)
+## 다이아 카드 줄 간격: 최고 가치 표가 카드 윗변 위로 30 올라오므로 사이 40 (87 §4)
+const DIA_ROW := 440.0 + 40.0
 ## 일일 카드 그림 받침 (등급 느낌, 85 §5 — 상자 받침과 같은 식)
 const GRADE_PLATE := [Color("dfe6ee"), Color("c8f2c4"), Color("bfe3ff"), Color("e2c8ff"), Color("ffe08a")]
 const SECTION_KITS := {"SHOP_DAILY": "btn_yellow", "SHOP_FREE": "btn_purple", "SHOP_BOXES": "btn_blue", "SHOP_DIAMONDS": "btn_teal", "SHOP_SPECIAL": "btn_orange"}
@@ -74,15 +76,15 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	y = _ribbon("SHOP_BOXES", y)
 	var boxes: Array = ctx.meta.raw["boxes"]
 	for i in boxes.size():
-		_box_card(boxes[i]["id"], _col3(i, y))
+		_box_card(boxes[i]["id"], _col3(i, y, 560 + GAP))
 	y += ceilf(boxes.size() / 3.0) * (560 + GAP) - GAP + SECTION_GAP
 	# 최고 가치 표가 카드 윗변에 걸쳐 올라오므로 리본과 조금 더 띄운다
 	y = _ribbon("SHOP_DIAMONDS", y) + 20
 	var dias := ShopLayout.diamond_products(ctx.meta)
 	var best := ShopLayout.best_value(ctx.meta)
 	for i in dias.size():
-		_diamond_card(dias[i], _col3(i, y), dias[i] == best)
-	y += ceilf(dias.size() / 3.0) * (440 + GAP) - GAP + SECTION_GAP
+		_diamond_card(dias[i], _col3(i, y, DIA_ROW), dias[i] == best)
+	y += ceilf(dias.size() / 3.0) * DIA_ROW - DIA_ROW + 440 + SECTION_GAP
 	var specials := ShopLayout.special_products(ctx.meta, feat)
 	if not specials.is_empty():
 		y = _ribbon("SHOP_SPECIAL", y)
@@ -92,8 +94,9 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	content.custom_minimum_size = Vector2(1080, y + 10)
 
 
-func _col3(i: int, y: float) -> Vector2:
-	return Vector2(X0 + (i % 3) * (320 + GAP), y + (i / 3) * 600)
+## 3열 격자 자리. row = 줄 간격 (87 §4 — 83 M-2의 600 고정을 고침)
+func _col3(i: int, y: float, row: float) -> Vector2:
+	return Vector2(X0 + (i % 3) * (320 + GAP), y + (i / 3) * row)
 
 
 ## 크림 카드 (63 §2): 글자는 진한 남색

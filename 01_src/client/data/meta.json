@@ -459,6 +459,30 @@
       ]
     },
     {
+      "id": "diamonds_xl",
+      "price_krw": 29000,
+      "once": 0,
+      "grants": [
+        {
+          "kind": "diamonds",
+          "min": 3600,
+          "max": 3600
+        }
+      ]
+    },
+    {
+      "id": "diamonds_xxl",
+      "price_krw": 59000,
+      "once": 0,
+      "grants": [
+        {
+          "kind": "diamonds",
+          "min": 7800,
+          "max": 7800
+        }
+      ]
+    },
+    {
       "id": "pass_premium",
       "price_krw": 9900,
       "once": 0,

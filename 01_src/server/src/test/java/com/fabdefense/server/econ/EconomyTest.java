@@ -160,6 +160,13 @@ class EconomyTest {
     }
 
     @Test
+    void biggestDiamondBundle() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_xxl','receipt':'fake:diamonds_xxl:1'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(7900L, data(r).get("diamonds"));
+    }
+
+    @Test
     void purchaseWithFakeReceipt() {
         Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
         assertEquals(true, r.get("ok"));

@@ -561,5 +561,29 @@
    "detail": "medium detail",
    "description": "gift bundle: a red gift box with a gold ribbon bow, with cyan diamonds and gold coins spilling around it, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
   }
+ },
+ {
+  "out": "assets/sprites/shop/dia_xl.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute little mine cart overflowing with faceted cyan diamond gems, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
+ },
+ {
+  "out": "assets/sprites/shop/dia_xxl.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "huge mountain pile of faceted cyan diamond gems with a small golden crown on top, sparkles, cute bright mobile game shop item icon, chunky shapes, thick dark outline, bright cheerful colors"
+  }
  }
 ]

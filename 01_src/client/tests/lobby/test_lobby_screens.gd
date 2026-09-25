@@ -827,6 +827,21 @@ func test_shop_diamond_cards() -> void:
 		assert_not_null(s.card_art[id].texture, id)
 		assert_eq(s.product_desc[id].text, str(ShopLayout.diamond_amount(app.ctx.meta, id)))
 		assert_eq(s.product_buttons[id].text, LobbyModel.krw_text(app.ctx.meta.product(id)["price_krw"]))
+	assert_eq(s.product_buttons["diamonds_xxl"].text, LobbyModel.krw_text(59000))
+
+
+## 87 §4: 다이아 카드 두 줄 — 최고 가치 표(둘째 줄 카드)가 윗줄 카드와 겹치지 않는다
+func test_shop_diamond_two_rows_badge_clear() -> void:
+	var s := _shop()
+	var ids := ShopLayout.diamond_products(app.ctx.meta)
+	assert_eq(ids.size(), 5)
+	assert_gt(s.cards[ids[3]].position.y, s.cards[ids[0]].position.y, "둘째 줄")
+	var badge := Rect2(s.best_badge.get_global_rect())
+	for id: String in s.cards:
+		if s.cards[id] != s.best_badge.get_parent():
+			assert_false(badge.intersects(s.cards[id].get_global_rect()), "최고 가치 표가 %s 카드와 겹침" % id)
+	var last: Control = s.cards[ids[4]]
+	assert_lt(last.position.y + last.size.y, s.section_ribbons["SHOP_SPECIAL"].position.y, "다음 섹션 위")
 
 
 ## 65 §2: 협동 먼저 — 시작(랜덤 매칭) 초록, 친구 주황, 혼자 파랑
