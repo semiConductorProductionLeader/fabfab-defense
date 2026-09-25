@@ -11,6 +11,10 @@ const ICON_MAX := 64
 const GAP := 12
 const TOP_GAP := 4
 const MIN_FONT := 22
+## 눌림 찌그러짐 (55 §2-4)
+const PRESS_SCALE := 0.92
+const PRESS_IN := 0.05
+const PRESS_OUT := 0.14
 const _HIDDEN_COLORS: Array[StringName] = [&"font_color", &"font_focus_color", &"font_hover_color",
 	&"font_pressed_color", &"font_hover_pressed_color", &"font_disabled_color", &"font_outline_color"]
 const _STATE_STYLES := {
@@ -29,6 +33,40 @@ var icon_px := 0:
 	set(v):
 		icon_px = v
 		queue_redraw()
+var _squish: Tween
+
+
+func _init() -> void:
+	pivot_offset_ratio = Vector2(0.5, 0.5)
+	button_down.connect(_press_to.bind(PRESS_SCALE, PRESS_IN))
+	button_up.connect(_press_to.bind(1.0, PRESS_OUT))
+
+
+func _notification(what: int) -> void:
+	# 다시 붙은 버튼이 줄어 있지 않게
+	if what == NOTIFICATION_EXIT_TREE:
+		if _squish != null:
+			_squish.kill()
+			_squish = null
+		scale = Vector2.ONE
+
+
+func _press_to(target: float, secs: float) -> void:
+	if not is_inside_tree():
+		return
+	if _squish != null:
+		_squish.kill()
+	_squish = create_tween()
+	var tw := _squish.tween_property(self, "scale", Vector2(target, target), secs)
+	if target >= 1.0:
+		tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## 줄어 있어도 원래 크기만큼 누를 수 있다 (가장자리를 누르고 떼도 취소되지 않게)
+func _has_point(point: Vector2) -> bool:
+	var c := size / 2.0
+	var d := ((point - c) * scale).abs()
+	return d.x <= c.x and d.y <= c.y
 
 
 func set_icon_tex(tex: Texture2D) -> void:

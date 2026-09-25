@@ -141,3 +141,44 @@ func test_text_change_redraws() -> void:
 	var before: Rect2 = b.layout_parts()["icon"]
 	b.text = "판매 12"
 	assert_ne(b.layout_parts()["icon"].position.x, before.position.x)
+
+
+func test_press_squish_and_release() -> void:
+	# 55 §2-4: 누르면 가운데 기준으로 줄고, 떼면 돌아온다
+	var b := _btn(Vector2(200, 100), "확인", UiButton.ICON_LEFT, 34, "")
+	assert_eq(b.pivot_offset_ratio, Vector2(0.5, 0.5))
+	b.button_down.emit()
+	await wait_seconds(UiButton.PRESS_IN + 0.1)
+	assert_almost_eq(b.scale.x, UiButton.PRESS_SCALE, 0.001)
+	assert_almost_eq(b.scale.y, UiButton.PRESS_SCALE, 0.001)
+	b.button_up.emit()
+	await wait_seconds(UiButton.PRESS_OUT + 0.1)
+	assert_almost_eq(b.scale.x, 1.0, 0.001)
+
+
+func test_squished_button_keeps_full_hit_area() -> void:
+	# 55 §2-4: 줄어 있어도 원래 크기만큼 누를 수 있다 (가장자리를 누르고 떼도 취소되지 않음)
+	var b := _btn(Vector2(200, 100), "확인", UiButton.ICON_LEFT, 34, "")
+	b.scale = Vector2(0.9, 0.9)
+	# 원래 모서리 (1,1)은 줄어든 좌표에서 (0,0) 밖이지만 누름 영역 안
+	var c := b.size / 2.0
+	var corner_local := c + (Vector2(1, 1) - c) / 0.9
+	assert_true(b._has_point(corner_local))
+	var outside_local := c + (Vector2(-3, 50) - c) / 0.9
+	assert_false(b._has_point(outside_local))
+	b.scale = Vector2.ONE
+	assert_true(b._has_point(Vector2(199, 99)))
+	assert_false(b._has_point(Vector2(201, 50)))
+
+
+func test_leaving_tree_resets_scale() -> void:
+	var b := _btn(Vector2(200, 100), "확인", UiButton.ICON_LEFT, 34, "")
+	b.button_down.emit()
+	await wait_seconds(UiButton.PRESS_IN + 0.1)
+	var parent := b.get_parent()
+	parent.remove_child(b)
+	assert_eq(b.scale, Vector2.ONE)
+	parent.add_child(b)
+	await wait_seconds(0.2)
+	assert_eq(b.scale, Vector2.ONE, "트윈이 다시 줄이지 않는다")
+
