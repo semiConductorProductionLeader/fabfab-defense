@@ -84,6 +84,53 @@ def components(cells, W, H, conn8=True):
     return out
 
 
+def close_piece(comp, box, town_set, rgb, W, H):
+    """최종 리뷰 I-1: 하늘 점무늬 색과 같은 구름·비행선 칸이 하늘에 남지 않게,
+    바로 옆(8방향) 점무늬 색 칸과 조각 안에 갇힌 칸을 조각에 넣는다"""
+    cells = set(comp)
+    for x, y in comp:
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                n = (x + dx, y + dy)
+                if 0 <= n[0] < W and 0 <= n[1] < H and n not in town_set and rgb[n] in DITHER:
+                    cells.add(n)
+    x0, y0 = min(p[0] for p in cells) - 1, min(p[1] for p in cells) - 1
+    x1, y1 = max(p[0] for p in cells) + 2, max(p[1] for p in cells) + 2
+    outside = {(x0, y0)}
+    q = deque(outside)
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (x + dx, y + dy)
+            if x0 <= n[0] < x1 and y0 <= n[1] < y1 and n not in cells and n not in outside:
+                outside.add(n)
+                q.append(n)
+    for y in range(max(0, y0), min(H, y1)):
+        for x in range(max(0, x0), min(W, x1)):
+            if (x, y) not in cells and (x, y) not in outside and (x, y) not in town_set:
+                cells.add((x, y))
+    return list(cells)
+
+
+def enclosed_holes(im):
+    """투명한 칸 중 조각 가장자리에서 (4방향으로) 닿지 않는 칸"""
+    w, h = im.size
+    a = im.load()
+    empty = [[a[x, y][3] == 0 for x in range(w)] for y in range(h)]
+    reach = [[False] * w for _ in range(h)]
+    q = deque((x, y) for y in range(h) for x in range(w) if (x in (0, w - 1) or y in (0, h - 1)) and empty[y][x])
+    for x, y in q:
+        reach[y][x] = True
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h and empty[ny][nx] and not reach[ny][nx]:
+                reach[ny][nx] = True
+                q.append((nx, ny))
+    return [(x, y) for y in range(h) for x in range(w) if empty[y][x] and not reach[y][x]]
+
+
 def row_bands(px, m, W, H):
     rows = []
     last = BANDS[0]
@@ -121,6 +168,10 @@ def main():
             continue
         if box[0] < SUN[2] and box[1] < SUN[3]:
             continue
+        comp = close_piece(comp, box, town_set, rgb, W, H)
+        xs = [p[0] for p in comp]
+        ys = [p[1] for p in comp]
+        box = (min(xs), min(ys), max(xs) + 1, max(ys) + 1)
         clouds.append((box, comp))
     sky = src.copy()
     sp = sky.load()
@@ -146,6 +197,10 @@ def main():
         # 가장자리에 잘린 구름은 바깥쪽으로만 움직인다 (-1 왼쪽 끝, 1 오른쪽 끝, 0 없음)
         edge = -1 if box[0] == 0 else (1 if box[2] == W else 0)
         meta.append({"name": name, "x": box[0], "y": box[1], "w": w, "h": h, "edge": edge})
+    # 최종 리뷰 I-1: 구름 조각 안에 갇힌 구멍이 없어야 한다 (구멍 = 하늘에 남는 흔적 + 움직이는 구름에 뚫린 자리)
+    for c in meta:
+        holes = enclosed_holes(Image.open(OUT / f"{c['name']}.png"))
+        assert not holes, f"{c['name']} 구멍 {len(holes)}칸"
     # 층을 겹치면 원본과 같아야 한다 (움직이기 전)
     back = sky.copy()
     for c in meta:

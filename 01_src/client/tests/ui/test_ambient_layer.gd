@@ -164,7 +164,7 @@ func test_title_and_lobby_configs() -> void:
 	assert_eq(AmbientLayer.TITLE["sparkles"].size(), 6)
 	assert_true(AmbientLayer.TITLE.has("drone_y"))
 	for c: Dictionary in AmbientLayer.TITLE_BACK["clouds"]:
-		assert_lt(float(c["y"]) + 32.0, 190.0, "하늘 띠 안")
+		assert_lt(float(c["y"]), 190.0, "하늘 띠에서 출발")
 	assert_false(AmbientLayer.LOBBY.has("clouds"))
 	assert_false(AmbientLayer.LOBBY.has("drone_y"))
 	assert_eq(AmbientLayer.LOBBY["puffs"].size(), 2)
@@ -247,3 +247,17 @@ func test_title_front_back_configs() -> void:
 	assert_false(AmbientLayer.TITLE.has("clouds"))
 	assert_eq(AmbientLayer.TITLE["blinks"].size(), 3)
 	assert_true(AmbientLayer.TITLE.has("drone_y"))
+
+
+func test_a_back_cloud_passes_behind_chimneys() -> void:
+	# 최종 리뷰 I-2 (47 §4): 뒤층 구름 중 하나는 마을(굴뚝 꼭대기, 그림 y 205~)에 걸려 건물 뒤로 지나간다
+	var town := (load(UiTheme.TITLE_TOWN) as Texture2D).get_image()
+	var behind := false
+	for c: Dictionary in AmbientLayer.TITLE_BACK["clouds"]:
+		var tex := FactoryDeco.texture(c["tex"])
+		var y0 := int(c["y"])
+		for y in range(y0, mini(640, y0 + int(tex.get_height()))):
+			for x in 360:
+				if town.get_pixel(x, y).a > 0.5:
+					behind = true
+	assert_true(behind)

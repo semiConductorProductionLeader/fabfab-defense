@@ -34,15 +34,15 @@ const TITLE_BACK := {
 	"clouds": [
 		{"tex": "cloud_a", "x": 20.0, "y": 40.0, "speed": 5.0},
 		{"tex": "cloud_b", "x": 210.0, "y": 105.0, "speed": 8.0},
-		{"tex": "cloud_a", "x": 300.0, "y": 150.0, "speed": 3.5},
+		{"tex": "cloud_a", "x": 300.0, "y": 188.0, "speed": 3.5},
 	],
 	"sway": [
-		{"tex": TITLE_ROOT + "cloud_0.png", "x": 138.0, "y": 4.0, "edge": 0},
+		{"tex": TITLE_ROOT + "cloud_0.png", "x": 137.0, "y": 4.0, "edge": 0},
 		{"tex": TITLE_ROOT + "cloud_1.png", "x": 256.0, "y": 19.0, "edge": 1},
 		{"tex": TITLE_ROOT + "cloud_2.png", "x": 83.0, "y": 80.0, "edge": 0},
 		{"tex": TITLE_ROOT + "cloud_3.png", "x": 308.0, "y": 111.0, "edge": 1},
 		{"tex": TITLE_ROOT + "cloud_4.png", "x": 0.0, "y": 123.0, "edge": -1},
-		{"tex": TITLE_ROOT + "cloud_5.png", "x": 179.0, "y": 139.0, "edge": 0},
+		{"tex": TITLE_ROOT + "cloud_5.png", "x": 178.0, "y": 139.0, "edge": 0},
 		{"tex": TITLE_ROOT + "cloud_6.png", "x": 334.0, "y": 154.0, "edge": 1},
 	],
 }
