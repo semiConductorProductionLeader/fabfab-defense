@@ -153,7 +153,7 @@ func _all_numbers_int(v: Variant) -> bool:
 func test_meta_file_integers_and_keys() -> void:
 	var m: Dictionary = raw["meta"]
 	assert_true(_all_numbers_int(m))
-	for k in ["start_profile", "unit_levels", "facilities", "boxes", "pass", "match_rewards", "ads", "products"]:
+	for k in ["start_profile", "unit_levels", "facilities", "boxes", "pass", "match_rewards", "ads", "products", "daily_shop"]:
 		assert_true(m.has(k), "meta 키 " + k)
 
 
@@ -197,3 +197,16 @@ func test_solo_map_is_loaded_and_hashed() -> void:
 	assert_true(raw.has("solo_map"), "혼자 하기 맵 (구현사항 75)")
 	assert_eq(DataFiles.FILES.get("solo_map"), "map_solo.json")
 	assert_typeof(raw["solo_map"]["loops"][0]["path"][0][0], TYPE_INT)
+
+
+## 85 §2: 일일 상점 칸
+func test_daily_shop_slots() -> void:
+	var slots: Array = raw["meta"]["daily_shop"]["slots"]
+	assert_eq(slots.size(), 6)
+	for s in slots:
+		assert_true(s["cost_kind"] in ["free", "gold", "diamonds"], str(s))
+		assert_true(s["kind"] in ["cards", "cores"], str(s))
+		assert_gt(s["count"], 0)
+		assert_eq(s["cost"] == 0, s["cost_kind"] == "free", str(s))
+		if s["kind"] == "cards":
+			assert_between(s["grade"], 0, 3, "카드는 커먼~유니크")

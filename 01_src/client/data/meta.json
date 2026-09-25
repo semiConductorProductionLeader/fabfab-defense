@@ -464,5 +464,13 @@
       "once": 0,
       "grants": []
     }
-  ]
+  ],
+  "daily_shop": {"slots": [
+    {"cost_kind": "free", "cost": 0, "kind": "cards", "grade": 0, "count": 5},
+    {"cost_kind": "gold", "cost": 250, "kind": "cards", "grade": 0, "count": 10},
+    {"cost_kind": "gold", "cost": 400, "kind": "cards", "grade": 1, "count": 8},
+    {"cost_kind": "gold", "cost": 800, "kind": "cards", "grade": 2, "count": 4},
+    {"cost_kind": "gold", "cost": 1600, "kind": "cards", "grade": 3, "count": 2},
+    {"cost_kind": "diamonds", "cost": 100, "kind": "cores", "count": 1}
+  ]}
 }
