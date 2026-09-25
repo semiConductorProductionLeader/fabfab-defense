@@ -153,3 +153,26 @@
 | `assets/sprites/ui/mode_friend.png` | create_image_pixen 32×32 no_background | `a7f06a4c-1935-41cb-a26d-86129e714bf3` |
 
 - 시범에서 쓰지 않은 것: 친구 모드 첫 시도 (머리 둘이 칸 가운데 작게).
+
+
+## 7o UI 부품 한 벌·화면 시안 (2026-09-25)
+
+| 파일 | 도구 | job_id |
+|------|------|--------|
+| `assets/sprites/ui/skin/btn_green.png` | create_ui_asset 384×384 | `ee707974-9afa-4d74-bb42-a8f3c24b5cee` |
+| `assets/sprites/ui/skin/btn_blue.png` | create_ui_asset 384×384 | `91772144-cf0d-4fd2-b40c-afc5ebcdb28a` |
+| `assets/sprites/ui/skin/btn_orange.png` | create_ui_asset 384×384 | `f69ecfa9-c9d1-4cc1-b23d-2cb59ff37251` |
+| `assets/sprites/ui/skin/btn_red.png` | create_ui_asset 384×384 | `3f3dcf54-ff0c-4326-81d1-c731450d0f6e` |
+| `assets/sprites/ui/skin/btn_teal.png` | create_ui_asset 384×384 | `647570e8-5d23-406e-a6c2-4868f7338401` |
+| `assets/sprites/ui/skin/btn_purple.png` | create_ui_asset 384×384 | `c6158e5c-d459-4ee6-9118-9ed61db7c28e` |
+| `assets/sprites/ui/skin/btn_yellow.png` | create_ui_asset 384×384 | `7da03cda-996a-4447-b3af-d9576b3f59ca` |
+| `assets/sprites/ui/skin/btn_grey.png` | create_ui_asset 384×384 | `ecd25867-03fe-4d3d-af2d-7fe31e85a7a0` |
+| `assets/sprites/ui/skin/panel_cream.png` | create_ui_asset 384×384 | `3a4954c6-256a-4c5d-8da6-ca3884da3b7d` |
+| `assets/sprites/ui/skin/panel_mint.png` | create_ui_asset 384×384 | `b588686c-f095-4aec-bf4f-fccb81a25eae` |
+| `02_doc/03_구현사항/img/63_mock_lobby.png` | create_image_pro 384×688 | `1f91eb29-ef86-440d-b0f0-e66c0978023a` |
+| `02_doc/03_구현사항/img/63_mock_game.png` | create_image_pro 384×688 | `16e1d23f-3e15-48fa-a589-5166c5760cbf` |
+| `02_doc/03_구현사항/img/63_mock_popup.png` | create_image_pro 384×688 | `87735330-47a6-488c-b7d3-b43b8dc55c89` |
+| `02_doc/03_구현사항/img/63_mock_lobby_coop.png` | create_image_pro 384×688 | `7a7f552d-dc8c-4dfd-a6b3-114f4d103d34` |
+| `02_doc/03_구현사항/img/63_mock_game_coop.png` | create_image_pro 384×688 | `f64786cf-0d49-4d87-a984-156ffe71bb44` |
+
+- 쓰지 않은 것: seed 고정 시도 9장(키트), 주황 키트 셋·노랑 키트 둘·초록 키트 둘·보라 키트 하나, 황갈 칸 둘 (스펙 63 §2).

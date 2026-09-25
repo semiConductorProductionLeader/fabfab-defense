@@ -1,0 +1,52 @@
+{
+ "btn_blue": {
+  "bottom": 18,
+  "side": 14,
+  "top": 14
+ },
+ "btn_green": {
+  "bottom": 18,
+  "side": 19,
+  "top": 19
+ },
+ "btn_grey": {
+  "bottom": 17,
+  "side": 16,
+  "top": 16
+ },
+ "btn_orange": {
+  "bottom": 20,
+  "side": 13,
+  "top": 13
+ },
+ "btn_purple": {
+  "bottom": 23,
+  "side": 16,
+  "top": 16
+ },
+ "btn_red": {
+  "bottom": 20,
+  "side": 15,
+  "top": 15
+ },
+ "btn_teal": {
+  "bottom": 21,
+  "side": 13,
+  "top": 13
+ },
+ "btn_yellow": {
+  "bottom": 33,
+  "side": 21,
+  "top": 21
+ },
+ "panel_cream": {
+  "bottom": 19,
+  "side": 16,
+  "top": 16
+ },
+ "panel_mint": {
+  "bottom": 18,
+  "side": 18,
+  "top": 16
+ }
+}

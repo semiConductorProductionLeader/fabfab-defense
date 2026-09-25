@@ -1,0 +1,110 @@
+{
+ "style": "02_doc/03_구현사항/img/63_mock_popup.png",
+ "common": ", cute bright casual mobile game UI, clean pixel art, thick dark navy outline, flat, no text, no icons, no decorations",
+ "button": "one plain chunky rounded rectangle game button, {c} face, thick darker {c} bottom lip for a 3D look, two short white gloss dashes near the top left inner edge",
+ "items": {
+  "btn_green": {
+   "kind": "button",
+   "c": "bright lime green"
+  },
+  "btn_blue": {
+   "kind": "button",
+   "c": "sky blue"
+  },
+  "btn_orange": {
+   "kind": "button",
+   "c": "warm orange",
+   "style": "raw_ui/btn_teal.png"
+  },
+  "btn_red": {
+   "kind": "button",
+   "c": "tomato red"
+  },
+  "btn_teal": {
+   "kind": "button",
+   "c": "teal green"
+  },
+  "btn_purple": {
+   "kind": "button",
+   "c": "violet purple"
+  },
+  "btn_yellow": {
+   "kind": "button",
+   "c": "sunny yellow"
+  },
+  "btn_grey": {
+   "kind": "button",
+   "c": "light blue grey"
+  },
+  "panel_cream": {
+   "desc": "one plain rounded rectangle popup window panel, warm cream face, soft white highlight along the top inner edge, slightly darker tan thick bottom lip for a chunky 3D look"
+  },
+  "panel_mint": {
+   "desc": "one plain rounded rectangle toolbar panel, soft mint teal face, soft light highlight along the top inner edge, darker teal thick bottom lip for a chunky 3D look"
+  }
+ },
+ "jobs": {
+  "btn_green": "ee707974-9afa-4d74-bb42-a8f3c24b5cee",
+  "btn_blue": "91772144-cf0d-4fd2-b40c-afc5ebcdb28a",
+  "btn_orange": "f69ecfa9-c9d1-4cc1-b23d-2cb59ff37251",
+  "btn_red": "3f3dcf54-ff0c-4326-81d1-c731450d0f6e",
+  "btn_teal": "647570e8-5d23-406e-a6c2-4868f7338401",
+  "btn_purple": "c6158e5c-d459-4ee6-9118-9ed61db7c28e",
+  "btn_yellow": "7da03cda-996a-4447-b3af-d9576b3f59ca",
+  "btn_grey": "ecd25867-03fe-4d3d-af2d-7fe31e85a7a0",
+  "panel_cream": "3a4954c6-256a-4c5d-8da6-ca3884da3b7d",
+  "panel_mint": "b588686c-f095-4aec-bf4f-fccb81a25eae"
+ },
+ "margins": {
+  "btn_green": {
+   "side": 19,
+   "top": 19,
+   "bottom": 18
+  },
+  "btn_blue": {
+   "side": 14,
+   "top": 14,
+   "bottom": 18
+  },
+  "btn_orange": {
+   "side": 13,
+   "top": 13,
+   "bottom": 20
+  },
+  "btn_red": {
+   "side": 15,
+   "top": 15,
+   "bottom": 20
+  },
+  "btn_teal": {
+   "side": 13,
+   "top": 13,
+   "bottom": 21
+  },
+  "btn_purple": {
+   "side": 16,
+   "top": 16,
+   "bottom": 23
+  },
+  "btn_yellow": {
+   "side": 21,
+   "top": 21,
+   "bottom": 33
+  },
+  "btn_grey": {
+   "side": 16,
+   "top": 16,
+   "bottom": 17
+  },
+  "panel_cream": {
+   "side": 16,
+   "top": 16,
+   "bottom": 19
+  },
+  "panel_mint": {
+   "side": 18,
+   "top": 16,
+   "bottom": 18
+  }
+ }
+}
