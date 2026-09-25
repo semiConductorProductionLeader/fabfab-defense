@@ -213,6 +213,37 @@ func test_title_belt_unders_have_no_chip_colors() -> void:
 			assert_eq(warm, 0, o["tex"])
 
 
+func test_title_belt_glow_rings_are_gone() -> void:
+	# 51 §1: 합류점·경사의 빛 고리는 지운다 — 덮개에 빛 색이 없고, 경사 빛 판 자리에 고리 테(크림색)가 안 남음
+	var root := "res://assets/sprites/bg/title/"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root + "belts.json"))
+	var base := (load("res://assets/sprites/bg/title_bg.png") as Texture2D).get_image()
+	base.convert(Image.FORMAT_RGBA8)
+	for l: Dictionary in data["lanes"]:
+		for key: String in ["under", "over"]:
+			for o: Dictionary in l[key]:
+				var img := (load(root + o["tex"] + ".png") as Texture2D).get_image()
+				img.convert(Image.FORMAT_RGBA8)
+				var glow := 0
+				for y in img.get_height():
+					for x in img.get_width():
+						var c := img.get_pixel(x, y)
+						if c.a > 0.5 and c.b > 0.67 and c.b >= c.r + 0.12 and c.get_luminance() > 0.59:
+							glow += 1
+				assert_eq(glow, 0, o["tex"] + " 빛 색")
+				if key == "under":
+					base.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(o["x"], o["y"]))
+		if l["name"] == "ramp":
+			assert_eq(l["floors"].size(), 0, "경사는 폭이 달라 바닥을 흘리지 않음")
+	var ring := 0
+	for y in range(450, 489):
+		for x in range(238, 293):
+			var c := base.get_pixel(x, y)
+			if c.get_luminance() > 0.88 and c.r >= c.b:
+				ring += 1
+	assert_eq(ring, 0, "경사 빛 판 테")
+
+
 func test_title_big_chip_is_erased() -> void:
 	# 49 §1: 아래 벨트 가운데 큰 칩(처리 장치)과 빛 고리는 지운다 — 가운데 (106, 530)을 덮개가 벨트 색으로 덮는다
 	var root := "res://assets/sprites/bg/title/"
