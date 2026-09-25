@@ -62,20 +62,25 @@ var _spawns := {}
 ## 경로 칸 → {"turn": bool, "dir": 화면 기준 흐름 방향(단위 벡터, 갈라지는 칸은 0), "spin": 화면 기준 회전 방향}
 var _belts := {}
 var _zone_rects := [Rect2(), Rect2()]
+## 판 앞면(두께)까지 덮는 강철 받침 / 그 위 윗면 (StyleBox 하나는 테두리 색이 하나뿐, 7v 리뷰 I-1)
+var _slab_box: StyleBoxFlat
 var _board_box: StyleBoxFlat
 var _zone_box := StyleBoxFlat.new()
 var _active_box: StyleBoxFlat
 
 
 func _init() -> void:
+	_slab_box = StyleBoxFlat.new()
+	_slab_box.bg_color = FRAME_SIDE
+	_slab_box.set_corner_radius_all(28)
+	_slab_box.shadow_color = Color(0, 0, 0, 0.22)
+	_slab_box.shadow_size = 14
+	_slab_box.shadow_offset = Vector2(0, 8)
 	_board_box = StyleBoxFlat.new()
 	_board_box.bg_color = BELT_TOP
 	_board_box.border_color = FRAME_EDGE
 	_board_box.set_border_width_all(FRAME_BORDER)
 	_board_box.set_corner_radius_all(28)
-	_board_box.shadow_color = Color(0, 0, 0, 0.22)
-	_board_box.shadow_size = 14
-	_board_box.shadow_offset = Vector2(0, 8)
 	_zone_box.set_corner_radius_all(18)
 	_zone_box.border_width_bottom = ZONE_SIDE
 	_zone_box.shadow_color = Color(0, 0, 0, 0.2)
@@ -117,7 +122,6 @@ func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
 		for t in map.zone_tiles[z]:
 			r = _tile_rect(t) if r.size == Vector2.ZERO else r.merge(_tile_rect(t))
 		_zone_rects.append(r)
-	_board_box.border_width_bottom = int(ViewTransform.SLAB)
 	queue_redraw()
 
 
@@ -177,7 +181,8 @@ func _draw() -> void:
 	if wall:
 		draw_texture_rect(wall, MapArt.WALL_RECT, false)
 	var board := vt.map_rect()
-	draw_style_box(_board_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
+	draw_style_box(_slab_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
+	draw_style_box(_board_box, board)
 	_draw_frame_front(board)
 	var inner := board.grow(-FRAME_BORDER)
 	for t in _belts:
@@ -296,15 +301,26 @@ func _draw_belt(t: int, inner: Rect2) -> void:
 			draw_rect(Rect2(r.position.x + 2, y, RAIL_W - 4, 2), tick)
 			draw_rect(Rect2(r.end.x - RAIL_W + 2, y, RAIL_W - 4, 2), tick)
 			y += 16.0
-	var gap := along / 2.0
-	var frac := fmod(belt_phase, gap) / gap
 	var half_w := (across - 2.0 * RAIL_W) * 0.3
-	var depth := gap * 0.4
-	var start := tr.get_center() - d * along / 2.0
-	for k in 2:
-		var tip := start + d * (k + frac) * gap
+	for tip in _chevron_tips(t):
+		var depth := along / 2.0 * 0.4
 		var pts := PackedVector2Array([tip - d * depth + side * half_w, tip, tip - d * depth - side * half_w])
 		draw_polyline(pts, BELT_MARK, 10.0)
+
+
+## V자 꼭짓점: 간격 = 칸 길이의 반, 셋째는 칸 끝을 넘어 다음 칸으로 (다음 칸이 회전판·스폰 문이면 그 아래로 미끄러져 들어감, 7v 리뷰 I-2).
+## 다음 칸이 곧은 벨트면 그 칸의 첫 V자와 같은 자리라 겹쳐 그려진다.
+func _chevron_tips(t: int) -> PackedVector2Array:
+	var d: Vector2 = _belts[t]["dir"]
+	var tr := _tile_rect(t)
+	var along := tr.size.x if absf(d.x) > 0.5 else tr.size.y
+	var gap := along / 2.0
+	var frac := fmod(belt_phase, gap) / gap
+	var start := tr.get_center() - d * along / 2.0
+	var out := PackedVector2Array()
+	for k in 3:
+		out.append(start + d * (k + frac) * gap)
+	return out
 
 
 ## 회전판 칸: 타원 판 + 도는 볼트 넷 (77 §4-2)

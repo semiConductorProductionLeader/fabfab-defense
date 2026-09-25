@@ -108,3 +108,28 @@ func test_old_cream_board_constants_removed() -> void:
 		assert_false(consts.has(name), name)
 	for name in ["BELT_TOP", "BELT_SHARED", "BELT_MARK", "BELT_RAIL", "FRAME_EDGE", "FRAME_SIDE", "HAZARD_A", "HAZARD_B", "SAFETY"]:
 		assert_true(consts.has(name), name)
+
+
+## 7v 리뷰 I-1: 판 앞면(두께)은 FRAME_SIDE, 윗면 테두리는 FRAME_EDGE (StyleBox 하나로는 한 색뿐)
+func test_frame_front_is_side_color() -> void:
+	var v := _view(1)
+	assert_eq(v._slab_box.bg_color, MapView.FRAME_SIDE)
+	assert_eq(v._board_box.border_color, MapView.FRAME_EDGE)
+	assert_eq(v._board_box.border_width_bottom, MapView.FRAME_BORDER, "윗면 상자는 앞면을 칠하지 않는다")
+
+
+## 7v 리뷰 I-2: 곧은 벨트의 V자는 칸 끝을 넘어 이어진다 (다음 칸이 회전판이어도 갑자기 사라지지 않게)
+func test_chevrons_reach_past_tile_end() -> void:
+	var v := _view(1)
+	for phase in [0.0, 10.0, 31.0, 50.0, 63.9]:
+		v.belt_phase = phase
+		for t in v._belts:
+			if v._belts[t]["turn"]:
+				continue
+			var d: Vector2 = v._belts[t]["dir"]
+			var tr := v._tile_rect(t)
+			var far := (tr.get_center() + d * (tr.size * d.abs()).length() / 2.0).dot(d)
+			var best := -INF
+			for tip in v._chevron_tips(t):
+				best = maxf(best, tip.dot(d))
+			assert_gte(best, far, "칸 %d phase %s" % [t, phase])
