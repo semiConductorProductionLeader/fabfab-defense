@@ -917,11 +917,13 @@ func _update_guide(delta: float) -> void:
 				overlay_root.move_child(guide_view, 0)
 			else:
 				overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
+				guide_view.set_fill(false)
 				guide_view.show_step(tr(h["text"]), h["target"])
 				guide_view.hide_drag()
 				guide_view.advance(delta)
 			return
 	overlay_root.move_child(guide_view, 0)
+	guide_view.set_fill(true)
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
 	if id == "partner":
 		_release_partner()
@@ -930,7 +932,7 @@ func _update_guide(delta: float) -> void:
 		guide_view.hide_step()
 		return
 	var target := _guide_target(id)
-	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target))
+	guide_view.show_step(tr("GUIDE_" + id.to_upper()), target, guide_bottom_limit(target), _guide_park())
 	var drop := _drag_drop_rect() if id == "place" else Rect2()
 	if drop.has_area():
 		guide_view.show_drag(target.get_center(), drop)
@@ -960,6 +962,14 @@ func _popup_hint() -> Dictionary:
 
 func _local_rect(c: Control) -> Rect2:
 	return get_global_transform().affine_inverse() * c.get_global_rect()
+
+
+## 동료가 붙잡힌 튜토리얼이면 비어 있는 동료 구역 (말풍선 자리, 101 §3)
+func _guide_park() -> Rect2:
+	var t := session.transport as ReplayTransport
+	if tutorial and t != null and t.hold_partner:
+		return _zone_rect(1 - session.local_player)
+	return Rect2()
 
 
 ## 튜토리얼 동료를 움직이기 시작한다 (97 §2)

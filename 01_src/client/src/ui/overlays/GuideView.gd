@@ -37,6 +37,10 @@ var _drag_to := Vector2.ZERO
 var _drag_t := 0.0
 ## 대상이 화면 위쪽 절반이면 말풍선이 아래, 꼬리·화살표가 위를 가리킨다
 var pointing_up := false
+const FILL_ALPHA := 0.12
+const SHADOW := 14
+
+var _park := Rect2()
 var _target := Rect2()
 var _arrow_y := 0.0
 var _t := 0.0
@@ -48,12 +52,12 @@ func _init() -> void:
 	visible = false
 	glow = Panel.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(UiTheme.ACCENT, 0.12)
+	sb.bg_color = Color(UiTheme.ACCENT, FILL_ALPHA)
 	sb.border_color = UiTheme.ACCENT
 	sb.set_border_width_all(GLOW_WIDTH)
 	sb.set_corner_radius_all(18)
 	sb.shadow_color = Color(UiTheme.ACCENT, 0.55)
-	sb.shadow_size = 14
+	sb.shadow_size = SHADOW
 	glow.add_theme_stylebox_override("panel", sb)
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glow)
@@ -109,13 +113,15 @@ func _init() -> void:
 
 ## target: 이 노드 좌표의 대상 사각형. bottom_limit: 아래를 가리킬 때 말풍선(꼬리 포함)이 넘지 않을 y
 ## (보관함 칸 위에 건너뛰기가 오지 않게, 최종 리뷰 I1)
-func show_step(text: String, target: Rect2, bottom_limit := INF) -> void:
+## park: 넓이가 있고 대상 위쪽이면 아래를 가리키는 말풍선을 그 가운데에 둔다 (튜토리얼 빈 동료 구역, 101 §3)
+func show_step(text: String, target: Rect2, bottom_limit := INF, park := Rect2()) -> void:
 	skip_button.text = tr("GUIDE_SKIP")
 	visible = true
-	if label.text == text and _target == target:
+	if label.text == text and _target == target and _park == park:
 		return
 	label.text = text
 	_target = target
+	_park = park
 	pointing_up = target.get_center().y < size.y / 2.0
 	glow.position = target.position - Vector2(GLOW_PAD, GLOW_PAD)
 	glow.size = target.size + Vector2(GLOW_PAD, GLOW_PAD) * 2.0
@@ -136,6 +142,8 @@ func show_step(text: String, target: Rect2, bottom_limit := INF) -> void:
 		_arrow_y = target.position.y - GLOW_PAD - 6.0
 		arrow.polygon = PackedVector2Array([Vector2(0, 0), Vector2(ARROW.x / 2, -ARROW.y), Vector2(-ARROW.x / 2, -ARROW.y)])
 		var by := minf(target.position.y - ARROW_GAP - ARROW.y - TAIL.y, bottom_limit - TAIL.y) - BUBBLE.y
+		if park.has_area() and park.end.y <= target.position.y:
+			by = clampf(park.get_center().y - BUBBLE.y / 2.0, MARGIN, by)
 		bubble.position = Vector2(bx, by)
 		skip_button.position = BUBBLE - SKIP - Vector2(28, 22)
 		label.position = Vector2(32, 16)
@@ -152,9 +160,14 @@ func show_step(text: String, target: Rect2, bottom_limit := INF) -> void:
 
 ## 빛 테두리 안쪽 채움·그림자를 끈다 (그림자는 안쪽까지 덮는다. 대상이 큰 버튼일 때 색을 덮지 않게, 95 §2)
 func clear_fill() -> void:
+	set_fill(false)
+
+
+## 빛 테두리 안쪽 채움·그림자 켜고 끄기 (팝업 위 안내는 끈다, 101 §2)
+func set_fill(on: bool) -> void:
 	var sb: StyleBoxFlat = glow.get_theme_stylebox("panel")
-	sb.bg_color.a = 0.0
-	sb.shadow_size = 0
+	sb.bg_color.a = FILL_ALPHA if on else 0.0
+	sb.shadow_size = SHADOW if on else 0
 
 
 func hide_step() -> void:

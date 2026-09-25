@@ -343,6 +343,9 @@ func _glow_around(s: MatchScreen, c: Control) -> void:
 	assert_true(v.visible)
 	assert_eq(v.get_index(), s.overlay_root.get_child_count() - 1, "팝업 위")
 	assert_true(v.glow.get_global_rect().encloses(c.get_global_rect()), "대상 둘레 빛")
+	var sb: StyleBoxFlat = v.glow.get_theme_stylebox("panel")
+	assert_eq(sb.bg_color.a, 0.0, "팝업 버튼 색을 덮지 않게 채움 없음")
+	assert_eq(sb.shadow_size, 0)
 
 
 ## 101 §2: 슬롯 고르기 팝업 위 안내
@@ -359,6 +362,8 @@ func test_pick_hint_on_slot_popup() -> void:
 	s.slot_overlay.reel_button(1).pressed.emit()
 	s.step(0.05)
 	assert_eq(s.guide_view.get_index(), 0, "팝업이 닫히면 제자리")
+	var sb: StyleBoxFlat = s.guide_view.glow.get_theme_stylebox("panel")
+	assert_gt(sb.bg_color.a, 0.0, "판 위 안내는 채움 그대로")
 
 
 ## 101 §2: 조합 팝업 위 안내
@@ -396,3 +401,22 @@ func test_no_hint_on_menu_popup() -> void:
 	s.menu.open()
 	s.step(0.05)
 	assert_false(s.guide_view.visible)
+
+
+## 101 §3: 동료가 붙잡힌 동안 아래를 가리키는 말풍선은 비어 있는 동료 구역 가운데
+func test_bubble_parks_in_partner_zone_while_held() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	var zone := s._zone_rect(1 - s.session.local_player)
+	assert_eq(v.label.text, tr("GUIDE_SLOT"))
+	assert_false(v.pointing_up)
+	var c := v.bubble.get_rect().get_center()
+	assert_almost_eq(c.y, zone.get_center().y, 1.0, "말풍선 세로 가운데 = 동료 구역 가운데")
+	assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_rect()), "화면 안")
+	var target := s._guide_target("slot")
+	assert_true(absf(v.arrow.position.x - target.get_center().x) < 1.0, "화살표는 대상 옆 그대로")
+	# 풀리면 원래 자리 (대상 바로 위)
+	(s.session.transport as ReplayTransport).hold_partner = false
+	v.label.text = ""
+	s.step(0.05)
+	assert_gt(v.bubble.get_rect().get_center().y, zone.end.y, "풀린 뒤엔 대상 위 원래 자리")
