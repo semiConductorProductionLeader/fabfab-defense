@@ -170,12 +170,8 @@ func show_splash() -> void:
 
 func show_title() -> void:
 	var t := TitleScreen.new()
-	# 첫 실행 (93 §1): 로비 대신 협동 튜토리얼 판
-	t.start_pressed.connect(func() -> void:
-		if ctx.needs_tutorial():
-			start_match("tutorial")
-		else:
-			show_lobby())
+	# 첫 실행도 로비: 전투 탭 안내가 같이 하기를 가리킨다 (95 §1)
+	t.start_pressed.connect(func() -> void: show_lobby())
 	_swap(t)
 
 

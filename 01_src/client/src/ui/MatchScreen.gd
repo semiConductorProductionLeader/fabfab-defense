@@ -992,12 +992,7 @@ func _zone_rect(z: int) -> Rect2:
 
 ## 안내 기록을 끝으로 (완료·건너뛰기 모두)
 func _mark_guide_done() -> void:
-	ctx.profile.settings["guide_done"] = true
-	var steps: Array = ctx.profile.settings["guide_steps"]
-	for st in MatchGuide.TUTORIAL_STEPS:
-		if not steps.has(st):
-			steps.append(st)
-	ctx.save()
+	ctx.finish_guide()
 
 
 ## 모든 단계 끝 (또는 판이 먼저 끝남): 판을 멈추고 보상 → 완료 창

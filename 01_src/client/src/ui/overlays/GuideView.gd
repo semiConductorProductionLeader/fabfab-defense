@@ -114,6 +114,13 @@ func show_step(text: String, target: Rect2, bottom_limit := INF) -> void:
 	advance(0.0)
 
 
+## 빛 테두리 안쪽 채움·그림자를 끈다 (그림자는 안쪽까지 덮는다. 대상이 큰 버튼일 때 색을 덮지 않게, 95 §2)
+func clear_fill() -> void:
+	var sb: StyleBoxFlat = glow.get_theme_stylebox("panel")
+	sb.bg_color.a = 0.0
+	sb.shadow_size = 0
+
+
 func hide_step() -> void:
 	visible = false
 
