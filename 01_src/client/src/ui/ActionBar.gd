@@ -1,6 +1,6 @@
 class_name ActionBar
 extends Control
-## 하단 버튼 줄 (구현사항 09 §6, 59 §3, 67 §2): 위 줄 = 코인 칩·활성 구역 전환·구역별 코인 칩,
+## 하단 버튼 줄 (구현사항 09 §6, 59 §3, 67 §2, 101 §1): 위 줄 = 코인 칩·칩 칩·활성 구역 전환·구역별 코인 칩,
 ## 아래 줄 = 크고 네모난 색 행동 버튼 넷 (슬롯 주황·조합 빨강·강화 초록·이모트 파랑).
 
 ## 59 §2: 이 줄에서 처음 쓰는 아이콘
@@ -24,6 +24,9 @@ signal zone_pressed
 
 var coin_chip: Panel
 var coin_label: Label
+## 강화 칩 (101 §1)
+var chip_chip: Panel
+var chip_label: Label
 var slot_button: Button
 var recipe_button: Button
 var upgrade_button: Button
@@ -40,14 +43,17 @@ func _init() -> void:
 	size = Vector2(1080, 280)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cy := _cy(ROW_H)
-	coin_chip = UiKit.panel(self, Vector2(18, 0), Vector2(240, ROW_H), UiTheme.SLOT)
+	coin_chip = UiKit.panel(self, Vector2(18, 0), Vector2(200, ROW_H), UiTheme.SLOT)
 	UiKit.icon_rect(coin_chip, Vector2(12, floorf(cy - 22)), Vector2(44, 44), "coin")
-	coin_label = UiKit.label(coin_chip, Vector2(64, floorf(cy - 32)), Vector2(164, 64), 40)
-	zone_button = UiKit.button(self, Vector2(270, 0), Vector2(220, ROW_H), "", 28, "zone")
+	coin_label = UiKit.label(coin_chip, Vector2(64, floorf(cy - 32)), Vector2(128, 64), 40)
+	chip_chip = UiKit.panel(self, Vector2(230, 0), Vector2(180, ROW_H), UiTheme.SLOT)
+	UiKit.icon_rect(chip_chip, Vector2(12, floorf(cy - 22)), Vector2(44, 44), "chip")
+	chip_label = UiKit.label(chip_chip, Vector2(64, floorf(cy - 32)), Vector2(108, 64), 40)
+	zone_button = UiKit.button(self, Vector2(422, 0), Vector2(170, ROW_H), "", 28, "zone")
 	for k in ZONE_CHIPS:
-		var chip := UiKit.panel(self, Vector2(502 + k * 284, 0), Vector2(272, ROW_H), UiTheme.SLOT)
-		UiKit.icon_rect(chip, Vector2(12, floorf(cy - 16)), Vector2(32, 32), "coin")
-		zone_labels.append(UiKit.label(chip, Vector2(52, floorf(cy - 25)), Vector2(210, 50), 28))
+		var chip := UiKit.panel(self, Vector2(604 + k * 228, 0), Vector2(220, ROW_H), UiTheme.SLOT)
+		UiKit.icon_rect(chip, Vector2(10, floorf(cy - 16)), Vector2(32, 32), "coin")
+		zone_labels.append(UiKit.label(chip, Vector2(46, floorf(cy - 25)), Vector2(168, 50), 24))
 		chip.visible = false
 		zone_chips.append(chip)
 	# 행동 버튼: 색으로 구분 (67 §2)
@@ -66,6 +72,7 @@ func _init() -> void:
 
 func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> void:
 	coin_label.text = str(state.players[zone].coins)
+	chip_label.text = str(state.players[zone].chips)
 	var sb := HudModel.slot_button(state, defs, zone)
 	slot_state = sb["state"]
 	match slot_state:
