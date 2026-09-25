@@ -4,10 +4,14 @@ extends RefCounted
 ## 단계는 순서대로, 본 적 없는 첫 단계만 본다. 앞 단계가 끝나야 뒤 단계로.
 
 const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
+## 튜토리얼 판 (93 §3): 동료 구역 안내가 먼저
+const TUTORIAL_STEPS: Array[String] = ["partner", "slot", "place", "combine", "upgrade", "counter"]
 ## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
-const SHOW_MAX := {"combine": 10.0, "upgrade": 10.0, "counter": 6.0}
+const SHOW_MAX := {"partner": 6.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
 const EPS := 0.000001
 
+var _steps: Array[String] = STEPS
+var _tutorial := false
 var _done: Array[String] = []
 var _new_done: Array[String] = []
 ## 지금 단계가 보인 시간
@@ -15,7 +19,9 @@ var _shown := 0.0
 var _shown_step := ""
 
 
-func _init(done: Array) -> void:
+func _init(done: Array, tutorial := false) -> void:
+	_tutorial = tutorial
+	_steps = TUTORIAL_STEPS if tutorial else STEPS
 	for s: Variant in done:
 		if s is String and not _done.has(s):
 			_done.append(s)
@@ -26,7 +32,7 @@ func update(state: MatchState, defs: Defs, zone: int, delta: float) -> String:
 	if state.outcome != SimConst.Outcome.NONE:
 		return ""
 	var p := state.players[zone]
-	for step in STEPS:
+	for step in _steps:
 		if _done.has(step):
 			continue
 		if _ended(step, state, defs, p):
@@ -52,14 +58,18 @@ func take_done() -> Array[String]:
 	return out
 
 
+func steps() -> Array[String]:
+	return _steps
+
+
 func skip_all() -> void:
-	for step in STEPS:
+	for step in _steps:
 		if not _done.has(step):
 			_finish(step)
 
 
 func finished() -> bool:
-	for step in STEPS:
+	for step in _steps:
 		if not _done.has(step):
 			return false
 	return true
@@ -85,7 +95,7 @@ func _ended(step: String, state: MatchState, _defs: Defs, p: PlayerState) -> boo
 
 func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool:
 	match step:
-		"slot":
+		"slot", "partner":
 			return true
 		"place":
 			return _bench_count(p) > 0
@@ -97,7 +107,7 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 		"upgrade":
 			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0])
 		"counter":
-			return state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
+			return _tutorial or state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
 	return false
 
 

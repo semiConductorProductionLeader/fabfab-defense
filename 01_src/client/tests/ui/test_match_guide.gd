@@ -129,3 +129,29 @@ func test_nothing_after_match_end() -> void:
 	st.outcome = SimConst.Outcome.WIN
 	assert_eq(_up(g), "")
 	assert_eq(g.take_done(), [], "보던 단계는 끝나지 않은 것으로")
+
+
+## 93 §3: 튜토리얼 모드 — 동료 구역 안내가 먼저 6초
+func test_tutorial_partner_first() -> void:
+	var g := MatchGuide.new([], true)
+	assert_eq(_up(g), "partner")
+	assert_eq(_up(g, 5.95), "partner")
+	assert_eq(_up(g), "slot", "6초 뒤 슬롯")
+	assert_eq(g.take_done(), ["partner"])
+
+
+## 93 §3: 튜토리얼은 카운터를 조건 없이 보여 주고 6초 뒤 끝
+func test_tutorial_counter_unconditional() -> void:
+	var g := MatchGuide.new(["partner", "slot", "place", "combine", "upgrade"], true)
+	assert_eq(st.enemies.size(), 0)
+	assert_eq(_up(g), "counter")
+	_up(g, 6.0)
+	assert_eq(_up(g), "")
+	assert_true(g.finished())
+
+
+func test_normal_mode_has_no_partner_step() -> void:
+	var g := MatchGuide.new([])
+	assert_eq(_up(g), "slot")
+	assert_false(g.steps().has("partner"))
+	assert_true(MatchGuide.new([], true).steps().has("partner"))
