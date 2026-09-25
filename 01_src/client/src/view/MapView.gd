@@ -136,7 +136,7 @@ func setup(p_map: MapModel, p_vt: ViewTransform, p_local_player: int) -> void:
 func advance(delta: float) -> void:
 	belt_phase = fmod(belt_phase + BELT_FLOW_SPEED * delta, BELT_CYCLE)
 	wall_offset = fmod(wall_offset + MapArt.WALL_SPEED * delta, MapArt.WALL_PERIOD)
-	wall_time = fmod(wall_time + delta, WallFaces.CYCLE)
+	wall_time += delta
 	queue_redraw()
 
 

@@ -45,14 +45,14 @@ func test_machines_are_offset() -> void:
 	# 웃음·놀람이 한 시각에 절반 넘게 겹치지 않는다
 	t = 0.0
 	var worst := 0
-	while t < 21.0:
+	while t < 240.0:
 		var mood := 0
 		for i in 12:
 			if WallFaces.expr_at(i, t) >= WallFaces.HAPPY:
 				mood += 1
 		worst = maxi(worst, mood)
 		t += 0.05
-	assert_lt(worst, 7)
+	assert_lte(worst, 3, "한 시각에 기분 표정 3대 이하")
 
 
 func test_blink_is_short() -> void:
@@ -86,8 +86,32 @@ func test_load_reads_meta() -> void:
 	assert_true(d["sheet"] is Texture2D)
 
 
-func test_cycle_repeats() -> void:
-	# 표정 시간표는 CYCLE마다 똑같이 되풀이된다 (MapView가 시각을 감아도 끊김 없음)
+## 7w 리뷰 I-2: 줄 전체가 정신없지 않게 — 표정이 바뀌는 횟수가 초당 6번 이하 (기계 12대 합)
+func test_changes_are_calm() -> void:
+	var changes := 0
+	var seconds := 240.0
 	for i in 12:
-		for t in [0.0, 1.3, 50.7, 123.4]:
-			assert_eq(WallFaces.expr_at(i, t), WallFaces.expr_at(i, t + WallFaces.CYCLE), "%d %s" % [i, t])
+		var prev := WallFaces.expr_at(i, 0.0)
+		var t := 0.02
+		while t < seconds:
+			var e := WallFaces.expr_at(i, t)
+			if e != prev:
+				changes += 1
+			prev = e
+			t += 0.02
+	assert_lte(changes / seconds, 6.0)
+
+
+## 7w 리뷰 I-2: 기분 표정 차례가 줄을 따라 고른 물결이 아니다 — 시작 칸이 서로 다르고 이웃 기계끼리 차례가 붙지 않는다.
+## 깜빡임은 기계마다 주기가 다르다
+func test_machines_have_own_rhythm() -> void:
+	var slots := {}
+	for i in 12:
+		slots[WallFaces.mood_slot(i)] = true
+		var d := absi(WallFaces.mood_slot(i) - WallFaces.mood_slot((i + 1) % 12))
+		assert_gte(mini(d, 12 - d), 2, "이웃 %d·%d" % [i, (i + 1) % 12])
+	assert_eq(slots.size(), 12)
+	var blinks := {}
+	for i in 12:
+		blinks[WallFaces.blink_period(i)] = true
+	assert_gte(blinks.size(), 8)

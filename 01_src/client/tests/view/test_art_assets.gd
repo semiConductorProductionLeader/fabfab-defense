@@ -229,6 +229,17 @@ func test_wall_faces_sheet() -> void:
 		assert_eq(Vector2i(tex.get_size()), Vector2i(cell.x * 12, cell.y * WallFaces.EXPRS))
 
 
+## 7w 리뷰 I-1: 얼굴 json이 휴대폰 빌드에 들어간다 (json은 리소스가 아니라 따로 넣어야 한다, 49 §1)
+func test_wall_faces_json_is_exported() -> void:
+	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var n := 0
+	for line in cfg.split("\n"):
+		if line.begins_with("include_filter="):
+			n += 1
+			assert_true(line.contains("assets/sprites/bg/wall_faces.json"), line)
+	assert_gt(n, 0)
+
+
 func test_wall_face_expressions_differ() -> void:
 	# 기계마다 네 표정 칸이 서로 다르다
 	var meta := _wall_faces()

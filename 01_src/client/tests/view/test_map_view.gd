@@ -99,7 +99,6 @@ func test_wall_advances_and_wraps() -> void:
 	for i in 300:
 		v.advance(0.73)
 	assert_between(v.wall_offset, 0.0, MapArt.WALL_PERIOD)
-	assert_between(v.wall_time, 0.0, WallFaces.CYCLE, "표정 시각도 한 바퀴로 감음")
 
 
 func test_wall_pieces_cover_the_strip() -> void:
