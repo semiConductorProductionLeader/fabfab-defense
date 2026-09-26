@@ -689,8 +689,9 @@ func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27
-	assert_eq(m.size(), 27)
+	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28
+	assert_eq(m.size(), 28)
+	assert_true(m.has("pcb_board"))
 	for g in UiTheme.GRADE_KITS:
 		assert_true(m.has("card_" + g.trim_prefix("btn_")), g)
 	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint", "bar_track", "bar_green", "bar_blue", "btn_off"]:
@@ -712,14 +713,15 @@ func test_ui_kit_skins() -> void:
 			assert_eq(img.get_pixelv(p).a, 0.0, "%s %s" % [n, p])
 		assert_eq(img.get_pixel(w / 2, h / 2).a, 1.0, n)
 		var bad := false
-		for x in range(s, w - s):
+		for x in (range(s, w - s) if n != "pcb_board" else []):
 			for y in h:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(w / 2, y)):
 					bad = true
 		var my := (t + h - b) / 2
 		# 젤리 버튼(159 §2)은 세로 가운데 칸에 광택 띠가 있어 버튼 높이에 비례해 늘어난다 → 가로 열만 본다
 		# 칩 카드는 가운데 세로를 핀 주기로 반복한다 (늘리지 않음, 161 §3)
-		for y in (range(t, h - b) if not (n.begins_with("btn_") or n.begins_with("card_")) else []):
+		# PCB 판은 가운데가 반복 무늬 (163 §3)
+		for y in (range(t, h - b) if not (n.begins_with("btn_") or n.begins_with("card_") or n == "pcb_board") else []):
 			for x in w:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(x, my)):
 					bad = true
