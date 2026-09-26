@@ -288,7 +288,7 @@ func _on_daily_bought(ok: bool, res: Dictionary) -> void:
 		tick()
 		_refresh_daily()
 		return
-	_on_opened(ok, res, false)
+	_on_opened(ok, res, false, "")  # 일일 상점은 상자가 아니다: 카드 단계부터 (165)
 
 
 ## 83 §3-2: 무료 보상 (광고)
@@ -404,18 +404,18 @@ func _price_button(b: UiButton, st: Dictionary, text: String) -> void:
 
 
 func _open_box(id: String) -> void:
-	ctx.open_box(id, 1, _on_opened.bind(false))
+	ctx.open_box(id, 1, _on_opened.bind(false, id))
 
 
 func _open_ten(id: String) -> void:
-	ctx.open_box(id, 10, _on_opened.bind(true))
+	ctx.open_box(id, 10, _on_opened.bind(true, id))
 
 
-func _on_opened(ok: bool, res: Dictionary, many: bool) -> void:
+func _on_opened(ok: bool, res: Dictionary, many: bool, id: String) -> void:
 	var items: Array = res.get("items", [])
 	if not ok or items.is_empty():
 		return
-	lobby.box_result.show_items(BoxOpener.merge(items, ctx.defs) if many else items)
+	lobby.box_result.show_items(BoxOpener.merge(items, ctx.defs) if many else items, "BOX_RESULT", id)
 
 
 ## 광고 흐름 (구현사항 15 §7). 기다림·지급은 MetaContext가 하고, 여기서는 결과만 보여 준다
@@ -429,6 +429,6 @@ func _on_ad_finished(kind: String, rewarded: bool, items: Array) -> void:
 	if not rewarded:
 		lobby.toast.show_text(tr("AD_NOT_FINISHED"))
 	elif kind == "free_box":
-		lobby.box_result.show_items(items)
+		lobby.box_result.show_items(items, "BOX_RESULT", ctx.meta.raw["ads"]["free_box_id"])
 	elif items.size() > 0:
 		lobby.toast.show_text(tr("REWARD_GOLD").format({"n": items[0]["amount"]}))
