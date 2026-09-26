@@ -385,7 +385,7 @@ func test_result_passes_solo_from_match() -> void:
 func test_info_bar_grade_outline() -> void:
 	_give(0, "cpu", 0)
 	screen.info_bar.show_unit(_state().players[0].bench[0], 0, true, _state(), screen.defs, screen.vd)
-	assert_eq(screen.info_bar.grade_label.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	assert_eq(screen.info_bar.grade_chip_label.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
 
 
 ## 153 §1: 오버레이가 열리면 선택이 풀리고 띠도 닫힌다
@@ -752,7 +752,7 @@ func test_draw_button_fits_all_locales() -> void:
 func test_unit_info_lists_only_active_skills() -> void:
 	var u := _give(0, "silicon", 0)
 	screen.info_bar.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
-	assert_eq(screen.info_bar.skill_names, [], "Lv1 커먼은 스킬 없음")
+	assert_eq(screen.info_bar.skill_ids, [], "Lv1 커먼은 스킬 없음")
 	_state().players[0].unlock_counts[u.def.index] = 1
 	screen.info_bar.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
-	assert_eq(screen.info_bar.skill_names, [screen.vd.name_of("skills", "silicon_refine")])
+	assert_eq(screen.info_bar.skill_ids, ["silicon_refine"])

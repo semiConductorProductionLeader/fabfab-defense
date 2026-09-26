@@ -125,13 +125,13 @@ static func skill_rows(p: Profile, defs: Defs, unit_id: String) -> Array:
 		var locked := lv < need
 		out.append({
 			"id": s.id, "icon": "skill/" + SKILL_ICONS[s.effect], "kit": SKILL_KITS[s.effect],
-			"trigger": _t("SKILL_UNLOCK_AT").format({"lv": need}) if locked else _skill_trigger(s, b[SimConst.MetaBonus.PROC]),
-			"desc": _skill_desc(s, b[SimConst.MetaBonus.POWER]), "locked": locked, "unlock_level": need,
+			"trigger": _t("SKILL_UNLOCK_AT").format({"lv": need}) if locked else skill_trigger_text(s, b[SimConst.MetaBonus.PROC]),
+			"desc": skill_desc_text(s, b[SimConst.MetaBonus.POWER]), "locked": locked, "unlock_level": need,
 		})
 	return out
 
 
-static func _skill_trigger(s: SkillDef, proc_bonus: int) -> String:
+static func skill_trigger_text(s: SkillDef, proc_bonus: int) -> String:
 	var pct := mini(SimConst.BP, s.proc_bp * (SimConst.BP + proc_bonus) / SimConst.BP) / 100
 	match s.trigger:
 		SimConst.Trigger.EVERY_N:
@@ -143,7 +143,7 @@ static func _skill_trigger(s: SkillDef, proc_bonus: int) -> String:
 	return _t("SKILL_T_HIT").format({"p": pct})
 
 
-static func _skill_desc(s: SkillDef, power: int) -> String:
+static func skill_desc_text(s: SkillDef, power: int) -> String:
 	var E := SimConst.Effect
 	var bp := SimConst.BP
 	var m := s.mult_bp * (bp + power) / bp / 100

@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 153 §2: 상단 유닛 정보 띠 (모달 아님, 운빨존많겜처럼 고르면 바로 보임)
+## 구현사항 153 §2·155 §2: 상단 유닛 정보 띠 (모달 아님, 고르면 바로 보임), 이름 옆 칩, 스킬 아이콘 → 아래로 설명
 
 var sim: Simulation
 var vd: ViewData
@@ -31,7 +31,8 @@ func test_fills_name_grade_and_stats() -> void:
 	assert_eq(bar.unit, u)
 	assert_eq(bar.location, 3)
 	assert_eq(bar.name_label.text, vd.name_of("units", "cpu"))
-	assert_eq(bar.grade_label.text, "%s · %s" % [tr("GRADE_%d" % u.def.grade), tr("ATK_%d" % u.def.attack_type)])
+	assert_eq(bar.grade_chip_label.text, tr("GRADE_%d" % u.def.grade))
+	assert_eq(bar.type_chip_label.text, tr("ATK_%d" % u.def.attack_type))
 	assert_eq(bar.stat_labels.size(), 3)
 	assert_eq(bar.stat_labels[0].text, str(CombatSystem.unit_damage(sim.state, sim.defs, u)))
 	assert_eq(bar.stat_labels[1].text, tr("STAT_RANGE_V").format({"n": String.num(u.def.attack_range / float(SimConst.TILE), 1)}))
@@ -55,18 +56,23 @@ func test_support_unit_damage_is_dash() -> void:
 func test_only_active_skills() -> void:
 	var u := TestSim.give(sim, 0, "silicon")
 	_show(u)
-	assert_eq(bar.skill_names, [], "Lv1 커먼은 스킬 없음")
+	assert_eq(bar.skill_ids, [], "Lv1 커먼은 스킬 없음")
+	assert_false(bar.hint_label.visible, "스킬이 없으면 안내도 없음")
 	sim.state.players[0].unlock_counts[u.def.index] = 1
 	bar.refresh(sim.state, sim.defs, vd)
-	assert_eq(bar.skill_names, [vd.name_of("skills", "silicon_refine")])
+	assert_eq(bar.skill_ids, ["silicon_refine"])
+	assert_true(bar.skill_buttons[0].visible)
+	assert_false(bar.skill_buttons[1].visible)
+	assert_true(bar.hint_label.visible, "눌러서 설명")
+	assert_eq(bar.hint_label.text, tr("SKILL_TAP_HINT"))
 
 
-func test_at_most_three_skills() -> void:
-	var def := TestSim.with_skills("silicon", ["silicon_refine", "silicon_refine", "silicon_refine", "silicon_refine"])
+func test_at_most_four_skill_icons() -> void:
+	var def := TestSim.with_skills("silicon", ["silicon_refine", "silicon_refine", "silicon_refine", "silicon_refine", "silicon_refine"])
 	var u := TestSim.put_def(sim, 0, def, TestSim.tile(sim, 1, 6))
-	sim.state.players[0].unlock_counts[def.index] = 4
+	sim.state.players[0].unlock_counts[def.index] = 5
 	_show(u)
-	assert_eq(bar.skill_names.size(), 3)
+	assert_eq(bar.skill_ids.size(), 4)
 
 
 func test_sell_button_for_own_unit() -> void:
@@ -115,3 +121,75 @@ func test_refresh_keeps_fixed_parts() -> void:
 	assert_same(bar._portrait.texture, tex)
 	_show(TestSim.give(sim, 0, "silicon"))
 	assert_ne(bar._box.get_theme_stylebox("panel"), box, "다른 유닛이면 새로 채움")
+
+
+func _skilled() -> UnitState:
+	var u := TestSim.give(sim, 0, "silicon")
+	sim.state.players[0].unlock_counts[u.def.index] = 1
+	_show(u)
+	return u
+
+
+## 155 §2: 등급·타입 칩은 이름 바로 오른쪽
+func test_chips_sit_right_of_name() -> void:
+	_show(TestSim.give(sim, 0, "gaming_pc"))
+	var chip_x := bar.grade_chip.position.x
+	assert_gt(chip_x, bar.name_label.position.x + 20)
+	assert_lte(chip_x, bar.name_label.position.x + 330 + 14)
+	assert_gt(bar.type_chip.position.x, chip_x + bar.grade_chip.size.x)
+
+
+## 155 §2: 아이콘을 누르면 아래로 설명 (주인 영구 강화 반영)
+func test_skill_icon_opens_detail() -> void:
+	var u := _skilled()
+	var b: Array = sim.state.players[0].meta_bonus[u.def.index]
+	b[SimConst.MetaBonus.POWER] = 2000
+	assert_false(bar.detail_panel.visible)
+	bar.skill_buttons[0].pressed.emit()
+	assert_true(bar.detail_panel.visible)
+	assert_eq(bar.detail_index, 0)
+	var s := u.def.all_skills[0]
+	assert_eq(bar.detail_name.text, vd.name_of("skills", s.id))
+	assert_eq(bar.detail_trigger.text, LobbyModel.skill_trigger_text(s, b[SimConst.MetaBonus.PROC]))
+	assert_eq(bar.detail_desc.text, LobbyModel.skill_desc_text(s, 2000))
+	assert_eq(bar.detail_panel.position, Vector2(0, UnitInfoBar.RECT.size.y), "띠 바로 아래")
+	assert_false(bar.hint_label.visible, "설명이 열리면 안내 숨김")
+	assert_true(bar.skill_frame.visible, "누른 아이콘 테두리")
+
+
+func test_detail_closes() -> void:
+	_skilled()
+	bar.skill_buttons[0].pressed.emit()
+	bar.skill_buttons[0].pressed.emit()
+	assert_false(bar.detail_panel.visible, "같은 아이콘 다시 = 닫기")
+	assert_false(bar.skill_frame.visible)
+	bar.skill_buttons[0].pressed.emit()
+	bar.detail_close.pressed.emit()
+	assert_false(bar.detail_panel.visible, "설명 창을 누르면 닫기")
+	bar.skill_buttons[0].pressed.emit()
+	_show(TestSim.give(sim, 0, "cpu"))
+	assert_false(bar.detail_panel.visible, "다른 유닛이면 닫기")
+	_skilled()
+	bar.skill_buttons[0].pressed.emit()
+	bar.hide_bar()
+	assert_false(bar.detail_panel.visible, "띠가 닫히면 닫기")
+
+
+func test_detail_closes_when_skill_goes_away() -> void:
+	var u := _skilled()
+	bar.skill_buttons[0].pressed.emit()
+	sim.state.players[0].unlock_counts[u.def.index] = 0
+	bar.refresh(sim.state, sim.defs, vd)
+	assert_false(bar.detail_panel.visible)
+
+
+func test_other_icon_switches_detail() -> void:
+	var def := TestSim.with_skills("silicon", ["silicon_refine", "cpu_burst"])
+	var u := TestSim.put_def(sim, 0, def, TestSim.tile(sim, 1, 6))
+	sim.state.players[0].unlock_counts[def.index] = 2
+	_show(u)
+	bar.skill_buttons[0].pressed.emit()
+	bar.skill_buttons[1].pressed.emit()
+	assert_true(bar.detail_panel.visible)
+	assert_eq(bar.detail_index, 1)
+	assert_eq(bar.detail_name.text, vd.name_of("skills", def.all_skills[1].id))
