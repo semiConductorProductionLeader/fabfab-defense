@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 161 §3: 로비 유닛·설비 카드와 유닛 상세 그림 칸은 칩 패키지 모양 틀 (양옆 핀, 세로 타일)
+## 구현사항 161 §3: 로비 유닛·설비 카드와 유닛 상세 그림 칸은 칩 패키지 모양 틀 (1번 핀 점, 아래 어두운 띠. 양옆 핀은 PCB 판 위에서 거슬려 뺐다)
 
 const PATH := "user://test_chip_card_profile.json"
 
@@ -19,7 +19,6 @@ func test_card_box_per_grade() -> void:
 		assert_true(sb is StyleBoxTexture, "등급 %d 스킨" % g)
 		var t := sb as StyleBoxTexture
 		assert_eq(t.texture.resource_path, UiTheme.KIT_DIR + "card_%s.png" % UiTheme.GRADE_KITS[g].trim_prefix("btn_"))
-		assert_eq(t.axis_stretch_vertical, StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT, "핀은 세로로 반복")
 		assert_eq(sb.resource_name, "card_%d" % g)
 
 
