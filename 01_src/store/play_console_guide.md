@@ -20,8 +20,8 @@ Play Console → **앱 만들기**
 
 | 칸 | 값 |
 |---|---|
-| 앱 이름 | 팹팹 디펜스: 협동 디펜스 |
-| 기본 언어 | 한국어 – ko-KR |
+| 앱 이름 | FabFab Defense: Co-op TD |
+| 기본 언어 | 영어(미국) – en-US (개발자가 골랐다. 한국어·일본어는 번역으로 넣는다) |
 | 앱 또는 게임 | 게임 |
 | 무료 또는 유료 | 무료 (나중에 유료로 못 바꾼다. 인앱결제는 무료 앱에서 된다) |
 | 선언 | 개발자 프로그램 정책·미국 수출법 동의 체크 |
@@ -85,13 +85,13 @@ Play Console → **앱 만들기**
 
 | 칸 | 파일 |
 |---|---|
-| 앱 이름·짧은 설명·자세한 설명 | `listing_ko.md` (각 `##` 아래) |
+| 앱 이름·짧은 설명·자세한 설명 | `listing_en.md` (각 `##` 아래) |
 | 앱 아이콘 (512×512) | `icon_512.png` |
-| 그래픽 이미지 (1024×500) | `feature_ko.png` |
-| 휴대전화 스크린샷 (2~8장) | `screens/ko/01_title.png` … `05_shop.png` |
+| 그래픽 이미지 (1024×500) | `feature_en.png` |
+| 휴대전화 스크린샷 (2~8장) | `screens/en/01_title.png` … `05_shop.png` |
 | 태블릿 스크린샷 | 비워 둔다 (선택) |
 
-- **번역 추가**: "번역 관리" → 영어(en-US), 일본어(ja-JP)를 추가하고 `listing_en.md`·`listing_ja.md`, `feature_en/ja.png`, `screens/en|ja/`를 넣는다.
+- **번역 추가**: "번역 관리" → 한국어(ko-KR), 일본어(ja-JP)를 추가하고 `listing_ko.md`·`listing_ja.md`, `feature_ko/ja.png`, `screens/ko|ja/`를 넣는다. 번역마다 그래픽·스크린샷을 따로 올릴 수 있다 (안 올리면 영어 그림이 보인다).
 - **스토어 설정**: 앱 카테고리 **전략** (또는 캐주얼), 태그 "타워 디펜스"·"협동", 연락처 이메일 `rlaxodn5235@gmail.com`, 웹사이트 `https://semiconductorproductionleader.github.io/fabfab-privacy/`.
 
 ## 6. 비공개 테스트 트랙
@@ -105,12 +105,12 @@ Play Console → **앱 만들기**
    - AAB 올리기 → 버전 이름은 자동(0.9.0 (1)).
    - **출시 노트**: 각 `listing_*.md`의 "출시 노트"를 언어 태그 사이에 넣는다.
      ```
-     <ko-KR>
-     (listing_ko.md 출시 노트)
-     </ko-KR>
      <en-US>
-     …
+     (listing_en.md 출시 노트)
      </en-US>
+     <ko-KR>
+     …
+     </ko-KR>
      <ja-JP>
      …
      </ja-JP>
