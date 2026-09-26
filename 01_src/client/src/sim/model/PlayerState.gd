@@ -8,6 +8,8 @@ var abandoned: bool = false
 var controlled_by: int
 var coins: int = 0
 var chips: int = 0
+## 칩 뽑은 횟수 (구현사항 129)
+var draw_count: int = 0
 var spin_count: int = 0
 ## 보관함. 빈칸은 null
 var bench: Array[UnitState] = []
@@ -21,6 +23,8 @@ var meta_bonus: Array = []
 ## 슬롯 결과 3개 (unit id). 비어 있으면 대기 중인 결과 없음
 var pending_slot: Array[String] = []
 var slot_rng: DetRng
+## 칩 뽑기 난수 줄 (슬롯과 따로, 구현사항 129)
+var chip_rng: DetRng
 
 
 func first_empty_bench() -> int:

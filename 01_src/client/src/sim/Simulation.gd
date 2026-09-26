@@ -33,6 +33,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		for u in defs.units:
 			p.meta_bonus.append(defs.unit_levels.bonus(u, p.unit_meta_levels.get(u.id, 1)))
 		p.slot_rng = DetRng.new(config.seed_value, 1 + i)
+		p.chip_rng = DetRng.new(config.seed_value, 4 + i)
 		# 튜토리얼 (93 §2): 플레이어 0은 첫 강화 값만큼 칩을 들고 시작
 		if state.tutorial and i == 0:
 			p.chips = r.grade_upgrade_chip_costs[0][0]
@@ -71,11 +72,12 @@ func compute_hash() -> int:
 	h.add_ints(s.wave_rng.state())
 	h.add_ints(s.combat_rng.state())
 	for p in s.players:
-		h.add_ints([p.id, int(p.connected), int(p.abandoned), p.controlled_by, p.coins, p.chips, p.spin_count])
+		h.add_ints([p.id, int(p.connected), int(p.abandoned), p.controlled_by, p.coins, p.chips, p.spin_count, p.draw_count])
 		h.add_ints(p.grade_levels)
 		for b in p.meta_bonus:
 			h.add_ints(b)
 		h.add_ints(p.slot_rng.state())
+		h.add_ints(p.chip_rng.state())
 		h.add_int(p.pending_slot.size())
 		for uid in p.pending_slot:
 			h.add_int(defs.unit_by_id[uid].index)

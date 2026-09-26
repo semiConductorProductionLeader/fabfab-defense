@@ -17,7 +17,11 @@ var bench_size: int
 var grade_upgrade_max: int
 var grade_upgrade_bp: int
 var grade_upgrade_chip_costs: Array = []
-var chip_drop: Array = []
+## 칩 뽑기 값 = base + 뽑은 횟수 × step (구현사항 129)
+var chip_draw_cost_base: int
+var chip_draw_cost_step: int
+## [[칩 수, 확률 bp], ...] 칩 수 오름차순, 확률 합 10000 (구현사항 129)
+var chip_draw_table: Array = []
 var default_speed: int
 var free_max_speed: int
 var pass_max_speed: int
