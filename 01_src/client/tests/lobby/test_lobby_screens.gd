@@ -69,6 +69,7 @@ func test_currency_chips() -> void:
 		assert_true(chip_rect.encloses(l.currency_icons[i].get_rect()), "아이콘 칩 안 %d" % i)
 		assert_true(chip_rect.encloses(l.currency_labels[i].get_rect()), "글자 칩 안 %d" % i)
 		assert_true(l.currency_labels[i].position.x >= l.currency_icons[i].get_rect().end.x, "글자는 아이콘 오른쪽")
+		assert_eq(l.currency_icons[i].size, Vector2(64, 64), "191 §2: 아이콘 64")
 
 
 ## 61 §3: 아이콘이 있으면 숫자만
@@ -79,7 +80,35 @@ func test_currency_labels_amount_only() -> void:
 		if cur[i]["kind"] == "wafers":
 			assert_eq(l.currency_labels[i].text, WaferOverlay.count_text(l.ctx), "웨이퍼는 n/최대")
 		else:
-			assert_eq(l.currency_labels[i].text, str(cur[i]["amount"]))
+			assert_eq(l.currency_labels[i].text, LobbyModel.short_amount(cur[i]["amount"]), "191 §2-1")
+
+
+## 191 §2-2: 다이아 칩을 누르면 상점 탭 다이아 칸, 칩 오른쪽 아래 "+" 표
+func test_diamond_chip_opens_shop_diamonds() -> void:
+	var l := _lobby()
+	var i := LobbyModel.CURRENCIES.find("diamonds")
+	var chip := l.currency_chips[i]
+	var b: Button = l.diamond_chip_button
+	assert_not_null(b)
+	assert_eq(b.position, chip.position)
+	assert_eq(b.size, chip.size)
+	var plus: Control = l.diamond_plus
+	assert_not_null(plus)
+	assert_eq(plus.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	var pr := Rect2(plus.global_position - l.global_position, plus.size)
+	assert_gt(pr.get_center().x, chip.get_rect().get_center().x, "+ 는 오른쪽")
+	assert_gt(pr.get_center().y, chip.get_rect().get_center().y, "+ 는 아래쪽")
+	assert_lte(pr.end.x, chip.get_rect().end.x + 8, "칩 틈 안")
+	assert_false(pr.intersects(l.currency_chips[i + 1].get_rect()), "다음 칩과 겹치지 않음")
+	await wait_process_frames(2)
+	b.pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(l.tab, LobbyScreen.TAB_SHOP)
+	var ribbon: Control = l.shop_tab.section_ribbons["SHOP_DIAMONDS"]
+	var y: float = ribbon.position.y - l.shop_tab.scroll.scroll_vertical
+	assert_gte(y, 0.0, "다이아 리본이 보인다")
+	assert_lte(y + ribbon.size.y, l.shop_tab.scroll.size.y)
+	assert_gt(l.shop_tab.scroll.scroll_vertical, 0, "아래로 옮겼다")
 
 
 ## 61 §3: 9,999,999가 세 언어 모두 칸 안
@@ -272,7 +301,7 @@ func test_unit_detail_upgrade() -> void:
 	assert_eq(p.card_count("silicon"), 10 - c["cards"])
 	assert_eq(_saved().unit_level("silicon"), 2, "저장됨")
 	assert_string_contains(d.level_label.text, "2/20")
-	assert_string_contains(l.currency_labels[0].text, str(p.gold), "재화 줄 갱신")
+	assert_eq(l.currency_labels[0].text, LobbyModel.short_amount(p.gold), "재화 줄 갱신 (191 §2-1)")
 
 
 ## 111 §3 · 117 §3: 피해 줄은 지금 값 + 초록 "+d" (강화하면 갱신), 최대 레벨이면 +d 없음
@@ -445,6 +474,24 @@ func test_open_box_shows_result_and_charges() -> void:
 	assert_true(l.box_result.box_art.visible, "상자 단계부터 (165 §1)")
 	assert_eq(l.box_result.box_art.texture.resource_path, ShopLayout.ART_DIR + "box_normal.png")
 	assert_true(s.box_open_buttons["normal"].disabled, "남은 다이아 40 < 60")
+
+
+## 191 §3-3: 상자 열기 버튼 다이아는 글자가 길어도 64 그대로 (글자를 먼저 줄인다)
+func test_box_buttons_keep_diamond_size() -> void:
+	var s := _shop()
+	app.ctx.profile.diamonds = 99999
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		s.refresh()
+		for id: String in s.box_ten_buttons:
+			for b: UiButton in [s.box_open_buttons[id], s.box_ten_buttons[id]]:
+				var p := b.layout_parts()
+				var r: Rect2 = p["icon"]
+				assert_eq(r.size, Vector2(64, 64), "%s %s %s" % [loc, id, b.text])
+				assert_true(Rect2(Vector2.ZERO, b.size).encloses(r), "%s %s 아이콘 버튼 안" % [loc, id])
+				assert_gte(float(p.get("text_scale_x", 1.0)), 1.0, "%s %s 글자 눌리지 않음" % [loc, b.text])
+	TranslationServer.set_locale(prev)
 
 
 ## 구현사항 23: 10개 열기

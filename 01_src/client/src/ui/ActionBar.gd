@@ -60,7 +60,8 @@ func _init() -> void:
 	slot_button = UiKit.button(self, Vector2(18, BTN_Y), BTN, "", 30, "slot", &"OrangeButton", UiButton.ICON_TOP)
 	recipe_button = UiKit.button(self, Vector2(18 + BTN_STEP, BTN_Y), BTN, tr("RECIPE"), 30, "combine", &"RedButton", UiButton.ICON_TOP)
 	upgrade_button = UiKit.button(self, Vector2(18 + BTN_STEP * 2, BTN_Y), BTN, tr("UPGRADE"), 30, "upgrade", &"PrimaryButton", UiButton.ICON_TOP)
-	emote_button = UiKit.icon_button(self, Vector2(18 + BTN_STEP * 3, BTN_Y), BTN, "emote")
+	# 191 §3-1: 다른 행동 버튼처럼 그림 위·이름 아래 (전: 그림만)
+	emote_button = UiKit.button(self, Vector2(18 + BTN_STEP * 3, BTN_Y), BTN, tr("EMOTE"), 30, "emote", &"", UiButton.ICON_TOP)
 	for b: UiButton in [slot_button, recipe_button, upgrade_button, emote_button]:
 		b.icon_px = BTN_ICON
 	slot_button.pressed.connect(func() -> void: slot_pressed.emit())

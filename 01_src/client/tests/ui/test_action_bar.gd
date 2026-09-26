@@ -41,8 +41,9 @@ func test_emote_and_zone_buttons_use_icons() -> void:
 	var e := bar.emote_button as UiButton
 	assert_not_null(e)
 	assert_eq(e.icon_tex, UiKit.icon("emote"))
-	assert_eq(e.icon_layout, UiButton.ICON_ONLY)
-	assert_eq(e.text, "")
+	# 191 §3-1: 다른 행동 버튼처럼 그림 위·이름 아래
+	assert_eq(e.icon_layout, UiButton.ICON_TOP)
+	assert_eq(e.text, tr("EMOTE"))
 	var z := bar.zone_button as UiButton
 	assert_eq(z.icon_tex, UiKit.icon("zone"))
 	assert_eq(z.icon_layout, UiButton.ICON_LEFT)
@@ -122,7 +123,7 @@ func test_action_buttons_are_big_colored_squares() -> void:
 		var u := b as UiButton
 		assert_eq(u.theme_type_variation, want[b][0], want[b][1])
 		assert_eq(u.icon_tex, UiKit.icon(want[b][1]))
-		assert_eq(u.icon_layout, UiButton.ICON_ONLY if b == bar.emote_button else UiButton.ICON_TOP, want[b][1])
+		assert_eq(u.icon_layout, UiButton.ICON_TOP, want[b][1])
 		assert_eq(b.size, Vector2(252, 184), want[b][1])
 		assert_eq(b.position, Vector2(x, 88), want[b][1])
 		assert_eq(u.layout_parts()["icon"].size, Vector2(ActionBar.BTN_ICON, ActionBar.BTN_ICON), "아이콘 크기 같게: " + want[b][1])
@@ -178,3 +179,20 @@ func test_chip_chip_next_to_coins() -> void:
 		assert_true(Rect2(0, 0, 1080, 200).encloses(row[i]), "화면 안 %d" % i)
 		for j in range(i + 1, row.size()):
 			assert_false(row[i].intersects(row[j]), "겹침 없음 %d %d" % [i, j])
+
+
+## 191 §3-1: 이모트 이름이 세 언어 모두 버튼 안
+func test_emote_label_fits_all_languages() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var b: ActionBar = autofree(ActionBar.new())
+		var e := b.emote_button as UiButton
+		assert_eq(e.text, tr("EMOTE"), loc)
+		var p := e.layout_parts()
+		var fs: int = p["font_size"]
+		var tw := e.get_theme_font("font").get_string_size(tr("EMOTE"), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_true(p["show_text"], loc)
+		assert_gte(p["text_pos"].x, 0.0, loc)
+		assert_lte(p["text_pos"].x + tw, e.size.x, loc)
+	TranslationServer.set_locale(prev)
