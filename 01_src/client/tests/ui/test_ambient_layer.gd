@@ -495,3 +495,45 @@ func test_lobby_blink_matches_json() -> void:
 	var c: Dictionary = AmbientLayer.LOBBY["blinks"][0]
 	assert_eq(float(d["blinks"][0]["x"]), c["x"])
 	assert_eq(float(d["blinks"][0]["y"]), c["y"])
+
+
+## 139 §2-1: 초록 기계 얼굴 시간표
+func test_face_at_timeline() -> void:
+	var f: Dictionary = AmbientLayer.LOBBY["faces"]
+	var want := {0.0: -1, 3.0: 0, 4.25: -1, 4.5: 0, 5.5: 1, 5.7: 0, 5.9: 1, 6.3: 1, 6.5: 0, 7.0: 2, 8.0: 0, 8.5: 3, 10.0: -1, 15.1: 0}
+	for t: float in want:
+		assert_eq(AmbientLayer.face_at(t, f), want[t], "t %.2f" % t)
+
+
+func test_lobby_faces_placed_and_one_visible() -> void:
+	var l := _layer(AmbientLayer.LOBBY)
+	assert_eq(l.faces.size(), 4)
+	for r in l.faces:
+		assert_eq(r.position, Vector2(292 * 3, 121 * 3))
+		assert_eq(r.scale, Vector2(3, 3))
+		assert_false(r.visible, "t 0: 원래 얼굴")
+	l.advance(7.0)
+	var shown: Array = l.faces.filter(func(r: TextureRect) -> bool: return r.visible)
+	assert_eq(shown.size(), 1)
+	assert_eq(l.faces.find(shown[0]), 2, "윙크")
+
+
+func test_faces_missing_file_skips_all() -> void:
+	var f: Dictionary = AmbientLayer.LOBBY["faces"].duplicate(true)
+	f["frames"] = ["face_open", "no_such_face"]
+	var l := _layer({"faces": f})
+	assert_eq(l.faces.size(), 0)
+	l.advance(3.5)
+
+
+func test_lobby_faces_match_json() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AmbientLayer.LOBBY["belts"]))
+	var c: Dictionary = AmbientLayer.LOBBY["faces"]
+	assert_eq(float(d["faces"]["x"]), c["x"])
+	assert_eq(float(d["faces"]["y"]), c["y"])
+	assert_eq(float(d["faces"]["period"]), c["period"])
+	assert_eq(d["faces"]["frames"], c["frames"])
+	assert_eq(d["faces"]["timeline"].size(), c["timeline"].size())
+	for i in c["timeline"].size():
+		for k in 3:
+			assert_eq(float(d["faces"]["timeline"][i][k]), float(c["timeline"][i][k]), "구간 %d" % i)

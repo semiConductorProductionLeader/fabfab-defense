@@ -1,6 +1,7 @@
 """전투 대기 화면 움직임 조각 (구현사항 71 §2).
 
-로비 배경: 위 컨베이어 바닥 한 칸·동전·belts.json, 노란 기계 얼굴 감은 눈.
+로비 배경: 위 컨베이어 바닥 한 칸·동전·belts.json, 노란 기계 얼굴 감은 눈,
+  오른쪽 위 초록 기계 얼굴 표정 넷 (구현사항 139 §2).
 무대 그림: 파란 로봇을 지운 바탕, 로봇 조각(뜬 눈·감은 눈), 공장 얼굴·회색 로봇 감은 눈 덮개, 지붕 칩 빛, hero.json.
 사용: python3 tools/art/make_lobby_motion.py [--preview <폴더>]
 """
@@ -23,6 +24,27 @@ BELT_CLIP = [84, 140, 181, 23]
 BELT_PATH = [[70, 148], [280, 148]]
 COIN_BOX = (94, 141, 116, 156)
 LOBBY_EYES = [(25, 132), (47, 132)]
+# 초록 기계 얼굴 (139 §2): 상자, 지울 요소 상자들, 행마다 첫 그늘 칸 x (사이는 보간)
+FACE_BOX = (292, 121, 332, 148)
+FACE_FEATURES = [(293, 122, 303, 126), (320, 121, 331, 127), (292, 128, 304, 132), (318, 128, 331, 132),
+                 (300, 135, 323, 148)]
+FACE_LEFT_EYE = (292, 122, 304, 132)  # 윙크: 왼쪽 원래 ^ 눈·눈썹을 되살림 (긴 화면은 오른쪽 눈이 잘려 왼쪽으로, 140 리뷰 I-1)
+FACE_MOUTH = (300, 135, 323, 148)
+FACE_SHADE_X = {121: 320, 122: 321, 129: 321, 130: 319, 131: 318, 132: 317, 134: 316, 135: 315, 136: 315, 147: 318}
+FACE_LIGHT = (0x54, 0x76, 0x91, 255)
+FACE_SHADE = (0x41, 0x52, 0x6d, 255)
+EYE_HI = (0xb7, 0xe8, 0xf9, 255)
+EYE_LO = (0x6a, 0xd5, 0xf9, 255)
+MOUTH_EDGE = (0x3f, 0x3c, 0x51, 255)
+MOUTH_IN = (0x32, 0x2d, 0x3d, 255)
+TONGUE = (0xd4, 0x6c, 0x5f, 255)
+FACE_EYE_X = (298, 324)
+FACE_EYE_TOP = 124
+FACE_FRAMES = ["face_open", "face_talk", "face_wink", "face_wow"]
+FACE_PERIOD = 12.0
+FACE_TIMELINE = [[3.0, 4.2, 0], [4.36, 5.4, 0],
+                 [5.4, 5.6, 1], [5.6, 5.8, 0], [5.8, 6.0, 1], [6.0, 6.2, 0], [6.2, 6.4, 1], [6.4, 6.6, 0],
+                 [6.6, 7.8, 2], [7.8, 8.2, 0], [8.2, 9.4, 3]]
 # ---- 무대 (그림 192×160) ----
 ROBOT_BOX = (31, 82, 54, 115)
 ROBOT_CENTER = (42, 98)
@@ -143,6 +165,85 @@ def close_dark_eyes(src, eyes):
     return patch, x0, y0
 
 
+def face_shade_x(y):
+    ks = sorted(FACE_SHADE_X)
+    if y <= ks[0]:
+        return FACE_SHADE_X[ks[0]]
+    for a, b in zip(ks, ks[1:]):
+        if a <= y <= b:
+            return round(FACE_SHADE_X[a] + (FACE_SHADE_X[b] - FACE_SHADE_X[a]) * (y - a) / (b - a))
+    return FACE_SHADE_X[ks[-1]]
+
+
+def face_erase(img):
+    """요소 상자 안을 모두 화면 바탕으로: 경계 왼쪽 밝은 파랑, 오른쪽 그늘 파랑"""
+    px = img.load()
+    for x0, y0, x1, y1 in FACE_FEATURES:
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                px[x, y] = FACE_LIGHT if x < face_shade_x(y) else FACE_SHADE
+
+
+def face_restore(img, src, box):
+    px, ps = img.load(), src.load()
+    for y in range(box[1], box[3]):
+        for x in range(box[0], box[2]):
+            px[x, y] = ps[x, y]
+
+
+def face_open_eye(img, cx, top=FACE_EYE_TOP, h=7):
+    """5×7 둥근 눈 (위·아래 줄 3칸), 아래 두 줄 진한 하늘, 왼쪽 위 흰 반짝"""
+    px = img.load()
+    for i in range(h):
+        w = 3 if i in (0, h - 1) else 5
+        for x in range(cx - w // 2, cx + w // 2 + 1):
+            px[x, top + i] = EYE_LO if i >= h - 2 else EYE_HI
+    px[cx - 1, top + 1] = (255, 255, 255, 255)
+
+
+def face_smile(img):
+    px = img.load()
+    px[304, 137] = px[318, 137] = EYE_HI
+    for x in range(305, 318):
+        px[x, 138] = EYE_HI
+    for x in range(307, 316):
+        px[x, 139] = EYE_LO
+
+
+def face_o_mouth(img):
+    px = img.load()
+    rows = [(309, 314), (308, 315), (307, 316), (307, 316), (307, 316), (308, 315), (309, 314)]
+    for i, (a, b) in enumerate(rows):
+        for x in range(a, b):
+            edge = x in (a, b - 1) or i in (0, len(rows) - 1)
+            px[x, 137 + i] = MOUTH_EDGE if edge else MOUTH_IN
+    for x in range(309, 314):
+        px[x, 142] = TONGUE
+
+
+def lobby_faces(src):
+    out = {}
+    for name in FACE_FRAMES:
+        img = src.copy()
+        face_erase(img)
+        face_open_eye(img, FACE_EYE_X[1])
+        if name == "face_wink":
+            face_restore(img, src, FACE_LEFT_EYE)
+        else:
+            face_open_eye(img, FACE_EYE_X[0])
+        if name in ("face_open", "face_wink"):
+            face_restore(img, src, FACE_MOUTH)
+        elif name == "face_talk":
+            face_smile(img)
+        else:
+            face_o_mouth(img)
+        piece = img.crop(FACE_BOX)
+        piece.save(LOBBY_OUT / f"{name}.png")
+        out[name] = piece
+    data = {"x": FACE_BOX[0], "y": FACE_BOX[1], "period": FACE_PERIOD, "frames": FACE_FRAMES, "timeline": FACE_TIMELINE}
+    return out, data
+
+
 def lobby():
     src = Image.open(LOBBY_SRC).convert("RGBA")
     px = src.load()
@@ -173,6 +274,7 @@ def lobby():
     patch = src.crop((ex0, ey0, ex1, ey1))
     n = close_bright_eyes(patch, (0, 0, patch.width, patch.height), screen_eye)
     patch.save(LOBBY_OUT / "blink_0.png")
+    faces, faces_data = lobby_faces(src)
     data = {
         "speed": 8.0, "gap": 34,
         "chips": [{"name": "coin_0", "w": coin.width, "h": coin.height}],
@@ -182,10 +284,11 @@ def lobby():
                         "axis": "x", "dir": 1}],
             "path": BELT_PATH, "fade": [0, 0], "under": [], "over": []}],
         "blinks": [{"name": "blink_0", "x": ex0, "y": ey0, "w": patch.width, "h": patch.height}],
+        "faces": faces_data,
     }
     (LOBBY_OUT / "belts.json").write_text(json.dumps(data, indent=1) + "\n")
     print("lobby coin", cb, "eye px", n, "blink at", (ex0, ey0))
-    return {"floor": floor, "coin": coin, "blink": patch}
+    return {"floor": floor, "coin": coin, "blink": patch, **faces}
 
 
 def hero():

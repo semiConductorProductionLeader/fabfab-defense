@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -13,6 +13,7 @@ var _app: App
 var _tab := -1
 var _scrolls: Array[int] = []
 var _locale := ""
+var _lobby_t: Array[float] = []
 var _lobby: LobbyScreen
 var _units: Array = ["copper", "silicon", "gold", "germanium"]
 
@@ -27,6 +28,10 @@ func _initialize() -> void:
 			for v in a.substr(9).split(",", false):
 				_scrolls.append(int(v))
 			_scrolls = _scrolls.slice(0, 3)
+		if a.begins_with("--lobby-t="):
+			for v in a.substr(10).split(",", false):
+				_lobby_t.append(float(v))
+			_lobby_t = _lobby_t.slice(0, 4)
 		if a.begins_with("--locale="):
 			_locale = a.substr(9)
 		if a.begins_with("--units="):
@@ -61,12 +66,22 @@ func _process(_delta: float) -> bool:
 		_find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical = 0
 	if _frame == 115:
 		_app.show_title()
+	# 로비 시각 캡처 (139): 136에 로비를 다시 띄우고, 140+3i에 시각을 맞추고 두 프레임 뒤 찍는다
+	if not _lobby_t.is_empty() and _frame == 136:
+		_lobby = _app.show_lobby()
+	for i in _lobby_t.size():
+		if _frame == 140 + i * 3:
+			_lobby.ambient.time = _lobby_t[i]
+			_lobby.ambient.advance(0.0)
+			_lobby.process_mode = Node.PROCESS_MODE_DISABLED
+		if _frame == 142 + i * 3:
+			_shots[_frame] = "lobby_t%d" % i
 	if _shots.has(_frame):
 		var img := root.get_viewport().get_texture().get_image()
 		var path := "%s/%s.png" % [_out, _shots[_frame]]
 		img.save_png(path)
 		print("saved ", path)
-	return _frame > 135
+	return _frame > (135 if _lobby_t.is_empty() else 142 + (_lobby_t.size() - 1) * 3)
 
 
 func _populate() -> void:
