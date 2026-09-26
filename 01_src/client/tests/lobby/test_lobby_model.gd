@@ -506,7 +506,7 @@ func test_pass_item_emote_and_bundle() -> void:
 	assert_eq(LobbyModel.pass_item_kit(em), "card_purple")
 	var fin := SeasonPass.reward(meta, 30, true)
 	assert_eq(LobbyModel.pass_item_name(fin), "최종 보상")
-	assert_eq(LobbyModel.pass_item_amount(fin), "×4")
+	assert_eq(LobbyModel.pass_item_amount(fin), "", "묶음은 수량 없음")
 	assert_eq(LobbyModel.pass_item_icon(fin), "res://assets/sprites/ui/pass_final.png")
 	assert_eq(LobbyModel.pass_item_kit(fin), "card_orange")
 	assert_true(LobbyModel.pass_exclusive(em))

@@ -380,11 +380,11 @@ static func pass_item_name(item: Dictionary) -> String:
 	return String(item["kind"])
 
 
-## 수량 "×n" (상자는 ×1)
+## 수량 "×n" (상자는 ×1, 최종 묶음은 수량 없음 — 안의 항목 수가 수량처럼 읽히지 않게, 내용은 최종 보상 판에)
 static func pass_item_amount(item: Dictionary) -> String:
 	var n := 1
 	if item["kind"] == "bundle":
-		return "×%d" % (item["items"] as Array).size()
+		return ""
 	if item.has("amount"):
 		n = int(item["amount"])
 	elif item.has("count"):
