@@ -137,19 +137,77 @@ func test_top_bar_layout_and_settings_icon() -> void:
 	assert_eq(s.tooltip_text, tr("SETTINGS_SHORT"))
 
 
-## 61 §4: 탭은 아이콘 위·글자 아래
-func test_tab_buttons_icon_top() -> void:
+## 157 §2-2: 탭은 글자 없이 아이콘만 (61 §4를 바꿈). 이름은 tooltip_text
+func test_tab_buttons_icon_only() -> void:
 	var l := _lobby()
+	assert_eq(l.tab_icons.size(), LobbyScreen.TAB_KEYS.size())
 	for i in l.tab_buttons.size():
 		var b := l.tab_buttons[i] as UiButton
 		assert_not_null(b)
-		assert_eq(b.icon_tex, UiKit.icon(LobbyScreen.TAB_ICONS[i]))
-		assert_eq(b.icon_layout, UiButton.ICON_TOP)
-		assert_eq(b.text, tr(LobbyScreen.TAB_KEYS[i]))
-		var parts := b.layout_parts()
-		assert_true(parts["show_text"])
-		assert_true(parts["icon"].end.y <= parts["text_pos"].y - 20, "아이콘이 글자 위 %d" % i)
-		assert_true(Rect2(Vector2.ZERO, b.size).encloses(parts["icon"]))
+		assert_eq(b.text, "", "글자 없음 %d" % i)
+		assert_null(b.icon_tex, "UiButton 아이콘은 쓰지 않음 %d" % i)
+		assert_eq(b.tooltip_text, tr(LobbyScreen.TAB_KEYS[i]))
+		assert_eq(b.accessibility_name, tr(LobbyScreen.TAB_KEYS[i]), "화면 읽기 이름 %d" % i)
+		var ic := l.tab_icons[i]
+		assert_eq(ic.get_parent(), b, "아이콘은 버튼 자식 %d" % i)
+		assert_eq(ic.texture, UiKit.icon(LobbyScreen.TAB_ICONS[i]))
+		assert_eq(ic.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(ic.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+## 157 §2-3: 고른 탭 160 (버튼 위로 나옴), 나머지 128 (버튼 안), 가로 가운데·정수 자리
+func test_tab_icon_sizes() -> void:
+	var l := _lobby()
+	for i in l.tab_icons.size():
+		var ic := l.tab_icons[i]
+		var b := l.tab_buttons[i]
+		var r := Rect2(ic.position, ic.size)
+		var want := LobbyScreen.TAB_ICON_SELECTED_PX if i == LobbyScreen.TAB_BATTLE else LobbyScreen.TAB_ICON_PX
+		assert_eq(ic.size, Vector2(want, want), "크기 %d" % i)
+		assert_eq(int(want) % UiButton.ICON_UNIT, 0, "32 정수배")
+		assert_eq(r.get_center().x, b.size.x / 2.0, "가로 가운데 %d" % i)
+		assert_eq(ic.position, ic.position.floor(), "정수 자리 %d" % i)
+		if i == LobbyScreen.TAB_BATTLE:
+			assert_eq(ic.position.y, -float(LobbyScreen.TAB_ICON_LIFT), "버튼 위로 나옴")
+			assert_lt(r.end.y, b.size.y, "아랫변은 버튼 안")
+		else:
+			assert_true(Rect2(Vector2.ZERO, b.size).encloses(r), "버튼 안 %d" % i)
+	assert_eq(LobbyScreen.TAB_ICON_PX, 128)
+	assert_eq(LobbyScreen.TAB_ICON_SELECTED_PX, 160)
+	assert_lt(LobbyScreen.TAB_ICON_SELECTED_PX, int(l.tab_buttons[0].size.x) - 64, "옆 탭과 떨어짐")
+
+
+## 157 §2-3 (최종 리뷰 M1): 누르는 동안 안 고른 탭 아이콘이 PRESS_SHIFT 내려가고, 떼면 돌아온다
+func test_tab_icon_sinks_while_held() -> void:
+	var l := _lobby()
+	var b := l.tab_buttons[LobbyScreen.TAB_SHOP]
+	var y0 := l.tab_icons[LobbyScreen.TAB_SHOP].position.y
+	b.button_down.emit()
+	assert_eq(l.tab_icons[LobbyScreen.TAB_SHOP].position.y, y0 + UiTheme.PRESS_SHIFT)
+	b.button_up.emit()
+	assert_eq(l.tab_icons[LobbyScreen.TAB_SHOP].position.y, y0)
+	var sel_y := l.tab_icons[LobbyScreen.TAB_BATTLE].position.y
+	l.tab_buttons[LobbyScreen.TAB_BATTLE].button_down.emit()
+	assert_eq(l.tab_icons[LobbyScreen.TAB_BATTLE].position.y, sel_y, "고른 탭은 그대로 (튀어나온 자리)")
+	l.tab_buttons[LobbyScreen.TAB_BATTLE].button_up.emit()
+
+
+## 157 §2-4: 고른 탭이 바뀌면 아이콘이 따라가고 새 탭만 튕긴다
+func test_tab_icon_follows_selection() -> void:
+	var l := _lobby()
+	await wait_process_frames(1)
+	l.tab_buttons[LobbyScreen.TAB_UNITS].pressed.emit()
+	assert_eq(l.tab_icons[LobbyScreen.TAB_UNITS].size.x, float(LobbyScreen.TAB_ICON_SELECTED_PX))
+	assert_eq(l.tab_icons[LobbyScreen.TAB_BATTLE].size.x, float(LobbyScreen.TAB_ICON_PX))
+	assert_lt(l.tab_icons[LobbyScreen.TAB_UNITS].scale.x, 1.0, "새로 고른 탭은 튕김으로 시작")
+	assert_eq(l.tab_icons[LobbyScreen.TAB_BATTLE].scale, Vector2.ONE, "고름이 풀린 탭은 크기 1")
+	await wait_seconds(LobbyScreen.TAB_BOUNCE_TIME + 0.25)
+	assert_eq(l.tab_icons[LobbyScreen.TAB_UNITS].scale, Vector2.ONE, "튕김이 끝나면 1")
+	# 실제 토글처럼: 켜진 탭을 다시 누르면 먼저 꺼지고 pressed가 온다
+	l.tab_buttons[LobbyScreen.TAB_UNITS].set_pressed_no_signal(false)
+	l.tab_buttons[LobbyScreen.TAB_UNITS].pressed.emit()
+	assert_eq(l.tab_icons[LobbyScreen.TAB_UNITS].scale, Vector2.ONE, "같은 탭 다시 → 튕기지 않음")
+	assert_true(l.tab_buttons[LobbyScreen.TAB_UNITS].button_pressed, "같은 탭을 다시 눌러도 고른 채")
 
 
 ## 61 §5·65 §2: 모드 버튼 아이콘 — 혼자 버튼만 아이콘 위
@@ -332,7 +390,7 @@ func test_settings_language_saved_and_applied() -> void:
 	assert_eq(app.ctx.profile.settings["locale"], "en")
 	assert_eq(_saved().settings["locale"], "en")
 	assert_eq(TranslationServer.get_locale(), "en")
-	assert_eq(_lobby_now().tab_buttons[LobbyScreen.TAB_BATTLE].text, "Battle", "다시 그림")
+	assert_eq(_lobby_now().tab_buttons[LobbyScreen.TAB_BATTLE].tooltip_text, "Battle", "다시 그림")
 
 
 func test_settings_sound_toggle_saved() -> void:

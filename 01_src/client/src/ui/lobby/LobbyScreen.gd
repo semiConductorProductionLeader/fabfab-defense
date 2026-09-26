@@ -14,8 +14,16 @@ signal rejoined(result: Dictionary)
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
 const TAB_KEYS := ["TAB_SHOP", "TAB_UNITS", "TAB_BATTLE", "TAB_PASS"]
-## 탭 아이콘 (61 §4)
+## 탭 아이콘 (61 §4). 9k부터 글자 없이 아이콘만 (157)
 const TAB_ICONS := ["tab_shop", "tab_units", "tab_battle", "tab_pass"]
+## 안 고른 탭 / 고른 탭 아이콘 크기 (32 정수배, 157 §2-1)
+const TAB_ICON_PX := 128
+const TAB_ICON_SELECTED_PX := 160
+## 고른 탭 아이콘 윗변이 버튼 윗변보다 올라가는 px
+const TAB_ICON_LIFT := 24
+## 탭을 바꿀 때 새 탭 아이콘 튕김 (TRANS_BACK EASE_OUT)
+const TAB_BOUNCE_FROM := 0.8
+const TAB_BOUNCE_TIME := 0.22
 ## 7n에서 새로 만든 아이콘 (61 §2)
 const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
@@ -31,6 +39,9 @@ var wafer_chip_button: Button
 var _wafer_tick := 0.0
 var settings_button: Button
 var tab_buttons: Array[Button] = []
+## 탭 버튼 자식 아이콘 (157 §2-2): 고른 탭은 크게, 버튼 위로 나옴
+var tab_icons: Array[TextureRect] = []
+var _tab_bounce: Tween
 var tabs: Array[Control] = []
 var battle_tab: BattleTab
 var units_tab: UnitsTab
@@ -194,11 +205,38 @@ func _build_tabs() -> void:
 func _build_tab_bar() -> void:
 	_tab_bar_panel = UiKit.panel(self, Vector2(0, 1720), Vector2(1080, 200), UiTheme.PANEL)
 	for i in TAB_KEYS.size():
-		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), tr(TAB_KEYS[i]), 40,
-				TAB_ICONS[i], &"", UiButton.ICON_TOP)
+		# 글자 없는 보통 버튼 + 자식 아이콘 (UiButton 아이콘은 버튼 안에만 그려서 157 §1)
+		var b := UiKit.button(self, Vector2(i * 270 + 5, 1730), Vector2(260, 180), "", 40)
 		b.toggle_mode = true
+		# 글자가 없으니 이름은 tooltip·화면 읽기 이름으로 (157 §1)
+		b.tooltip_text = tr(TAB_KEYS[i])
+		b.accessibility_name = tr(TAB_KEYS[i])
 		b.pressed.connect(select_tab.bind(i))
+		# 누르는 동안 안 고른 탭 아이콘도 눌림 스타일처럼 PRESS_SHIFT 내려감 (157 §2-3, 최종 리뷰 M1)
+		b.button_down.connect(func() -> void: _place_tab_icon(i, i == tab, true))
+		b.button_up.connect(func() -> void: _place_tab_icon(i, i == tab))
 		tab_buttons.append(b)
+		var ic := TextureRect.new()
+		ic.texture = UiKit.icon(TAB_ICONS[i])
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_SCALE
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(ic)
+		tab_icons.append(ic)
+		_place_tab_icon(i, false)
+
+
+## 157 §2-3: 안 고른 탭은 버튼 가운데, 고른 탭은 크게 버튼 위로 TAB_ICON_LIFT만큼 나옴. 아래 가운데 기준으로 튕긴다
+## held: 누르는 중 — 안 고른 탭 아이콘이 PRESS_SHIFT 내려간다
+func _place_tab_icon(i: int, selected: bool, held := false) -> void:
+	var ic := tab_icons[i]
+	var bs := tab_buttons[i].size
+	var px := float(TAB_ICON_SELECTED_PX if selected else TAB_ICON_PX)
+	ic.size = Vector2(px, px)
+	var y := -float(TAB_ICON_LIFT) if selected else floorf((bs.y - px) / 2.0) + (UiTheme.PRESS_SHIFT if held else 0)
+	ic.position = Vector2(floorf((bs.x - px) / 2.0), y)
+	ic.pivot_offset = Vector2(px / 2.0, px)
 
 
 ## 긴 화면 (구현사항 17 §5a): 탭 줄은 맨 아래, 탭 내용이 늘어난다
@@ -221,12 +259,31 @@ func fit_height(h: float) -> void:
 
 
 func select_tab(i: int) -> void:
+	var changed := i != tab
 	tab = i
 	tab_card.visible = i != TAB_BATTLE
 	for j in tabs.size():
 		tabs[j].visible = j == i
 		tab_buttons[j].set_pressed_no_signal(j == i)
+		_place_tab_icon(j, j == i)
+	if changed:
+		_bounce_tab_icon(i)
 	refresh()
+
+
+## 157 §2-4: 새로 고른 탭 아이콘이 작게 시작해 튕기며 커진다. 전 트윈은 끊고 모든 아이콘을 크기 1로
+func _bounce_tab_icon(i: int) -> void:
+	if _tab_bounce:
+		_tab_bounce.kill()
+		_tab_bounce = null
+	for ic in tab_icons:
+		ic.scale = Vector2.ONE
+	if not is_inside_tree():
+		return
+	var ic := tab_icons[i]
+	ic.scale = Vector2.ONE * TAB_BOUNCE_FROM
+	_tab_bounce = create_tween()
+	_tab_bounce.tween_property(ic, "scale", Vector2.ONE, TAB_BOUNCE_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func refresh() -> void:
