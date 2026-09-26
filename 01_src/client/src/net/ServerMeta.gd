@@ -54,8 +54,9 @@ func request(op: String, args: Dictionary, cb: Callable, retry := false) -> void
 	_next_id += 1
 	msg.merge(args)
 	var result := op == "match_result"
+	# 판 결과(오래 걸림)와 우편 목록(프로필을 바꾸지 않음, 179 §4)은 뒤 요청을 막지 않는다
 	_queue.append({"msg": msg, "cb": cb, "retry": retry, "timeout_ms": RESULT_TIMEOUT_MS if result else REQUEST_TIMEOUT_MS,
-		"parallel": result, "sent_at": 0})
+		"parallel": result or op == "mail_list", "sent_at": 0})
 	if not retry:
 		# 사람이 누른 요청: 재시도 간격을 기다리지 않고 바로 연결해 본다
 		_retry_at = 0

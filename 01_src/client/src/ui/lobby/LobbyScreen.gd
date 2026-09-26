@@ -54,6 +54,9 @@ var unit_detail: UnitDetailOverlay
 var facility_detail: FacilityDetailOverlay
 var settings: SettingsOverlay
 var licenses: LicenseOverlay
+## 메시지 함·패치노트 (179 §4)
+var mail_overlay: MailOverlay
+var patch_notes: PatchNotesOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
@@ -102,6 +105,10 @@ func _init(p_ctx: MetaContext) -> void:
 	settings.setup(ctx)
 	licenses = LicenseOverlay.new()
 	licenses.setup()
+	mail_overlay = MailOverlay.new()
+	mail_overlay.setup(ctx)
+	patch_notes = PatchNotesOverlay.new()
+	patch_notes.setup()
 	box_result = BoxResultOverlay.new()
 	box_result.setup(ctx)
 	probability = ProbabilityOverlay.new()
@@ -123,7 +130,7 @@ func _init(p_ctx: MetaContext) -> void:
 	overlay_root.add_child(guide_view)
 	shop_tab.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, mail_overlay, patch_notes, box_result,
 			probability, wafer_overlay, confirm, resume_dialog, reconnect, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -132,6 +139,11 @@ func _init(p_ctx: MetaContext) -> void:
 	settings_button.pressed.connect(settings.open)
 	wafer_chip_button.pressed.connect(open_wafers)
 	settings.license_requested.connect(licenses.open)
+	settings.patch_notes_requested.connect(patch_notes.open)
+	battle_tab.mail_pressed.connect(mail_overlay.open)
+	battle_tab.notes_pressed.connect(patch_notes.open)
+	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD"))
+	ctx.mail_changed.connect(func() -> void: battle_tab.set_mail_count(ctx.mails.size()))
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
 	ctx.matchmaker.failed.connect(_on_match_failed)
 	matchmaking.matched.connect(func(lp: int) -> void: play_requested.emit("random", lp))
@@ -367,6 +379,20 @@ func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
 	if ok:
 		toast.show_text(tr("TUTORIAL_REWARD_GOT"))
 		refresh()
+
+
+## 로비가 열릴 때 (App, 179 §4): 새 패치노트를 한 번 연다. 첫 실행은 본 것으로만, 다른 창이 떠 있으면 다음에
+func offer_patch_notes() -> void:
+	var latest := PatchNotes.latest_version()
+	if latest == "" or ctx.profile.settings.get("patch_seen", "") == latest:
+		return
+	if not ctx.needs_tutorial():
+		for n in overlay_root.get_children():
+			if n is Overlay and n.visible:
+				return
+		patch_notes.open()
+	ctx.profile.settings["patch_seen"] = latest
+	ctx.save()
 
 
 ## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)
