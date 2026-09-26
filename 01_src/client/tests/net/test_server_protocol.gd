@@ -27,7 +27,7 @@ func test_greeting_register_or_plain() -> void:
 
 
 func test_config_from_matched_is_integers() -> void:
-	var raw: Dictionary = JSON.parse_string('{"seed_value": 77, "difficulty": 1, "solo": false, "facility_bonus": [3, 5], "max_speed": [2, 4], "unit_meta_levels": [{"cpu": 9}, {}]}')
+	var raw: Dictionary = JSON.parse_string('{"seed_value": 77, "difficulty": 1, "solo": false, "facility_bonus": [3, 5], "max_speed": [2, 4], "unit_meta_levels": [{"cpu": 9}, {}], "relic_levels": [{}, {"chiller": 12}]}')
 	var c := ServerProtocol.config_from(raw)
 	assert_eq(c.seed_value, 77)
 	assert_eq(typeof(c.seed_value), TYPE_INT)
@@ -37,6 +37,8 @@ func test_config_from_matched_is_integers() -> void:
 	assert_eq(Array(c.max_speed), [2, 4])
 	assert_eq(c.unit_meta_levels[0]["cpu"], 9)
 	assert_eq(typeof(c.unit_meta_levels[0]["cpu"]), TYPE_INT)
+	assert_eq(c.relic_levels[1]["chiller"], 12, "151 §3")
+	assert_eq(typeof(c.relic_levels[1]["chiller"]), TYPE_INT)
 
 
 func test_ints_does_not_crash_on_fraction() -> void:

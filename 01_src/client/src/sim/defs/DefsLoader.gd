@@ -93,6 +93,7 @@ static func build(raw: Dictionary) -> Defs:
 			})
 		defs.waves.append(w)
 	defs.unit_levels = UnitLevelDef.from_dict(raw["meta"]["unit_levels"], defs.unit_by_id)
+	defs.relics = raw["meta"].get("facilities", [])
 	return defs
 
 

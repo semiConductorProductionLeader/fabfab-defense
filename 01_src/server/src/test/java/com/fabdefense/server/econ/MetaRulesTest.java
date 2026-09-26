@@ -95,7 +95,8 @@ class MetaRulesTest {
         assertEquals(new MetaRules.FacilityCost(5, 200), MetaRules.facilityCost(D, "cleanroom_filter", 0));
         assertEquals(new MetaRules.FacilityCost(8, 350), MetaRules.facilityCost(D, "cleanroom_filter", 3));
         assertNull(MetaRules.facilityCost(D, "cleanroom_filter", 50));
-        assertNull(MetaRules.facilityCost(D, "gold_wire", 25));
+        assertNull(MetaRules.facilityCost(D, "gold_wire", 50)); // 151: 모든 유물 최대 50
+        assertEquals(new MetaRules.FacilityCost(54, 2650), MetaRules.facilityCost(D, "gold_wire", 49));
         assertNull(MetaRules.facilityCost(D, "nope", 0));
         ProfileDoc p = rich();
         assertTrue(MetaRules.levelUpFacility(p, D, "cleanroom_filter"));
@@ -105,7 +106,7 @@ class MetaRulesTest {
         assertEquals(1, MetaRules.counterBonus(p, D));
         p.facilityLevels.put("cleanroom_filter", 50L);
         assertFalse(MetaRules.levelUpFacility(p, D, "cleanroom_filter"));
-        assertEquals(50, MetaRules.counterBonus(p, D));
+        assertEquals(10, MetaRules.counterBonus(p, D)); // 151: 5레벨마다 +1 (올림)
         ProfileDoc poor = ProfileDoc.start(D);
         String before = json(poor);
         assertFalse(MetaRules.levelUpFacility(poor, D, "cleanroom_filter")); // 조각 없음
@@ -136,9 +137,20 @@ class MetaRulesTest {
         p.facilityLevels.put("cleanroom_filter", 7L);
         p.facilityLevels.put("gold_wire", 3L);
         p.facilityLevels.put("probe_card", 5L);
-        assertEquals(7, MetaRules.counterBonus(p, D));
-        assertEquals(600, MetaRules.goldBp(p, D));
-        assertEquals(1000, MetaRules.xpBp(p, D));
+        assertEquals(2, MetaRules.counterBonus(p, D)); // ceil(7 / 5) × 1
+        assertEquals(120, MetaRules.goldBp(p, D)); // 3 × 40
+        p.facilityLevels.put("cleanroom_filter", 999L);
+        assertEquals(10, MetaRules.counterBonus(p, D)); // 최대 50으로 자름
+    }
+
+    @Test
+    void relicValueRoundsUp() {
+        ProfileDoc p = ProfileDoc.start(D);
+        long[][] cases = {{0, 0}, {1, 1}, {5, 1}, {6, 2}, {50, 10}};
+        for (long[] c : cases) {
+            p.facilityLevels.put("cleanroom_filter", c[0]);
+            assertEquals(c[1], MetaRules.counterBonus(p, D), "Lv " + c[0]);
+        }
     }
 
     @Test
@@ -148,8 +160,8 @@ class MetaRulesTest {
         assertEquals(r, MetaRules.boostReward(p, D, r)); // 유물 없음 = 그대로
         p.facilityLevels.put("gold_wire", 3L);
         p.facilityLevels.put("probe_card", 5L);
-        // 601 × 1.06 = 637.06 → 637, 99 × 1.10 = 108.9 → 108
-        assertEquals(new MetaRules.Reward(637, 108), MetaRules.boostReward(p, D, r));
+        // 601 × 1.012 = 608.2 → 608, 경험치 유물은 없앴다 (151) → 99 그대로
+        assertEquals(new MetaRules.Reward(608, 99), MetaRules.boostReward(p, D, r));
         assertEquals(new MetaRules.Reward(0, 0), MetaRules.boostReward(p, D, new MetaRules.Reward(0, 0)));
     }
 
@@ -171,7 +183,7 @@ class MetaRulesTest {
     void relicShardsItemPicksARelic() {
         RandomGenerator rng = TestEcon.rng();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (int k = 0; k < 60; k++) {
+        for (int k = 0; k < 200; k++) {
             ProfileDoc p = ProfileDoc.start(D);
             List<Map<String, Object>> got = MetaRules.grantItem(p, D,
                     TestJson.tree("{\"kind\":\"relic_shards\",\"min\":3,\"max\":6}"), rng);
@@ -186,7 +198,8 @@ class MetaRulesTest {
             assertEquals(n, p.shardCount(id));
             seen.add(id);
         }
-        assertEquals(java.util.Set.of("cleanroom_filter", "gold_wire", "probe_card"), seen);
+        assertEquals(java.util.Set.of("cleanroom_filter", "chiller", "probe_card", "ion_implanter", "etch_chamber",
+                "wafer_cassette", "gold_wire"), seen); // 151: 7종
     }
 
     @Test
@@ -516,8 +529,11 @@ class MetaRulesTest {
         p.facilityLevels.put("cleanroom_filter", 4L);
         p.unitLevels.put("silicon", 3L);
         MetaRules.SlotMeta s = MetaRules.slotMeta(p, D, EPOCH);
-        assertEquals(4, s.facilityBonus());
+        assertEquals(1, s.facilityBonus()); // ceil(4 / 5)
         assertEquals(2, s.maxSpeed());
         assertEquals(Map.of("silicon", 3L), s.unitLevels());
+        assertEquals(Map.of("cleanroom_filter", 4L), s.relicLevels()); // 151 §3
+        p.facilityLevels.put("cleanroom_filter", 5L);
+        assertEquals(Map.of("cleanroom_filter", 4L), s.relicLevels()); // 사본
     }
 }

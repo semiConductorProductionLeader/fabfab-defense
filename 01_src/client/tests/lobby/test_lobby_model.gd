@@ -231,7 +231,7 @@ func test_item_text() -> void:
 func test_counter_limit() -> void:
 	assert_eq(LobbyModel.counter_limit(p, meta, defs), 100)
 	p.facility_levels["cleanroom_filter"] = 12
-	assert_eq(LobbyModel.counter_limit(p, meta, defs), 112)
+	assert_eq(LobbyModel.counter_limit(p, meta, defs), 103, "5레벨마다 +1 올림 (151 §2)")
 
 
 func test_room_code_valid() -> void:
@@ -370,21 +370,47 @@ func test_relic_draw_button() -> void:
 func test_relic_rows() -> void:
 	p.facility_shards["gold_wire"] = 7
 	p.gold = 200
-	p.facility_levels["probe_card"] = 25
+	p.facility_levels["probe_card"] = 50
 	var rows := LobbyModel.relic_rows(p, meta)
-	assert_eq(rows.size(), 3)
+	assert_eq(rows.size(), 7)
 	assert_eq(rows[0], {"id": "cleanroom_filter", "level": 0, "owned": 0, "need": 5, "can_upgrade": false})
-	assert_eq(rows[1], {"id": "gold_wire", "level": 0, "owned": 7, "need": 5, "can_upgrade": true})
-	assert_eq(rows[2], {"id": "probe_card", "level": 25, "owned": 0, "need": 0, "can_upgrade": false})
+	assert_eq(rows[6], {"id": "gold_wire", "level": 0, "owned": 7, "need": 5, "can_upgrade": true})
+	assert_eq(rows[2], {"id": "probe_card", "level": 50, "owned": 0, "need": 0, "can_upgrade": false})
 
 
-## 149 §7: 유물 효과 글자 (효과 종류별)
+## 149 §7, 151 §5: 유물 효과 글자 (효과 종류별)
 func test_relic_effect_text() -> void:
 	p.facility_levels["cleanroom_filter"] = 3
 	p.facility_levels["gold_wire"] = 2
-	assert_eq(LobbyModel.relic_effect(p, meta.facility("cleanroom_filter")), "카운터 한도 +3")
-	assert_eq(LobbyModel.relic_effect(p, meta.facility("gold_wire")), "판 보상 골드 +4%")
-	assert_eq(LobbyModel.relic_effect(p, meta.facility("probe_card")), "패스 경험치 +0%")
+	p.facility_levels["probe_card"] = 50
+	p.facility_levels["ion_implanter"] = 3
+	p.facility_levels["chiller"] = 7
+	p.facility_levels["etch_chamber"] = 1
+	p.facility_levels["wafer_cassette"] = 26
+	var fx := func(id: String) -> String: return LobbyModel.relic_effect(p, meta.facility(id))
+	assert_eq(fx.call("cleanroom_filter"), "카운터 한도 +1")
+	assert_eq(fx.call("gold_wire"), "판 보상 골드 +0.8%")
+	assert_eq(fx.call("probe_card"), "모든 유닛 공격력 +10%")
+	assert_eq(fx.call("ion_implanter"), "보스에게 주는 피해 +1.2%")
+	assert_eq(fx.call("chiller"), "보스 제한 시간 +1.4초")
+	assert_eq(fx.call("etch_chamber"), "내 루프 적 이동 속도 -0.2%")
+	assert_eq(fx.call("wafer_cassette"), "보관함 +2칸")
+
+
+## 151 §5: bp → 뒤 0을 뗀 퍼센트, ms → 초
+func test_bp_and_ms_text() -> void:
+	assert_eq([LobbyModel.bp_text(20), LobbyModel.bp_text(1000), LobbyModel.bp_text(2000), LobbyModel.bp_text(0)], ["0.2%", "10%", "20%", "0%"])
+	assert_eq([LobbyModel.bp_text(125), LobbyModel.bp_text(1234), LobbyModel.bp_text(5)], ["1.25%", "12.34%", "0.05%"])
+	assert_eq([LobbyModel.sec_text(200), LobbyModel.sec_text(10000), LobbyModel.sec_text(1400), LobbyModel.sec_text(0)], ["0.2", "10", "1.4", "0"])
+
+
+## 151 §5: 다음 레벨 값 (최대면 빈 글자)
+func test_relic_next_text() -> void:
+	assert_eq(LobbyModel.relic_next(p, meta.facility("probe_card")), "다음 레벨: 모든 유닛 공격력 +0.2%")
+	p.facility_levels["cleanroom_filter"] = 5
+	assert_eq(LobbyModel.relic_next(p, meta.facility("cleanroom_filter")), "다음 레벨: 카운터 한도 +2")
+	p.facility_levels["probe_card"] = 50
+	assert_eq(LobbyModel.relic_next(p, meta.facility("probe_card")), "")
 
 
 ## 리뷰 I-1: 항목 아이콘 — 유물 조각은 그 유물 그림

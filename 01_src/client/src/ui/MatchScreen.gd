@@ -214,6 +214,12 @@ func _begin(transport: Transport, local_player: int) -> void:
 	var mdefs := session.sim.defs
 	vt = ViewTransform.for_player(mdefs.map, local_player)
 	mapper = InputMapper.new(session.sim.state, mdefs, local_player)
+	# 보관함 칸 수 = 두 플레이어 중 큰 값 (웨이퍼 카세트, 151 §5)
+	var bench_n := 0
+	for p in session.sim.state.players:
+		bench_n = maxi(bench_n, p.bench.size())
+	if bench_n != bench_bar.slot_count():
+		bench_bar.build(bench_n)
 	var zones := HudModel.controlled_zones(session.sim.state, local_player)
 	active_zone = local_player if zones.has(local_player) else (zones[0] if zones.size() > 0 else local_player)
 	enemy_layer.clear()

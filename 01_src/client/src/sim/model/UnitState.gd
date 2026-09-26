@@ -10,6 +10,8 @@ var tile: int = -1
 var cooldown: int = 0
 ## 공격 횟수 (EVERY_N 스킬)
 var atk_count: int = 0
+## 유물 공격력 곱에서 버린 나머지 (0~BP-1, 151 §4)
+var dmg_rem: int = 0
 ## 스킬별 주기 누적 틱 (def.all_skills 순서, 143 §3)
 var periodic_acc: Array[int] = []
 ## 버프 칸 하나 (구현사항 07 §3)

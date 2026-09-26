@@ -26,14 +26,17 @@ func test_solo_config_from_profile() -> void:
 	assert_true(c.solo)
 	assert_eq(c.seed_value, 1234)
 	assert_eq(c.difficulty, 1)
-	assert_eq(c.facility_bonus[0], 7)
+	assert_eq(c.facility_bonus[0], 2, "클린룸 7레벨 = +2 (151 §2)")
+	assert_eq(c.relic_levels[0], {"cleanroom_filter": 7}, "유물 레벨 사본 (151 §3)")
 	assert_eq(c.max_speed[0], 4)
 	assert_eq(c.unit_meta_levels[0], {"cpu": 9})
 	p.unit_levels["cpu"] = 10
 	assert_eq(c.unit_meta_levels[0], {"cpu": 9}, "사본이라 판 도중 바뀌지 않는다")
 	var sim := Simulation.new()
 	sim.init(c, defs)
-	assert_eq(sim.state.counter_limit, 107)
+	assert_eq(sim.state.counter_limit, 102)
+	p.facility_levels["cleanroom_filter"] = 8
+	assert_eq(c.relic_levels[0], {"cleanroom_filter": 7}, "사본")
 	assert_eq(sim.state.max_speed, 4)
 
 
@@ -42,12 +45,15 @@ func test_fake_coop_replaces_local_slot_only() -> void:
 	rec.facility_bonus = [50, 50]
 	rec.max_speed = [2, 2]
 	rec.unit_meta_levels = [{"silicon": 3}, {"silicon": 5}]
+	rec.relic_levels = [{"chiller": 3}, {"chiller": 9}]
 	p.facility_levels["cleanroom_filter"] = 10
 	p.unit_levels["cpu"] = 4
 	var c := MatchSetup.fake_coop(p, meta, defs, E, rec, 1)
 	assert_false(c.solo)
 	assert_eq(c.seed_value, 99)
-	assert_eq(c.facility_bonus, [50, 10] as Array[int])
+	assert_eq(c.facility_bonus, [50, 2] as Array[int])
+	assert_eq(c.relic_levels, [{"chiller": 3}, {"cleanroom_filter": 10}] as Array[Dictionary])
+	assert_eq(rec.relic_levels, [{"chiller": 3}, {"chiller": 9}] as Array[Dictionary], "녹화 설정은 그대로")
 	assert_eq(c.unit_meta_levels, [{"silicon": 3}, {"cpu": 4}] as Array[Dictionary])
 	assert_eq(rec.facility_bonus, [50, 50] as Array[int], "녹화 설정은 그대로")
 

@@ -56,6 +56,7 @@ func test_malformed_returns_error() -> void:
 		"config.max_speed": func(d: Dictionary) -> void: d["config"]["max_speed"] = [2, 2.5],
 		"config.unit_meta_levels": func(d: Dictionary) -> void: d["config"]["unit_meta_levels"] = [{"a": "b"}, {}],
 		"config.tutorial": func(d: Dictionary) -> void: d["config"]["tutorial"] = "yes",
+		"config.relic_levels": func(d: Dictionary) -> void: d["config"]["relic_levels"] = [{"chiller": "x"}, {}],
 		"final_turn": func(d: Dictionary) -> void: d["final_turn"] = -1,
 		"turns": func(d: Dictionary) -> void: d["turns"] = [[0, 0, 1, 0, 0]],
 	}
@@ -81,3 +82,15 @@ func test_tutorial_recording_replays_tutorial_rule() -> void:
 		assert_false(out.has("error"), str(out))
 		outs.append(out["final_hash"])
 	assert_ne(outs[0], outs[1], "켠 녹화는 재료 슬롯")
+
+
+## 151 §3: relic_levels는 없어도 되고(옛 녹화), 모양이 틀리면 거절
+func test_relic_levels_optional_and_checked() -> void:
+	var good: Dictionary = _bot_game(20)[0]
+	var old: Dictionary = good.duplicate(true)
+	old["config"].erase("relic_levels")
+	assert_false(VerifyReplay.run(TestSim.defs(), old).has("error"))
+	for bad in [[{}], "x", [{}, 3], [{1: 2}, {}]]:
+		var d: Dictionary = good.duplicate(true)
+		d["config"]["relic_levels"] = bad
+		assert_eq(VerifyReplay.run(TestSim.defs(), d).get("error"), "config.relic_levels", str(bad))

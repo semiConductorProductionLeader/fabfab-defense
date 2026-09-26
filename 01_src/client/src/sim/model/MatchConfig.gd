@@ -15,3 +15,5 @@ var facility_bonus: Array[int] = [0, 0]
 var max_speed: Array[int] = [2, 2]
 ## 플레이어별 영구 유닛 레벨 {unit_id: level}. 4단계(메타)에서 사용한다.
 var unit_meta_levels: Array[Dictionary] = [{}, {}]
+## 플레이어별 유물 레벨 {facility_id: level} (구현사항 151 §3). 판 안 효과는 Sim이 데이터로 계산한다
+var relic_levels: Array[Dictionary] = [{}, {}]

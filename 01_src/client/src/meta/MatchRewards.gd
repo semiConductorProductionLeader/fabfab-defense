@@ -27,12 +27,9 @@ static func forfeit_or_result(meta: MetaDefs, result: Dictionary, forfeit: bool)
 	return compute(meta, r)
 
 
-## 유물 보너스를 붙인 보상 (149 §3): 골드 × (1 + gold_bp), 경험치 × (1 + xp_bp), 내림. 지급 전에 붙인다
+## 유물 보너스를 붙인 보상 (149 §3, 151 §2): 골드 × (1 + gold_bp), 내림. 경험치는 그대로. 지급 전에 붙인다
 static func boosted(p: Profile, meta: MetaDefs, reward: Dictionary) -> Dictionary:
-	return {
-		"gold": int(reward["gold"]) * (10000 + Facility.gold_bp(p, meta)) / 10000,
-		"xp": int(reward["xp"]) * (10000 + Facility.xp_bp(p, meta)) / 10000,
-	}
+	return {"gold": int(reward["gold"]) * (10000 + Facility.gold_bp(p, meta)) / 10000, "xp": int(reward["xp"])}
 
 
 static func result_from_state(state: MatchState) -> Dictionary:

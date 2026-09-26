@@ -21,6 +21,7 @@ static func fake_coop(p: Profile, meta: MetaDefs, defs: Defs, now: int, rec_conf
 	c.facility_bonus = rec_config.facility_bonus.duplicate()
 	c.max_speed = rec_config.max_speed.duplicate()
 	c.unit_meta_levels = rec_config.unit_meta_levels.duplicate(true)
+	c.relic_levels = rec_config.relic_levels.duplicate(true)
 	_fill_slot(c, local_player, p, meta, defs, now)
 	return c
 
@@ -29,3 +30,4 @@ static func _fill_slot(c: MatchConfig, i: int, p: Profile, meta: MetaDefs, defs:
 	c.facility_bonus[i] = Facility.counter_bonus(p, meta)
 	c.max_speed[i] = SeasonPass.max_speed(p, meta, defs.rules, now)
 	c.unit_meta_levels[i] = p.unit_levels.duplicate()
+	c.relic_levels[i] = p.facility_levels.duplicate()

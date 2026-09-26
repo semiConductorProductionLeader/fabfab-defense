@@ -164,9 +164,18 @@ BONUS_PROC,스킬 발동 확률,Skill chance,スキル発動率
 FAC_CLEANROOM_FILTER,클린룸 필터,Cleanroom filter,クリーンルームフィルター
 FAC_GOLD_WIRE,골드 본딩 와이어,Gold bonding wire,金ボンディングワイヤー
 FAC_PROBE_CARD,프로브 카드,Probe card,プローブカード
+FAC_CHILLER,칠러,Chiller,チラー
+FAC_ION_IMPLANTER,이온 주입기,Ion implanter,イオン注入装置
+FAC_ETCH_CHAMBER,에칭 챔버,Etch chamber,エッチングチャンバー
+FAC_WAFER_CASSETTE,웨이퍼 카세트,Wafer cassette,ウェーハカセット
 FAC_EFFECT,카운터 한도 +{n},Counter limit +{n},カウンター上限 +{n}
-FAC_EFFECT_GOLD,판 보상 골드 +{n}%,Match gold +{n}%,対戦報酬ゴールド +{n}%
-FAC_EFFECT_XP,패스 경험치 +{n}%,Pass XP +{n}%,パス経験値 +{n}%
+FAC_EFFECT_GOLD,판 보상 골드 +{n},Match gold +{n},対戦報酬ゴールド +{n}
+FAC_EFFECT_BOSS_TIME,보스 제한 시간 +{n}초,Boss time limit +{n}s,ボス制限時間 +{n}秒
+FAC_EFFECT_DMG,모든 유닛 공격력 +{n},All unit damage +{n},全ユニット攻撃力 +{n}
+FAC_EFFECT_BOSS,보스에게 주는 피해 +{n},Damage to bosses +{n},ボスへのダメージ +{n}
+FAC_EFFECT_SLOW,내 루프 적 이동 속도 -{n},Enemy speed on my loop -{n},自分のループの敵の移動速度 -{n}
+FAC_EFFECT_BENCH,보관함 +{n}칸,Storage +{n} slots,保管箱 +{n}枠
+FAC_NEXT,다음 레벨: {e},Next level: {e},次のレベル: {e}
 COST_RELIC,비용: 조각 {shards} ({have}) · 골드 {gold} ({have_gold}),Cost: {shards} shards ({have}) · {gold} gold ({have_gold}),費用: かけら {shards}（{have}）・ゴールド {gold}（{have_gold}）
 RELIC_DRAW,유물 뽑기 ×{n},Relic draw ×{n},遺物ガチャ ×{n}
 RELIC_DRAW_AMOUNT,한 번에 {n}개,{n} per draw,1回で{n}個

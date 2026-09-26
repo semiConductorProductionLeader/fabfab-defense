@@ -20,6 +20,15 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		bonus = (config.facility_bonus[0] + config.facility_bonus[1]) / 2
 		max_speed = maxi(config.max_speed[0], config.max_speed[1])
 	state.counter_limit = r.counter_base + bonus
+	# 유물 (구현사항 151 §4): 혼자 하기는 [0]만. 보스 시간은 협동이면 두 사람 평균
+	var relics := [config.relic_levels[0], config.relic_levels[0 if config.solo else 1]]
+	var boss_ms := RelicMath.total(defs.relics, relics[0], "boss_time_ms")
+	if not config.solo:
+		boss_ms = (boss_ms + RelicMath.total(defs.relics, relics[1], "boss_time_ms")) / 2
+	state.boss_time_limit_ticks = r.boss_time_limit_ticks + DefsLoader.ms_to_ticks(boss_ms)
+	for owner in defs.map.loop_owner:
+		var o: int = clampi(owner, 0, SimConst.PLAYER_COUNT - 1)
+		state.loop_speed_bp.append(SimConst.BP - RelicMath.total(defs.relics, relics[o], "slow_bp"))
 	state.max_speed = max_speed
 	state.speed = mini(r.default_speed, max_speed)
 	for i in SimConst.PLAYER_COUNT:
@@ -28,7 +37,9 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		# 혼자 하기: 구역이 없는 플레이어는 아무도 조작하지 않는다 (구현사항 75)
 		p.controlled_by = (0 if i < defs.map.zone_tiles.size() else -1) if config.solo else i
 		p.coins = r.start_coins
-		p.bench.resize(r.bench_size)
+		p.relic_dmg_bp = RelicMath.total(defs.relics, relics[i], "dmg_bp")
+		p.relic_boss_bp = RelicMath.total(defs.relics, relics[i], "boss_dmg_bp")
+		p.bench.resize(r.bench_size + RelicMath.total(defs.relics, relics[i], "bench"))
 		p.unit_meta_levels = config.unit_meta_levels[0 if config.solo else i]
 		for u in defs.units:
 			var lv := clampi(p.unit_meta_levels.get(u.id, 1), 1, defs.unit_levels.max_level)
@@ -78,6 +89,8 @@ func compute_hash() -> int:
 	var s := state
 	h.add_ints([s.tick, s.speed, s.max_speed, s.counter_limit, s.difficulty, s.next_entity_id, s.outcome, s.fast_boss_kills])
 	h.add_ints([s.wave.number, s.wave.elapsed, s.wave.next, s.wave.schedule.size()])
+	h.add_int(s.boss_time_limit_ticks)
+	h.add_ints(s.loop_speed_bp)
 	h.add_ints(s.wave_rng.state())
 	h.add_ints(s.combat_rng.state())
 	for p in s.players:
@@ -86,6 +99,7 @@ func compute_hash() -> int:
 		for b in p.meta_bonus:
 			h.add_ints(b)
 		h.add_ints(p.unlock_counts)
+		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size()])
 		h.add_ints(p.slot_rng.state())
 		h.add_ints(p.chip_rng.state())
 		h.add_int(p.pending_slot.size())
@@ -102,7 +116,7 @@ func compute_hash() -> int:
 	for e in s.enemies:
 		h.add_ints([e.id, e.def.index, e.loop_id, e.progress, e.hp, e.max_hp, e.wave_number])
 		h.add_ints([e.slow_bp, e.slow_ticks, e.stun_ticks, e.dash_ticks, e.armor_charges, e.regen_acc, int(e.phase2), e.hack_cd])
-		h.add_ints([e.vuln_bp, e.vuln_ticks, e.burn_left, e.burn_ticks])
+		h.add_ints([e.vuln_bp, e.vuln_ticks, e.burn_left, e.burn_ticks, e.move_rem, e.boss_rem])
 	return h.value
 
 
@@ -112,4 +126,4 @@ static func _hash_unit(h: StateHasher, u: UnitState) -> void:
 		return
 	h.add_ints([u.id, u.def.index, u.owner, u.tile, u.cooldown, u.atk_count])
 	h.add_ints(u.periodic_acc)
-	h.add_ints([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks, u.hack_bp, u.hack_ticks])
+	h.add_ints([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks, u.hack_bp, u.hack_ticks, u.dmg_rem])

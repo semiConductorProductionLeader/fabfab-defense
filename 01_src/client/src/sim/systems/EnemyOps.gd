@@ -9,11 +9,15 @@ static func init_gimmick(e: EnemyState) -> void:
 	e.hack_cd = e.def.g_interval_ticks if e.def.gimmick_type == SimConst.Gimmick.HACK else 0
 
 
-## 피해 적용. 죽은 적은 무시한다. 취약 → 장갑 → 대시 순서. 실제로 들어간 피해를 돌려준다.
-static func damage(e: EnemyState, amount: int) -> int:
+## 피해 적용. 죽은 적은 무시한다. 보스 배율(151 §4) → 취약 → 장갑 → 대시 순서. 실제로 들어간 피해를 돌려준다.
+static func damage(e: EnemyState, amount: int, boss_bp: int = SimConst.BP) -> int:
 	if e.hp <= 0:
 		return 0
 	var d := e.def
+	if d.is_boss:
+		var scaled := amount * boss_bp + e.boss_rem
+		e.boss_rem = scaled % SimConst.BP
+		amount = scaled / SimConst.BP
 	if e.vuln_ticks > 0:
 		amount = amount * e.vuln_bp / SimConst.BP
 	if d.gimmick_type == SimConst.Gimmick.ARMOR and e.armor_charges > 0:

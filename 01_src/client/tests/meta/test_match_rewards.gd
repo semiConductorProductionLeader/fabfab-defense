@@ -53,5 +53,5 @@ func test_boosted_by_relics() -> void:
 	assert_eq(MatchRewards.boosted(p, meta, r), r)
 	p.facility_levels["gold_wire"] = 3
 	p.facility_levels["probe_card"] = 5
-	assert_eq(MatchRewards.boosted(p, meta, r), {"gold": 637, "xp": 108})
+	assert_eq(MatchRewards.boosted(p, meta, r), {"gold": 608, "xp": 99}, "골드만 +1.2%, 경험치 유물은 없앴다 (151)")
 	assert_eq(r, {"gold": 601, "xp": 99}, "원본은 그대로")

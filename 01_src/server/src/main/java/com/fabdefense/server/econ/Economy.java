@@ -99,9 +99,13 @@ public final class Economy {
         synchronized (lock(account)) {
             s = MetaRules.slotMeta(load(account).doc(), data, nowSec());
         }
-        Map<String, Integer> levels = new LinkedHashMap<>();
-        s.unitLevels().forEach((k, v) -> levels.put(k, (int) Math.min(Integer.MAX_VALUE, v)));
-        return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), levels);
+        return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), ints(s.unitLevels()), ints(s.relicLevels()));
+    }
+
+    private static Map<String, Integer> ints(Map<String, Long> m) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        m.forEach((k, v) -> out.put(k, (int) Math.min(Integer.MAX_VALUE, v)));
+        return out;
     }
 
     /** 협동 매칭 요청 전 (119 §3): 판 하나를 시작할 웨이퍼가 있나 */
@@ -217,6 +221,7 @@ public final class Economy {
         config.put("facility_bonus", List.of(s.facilityBonus(), 0L));
         config.put("max_speed", List.of(s.maxSpeed(), (long) data.freeMaxSpeed()));
         config.put("unit_meta_levels", List.of(s.unitLevels(), Map.of()));
+        config.put("relic_levels", List.of(s.relicLevels(), Map.of())); // 151 §3
         config.put("tutorial", tutorial); // 91 §3: 첫 판 슬롯 (기기 안내 기록을 믿는다)
         String id = UUID.randomUUID().toString();
         book.add(id, version, config, true, difficulty, null, List.of(account));

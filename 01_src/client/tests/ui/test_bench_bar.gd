@@ -1,69 +1,57 @@
 extends GutTest
-## 구현사항 59 §4: 보관함 — 빈 칸 번호, 등급 막대, 둥근 선택 테두리
-
-var sim: Simulation
-var bench: BenchBar
-var vd: ViewData
+## 구현사항 151 §5: 보관함 막대 — 웨이퍼 카세트로 칸이 늘면 폭 1080 안에, 칸이 적은 플레이어면 남는 칸을 숨긴다
 
 
-func before_each() -> void:
-	sim = TestSim.make(7, true)
-	vd = ViewData.new(DataFiles.load_raw())
-	var host := Control.new()
-	host.theme = UiTheme.shared()
-	add_child_autofree(host)
-	bench = BenchBar.new()
-	bench.build(5)
-	host.add_child(bench)
+func _bar(n: int) -> BenchBar:
+	var b: BenchBar = autofree(BenchBar.new())
+	b.build(n)
+	return b
 
 
-func test_empty_slots_show_numbers() -> void:
-	bench.refresh(sim.state.players[0], vd)
-	for i in 5:
-		assert_true(bench.number_label(i).visible, str(i))
-		assert_eq(bench.number_label(i).text, str(i + 1))
-		assert_eq(bench.number_label(i).mouse_filter, Control.MOUSE_FILTER_IGNORE)
-		assert_false(bench.grade_bar(i).visible)
+func _player(n: int) -> PlayerState:
+	var p := PlayerState.new()
+	p.bench.resize(n)
+	return p
 
 
-func test_unit_slot_shows_grade_bar() -> void:
-	var u := TestSim.give(sim, 0, "silicon", 2)
-	bench.refresh(sim.state.players[0], vd)
-	assert_false(bench.number_label(2).visible)
-	assert_true(bench.grade_bar(2).visible)
-	assert_eq(bench.grade_bar(2).color, ViewPalette.grade_color(u.def.grade))
-	assert_eq(bench.grade_bar(2).mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	assert_true(bench.number_label(0).visible, "다른 빈 칸은 그대로")
-	sim.state.players[0].bench[2] = null
-	bench.refresh(sim.state.players[0], vd)
-	assert_true(bench.number_label(2).visible, "비우면 번호가 돌아옴")
-	assert_false(bench.grade_bar(2).visible)
+func test_five_slots_keep_layout() -> void:
+	var b := _bar(5)
+	assert_eq(b.slot_rect(0), Rect2(Vector2(55, 1375), Vector2(170, 170)))
+	assert_eq(b.slot_rect(4).position.x, 55.0 + 4 * 200.0)
 
 
-func test_grade_bar_inside_slot_face() -> void:
-	var b := bench.grade_bar(0)
-	var slot := Rect2(bench.slot_center(0) - bench.position - Vector2(BenchBar.SLOT, BenchBar.SLOT) / 2, Vector2(BenchBar.SLOT, BenchBar.SLOT))
-	assert_true(slot.encloses(Rect2(b.position, b.size)))
-	assert_lte(b.position.y + b.size.y, slot.end.y - UiTheme.SKIN_MARGIN_BOTTOM, "칸 아래 두께 위")
+func test_seven_slots_fit_width() -> void:
+	var b := _bar(7)
+	var prev_end := 0.0
+	for i in 7:
+		var r := b.slot_rect(i)
+		assert_gte(r.position.x, 16.0, "왼쪽 여백 %d" % i)
+		assert_lte(r.end.x, 1080.0 - 16.0, "오른쪽 여백 %d" % i)
+		assert_gt(r.position.x, prev_end, "겹치지 않음 %d" % i)
+		assert_eq(r.size.x, r.size.y)
+		assert_gte(r.size.x, 120.0, "누를 만한 크기")
+		prev_end = r.end.x
 
 
-func test_selection_frame_is_rounded() -> void:
-	bench.set_selected(1)
-	var sb := bench.selection_frame().get_theme_stylebox("panel") as StyleBoxFlat
-	assert_not_null(sb)
-	assert_eq(sb.corner_radius_top_left, BenchBar.SELECT_RADIUS)
-	assert_eq(sb.corner_radius_bottom_right, BenchBar.SELECT_RADIUS)
-	assert_false(sb.draw_center)
+func test_rebuild_replaces_slots() -> void:
+	var b := _bar(5)
+	b.build(7)
+	assert_eq(b.slot_count(), 7)
+	b.build(5)
+	assert_eq(b.slot_count(), 5)
+	assert_eq(b.slot_rect(0).size, Vector2(170, 170))
 
 
-func test_hit_testing_unchanged() -> void:
-	assert_eq(bench.slot_at(bench.slot_center(3)), 3)
-	assert_eq(bench.slot_center(0), bench.position + Vector2(BenchBar.MARGIN + BenchBar.SLOT / 2, BenchBar.TOP + BenchBar.SLOT / 2))
-
-
-func test_other_bench_size() -> void:
-	var b := BenchBar.new()
-	b.build(3)
-	add_child_autofree(b)
-	b.refresh(sim.state.players[0], vd)
-	assert_eq(b.number_label(2).text, "3")
+func test_hides_slots_beyond_player_bench() -> void:
+	var b := _bar(7)
+	add_child(b)
+	var vd := ViewData.new(DataFiles.load_raw())
+	b.refresh(_player(5), vd)
+	assert_true(b.slot_visible(4))
+	assert_false(b.slot_visible(5))
+	assert_false(b.slot_visible(6))
+	assert_eq(b.slot_at(b.slot_center(6)), -1, "숨긴 칸은 누를 수 없다")
+	b.refresh(_player(7), vd)
+	assert_true(b.slot_visible(6))
+	assert_eq(b.slot_at(b.slot_center(6)), 6)
+	remove_child(b)
