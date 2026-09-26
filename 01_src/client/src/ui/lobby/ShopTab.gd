@@ -37,6 +37,8 @@ var cards := {}
 var card_art := {}
 var section_ribbons := {}
 var featured_card: Panel
+## 175 §2: 무작위 설비 부품이 든 추천 상품의 확률 안내 (없으면 null)
+var featured_note: Label
 var best_badge: Panel
 var ad_badges := {}
 var ad_badge_labels := {}
@@ -189,7 +191,12 @@ func _featured(id: String, y: float) -> float:
 		c.add_child(ic)
 		var n := UiKit.label(c, Vector2(402 + i * 215, 120), Vector2(150, 72), 38)
 		n.text = str(g["min"])
-	# 내용물은 아이콘 줄이 보여 준다 (설명 글자 줄은 두지 않음)
+	# 내용물은 아이콘 줄이 보여 준다 (설명 글자 줄은 두지 않음). 무작위 설비 부품이면 확률만 적는다 (175 §2)
+	featured_note = null
+	if grants.any(func(g: Dictionary) -> bool: return g["kind"] == "relic_shards" and not g.has("facility_id")):
+		featured_note = UiKit.label(c, Vector2(340, 192), Vector2(W - 360, 48), 28)
+		featured_note.text = LobbyModel.relic_each_text(ctx.meta)
+		UiKit.fit(featured_note, 28)
 	_product_button(c, id, Vector2(W - 380, 250), Vector2(360, 110))
 	return y + 380
 

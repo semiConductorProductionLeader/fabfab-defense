@@ -4,7 +4,8 @@ extends RefCounted
 
 signal profile_changed
 ## 결제가 끝났다. granted = 결제 성공 + 지급까지 됨 (15 §7)
-signal purchase_finished(id: String, granted: bool)
+## items: 받은 항목 (없으면 빈 배열, 175 리뷰 I-1)
+signal purchase_finished(id: String, granted: bool, items: Array)
 ## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward는 items 빈 배열
 signal ad_finished(kind: String, rewarded: bool, items: Array)
 ## 판 보상 응답 (구현사항 37 §7). 포기처럼 결과 화면이 없을 때 로비가 알린다
@@ -358,18 +359,19 @@ func _on_purchased(id: String, ok: bool, receipt: String) -> void:
 		return
 	if ok and server != null:
 		# 서버가 영수증을 확인하고 지급한다. 응답이 와야 결제가 끝난다 (다시 보내도 한 번만 준다)
-		server.request("purchase", {"product": id, "receipt": receipt}, func(granted: bool, _m: Dictionary) -> void:
+		server.request("purchase", {"product": id, "receipt": receipt}, func(granted: bool, m: Dictionary) -> void:
 			purchase_pending = ""
 			profile_changed.emit()
-			purchase_finished.emit(id, granted), true)
+			purchase_finished.emit(id, granted, ServerProtocol.ints(m.get("items", [])) if granted else []), true)
 		return
 	purchase_pending = ""
-	var granted := ok and Shop.grant_product(profile, meta, defs, id, now(), rng)
+	var items := []
+	var granted := ok and Shop.grant_product(profile, meta, defs, id, now(), rng, items)
 	if granted:
 		save()
 	else:
 		profile_changed.emit()
-	purchase_finished.emit(id, granted)
+	purchase_finished.emit(id, granted, items)
 
 
 ## 보상형 광고 요청 (15 §7). 다른 광고를 기다리는 중이거나 오늘 끝났으면 false.

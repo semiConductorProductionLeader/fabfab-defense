@@ -114,3 +114,18 @@ func test_fake_iap_gives_fake_receipt() -> void:
 	iap.purchase("ad_free")
 	assert_true(str(got[0][2]).begins_with("fake:diamonds_s:"))
 	assert_eq(got[1][2], "", "실패면 영수증 없음")
+
+
+## 175 §2: 스타터 팩 부품 10개는 설비 하나를 무작위로 (고정 설비가 아니다)
+func test_starter_pack_parts_random_facility() -> void:
+	var got := {}
+	for s in range(12):
+		var q := Profile.new_from(meta)
+		var r := RandomNumberGenerator.new()
+		r.seed = s
+		assert_true(Shop.grant_product(q, meta, defs, "starter_pack", E, r))
+		var ids := q.facility_shards.keys().filter(func(k): return int(q.facility_shards[k]) > 0)
+		assert_eq(ids.size(), 1, "한 설비로")
+		assert_eq(int(q.facility_shards[ids[0]]), 10)
+		got[ids[0]] = true
+	assert_gt(got.size(), 1, "시드마다 다른 설비가 나올 수 있다")
