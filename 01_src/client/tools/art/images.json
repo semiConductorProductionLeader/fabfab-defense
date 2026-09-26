@@ -936,7 +936,7 @@
    "view": "side",
    "outline": "single color black outline",
    "detail": "medium detail",
-   "description": "spool of shiny golden bonding wire coiled around a small reel, magical relic item icon, cute game item, sparkle"
+   "description": "small cute tabletop wire bonder machine: a white boxy base with a microscope head and a thin shiny gold wire coming down from a bonding needle onto a tiny black chip, cute factory machine game icon, clean shapes"
   },
   "tool": "create_image_pixen"
  },
@@ -949,7 +949,7 @@
    "view": "side",
    "outline": "single color black outline",
    "detail": "medium detail",
-   "description": "round green circuit board probe card with a ring of tiny silver needles in the center, magical relic item icon, cute game item, sparkle"
+   "description": "cute semiconductor probe station machine: a round silver chuck stage holding a shiny rainbow silicon wafer, with a small microscope on top and two thin probe needle arms touching the wafer, cute factory machine game icon, clean shapes"
   },
   "tool": "create_image_pixen"
  },
@@ -988,7 +988,7 @@
    "view": "side",
    "outline": "single color black outline",
    "detail": "medium detail",
-   "description": "open-front orange wafer carrier rack with many thin shiny rainbow silicon disc wafers standing vertically in slots side by side, magical relic item icon, cute game item, sparkle"
+   "description": "cute white industrial robot arm with an orange joint holding one shiny rainbow round silicon wafer disc in its flat gripper, cute factory machine game icon, clean shapes"
   },
   "tool": "create_image_pixen"
  },

@@ -262,8 +262,8 @@
 | 파일 | 도구 | id |
 |---|---|---|
 | `assets/sprites/ui/relic_cleanroom_filter.png` | create_image_pixen | `d346b83c-958b-4807-9581-4c1d522b0551` |
-| `assets/sprites/ui/relic_gold_wire.png` | create_image_pixen | `d59bfd7b-36b5-472d-b79d-0b488ba73771` |
-| `assets/sprites/ui/relic_probe_card.png` | create_image_pixen | `f744511c-f760-4162-a259-ed29b7de28f4` |
+| `assets/sprites/ui/relic_gold_wire.png` | create_image_pixen | `4965f259-df5a-4e6a-96da-81c7712ac2a0` (9n 와이어 본더 (163 §2, 3장 중 가운데)) |
+| `assets/sprites/ui/relic_probe_card.png` | create_image_pixen | `3b7dc525-ab75-4c4f-a522-2dbe753d1f4f` (9n 프로브 스테이션 (163 §2, 3장 중 세 번째)) |
 
 ## 9g 유물 확장 (2026-09-26, 구현사항 151 §6)
 
@@ -274,4 +274,4 @@
 | `assets/sprites/ui/relic_chiller.png` | create_image_pixen | `87f27e54-e83c-4f64-835b-cc818da21702` |
 | `assets/sprites/ui/relic_ion_implanter.png` | create_image_pixen | `3ccae621-065a-4db2-badd-b452137d2763` (두 번째 그림, 자석 빔관이 웨이퍼에 빔을 쏘는 장비) |
 | `assets/sprites/ui/relic_etch_chamber.png` | create_image_pixen | `14843d53-eeff-4d95-a477-3cc0f47a6bca` |
-| `assets/sprites/ui/relic_wafer_cassette.png` | create_image_pixen | `8c2b0eb7-0626-4a4b-8e9b-37e4d0385ee3` (두 번째 그림, 무지개 웨이퍼 랙) |
+| `assets/sprites/ui/relic_wafer_cassette.png` | create_image_pixen | `9e9b6d75-bf2e-494e-8967-9be6a72f303f` (9n 웨이퍼 이송 로봇 (163 §2, 3장 중 세 번째)) |
