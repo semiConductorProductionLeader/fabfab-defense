@@ -56,8 +56,10 @@ static func buy_premium(p: Profile, meta: MetaDefs, now: int) -> void:
 ## 단계 t(1…)의 보상 항목
 static func reward(meta: MetaDefs, t: int, premium: bool) -> Dictionary:
 	var c := _cfg(meta)
-	if premium and c["premium_overrides"].has(str(t)):
-		return c["premium_overrides"][str(t)]
+	# 줄마다 특정 단계 덮어쓰기 (무료 코어 칸은 구현사항 133 §2)
+	var overrides: Dictionary = c["premium_overrides" if premium else "free_overrides"]
+	if overrides.has(str(t)):
+		return overrides[str(t)]
 	var cycle: Array = c["premium_cycle"] if premium else c["free_cycle"]
 	return cycle[(t - 1) % cycle.size()]
 

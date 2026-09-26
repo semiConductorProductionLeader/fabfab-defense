@@ -228,8 +228,10 @@ public final class MetaRules {
 
     public static JsonNode passReward(MetaData d, long t, boolean premium) {
         JsonNode c = d.pass();
-        if (premium && c.get("premium_overrides").has(Long.toString(t))) {
-            return c.get("premium_overrides").get(Long.toString(t));
+        // 줄마다 특정 단계 덮어쓰기 (무료 코어 칸은 구현사항 133 §2)
+        JsonNode overrides = c.get(premium ? "premium_overrides" : "free_overrides");
+        if (overrides.has(Long.toString(t))) {
+            return overrides.get(Long.toString(t));
         }
         JsonNode cycle = c.get(premium ? "premium_cycle" : "free_cycle");
         return cycle.get((int) ((t - 1) % cycle.size()));

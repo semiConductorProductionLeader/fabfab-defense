@@ -77,19 +77,20 @@ func test_same_seed_same_result() -> void:
 
 
 func test_distribution_close_to_table() -> void:
-	var counts := {"gold": 0, 0: 0, 1: 0, 2: 0}
+	var counts := {"gold": 0, "cores": 0, 0: 0, 1: 0, 2: 0}
 	var r := _rng(7)
 	var n := 20000
 	for i in n:
 		var it: Dictionary = BoxOpener.roll_item(meta.box("normal"), r)
-		if it["kind"] == "gold":
-			counts["gold"] += 1
+		if it["kind"] == "gold" or it["kind"] == "cores":
+			counts[it["kind"]] += 1
 		else:
 			counts[it["grade"]] += 1
-	assert_almost_eq(counts["gold"] * 100.0 / n, 50.0, 1.5)
+	assert_almost_eq(counts["gold"] * 100.0 / n, 45.0, 1.5)
 	assert_almost_eq(counts[0] * 100.0 / n, 30.0, 1.5)
 	assert_almost_eq(counts[1] * 100.0 / n, 15.0, 1.5)
 	assert_almost_eq(counts[2] * 100.0 / n, 5.0, 1.5)
+	assert_almost_eq(counts["cores"] * 100.0 / n, 5.0, 1.5, "133 §3: 광고 상자(일반)에서 코어 5%")
 
 
 func test_cards_are_of_grade() -> void:
@@ -101,10 +102,12 @@ func test_cards_are_of_grade() -> void:
 
 func test_probability_rows_text() -> void:
 	var rows := BoxOpener.probability_rows(meta, "normal")
-	assert_eq(rows.size(), 4)
-	assert_eq(rows[0]["percent_text"], "50.00%")
+	assert_eq(rows.size(), 5)
+	assert_eq(rows[0]["percent_text"], "45.00%")
 	assert_eq(rows[3]["percent_text"], "5.00%")
 	assert_eq(rows[3]["item"], {"kind": "cards", "grade": 2, "count": 1})
+	assert_eq(rows[4]["item"], {"kind": "cores", "min": 1, "max": 1})
+	assert_eq(rows[4]["percent_text"], "5.00%")
 	var leg := BoxOpener.probability_rows(meta, "legendary")
 	assert_eq(leg[0]["guaranteed"], true)
 	assert_eq(leg[0]["percent_text"], "100.00%")
