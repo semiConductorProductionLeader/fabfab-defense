@@ -43,7 +43,58 @@ func test_hides_native_text_only_with_icon() -> void:
 	assert_false(b.has_theme_color_override("font_color"), "아이콘을 빼면 덮어쓰기 지움")
 	assert_eq(b.get_theme_color("font_color"), UiTheme.TEXT)
 	var plain := _btn(Vector2(270, 100), "확인", UiButton.ICON_LEFT, 34, "")
-	assert_false(plain.has_theme_color_override("font_color"))
+	assert_false(plain.has_theme_color_override("font_color"), "base_font 없는 글자 버튼은 기본 글자 그대로")
+
+
+## 159 §4: UiKit 글자 버튼은 기본 글자를 숨기고 직접 그린다 (외곽선 + 그림자). 글자는 내용 칸 가운데
+func test_plain_text_drawn_by_button_with_shadow() -> void:
+	var b := UiKit.button(_host(), Vector2.ZERO, Vector2(300, 120), "확인", 34) as UiButton
+	assert_eq(b.get_theme_color("font_color").a, 0.0)
+	assert_eq(b.get_theme_color("font_outline_color").a, 0.0)
+	var p := b.layout_parts()
+	assert_true(p["show_text"])
+	var c := _content(b)
+	var fs: int = p["font_size"]
+	var f := b.get_theme_font("font")
+	assert_almost_eq(p["text_pos"].x + _text_w(b, fs) / 2.0, c.get_center().x, 1.0, "가로 가운데")
+	var mid: float = p["text_pos"].y - (f.get_ascent(fs) - f.get_descent(fs)) / 2.0
+	assert_almost_eq(mid, c.get_center().y, 1.0, "세로 가운데")
+	assert_gt(p["outline_size"], UiTheme.OUTLINE_SIZE, "굵은 외곽선")
+	assert_gt(p["shadow_offset"].y, 0.0, "아래 그림자")
+	assert_gt(p["shadow_color"].a, 0.5)
+	b.text = ""
+	assert_false(b.layout_parts()["show_text"])
+	b.text = "확인"
+	b.disabled = true
+	assert_eq(b.layout_parts()["shadow_color"].a, 0.0, "꺼지면 그림자 없음 (납작하게)")
+	assert_eq(b.layout_parts()["outline_color"], UiTheme.DISABLED_OUTLINE, "꺼지면 흐린 외곽선")
+
+
+## 159 §3: 누르면(토글 아님) 같은 색 눌린 젤리 — 턱이 줄고 내용이 PRESS_SHIFT만큼 내려감
+func test_momentary_press_uses_same_color_down_kit() -> void:
+	var host := _host()
+	var b := UiKit.button(host, Vector2.ZERO, Vector2(300, 120), "확인", 34, "", &"PrimaryButton")
+	b.button_down.emit()
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("pressed")), "btn_green_down")
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("hover_pressed")), "btn_green_down")
+	assert_eq(b.get_theme_stylebox("pressed").content_margin_top,
+		b.get_theme_stylebox("normal").content_margin_top + UiTheme.PRESS_SHIFT)
+	b.button_up.emit()
+	# 등급 카드는 등급 색 눌림
+	var g := UiKit.button(host, Vector2.ZERO, Vector2(240, 300), "", 34)
+	UiKit.grade_card(g, 3)
+	g.button_down.emit()
+	assert_eq(UiTheme.kit_name(g.get_theme_stylebox("pressed")), "btn_purple_down")
+
+
+## 159 §3: 켜진 토글(선택된 탭)은 노란 눌린 젤리 그대로
+func test_toggle_keeps_yellow_down() -> void:
+	var b := UiKit.button(_host(), Vector2.ZERO, Vector2(260, 180), "탭", 34)
+	b.toggle_mode = true
+	b.set_pressed_no_signal(true)
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("pressed")), "btn_yellow_down")
+	b.button_down.emit()
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("pressed")), "btn_yellow_down", "토글은 누를 때도 노랑")
 
 
 func test_left_group_is_centered() -> void:
@@ -132,7 +183,7 @@ func test_disabled_colors() -> void:
 	assert_eq(b.layout_parts()["text_color"], UiTheme.TEXT)
 	b.disabled = true
 	assert_eq(b.layout_parts()["icon_color"], UiTheme.DISABLED_ICON)
-	assert_eq(b.layout_parts()["text_color"], UiTheme.TEXT_DIM)
+	assert_eq(b.layout_parts()["text_color"], UiTheme.DISABLED_TEXT, "159 §3")
 
 
 func test_text_change_redraws() -> void:

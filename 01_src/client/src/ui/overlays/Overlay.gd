@@ -53,6 +53,7 @@ func build_panel(pos: Vector2, panel_size: Vector2, title: String) -> void:
 	ribbon.theme = UiTheme.shared()
 	panel.add_child(ribbon)
 	title_label = UiKit.label(ribbon, Vector2.ZERO, Vector2.ZERO, TITLE_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	title_label.theme_type_variation = &"ButtonLabel"  # 젤리 리본 글자 = 버튼 글자 (159 §4)
 	set_ribbon(rw, RIBBON_H, TITLE_FONT, "btn_red")
 	close_button = UiKit.icon_button(panel, Vector2(panel_size.x - CLOSE_IN, CLOSE_Y), Vector2(CLOSE_SIZE, CLOSE_SIZE), "close", &"RedButton")
 	close_button.tooltip_text = tr("CLOSE")
@@ -67,7 +68,7 @@ func set_ribbon(w: float, h: float, font_size: int, kit: String) -> void:
 	ribbon.size = Vector2(w, h)
 	ribbon.add_theme_stylebox_override("panel", UiTheme.kit_box(kit, UiTheme.BUTTON_FALLBACK["RedButton"] if kit == "btn_red" else UiTheme.DISABLED))
 	title_label.position = Vector2(12, 4)
-	title_label.size = Vector2(w - 24, h - 20)
+	title_label.size = Vector2(w - 24, h - 28)  # 젤리 스킨의 면 가운데 (아래 턱 위, 159 §5)
 	set_title(title_label.text)
 
 

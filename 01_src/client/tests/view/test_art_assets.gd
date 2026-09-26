@@ -689,8 +689,9 @@ func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	assert_eq(m.size(), 13)
-	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint", "bar_track", "bar_green", "bar_blue"]:
+	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22
+	assert_eq(m.size(), 22)
+	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint", "bar_track", "bar_green", "bar_blue", "btn_off"]:
 		assert_true(m.has(n), n)
 	for n: String in m:
 		var tex: Texture2D = load(UiTheme.KIT_DIR + n + ".png")
@@ -714,11 +715,33 @@ func test_ui_kit_skins() -> void:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(w / 2, y)):
 					bad = true
 		var my := (t + h - b) / 2
-		for y in range(t, h - b):
+		# 젤리 버튼(159 §2)은 세로 가운데 칸에 광택 띠가 있어 버튼 높이에 비례해 늘어난다 → 가로 열만 본다
+		for y in (range(t, h - b) if not n.begins_with("btn_") else []):
 			for x in w:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(x, my)):
 					bad = true
 		assert_false(bad, "%s 늘어나는 칸이 한결같다" % n)
+
+
+## 159 §2: 젤리 버튼 — 면 색(가운데) = 등급 색, 가운데 칸 위쪽이 광택(면보다 밝음), 아래 턱(면보다 어두움),
+## 가로로 늘어나는 열은 한결같다 (세로 가운데 칸은 광택 띠가 비례해 늘도록 두 색)
+func test_jelly_button_shape() -> void:
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiTheme.KIT_DIR + "kit.json"))
+	for g in UiTheme.GRADE_KITS.size():
+		var img: Image = (load(UiTheme.KIT_DIR + UiTheme.GRADE_KITS[g] + ".png") as Texture2D).get_image()
+		assert_eq(img.get_pixel(img.get_width() / 2, img.get_height() / 2), ViewPalette.grade_color(g), UiTheme.GRADE_KITS[g])
+	for k: String in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey"]:
+		var img: Image = (load(UiTheme.KIT_DIR + k + ".png") as Texture2D).get_image()
+		var x := img.get_width() / 2
+		var t := int(m[k]["top"])
+		var b := int(m[k]["bottom"])
+		var face := img.get_pixel(x, img.get_height() / 2)
+		var gloss := img.get_pixel(x, t + 1)
+		var lip := img.get_pixel(x, img.get_height() - b + (b / 2))
+		assert_gt(gloss.get_luminance(), face.get_luminance() + 0.05, "%s 광택" % k)
+		assert_lt(lip.get_luminance(), face.get_luminance() - 0.08, "%s 턱" % k)
+	var off: Image = (load(UiTheme.KIT_DIR + "btn_off.png") as Texture2D).get_image()
+	assert_lt(off.get_pixel(off.get_width() / 2, off.get_height() / 2).s, 0.15, "꺼짐은 색이 빠진 회색")
 
 
 ## 완전 투명끼리는 같다 (가져오기의 fix_alpha_border가 투명 픽셀 RGB를 이웃 색으로 채움)

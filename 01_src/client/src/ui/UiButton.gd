@@ -38,13 +38,16 @@ var icon_px := 0:
 var base_font := 0:
 	set(v):
 		base_font = v
-		clip_text = v > 0 or icon_tex != null
+		_hide_native_text()
 		queue_redraw()
 var _squish: Tween
+## 누를 때 끼운 같은 색 눌린 스타일 (159 §3) — 내 것만 지운다
+var _own_press := false
 
 
 func _init() -> void:
 	pivot_offset_ratio = Vector2(0.5, 0.5)
+	button_down.connect(_sink)
 	button_down.connect(_press_to.bind(PRESS_SCALE, PRESS_IN))
 	button_up.connect(_press_to.bind(1.0, PRESS_OUT))
 
@@ -77,17 +80,36 @@ func _has_point(point: Vector2) -> bool:
 	return d.x <= c.x and d.y <= c.y
 
 
+## 누르면 (토글이 아니면) 지금 바탕과 같은 색의 눌린 젤리로: 턱이 줄고 면이 내려간다 (159 §3).
+## 토글(탭 등)은 테마의 노란 눌림 그대로 — 켜진 토글과 같은 모양. 등급 카드처럼 바탕을 바꾼 버튼도 그 색으로 눌린다
+func _sink() -> void:
+	var down: StyleBox = null if toggle_mode else UiTheme.press_box(get_theme_stylebox(&"normal"))
+	if down != null:
+		add_theme_stylebox_override(&"pressed", down)
+		add_theme_stylebox_override(&"hover_pressed", down)
+		_own_press = true
+	elif _own_press:
+		remove_theme_stylebox_override(&"pressed")
+		remove_theme_stylebox_override(&"hover_pressed")
+		_own_press = false
+
+
 func set_icon_tex(tex: Texture2D) -> void:
 	icon_tex = tex
-	# 숨긴 기본 글자가 최소 크기를 키우지 않게 (넘치면 글자를 줄여 맞춘다 — 최종 리뷰 I-1)
-	clip_text = tex != null or base_font > 0
-	# 아이콘이 있으면 기본 글자를 숨기고 직접 그린다
+	_hide_native_text()
+	queue_redraw()
+
+
+## 아이콘이 있거나 글자 맞춤(base_font) 버튼이면 기본 글자를 숨기고 직접 그린다 (외곽선 + 그림자, 159 §4).
+## 숨긴 기본 글자가 최소 크기를 키우지 않게 clip (넘치면 글자를 줄여 맞춘다 — 최종 리뷰 I-1)
+func _hide_native_text() -> void:
+	var own := icon_tex != null or base_font > 0
+	clip_text = own
 	for c in _HIDDEN_COLORS:
-		if tex != null:
+		if own:
 			add_theme_color_override(c, Color.TRANSPARENT)
 		else:
 			remove_theme_color_override(c)
-	queue_redraw()
 
 
 ## 그릴 자리 (55 §2-2). 테스트도 이것을 본다.
@@ -97,17 +119,22 @@ func layout_parts() -> Dictionary:
 		"icon": Rect2(), "text_pos": Vector2.ZERO, "font_size": get_theme_font_size(&"font_size"),
 		"show_text": false,
 		"icon_color": UiTheme.DISABLED_ICON if off else Color.WHITE,
-		"text_color": UiTheme.TEXT_DIM if off else UiTheme.TEXT,
+		"text_color": UiTheme.DISABLED_TEXT if off else UiTheme.TEXT,
 	}
 	if icon_tex == null:
 		if base_font > 0 and text != "":
 			var pf := get_theme_font(&"font")
 			var pt := atr(text)
-			var w := _content_rect().size.x
+			var pc := _content_rect()
 			var f := base_font
-			while f > MIN_FONT and pf.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x > w:
+			while f > MIN_FONT and pf.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x > pc.size.x:
 				f = maxi(MIN_FONT, f - 2)
 			parts["font_size"] = f
+			parts["show_text"] = true
+			var ptw := pf.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x
+			parts["text_pos"] = Vector2(pc.get_center().x - ptw / 2.0,
+				pc.get_center().y + (pf.get_ascent(f) - pf.get_descent(f)) / 2.0)
+		_text_style(parts, off)
 		return parts
 	var c := _content_rect()
 	var font := get_theme_font(&"font")
@@ -147,27 +174,49 @@ func layout_parts() -> Dictionary:
 		parts["icon"] = Rect2(Vector2(left, floorf(cy - ip / 2.0)), Vector2(ip, ip))
 		parts["text_pos"] = Vector2(left + ip + GAP, cy + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0)
 	parts["font_size"] = fs
+	_text_style(parts, off)
 	return parts
 
 
+## 글자 외곽선 굵기·그림자 (159 §4): 글자 크기에 비례 (작은 글자가 뭉개지지 않게), 꺼지면 그림자 없음
+func _text_style(parts: Dictionary, off: bool) -> void:
+	var fs: int = parts["font_size"]
+	parts["outline_size"] = clampi(roundi(fs * 0.2), UiTheme.OUTLINE_SIZE + 1, UiTheme.BTN_OUTLINE_SIZE + 2)
+	parts["shadow_offset"] = Vector2(0, clampi(roundi(fs * 0.09), 3, 6))
+	parts["shadow_color"] = Color.TRANSPARENT if off else UiTheme.BTN_SHADOW_COLOR
+	parts["outline_color"] = UiTheme.DISABLED_OUTLINE if off else UiTheme.OUTLINE
+
+
 func _draw() -> void:
-	if icon_tex == null:
-		# 글자만 있는 버튼: 칸에 맞춘 크기로 기본 글자를 그린다 (다음 그리기부터)
-		var f: int = layout_parts()["font_size"]
-		if base_font > 0 and f != get_theme_font_size(&"font_size"):
-			add_theme_font_size_override(&"font_size", f)
-			# 그리는 중에 바꾼 크기는 Button이 글자 모양을 다시 잡지 않는다 (잘려 보임) → 그리기 뒤에 알린다
-			notification.call_deferred(NOTIFICATION_THEME_CHANGED)
-		return
 	var p := layout_parts()
-	draw_texture_rect(icon_tex, p["icon"], false, p["icon_color"])
+	if icon_tex == null:
+		if base_font <= 0:
+			return
+		# 글자만 있는 버튼: 칸에 맞춘 크기를 테마 크기에도 둔다 (최소 크기·테스트가 같은 크기를 보게)
+		var f: int = p["font_size"]
+		if f != get_theme_font_size(&"font_size"):
+			add_theme_font_size_override(&"font_size", f)
+			notification.call_deferred(NOTIFICATION_THEME_CHANGED)
+	else:
+		draw_texture_rect(icon_tex, p["icon"], false, p["icon_color"])
 	if p["show_text"]:
-		var font := get_theme_font(&"font")
-		var txt := atr(text)
-		var fs: int = p["font_size"]
-		draw_string_outline(font, p["text_pos"], txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
-			UiTheme.OUTLINE_SIZE, UiTheme.OUTLINE)
-		draw_string(font, p["text_pos"], txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, p["text_color"])
+		_draw_text(p)
+
+
+## 그림자(외곽선 모양째 아래로) → 외곽선 → 글자 (159 §4)
+func _draw_text(p: Dictionary) -> void:
+	var font := get_theme_font(&"font")
+	var txt := atr(text)
+	var fs: int = p["font_size"]
+	var pos: Vector2 = p["text_pos"]
+	var ol: int = p["outline_size"]
+	var sc: Color = p["shadow_color"]
+	if sc.a > 0.0:
+		var sp: Vector2 = pos + p["shadow_offset"]
+		draw_string_outline(font, sp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ol, sc)
+		draw_string(font, sp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sc)
+	draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ol, p["outline_color"])
+	draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, p["text_color"])
 
 
 ## 지금 그리기 상태 스타일의 내용 칸 (눌림이면 PRESS_SHIFT만큼 아래)

@@ -128,7 +128,9 @@ static func _variation_of(kit: String) -> String:
 ## 판 위 가운데 글자 (스킨 아래 두께만큼 올림)
 func _badge(parent: Control, pos: Vector2, sz: Vector2, kit: String, text: String, font_size: int) -> Panel:
 	var b := _kit_panel(parent, pos, sz, kit)
-	var l := UiKit.label(b, Vector2(8, 0), Vector2(sz.x - 16, sz.y - 10), font_size, HORIZONTAL_ALIGNMENT_CENTER)
+	# 글자 칸 = 젤리 스킨의 면 (아래 턱 위, 159 §5)
+	var l := UiKit.label(b, Vector2(8, 0), Vector2(sz.x - 16, sz.y - 20), font_size, HORIZONTAL_ALIGNMENT_CENTER)
+	l.theme_type_variation = &"ButtonLabel"
 	l.text = text
 	_shrink_to_fit(l)
 	return b
