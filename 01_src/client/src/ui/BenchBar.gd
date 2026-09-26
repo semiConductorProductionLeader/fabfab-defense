@@ -1,7 +1,7 @@
 class_name BenchBar
 extends Control
 ## 보관함 칸 (구현사항 09 §6, 59 §4). 활성 구역 플레이어의 보관함을 보여 준다.
-## 빈 칸은 흐린 칸 번호, 유닛 칸은 아래에 등급 막대.
+## 빈 칸은 움푹한 홈 + 작은 흐린 칸 번호 (191 §3-2), 유닛 칸은 아래에 등급 막대.
 ## 칸 수는 두 플레이어 중 큰 보관함 (웨이퍼 이송 로봇, 151 §5). 5칸 넘으면 폭 1080에 맞춰 줄이고, 보관함이 작은 플레이어면 남는 칸을 숨긴다.
 
 const SLOT := 170.0
@@ -13,10 +13,16 @@ const WIDE_MARGIN := 30.0
 const WIDE_GAP := 14.0
 ## 선택 테두리 모서리 둥글기 — 스킨 모서리와 맞춤 (59 §4)
 const SELECT_RADIUS := 20
+## 빈 칸 홈 여백·번호 글자 (191 §3-2, 전 번호 56)
+const WELL_INSET := 18.0
+const NUMBER_FONT := 40
+const WELL_ALPHA := 0.12
 
 var _panels: Array[Panel] = []
 var _icons: Array[TextureRect] = []
 var _numbers: Array[Label] = []
+## 빈 칸 홈 (191 §3-2)
+var _wells: Array[Panel] = []
 var _grade_bars: Array[ColorRect] = []
 ## 탭으로 고른 칸 (-1이면 없음, 구현사항 21 §3)
 var selected_index := -1
@@ -37,6 +43,7 @@ func build(n: int) -> void:
 	_panels.clear()
 	_icons.clear()
 	_numbers.clear()
+	_wells.clear()
 	_grade_bars.clear()
 	selected_index = -1
 	var slot := SLOT
@@ -50,6 +57,17 @@ func build(n: int) -> void:
 	for i in n:
 		var pos := Vector2(margin + i * (slot + gap), TOP)
 		_panels.append(UiKit.panel(self, pos, Vector2(slot, slot), UiTheme.SLOT))
+		var well := Panel.new()
+		var wsb := StyleBoxFlat.new()
+		wsb.bg_color = Color(UiTheme.INK, WELL_ALPHA)  # 크림 칸 위 옅은 그늘
+		wsb.set_corner_radius_all(roundi(16 * k))
+		well.add_theme_stylebox_override("panel", wsb)
+		# 칸 스킨 아래 턱을 뺀 윗면 안쪽
+		well.position = pos + Vector2(WELL_INSET, WELL_INSET) * k
+		well.size = Vector2(slot - 2 * WELL_INSET * k, slot - UiTheme.SKIN_MARGIN_BOTTOM - 2 * WELL_INSET * k + 8)
+		well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(well)
+		_wells.append(well)
 		var t := TextureRect.new()
 		t.position = pos + Vector2(12, 12) * k
 		t.size = Vector2(slot - 24 * k, slot - 24 * k)
@@ -58,9 +76,9 @@ func build(n: int) -> void:
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(t)
 		_icons.append(t)
-		var num := UiKit.label(self, pos, Vector2(slot, slot - UiTheme.SKIN_MARGIN_BOTTOM + 8), roundi(56 * k), HORIZONTAL_ALIGNMENT_CENTER)
+		var num := UiKit.label(self, pos, Vector2(slot, slot - UiTheme.SKIN_MARGIN_BOTTOM + 8), roundi(NUMBER_FONT * k), HORIZONTAL_ALIGNMENT_CENTER)
 		num.text = str(i + 1)
-		num.modulate = Color(UiTheme.TEXT_DIM, 0.45)
+		num.modulate = Color(UiTheme.TEXT_DIM, 0.35)
 		_numbers.append(num)
 		var bar := ColorRect.new()
 		bar.position = pos + Vector2(24 * k, slot - UiTheme.SKIN_MARGIN_BOTTOM - 16)
@@ -96,6 +114,7 @@ func refresh(p: PlayerState, vd: ViewData) -> void:
 		_icons[i].visible = shown
 		if not shown:
 			_numbers[i].visible = false
+			_wells[i].visible = false
 			_grade_bars[i].visible = false
 			if selected_index == i:
 				set_selected(-1)
@@ -103,6 +122,7 @@ func refresh(p: PlayerState, vd: ViewData) -> void:
 		var u: UnitState = p.bench[i]
 		_icons[i].texture = vd.unit_texture(u.def.id) if u != null else null
 		_numbers[i].visible = u == null
+		_wells[i].visible = u == null
 		_grade_bars[i].visible = u != null
 		var c := UiTheme.SLOT
 		if u != null:
@@ -117,6 +137,10 @@ func icon_texture(i: int) -> Texture2D:
 
 func number_label(i: int) -> Label:
 	return _numbers[i]
+
+
+func well(i: int) -> Panel:
+	return _wells[i]
 
 
 func grade_bar(i: int) -> ColorRect:

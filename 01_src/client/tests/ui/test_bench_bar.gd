@@ -55,3 +55,29 @@ func test_hides_slots_beyond_player_bench() -> void:
 	assert_true(b.slot_visible(6))
 	assert_eq(b.slot_at(b.slot_center(6)), 6)
 	remove_child(b)
+
+
+## 191 §3-2: 빈 칸은 움푹한 홈 + 작은 흐린 번호, 유닛 칸은 둘 다 숨김
+func test_empty_slot_well_and_small_number() -> void:
+	for n in [5, 7]:
+		var b := _bar(n)
+		add_child(b)
+		var vd := ViewData.new(DataFiles.load_raw())
+		var p := _player(n)
+		b.refresh(p, vd)
+		for i in n:
+			var w: Control = b.well(i)
+			assert_true(w.visible, "홈 %d/%d" % [i, n])
+			assert_true(b.slot_rect(i).encloses(Rect2(w.global_position, w.size)), "홈이 칸 안 %d/%d" % [i, n])
+			var num := b.number_label(i)
+			assert_true(num.visible)
+			assert_eq(num.text, str(i + 1))
+			assert_lte(num.get_theme_font_size("font_size"), UiTheme.fs(40), "번호는 작게")
+		var u := UnitState.new()
+		u.def = TestSim.defs().unit_by_id["silicon"]
+		p.bench[0] = u
+		b.refresh(p, vd)
+		assert_false(b.well(0).visible, "유닛 칸은 홈 숨김")
+		assert_false(b.number_label(0).visible)
+		assert_true(b.well(1).visible)
+		remove_child(b)

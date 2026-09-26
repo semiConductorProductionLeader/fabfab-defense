@@ -27,15 +27,16 @@
  {
   "out": "assets/sprites/ui/cur_diamonds.png",
   "args": {
-   "description": "faceted cyan diamond gem, classic brilliant cut shape, sparkle",
+   "description": "one single chunky rounded cyan crystal gem, the same gem as in the reference pile but only one, seen from a slight top-down three-quarter angle, smooth bulging faceted shape, dark teal outline, white glints, one tiny sparkle, mobile game currency icon",
    "width": 32,
    "height": 32,
-   "no_background": true,
-   "view": "side",
-   "outline": "single color black outline",
-   "detail": "medium detail"
+   "no_background": true
   },
-  "tool": "create_image_pixen"
+  "style_image": "assets/sprites/shop/dia_s.png",
+  "reference_image": "assets/sprites/shop/dia_s.png",
+  "pick": 3,
+  "note": "191 §1: style_image_base64·reference_images 로 dia_s.png 를 넣었다 (gen_images.py는 이 둘을 안 넣는다 — 다시 만들 땐 직접 호출)",
+  "tool": "create_image_pro"
  },
  {
   "out": "assets/sprites/ui/cur_cores.png",

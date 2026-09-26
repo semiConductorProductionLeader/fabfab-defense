@@ -120,8 +120,9 @@
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/cur_diamonds.png": {
-  "job_id": "369dc7fe-a4e7-4d9a-9989-4737ecd04f3d",
-  "tool": "create_image_pixen"
+  "job_id": "7638f80b-256a-4c14-827c-0206be4ac500",
+  "tool": "create_image_pro",
+  "index": 3
  },
  "assets/sprites/ui/cur_gold.png": {
   "job_id": "c65fc073-4d26-4cd3-a4e6-631d975f18b3",
