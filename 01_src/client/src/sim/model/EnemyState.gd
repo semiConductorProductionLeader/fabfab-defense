@@ -14,6 +14,12 @@ var wave_number: int
 var slow_bp: int = SimConst.BP
 var slow_ticks: int = 0
 var stun_ticks: int = 0
+## 취약: 받는 피해 배율과 남은 틱 (구현사항 141 §3)
+var vuln_bp: int = SimConst.BP
+var vuln_ticks: int = 0
+## 과열: 남은 지속 피해 총량과 남은 틱 (141 §3)
+var burn_left: int = 0
+var burn_ticks: int = 0
 ## 기믹 상태 (구현사항 07 §5)
 var dash_ticks: int = 0
 var armor_charges: int = 0

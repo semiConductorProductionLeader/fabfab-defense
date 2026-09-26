@@ -144,7 +144,7 @@
     "splash_radius": 0,
     "sell_price": 18,
     "skill_ids": [
-      "alloy_castoff"
+      "alloy_fracture"
     ]
   },
   {
@@ -184,7 +184,7 @@
     "splash_radius": 0,
     "sell_price": 18,
     "skill_ids": [
-      "conductor_flow"
+      "conductor_arc"
     ]
   },
   {
@@ -224,7 +224,7 @@
     "splash_radius": 0,
     "sell_price": 18,
     "skill_ids": [
-      "etching_residue"
+      "etching_acid"
     ]
   },
   {
@@ -385,7 +385,7 @@
     "splash_radius": 0,
     "sell_price": 80,
     "skill_ids": [
-      "gpu_parallel",
+      "gpu_parallel_render",
       "gpu_pipeline_crit"
     ]
   },
@@ -407,7 +407,7 @@
     "sell_price": 80,
     "skill_ids": [
       "ram_cache_hit",
-      "ram_dispatch"
+      "ram_overclock"
     ]
   },
   {
@@ -419,7 +419,7 @@
     },
     "grade": 3,
     "attack_type": 2,
-    "damage": 45,
+    "damage": 60,
     "range": 3500,
     "attack_interval_ms": 1429,
     "pierce_chain": 4,
@@ -482,7 +482,7 @@
     },
     "grade": 4,
     "attack_type": 1,
-    "damage": 200,
+    "damage": 300,
     "range": 3000,
     "attack_interval_ms": 2000,
     "pierce_chain": 1,
@@ -490,7 +490,7 @@
     "splash_radius": 0,
     "sell_price": 200,
     "skill_ids": [
-      "gaming_pc_full_power",
+      "gaming_pc_overheat",
       "gaming_pc_gpu_burst",
       "gaming_pc_bsod"
     ]
@@ -504,7 +504,7 @@
     },
     "grade": 4,
     "attack_type": 0,
-    "damage": 250,
+    "damage": 420,
     "range": 4000,
     "attack_interval_ms": 1429,
     "pierce_chain": 1,
@@ -526,7 +526,7 @@
     },
     "grade": 4,
     "attack_type": 2,
-    "damage": 80,
+    "damage": 210,
     "range": 4000,
     "attack_interval_ms": 1250,
     "pierce_chain": 5,
@@ -535,7 +535,7 @@
     "sell_price": 200,
     "skill_ids": [
       "supercomp_overflow",
-      "supercomp_mass_calc",
+      "supercomp_analysis",
       "supercomp_final_calc"
     ]
   },
@@ -548,7 +548,7 @@
     },
     "grade": 4,
     "attack_type": 1,
-    "damage": 150,
+    "damage": 250,
     "range": 3500,
     "attack_interval_ms": 1667,
     "pierce_chain": 1,
@@ -570,7 +570,7 @@
     },
     "grade": 4,
     "attack_type": 2,
-    "damage": 120,
+    "damage": 230,
     "range": 4000,
     "attack_interval_ms": 1667,
     "pierce_chain": 4,

@@ -9,11 +9,13 @@ static func init_gimmick(e: EnemyState) -> void:
 	e.hack_cd = e.def.g_interval_ticks if e.def.gimmick_type == SimConst.Gimmick.HACK else 0
 
 
-## 피해 적용. 죽은 적은 무시한다. 장갑 → 대시 순서. 실제로 들어간 피해를 돌려준다.
+## 피해 적용. 죽은 적은 무시한다. 취약 → 장갑 → 대시 순서. 실제로 들어간 피해를 돌려준다.
 static func damage(e: EnemyState, amount: int) -> int:
 	if e.hp <= 0:
 		return 0
 	var d := e.def
+	if e.vuln_ticks > 0:
+		amount = amount * e.vuln_bp / SimConst.BP
 	if d.gimmick_type == SimConst.Gimmick.ARMOR and e.armor_charges > 0:
 		amount = amount * (SimConst.BP - d.g_reduction_bp) / SimConst.BP
 		e.armor_charges -= 1
@@ -30,6 +32,33 @@ static func slow(e: EnemyState, speed_bp: int, ticks: int) -> void:
 	if speed_bp < e.slow_bp or e.slow_ticks <= 0:
 		e.slow_bp = speed_bp
 	e.slow_ticks = maxi(e.slow_ticks, ticks)
+
+
+## 취약 (141 §3): 더 강하거나(큰 bp) 기존 취약이 끝났으면 배율을 바꾸고, 남은 틱은 큰 쪽 (감속과 같은 갱신).
+static func vuln(e: EnemyState, dmg_bp: int, ticks: int) -> void:
+	if e.hp <= 0:
+		return
+	if dmg_bp > e.vuln_bp or e.vuln_ticks <= 0:
+		e.vuln_bp = dmg_bp
+	e.vuln_ticks = maxi(e.vuln_ticks, ticks)
+
+
+## 과열 (141 §3): 총량은 쌓이고, 남은 틱은 큰 쪽.
+static func burn(e: EnemyState, total: int, ticks: int) -> void:
+	if e.hp <= 0 or ticks <= 0:
+		return
+	e.burn_left += total
+	e.burn_ticks = maxi(e.burn_ticks, ticks)
+
+
+## 과열 한 틱: 남은 총량 ÷ 남은 틱만큼 HP를 바로 깎는다 (취약·장갑·대시를 거치지 않음). 마지막 틱에 나머지까지.
+static func burn_tick(e: EnemyState) -> void:
+	if e.burn_ticks <= 0:
+		return
+	var d := e.burn_left / e.burn_ticks
+	e.hp -= d
+	e.burn_left -= d
+	e.burn_ticks -= 1
 
 
 static func stun(e: EnemyState, ticks: int) -> void:

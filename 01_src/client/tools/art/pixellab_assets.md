@@ -70,6 +70,11 @@
 | `assets/sprites/fx/skill_zap.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `54e582fd-2784-4f6a-a05a-75ad50fbbc82` → `6e6a233e-f025-44b1-bd9f-55a405bd3ef2` |
 | `assets/sprites/fx/skill_execute.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `bf78fcf0-f13c-4d30-bfca-2e6cddea4f13` → `fec5cce2-34db-44bf-8474-ffcf30d6641d` |
 
+| `assets/sprites/fx/skill_vuln.png` (9b, 141 §5) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `2c2710ef-7954-40e9-8211-be63e92d31f0` → `9456788f-8bac-41bc-936c-d5137b769420` |
+| `assets/sprites/fx/skill_burn.png` (9b, 141 §5) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `acf0dd07-dcae-4964-b131-2594d05c64c9` → `d2431e57-3490-48b6-a8a8-c658b20598de` |
+| `assets/sprites/ui/skill/vuln.png` (9b, 141 §5) | create_image_pixen | `ca91c61f-3a3c-4d55-811c-b01ba6168def` |
+| `assets/sprites/ui/skill/burn.png` (9b, 141 §5) | create_image_pixen | `23b2b5e4-aa58-467c-973a-e22d6ad16acc` |
+
 스킬 시트 메모: crit·haste 첫 설명은 불투명 바탕, stun은 고리로 나와 설명을 바꿔 다시 만들었다 (crit은 X자 칼 두 자루로 나옴 — 치명타로 읽혀 채택).
 
 ## 7b 쿼터뷰 이미지 (2026-09-25)

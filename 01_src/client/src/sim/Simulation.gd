@@ -95,6 +95,7 @@ func compute_hash() -> int:
 	for e in s.enemies:
 		h.add_ints([e.id, e.def.index, e.loop_id, e.progress, e.hp, e.max_hp, e.wave_number])
 		h.add_ints([e.slow_bp, e.slow_ticks, e.stun_ticks, e.dash_ticks, e.armor_charges, e.regen_acc, int(e.phase2), e.hack_cd])
+		h.add_ints([e.vuln_bp, e.vuln_ticks, e.burn_left, e.burn_ticks])
 	return h.value
 
 

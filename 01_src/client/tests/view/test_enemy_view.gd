@@ -145,3 +145,27 @@ func test_body_center_without_sheet_is_position() -> void:
 	var v := _view(_enemy("no_such_enemy"))
 	v.move_to(Vector2(300, 500))
 	assert_eq(v.body_center(), Vector2(300, 500))
+
+
+## 141 §5: 취약은 보라, 과열은 주황 색조 (둘이 다르고, 풀리면 흰색)
+func test_vuln_and_burn_tint() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	var v := _view(e)
+	e.vuln_ticks = 5
+	v.update_from(e)
+	v.advance(0.0)
+	var vc := v.sprite.modulate
+	assert_ne(vc, Color.WHITE, "취약 색조")
+	assert_gt(vc.b, vc.g, "보라 쪽")
+	e.vuln_ticks = 0
+	e.burn_ticks = 5
+	v.update_from(e)
+	v.advance(0.0)
+	var bc := v.sprite.modulate
+	assert_ne(bc, Color.WHITE, "과열 색조")
+	assert_gt(bc.r, bc.b, "주황 쪽")
+	e.burn_ticks = 0
+	v.update_from(e)
+	v.advance(0.0)
+	assert_eq(v.sprite.modulate, Color.WHITE)

@@ -62,6 +62,10 @@ SKILL_E_STUN_AREA,주변 {r}칸 적 기절 {d}초,Stuns enemies within {r} tiles
 SKILL_E_GLOBAL,모든 적에게 피해 {m}%,{m}% damage to all enemies,全ての敵に {m}%ダメージ
 SKILL_E_CHAIN,{h}번 튕기는 공격 (튕길 때마다 {k}%),Bounces {h} times ({k}% per bounce),{h}回跳ねる攻撃（跳ねるたびに {k}%）
 SKILL_E_EXECUTE,체력 {t}% 이하 적 즉시 처치,Instantly defeats enemies under {t}% HP,HP{t}%以下の敵を即撃破
+SKILL_E_VULN,적이 받는 피해 +{v}% ({d}초),Enemy takes +{v}% damage ({d}s),敵の被ダメージ +{v}%（{d}秒）
+SKILL_E_VULN_AREA,주변 {r}칸 적이 받는 피해 +{v}% ({d}초),Enemies within {r} tiles take +{v}% damage ({d}s),周囲{r}マスの敵の被ダメージ +{v}%（{d}秒）
+SKILL_E_BURN,과열: {d}초 동안 피해 {m}%,Overheat: {m}% damage over {d}s,オーバーヒート: {d}秒間で {m}%ダメージ
+SKILL_E_BURN_AREA,주변 {r}칸 적 과열: {d}초 동안 피해 {m}%,Overheats enemies within {r} tiles: {m}% damage over {d}s,周囲{r}マスの敵をオーバーヒート: {d}秒間で {m}%ダメージ
 BONUS_SHORT,{what} +{pct}%,{what} +{pct}%,{what} +{pct}%
 DETAIL_BONUS,레벨 보너스,Level bonuses,レベルボーナス
 UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},Lv {lv}/{max}

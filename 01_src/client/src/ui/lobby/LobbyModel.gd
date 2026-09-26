@@ -79,9 +79,10 @@ static func stat_rows(p: Profile, meta: MetaDefs, defs: Defs, unit_id: String) -
 
 
 ## 효과(SimConst.Effect 순서) → 아이콘 (ui/skill/) · 종류 스킨 (117 §4)
-const SKILL_ICONS := ["burst", "crit", "aoe", "haste", "coin", "buff", "slow", "stun", "global", "chain", "execute"]
+const SKILL_ICONS := ["burst", "crit", "aoe", "haste", "coin", "buff", "slow", "stun", "global", "chain", "execute",
+	"vuln", "burn"]
 const SKILL_KITS := ["btn_red", "btn_red", "btn_red", "btn_green", "btn_yellow", "btn_green", "btn_blue", "btn_blue",
-	"btn_red", "btn_red", "btn_red"]
+	"btn_red", "btn_red", "btn_red", "btn_blue", "btn_red"]
 
 
 ## 스킬 줄 (117 §4): {id, icon, kit, trigger, desc}. 이 유닛의 영구 강화 스킬 위력·발동 확률을 반영 (판 안 등급 강화는 뺌)
@@ -118,11 +119,11 @@ static func _skill_desc(s: SkillDef, power: int) -> String:
 	var v := {
 		"m": m, "r": num_text(s.radius / float(SimConst.TILE), 1),
 		"d": _secs(s.duration_ticks * SimConst.TICK_MS), "x": absi(s.speed_bp - bp) / 100,
-		"c": s.coin, "h": s.hops, "k": s.decay_bp / 100, "t": s.threshold_bp / 100,
+		"c": s.coin, "h": s.hops, "k": s.decay_bp / 100, "t": s.threshold_bp / 100, "v": (s.dmg_bp - bp) / 100,
 	}
 	var key: String = ["SKILL_E_BURST", "SKILL_E_CRIT", "SKILL_E_AOE", "SKILL_E_HASTE", "SKILL_E_COIN", "SKILL_E_BUFF",
-		"SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE"][s.effect]
-	if (s.effect == E.SLOW or s.effect == E.STUN) and s.radius > 0:
+		"SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE", "SKILL_E_VULN", "SKILL_E_BURN"][s.effect]
+	if s.effect in [E.SLOW, E.STUN, E.VULN, E.BURN] and s.radius > 0:
 		key += "_AREA"
 	return _t(key).format(v)
 

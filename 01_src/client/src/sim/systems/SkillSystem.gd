@@ -57,18 +57,19 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 		var ev := _emit(state, u, s, -1)
 		var hits: Array = ev["hit_ids"]
 		var enemies := state.enemies
+		var burn_total := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u)) if s.effect == E.BURN else 0
 		match s.effect:
 			E.ALLY_BUFF:
 				for o in state.placed_units_by_id():
 					if o != u and MapModel.dist2(defs.map.tile_center(o.tile), upos) <= s.radius * s.radius:
 						_buff(o, s.dmg_bp, s.speed_bp, s.duration_ticks)
 						ev["ally_ids"].append(o.id)
-			E.SLOW, E.STUN:
+			E.SLOW, E.STUN, E.VULN, E.BURN:
 				if s.radius <= 0:
 					continue
 				for j in enemies.size():
 					if MapModel.dist2(epos[j], upos) <= s.radius * s.radius:
-						_status(enemies[j], s)
+						_status(enemies[j], s, burn_total)
 						hits.append(enemies[j].id)
 			E.GLOBAL_DAMAGE:
 				var dmg := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
@@ -100,16 +101,17 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 		E.LIFESTEAL:
 			state.players[u.owner].coins += s.coin
 		E.SLOW:
-			_status(tgt, s)
+			_status(tgt, s, 0)
 			hits.append(tgt.id)
-		E.STUN:
+		E.STUN, E.VULN, E.BURN:
+			var total := _scaled(base, s.mult_bp, p) if s.effect == E.BURN else 0
 			if s.radius <= 0:
-				_status(tgt, s)
+				_status(tgt, s, total)
 				hits.append(tgt.id)
 			else:
 				for j in enemies.size():
 					if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
-						_status(enemies[j], s)
+						_status(enemies[j], s, total)
 						hits.append(enemies[j].id)
 		E.GLOBAL_DAMAGE:
 			var dmg := _scaled(base, s.mult_bp, p)
@@ -159,11 +161,17 @@ static func _buff(u: UnitState, dmg_bp: int, spd_bp: int, ticks: int) -> void:
 	u.buff_ticks = ticks
 
 
-static func _status(e: EnemyState, s: SkillDef) -> void:
-	if s.effect == E.SLOW:
-		EnemyOps.slow(e, s.speed_bp, s.duration_ticks)
-	else:
-		EnemyOps.stun(e, s.duration_ticks)
+## 상태 효과 하나 (burn_total은 과열 총량, 141 §3)
+static func _status(e: EnemyState, s: SkillDef, burn_total: int) -> void:
+	match s.effect:
+		E.SLOW:
+			EnemyOps.slow(e, s.speed_bp, s.duration_ticks)
+		E.STUN:
+			EnemyOps.stun(e, s.duration_ticks)
+		E.VULN:
+			EnemyOps.vuln(e, s.dmg_bp, s.duration_ticks)
+		E.BURN:
+			EnemyOps.burn(e, burn_total, s.duration_ticks)
 
 
 ## 연출용 필드 (121 §2): 효과를 처리하며 hit_ids·ally_ids를 채운다. 이벤트는 상태가 아니다 (해시·녹화 밖)

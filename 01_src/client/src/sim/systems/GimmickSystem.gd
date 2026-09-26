@@ -1,6 +1,6 @@
 class_name GimmickSystem
 extends RefCounted
-## 틱 처리 4단계: 적 기믹 (구현사항 07 §5). 적 ID 순서로 재생 → 2페이즈 → 오라 → 해킹.
+## 틱 처리 4단계: 적 기믹 (구현사항 07 §5). 적 ID 순서로 과열(141 §3) → 재생 → 2페이즈 → 오라 → 해킹.
 ## 분열은 6단계(처치 정리)에서 spawn_split_children으로 처리한다.
 
 const HP_PER_SEC_DIV := SimConst.TICKS_PER_SEC
@@ -12,6 +12,9 @@ static func step(state: MatchState, defs: Defs) -> void:
 		epos.append(defs.map.enemy_pos(e.loop_id, e.progress))
 	for i in state.enemies.size():
 		var e := state.enemies[i]
+		if e.hp <= 0:
+			continue
+		EnemyOps.burn_tick(e)
 		if e.hp <= 0:
 			continue
 		match e.def.gimmick_type:

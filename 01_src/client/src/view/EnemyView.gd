@@ -11,6 +11,8 @@ const F_SLOW := 1
 const F_STUN := 2
 const F_PHASE2 := 4
 const F_DASH := 8
+const F_VULN := 16
+const F_BURN := 32
 
 var enemy_id := -1
 var radius := 40.0
@@ -96,6 +98,10 @@ func update_from(e: EnemyState) -> void:
 		f |= F_PHASE2
 	if e.dash_ticks > 0:
 		f |= F_DASH
+	if e.vuln_ticks > 0:
+		f |= F_VULN
+	if e.burn_ticks > 0:
+		f |= F_BURN
 	if hp != _hp or f != _flags:
 		_hp = hp
 		_flags = f
@@ -135,6 +141,10 @@ func _tint() -> Color:
 		c = c.lerp(ViewPalette.PHASE2, 0.35)
 	if _flags & F_SLOW:
 		c = c.lerp(ViewPalette.SLOW, 0.3)
+	if _flags & F_VULN:
+		c = c.lerp(ViewPalette.VULN, 0.35)
+	if _flags & F_BURN:
+		c = c.lerp(ViewPalette.BURN, 0.35)
 	if _flags & F_STUN:
 		c = c.lerp(ViewPalette.STUN, 0.5)
 	if flash_left > 0.0:
