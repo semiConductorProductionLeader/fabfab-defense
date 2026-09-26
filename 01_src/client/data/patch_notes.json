@@ -1,0 +1,28 @@
+{
+  "notes": [
+    {
+      "version": "0.9.0",
+      "date": "2026-09-26",
+      "lines": {
+        "ko": [
+          "메시지 함이 생겼어요. 운영 선물과 보상을 우편으로 받아요.",
+          "상자를 열면 카드가 뒷면으로 깔리고, 눌러서 뒤집어요. 좋은 것은 빛이 먼저 보여요.",
+          "설비 부품은 이제 설비 뽑기와 스타터 팩에서만 나와요. 패스의 부품 보상은 다이아로 바뀌었어요.",
+          "새 무대 반짝 팹! 로비와 판이 반짝 팹 작업장으로 바뀌었어요."
+        ],
+        "en": [
+          "New mailbox! Gifts and rewards now arrive as mail.",
+          "Box cards now land face down. Tap to flip them, and rare ones glow first.",
+          "Equipment parts now come only from the equipment draw and the starter pack. Pass part rewards are now diamonds.",
+          "New stage: Sparkle Fab! The lobby and matches now take place in the Sparkle Fab workshop."
+        ],
+        "ja": [
+          "メッセージボックスが登場！運営からのプレゼントや報酬がメールで届きます。",
+          "ボックスを開けるとカードが裏向きで並び、タップでめくれます。いいものは先に光ります。",
+          "設備パーツは設備ガチャとスターターパックだけで手に入ります。パスのパーツ報酬はダイヤになりました。",
+          "新ステージ、キラキラファブ！ロビーとバトルがキラキラファブの作業場になりました。"
+        ]
+      }
+    }
+  ]
+}
