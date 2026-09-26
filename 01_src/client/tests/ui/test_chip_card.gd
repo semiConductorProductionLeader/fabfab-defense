@@ -26,7 +26,7 @@ func test_card_box_per_grade() -> void:
 func test_chip_card_and_panel() -> void:
 	var b: Button = autofree(Button.new())
 	UiKit.chip_card(b, 4)
-	for st in ["normal", "hover", "pressed"]:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
 		assert_eq(b.get_theme_stylebox(st).resource_name, "card_4", st)
 	var p: Panel = autofree(Panel.new())
 	UiKit.chip_panel(p, 2)
