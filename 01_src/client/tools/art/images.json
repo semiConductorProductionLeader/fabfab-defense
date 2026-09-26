@@ -952,5 +952,57 @@
    "description": "round green circuit board probe card with a ring of tiny silver needles in the center, magical relic item icon, cute game item, sparkle"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_chiller.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute icy blue cooling machine box with a spinning fan grille and frost crystals, magical relic item icon, cute game item, sparkle"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_ion_implanter.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "small purple sci-fi ion beam gun device shooting a glowing pink ion beam, magical relic item icon, cute game item, sparkle"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_wafer_cassette.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "open-front orange wafer carrier rack with many thin shiny rainbow silicon disc wafers standing vertically in slots side by side, magical relic item icon, cute game item, sparkle"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_etch_chamber.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "round steel etching chamber vessel with a small window showing swirling green plasma gas, magical relic item icon, cute game item, sparkle"
+  },
+  "tool": "create_image_pixen"
  }
 ]

@@ -155,16 +155,32 @@
   "job_id": "72e74201-6d00-4d59-a1af-bb78d4939d66",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/relic_chiller.png": {
+  "job_id": "87f27e54-e83c-4f64-835b-cc818da21702",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/relic_cleanroom_filter.png": {
   "job_id": "d346b83c-958b-4807-9581-4c1d522b0551",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/relic_etch_chamber.png": {
+  "job_id": "14843d53-eeff-4d95-a477-3cc0f47a6bca",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/relic_gold_wire.png": {
   "job_id": "d59bfd7b-36b5-472d-b79d-0b488ba73771",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/relic_ion_implanter.png": {
+  "job_id": "eea2a07a-0fbe-4302-857d-7e7af9ee410d",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/relic_probe_card.png": {
   "job_id": "f744511c-f760-4162-a259-ed29b7de28f4",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/relic_wafer_cassette.png": {
+  "job_id": "8c2b0eb7-0626-4a4b-8e9b-37e4d0385ee3",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/retry.png": {
