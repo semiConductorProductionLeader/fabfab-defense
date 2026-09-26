@@ -442,6 +442,8 @@ func test_open_box_shows_result_and_charges() -> void:
 	assert_eq(_saved().diamonds, 40)
 	assert_true(l.box_result.visible)
 	assert_eq(l.box_result.rows.size(), 3, "뽑기 3회")
+	assert_true(l.box_result.box_art.visible, "상자 단계부터 (165 §1)")
+	assert_eq(l.box_result.box_art.texture.resource_path, ShopLayout.ART_DIR + "box_normal.png")
 	assert_true(s.box_open_buttons["normal"].disabled, "남은 다이아 40 < 60")
 
 
@@ -465,6 +467,7 @@ func test_shop_open_ten() -> void:
 	var n: int = l.box_result.rows.size()
 	assert_gt(n, 0)
 	assert_lt(n, 30, "같은 항목은 합친다")
+	assert_true(l.box_result.box_art.visible, "10개 열기도 상자 단계부터")
 	assert_true(l.box_result.list.get_parent() is ScrollContainer, "줄이 많으면 스크롤")
 
 
@@ -515,6 +518,7 @@ func test_ad_free_box_flow() -> void:
 	ads.resolve(true)
 	assert_true(l.box_result.visible)
 	assert_eq(l.box_result.rows.size(), 3)
+	assert_eq(l.box_result.box_art.texture.resource_path, ShopLayout.ART_DIR + "box_%s.png" % app.ctx.meta.raw["ads"]["free_box_id"], "무료 상자 그림 (165 §4)")
 	assert_true(s.ad_buttons["free_box"].disabled, "오늘 남은 0")
 	assert_eq(s.ad_buttons["free_box"].text, tr("AD_DONE_TODAY"))
 	assert_eq(_saved().ads["counts"]["free_box"], 1)
@@ -612,6 +616,7 @@ func test_pass_claim_box_shows_result() -> void:
 	var t := _pass_tab(500)
 	t.free_buttons[4].pressed.emit()
 	assert_true(_lobby_now().box_result.visible, "5단계 = 일반 상자")
+	assert_true(_lobby_now().box_result.box_art.visible, "패스 상자도 상자 단계부터 (165 §4)")
 
 
 func test_premium_buy_confirm_under_7_days() -> void:

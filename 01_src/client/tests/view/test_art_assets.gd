@@ -689,8 +689,9 @@ func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28
-	assert_eq(m.size(), 28)
+	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28, 165 §2: 노란 카드 → 29
+	assert_eq(m.size(), 29)
+	assert_true(m.has("card_yellow"))
 	assert_true(m.has("pcb_board"))
 	for g in UiTheme.GRADE_KITS:
 		assert_true(m.has("card_" + g.trim_prefix("btn_")), g)

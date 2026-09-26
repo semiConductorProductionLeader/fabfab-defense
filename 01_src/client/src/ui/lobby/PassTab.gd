@@ -83,8 +83,9 @@ func _on_claimed(ok: bool, res: Dictionary, t: int, premium: bool) -> void:
 	var items: Array = res.get("items", [])
 	if not ok or items.is_empty():
 		return
-	if SeasonPass.reward(ctx.meta, t, premium)["kind"] == "box":
-		lobby.box_result.show_items(items)
+	var reward: Dictionary = SeasonPass.reward(ctx.meta, t, premium)
+	if reward["kind"] == "box":
+		lobby.box_result.show_items(items, "BOX_RESULT", reward["id"])
 	else:
 		var parts: Array[String] = []
 		for it in items:

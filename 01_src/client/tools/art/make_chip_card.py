@@ -16,7 +16,7 @@ import os
 from PIL import Image
 
 SKIN = "assets/sprites/ui/skin"
-KITS = ["grey", "green", "blue", "purple", "orange"]
+KITS = ["grey", "green", "blue", "purple", "orange", "yellow"]  # yellow: 상자 결과 골드 카드 (165 §2)
 S = 3            # 그림 픽셀 → 화면 픽셀
 W = 35           # 그림 픽셀 폭
 TOP = 9          # 위 모서리 칸 (그림 픽셀)
