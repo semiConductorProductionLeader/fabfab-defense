@@ -62,6 +62,51 @@ func test_front_facing_units() -> void:
 		assert_gte(_mirror_ratio("res://assets/sprites/units/%s_sheet.png" % path), 0.7, "좌우 색 대칭 " + path)
 
 
+## 8y 최종 리뷰 I1: GPU 눈 반짝임이 투명으로 빠져 배경이 비쳤다 — 정지·공격 칸 모두 몸 안에 갇힌 투명 칸이 없다.
+## (다른 유닛은 팔·날개 사이 틈이 정상이라 일반 검사로 쓰지 않는다)
+func test_gpu_has_no_holes() -> void:
+	var still := (load("res://assets/sprites/units/unique/unit_gpu_sheet.png") as Texture2D).get_image()
+	assert_eq(_holes(still, Rect2i(0, 0, 48, 48)), 0, "정지")
+	var atk := (load("res://assets/sprites/units/unique/unit_gpu_sheet_attack.png") as Texture2D).get_image()
+	for f in 5:
+		assert_eq(_holes(atk, Rect2i((f % 3) * 48, (f / 3) * 48, 48, 48)), 0, "공격 %d" % f)
+
+
+## 8y 최종 리뷰 I2: RAM 공격 칸이 좌우 끝에 닿지 않는다 (떨어진 점 하나가 잘려 있었다)
+func test_ram_attack_not_clipped_sideways() -> void:
+	var atk := (load("res://assets/sprites/units/unique/unit_ram_sheet_attack.png") as Texture2D).get_image()
+	for f in 5:
+		var r := atk.get_region(Rect2i((f % 3) * 48, (f / 3) * 48, 48, 48)).get_used_rect()
+		assert_gt(r.position.x, 0, "공격 %d 왼쪽" % f)
+		assert_lt(r.end.x, 48, "공격 %d 오른쪽" % f)
+
+
+## 칸 안에서 가장자리와 이어지지 않은 투명 칸 수
+func _holes(img: Image, cell: Rect2i) -> int:
+	var seen := {}
+	var stack: Array[Vector2i] = []
+	for i in cell.size.x:
+		stack.append(Vector2i(i, 0))
+		stack.append(Vector2i(i, cell.size.y - 1))
+	for i in cell.size.y:
+		stack.append(Vector2i(0, i))
+		stack.append(Vector2i(cell.size.x - 1, i))
+	while not stack.is_empty():
+		var v: Vector2i = stack.pop_back()
+		if seen.has(v) or v.x < 0 or v.y < 0 or v.x >= cell.size.x or v.y >= cell.size.y:
+			continue
+		if img.get_pixelv(cell.position + v).a > 0.0:
+			continue
+		seen[v] = true
+		stack.append_array([v + Vector2i.RIGHT, v + Vector2i.LEFT, v + Vector2i.DOWN, v + Vector2i.UP])
+	var n := 0
+	for y in cell.size.y:
+		for x in cell.size.x:
+			if img.get_pixel(cell.position.x + x, cell.position.y + y).a == 0.0 and not seen.has(Vector2i(x, y)):
+				n += 1
+	return n
+
+
 func _mirror_ratio(path: String) -> float:
 	var img := (load(path) as Texture2D).get_image()
 	var w := img.get_width()
