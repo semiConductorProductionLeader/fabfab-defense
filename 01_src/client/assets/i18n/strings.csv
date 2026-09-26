@@ -24,6 +24,7 @@ RETRY,다시 하기,Play again,もう一度
 CLOSE,닫기,Close,閉じる
 SELL,판매 +{n},Sell +{n},売却 +{n}
 PARTNER_UNIT,동료 유닛,Partner's unit,仲間のユニット
+SKILL_TAP_HINT,눌러서 설명,Tap for details,タップで説明
 GRADE_0,커먼,Common,コモン
 GRADE_1,언커먼,Uncommon,アンコモン
 GRADE_2,레어,Rare,レア
