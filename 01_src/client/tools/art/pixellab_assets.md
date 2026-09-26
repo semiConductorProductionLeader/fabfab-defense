@@ -264,3 +264,14 @@
 | `assets/sprites/ui/relic_cleanroom_filter.png` | create_image_pixen | `d346b83c-958b-4807-9581-4c1d522b0551` |
 | `assets/sprites/ui/relic_gold_wire.png` | create_image_pixen | `d59bfd7b-36b5-472d-b79d-0b488ba73771` |
 | `assets/sprites/ui/relic_probe_card.png` | create_image_pixen | `f744511c-f760-4162-a259-ed29b7de28f4` |
+
+## 9g 유물 확장 (2026-09-26, 구현사항 151 §6)
+
+유물 그림 64×64, 배경 없음:
+
+| 파일 | 도구 | id |
+|---|---|---|
+| `assets/sprites/ui/relic_chiller.png` | create_image_pixen | `87f27e54-e83c-4f64-835b-cc818da21702` |
+| `assets/sprites/ui/relic_ion_implanter.png` | create_image_pixen | `eea2a07a-0fbe-4302-857d-7e7af9ee410d` |
+| `assets/sprites/ui/relic_etch_chamber.png` | create_image_pixen | `14843d53-eeff-4d95-a477-3cc0f47a6bca` |
+| `assets/sprites/ui/relic_wafer_cassette.png` | create_image_pixen | `8c2b0eb7-0626-4a4b-8e9b-37e4d0385ee3` (두 번째 그림, 무지개 웨이퍼 랙) |
