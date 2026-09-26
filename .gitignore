@@ -3,3 +3,5 @@
 build/
 01_src/server/server-data/
 __pycache__/
+01_src/client/android/
+01_src/signing/
