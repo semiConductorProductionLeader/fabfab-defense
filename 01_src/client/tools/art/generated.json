@@ -346,5 +346,29 @@
  "tools/art/raw_map/match_backdrop_src.png": {
   "job_id": "fee7f75e-9428-42fd-a18f-c144eb49f2ab",
   "tool": "create_image_pixen"
+ },
+ "tools/art/raw_ui/pass/pass_check_a.png": {
+  "job_id": "8c5f321b-c403-4be1-a060-ad1981cf81d2",
+  "tool": "create_image_pixen"
+ },
+ "tools/art/raw_ui/pass/pass_check_b.png": {
+  "job_id": "fa23211e-4cb2-42d3-95a2-0fc6bebcdff7",
+  "tool": "create_image_pixen"
+ },
+ "tools/art/raw_ui/pass/pass_crown_a.png": {
+  "job_id": "9bcd596e-b407-4b6d-b2cc-e7e5ec4c9249",
+  "tool": "create_image_pixen"
+ },
+ "tools/art/raw_ui/pass/pass_crown_b.png": {
+  "job_id": "457c7eb9-a81a-4eb9-acf9-946e5973a3b0",
+  "tool": "create_image_pixen"
+ },
+ "tools/art/raw_ui/pass/pass_lock_a.png": {
+  "job_id": "a24b6650-9a86-4624-b7c2-4ead744e273d",
+  "tool": "create_image_pixen"
+ },
+ "tools/art/raw_ui/pass/pass_lock_b.png": {
+  "job_id": "aefc90ef-7819-4ffa-afb0-7396a2c55dc1",
+  "tool": "create_image_pixen"
  }
 }

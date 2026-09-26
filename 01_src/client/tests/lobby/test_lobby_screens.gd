@@ -605,19 +605,27 @@ func test_purchase_locks_while_pending() -> void:
 	assert_false(s.product_buttons["diamonds_m"].disabled, "잠금 해제")
 
 
-# ---- 작업 6: 패스 ----
+# ---- 작업 6: 패스 (9x 화면은 구현사항 183) ----
 
-func _pass_tab(xp: int) -> PassTab:
+func _pass_tab(xp: int, premium := false, claimed_free: Array = []) -> PassTab:
 	var l := _lobby()
-	app.ctx.profile.pass_state = {"season": 0, "xp": xp, "premium": false, "claimed_free": [], "claimed_premium": []}
+	app.ctx.profile.pass_state = {"season": 0, "xp": xp, "premium": premium, "claimed_free": claimed_free, "claimed_premium": []}
 	l.select_tab(LobbyScreen.TAB_PASS)
 	return l.pass_tab
+
+
+## 탭 안 모든 Label 글자
+func _labels(n: Node, out: Array = []) -> Array:
+	if n is Label:
+		out.append((n as Label).text)
+	for c in n.get_children():
+		_labels(c, out)
+	return out
 
 
 func test_pass_claim_free_tier() -> void:
 	var t := _pass_tab(250)
 	var p := app.ctx.profile
-	assert_string_contains(t.xp_label.text, "50/100")
 	assert_false(t.free_buttons[0].disabled)
 	assert_false(t.free_buttons[1].disabled)
 	assert_true(t.free_buttons[2].disabled)
@@ -630,6 +638,114 @@ func test_pass_claim_free_tier() -> void:
 	assert_true(t.free_buttons[0].disabled)
 	assert_eq(t.free_buttons[0].text, tr("CLAIMED"))
 	assert_eq(_lobby_now().toast.text_label.text, tr("ITEM_GOLD").format({"n": 200}))
+
+
+## 183 §3-1·§3-2: "N단계" 문구 없음, 경험치는 막대 (다음 단계까지) + 오른쪽 끝 다음 단계 동그라미
+func test_pass_xp_bar_no_tier_text() -> void:
+	var t := _pass_tab(250)
+	for s: String in _labels(t):
+		assert_false(s.contains("단계"), "단계 문구 없음: " + s)
+	assert_almost_eq(t.xp_clip.size.x / PassTab.XP_BAR.x, 0.5, 0.03, "50/100 → 반")
+	assert_eq(t.xp_text.text, "50/100")
+	assert_eq(t.xp_node_label.text, "3", "막대가 차면 3단계")
+	assert_eq(t.xp_node.texture.resource_path, PassTab.NODE_OFF)
+
+
+func test_pass_xp_bar_max() -> void:
+	var t := _pass_tab(99999)
+	assert_eq(t.xp_clip.size.x, PassTab.XP_BAR.x, "최대면 가득")
+	assert_eq(t.xp_text.text, tr("UPGRADE_MAX"))
+	assert_eq(t.xp_node_label.text, "30")
+	assert_eq(t.xp_node.texture.resource_path, PassTab.NODE_ON)
+
+
+## 183 §1·§3-4: 스크롤은 목록 창 테두리 안, 창은 크림 카드 틀 안 (긴 화면에서도). 머리와 창 사이는 띄운다
+func test_pass_scroll_inside_window() -> void:
+	var l := _lobby()
+	l.select_tab(LobbyScreen.TAB_PASS)
+	var t := l.pass_tab
+	for h in [1920.0, 2340.0]:
+		l.fit_height(h)
+		await wait_process_frames(2)
+		var card := l.tab_card.get_global_rect()
+		var cm: StyleBox = l.tab_card.get_theme_stylebox("panel")
+		var card_in := card.grow_individual(-cm.get_margin(SIDE_LEFT), -cm.get_margin(SIDE_TOP), -cm.get_margin(SIDE_RIGHT), -cm.get_margin(SIDE_BOTTOM))
+		var win := t.window.get_global_rect()
+		assert_true(card_in.encloses(win), "창 ⊂ 카드 안쪽 (%s ⊄ %s, h %d)" % [win, card_in, h])
+		var win_in := win.grow(-PassTab.WINDOW_BORDER)
+		var sc := t.scroll.get_global_rect()
+		assert_true(win_in.encloses(sc), "스크롤 ⊂ 창 테두리 안 (%s ⊄ %s, h %d)" % [sc, win_in, h])
+		assert_true(t.scroll.clip_contents, "스크롤이 자른다")
+		assert_gt(win.position.y, t.premium_button.get_global_rect().end.y, "칸 머리 아래")
+		assert_gt(win.end.y, card_in.end.y - 60.0, "긴 화면에서 창이 늘어남")
+
+
+## 183 §3-6: 받을 칸 = 초록 버튼 + 빛, 프리미엄 미보유 = 자물쇠, 받음 = 체크
+func test_pass_cell_states() -> void:
+	var t := _pass_tab(250)
+	var f0 := t.cell(1, false)
+	var f2 := t.cell(3, false)
+	var p0 := t.cell(1, true)
+	assert_true(f0["glow"].visible, "받을 칸 빛")
+	assert_eq(t.free_buttons[0].theme_type_variation, &"PrimaryButton", "받기는 초록")
+	assert_false(f2["glow"].visible)
+	assert_false(f2["lock"].visible, "미도달 무료 칸은 자물쇠 없음")
+	assert_true(p0["lock"].visible, "프리미엄 미보유 → 자물쇠")
+	assert_true(t.cell(3, true)["lock"].visible, "도달 전 프리미엄 칸도 미보유면 자물쇠")
+	assert_false(p0["glow"].visible)
+	assert_false(f0["check"].visible)
+	t.free_buttons[0].pressed.emit()
+	assert_true(f0["check"].visible, "받으면 체크")
+	assert_false(f0["glow"].visible)
+	assert_lt(f0["panel"].modulate.r, f2["panel"].modulate.r, "받은 칸이 가장 어둡다")
+	assert_ne(t.free_buttons[0].theme_type_variation, &"PrimaryButton")
+
+
+func test_pass_premium_owned_badge() -> void:
+	var t := _pass_tab(250)
+	assert_true(t.premium_button.visible)
+	assert_false(t.premium_badge.visible)
+	t.premium_button.pressed.emit()
+	assert_true(app.ctx.profile.pass_state["premium"])
+	assert_false(t.premium_button.visible, "보유 → 구매 버튼 숨김")
+	assert_true(t.premium_badge.visible, "보유 배지")
+	assert_true(t.premium_button.disabled)
+	assert_eq(t.premium_button.text, tr("PREMIUM_OWNED"))
+	assert_false(t.cell(1, true)["lock"].visible, "자물쇠 풀림")
+	assert_true(t.cell(1, true)["glow"].visible, "프리미엄 1단계 받을 수 있음")
+
+
+## 183 §3-5: 가운데 줄 채움 끝 = 도달 동그라미 + 다음 단계까지 비율, 도달 동그라미는 켜짐
+func test_pass_track_fill() -> void:
+	var t := _pass_tab(250)
+	assert_almost_eq(t.track_fill.position.y + t.track_fill.size.y, t.row_center_y(2) + PassTab.ROW_H * 0.5, 1.0)
+	assert_eq(t.nodes[1].texture.resource_path, PassTab.NODE_ON)
+	assert_eq(t.nodes[2].texture.resource_path, PassTab.NODE_OFF)
+	var z := _pass_tab(0)
+	assert_lte(z.track_fill.size.y, 1.0, "0단계 0 경험치 → 빈 줄")
+	var h := _pass_tab(50)
+	assert_almost_eq(h.track_fill.position.y + h.track_fill.size.y, PassTab.LIST_PAD + 0.5 * (h.row_center_y(1) - PassTab.LIST_PAD), 1.0, "0단계 절반 → 첫 동그라미까지 절반")
+	var m := _pass_tab(100000)
+	assert_almost_eq(m.track_fill.position.y + m.track_fill.size.y, m.row_center_y(m.nodes.size()), 1.0, "최대 → 끝까지")
+	assert_eq(m.nodes[m.nodes.size() - 1].texture.resource_path, PassTab.NODE_ON)
+
+
+## 183 §3-7: 탭을 열면 받을 단계 줄로, 받은 뒤 새로 그려도 그대로, 다른 탭에서 오면 다시
+func test_pass_opens_at_claimable_tier() -> void:
+	var l := _lobby()
+	app.ctx.profile.pass_state = {"season": 0, "xp": 1250, "premium": false, "claimed_free": [1, 2, 3, 4, 5, 6, 7], "claimed_premium": []}
+	l.select_tab(LobbyScreen.TAB_PASS)
+	await wait_process_frames(3)
+	var t := l.pass_tab
+	assert_eq(t.scroll.scroll_vertical, t.focus_scroll(8), "8단계 줄로")
+	assert_gt(t.scroll.scroll_vertical, 0)
+	t.free_buttons[7].pressed.emit()
+	await wait_process_frames(3)
+	assert_eq(t.scroll.scroll_vertical, t.focus_scroll(8), "받은 뒤에는 그대로")
+	l.select_tab(LobbyScreen.TAB_BATTLE)
+	l.select_tab(LobbyScreen.TAB_PASS)
+	await wait_process_frames(3)
+	assert_eq(t.scroll.scroll_vertical, t.focus_scroll(9), "다시 열면 다음 받을 단계")
 
 
 func test_pass_claim_box_shows_result() -> void:
@@ -1556,7 +1672,7 @@ func test_details_fit_panel_all_locales() -> void:
 	TranslationServer.set_locale(prev)
 
 
-## 107 §1: 패스 탭 프리미엄 구매 버튼 글자가 버튼 안에 (세 언어, 탭을 연 뒤)
+## 107 §1: 패스 탭 프리미엄 구매 버튼(왕관 아이콘 + 글자, 183 §3-3) 글자가 버튼 안에 (세 언어, 탭을 연 뒤) — 옆으로 누르지 않고
 func test_pass_premium_button_text_fits_all_locales() -> void:
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
@@ -1564,12 +1680,11 @@ func test_pass_premium_button_text_fits_all_locales() -> void:
 		var l := _lobby()
 		l.select_tab(LobbyScreen.TAB_PASS)
 		await wait_process_frames(3)
-		var b := l.pass_tab.premium_button
-		var sb := b.get_theme_stylebox("normal")
-		var cw := b.size.x - sb.content_margin_left - sb.content_margin_right
-		var fs := b.get_theme_font_size("font_size")
-		var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		assert_lte(tw, cw, "%s: %s (fs %d)" % [loc, b.text, fs])
+		var b := l.pass_tab.premium_button as UiButton
+		var lp := b.layout_parts()
+		assert_false(lp.has("text_scale_x"), "%s: %s 옆으로 눌림" % [loc, b.text])
+		assert_gte(int(lp["font_size"]), 26, "%s: %s 글자가 너무 작음" % [loc, b.text])
+		assert_gte((lp["icon"] as Rect2).size.x, 32.0, "왕관 아이콘")
 	TranslationServer.set_locale(prev)
 
 

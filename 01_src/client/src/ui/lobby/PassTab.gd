@@ -1,78 +1,323 @@
 class_name PassTab
 extends Control
-## 패스 탭 (구현사항 15 §5): 남은 기간, 경험치, 프리미엄 구매, 단계 1…30 받기.
+## 패스 탭 (구현사항 15 §5, 9x 화면은 183): 머리(제목·남은 기간), 경험치 막대, 칸 머리(무료 / 프리미엄 구매),
+## 목록 창 안 스크롤 — 가운데 진행 줄·단계 동그라미, 왼쪽 무료·오른쪽 프리미엄 보상 칸.
+## 규칙(받기·구매)은 그대로: 받기 → ctx.claim_pass, 구매 → lobby.request_purchase.
 
-const ROW_H := 150
+## 183 §4 새 아이콘 (32×32, test_art_assets)
+const NEW_ICONS := ["pass_lock", "pass_check", "pass_crown"]
+const NODE_ON := "res://assets/sprites/ui/pass_node_on.png"
+const NODE_OFF := "res://assets/sprites/ui/pass_node_off.png"
+## 경험치 막대 (183 §3-2)
+const XP_BAR_POS := Vector2(56, 150)
+const XP_BAR := Vector2(848, 56)
+const XP_NODE_POS := Vector2(920, 134)
+## 칸 머리 (183 §3-3)
+const HEAD_Y := 244.0
+const HEAD := Vector2(392, 96)
+## 칸 머리·보상 칸 왼쪽 끝 (탭 기준). 오른쪽은 1080 − 이 값
+const COL_X := 56.0
+## 목록 창 (183 §3-4): 위 끝, 좌우, 아래 여백, 테두리, 스크롤 안쪽 여백
+const WINDOW_TOP := 356.0
+const WINDOW_X := 40.0
+const WINDOW_BOTTOM := 24.0
+const WINDOW_BORDER := 4
+const WINDOW_INSET := 8.0
+const WINDOW_BG := Color("e9d2a8")
+const WINDOW_EDGE := Color("c9a877")
+## 줄 (183 §3-4~§3-6)
+const ROW_H := 216
+const LIST_PAD := 16
+const CELL := Vector2(392, 200)
+## 목록 안 칸 왼쪽 여백 (빛 테두리가 스크롤 밖으로 잘리지 않게)
+const CELL_X := 8.0
+const GLOW_PAD := 8.0
+const CELL_Y := 8.0
+const NODE_PX := 88
+const TRACK_W := 20.0
+const TRACK_BG := Color("b9ad97")
+const TRACK_FILL := Color("f8d425")
+const ICON_POS := Vector2(16, 20)
+const ICON_PX := 128
+## 상태별 칸 밝기 (183 §3-6)
+const DIM_LOCKED := Color(0.76, 0.76, 0.8)
+const DIM_CLAIMED := Color(0.62, 0.62, 0.66)
+## 받을 칸 빛 (숨 쉬는 주기) · 그림 튐 (높이 px, 주기)
+const GLOW_PERIOD := 1.2
+const HOP_PX := 8.0
+const HOP_PERIOD := 0.6
 
 var ctx: MetaContext
 var lobby: LobbyScreen
 var time_label: Label
-var xp_label: Label
+## 경험치 막대: 홈 / 잘리는 채움 (폭 = 비율) / 가운데 글자 / 오른쪽 끝 다음 단계 동그라미
+var xp_track: Panel
+var xp_clip: Control
+var xp_text: Label
+var xp_node: TextureRect
+var xp_node_label: Label
 var premium_button: Button
+## 프리미엄 보유 배지 (구매 버튼 자리)
+var premium_badge: Panel
+var window: Panel
+var scroll: ScrollContainer
+var list: Control
+var track_fill: Panel
 ## 단계 순서 (index = 단계 − 1)
+var nodes: Array[TextureRect] = []
 var free_buttons: Array[Button] = []
 var premium_buttons: Array[Button] = []
-var free_labels: Array[Label] = []
-var premium_labels: Array[Label] = []
+## 칸: {root, glow, panel, icon, name, amount, button, lock, check}
+var _cells := {}
+var _t := 0.0
+## 받을 수 있는 칸 (빛·튐)
+var _live: Array = []
+## 보이게 된 뒤 몇 프레임 있다가 받을 단계로 스크롤 (레이아웃이 끝난 뒤, 183 §3-7)
+var _focus_wait := 0
 
 
 func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	ctx = p_ctx
 	lobby = p_lobby
 	size = Vector2(1080, 1580)
-	time_label = UiKit.label(self, Vector2(40, 20), Vector2(1000, 60), 36)
-	xp_label = UiKit.label(self, Vector2(40, 90), Vector2(600, 60), 36)
-	premium_button = UiKit.button(self, Vector2(640, 40), Vector2(400, 110), "", 34)
+	_build_head()
+	_build_xp_bar()
+	_build_columns()
+	_build_list()
+
+
+func _build_head() -> void:
+	_icon(self, Vector2(48, 22), 96, UiKit.ICON_DIR + "tab_pass.png")
+	var title := UiKit.label(self, Vector2(156, 20), Vector2(440, 100), 44)
+	title.text = tr("PASS_TITLE")
+	UiKit.fit(title, 44)
+	var chip := UiKit.panel(self, Vector2(612, 30), Vector2(420, 84), UiTheme.SLOT)
+	_icon(chip, Vector2(18, 18), 48, UiKit.ICON_DIR + "clock.png")
+	time_label = UiKit.label(chip, Vector2(76, 2), Vector2(330, 76), 30)
+
+
+func _build_xp_bar() -> void:
+	xp_track = Panel.new()
+	xp_track.position = XP_BAR_POS
+	xp_track.size = XP_BAR
+	xp_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_track.add_theme_stylebox_override(&"panel", UiTheme.kit_box("bar_track", Color(UiTheme.OUTLINE, 0.6)))
+	add_child(xp_track)
+	xp_clip = Control.new()
+	xp_clip.size = Vector2(0, XP_BAR.y)
+	xp_clip.clip_contents = true
+	xp_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_track.add_child(xp_clip)
+	var fill := Panel.new()
+	fill.size = XP_BAR
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.add_theme_stylebox_override(&"panel", UiTheme.kit_box("bar_green", UnitsTab.BAR_GREEN))
+	xp_clip.add_child(fill)
+	xp_text = UiKit.label(xp_track, Vector2(0, -6), Vector2(XP_BAR.x, XP_BAR.y + 12), 28, HORIZONTAL_ALIGNMENT_CENTER)
+	xp_text.theme = UiTheme.shared()  # 어두운 막대 위: 흰 글자 + 외곽선 (109와 같음)
+	xp_node = _icon(self, XP_NODE_POS, NODE_PX, NODE_OFF)
+	xp_node_label = _node_label(xp_node)
+
+
+func _build_columns() -> void:
+	var free := _kit_panel(self, Vector2(COL_X, HEAD_Y), HEAD, "btn_teal")
+	_panel_text(free, tr("PASS_FREE"), 34)
+	premium_button = UiKit.button(self, Vector2(size.x - COL_X - HEAD.x, HEAD_Y), HEAD, "", 30, "pass_crown", &"PurpleButton")
+	premium_button.icon_px = 64  # 왕관이 작아지지 않게 (글자를 먼저 줄인다)
 	premium_button.pressed.connect(func() -> void: lobby.request_purchase("pass_premium"))
-	var head_free := UiKit.label(self, Vector2(160, 180), Vector2(420, 50), 30, HORIZONTAL_ALIGNMENT_CENTER)
-	head_free.text = tr("PASS_FREE")
-	var head_prem := UiKit.label(self, Vector2(600, 180), Vector2(440, 50), 30, HORIZONTAL_ALIGNMENT_CENTER)
-	head_prem.text = tr("PASS_PREMIUM")
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(0, 240)
-	scroll.size = Vector2(1080, 1340)
-	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
+	premium_badge = _kit_panel(self, premium_button.position, HEAD, "btn_yellow")
+	_icon(premium_badge, Vector2(24, 12), 64, UiKit.ICON_DIR + "pass_crown.png")
+	var bl := UiKit.label(premium_badge, Vector2(96, 0), Vector2(HEAD.x - 112, HEAD.y - 20), 32, HORIZONTAL_ALIGNMENT_CENTER)
+	bl.theme_type_variation = &"ButtonLabel"
+	bl.text = tr("PREMIUM_OWNED")
+	UiKit.fit(bl, 32)
+	premium_badge.visible = false
+
+
+func _build_list() -> void:
+	window = Panel.new()
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = WINDOW_BG
+	sb.border_color = WINDOW_EDGE
+	sb.set_border_width_all(WINDOW_BORDER)
+	sb.set_corner_radius_all(16)
+	sb.anti_aliasing = false
+	window.add_theme_stylebox_override(&"panel", sb)
+	add_child(window)
+	window.position = Vector2(WINDOW_X, WINDOW_TOP)
+	window.size = Vector2(size.x - WINDOW_X * 2, size.y - WINDOW_TOP - WINDOW_BOTTOM)
+	window.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -WINDOW_BOTTOM)
+	# 스크롤은 창 테두리 안쪽에서 자른다 → 줄이 창·카드 틀 위로 나오지 않는다 (183 §1)
+	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# 세로 막대는 그리지 않는다 (끌어서 스크롤). 막대 폭만큼 스크롤이 넓어져 창 테두리를 넘지 않게
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.clip_contents = true
 	add_child(scroll)
-	var c := Control.new()
-	scroll.add_child(c)
+	scroll.position = Vector2(WINDOW_X + WINDOW_INSET, WINDOW_TOP + WINDOW_INSET)
+	scroll.size = Vector2(size.x - (WINDOW_X + WINDOW_INSET) * 2, size.y - WINDOW_TOP - WINDOW_BOTTOM - WINDOW_INSET * 2)
+	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -(WINDOW_BOTTOM + WINDOW_INSET))
+	list = Control.new()
+	scroll.add_child(list)
+	var w := scroll.size.x
 	var tiers: int = ctx.meta.raw["pass"]["tiers"]
+	list.custom_minimum_size = Vector2(w, LIST_PAD * 2 + tiers * ROW_H)
+	# 가운데 진행 줄: 홈(첫 줄 위 끝 ~ 마지막 동그라미) + 채움
+	var cx := w / 2.0
+	var track := _bar(list, Rect2(cx - TRACK_W / 2.0, LIST_PAD, TRACK_W, row_center_y(tiers) - LIST_PAD), TRACK_BG)
+	track.name = "Track"
+	track_fill = _bar(list, Rect2(cx - TRACK_W / 2.0, LIST_PAD, TRACK_W, 0), TRACK_FILL)
 	for t in range(1, tiers + 1):
-		var y := (t - 1) * ROW_H
-		var n := UiKit.label(c, Vector2(30, y), Vector2(110, ROW_H - 10), 44, HORIZONTAL_ALIGNMENT_CENTER)
-		n.text = str(t)
+		var cy := row_center_y(t)
+		var n := _icon(list, Vector2(cx - NODE_PX / 2.0, cy - NODE_PX / 2.0), NODE_PX, NODE_OFF)
+		_node_label(n).text = str(t)
+		nodes.append(n)
 		for premium in [false, true]:
-			var x := 600 if premium else 160
-			var l := UiKit.label(c, Vector2(x, y), Vector2(440, 60), 28)
-			l.text = LobbyModel.item_text(SeasonPass.reward(ctx.meta, t, premium), ctx.vd)
-			var b := UiKit.button(c, Vector2(x, y + 60), Vector2(400, 76), "", 30)
-			b.pressed.connect(_claim.bind(t, premium))
-			(premium_labels if premium else free_labels).append(l)
-			(premium_buttons if premium else free_buttons).append(b)
-	c.custom_minimum_size = Vector2(1080, tiers * ROW_H + 40)
+			var x := w - CELL_X - CELL.x if premium else CELL_X
+			var c := _cell(Vector2(x, LIST_PAD + (t - 1) * ROW_H + CELL_Y), SeasonPass.reward(ctx.meta, t, premium))
+			c["button"].pressed.connect(_claim.bind(t, premium))
+			_cells[_key(t, premium)] = c
+			(premium_buttons if premium else free_buttons).append(c["button"])
+
+
+## 보상 칸 하나 (183 §3-6)
+func _cell(pos: Vector2, item: Dictionary) -> Dictionary:
+	var root := Control.new()
+	root.position = pos
+	root.size = CELL
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(root)
+	var glow := Panel.new()
+	glow.position = -Vector2(GLOW_PAD, GLOW_PAD)
+	glow.size = CELL + Vector2(GLOW_PAD, GLOW_PAD) * 2.0
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gs := StyleBoxFlat.new()
+	# 칸 둘레 8px: 바깥 흰 줄 4 + 안 주황빛 금 4 (노랑 칸 위에서도 보이게)
+	gs.bg_color = Color("ffa81c")
+	gs.border_color = Color.WHITE
+	gs.set_border_width_all(4)
+	gs.set_corner_radius_all(18)
+	gs.anti_aliasing = false
+	glow.add_theme_stylebox_override(&"panel", gs)
+	glow.visible = false
+	root.add_child(glow)
+	var panel := Panel.new()
+	panel.size = CELL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override(&"panel", UiTheme.kit_box(LobbyModel.pass_item_kit(item), UiTheme.BUTTON))
+	panel.theme = UiTheme.shared()  # 색 틀 위: 흰 글자 + 외곽선
+	root.add_child(panel)
+	var icon := _icon(panel, ICON_POS, ICON_PX, LobbyModel.pass_item_icon(item))
+	var nm := UiKit.label(panel, Vector2(160, 10), Vector2(CELL.x - 172, 42), 28)
+	nm.text = LobbyModel.pass_item_name(item)
+	UiKit.fit(nm, 28)
+	var amt := UiKit.label(panel, Vector2(160, 46), Vector2(CELL.x - 172, 58), 46)
+	amt.theme_type_variation = &"ButtonLabel"
+	amt.text = LobbyModel.pass_item_amount(item)
+	UiKit.fit(amt, 46)
+	var b := UiKit.button(panel, Vector2(160, 114), Vector2(CELL.x - 172, 74), "", 30)
+	var lock := _icon(root, Vector2(92, 104), 64, UiKit.ICON_DIR + "pass_lock.png")
+	var check := _icon(root, Vector2(36, 40), 96, UiKit.ICON_DIR + "pass_check.png")
+	return {"root": root, "glow": glow, "panel": panel, "icon": icon, "name": nm, "amount": amt, "button": b, "lock": lock, "check": check}
+
+
+func cell(t: int, premium: bool) -> Dictionary:
+	return _cells[_key(t, premium)]
+
+
+static func _key(t: int, premium: bool) -> int:
+	return t * 2 + (1 if premium else 0)
+
+
+## 단계 t 동그라미 가운데 y (목록 안)
+func row_center_y(t: int) -> float:
+	return LIST_PAD + (t - 1) * ROW_H + ROW_H / 2.0
+
+
+## 단계 t 줄이 보이게 할 스크롤 값: 그 줄 위 끝 − 반 줄 (183 §3-7), 끝 넘지 않게
+func focus_scroll(t: int) -> int:
+	var v := int(LIST_PAD + (t - 1) * ROW_H - ROW_H / 2.0)
+	var most := int(list.custom_minimum_size.y - scroll.size.y)
+	return clampi(v, 0, maxi(0, most))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree() and ctx != null:
+		_focus_wait = 2
 
 
 func refresh() -> void:
 	var p := ctx.profile
 	var now := ctx.now()
 	var s := LobbyModel.pass_summary(p, ctx.meta, now)
-	time_label.text = tr("PASS_TIME_LEFT").format({"t": LobbyModel.time_left_text(s["seconds_left"])})
-	if s["tier"] >= ctx.meta.raw["pass"]["tiers"]:
-		xp_label.text = tr("PASS_TIER_MAX").format({"t": s["tier"]})
-	else:
-		xp_label.text = tr("PASS_TIER").format({"t": s["tier"], "xp": s["xp_in_tier"], "need": s["xp_per_tier"]})
+	var tiers: int = ctx.meta.raw["pass"]["tiers"]
+	time_label.text = tr("PASS_LEFT").format({"t": LobbyModel.time_left_text(s["seconds_left"])})
+	UiKit.fit(time_label, 30)
+	# 경험치 막대 (183 §3-2): 다음 단계까지, 최대면 가득
+	var r: int = s["tier"]
+	var frac := 1.0 if r >= tiers else float(s["xp_in_tier"]) / float(s["xp_per_tier"])
+	xp_clip.size.x = 0.0 if frac <= 0.0 else floorf(UnitsTab.FILL_START + (XP_BAR.x - UnitsTab.FILL_START) * minf(1.0, frac))
+	xp_text.text = tr("UPGRADE_MAX") if r >= tiers else "%d/%d" % [s["xp_in_tier"], s["xp_per_tier"]]
+	var next := mini(tiers, r + 1)
+	xp_node_label.text = str(next)
+	xp_node.texture = load(NODE_ON if r >= tiers else NODE_OFF)
+	# 프리미엄 (183 §3-3): 보유면 버튼을 숨기고 배지. 버튼 상태·글자는 그대로 둔다
 	premium_button.disabled = s["premium"] or ctx.purchase_pending != ""
 	premium_button.text = tr("PREMIUM_OWNED") if s["premium"] else "%s %s" % [
-		tr("PREMIUM_BUY"), LobbyModel.krw_text(ctx.meta.product("pass_premium")["price_krw"])]
-	for r in LobbyModel.tier_rows(p, ctx.meta, now):
-		var i: int = r["tier"] - 1
-		_show_state(free_buttons[i], r["free"]["state"])
-		_show_state(premium_buttons[i], r["premium"]["state"])
+		tr("PASS_PREMIUM"), LobbyModel.krw_text(ctx.meta.product("pass_premium")["price_krw"])]
+	premium_button.visible = not s["premium"]
+	premium_badge.visible = s["premium"]
+	# 진행 줄 (183 §3-5)
+	var end_y: float
+	if r >= tiers:
+		end_y = row_center_y(tiers)
+	elif r == 0:
+		end_y = LIST_PAD + frac * (row_center_y(1) - LIST_PAD)
+	else:
+		end_y = row_center_y(r) + frac * ROW_H
+	track_fill.size.y = maxf(0.0, end_y - LIST_PAD)
+	track_fill.visible = track_fill.size.y > 0.5
+	for i in nodes.size():
+		var on := i + 1 <= r
+		if nodes[i].texture == null or nodes[i].texture.resource_path != (NODE_ON if on else NODE_OFF):
+			nodes[i].texture = load(NODE_ON if on else NODE_OFF)
+	_live.clear()
+	for row in LobbyModel.tier_rows(p, ctx.meta, now):
+		_show_state(cell(row["tier"], false), row["free"]["state"], false)
+		_show_state(cell(row["tier"], true), row["premium"]["state"], not s["premium"])
 
 
-func _show_state(b: Button, state: int) -> void:
-	b.disabled = state != LobbyModel.CLAIMABLE
+## locked_premium: 프리미엄 줄인데 안 삼 → 받기 전 칸에 자물쇠 (도달 전 "잠김" 칸도, 183 §3-6)
+func _show_state(c: Dictionary, state: int, locked_premium: bool) -> void:
+	var b: Button = c["button"]
+	var claimable := state == LobbyModel.CLAIMABLE
+	b.disabled = not claimable
 	b.text = tr(LobbyModel.state_key(state))
+	b.theme_type_variation = &"PrimaryButton" if claimable else &""
+	c["glow"].visible = claimable
+	c["lock"].visible = locked_premium and state != LobbyModel.CLAIMED
+	c["check"].visible = state == LobbyModel.CLAIMED
+	c["panel"].modulate = Color.WHITE if claimable else (DIM_CLAIMED if state == LobbyModel.CLAIMED else DIM_LOCKED)
+	(c["icon"] as TextureRect).position = ICON_POS
+	c["glow"].modulate.a = 1.0
+	if claimable:
+		_live.append(c)
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or ctx == null:
+		return
+	if _focus_wait > 0:
+		_focus_wait -= 1
+		if _focus_wait == 0:
+			scroll.scroll_vertical = focus_scroll(LobbyModel.pass_focus_tier(ctx.profile, ctx.meta, ctx.now()))
+	_t += delta
+	var glow_a := 0.5 + 0.5 * (0.5 + 0.5 * sin(_t * TAU / GLOW_PERIOD))
+	var hop := -HOP_PX * absf(sin(_t * PI / HOP_PERIOD))
+	for c: Dictionary in _live:
+		c["glow"].modulate.a = glow_a
+		(c["icon"] as TextureRect).position = ICON_POS + Vector2(0, roundf(hop))
 
 
 func _claim(t: int, premium: bool) -> void:
@@ -91,3 +336,62 @@ func _on_claimed(ok: bool, res: Dictionary, t: int, premium: bool) -> void:
 		for it in items:
 			parts.append(LobbyModel.item_text(it, ctx.vd))
 		lobby.toast.show_text(", ".join(parts))
+
+
+# ---- 만드는 도우미 ----
+
+static func _icon(parent: Node, pos: Vector2, px: int, path: String) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(path) if ResourceLoader.exists(path) else null
+	t.position = pos
+	t.size = Vector2(px, px)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	return t
+
+
+## 동그라미 위 단계 번호 (진한 남색)
+static func _node_label(n: TextureRect) -> Label:
+	var l := UiKit.label(n, Vector2(0, -4), Vector2(n.size.x, n.size.y), 34, HORIZONTAL_ALIGNMENT_CENTER)
+	l.theme = UiTheme.on_cream()
+	return l
+
+
+## 젤리 스킨 판 (흰 글자 + 외곽선)
+static func _kit_panel(parent: Control, pos: Vector2, sz: Vector2, kit: String) -> Panel:
+	var p := Panel.new()
+	p.position = pos
+	p.size = sz
+	p.add_theme_stylebox_override(&"panel", UiTheme.kit_box(kit, UiTheme.BUTTON))
+	p.theme = UiTheme.shared()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	return p
+
+
+## 판 가운데 글자: 젤리 면(아래 턱 위, 159 §5)
+static func _panel_text(p: Panel, text: String, fs: int) -> Label:
+	var l := UiKit.label(p, Vector2(8, 0), Vector2(p.size.x - 16, p.size.y - 20), fs, HORIZONTAL_ALIGNMENT_CENTER)
+	l.theme_type_variation = &"ButtonLabel"
+	l.text = text
+	UiKit.fit(l, fs)
+	return l
+
+
+## 진행 줄 막대 (짙은 남색 외곽선)
+static func _bar(parent: Control, r: Rect2, color: Color) -> Panel:
+	var p := Panel.new()
+	p.position = r.position
+	p.size = r.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.border_color = UiTheme.INK
+	sb.set_border_width_all(3)
+	sb.anti_aliasing = false
+	p.add_theme_stylebox_override(&"panel", sb)
+	parent.add_child(p)
+	return p

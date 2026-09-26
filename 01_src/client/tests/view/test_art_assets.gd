@@ -229,7 +229,7 @@ func test_currency_icons_exist() -> void:
 
 ## 57 §2·59 §2: HUD·아래 버튼 줄 새 아이콘 — 32×32, 네 모서리 투명
 func test_hud_icons() -> void:
-	for n in Hud.NEW_ICONS + ActionBar.NEW_ICONS + LobbyScreen.NEW_ICONS + MatchScreen.NEW_ICONS + Overlay.NEW_ICONS:
+	for n in Hud.NEW_ICONS + ActionBar.NEW_ICONS + LobbyScreen.NEW_ICONS + MatchScreen.NEW_ICONS + Overlay.NEW_ICONS + PassTab.NEW_ICONS:
 		var path: String = UiKit.ICON_DIR + n + ".png"
 		assert_true(ResourceLoader.exists(path), n)
 		if not ResourceLoader.exists(path):
@@ -897,3 +897,21 @@ func test_card_back_mark() -> void:
 	var img := tex.get_image()
 	assert_lt(img.get_pixel(0, 0).a, 0.5, "모서리 투명")
 	assert_gt(img.get_pixel(48, 48).a, 0.5, "가운데 불투명")
+
+
+## 183 §4: 패스 단계 동그라미 — 44×44, 네 모서리 투명, 가운데 불투명, 켜진 것이 더 밝다
+func test_pass_nodes() -> void:
+	var lum := []
+	for n in ["pass_node_on", "pass_node_off"]:
+		var path: String = UiKit.ICON_DIR + n + ".png"
+		assert_true(ResourceLoader.exists(path), n)
+		if not ResourceLoader.exists(path):
+			return
+		var img: Image = load(path).get_image()
+		assert_eq(img.get_size(), Vector2i(44, 44), n)
+		for q in [Vector2i(0, 0), Vector2i(43, 0), Vector2i(0, 43), Vector2i(43, 43)]:
+			assert_eq(img.get_pixelv(q).a, 0.0, "%s %s" % [n, q])
+		var c := img.get_pixel(22, 24)
+		assert_eq(c.a, 1.0, n)
+		lum.append(c.get_luminance())
+	assert_gt(lum[0], lum[1], "켜진 동그라미가 더 밝다")
