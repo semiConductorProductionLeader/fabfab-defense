@@ -967,8 +967,14 @@ func test_title_start_button_pulses_and_shines() -> void:
 	assert_gt(t.tap_pill.scale.x, 1.02, "숨 들이쉼")
 	t.advance(TitleScreen.PULSE_SEC / 2.0)
 	assert_lt(t.tap_pill.scale.x, 1.0, "숨 내쉼")
-	assert_true(t.tap_pill.clip_contents, "빛줄기는 버튼 밖으로 안 나간다")
-	assert_eq(t.shine.get_parent(), t.tap_pill)
+	# 리뷰 9d M1: 스킨 모서리가 둥글고 아래 그림자가 있으니, 빛줄기는 안쪽으로 줄인 칸에서만 보인다
+	var clip := t.shine.get_parent() as Control
+	assert_eq(clip.get_parent(), t.tap_pill)
+	assert_true(clip.clip_contents, "빛줄기는 버튼 밖으로 안 나간다")
+	assert_gte(clip.position.x, TitleScreen.SHINE_INSET, "둥근 모서리 안")
+	assert_gte(clip.position.y, TitleScreen.SHINE_INSET)
+	assert_lte(clip.position.x + clip.size.x, t.tap_pill.size.x - TitleScreen.SHINE_INSET)
+	assert_lte(clip.position.y + clip.size.y, t.tap_pill.size.y - 14.0 - TitleScreen.SHINE_INSET, "아래 그림자 위")
 	assert_eq(t.tap_chips.size(), 2, "양옆 칩")
 	for c in t.tap_chips:
 		assert_eq(c.get_parent(), t.tap_pill)
@@ -1000,7 +1006,7 @@ func test_title_shine_sweeps_slowly_and_leaves() -> void:
 	var left := INF
 	for c in [Vector2.ZERO, Vector2(t2.shine.size.x, 0), Vector2(0, t2.shine.size.y), t2.shine.size]:
 		left = minf(left, (xf * c).x)
-	assert_gt(left, t2.tap_pill.size.x - 5.0, "끝에서는 버튼 밖")
+	assert_gt(left, (t2.shine.get_parent() as Control).size.x - 5.0, "끝에서는 버튼 밖")
 
 
 ## 긴 일본어도 칩 사이 칸에 들어간다
@@ -1468,8 +1474,39 @@ func test_game_title_in_three_languages() -> void:
 	TranslationServer.set_locale(prev)
 
 
+## 145 §3: 언어별 금속 도트 글자 로고 (엠블럼 아래, 최근접 3배, 라벨 숨김)
+func test_title_wordmark_per_locale() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t: TitleScreen = autofree(TitleScreen.new())
+		add_child(t)
+		assert_not_null(t.word, loc)
+		assert_eq(t.word.texture.resource_path, UiTheme.LOGO_WORD % loc)
+		assert_eq(t.word.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(t.word.get_parent(), t.logo)
+		assert_eq(t.word.size, t.word.texture.get_size() * TitleScreen.WORD_SCALE)
+		assert_almost_eq(t.word.position.x + t.word.size.x / 2.0, 540.0, 1.0, loc + " 가운데")
+		assert_lte(t.word.size.x, TitleScreen.TITLE_W, loc + " 폭 안")
+		assert_gt(t.word.position.y, t.emblem.position.y + t.emblem.size.y / 2.0, loc + " 엠블럼 아래")
+		assert_false(t.title_label.visible, loc + " 글꼴 제목은 숨김")
+	TranslationServer.set_locale(prev)
+
+
+func test_title_wordmark_unknown_locale_falls_back_to_en() -> void:
+	assert_eq(UiTheme.logo_word_path("de_DE"), UiTheme.LOGO_WORD % "en")
+	assert_eq(UiTheme.logo_word_path("ko_KR"), UiTheme.LOGO_WORD % "ko")
+
+
+func test_title_without_wordmark_shows_label() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new(UiTheme.TITLE_SKY, UiTheme.TITLE_TOWN, UiTheme.LOGO_EMBLEM, "res://nope_%s.png"))
+	add_child(t)
+	assert_null(t.word)
+	assert_true(t.title_label.visible)
+
+
 func test_title_logo_emblem_above_text() -> void:
-	var t: TitleScreen = autofree(TitleScreen.new())
+	var t: TitleScreen = autofree(TitleScreen.new(UiTheme.TITLE_SKY, UiTheme.TITLE_TOWN, UiTheme.LOGO_EMBLEM, "res://nope_%s.png"))
 	add_child(t)
 	assert_not_null(t.emblem)
 	assert_eq(t.emblem.texture.resource_path, UiTheme.LOGO_EMBLEM)

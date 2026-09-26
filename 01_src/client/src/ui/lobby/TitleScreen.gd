@@ -17,6 +17,9 @@ const SHINE_SEC := 1.4
 const SHINE_REST := 1.6
 const SHINE_W := 70.0
 const SHINE_TILT := 20.0
+## 빛줄기 칸을 버튼 안쪽으로 줄이는 만큼 (스킨 둥근 모서리·테두리). 아래는 그림자 14도 더
+const SHINE_INSET := 8.0
+const TAP_SHADOW := 14.0
 ## 양옆 칩 크기·흔들림
 const CHIP := 64.0
 const CHIP_BOB := 6.0
@@ -32,6 +35,9 @@ const TITLE_MIN_FONT := 64
 const TITLE_W := 1000.0
 const TITLE_BOB := 8.0
 const TITLE_BOB_SEC := 3.0
+## 글자 로고 확대 (145 §2), 엠블럼 아래끝과 겹치는 만큼
+const WORD_SCALE := 3.0
+const WORD_OVERLAP := 30.0
 
 ## 하늘 층 (층이 없으면 한 장 그림)
 var _bg: TextureRect
@@ -46,6 +52,8 @@ var title_label: Label
 var logo: Control
 ## 로고 그림. 파일이 없으면 null (글자만)
 var emblem: TextureRect
+## 금속 도트 글자 로고 (145). 파일이 없으면 null (title_label을 보인다)
+var word: TextureRect
 var _time := 0.0
 var _content: Control
 var _tap: Label
@@ -57,8 +65,8 @@ var shine: ColorRect
 var tap_chips: Array[TextureRect] = []
 
 
-## sky_path·town_path·emblem_path: 층·로고 그림 (테스트가 누락을 흉내 낸다)
-func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TITLE_TOWN, emblem_path: String = UiTheme.LOGO_EMBLEM) -> void:
+## sky_path·town_path·emblem_path·word_fmt: 층·로고 그림 (테스트가 누락을 흉내 낸다). word_fmt의 %s = 언어
+func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TITLE_TOWN, emblem_path: String = UiTheme.LOGO_EMBLEM, word_fmt: String = UiTheme.LOGO_WORD) -> void:
 	size = Vector2(1080, 1920)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UiTheme.shared()
@@ -108,6 +116,19 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 	title_label.add_theme_color_override("font_outline_color", UiTheme.INK)
 	title_label.add_theme_constant_override("outline_size", 18)
 	_fit_title()
+	var word_path := UiTheme.logo_word_path(TranslationServer.get_locale(), word_fmt)
+	if ResourceLoader.exists(word_path):
+		word = TextureRect.new()
+		word.texture = load(word_path)
+		word.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		word.stretch_mode = TextureRect.STRETCH_SCALE
+		word.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		word.size = word.texture.get_size() * WORD_SCALE
+		var word_y := emblem.size.y - WORD_OVERLAP if emblem else 0.0
+		word.position = Vector2((size.x - word.size.x) / 2.0, word_y)
+		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		logo.add_child(word)
+		title_label.visible = false
 	_build_tap()
 
 
@@ -116,7 +137,6 @@ func _build_tap() -> void:
 	tap_pill.position = Vector2((size.x - TAP_SIZE.x) / 2.0, 1920.0 - TAP_BOTTOM)
 	tap_pill.size = TAP_SIZE
 	tap_pill.pivot_offset = TAP_SIZE / 2.0
-	tap_pill.clip_contents = true
 	tap_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tap_pill.add_theme_stylebox_override("panel", UiTheme.kit_box("btn_orange", UiTheme.ACCENT))
 	_content.add_child(tap_pill)
@@ -126,10 +146,16 @@ func _build_tap() -> void:
 	shine.rotation = deg_to_rad(SHINE_TILT)
 	shine.position = Vector2(-SHINE_W * 3.0, -TAP_SIZE.y / 2.0)
 	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tap_pill.add_child(shine)
+	var shine_clip := Control.new()
+	shine_clip.position = Vector2(SHINE_INSET, SHINE_INSET)
+	shine_clip.size = TAP_SIZE - Vector2(SHINE_INSET * 2.0, SHINE_INSET * 2.0 + TAP_SHADOW)
+	shine_clip.clip_contents = true
+	shine_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tap_pill.add_child(shine_clip)
+	shine_clip.add_child(shine)
 	# 스킨 아래 그림자 두께만큼 글자를 위로 (버튼 윗면 가운데)
 	var text_x := CHIP_X + CHIP + 12.0
-	_tap = UiKit.label(tap_pill, Vector2(text_x, 0), Vector2(TAP_SIZE.x - text_x * 2.0, TAP_SIZE.y - 14), TAP_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	_tap = UiKit.label(tap_pill, Vector2(text_x, 0), Vector2(TAP_SIZE.x - text_x * 2.0, TAP_SIZE.y - TAP_SHADOW), TAP_FONT, HORIZONTAL_ALIGNMENT_CENTER)
 	_tap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tap.text = tr("TAP_TO_START")
 	_tap.add_theme_color_override("font_color", Color.WHITE)
@@ -144,7 +170,7 @@ func _build_tap() -> void:
 		c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		c.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		c.size = Vector2(CHIP, CHIP)
-		c.position = Vector2(CHIP_X if side == 0 else TAP_SIZE.x - CHIP_X - CHIP, (TAP_SIZE.y - 14 - CHIP) / 2.0)
+		c.position = Vector2(CHIP_X if side == 0 else TAP_SIZE.x - CHIP_X - CHIP, (TAP_SIZE.y - TAP_SHADOW - CHIP) / 2.0)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tap_pill.add_child(c)
 		tap_chips.append(c)
@@ -170,10 +196,10 @@ func advance(delta: float) -> void:
 	# 기운 줄기의 아래끝은 윗변보다 왼쪽에 있으니, 아래끝까지 버튼 밖으로 나가야 끝난다. 쉬는 동안은 숨긴다
 	var cycle := fmod(_time, SHINE_SEC + SHINE_REST)
 	var from := -SHINE_W * 3.0
-	var to := TAP_SIZE.x + shine.size.y * sin(shine.rotation) + 8.0
+	var to := TAP_SIZE.x - SHINE_INSET * 2.0 + shine.size.y * sin(shine.rotation) + 8.0
 	shine.visible = cycle < SHINE_SEC
 	shine.position.x = from + (to - from) * smoothstep(0.0, 1.0, minf(cycle / SHINE_SEC, 1.0))
-	var base_y := (TAP_SIZE.y - 14 - CHIP) / 2.0
+	var base_y := (TAP_SIZE.y - TAP_SHADOW - CHIP) / 2.0
 	for i in tap_chips.size():
 		tap_chips[i].position.y = base_y - CHIP_BOB * absf(sin(TAU * _time / PULSE_SEC + i * PI / 2.0))
 
