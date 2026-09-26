@@ -145,11 +145,11 @@ func test_server_save_stores_locally_only() -> void:
 	var c := _server_ctx(conns)
 	_boot(c, conns)
 	var r := c.profile.rev
-	c.profile.difficulty = 1
+	c.profile.settings["locale"] = "ja"
 	c.save()
 	c.advance(11.0)
 	assert_eq(c.profile.rev, r, "rev를 올리지 않는다")
-	assert_eq(_ctx().profile.difficulty, 1)
+	assert_eq(_ctx().profile.settings["locale"], "ja")
 	for fc: FakeServerConnection in conns:
 		for m: Dictionary in fc.sent:
 			assert_ne(m["t"], "profile_put")

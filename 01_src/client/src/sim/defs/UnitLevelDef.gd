@@ -5,7 +5,7 @@ extends RefCounted
 const KINDS := {"dmg": 0, "spd": 1, "power": 2, "proc": 3, "unique1": 4, "unique2": 5}
 
 var max_level: int = 15
-## 레벨마다 오르는 기본 수치 [종류, bp] (구현사항 111 §3): 레벨 L이면 (L − 1) × bp. 클래시로얄처럼 레벨 = 기본 공격력
+## 레벨마다 오르는 기본 수치 [종류, bp] (구현사항 113 §1): 복리 — 레벨 L이면 (1 + bp)^(L − 1). 클래시로얄처럼 레벨 = 기본 공격력
 var per_level: Array = []
 ## [[레벨, 종류(SimConst.MetaBonus), bp]]
 var milestones: Array = []
@@ -43,8 +43,6 @@ func level_step(u: UnitDef) -> int:
 func bonus(u: UnitDef, level: int) -> Array[int]:
 	var out: Array[int] = [0, 0, 0, 0]
 	var lv := clampi(level, 1, max_level)
-	if not per_level.is_empty():
-		out[per_level[0]] += (lv - 1) * level_step(u)
 	for m in milestones:
 		if m[0] > lv:
 			continue
@@ -56,4 +54,16 @@ func bonus(u: UnitDef, level: int) -> Array[int]:
 			out[pr[0]] += pr[1]
 		else:
 			out[kind] += m[2]
+	# 레벨 몫은 구간 합 위에 곱한다: (1 + 레벨 몫) × (1 + 구간) − 1
+	if not per_level.is_empty():
+		var k: int = per_level[0]
+		out[k] = (SimConst.BP + level_part(u, lv)) * (SimConst.BP + out[k]) / SimConst.BP - SimConst.BP
 	return out
+
+
+## 레벨 몫 (bp): 1.1^(L−1) − 1 (단계마다 버림). 피해가 낮은 유닛은 레벨마다 적어도 level_step 만큼 (111 §3)
+func level_part(u: UnitDef, lv: int) -> int:
+	var m := SimConst.BP
+	for i in lv - 1:
+		m = m * (SimConst.BP + per_level[1]) / SimConst.BP
+	return maxi(m - SimConst.BP, (lv - 1) * level_step(u))

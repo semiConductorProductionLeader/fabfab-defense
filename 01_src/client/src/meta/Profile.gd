@@ -27,6 +27,8 @@ var tutorial_rewarded := false
 ## 일일 상점 오늘 산 칸 (구현사항 85 §3)
 var daily: Dictionary = {"day": "", "bought": []}
 ## 로비에서 고른 난이도 (0 보통, 1 어려움)
+## 첫 버전은 보통만 (구현사항 113 §2). 어려움을 다시 열 때 1로
+const MAX_DIFFICULTY := 0
 var difficulty := 0
 var settings: Dictionary = _default_settings()
 
@@ -105,7 +107,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	if dl is Dictionary:
 		p.daily["day"] = str(dl.get("day", ""))
 		p.daily["bought"] = _int_list(dl.get("bought"))
-	p.difficulty = clampi(_int(d, "difficulty"), 0, 1)
+	p.difficulty = clampi(_int(d, "difficulty"), 0, MAX_DIFFICULTY)
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

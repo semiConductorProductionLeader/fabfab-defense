@@ -73,11 +73,11 @@ func test_title_to_lobby_battle_tab() -> void:
 	assert_eq((app.current as LobbyScreen).tab, LobbyScreen.TAB_BATTLE)
 
 
-func test_difficulty_saved() -> void:
+## 113 §2: 첫 버전은 보통만 — 전투 탭에 난이도 고르기가 없다
+func test_battle_tab_has_no_difficulty_choice() -> void:
 	var lobby := _lobby()
-	lobby.battle_tab.hard_button.pressed.emit()
-	assert_eq(app.ctx.profile.difficulty, 1)
-	assert_eq(_saved().difficulty, 1)
+	for m in ["diff_pill", "normal_button", "hard_button"]:
+		assert_false(m in lobby.battle_tab, m)
 
 
 func test_solo_match_uses_profile_config() -> void:
