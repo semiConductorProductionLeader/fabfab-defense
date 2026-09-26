@@ -28,6 +28,8 @@ var _placed := false
 ## 스프라이트 윗끝 (HP 바·별 위치). 원이면 -radius
 var _top := -40.0
 var _ghost: Sprite2D
+## 기절 별 (스프라이트 위, 머리 위). 기절 중에만 보인다
+var stun_fx: StunStars
 
 
 func setup(e: EnemyState) -> void:
@@ -46,6 +48,11 @@ func setup(e: EnemyState) -> void:
 		_ghost.visible = false
 		sprite = _make_sprite(tex, lift)
 		_top = -lift - fs * EnemyArt.PIXEL_SCALE * 0.5 + fs * EnemyArt.PIXEL_SCALE * 0.15
+	# 자식 중 마지막 → 스프라이트 위에 그려진다
+	stun_fx = StunStars.new()
+	stun_fx.position = Vector2(0, _top - 46)
+	stun_fx.visible = false
+	add_child(stun_fx)
 	update_from(e)
 	advance(0.0)
 
@@ -102,6 +109,11 @@ func _process(delta: float) -> void:
 ## 걷기 프레임·번쩍임 시간을 진행한다 (테스트가 직접 부른다).
 func advance(delta: float) -> void:
 	flash_left = maxf(0.0, flash_left - delta)
+	var stunned := (_flags & F_STUN) != 0
+	if stun_fx != null:
+		stun_fx.visible = stunned
+		if stunned:
+			stun_fx.advance(delta)
 	if sprite == null:
 		return
 	if not (_flags & F_STUN):
@@ -123,6 +135,8 @@ func _tint() -> Color:
 		c = c.lerp(ViewPalette.PHASE2, 0.35)
 	if _flags & F_SLOW:
 		c = c.lerp(ViewPalette.SLOW, 0.3)
+	if _flags & F_STUN:
+		c = c.lerp(ViewPalette.STUN, 0.5)
 	if flash_left > 0.0:
 		c = Color(2.5, 2.5, 2.5)
 	return c
@@ -144,8 +158,6 @@ func _draw() -> void:
 		_draw_ground()
 	else:
 		_draw_circle()
-	if _flags & F_STUN:
-		draw_circle(Vector2(0, _top - 30), 9, ViewPalette.STUN)
 	var w := ViewTransform.TILE_W * (0.9 if is_boss and sprite else 0.7)
 	var h := 12.0 if is_boss and sprite else 8.0
 	var y := _top - 16

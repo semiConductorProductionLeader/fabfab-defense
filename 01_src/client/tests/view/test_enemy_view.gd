@@ -76,6 +76,41 @@ func test_walk_animates_and_stun_freezes() -> void:
 	assert_eq(v.sprite.frame, f1)
 
 
+## 기절이 보이게 (PSU 과전압 마비): 머리 위 도는 별 (스프라이트 위에 그림) + 노란 색조, 풀리면 사라짐
+func test_stun_shows_orbiting_stars_and_tint() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	var v := _view(e)
+	v.advance(0.0)
+	assert_false(v.stun_fx.visible, "기절 전엔 없음")
+	assert_eq(v.sprite.modulate, Color.WHITE)
+	e.stun_ticks = 5
+	v.update_from(e)
+	v.advance(0.0)
+	assert_true(v.stun_fx.visible)
+	assert_gt(v.stun_fx.get_index(), v.sprite.get_index(), "스프라이트 위에 그린다")
+	assert_lt(v.stun_fx.position.y, v.sprite.position.y, "머리 위")
+	assert_gte(StunStars.STAR_R, 12.0, "작은 점이 아니라 별")
+	assert_ne(v.sprite.modulate, Color.WHITE, "노란 색조")
+	var a0: float = v.stun_fx.angle
+	v.advance(0.1)
+	assert_ne(v.stun_fx.angle, a0, "별이 돈다")
+	e.stun_ticks = 0
+	v.update_from(e)
+	v.advance(0.0)
+	assert_false(v.stun_fx.visible)
+	assert_eq(v.sprite.modulate, Color.WHITE)
+
+
+func test_stun_stars_without_sheet() -> void:
+	var e := _enemy("no_sheet_enemy")
+	var v := _view(e)
+	e.stun_ticks = 5
+	v.update_from(e)
+	v.advance(0.0)
+	assert_true(v.stun_fx.visible, "원으로 그리는 적도")
+
+
 func test_hp_drop_flashes() -> void:
 	_fake_sheet("fake")
 	var e := _enemy("fake")
