@@ -69,6 +69,7 @@ const SLAT_GAP := 32.0
 const SLAT_W := 4.0
 const ROLLER_GAP := 32.0
 const ROLLER := 8.0
+const LIP_RAIL_W := 8.0  # 구역 섬 앞면이 덮은 벨트 위 틀을 앞면 바로 밑에 다시 긋는 폭 (V자를 덜 가리게 RAIL_W보다 좁게)
 ## 구역 바닥판 그림 배율 (32×27 → 칸 128×108, 169 §2)
 const PLATE_SCALE := 4.0
 ## 벨트 흐름 (화면 px/초, 판 배속과 무관) / 되돌아가는 주기 (가로 V자 간격 64·세로 54의 공배수) / 한 주기에 회전판이 도는 바퀴
@@ -330,6 +331,9 @@ func _draw() -> void:
 			draw_rect(_tile_rect(t).grow(-8.0), ViewPalette.SPAWN)
 	for z in _zone_rects.size():
 		_draw_zone(z)
+	for rail in lip_rails():
+		draw_rect(rail, BELT_RAIL)
+		draw_rect(Rect2(rail.position.x, rail.end.y - 2.0, rail.size.x, 2.0), BELT_RAIL_DARK)
 	if range_tile >= 0:
 		_draw_range()
 	if selected_tile >= 0:
@@ -372,6 +376,23 @@ func _draw_zone(z: int) -> void:
 			draw_rect(_tile_rect(t), c["line"], false, 2.0)
 	if z == active_zone:
 		draw_style_box(_active_box, r)
+
+
+## 구역 섬 앞면(ZONE_SIDE)이 바로 아래 가로 벨트의 위 틀을 덮으므로, 앞면 바로 밑에 틀 선을 다시 긋는 자리 (벨트 칸마다)
+func lip_rails() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var inner := vt.map_rect().grow(-FRAME_BORDER)
+	for r: Rect2 in _zone_rects:
+		var lip := Rect2(r.position.x, r.end.y, r.size.x, ZONE_SIDE)
+		for t in _belts:
+			var b: Dictionary = _belts[t]
+			if b["turn"] or absf(b["dir"].x) < 0.5:
+				continue
+			var tr := _tile_rect(t).intersection(inner)
+			var hit := tr.intersection(lip)
+			if hit.size.x > 0 and hit.size.y > 0:
+				out.append(Rect2(hit.position.x, lip.end.y, hit.size.x, LIP_RAIL_W))
+	return out
 
 
 ## 판 앞면: 윗부분 민트 줄 띠 (반짝 팹 벽의 민트 줄무늬, 167 §3-1 — 전 경고 줄무늬) + 칸 경계마다 볼트 (77 §4-1)
