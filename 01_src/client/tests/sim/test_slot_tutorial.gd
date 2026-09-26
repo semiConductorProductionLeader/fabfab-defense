@@ -53,7 +53,7 @@ func test_three_spins_always_make_transistor() -> void:
 				assert_true(MATS.has(id), "재료만: %s" % id)
 			_pick(sim, idx)
 		var p := sim.state.players[0]
-		assert_true(RecipeBookModel.row(p, _transistor())["can_combine"], "고른 칸 %d" % idx)
+		assert_true(RecipeBookModel.row(p, sim.defs, _transistor())["can_combine"], "고른 칸 %d" % idx)
 
 
 func test_missing_ones_fill_three_reels() -> void:
