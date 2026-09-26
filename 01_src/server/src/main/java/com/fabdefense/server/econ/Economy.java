@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 서버가 기준인 프로필과 재화 요청 (37 §3·§4). 계정마다 잠금 하나로 읽기 → 계산 → 저장.
@@ -180,8 +181,28 @@ public final class Economy {
             case "daily_buy" -> locked(account, op.id(), p -> op.day() != MetaRules.dailyIndex(now, dayOffset())
                     ? Outcome.fail("DENIED")
                     : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
+            case "mail_list" -> locked(account, op.id(),
+                    p -> Outcome.same(Map.of("mails", Mailbox.visible(p, mails(account, now), now))));
+            case "mail_claim" -> locked(account, op.id(),
+                    p -> items(Mailbox.claim(p, data, mails(account, now), op.name(), now, rng)));
             default -> throw new IllegalArgumentException(op.op());
         };
+    }
+
+    /** 게임 안 우편 + DB 우편(모두·이 계정 앞, 기한이 남은 것), 179 §1·3 */
+    private List<JsonNode> mails(String account, long now) {
+        List<JsonNode> out = new ArrayList<>(data.gameMails());
+        for (AccountStore.StoredMail sm : store.mailsFor(account, now)) {
+            ObjectNode m = JSON.createObjectNode();
+            m.put("id", "m" + sm.id());
+            m.set("title", JSON.readTree(sm.title()));
+            m.set("body", JSON.readTree(sm.body()));
+            m.set("items", JSON.readTree(sm.items()));
+            m.put("at", sm.at());
+            m.put("expires", sm.expires());
+            out.add(m);
+        }
+        return out;
     }
 
     private static Outcome items(List<Map<String, Object>> got) {

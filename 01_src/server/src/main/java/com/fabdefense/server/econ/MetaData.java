@@ -28,6 +28,8 @@ public final class MetaData {
     private final Map<Integer, List<Unit>> unitsByGrade = new HashMap<>();
     private final int freeMaxSpeed;
     private final int passMaxSpeed;
+    /** 게임 안 우편 (data/mail.json, 179 §1). 파일이 없으면 빈 목록 */
+    private final List<JsonNode> gameMails = new ArrayList<>();
 
     private MetaData(JsonNode meta, JsonNode unitsJson, JsonNode rules) {
         this.meta = meta;
@@ -42,8 +44,19 @@ public final class MetaData {
     }
 
     public static MetaData load(Path dir) {
-        return new MetaData(read(dir.resolve("meta.json")), read(dir.resolve("units.json")),
+        MetaData d = new MetaData(read(dir.resolve("meta.json")), read(dir.resolve("units.json")),
                 read(dir.resolve("rules.json")));
+        Path mail = dir.resolve("mail.json");
+        if (Files.exists(mail)) {
+            for (JsonNode m : read(mail).get("mails")) {
+                d.gameMails.add(m);
+            }
+        }
+        return d;
+    }
+
+    public List<JsonNode> gameMails() {
+        return List.copyOf(gameMails);
     }
 
     private static JsonNode read(Path p) {

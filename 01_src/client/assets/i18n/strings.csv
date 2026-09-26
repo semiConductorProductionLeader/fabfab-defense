@@ -291,6 +291,16 @@ WAFER_REFILL,다이아 {d} → +{n},{d} diamonds → +{n},ダイヤ {d} → +{n}
 NO_WAFERS,웨이퍼가 모자랍니다,Not enough wafers,ウェハーが足りません
 FAB_NAME,반짝 팹,Sparkle Fab,キラキラファブ
 FAB_DEFEND_START,반짝 팹 방어 시작!,Defend Sparkle Fab!,キラキラファブ防衛スタート!
+MAILBOX,메시지 함,Mailbox,メッセージボックス
+MAIL_CLAIM,받기,Claim,受け取る
+MAIL_OK,확인,OK,確認
+MAIL_CLAIM_ALL,모두 받기,Claim all,すべて受け取る
+MAIL_EMPTY,받은 메시지가 없습니다,No messages,メッセージはありません
+MAIL_DAYS_LEFT,{n}일 남음,{n} days left,残り{n}日
+MAIL_SOON,곧 사라짐,Expires soon,まもなく期限切れ
+MAIL_REWARD,우편 보상,Mail reward,メール報酬
+PATCH_NOTES,패치노트,Patch notes,パッチノート
+PATCH_HEADER,버전 {v} · {date},Version {v} · {date},バージョン {v} · {date}
 EMOTE_GOOD,좋아요,Nice!,いいね
 EMOTE_HELP,도와줘,Help!,助けて
 EMOTE_BLOCK,가운데 막아줘,Hold middle!,真ん中を守って

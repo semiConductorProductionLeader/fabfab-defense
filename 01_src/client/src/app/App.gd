@@ -187,8 +187,10 @@ func show_lobby() -> LobbyScreen:
 		show_lobby().settings.open())
 	_swap(l)
 	ctx.refresh_profile()
+	ctx.refresh_mail()
 	l.offer_resume()
 	l.retry_tutorial_claim()
+	l.offer_patch_notes()
 	return l
 
 

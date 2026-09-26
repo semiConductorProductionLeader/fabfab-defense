@@ -536,3 +536,64 @@ func test_server_claim_tutorial() -> void:
 	c.claim_tutorial(func(_ok: bool, _res: Dictionary) -> void: pass)
 	c.advance(0.016)
 	assert_eq(_last(conns)["op"], "tutorial_reward")
+
+
+## 179 §4: 로컬 메시지 함 = 게임 안 우편
+func test_local_mail_refresh_and_claim() -> void:
+	var c := _ctx()
+	var seen := [0]
+	c.mail_changed.connect(func() -> void: seen[0] += 1)
+	c.refresh_mail()
+	assert_eq(seen[0], 1)
+	assert_eq(c.mails.map(func(m: Dictionary) -> String: return m["id"]), ["welcome"])
+	var got := []
+	c.claim_mail("welcome", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_true(got[0][0])
+	assert_eq(got[0][1]["items"], [{"kind": "gold", "amount": 1000}])
+	assert_eq(c.profile.gold, 1500)
+	assert_eq(c.mails, [], "받은 우편은 사라진다")
+	assert_eq(seen[0], 2)
+	var again := MetaContext.new()
+	again.setup(LocalMetaStore.new(PATH), func() -> int: return E, RandomNumberGenerator.new())
+	assert_eq(again.profile.mail_claimed, ["welcome"], "저장된다")
+	c.claim_mail("*", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[1][0], "받을 것이 없으면 실패")
+	assert_eq(got[1][1]["code"], "DENIED")
+
+
+## 179 §3·4: 서버 요청 모양. 받기 성공이면 그 우편을 목록에서 뺀다
+func test_server_mail_list_and_claim() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var seen := [0]
+	c.mail_changed.connect(func() -> void: seen[0] += 1)
+	c.refresh_mail()
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "mail_list")
+	var mails := [{"id": "m2", "title": {"ko": "가"}, "body": {"ko": "나"}, "items": [{"kind": "diamonds", "min": 50, "max": 50}], "at": 5.0, "expires": 0.0},
+		{"id": "welcome", "title": {"ko": "다"}, "body": {"ko": "라"}, "items": [], "at": 0.0, "expires": 0.0}]
+	var sp := Profile.new_from(c.meta)
+	_answer(c, conns, true, sp, 1, {"mails": mails})
+	assert_eq(seen[0], 1)
+	assert_eq(c.mails.size(), 2)
+	assert_eq(typeof(c.mails[0]["at"]), TYPE_INT, "정수로")
+	var got := []
+	c.claim_mail("m2", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "mail_claim")
+	assert_eq(_last(conns)["mail"], "m2")
+	sp.diamonds += 50
+	_answer(c, conns, true, sp, 2, {"items": [{"kind": "diamonds", "amount": 50}]})
+	assert_true(got[0][0])
+	assert_eq(c.mails.map(func(m: Dictionary) -> String: return m["id"]), ["welcome"])
+	assert_eq(seen[0], 2)
+	c.claim_mail("*", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	_answer(c, conns, true, sp, 3, {"items": []})
+	assert_eq(c.mails, [], "모두 받기면 다 뺀다")
+	c.claim_mail("zz", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	_answer(c, conns, false, sp, 3, {"code": "DENIED"})
+	assert_false(got[2][0])
+	assert_eq(seen[0], 3, "실패면 목록을 건드리지 않는다")

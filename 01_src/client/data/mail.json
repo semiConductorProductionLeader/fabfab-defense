@@ -1,0 +1,22 @@
+{
+  "mails": [
+    {
+      "id": "welcome",
+      "title": {
+        "ko": "반짝 팹에 오신 것을 환영해요!",
+        "en": "Welcome to Sparkle Fab!",
+        "ja": "キラキラファブへようこそ！"
+      },
+      "body": {
+        "ko": "팹팹 디펜스를 시작해 주셔서 고마워요. 작은 선물을 준비했어요. 친구와 함께 반짝 팹을 지켜 주세요!",
+        "en": "Thanks for starting FabFab Defense! Here is a small gift. Team up with a friend and protect Sparkle Fab!",
+        "ja": "ファブファブディフェンスを始めてくれてありがとう！ささやかなプレゼントです。友だちと一緒にキラキラファブを守ろう！"
+      },
+      "items": [
+        {"kind": "gold", "min": 1000, "max": 1000}
+      ],
+      "at": 0,
+      "expires": 0
+    }
+  ]
+}

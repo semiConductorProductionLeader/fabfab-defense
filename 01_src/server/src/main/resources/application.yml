@@ -29,3 +29,6 @@ econ:
   verify-queue: 32
   max-verify-per-account: 2
   max-open-solo: 3
+admin:
+  # 운영자 우편 (179 §3). 환경 변수 ADMIN_TOKEN으로만 준다. 비면 /admin/** 은 모두 404
+  token: ${ADMIN_TOKEN:}

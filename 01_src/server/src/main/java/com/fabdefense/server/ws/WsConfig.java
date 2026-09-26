@@ -69,9 +69,15 @@ public class WsConfig implements WebSocketConfigurer {
                 });
     }
 
+    /** 메타 데이터 (경제·운영자 우편 검사가 같이 쓴다, 179 §3) */
+    @Bean
+    public MetaData metaData() {
+        return MetaData.load(Path.of(econ.dataDir()));
+    }
+
     @Bean
     public Economy economy() {
-        return new Economy(accountStore(), MetaData.load(Path.of(econ.dataDir())), new SecureRandom(),
+        return new Economy(accountStore(), metaData(), new SecureRandom(),
                 System::currentTimeMillis,
                 new GodotReplayVerifier(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
                 new FakeReceiptVerifier(econ.fakeReceipts()), verifyExecutor(), econ);

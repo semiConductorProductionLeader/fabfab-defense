@@ -397,8 +397,9 @@ func _boot_meta() -> FakeServerConnection:
 	return mc
 
 
+## 로비 진입의 우편 목록(179 §4)은 빼고 본다
 func _metas(mc: FakeServerConnection) -> Array:
-	return mc.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta")
+	return mc.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta" and m["op"] != "mail_list")
 
 
 ## 마지막 meta 요청에 답한다. gold_delta만큼 골드를 더한 서버 프로필을 싣는다

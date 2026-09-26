@@ -320,6 +320,7 @@ func test_back_request_debounced() -> void:
 	var lobby := _lobby()
 	var now := [1000]
 	app.now_ms_fn = func() -> int: return now[0]
+	lobby.patch_notes.close()  # 새 버전 패치노트 자동 창 (179 §4)
 	lobby.settings.open()
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

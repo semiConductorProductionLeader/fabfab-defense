@@ -1062,5 +1062,31 @@
    "description": "seamless factory interior back wall for a cute casual game, flat front view: muted pink and cream tiled wall panels with rivets, thin mint green stripe, small round windows, mint and copper pipes along the left and right edges with ring joints, soft and low contrast background, no machines, no characters"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/mail.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cream white paper envelope with red heart wax seal in the middle, closed letter, mail symbol, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/notes.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "rolled parchment scroll partly open with a few lines of text and a small red ribbon, notice board news symbol, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
  }
 ]

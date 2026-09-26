@@ -12,6 +12,8 @@ signal ad_finished(kind: String, rewarded: bool, items: Array)
 signal match_reward_done(match_id: String, ok: bool, reward: Dictionary)
 ## 서버 요청이 닿지 않았다 (code OFFLINE). 로비가 토스트로 알린다
 signal request_failed(code: String)
+## 메시지 함 목록이 바뀌었다 (179 §4)
+signal mail_changed
 
 ## 데이터는 바뀌지 않으므로 프로세스에서 한 번만 읽는다
 static var _raw_cache: Dictionary = {}
@@ -43,6 +45,8 @@ var utc_offset_sec := 0
 var purchase_pending := ""
 ## 결과를 기다리는 광고 종류 ("" = 없음) (4b 최종 리뷰 I2)
 var ad_pending := ""
+## 보이는 우편 (179 §4). refresh_mail로 채운다
+var mails: Array = []
 
 
 static func create_default() -> MetaContext:
@@ -207,6 +211,35 @@ func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
 		return
 	var items := SeasonPass.claim(profile, meta, defs, now(), tier, premium, rng)
 	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
+## 메시지 함 새로 받기 (179 §4). 서버면 mail_list, 아니면 게임 안 우편
+func refresh_mail() -> void:
+	if server != null:
+		_request("mail_list", {}, func(ok: bool, m: Dictionary) -> void:
+			if ok and m.get("mails") is Array:
+				mails = m["mails"]
+				mail_changed.emit())
+		return
+	mails = Mailbox.visible(profile, Mailbox.game_mails(), now())
+	mail_changed.emit()
+
+
+## 우편 받기. id = 우편 id 또는 "*"(모두). res.items = 받은 항목
+func claim_mail(id: String, cb: Callable) -> void:
+	if server != null:
+		_request("mail_claim", {"mail": id}, func(ok: bool, m: Dictionary) -> void:
+			if ok:
+				mails = [] if id == "*" else mails.filter(func(x: Dictionary) -> bool: return x["id"] != id)
+				mail_changed.emit()
+			_reply(cb, ok, m))
+		return
+	var game := Mailbox.game_mails()
+	var res := Mailbox.claim(profile, meta, defs, game, id, now(), rng)
+	if res["ok"]:
+		mails = Mailbox.visible(profile, game, now())
+		mail_changed.emit()
+	_local_done(res["ok"], {"items": res["items"]}, cb)
 
 
 ## 첫 실행 튜토리얼 판을 열까 (93 §1): 안내가 끝나지 않았고 계정이 보상을 받지 않았다

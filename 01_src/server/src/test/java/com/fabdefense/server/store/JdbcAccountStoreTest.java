@@ -97,4 +97,25 @@ class JdbcAccountStoreTest {
         assertFalse(store.addPurchase("fake:diamonds_s:1", "B", "diamonds_s", 6), "같은 거래는 거부");
         assertEquals("A", store.purchaseAccount("fake:diamonds_s:1"));
     }
+
+    /** 179 §3: 우편 표 — 모두·계정 앞, 기한, 지우기, 최근 목록 */
+    @Test
+    void mailsAreStoredPerTargetAndExpire() {
+        long a = store.addMail(null, "{\"ko\":\"t\"}", "{\"ko\":\"b\"}", "[]", 100, 0);
+        long b = store.addMail("ACC1", "{}", "{}", "[{\"kind\":\"gold\",\"min\":1,\"max\":1}]", 110, 500);
+        long c = store.addMail("ACC2", "{}", "{}", "[]", 120, 0);
+        assertNotEquals(a, b);
+        List<Long> ids = store.mailsFor("ACC1", 200).stream().map(m -> m.id()).toList();
+        assertEquals(List.of(a, b), ids.stream().sorted().toList(), "모두 + 내 앞");
+        assertEquals(List.of(a), store.mailsFor("ACC1", 500).stream().map(m -> m.id()).toList(), "기한 지남");
+        var m = store.mailsFor("ACC1", 200).stream().filter(x -> x.id() == b).findFirst().orElseThrow();
+        assertEquals("ACC1", m.target());
+        assertEquals(110, m.at());
+        assertEquals(500, m.expires());
+        assertTrue(m.items().contains("gold"));
+        assertEquals(List.of(c, b, a), store.recentMails(10).stream().map(x -> x.id()).toList(), "새것부터");
+        assertTrue(store.deleteMail(a));
+        assertFalse(store.deleteMail(a));
+        assertEquals(List.of(), store.mailsFor("ACC3", 200));
+    }
 }

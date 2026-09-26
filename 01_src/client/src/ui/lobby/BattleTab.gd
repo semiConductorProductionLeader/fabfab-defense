@@ -4,6 +4,9 @@ extends Control
 ## 큰 "같이 하기!"(랜덤 매칭) 버튼, 그 아래 친구 초대·혼자 하기. 아래 묶음은 탭 아래에 붙는다.
 
 signal mode_pressed(mode: String)
+## 메시지 함·패치노트 버튼 (179 §4)
+signal mail_pressed
+signal notes_pressed
 
 const HERO_PATH := "res://assets/sprites/bg/battle_hero.png"
 const HERO_SCALE := 4.0
@@ -13,6 +16,11 @@ const HERO_TOP := 24.0
 const BOTTOM_GROUP := 450.0
 ## 친구·혼자 줄 높이 (107 §1: 글자 1.3배에 혼자 아이콘 3배 + 글자가 들어가게 160 → 190)
 const ROW_H := 190.0
+## 왼쪽 위 세로 아이콘 버튼 (179 §4): 공장 그림(x 156부터) 왼쪽 빈자리
+const SIDE_POS := Vector2(16, 16)
+const SIDE_SIZE := Vector2(130, 110)
+const SIDE_GAP := 16.0
+const BADGE := 52.0
 
 var ctx: MetaContext
 ## 공장 그림 (없으면 null)
@@ -24,6 +32,11 @@ var fab_sign: FabSign
 var solo_button: Button
 var random_button: Button
 var friend_button: Button
+var mail_button: Button
+var notes_button: Button
+## 받을 우편 수 빨간 동그라미 (0이면 숨김)
+var mail_badge: Panel
+var mail_badge_label: Label
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -52,6 +65,23 @@ func setup(p_ctx: MetaContext) -> void:
 	solo_button.pressed.connect(func() -> void: mode_pressed.emit("solo"))
 	random_button.pressed.connect(func() -> void: mode_pressed.emit("random"))
 	friend_button.pressed.connect(func() -> void: mode_pressed.emit("friend"))
+	mail_button = UiKit.icon_button(self, SIDE_POS, SIDE_SIZE, "mail")
+	mail_button.tooltip_text = tr("MAILBOX")
+	mail_button.pressed.connect(func() -> void: mail_pressed.emit())
+	notes_button = UiKit.icon_button(self, SIDE_POS + Vector2(0, SIDE_SIZE.y + SIDE_GAP), SIDE_SIZE, "notes")
+	notes_button.tooltip_text = tr("PATCH_NOTES")
+	notes_button.pressed.connect(func() -> void: notes_pressed.emit())
+	mail_badge = UiKit.panel(mail_button, Vector2(SIDE_SIZE.x - BADGE + 10, -12), Vector2(BADGE, BADGE), Color(0.9, 0.2, 0.25))
+	var round := StyleBoxFlat.new()
+	round.bg_color = Color(0.9, 0.2, 0.25)
+	round.set_corner_radius_all(int(BADGE / 2))
+	round.border_color = Color.WHITE
+	round.set_border_width_all(3)
+	mail_badge.add_theme_stylebox_override("panel", round)
+	mail_badge_label = UiKit.label(mail_badge, Vector2.ZERO, Vector2(BADGE, BADGE), 26, HORIZONTAL_ALIGNMENT_CENTER)
+	mail_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mail_badge_label.add_theme_color_override("font_color", Color.WHITE)
+	set_mail_count(ctx.mails.size() if ctx != null else 0)
 	size = Vector2(1080, 1580)
 	_layout()
 	resized.connect(_layout)
@@ -76,3 +106,10 @@ func advance(delta: float) -> void:
 		hero_motion.advance(delta)
 	if fab_sign != null:
 		fab_sign.advance(delta)
+
+
+## 받을 우편 수 배지 (99 넘으면 99+)
+func set_mail_count(n: int) -> void:
+	mail_badge.visible = n > 0
+	mail_badge_label.text = "99+" if n > 99 else str(n)
+	UiKit.fit(mail_badge_label, 26)

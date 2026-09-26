@@ -3,6 +3,10 @@
   "job_id": "51da69b7-bda4-4c60-bde8-116c6eace085",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/map/floor_plate.png": {
+  "job_id": "5f611a5c-b2ee-4a48-a643-fd5e5af3dd74",
+  "tool": "pixelart_workbench draw"
+ },
  "assets/sprites/map/spawn_gate.png": {
   "job_id": "9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b",
   "tool": "create_image_pixen"
@@ -18,6 +22,10 @@
  "assets/sprites/map/tile_shared.png": {
   "job_id": "ed2c3836-6232-46e3-9b59-050c37766c83",
   "tool": "create_image_pixflux"
+ },
+ "assets/sprites/map/turn_chip.png": {
+  "job_id": "df97df95-213d-4674-b789-35c070a85013",
+  "tool": "create_image_pixen"
  },
  "assets/sprites/props/prop_arm.png": {
   "job_id": "cce15d78-7d78-44e2-80e7-457ae6fa8b56",
@@ -143,6 +151,10 @@
   "job_id": "7db91376-6e97-4138-a064-50ab53a96a4a",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/mail.png": {
+  "job_id": "19fbe8dc-8d7c-4303-ad07-228786c1de8b",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/menu.png": {
   "job_id": "3c11de97-4a87-4011-8fd8-da161b96d2f8",
   "tool": "create_image_pixen"
@@ -157,6 +169,10 @@
  },
  "assets/sprites/ui/mode_solo.png": {
   "job_id": "d2dd3a65-79d8-4ae9-8783-9be0095d6727",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/notes.png": {
+  "job_id": "b9e518df-4def-4165-aaa0-3baa464abd58",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/partner.png": {
@@ -327,16 +343,8 @@
   "job_id": "54e582fd-2784-4f6a-a05a-75ad50fbbc82",
   "tool": "create_image_pixen"
  },
- "assets/sprites/map/turn_chip.png": {
-  "job_id": "df97df95-213d-4674-b789-35c070a85013",
-  "tool": "create_image_pixen"
- },
  "tools/art/raw_map/match_backdrop_src.png": {
   "job_id": "fee7f75e-9428-42fd-a18f-c144eb49f2ab",
   "tool": "create_image_pixen"
- },
- "assets/sprites/map/floor_plate.png": {
-  "job_id": "5f611a5c-b2ee-4a48-a643-fd5e5af3dd74",
-  "tool": "pixelart_workbench draw"
  }
 }
