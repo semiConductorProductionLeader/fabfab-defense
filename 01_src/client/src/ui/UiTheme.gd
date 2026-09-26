@@ -185,6 +185,18 @@ static func grade_box(grade: int) -> StyleBox:
 	return sb
 
 
+## 로비 카드 틀 (161 §3): 칩 패키지 모양 — 양옆 핀이 세로로 반복된다. 스킨이 없으면 등급 버튼 틀
+static func card_box(grade: int) -> StyleBox:
+	var g := clampi(grade, 0, GRADE_KITS.size() - 1)
+	var kit: String = "card_" + GRADE_KITS[g].trim_prefix("btn_")
+	var sb := kit_box(kit, ViewPalette.grade_color(g))
+	if not sb is StyleBoxTexture:
+		return grade_box(g)
+	(sb as StyleBoxTexture).axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	sb.resource_name = "card_%d" % g
+	return sb
+
+
 ## 스타일의 부품 이름 (kit.json에 있는 스킨이면), 아니면 ""
 static func kit_name(sb: StyleBox) -> String:
 	var tex: Texture2D = (sb as StyleBoxTexture).texture if sb is StyleBoxTexture else null

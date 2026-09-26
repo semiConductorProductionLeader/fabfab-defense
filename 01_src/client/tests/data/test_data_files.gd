@@ -171,10 +171,15 @@ func test_box_tables_sum_to_10000() -> void:
 		assert_eq(s, 10000, "상자 " + b["id"])
 
 
-func test_cost_curves_length_14() -> void:
+## 161 §1: 최대 20레벨, 1~15 비용은 그대로 (8n까지 맞춘 초중반 속도)
+func test_cost_curves_length_19() -> void:
 	var ul: Dictionary = raw["meta"]["unit_levels"]
 	for k in ["upgrade_gold", "upgrade_cards", "upgrade_cores"]:
 		assert_eq(ul[k].size(), ul["max_level"] - 1, k)
+	assert_eq(ul["upgrade_gold"].slice(0, 14), [100, 150, 220, 320, 450, 620, 850, 1150, 1550, 2050, 2700, 3500, 4500, 5800])
+	assert_eq(ul["upgrade_cards"].slice(0, 14), [2, 4, 6, 9, 13, 18, 24, 32, 42, 54, 68, 85, 105, 130])
+	assert_eq(ul["upgrade_cores"].slice(0, 14), [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 30])
+	assert_eq(ul["max_level"], 20)
 	assert_eq(ul["grade_gold_bp"].size(), 5)
 	assert_eq(ul["grade_cards_bp"].size(), 4, "커먼~유니크 (전설은 코어)")
 

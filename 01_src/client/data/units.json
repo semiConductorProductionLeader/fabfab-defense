@@ -18,7 +18,7 @@
     "skill_ids": [],
     "unlocks": [
       [
-        6,
+        8,
         "silicon_refine"
       ]
     ]
@@ -42,7 +42,7 @@
     "skill_ids": [],
     "unlocks": [
       [
-        6,
+        8,
         "copper_spark"
       ]
     ]
@@ -66,7 +66,7 @@
     "skill_ids": [],
     "unlocks": [
       [
-        6,
+        8,
         "tungsten_slam"
       ]
     ]
@@ -90,7 +90,7 @@
     "skill_ids": [],
     "unlocks": [
       [
-        6,
+        8,
         "indium_melt"
       ]
     ]
@@ -114,7 +114,7 @@
     "skill_ids": [],
     "unlocks": [
       [
-        6,
+        8,
         "germanium_infrared"
       ]
     ]
@@ -138,7 +138,7 @@
     "skill_ids": [],
     "unlocks": [
       [
-        6,
+        8,
         "gold_flake"
       ]
     ]
@@ -164,7 +164,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "wafer_dicing"
       ]
     ]
@@ -190,7 +190,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "alloy_smash"
       ]
     ]
@@ -216,7 +216,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "substrate_barrier"
       ]
     ]
@@ -242,7 +242,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "conductor_overcurrent"
       ]
     ]
@@ -268,7 +268,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "doping_impurity"
       ]
     ]
@@ -294,7 +294,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "etching_spread"
       ]
     ]
@@ -320,7 +320,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "transistor_switching"
       ]
     ]
@@ -346,7 +346,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "resistor_overload"
       ]
     ]
@@ -372,7 +372,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "capacitor_leak"
       ]
     ]
@@ -398,7 +398,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "diode_reverse"
       ]
     ]
@@ -424,7 +424,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "ic_parallel"
       ]
     ]
@@ -450,7 +450,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "pcb_solder"
       ]
     ]
@@ -477,7 +477,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "cpu_cache"
       ]
     ]
@@ -504,7 +504,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "gpu_raytrace"
       ]
     ]
@@ -531,7 +531,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "ram_dump"
       ]
     ]
@@ -558,7 +558,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "ssd_trim"
       ]
     ]
@@ -585,7 +585,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "mainboard_power"
       ]
     ]
@@ -612,7 +612,7 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "psu_stable"
       ]
     ]
@@ -640,11 +640,11 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "gaming_pc_rgb"
       ],
       [
-        12,
+        16,
         "gaming_pc_meltdown"
       ]
     ]
@@ -672,11 +672,11 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "server_balance"
       ],
       [
-        12,
+        16,
         "server_cloud"
       ]
     ]
@@ -704,11 +704,11 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "supercomp_quantum"
       ],
       [
-        12,
+        16,
         "supercomp_singularity"
       ]
     ]
@@ -736,11 +736,11 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "smartphone_5g"
       ],
       [
-        12,
+        16,
         "smartphone_update"
       ]
     ]
@@ -768,11 +768,11 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "drone_bombard"
       ],
       [
-        12,
+        16,
         "drone_formation"
       ]
     ]
@@ -800,11 +800,11 @@
     ],
     "unlocks": [
       [
-        6,
+        8,
         "cooling_spray"
       ],
       [
-        12,
+        16,
         "cooling_absolute_zero"
       ]
     ]

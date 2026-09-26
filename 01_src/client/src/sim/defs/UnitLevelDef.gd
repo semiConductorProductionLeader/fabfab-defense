@@ -4,8 +4,8 @@ extends RefCounted
 
 const KINDS := {"dmg": 0, "spd": 1, "power": 2, "proc": 3, "unique1": 4, "unique2": 5, "skill": 6}
 
-var max_level: int = 15
-## 레벨마다 오르는 기본 수치 [종류, bp] (구현사항 113 §1): 복리 — 레벨 L이면 (1 + bp)^(L − 1). 클래시로얄처럼 레벨 = 기본 공격력
+var max_level: int = 20
+## 레벨마다 오르는 기본 수치 [종류, bp] (구현사항 113 §1): 복리 — 레벨 L이면 (1 + bp)^(L − 1). 레벨 = 기본 공격력
 var per_level: Array = []
 ## [[레벨, 종류(SimConst.MetaBonus), bp]]
 var milestones: Array = []

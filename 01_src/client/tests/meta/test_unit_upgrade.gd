@@ -40,11 +40,11 @@ func test_card_grade_multiplier_rounds_up() -> void:
 func test_totals_to_max_level() -> void:
 	var cards := 0
 	var cores := 0
-	for lv in range(1, 15):
+	for lv in range(1, 20):
 		cards += UnitUpgrade.cost(meta, _u("silicon"), lv)["cards"]
 		cores += UnitUpgrade.cost(meta, _u("server"), lv)["cores"]
-	assert_eq(cards, 592)
-	assert_eq(cores, 162)
+	assert_eq(cards, 1827, "161 §1: 1~15 592 + 15~20 1235")
+	assert_eq(cores, 395, "162 + 233")
 
 
 func test_upgrade_exact_resources_then_zero() -> void:
@@ -76,22 +76,22 @@ func test_legendary_uses_cores() -> void:
 
 
 func test_max_level_rejected() -> void:
-	p.unit_levels["silicon"] = 15
+	p.unit_levels["silicon"] = 20
 	p.gold = 999999
 	p.cards["silicon"] = 999
-	assert_eq(UnitUpgrade.cost(meta, _u("silicon"), 15), {})
+	assert_eq(UnitUpgrade.cost(meta, _u("silicon"), 20), {})
 	assert_false(UnitUpgrade.can_upgrade(p, meta, _u("silicon")))
 	assert_false(UnitUpgrade.upgrade(p, meta, _u("silicon")))
-	assert_eq(p.unit_level("silicon"), 15)
+	assert_eq(p.unit_level("silicon"), 20)
 
 
 func test_bonus_lines_reached() -> void:
-	var lines := UnitUpgrade.bonus_lines(meta, _u("server"), 6)
+	var lines := UnitUpgrade.bonus_lines(meta, _u("server"), 8)
 	assert_eq(lines.size(), 6)
-	assert_eq(lines[0], {"level": 3, "kind": "dmg", "bp": 1000, "reached": true})
+	assert_eq(lines[0], {"level": 4, "kind": "dmg", "bp": 1000, "reached": true})
 	# 143 §4: 스킬 해금 자리는 kind "skill"과 그 레벨의 해금 스킬 id
-	assert_eq(lines[1], {"level": 6, "kind": "skill", "bp": 0, "reached": true, "skill_id": "server_balance"})
-	assert_eq(lines[3], {"level": 12, "kind": "skill", "bp": 0, "reached": false, "skill_id": "server_cloud"})
+	assert_eq(lines[1], {"level": 8, "kind": "skill", "bp": 0, "reached": true, "skill_id": "server_balance"})
+	assert_eq(lines[3], {"level": 16, "kind": "skill", "bp": 0, "reached": false, "skill_id": "server_cloud"})
 	var si := UnitUpgrade.bonus_lines(meta, _u("silicon"), 1)
-	assert_eq(si[1], {"level": 6, "kind": "skill", "bp": 0, "reached": false, "skill_id": "silicon_refine"})
-	assert_eq(si[3], {"level": 12, "kind": "power", "bp": 2000, "reached": false})
+	assert_eq(si[1], {"level": 8, "kind": "skill", "bp": 0, "reached": false, "skill_id": "silicon_refine"})
+	assert_eq(si[3], {"level": 16, "kind": "power", "bp": 2000, "reached": false})

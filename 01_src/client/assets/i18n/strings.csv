@@ -90,8 +90,8 @@ ITEM_GOLD,골드 {n},Gold {n},ゴールド {n}
 ITEM_DIAMONDS,다이아 {n},Diamonds {n},ダイヤ {n}
 ITEM_CORES,퀀텀 코어 {n},Quantum cores {n},クォンタムコア {n}
 ITEM_CARDS,{who} 카드 {n},{who} cards {n},{who}カード {n}
-ITEM_RELIC,{name} 조각 {n},{name} shards {n},{name}のかけら {n}
-ITEM_RELIC_ANY,유물 조각 {n},Relic shards {n},遺物のかけら {n}
+ITEM_RELIC,{name} 부품 {n},{name} parts {n},{name}のパーツ {n}
+ITEM_RELIC_ANY,설비 부품 {n},Equipment parts {n},設備パーツ {n}
 BOX_NORMAL,일반 상자,Normal box,ノーマルボックス
 BOX_RARE,희귀 상자,Rare box,レアボックス
 BOX_LEGENDARY,전설 상자,Legendary box,レジェンドボックス
@@ -110,7 +110,7 @@ DIFFICULTY,난이도,Difficulty,難易度
 DIFF_NORMAL,보통,Normal,ノーマル
 DIFF_HARD,어려움,Hard,ハード
 COUNTER_LIMIT,카운터 한도 {n},Counter limit {n},カウンター上限 {n}
-COUNTER_COOP_NOTE,협동에서는 두 사람 유물 보너스의 평균,In co-op the two relic bonuses are averaged,協力プレイでは2人の遺物ボーナスの平均
+COUNTER_COOP_NOTE,협동에서는 두 사람 설비 보너스의 평균,In co-op the two equipment bonuses are averaged,協力プレイでは2人の設備ボーナスの平均
 MAX_SPEED,최대 배속 {n}×,Max speed {n}×,最大 {n}倍速
 PASS_TAG,(패스),(Pass),（パス）
 MODE_SOLO,혼자 하기,Solo,ひとりで
@@ -136,13 +136,13 @@ DOUBLED,2배 받음,Doubled,2倍受け取り済み
 TO_LOBBY,로비로,Lobby,ロビーへ
 AD_NOT_FINISHED,광고를 끝까지 보지 않았습니다,The ad was not finished,広告を最後まで視聴していません
 SUB_UNITS,유닛,Units,ユニット
-SUB_FACILITIES,유물,Relics,遺物
+SUB_FACILITIES,설비,Equipment,設備
 OWNED_CARDS,카드 {n},Cards {n},カード {n}
 OWNED_CORES,코어 {n},Cores {n},コア {n}
 CARDS,카드,Cards,カード
 MAX_LEVEL,최대 레벨,Max level,最大レベル
 NOT_ENOUGH_GOLD,골드 부족,Not enough gold,ゴールド不足
-NOT_ENOUGH_SHARDS,조각 부족,Not enough shards,かけら不足
+NOT_ENOUGH_SHARDS,부품 부족,Not enough parts,パーツ不足
 NOT_ENOUGH_CARDS,카드 부족,Not enough cards,カード不足
 NOT_ENOUGH_CORES,코어 부족,Not enough cores,コア不足
 NOT_ENOUGH_DIAMONDS,다이아 부족,Not enough diamonds,ダイヤ不足
@@ -174,10 +174,10 @@ FAC_EFFECT_BOSS,보스에게 주는 피해 +{n},Damage to bosses +{n},ボスへ�
 FAC_EFFECT_SLOW,내 루프 적 이동 속도 -{n},Enemy speed on my loop -{n},自分のループの敵の移動速度 -{n}
 FAC_EFFECT_BENCH,보관함 +{n}칸,Storage +{n} slots,保管箱 +{n}枠
 FAC_NEXT,다음 레벨: {e},Next level: {e},次のレベル: {e}
-COST_RELIC,비용: 조각 {shards} ({have}) · 골드 {gold} ({have_gold}),Cost: {shards} shards ({have}) · {gold} gold ({have_gold}),費用: かけら {shards}（{have}）・ゴールド {gold}（{have_gold}）
-RELIC_DRAW,유물 뽑기 ×{n},Relic draw ×{n},遺物ガチャ ×{n}
+COST_RELIC,비용: 부품 {shards} ({have}) · 골드 {gold} ({have_gold}),Cost: {shards} parts ({have}) · {gold} gold ({have_gold}),費用: パーツ {shards}（{have}）・ゴールド {gold}（{have_gold}）
+RELIC_DRAW,설비 뽑기 ×{n},Equipment draw ×{n},設備ガチャ ×{n}
 RELIC_DRAW_AMOUNT,한 번에 {n}개,{n} per draw,1回で{n}個
-RELIC_EACH,유물 조각은 유물 {k}종 중 하나 (각 {p}),Relic shards go to one of {k} relics ({p} each),遺物のかけらは{k}種のうち1つ（各{p}）
+RELIC_EACH,설비 부품은 설비 {k}종 중 하나 (각 {p}),Parts go to one of {k} equipment ({p} each),設備パーツは{k}種のうち1つ（各{p}）
 SETTINGS,설정,Settings,設定
 LANGUAGE,언어,Language,言語
 LANG_AUTO,자동,Auto,自動
@@ -193,7 +193,7 @@ ODDS,확률,Odds,確率
 GUARANTEED,확정,Guaranteed,確定
 ROLLS_N,{n}회 뽑기,{n} draws,{n}回抽選
 BOX_RESULT,상자 결과,Box contents,ボックスの中身
-RELIC_RESULT,유물 뽑기 결과,Relic draw,遺物ガチャ結果
+RELIC_RESULT,설비 뽑기 결과,Equipment draw,設備ガチャ結果
 SHOP_BOXES,상자,Boxes,ボックス
 SHOP_ADS,광고 보상,Ad rewards,広告報酬
 SHOP_PRODUCTS,상품,Products,商品

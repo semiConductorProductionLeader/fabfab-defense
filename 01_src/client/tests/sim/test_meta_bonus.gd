@@ -23,7 +23,7 @@ func test_level_one_has_no_bonus() -> void:
 ## 113 §1: 레벨 몫은 복리 1.1^(L−1) (정수, 단계마다 버림), 구간 피해는 (1 + 구간 합)으로 곱한다
 func test_every_level_raises_damage() -> void:
 	assert_eq(_bonus(_sim({"silicon": 2}), 0, "silicon"), [1000, 0, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4641, 0, 0, 0], "13310 × 1.1 (3레벨 구간)")
+	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4641, 0, 0, 0], "13310 × 1.1 (4레벨 구간, 161)")
 	assert_eq(_bonus(_sim({"silicon": 5}), 0, "silicon"), [6105, 0, 0, 0], "14641 × 1.1")
 
 
@@ -31,7 +31,7 @@ func test_every_level_raises_damage() -> void:
 func test_every_level_raises_damage_even_for_weak_units() -> void:
 	for id in ["copper", "gold", "silicon"]:
 		var prev := -1
-		for lv in range(1, 16):
+		for lv in range(1, 21):
 			var sim := _sim({id: lv})
 			var d := CombatSystem.unit_damage(sim.state, sim.defs, TestSim.give(sim, 0, id))
 			assert_gt(d, prev, "%s Lv %d" % [id, lv])
@@ -39,35 +39,36 @@ func test_every_level_raises_damage_even_for_weak_units() -> void:
 
 
 func test_milestones_accumulate() -> void:
-	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간: 3 피해 1000, 6 스킬 해금(숫자 없음), 9 속도, 12 커먼 위력 2000, 15 피해·속도 (143 §2)
-	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [3310, 0, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 6}), 0, "silicon"), [7715, 0, 0, 0], "6레벨은 스킬 해금만")
-	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [13577, 1000, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 12}), 0, "silicon"), [21379, 1000, 2000, 0], "12레벨 스킬 위력 +20%")
-	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [35560, 2000, 2000, 0])
+	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간 (161 §1): 4 피해 1000, 8 스킬 해금(숫자 없음), 12 속도, 16 커먼 위력 2000, 20 피해·속도 (143 §2)
+	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [2100, 0, 0, 0], "3레벨은 구간 없음")
+	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4641, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 8}), 0, "silicon"), [11434, 0, 0, 0], "8레벨은 스킬 해금만")
+	assert_eq(_bonus(_sim({"silicon": 12}), 0, "silicon"), [21379, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 16}), 0, "silicon"), [35939, 1000, 2000, 0], "16레벨 스킬 위력 +20%")
+	assert_eq(_bonus(_sim({"silicon": 20}), 0, "silicon"), [63371, 2000, 2000, 0])
 
 
 func test_legendary_unique_bonus() -> void:
-	# 143 §2: 전설의 6·12레벨은 둘 다 스킬 해금 (숫자 보너스 없음)
-	assert_eq(_bonus(_sim({"server": 6}), 0, "server"), [7715, 0, 0, 0])
-	assert_eq(_bonus(_sim({"server": 12}), 0, "server"), [21379, 1000, 0, 0])
-	assert_eq(_bonus(_sim({"drone": 15}), 0, "drone"), [35560, 2000, 0, 0])
+	# 143 §2, 161 §1: 전설의 8·16레벨은 둘 다 스킬 해금 (숫자 보너스 없음)
+	assert_eq(_bonus(_sim({"server": 8}), 0, "server"), [11434, 0, 0, 0])
+	assert_eq(_bonus(_sim({"server": 16}), 0, "server"), [35939, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"drone": 20}), 0, "drone"), [63371, 2000, 0, 0])
 
 
 func test_damage_and_interval_apply_bonus() -> void:
 	var base := _sim({})
-	var up := _sim({"tungsten": 15})
+	var up := _sim({"tungsten": 20})
 	var u0 := TestSim.give(base, 0, "tungsten")
 	var u1 := TestSim.give(up, 0, "tungsten")
 	var d0 := CombatSystem.unit_damage(base.state, base.defs, u0)
-	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 45560 / 10000)
+	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 73371 / 10000)
 	var i0 := CombatSystem.attack_interval(base.state, u0)
 	assert_eq(i0, u0.def.attack_interval_ticks)
 	assert_eq(CombatSystem.attack_interval(up.state, u1), i0 * 10000 / 12000)
 
 
 func test_skill_power_and_proc_apply_bonus() -> void:
-	var sim := _sim({"doping": 12})
+	var sim := _sim({"doping": 16})
 	var u := TestSim.give(sim, 0, "doping")
 	var s: SkillDef = u.def.skills[0]
 	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 12000)
@@ -91,7 +92,7 @@ func test_meta_bonus_in_hash() -> void:
 
 
 func test_levels_clamped_and_unknown_ignored() -> void:
-	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [35560, 2000, 2000, 0])
+	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [63371, 2000, 2000, 0])
 	assert_eq(_bonus(_sim({"silicon": -4}), 0, "silicon"), [0, 0, 0, 0])
 	var sim := _sim({"no_such_unit": 10})
 	assert_eq(_bonus(sim, 0, "silicon"), [0, 0, 0, 0])

@@ -58,6 +58,17 @@ static func grade_card(b: Button, grade: int) -> void:
 	b.add_theme_stylebox_override("hover", UiTheme.grade_box(grade))
 
 
+## 로비 카드·유닛 상세 그림 칸 (161 §3). 판 안 칸은 grade_card·grade_panel 그대로
+static func chip_card(b: Button, grade: int) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, UiTheme.card_box(grade))
+
+
+static func chip_panel(p: Panel, grade: int) -> void:
+	p.add_theme_stylebox_override("panel", UiTheme.card_box(grade))
+	p.theme = null
+
+
 static func grade_panel(p: Panel, grade: int) -> void:
 	p.add_theme_stylebox_override("panel", UiTheme.grade_box(grade))
 	p.theme = null

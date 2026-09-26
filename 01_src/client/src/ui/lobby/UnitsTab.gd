@@ -29,7 +29,7 @@ var unit_list: ScrollContainer
 var facility_list: ScrollContainer
 ## unit id → Button
 var unit_buttons := {}
-## unit id → Label (Lv n), 카드 막대 (107 §3: 클래시로얄식 카드, 이름은 상세에서; 109 §2: 그림)
+## unit id → Label (Lv n), 카드 막대 (107 §3: 레벨 중심 카드, 이름은 상세에서; 109 §2: 그림)
 var level_labels := {}
 ## 홈 Panel
 var card_tracks := {}
@@ -94,7 +94,7 @@ func _build_units() -> void:
 			var u: UnitDef = units[i]
 			var pos := Vector2(40 + (i % 4) * (CELL.x + 10), y + (i / 4) * (CELL.y + 10))
 			var b := UiKit.button(content, pos, CELL, "", 28)
-			UiKit.grade_card(b, u.grade)
+			UiKit.chip_card(b, u.grade)
 			b.pressed.connect(func() -> void: unit_pressed.emit(u.id))
 			var icon := TextureRect.new()
 			icon.position = Vector2(25, 4)
@@ -198,7 +198,7 @@ func _build_facilities() -> void:
 		var id: String = fs[i]["id"]
 		var pos := Vector2(40 + (i % 4) * (CELL.x + 10), y + (i / 4) * (CELL.y + 10))
 		var b := UiKit.button(content, pos, CELL, "", 28)
-		UiKit.grade_card(b, 3)
+		UiKit.chip_card(b, 3)
 		b.pressed.connect(func() -> void: facility_pressed.emit(id))
 		var icon := TextureRect.new()
 		icon.position = Vector2(45, 14)
