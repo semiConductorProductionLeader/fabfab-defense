@@ -9,13 +9,14 @@ var rev := 0
 var gold := 0
 var diamonds := 0
 var cores := 0
-var parts := 0
 ## 유닛 카드 {unit_id: 장수} (커먼~유니크)
 var cards: Dictionary = {}
 ## 영구 레벨 {unit_id: 레벨}. 없으면 1
 var unit_levels: Dictionary = {}
-## 설비 레벨 {facility_id: 레벨}. 없으면 0 (미보유)
+## 유물(코드 이름 설비) 레벨 {facility_id: 레벨}. 없으면 0 (미보유)
 var facility_levels: Dictionary = {}
+## 유물 조각 {facility_id: 개수} (구현사항 149 §2)
+var facility_shards: Dictionary = {}
 ## 시즌 패스 (dict 키 "pass")
 var pass_state: Dictionary = _default_pass()
 ## 광고 하루 횟수
@@ -51,7 +52,6 @@ static func new_from(meta: MetaDefs) -> Profile:
 	p.gold = s["gold"]
 	p.diamonds = s["diamonds"]
 	p.cores = s["cores"]
-	p.parts = s["parts"]
 	return p
 
 
@@ -67,12 +67,17 @@ func card_count(id: String) -> int:
 	return cards.get(id, 0)
 
 
+func shard_count(id: String) -> int:
+	return facility_shards.get(id, 0)
+
+
 func to_dict() -> Dictionary:
 	return {
 		"version": VERSION,
 		"rev": rev,
-		"gold": gold, "diamonds": diamonds, "cores": cores, "parts": parts,
+		"gold": gold, "diamonds": diamonds, "cores": cores,
 		"cards": cards.duplicate(), "unit_levels": unit_levels.duplicate(), "facility_levels": facility_levels.duplicate(),
+		"facility_shards": facility_shards.duplicate(),
 		"pass": pass_state.duplicate(true), "ads": ads.duplicate(true),
 		"ad_free": ad_free, "starter_pack_bought": starter_pack_bought, "tutorial_rewarded": tutorial_rewarded,
 		"daily": daily.duplicate(true),
@@ -88,10 +93,14 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	p.gold = _int(d, "gold")
 	p.diamonds = _int(d, "diamonds")
 	p.cores = _int(d, "cores")
-	p.parts = _int(d, "parts")
 	p.cards = _int_map(d.get("cards"))
 	p.unit_levels = _int_map(d.get("unit_levels"))
 	p.facility_levels = _int_map(d.get("facility_levels"))
+	p.facility_shards = _int_map(d.get("facility_shards"))
+	# 옛 공용 설비 부품 → 클린룸 필터 조각 (149 §2: 그때 유물은 그것 하나뿐)
+	var old_parts := _int(d, "parts")
+	if old_parts > 0:
+		p.facility_shards["cleanroom_filter"] = p.shard_count("cleanroom_filter") + old_parts
 	var ps: Variant = d.get("pass")
 	if ps is Dictionary:
 		p.pass_state["season"] = _int(ps, "season", -1)

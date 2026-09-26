@@ -2,20 +2,47 @@ class_name LobbyModel
 extends RefCounted
 ## 로비 화면용 순수 로직 (구현사항 15 §9). 모두 읽기 전용: 프로필을 바꾸지 않는다.
 
-enum { READY, MAX, NO_GOLD, NO_CARDS, NO_CORES, ACQUIRE, LEVEL_UP, NO_PARTS, NO_DIAMONDS, OWNED,
+enum { READY, MAX, NO_GOLD, NO_CARDS, NO_CORES, ACQUIRE, LEVEL_UP, NO_SHARDS, NO_DIAMONDS, OWNED,
 	CLAIMED, CLAIMABLE, LOCKED, PREMIUM_LOCKED }
 
-const CURRENCIES := ["gold", "diamonds", "cores", "parts"]
+## 위 재화 줄 (149 §6). 웨이퍼 수는 시간에 따라 차므로 프로필 값이 아니라 wafers 인자 (MetaContext.wafer_count)
+const CURRENCIES := ["gold", "diamonds", "cores", "wafers"]
 const CONFIRM_SECONDS := 7 * 86400
 
 
-static func currency(p: Profile) -> Array:
-	return CURRENCIES.map(func(k: String) -> Dictionary: return {"kind": k, "amount": p.get(k)})
+static func currency(p: Profile, wafers: int = 0) -> Array:
+	return CURRENCIES.map(func(k: String) -> Dictionary: return {"kind": k, "amount": wafers if k == "wafers" else p.get(k)})
 
 
-## 재화 아이콘 경로 (구현사항 31 §6). 파일이 없을 수 있다 (화면은 글자만 그린다)
+## 재화 아이콘 경로 (구현사항 31 §6). 파일이 없을 수 있다 (화면은 글자만 그린다). 웨이퍼 그림은 단수 이름 (119)
 static func currency_icon(kind: String) -> String:
-	return "res://assets/sprites/ui/cur_%s.png" % kind
+	return "res://assets/sprites/ui/cur_%s.png" % ("wafer" if kind == "wafers" else kind)
+
+
+## 보상 항목 아이콘 경로: 유물 조각은 그 유물 그림 (149 리뷰 I-1), 나머지는 재화 아이콘
+static func item_icon(item: Dictionary) -> String:
+	if item["kind"] == "relic_shards" and item.has("facility_id"):
+		return relic_icon(item["facility_id"])
+	return currency_icon(item["kind"])
+
+
+## 무작위 유물 조각의 확률 (149 리뷰 I-2): "유물 조각은 유물 3종 중 하나 (각 33.33%)"
+static func relic_each_text(meta: MetaDefs) -> String:
+	var k: int = meta.raw["facilities"].size()
+	return TranslationServer.translate("RELIC_EACH").format({"k": k, "p": BoxOpener.percent_text(10000 / k)})
+
+
+## 상자에 무작위 유물 조각이 있나
+static func box_has_random_relic(meta: MetaDefs, box_id: String) -> bool:
+	for r in BoxOpener.probability_rows(meta, box_id):
+		if r["item"]["kind"] == "relic_shards" and not r["item"].has("facility_id"):
+			return true
+	return false
+
+
+## 유물 그림 경로 (149 §8)
+static func relic_icon(id: String) -> String:
+	return "res://assets/sprites/ui/relic_%s.png" % id
 
 
 static func _owned(p: Profile, u: UnitDef) -> int:
@@ -172,11 +199,43 @@ static func facility_button(p: Profile, meta: MetaDefs, id: String) -> Dictionar
 	var state := ACQUIRE if lv == 0 else LEVEL_UP
 	if c.is_empty():
 		state = MAX
-	elif p.parts < c["parts"]:
-		state = NO_PARTS
+	elif p.shard_count(id) < c["shards"]:
+		state = NO_SHARDS
 	elif p.gold < c["gold"]:
 		state = NO_GOLD
 	return {"state": state, "cost": c}
+
+
+## 유물 칸 (149 §7): 데이터 순서. need = 다음 레벨 조각 (최대면 0), can_upgrade = 조각·골드 모두 있음
+static func relic_rows(p: Profile, meta: MetaDefs) -> Array:
+	var out := []
+	for f in meta.raw["facilities"]:
+		var id: String = f["id"]
+		var c := Facility.cost(meta, id, p.facility_level(id))
+		out.append({
+			"id": id, "level": p.facility_level(id), "owned": p.shard_count(id),
+			"need": 0 if c.is_empty() else c["shards"],
+			"can_upgrade": not c.is_empty() and p.shard_count(id) >= c["shards"] and p.gold >= c["gold"],
+		})
+	return out
+
+
+## 유물 효과 글자 (149 §7): 가진 효과 필드로 고른다
+static func relic_effect(p: Profile, f: Dictionary) -> String:
+	var lv := p.facility_level(f["id"])
+	var tr := TranslationServer
+	if f.has("gold_bp_per_level"):
+		return tr.translate("FAC_EFFECT_GOLD").format({"n": lv * int(f["gold_bp_per_level"]) / 100})
+	if f.has("xp_bp_per_level"):
+		return tr.translate("FAC_EFFECT_XP").format({"n": lv * int(f["xp_bp_per_level"]) / 100})
+	return tr.translate("FAC_EFFECT").format({"n": lv * int(f.get("counter_per_level", 0))})
+
+
+## 유물 뽑기 버튼 (149 §7)
+static func relic_draw_button(p: Profile, meta: MetaDefs, n: int) -> Dictionary:
+	var ok := RelicDraw.can_draw(p, meta, n)
+	var short := NO_GOLD if meta.raw["relic_draw"]["cost_kind"] == "gold" else NO_DIAMONDS
+	return {"state": READY if ok else short, "price": RelicDraw.price(meta, n)}
 
 
 static func box_button(p: Profile, meta: MetaDefs, box_id: String, count: int = 1) -> Dictionary:
@@ -268,7 +327,7 @@ static func item_text(item: Dictionary, vd: ViewData) -> String:
 	var tr := TranslationServer
 	var kind: String = item["kind"]
 	match kind:
-		"gold", "diamonds", "parts", "cores":
+		"gold", "diamonds", "cores":
 			var n := ""
 			if item.has("amount"):
 				n = str(item["amount"])
@@ -284,6 +343,12 @@ static func item_text(item: Dictionary, vd: ViewData) -> String:
 			else:
 				who = tr.translate("GRADE_%d" % item["grade"])
 			return tr.translate("ITEM_CARDS").format({"who": who, "n": item.get("amount", item.get("count", 0))})
+		"relic_shards":
+			var n := str(item["amount"]) if item.has("amount") else (str(item["min"]) if item["min"] == item["max"] \
+					else "%d~%d" % [item["min"], item["max"]])
+			if item.has("facility_id"):
+				return tr.translate("ITEM_RELIC").format({"name": tr.translate("FAC_" + String(item["facility_id"]).to_upper()), "n": n})
+			return tr.translate("ITEM_RELIC_ANY").format({"n": n})
 		"box":
 			return tr.translate("BOX_" + String(item["id"]).to_upper())
 	return kind
@@ -302,7 +367,7 @@ static func state_key(state: int) -> String:
 	return {
 		READY: "", MAX: "MAX_LEVEL", NO_GOLD: "NOT_ENOUGH_GOLD", NO_CARDS: "NOT_ENOUGH_CARDS",
 		NO_CORES: "NOT_ENOUGH_CORES", ACQUIRE: "ACQUIRE", LEVEL_UP: "LEVEL_UP",
-		NO_PARTS: "NOT_ENOUGH_PARTS", NO_DIAMONDS: "NOT_ENOUGH_DIAMONDS", OWNED: "OWNED",
+		NO_SHARDS: "NOT_ENOUGH_SHARDS", NO_DIAMONDS: "NOT_ENOUGH_DIAMONDS", OWNED: "OWNED",
 		CLAIMED: "CLAIMED", CLAIMABLE: "CLAIM", LOCKED: "LOCKED", PREMIUM_LOCKED: "PREMIUM_LOCKED",
 	}.get(state, "")
 

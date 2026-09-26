@@ -17,6 +17,8 @@ func setup(p_ctx: MetaContext) -> void:
 func show_box(box_id: String) -> void:
 	set_title("%s · %s" % [tr("BOX_" + box_id.to_upper()), tr("ODDS")])
 	rolls_label.text = tr("ROLLS_N").format({"n": ctx.meta.box(box_id)["rolls"]}) + "\n" + tr("ODDS_TEN_NOTE")
+	if LobbyModel.box_has_random_relic(ctx.meta, box_id):
+		rolls_label.text += "\n" + LobbyModel.relic_each_text(ctx.meta)  # 149 리뷰 I-2
 	for r in rows:
 		r.queue_free()
 	rows.clear()

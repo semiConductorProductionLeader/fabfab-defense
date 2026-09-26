@@ -99,6 +99,10 @@ class MessageValidationTest {
         bad("{'t':'meta','id':1,'op':'box_open','box':'normal','n':5}");
         bad("{'t':'meta','id':1,'op':'box_open','box':3,'n':1}");
         bad("{'t':'meta','id':1,'op':'facility_up'}");
+        bad("{'t':'meta','id':1,'op':'relic_draw'}");
+        bad("{'t':'meta','id':1,'op':'relic_draw','n':2}");
+        bad("{'t':'meta','id':1,'op':'relic_draw','n':'1'}");
+        bad("{'t':'meta','id':1,'op':'relic_draw','n':1.5}");
         bad("{'t':'meta','id':1,'op':'pass_claim','tier':'1','premium':false}");
         bad("{'t':'meta','id':1,'op':'solo_start','difficulty':-1}");
         bad("{'t':'meta','id':1,'op':'daily_buy'}");
@@ -117,6 +121,10 @@ class MessageValidationTest {
         assertTrue(op.flag());
         op = MetaOp.parse(j("{'t':'meta','id':2,'op':'ad_reward','kind':'gold'}"));
         assertEquals("gold", op.name());
+        op = MetaOp.parse(j("{'t':'meta','id':4,'op':'relic_draw','n':10}"));
+        assertEquals("relic_draw", op.op());
+        assertEquals(10, op.n());
+        assertEquals(1, MetaOp.parse(j("{'t':'meta','id':5,'op':'relic_draw','n':1}")).n());
         op = MetaOp.parse(j("{'t':'meta','id':3,'op':'daily_buy','slot':4,'day':20721}"));
         assertEquals(4, op.n());
         assertEquals(20721, op.day());

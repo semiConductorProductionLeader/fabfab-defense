@@ -568,18 +568,21 @@ func test_solo_retry_when_short_goes_to_lobby_overlay() -> void:
 	assert_true((app.current as LobbyScreen).wafer_overlay.visible)
 
 
-func test_battle_tab_wafer_pill() -> void:
+## 149 §6: 웨이퍼는 위 재화 줄 칸 (전투 탭 알약은 없앰). 다음 충전 시간은 웨이퍼 창
+func test_top_bar_wafer_chip_opens_overlay() -> void:
 	var lobby := _lobby()
-	var t := lobby.battle_tab
-	assert_eq(t.wafer_label.text, "30/30")
-	assert_false(t.wafer_timer.visible, "가득")
+	var i := LobbyModel.CURRENCIES.find("wafers")
+	assert_eq(lobby.currency_labels[i].text, "30/30")
 	Wafers.spend(app.ctx.profile, app.ctx.meta, app.ctx.now())
 	app.ctx.save()
-	assert_eq(t.wafer_label.text, "25/30")
-	assert_true(t.wafer_timer.visible)
-	assert_string_contains(t.wafer_timer.text, "6:00")
-	t.wafer_button.pressed.emit()
+	assert_eq(lobby.currency_labels[i].text, "25/30")
+	lobby.wafer_chip_button.pressed.emit()
 	assert_true(lobby.wafer_overlay.visible)
+	assert_string_contains(lobby.wafer_overlay.next_label.text, "6:00")
+	# 창을 연 채로 시간이 가면 다음 충전 글자도 1초마다 (리뷰 M-1)
+	lobby.wafer_overlay.next_label.text = ""
+	lobby.step(1.1)
+	assert_ne(lobby.wafer_overlay.next_label.text, "")
 
 
 func test_wafer_overlay_ad_and_refill() -> void:

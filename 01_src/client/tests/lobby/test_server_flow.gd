@@ -598,7 +598,7 @@ func test_server_box_open_goes_to_server() -> void:
 	app.ctx.advance(0.016)
 	var m: Dictionary = _metas(mc).back()
 	assert_eq([m["op"], m["box"], m["n"]], ["box_open", "normal", 1])
-	var items := [{"kind": "gold", "amount": 10}, {"kind": "gold", "amount": 20}, {"kind": "parts", "amount": 1}]
+	var items := [{"kind": "gold", "amount": 10}, {"kind": "gold", "amount": 20}, {"kind": "relic_shards", "amount": 1, "facility_id": "gold_wire"}]
 	_reply(mc, true, {"items": items})
 	assert_true(lobby.box_result.visible)
 	assert_eq(lobby.box_result.rows.size(), 3)

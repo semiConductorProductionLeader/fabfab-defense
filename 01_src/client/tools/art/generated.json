@@ -112,11 +112,7 @@
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/cur_gold.png": {
-  "job_id": "76a09bb3-a59c-42ef-b215-b3458baf6bf8",
-  "tool": "create_image_pixen"
- },
- "assets/sprites/ui/cur_parts.png": {
-  "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
+  "job_id": "c65fc073-4d26-4cd3-a4e6-631d975f18b3",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/cur_wafer.png": {
@@ -157,6 +153,18 @@
  },
  "assets/sprites/ui/partner.png": {
   "job_id": "72e74201-6d00-4d59-a1af-bb78d4939d66",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/relic_cleanroom_filter.png": {
+  "job_id": "d346b83c-958b-4807-9581-4c1d522b0551",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/relic_gold_wire.png": {
+  "job_id": "d59bfd7b-36b5-472d-b79d-0b488ba73771",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/relic_probe_card.png": {
+  "job_id": "f744511c-f760-4162-a259-ed29b7de28f4",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/retry.png": {

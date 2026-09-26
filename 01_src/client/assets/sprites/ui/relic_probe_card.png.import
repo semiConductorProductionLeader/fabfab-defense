@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bv8u774d6klpr"
-path="res://.godot/imported/cur_parts.png-8a0ccb2e5d4085260caa59c977e49d06.ctex"
+uid="uid://b504w44wx865v"
+path="res://.godot/imported/relic_probe_card.png-f0c144f02953f21490a295a3871e3046.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/cur_parts.png"
-dest_files=["res://.godot/imported/cur_parts.png-8a0ccb2e5d4085260caa59c977e49d06.ctex"]
+source_file="res://assets/sprites/ui/relic_probe_card.png"
+dest_files=["res://.godot/imported/relic_probe_card.png-f0c144f02953f21490a295a3871e3046.ctex"]
 
 [params]
 

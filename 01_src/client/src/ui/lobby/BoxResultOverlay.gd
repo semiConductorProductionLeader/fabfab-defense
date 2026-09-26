@@ -21,7 +21,9 @@ func setup(p_ctx: MetaContext) -> void:
 	scroll.add_child(list)
 
 
-func show_items(items: Array) -> void:
+## title_key: 창 제목 (유물 뽑기는 RELIC_RESULT, 149 §7)
+func show_items(items: Array, title_key: String = "BOX_RESULT") -> void:
+	set_title(tr(title_key))
 	for r in rows:
 		r.queue_free()
 	rows.clear()

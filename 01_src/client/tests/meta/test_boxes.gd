@@ -25,7 +25,6 @@ func _total(kind: String) -> int:
 	match kind:
 		"gold": return p.gold
 		"diamonds": return p.diamonds
-		"parts": return p.parts
 		"cores": return p.cores
 	var n := 0
 	for k in p.cards:
@@ -60,12 +59,15 @@ func test_results_added_to_profile() -> void:
 	p.diamonds = 180
 	var gold0 := p.gold
 	var got := BoxOpener.open(p, meta, defs, "rare", _rng(9))
-	var sums := {"gold": 0, "cards": 0, "parts": 0, "cores": 0}
+	var sums := {"gold": 0, "cards": 0, "relic_shards": 0, "cores": 0}
 	for g in got:
 		sums[g["kind"]] += g["amount"]
 	assert_eq(p.gold - gold0, sums["gold"])
 	assert_eq(_total("cards"), sums["cards"])
-	assert_eq(p.parts, sums["parts"])
+	var shards := 0
+	for k in p.facility_shards:
+		shards += p.facility_shards[k]
+	assert_eq(shards, sums["relic_shards"])
 	assert_eq(p.cores, sums["cores"])
 
 
@@ -168,12 +170,63 @@ func test_merge_sums_same_items() -> void:
 		{"kind": "cards", "amount": 3, "unit_id": "silicon"},
 	]
 	items.append({"kind": "cards", "amount": 1, "unit_id": "cpu"})
-	items.append({"kind": "parts", "amount": 4})
+	items.append({"kind": "relic_shards", "amount": 4, "facility_id": "gold_wire"})
+	items.append({"kind": "relic_shards", "amount": 2, "facility_id": "probe_card"})
+	items.append({"kind": "relic_shards", "amount": 3, "facility_id": "gold_wire"})
 	assert_eq(BoxOpener.merge(items, defs), [
 		{"kind": "gold", "amount": 350},
-		{"kind": "parts", "amount": 4},
 		{"kind": "cards", "amount": 1, "unit_id": "cpu"},
 		{"kind": "cards", "amount": 6, "unit_id": "silicon"},
 		{"kind": "cards", "amount": 2, "unit_id": "copper"},
-	], "재화 먼저, 카드는 높은 등급 먼저")
+		{"kind": "relic_shards", "amount": 7, "facility_id": "gold_wire"},
+		{"kind": "relic_shards", "amount": 2, "facility_id": "probe_card"},
+	], "재화 먼저, 카드는 높은 등급 먼저, 유물 조각은 카드 다음")
 	assert_eq(items[0]["amount"], 100, "원본은 그대로")
+
+
+## 149 §5: 유물 조각 항목 = 유물 하나를 고르게 + min~max
+func test_grant_relic_shards() -> void:
+	var ids: Array = meta.raw["facilities"].map(func(f: Dictionary) -> String: return f["id"])
+	var seen := {}
+	for i in 40:
+		var got := BoxOpener.grant_item(p, meta, defs, {"kind": "relic_shards", "min": 3, "max": 6}, _rng(i))
+		assert_eq(got.size(), 1)
+		assert_eq(got[0]["kind"], "relic_shards")
+		assert_has(ids, got[0]["facility_id"])
+		assert_between(got[0]["amount"], 3, 6)
+		seen[got[0]["facility_id"]] = true
+	assert_eq(seen.size(), ids.size())
+
+
+## 옛 부품 항목은 데이터 어디에도 없다 (149 §5)
+func test_no_parts_items_left() -> void:
+	var text := JSON.stringify(meta.raw)
+	assert_false(text.contains("\"parts"), "parts 항목·필드 없음")
+
+
+## 리뷰 I-2: 정의에 facility_id가 있으면 그 유물로 정해진다 (결제·패스 보상)
+func test_grant_fixed_relic() -> void:
+	for i in 10:
+		var got := BoxOpener.grant_item(p, meta, defs, {"kind": "relic_shards", "min": 5, "max": 5, "facility_id": "probe_card"}, _rng(i))
+		assert_eq(got, [{"kind": "relic_shards", "amount": 5, "facility_id": "probe_card"}])
+	assert_eq(p.shard_count("probe_card"), 50)
+
+
+## 리뷰 I-2: 결제 상품·패스의 유물 조각은 유물이 정해져 있다 (무작위는 확률을 공개하는 상자·뽑기만)
+func test_paid_and_pass_relic_items_are_fixed() -> void:
+	var ids: Array = meta.raw["facilities"].map(func(f: Dictionary) -> String: return f["id"])
+	var items := []
+	for pr in meta.raw["products"]:
+		items.append_array(pr.get("grants", []))
+	for k in meta.raw["pass"]:
+		var v: Variant = meta.raw["pass"][k]
+		if v is Array:
+			items.append_array(v)
+		elif v is Dictionary:
+			items.append_array(v.values())
+	var n := 0
+	for it in items:
+		if it is Dictionary and it.get("kind") == "relic_shards":
+			n += 1
+			assert_has(ids, it.get("facility_id", ""), str(it))
+	assert_gt(n, 0)

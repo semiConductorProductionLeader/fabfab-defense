@@ -24,7 +24,8 @@ class ProfileDocTest {
         assertEquals(500, p.gold);
         assertEquals(100, p.diamonds);
         assertEquals(0, p.cores);
-        assertEquals(0, p.parts);
+        assertTrue(p.facilityShards.isEmpty());
+        assertFalse(p.toMap().containsKey("parts"));
         assertEquals(-1, p.passSeason);
     }
 
@@ -44,6 +45,9 @@ class ProfileDocTest {
         assertEquals(Map.of("lathe", 3L), m.get("cards"));
         assertEquals(Map.of("lathe", 4L), m.get("unit_levels"));
         assertEquals(Map.of("cleanroom_filter", 2L), m.get("facility_levels"));
+        // 옛 parts 6 → 클린룸 필터 조각 (149 §2)
+        assertEquals(Map.of("cleanroom_filter", 6L), m.get("facility_shards"));
+        assertFalse(m.containsKey("parts"));
         @SuppressWarnings("unchecked")
         Map<String, Object> pass = (Map<String, Object>) m.get("pass");
         assertEquals(1L, pass.get("season"));
@@ -93,5 +97,29 @@ class ProfileDocTest {
         assertEquals(12L, m.get("wafers"));
         assertEquals(345L, m.get("wafer_at"));
         assertEquals(-1L, ProfileDoc.fromJson(tree("{\"wafers\":-7}")).toMap().get("wafers"));
+    }
+
+    /** 149 §2: facility_shards 왕복, 옛 parts는 클린룸 필터 조각에 더한다 (0 이하는 버림) */
+    @Test
+    void facilityShardsRoundTripAndPartsMigration() {
+        ProfileDoc p = ProfileDoc.fromJson(tree("""
+                {"facility_shards":{"gold_wire":4,"probe_card":"x"}}"""));
+        assertEquals(4, p.shardCount("gold_wire"));
+        assertEquals(0, p.shardCount("probe_card"));
+        Map<String, Object> m = p.toMap();
+        assertEquals(Map.of("gold_wire", 4L), m.get("facility_shards"));
+        assertEquals(m, ProfileDoc.fromJson(JSON.valueToTree(m)).toMap());
+
+        ProfileDoc old = ProfileDoc.fromJson(tree("""
+                {"parts":7,"facility_shards":{"cleanroom_filter":3,"gold_wire":1}}"""));
+        assertEquals(10, old.shardCount("cleanroom_filter"));
+        assertEquals(1, old.shardCount("gold_wire"));
+        Map<String, Object> om = old.toMap();
+        assertFalse(om.containsKey("parts"));
+        // 저장한 뒤 다시 읽어도 두 번 더하지 않는다
+        assertEquals(10, ProfileDoc.fromJson(JSON.valueToTree(om)).shardCount("cleanroom_filter"));
+
+        assertTrue(ProfileDoc.fromJson(tree("{\"parts\":0}")).facilityShards.isEmpty());
+        assertTrue(ProfileDoc.fromJson(tree("{\"parts\":-3}")).facilityShards.isEmpty());
     }
 }

@@ -31,17 +31,17 @@ func _u(id: String) -> UnitDef:
 
 func test_currency_icon_path() -> void:
 	assert_eq(LobbyModel.currency_icon("gold"), "res://assets/sprites/ui/cur_gold.png")
-	assert_eq(LobbyModel.currency_icon("parts"), "res://assets/sprites/ui/cur_parts.png")
+	assert_eq(LobbyModel.currency_icon("wafers"), "res://assets/sprites/ui/cur_wafer.png", "웨이퍼 그림은 단수 이름")
 
 
 func test_currency_order() -> void:
 	p.gold = 1
 	p.diamonds = 2
 	p.cores = 3
-	p.parts = 4
-	assert_eq(LobbyModel.currency(p), [
+	assert_eq(LobbyModel.CURRENCIES, ["gold", "diamonds", "cores", "wafers"], "149 §6: 부품 대신 웨이퍼")
+	assert_eq(LobbyModel.currency(p, 17), [
 		{"kind": "gold", "amount": 1}, {"kind": "diamonds", "amount": 2},
-		{"kind": "cores", "amount": 3}, {"kind": "parts", "amount": 4}])
+		{"kind": "cores", "amount": 3}, {"kind": "wafers", "amount": 17}])
 
 
 func test_unit_rows_sorted_and_upgradable() -> void:
@@ -116,17 +116,17 @@ func test_upgrade_button_states() -> void:
 
 
 func test_facility_button_states() -> void:
-	p.parts = 0
-	assert_eq(LobbyModel.facility_button(p, meta, "cleanroom_filter")["state"], LobbyModel.NO_PARTS)
-	p.parts = 5
+	p.facility_shards["gold_wire"] = 99
+	assert_eq(LobbyModel.facility_button(p, meta, "cleanroom_filter")["state"], LobbyModel.NO_SHARDS, "다른 유물 조각은 안 셈")
+	p.facility_shards["cleanroom_filter"] = 5
 	p.gold = 199
 	assert_eq(LobbyModel.facility_button(p, meta, "cleanroom_filter")["state"], LobbyModel.NO_GOLD)
 	p.gold = 200
 	var b := LobbyModel.facility_button(p, meta, "cleanroom_filter")
 	assert_eq(b["state"], LobbyModel.ACQUIRE)
-	assert_eq(b["cost"], {"parts": 5, "gold": 200})
+	assert_eq(b["cost"], {"shards": 5, "gold": 200})
 	p.facility_levels["cleanroom_filter"] = 1
-	p.parts = 99
+	p.facility_shards["cleanroom_filter"] = 99
 	p.gold = 9999
 	assert_eq(LobbyModel.facility_button(p, meta, "cleanroom_filter")["state"], LobbyModel.LEVEL_UP)
 	p.facility_levels["cleanroom_filter"] = 50
@@ -223,6 +223,9 @@ func test_item_text() -> void:
 	assert_eq(LobbyModel.item_text({"kind": "box", "id": "rare"}, vd), "희귀 상자")
 	assert_eq(LobbyModel.item_text({"kind": "cores", "amount": 2}, vd), "퀀텀 코어 2")
 	assert_eq(LobbyModel.item_text({"kind": "cards", "amount": 3, "unit_id": "silicon"}, vd), "실리콘 카드 3")
+	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "min": 3, "max": 6}, vd), "유물 조각 3~6")
+	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "min": 10, "max": 10}, vd), "유물 조각 10")
+	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "amount": 4, "facility_id": "gold_wire"}, vd), "골드 본딩 와이어 조각 4")
 
 
 func test_counter_limit() -> void:
@@ -354,3 +357,37 @@ func test_skill_rows_locked_until_unlock_level() -> void:
 	assert_eq([g[3]["locked"], g[4]["locked"]], [false, true])
 	assert_eq(g[3]["trigger"], "5번째 공격마다")
 	assert_eq(g[4]["trigger"], "Lv12 해금")
+
+
+## 149 §7: 유물 뽑기 버튼 (값이 모자라면 비활성)
+func test_relic_draw_button() -> void:
+	p.gold = 9999
+	assert_eq(LobbyModel.relic_draw_button(p, meta, 1), {"state": LobbyModel.READY, "price": 1000})
+	assert_eq(LobbyModel.relic_draw_button(p, meta, 10), {"state": LobbyModel.NO_GOLD, "price": 10000})
+
+
+## 149 §7: 유물 칸 행 (조각 막대: 가진 조각/필요, 올릴 수 있으면 true, 최대면 need 0)
+func test_relic_rows() -> void:
+	p.facility_shards["gold_wire"] = 7
+	p.gold = 200
+	p.facility_levels["probe_card"] = 25
+	var rows := LobbyModel.relic_rows(p, meta)
+	assert_eq(rows.size(), 3)
+	assert_eq(rows[0], {"id": "cleanroom_filter", "level": 0, "owned": 0, "need": 5, "can_upgrade": false})
+	assert_eq(rows[1], {"id": "gold_wire", "level": 0, "owned": 7, "need": 5, "can_upgrade": true})
+	assert_eq(rows[2], {"id": "probe_card", "level": 25, "owned": 0, "need": 0, "can_upgrade": false})
+
+
+## 149 §7: 유물 효과 글자 (효과 종류별)
+func test_relic_effect_text() -> void:
+	p.facility_levels["cleanroom_filter"] = 3
+	p.facility_levels["gold_wire"] = 2
+	assert_eq(LobbyModel.relic_effect(p, meta.facility("cleanroom_filter")), "카운터 한도 +3")
+	assert_eq(LobbyModel.relic_effect(p, meta.facility("gold_wire")), "판 보상 골드 +4%")
+	assert_eq(LobbyModel.relic_effect(p, meta.facility("probe_card")), "패스 경험치 +0%")
+
+
+## 리뷰 I-1: 항목 아이콘 — 유물 조각은 그 유물 그림
+func test_item_icon() -> void:
+	assert_eq(LobbyModel.item_icon({"kind": "gold"}), "res://assets/sprites/ui/cur_gold.png")
+	assert_eq(LobbyModel.item_icon({"kind": "relic_shards", "facility_id": "gold_wire"}), "res://assets/sprites/ui/relic_gold_wire.png")
