@@ -68,6 +68,9 @@ UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},Lv {lv}/{max}
 UPGRADE_COST,칩 {n},{n} chips,チップ {n}
 UPGRADE_MAX,최대,Max,最大
 CHIPS,보유 칩 {n},Chips {n},所持チップ {n}
+CHIP_DRAW,칩 뽑기 {n},Draw chips {n},チップ抽選 {n}
+CHIP_DRAWN,+{n} 칩!,+{n} chips!,+{n} チップ!
+CHIP_JACKPOT,대박! +{n} 칩,Jackpot! +{n} chips,大当たり! +{n} チップ
 HACKED,해킹!,Hacked!,ハッキング！
 TIME_SEC,{n}초,{n}s,{n}秒
 FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,速攻撃破 {n}秒
