@@ -328,3 +328,60 @@ func test_offline_keeps_retry_and_fails_plain_sent_together() -> void:
 	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
 	var ops: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "meta").map(func(m: Dictionary) -> String: return m["op"])
 	assert_eq(ops, ["match_result"])
+
+
+## 181 §4: auth 요청은 대기열로 보내고 auth_result를 id로 받는다
+func test_auth_request_answered_by_id() -> void:
+	_boot()
+	sm.auth("nonce", {}, _cb)
+	sm.advance(0.016)
+	var m := _last_sent()
+	assert_eq(m["t"], "auth")
+	assert_eq(m["op"], "nonce")
+	sm.request("box_open", {"box": "normal", "n": 1}, _cb)
+	sm.advance(0.016)
+	assert_eq(_last_sent()["t"], "auth", "auth는 병렬이 아니다: 답 전에 다음 요청을 보내지 않는다")
+	_conn().push({"t": "auth_result", "id": m["id"], "ok": true, "nonce": "abc"})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 1)
+	assert_true(calls[0][0])
+	assert_eq(calls[0][1]["nonce"], "abc")
+	assert_eq(_last_sent()["t"], "meta", "다음 요청이 나간다")
+
+
+## 181 §4: 계정 바꾸기 성공이면 새 계정 정보를 저장한다
+func test_auth_switch_saves_credentials() -> void:
+	_boot()
+	sm.auth("switch", {"ticket": "t1"}, _cb)
+	sm.advance(0.016)
+	var id: int = _last_sent()["id"]
+	_conn().push({"t": "auth_result", "id": id, "ok": true, "account_id": "ZZZZZZZZZZ", "secret": "s2"})
+	sm.advance(0.016)
+	assert_eq(accounts.creds(URL), {"account_id": "ZZZZZZZZZZ", "secret": "s2"})
+	assert_true(calls[0][0])
+
+
+func test_auth_failure_passes_code() -> void:
+	_boot()
+	sm.auth("link", {"provider": "google", "id_token": "x"}, _cb)
+	sm.advance(0.016)
+	var id: int = _last_sent()["id"]
+	_conn().push({"t": "auth_result", "id": id, "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
+	sm.advance(0.016)
+	assert_false(calls[0][0])
+	assert_eq(calls[0][1]["ticket"], "tk")
+	assert_eq(accounts.creds(URL)["account_id"], "ABCDEFGHJK", "실패면 계정 그대로")
+
+
+## 최종 리뷰 I2: 프로필을 싣고 올 요청(meta·profile_get)이 남아 있으면 계정을 바꾸지 않는다. 우편 목록·auth는 괜찮다
+func test_can_switch_only_without_profile_requests() -> void:
+	sm.start()
+	assert_false(sm.can_switch(), "부팅 profile_get이 남음")
+	_boot()
+	assert_true(sm.can_switch())
+	sm.request("mail_list", {}, _cb)
+	sm.auth("status", {}, _cb)
+	sm.advance(0.016)
+	assert_true(sm.can_switch(), "우편 목록·auth는 프로필을 바꾸지 않는다")
+	sm.request("match_result", {"match_id": "M"}, _cb)
+	assert_false(sm.can_switch())

@@ -14,6 +14,8 @@ import java.util.random.RandomGenerator;
  */
 public final class Accounts {
     public static final int ID_LENGTH = 10;
+    /** 계정마다 추가 기기 키 수 (181 §3) */
+    public static final int MAX_DEVICE_KEYS = 10;
     static final long KEEP_LEAVES_MS = 7L * 24 * 60 * 60 * 1000;
 
     public record Credentials(String accountId, String secret) {
@@ -32,9 +34,7 @@ public final class Accounts {
     }
 
     public Credentials register() {
-        byte[] raw = new byte[32];
-        rng.nextBytes(raw);
-        String secret = HexFormat.of().formatHex(raw);
+        String secret = newSecret();
         String hash = sha256(secret);
         while (true) {
             String id = randomId();
@@ -44,13 +44,31 @@ public final class Accounts {
         }
     }
 
+    /** 계정 바꾸기 (181 §4): 이 계정에 새 기기 키를 더한다. 다른 기기의 키는 그대로 */
+    public Credentials addDeviceKey(String id) {
+        String secret = newSecret();
+        store.addKey(id, sha256(secret), nowMs.getAsLong(), MAX_DEVICE_KEYS);
+        return new Credentials(id, secret);
+    }
+
+    /** 처음 키 또는 추가 기기 키 중 하나와 맞으면 (상수 시간 비교) */
     public boolean verify(String id, String secret) {
         String stored = store.secretHash(id);
         if (stored == null) {
             return false;
         }
-        return MessageDigest.isEqual(stored.getBytes(StandardCharsets.US_ASCII),
-                sha256(secret).getBytes(StandardCharsets.US_ASCII));
+        byte[] given = sha256(secret).getBytes(StandardCharsets.US_ASCII);
+        boolean ok = MessageDigest.isEqual(stored.getBytes(StandardCharsets.US_ASCII), given);
+        for (String k : store.keyHashes(id)) {
+            ok |= MessageDigest.isEqual(k.getBytes(StandardCharsets.US_ASCII), given);
+        }
+        return ok;
+    }
+
+    private String newSecret() {
+        byte[] raw = new byte[32];
+        rng.nextBytes(raw);
+        return HexFormat.of().formatHex(raw);
     }
 
     public void recordLeave(String id) {

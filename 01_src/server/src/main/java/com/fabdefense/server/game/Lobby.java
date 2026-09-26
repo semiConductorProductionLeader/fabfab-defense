@@ -1,5 +1,7 @@
 package com.fabdefense.server.game;
 
+import com.fabdefense.server.auth.AuthFailure;
+import com.fabdefense.server.auth.SocialLogin;
 import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.MatchLog;
 import com.fabdefense.server.econ.MetaOp;
@@ -47,12 +49,20 @@ public class Lobby {
     private final Timers timers;
     private final Accounts accounts;
     private final Economy economy;
+    private final SocialLogin social;
     private final Map<Client, State> clients = new ConcurrentHashMap<>();
     private final Map<String, Deque<Waiting>> queues = new HashMap<>();
     private final Map<String, Waiting> rooms = new HashMap<>();
     private final Map<String, Match> matches = new ConcurrentHashMap<>();
 
     public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy) {
+        this(props, rng, timers, accounts, economy, null);
+    }
+
+    /** social null이면 auth 요청은 모두 PROVIDER_OFF */
+    public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy,
+            SocialLogin social) {
+        this.social = social;
         this.props = props;
         this.rng = rng;
         this.timers = timers;
@@ -70,6 +80,7 @@ public class Lobby {
                 case "hash" -> relay(c, st, Messages.hash(m));
                 case "hello" -> hello(c, st, Messages.hello(m));
                 case "register" -> register(c, st);
+                case "auth" -> auth(c, st, Messages.auth(m));
                 case "profile_get" -> {
                     if (loggedIn(c, st)) {
                         c.send(economy.profile(st.account));
@@ -161,6 +172,51 @@ public class Lobby {
         Accounts.Credentials cr = accounts.register();
         st.account = cr.accountId();
         c.send(Messages.msg("registered", "account_id", cr.accountId(), "secret", cr.secret()));
+    }
+
+    /** 로그인 연결 (181 §4). 토큰 검사·DB는 잠금 밖, 계정 바꾸기만 잠금 안 */
+    private void auth(Client c, State st, Messages.Auth a) throws BadRequest {
+        if (!loggedIn(c, st)) {
+            return;
+        }
+        String account = st.account;
+        try {
+            if (social == null) {
+                throw new AuthFailure("PROVIDER_OFF");
+            }
+            switch (a.op()) {
+                case "status" -> c.send(authOk(a, "linked", social.linked(account)));
+                case "nonce" -> c.send(authOk(a, "nonce", social.nonce(account)));
+                case "link" -> c.send(authOk(a, "linked", social.link(account, a.provider(), a.idToken())));
+                case "switch" -> {
+                    // 판 중에는 바꾸지 않는다: 나가기 제재·판 기록이 두 계정으로 갈라진다 (최종 리뷰 I3)
+                    if (st.match != null) {
+                        throw new AuthFailure("IN_MATCH");
+                    }
+                    Accounts.Credentials cr = social.switchTo(account, a.ticket());
+                    switchLocked(c, st, cr.accountId());
+                    c.send(Messages.msg("auth_result", "id", a.id(), "ok", true, "account_id", cr.accountId(),
+                            "secret", cr.secret()));
+                }
+                default -> throw new BadRequest("op");
+            }
+        } catch (AuthFailure f) {
+            Map<String, Object> r = Messages.msg("auth_result", "id", a.id(), "ok", false, "code", f.code());
+            if (f.ticket() != null) {
+                r.put("ticket", f.ticket());
+            }
+            c.send(r);
+        }
+    }
+
+    private static Map<String, Object> authOk(Messages.Auth a, String key, Object value) {
+        return Messages.msg("auth_result", "id", a.id(), "ok", true, key, value);
+    }
+
+    /** 계정 바꾸기: 대기·방에서 빼고 이 연결의 로그인을 바꾼다 */
+    private synchronized void switchLocked(Client c, State st, String account) {
+        detachWaiting(c, st);
+        st.account = account;
     }
 
     /** 연결이 닫힘: 대기·방에서 빼고, 판이면 재접속 대기 (27 §3). */

@@ -597,3 +597,110 @@ func test_server_mail_list_and_claim() -> void:
 	_answer(c, conns, false, sp, 3, {"code": "DENIED"})
 	assert_false(got[2][0])
 	assert_eq(seen[0], 3, "실패면 목록을 건드리지 않는다")
+
+
+## 181 §5: 로그인 연결은 서버이고 제공자가 있을 때만
+func test_can_link_needs_server_and_provider() -> void:
+	var local := _ctx()
+	local.social = FakeSocialAuth.new()
+	assert_false(local.can_link(), "서버 없음")
+	var conns := []
+	var c := _server_ctx(conns)
+	assert_false(c.can_link(), "기본 SocialAuth는 제공자가 없다")
+	c.social = FakeSocialAuth.new()
+	assert_true(c.can_link())
+
+
+## 181 §5: nonce → 로그인 창 → link
+func test_link_social_flow() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fake := FakeSocialAuth.new()
+	fake.sub = "g-7"
+	c.social = fake
+	var got := []
+	var changed := [0]
+	c.account_changed.connect(func() -> void: changed[0] += 1)
+	c.link_social("google", func(res: Dictionary) -> void: got.append(res))
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "nonce")
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": true, "nonce": "n1"})
+	c.advance(0.016)
+	c.advance(0.016)
+	var link := _last(conns)
+	assert_eq(link["op"], "link")
+	assert_eq(link["provider"], "google")
+	assert_eq(link["id_token"], "fake:g-7:n1")
+	conns.back().push({"t": "auth_result", "id": link["id"], "ok": true, "linked": ["google"]})
+	c.advance(0.016)
+	assert_eq(got.size(), 1)
+	assert_true(got[0]["ok"])
+	assert_eq(c.linked, ["google"])
+	assert_eq(changed[0], 1)
+
+
+func test_link_social_cancelled_and_conflict() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fake := FakeSocialAuth.new()
+	fake.cancel = true
+	c.social = fake
+	var got := []
+	c.link_social("apple", func(res: Dictionary) -> void: got.append(res))
+	c.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": true, "nonce": "n1"})
+	c.advance(0.016)
+	assert_eq(got, [{"ok": false, "code": "CANCELLED", "ticket": ""}], "로그인 창을 닫음")
+	fake.cancel = false
+	c.link_social("apple", func(res: Dictionary) -> void: got.append(res))
+	c.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": true, "nonce": "n2"})
+	c.advance(0.016)
+	c.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
+	c.advance(0.016)
+	assert_eq(got[1], {"ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
+
+
+## 181 §5: 계정 바꾸기 → 계정 정보 저장, 프로필·우편·연결 상태를 다시 받는다
+func test_switch_account_reloads() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	c.switch_account("tk", func(ok: bool) -> void: got.append(ok))
+	c.advance(0.016)
+	var sw := _last(conns)
+	assert_eq(sw["op"], "switch")
+	assert_eq(sw["ticket"], "tk")
+	conns.back().push({"t": "auth_result", "id": sw["id"], "ok": true, "account_id": "ZZZZZZZZZZ", "secret": "s2"})
+	c.advance(0.016)
+	assert_eq(got, [true])
+	assert_eq(c.accounts.creds("ws://test/ws")["account_id"], "ZZZZZZZZZZ")
+	var types: Array = conns.back().sent.slice(conns.back().sent.find(sw) + 1).map(
+		func(m: Dictionary) -> String: return m["t"] + ":" + str(m.get("op", "")))
+	assert_has(types, "profile_get:", "프로필을 다시 받는다")
+	var server := Profile.new_from(c.meta)
+	server.gold = 9999
+	conns.back().push({"t": "profile", "rev": 50, "data": _json(server.to_dict())})
+	c.advance(0.016)
+	assert_eq(c.profile.gold, 9999, "바꾼 계정의 프로필")
+
+
+## 최종 리뷰 I2: 판 결과처럼 기다리는 요청이 있으면 계정을 바꾸지 않는다 (보상이 버린 게스트로 가고, 옛 프로필이 새 계정을 덮는다)
+func test_switch_refused_while_requests_pending() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.match_reward("M1", {"version": 1, "final_turn": 5}, {"outcome": SimConst.Outcome.WIN, "wave_reached": 3}, false,
+		func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "match_result")
+	var got := []
+	c.switch_account("tk", func(ok: bool) -> void: got.append(ok))
+	c.advance(0.016)
+	assert_eq(got, [false])
+	var ops: Array = conns.back().sent.map(func(m: Dictionary) -> String: return str(m.get("op", "")))
+	assert_does_not_have(ops, "switch")

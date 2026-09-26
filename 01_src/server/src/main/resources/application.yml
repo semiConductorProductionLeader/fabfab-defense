@@ -32,3 +32,9 @@ econ:
 admin:
   # 운영자 우편 (179 §3). 환경 변수 ADMIN_TOKEN으로만 준다. 비면 /admin/** 은 모두 404
   token: ${ADMIN_TOKEN:}
+auth:
+  # 구글·애플 로그인 연결 (181 §6). 클라이언트 id는 환경 변수로(쉼표로 여럿). 비면 그 제공자는 꺼진다
+  # fake-tokens: 개발용 fake:<sub>:<nonce> 토큰을 받는다. 운영(prod)은 끈다
+  fake-tokens: true
+  google-client-ids: ${AUTH_GOOGLE_CLIENT_IDS:}
+  apple-client-ids: ${AUTH_APPLE_CLIENT_IDS:}
