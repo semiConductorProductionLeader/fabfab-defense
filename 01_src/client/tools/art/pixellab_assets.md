@@ -301,3 +301,13 @@
 | `assets/sprites/ui/pass_node_on.png`·`pass_node_off.png` | `tools/art/make_pass_parts.py` (스크립트, PixelLab 아님) | — |
 
 - 후보 원본은 `tools/art/raw_ui/pass/`.
+
+## 9y 패스 보상 (2026-09-27, 구현사항 185 §7)
+
+| 파일 | 도구 | id |
+|---|---|---|
+| `assets/sprites/ui/emote_cheer.png` | create_image_pro 32×32 (참고 `emote_nice.png`, 177 공통 문장) → `emote_sticker.py` | `4d276e58-ba0a-4ca6-9f2f-d166ac7f53b6` (세트 한 번, 0번 채택) |
+| `assets/sprites/ui/emote_crown.png` | create_image_pro 32×32 (같은 설정) → `emote_sticker.py` | `9502f14e-1f58-4b40-8260-d09076aa8af4` (세트 한 번, 8번 채택) |
+| `assets/sprites/ui/pass_final.png` | create_image_pixen 32×32 | `b38fcda6-aaf3-45a4-aa6e-a8fe88c15e9f` (2장 중 트로피, 다른 후보 금 보물상자 `b8383ac7-612c-4845-8238-51411bcfd23a` — 상점 상자와 헷갈려 뺌) |
+
+- 후보 원본은 `tools/art/raw_ui/pass_rewards/`.
