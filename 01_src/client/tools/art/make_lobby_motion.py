@@ -28,7 +28,7 @@ LOBBY_EYES = [(25, 132), (47, 132)]
 FACE_BOX = (292, 121, 332, 148)
 FACE_FEATURES = [(293, 122, 303, 126), (320, 121, 331, 127), (292, 128, 304, 132), (318, 128, 331, 132),
                  (300, 135, 323, 148)]
-FACE_RIGHT_EYE = (318, 121, 331, 132)  # 윙크: 원래 ^ 눈·눈썹을 되살림
+FACE_LEFT_EYE = (292, 122, 304, 132)  # 윙크: 왼쪽 원래 ^ 눈·눈썹을 되살림 (긴 화면은 오른쪽 눈이 잘려 왼쪽으로, 140 리뷰 I-1)
 FACE_MOUTH = (300, 135, 323, 148)
 FACE_SHADE_X = {121: 320, 122: 321, 129: 321, 130: 319, 131: 318, 132: 317, 134: 316, 135: 315, 136: 315, 147: 318}
 FACE_LIGHT = (0x54, 0x76, 0x91, 255)
@@ -226,11 +226,11 @@ def lobby_faces(src):
     for name in FACE_FRAMES:
         img = src.copy()
         face_erase(img)
-        face_open_eye(img, FACE_EYE_X[0])
+        face_open_eye(img, FACE_EYE_X[1])
         if name == "face_wink":
-            face_restore(img, src, FACE_RIGHT_EYE)
+            face_restore(img, src, FACE_LEFT_EYE)
         else:
-            face_open_eye(img, FACE_EYE_X[1])
+            face_open_eye(img, FACE_EYE_X[0])
         if name in ("face_open", "face_wink"):
             face_restore(img, src, FACE_MOUTH)
         elif name == "face_talk":

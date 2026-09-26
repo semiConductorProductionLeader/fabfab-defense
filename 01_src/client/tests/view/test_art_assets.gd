@@ -807,3 +807,15 @@ func test_lobby_face_pieces() -> void:
 		assert_eq(bad_alpha, 0, "%s 불투명" % n)
 		assert_eq(cut, 0, "%s 테두리에서 요소가 잘림" % n)
 		assert_eq(cheek_diff, 0, "%s 볼" % n)
+
+
+## 140 최종 리뷰 I-1: 긴 화면(1080×2424)은 그림 x 322.6까지만 보인다 → 윙크는 보이는 쪽(왼쪽)에서 뜬 눈과 달라야 한다
+func test_lobby_wink_visible_on_tall_screen() -> void:
+	var o := (load("res://assets/sprites/bg/lobby/face_open.png") as Texture2D).get_image()
+	var w := (load("res://assets/sprites/bg/lobby/face_wink.png") as Texture2D).get_image()
+	var diff := 0
+	for y in 27:
+		for x in 322 - 292:
+			if not o.get_pixel(x, y).is_equal_approx(w.get_pixel(x, y)):
+				diff += 1
+	assert_gt(diff, 10, "보이는 쪽에서 다른 칸 %d" % diff)
