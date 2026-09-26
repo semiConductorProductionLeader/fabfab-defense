@@ -104,7 +104,7 @@ func test_result_reward_applied_once_and_saved() -> void:
 		_match().step(0.05)
 	assert_eq(app.ctx.profile.gold, g0 + reward["gold"], "한 번만")
 	assert_true(_match().result_overlay.visible)
-	assert_true(_match().result_overlay.reward_label.text.contains(str(reward["gold"])))
+	assert_true(_match().result_overlay.reward_gold_label.text.contains(str(reward["gold"])))
 
 
 func test_double_only_once() -> void:

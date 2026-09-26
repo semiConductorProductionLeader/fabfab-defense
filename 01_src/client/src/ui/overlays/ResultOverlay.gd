@@ -13,6 +13,16 @@ const ROW_ICONS: Array[String] = ["wave", "enemy", "fast"]
 const ROW_KEYS: Array[String] = ["RESULT_ROW_WAVE", "RESULT_ROW_KILLS", "RESULT_ROW_FAST"]
 const RETRY_X := 470.0
 const RETRY_X_ALONE := 265.0
+## 로비로·다시 하기: 아이콘 64 + 글자 32 가 칸 높이(128)에 들어간다 (195 §1)
+const BTN_ICON := 64
+const BTN_FONT := 32
+## 보상 줄 (195 §2): 아이콘 x, 두 줄의 y
+const REWARD_ICON_X := 40.0
+## 32px 그림의 두 배 (픽셀이 고르게)
+const REWARD_ICON := 64.0
+const REWARD_LINE_Y: Array[float] = [6.0, 74.0]
+## 줄 높이 (글자 38의 최소 높이 69)
+const REWARD_LINE_H := 70.0
 
 var team_icon: TextureRect
 var team_label: Label
@@ -22,7 +32,12 @@ var stat_icons: Array[TextureRect] = []
 var stat_names: Array[Label] = []
 var stat_values: Array[Label] = []
 var reward_row: Panel
+## 기다림·실패 글자 한 줄 (정해진 보상은 아래 아이콘 두 줄, 195 §2)
 var reward_label: Label
+var reward_gold_icon: TextureRect
+var reward_gold_label: Label
+var reward_xp_icon: TextureRect
+var reward_xp_label: Label
 var double_button: Button
 var retry_button: Button
 var lobby_button: Button
@@ -49,13 +64,28 @@ func _init() -> void:
 	reward_row = _row(Vector2(60, 560), Vector2(780, 150))
 	# 두 줄(골드·경험치)이 칸 높이 안에 들게 38 (1.1배, 105 §2)
 	reward_label = UiKit.label(reward_row, Vector2(20, 4), Vector2(740, 128), 38, HORIZONTAL_ALIGNMENT_CENTER)
+	# 195 §2: 골드·패스 경험치 줄 — 아이콘 64 + 글자, 줄 가운데 맞춤
+	for i in 2:
+		var y := REWARD_LINE_Y[i]
+		var ic := UiKit.icon_rect(reward_row, Vector2(REWARD_ICON_X, y + (REWARD_LINE_H - REWARD_ICON) / 2.0), Vector2(REWARD_ICON, REWARD_ICON), "cur_gold" if i == 0 else "tab_pass")
+		var lb := UiKit.label(reward_row, Vector2(REWARD_ICON_X + REWARD_ICON + 14, y), Vector2(780 - REWARD_ICON_X - REWARD_ICON - 14 - 20, REWARD_LINE_H), 38)
+		lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if i == 0:
+			reward_gold_icon = ic
+			reward_gold_label = lb
+		else:
+			reward_xp_icon = ic
+			reward_xp_label = lb
 	double_button = UiKit.button(panel, Vector2(60, 730), Vector2(780, 130), tr("DOUBLE_AD"), 40, "ad", &"PurpleButton")
 	double_button.pressed.connect(func() -> void: double_pressed.emit())
-	lobby_button = UiKit.button(panel, Vector2(60, 890), Vector2(370, 160), tr("TO_LOBBY"), 38, "home", &"", UiButton.ICON_TOP)
+	lobby_button = UiKit.button(panel, Vector2(60, 890), Vector2(370, 160), tr("TO_LOBBY"), BTN_FONT, "home", &"", UiButton.ICON_TOP)
 	lobby_button.pressed.connect(func() -> void:
 		visible = false
 		lobby_pressed.emit())
-	retry_button = UiKit.button(panel, Vector2(RETRY_X, 890), Vector2(370, 160), tr("RETRY"), 38, "retry", &"PrimaryButton", UiButton.ICON_TOP)
+	retry_button = UiKit.button(panel, Vector2(RETRY_X, 890), Vector2(370, 160), tr("RETRY"), BTN_FONT, "retry", &"PrimaryButton", UiButton.ICON_TOP)
+	# 글자 높이에 밀려 아이콘이 32로 줄지 않게 64로 고정 (195 §1)
+	for b: UiButton in [lobby_button, retry_button]:
+		b.icon_px = BTN_ICON
 	retry_button.pressed.connect(func() -> void:
 		visible = false
 		retry_pressed.emit())
@@ -109,6 +139,10 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	retry_button.disabled = waiting
 	if m == null:
 		return
+	var decided := not m.pending and not m.failed
+	reward_label.visible = not decided
+	for c: Control in [reward_gold_icon, reward_gold_label, reward_xp_icon, reward_xp_label]:
+		c.visible = decided
 	if m.pending:
 		reward_label.text = tr("REWARD_PENDING")
 	elif m.failed:
@@ -119,8 +153,11 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 		var bonus: int = m.reward.get("bonus_xp", 0)
 		var xp_line := tr("REWARD_XP_FIRST").format({"n": m.reward["xp"], "b": bonus}) if bonus > 0 \
 				else tr("REWARD_XP").format({"n": m.reward["xp"]})
-		reward_label.text = tr("REWARD_GOLD").format({"n": gold}) + "\n" + xp_line
-	UiKit.fit_wrap(reward_label, 38, 128)  # 두 줄이 보상 칸 안 (107 §1)
+		reward_gold_label.text = tr("REWARD_GOLD").format({"n": gold})
+		reward_xp_label.text = xp_line
+		UiKit.fit(reward_gold_label, 38)
+		UiKit.fit(reward_xp_label, 38)  # 첫 판 줄이 길면 줄인다 (107 §1)
+	UiKit.fit_wrap(reward_label, 38, 128)
 	double_button.disabled = waiting or not m.can_double()
 	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD")
 

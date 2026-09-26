@@ -313,13 +313,20 @@ func test_result_reward_pending_and_failed() -> void:
 	m.pending = true
 	o.show_reward(m)
 	assert_eq(o.reward_label.text, tr("REWARD_PENDING"))
+	assert_true(o.reward_label.visible)
+	assert_false(o.reward_gold_label.visible or o.reward_xp_label.visible, "기다리는 동안은 글자 한 줄만 (195 §2)")
 	assert_true(o.double_button.disabled, "응답 전 2배 막힘")
 	assert_false(o.lobby_button.disabled)
 	assert_false(o.retry_button.disabled)
 	m.pending = false
 	m.reward = {"gold": 30, "xp": 2}
 	o.show_reward(m)
-	assert_true(o.reward_label.text.contains("30"))
+	assert_eq(o.reward_gold_label.text, tr("REWARD_GOLD").format({"n": 30}))
+	assert_eq(o.reward_xp_label.text, tr("REWARD_XP").format({"n": 2}))
+	assert_false(o.reward_label.visible, "정해지면 아이콘 두 줄 (195 §2)")
+	assert_true(o.reward_gold_label.visible and o.reward_xp_label.visible)
+	assert_eq(o.reward_gold_icon.texture, UiKit.icon("cur_gold"))
+	assert_eq(o.reward_xp_icon.texture, UiKit.icon("tab_pass"))
 	assert_false(o.double_button.disabled)
 	m.double_busy = true
 	o.show_reward(m)
@@ -327,15 +334,16 @@ func test_result_reward_pending_and_failed() -> void:
 	# 189 §2-1: 오늘 첫 판 보너스 줄
 	m.reward = {"gold": 30, "xp": 110, "bonus_xp": 50}
 	o.show_reward(m)
-	assert_true(o.reward_label.text.contains(tr("REWARD_XP_FIRST").format({"n": 110, "b": 50})), o.reward_label.text)
+	assert_eq(o.reward_xp_label.text, tr("REWARD_XP_FIRST").format({"n": 110, "b": 50}))
 	m.reward = {"gold": 30, "xp": 60, "bonus_xp": 0}
 	o.show_reward(m)
-	assert_true(o.reward_label.text.contains(tr("REWARD_XP").format({"n": 60})))
-	assert_false(o.reward_label.text.contains("+50"))
+	assert_eq(o.reward_xp_label.text, tr("REWARD_XP").format({"n": 60}))
 	var f := ResultRewardModel.new({"gold": 0, "xp": 0})
 	f.failed = true
 	o.show_reward(f)
 	assert_eq(o.reward_label.text, tr("REWARD_FAILED"))
+	assert_true(o.reward_label.visible)
+	assert_false(o.reward_gold_icon.visible or o.reward_xp_icon.visible)
 	assert_true(o.double_button.disabled)
 
 
@@ -418,6 +426,50 @@ func test_result_buttons_and_reward_row() -> void:
 	assert_almost_eq(o.retry_button.get_rect().get_center().x, o.panel.size.x / 2.0, 0.5)
 
 
+## 195 §2: 보상 두 줄 — 아이콘은 글자 왼쪽, 모두 보상 칸 안
+func test_result_reward_lines_inside_row() -> void:
+	var o := _result(SimConst.Outcome.WIN, false)
+	o.show_reward(ResultRewardModel.new({"gold": 120, "xp": 13}))
+	var box := Rect2(Vector2.ZERO, o.reward_row.size)
+	for pair in [[o.reward_gold_icon, o.reward_gold_label], [o.reward_xp_icon, o.reward_xp_label]]:
+		var ic: TextureRect = pair[0]
+		var lb: Label = pair[1]
+		assert_eq(ic.get_parent(), o.reward_row)
+		assert_true(box.encloses(Rect2(ic.position, ic.size)), "아이콘 칸 안")
+		assert_true(box.encloses(Rect2(lb.position, lb.size)), "글자 칸 안")
+		assert_lte(ic.position.x + ic.size.x, lb.position.x, "아이콘이 글자 왼쪽")
+		assert_almost_eq(ic.position.y + ic.size.y / 2.0, lb.position.y + lb.size.y / 2.0, 1.0, "같은 줄 가운데")
+	assert_lt(o.reward_gold_label.position.y, o.reward_xp_label.position.y, "골드 줄이 위")
+
+
+## 195 §1: 로비로·다시 하기 아이콘은 64 (글자 높이에 밀려 32로 줄지 않게), 아이콘·글자가 버튼 안 — 세 언어
+func test_result_button_icons_64() -> void:
+	var host := Control.new()
+	host.theme = UiTheme.shared()  # 실제 스킨 여백 (테마 없으면 여백 4라 버그가 안 보인다)
+	add_child_autofree(host)
+	var o := ResultOverlay.new()
+	host.add_child(o)
+	var st := _state()
+	st.outcome = SimConst.Outcome.WIN
+	o.show_outcome(st, 42, false)
+	o.show_reward(ResultRewardModel.new({"gold": 30, "xp": 2}))
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		o.lobby_button.text = tr("TO_LOBBY")
+		o.retry_button.text = tr("RETRY")
+		for b: UiButton in [o.lobby_button, o.retry_button]:
+			var p := b.layout_parts()
+			var c := b._content_rect()
+			assert_eq((p["icon"] as Rect2).size, Vector2(64, 64), "%s %s" % [loc, b.text])
+			assert_true(c.encloses(p["icon"]), "%s 아이콘 칸 안 %s %s" % [loc, c, p["icon"]])
+			var f := b.get_theme_font(&"font")
+			var fs: int = p["font_size"]
+			var bottom: float = (p["text_pos"] as Vector2).y + f.get_descent(fs)
+			assert_lte(bottom, c.end.y + 0.5, "%s %s 글자 칸 안" % [loc, b.text])
+	TranslationServer.set_locale(prev)
+
+
 ## 세 언어에서 줄 이름·값·보상 글자가 칸 안
 func test_result_text_fits_all_locales() -> void:
 	var prev := TranslationServer.get_locale()
@@ -427,7 +479,7 @@ func test_result_text_fits_all_locales() -> void:
 		var o := _result(SimConst.Outcome.LOSE_BOSS_TIMEOUT, false)
 		var m := ResultRewardModel.new({"gold": 12345, "xp": 999})
 		o.show_reward(m)
-		var labels: Array[Label] = [o.team_label, o.reason_label, o.reward_label]
+		var labels: Array[Label] = [o.team_label, o.reason_label, o.reward_gold_label, o.reward_xp_label]
 		labels.append_array(o.stat_names)
 		labels.append_array(o.stat_values)
 		for l in labels:
@@ -435,8 +487,10 @@ func test_result_text_fits_all_locales() -> void:
 			assert_lte(l.get_minimum_size().y, l.size.y, "%s: %s" % [loc, l.text])
 		m.reward = {"gold": 12345, "xp": 999, "bonus_xp": 50}  # 189 §2-1: 첫 판 줄도 칸 안
 		o.show_reward(m)
-		assert_lte(o.reward_label.get_minimum_size().y, o.reward_label.size.y, "%s: first" % loc)
-		assert_lte(o.reward_label.get_minimum_size().x, o.reward_label.size.x, "%s: first" % loc)
+		var xl := o.reward_xp_label
+		var xw := xl.get_theme_font(&"font").get_string_size(xl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, xl.get_theme_font_size(&"font_size")).x
+		assert_lte(xw, xl.size.x, "%s: first %s" % [loc, xl.text])
+		assert_gte(xl.get_theme_font_size(&"font_size"), UiButton.MIN_FONT)
 		for s in ["REWARD_PENDING", "REWARD_FAILED"]:
 			m.pending = s == "REWARD_PENDING"
 			m.failed = s == "REWARD_FAILED"
