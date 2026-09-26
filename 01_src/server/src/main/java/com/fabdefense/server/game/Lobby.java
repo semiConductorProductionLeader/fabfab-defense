@@ -382,10 +382,12 @@ public class Lobby {
         List<Integer> bonus = new ArrayList<>();
         List<Integer> speed = new ArrayList<>();
         List<Map<String, Integer>> levels = new ArrayList<>();
+        List<Map<String, Integer>> relics = new ArrayList<>();
         for (Waiting w : seats) {
             bonus.add(w.meta().facilityBonus());
             speed.add(w.meta().maxSpeed());
             levels.add(w.meta().unitMetaLevels());
+            relics.add(w.meta().relicLevels());
         }
         Map<String, Object> config = new java.util.LinkedHashMap<>();
         config.put("seed_value", 1 + rng.nextInt(2147483646));
@@ -394,6 +396,7 @@ public class Lobby {
         config.put("facility_bonus", bonus);
         config.put("max_speed", speed);
         config.put("unit_meta_levels", levels);
+        config.put("relic_levels", relics); // 151 §3
         return config;
     }
 

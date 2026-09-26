@@ -255,8 +255,8 @@ class EconomyTest {
                 "\"facility_levels\":{\"cleanroom_filter\":6}").replace("\"unit_levels\":{}",
                 "\"unit_levels\":{\"silicon\":4}");
         store.profiles.put("A", new com.fabdefense.server.game.AccountStore.StoredProfile(1, data));
-        assertEquals(new Meta(6, 2, Map.of("silicon", 4)), eco.matchMeta("A"));
-        assertEquals(new Meta(0, 2, Map.of()), eco.matchMeta("B"));
+        assertEquals(new Meta(2, 2, Map.of("silicon", 4), Map.of("cleanroom_filter", 6)), eco.matchMeta("A"));
+        assertEquals(new Meta(0, 2, Map.of(), Map.of()), eco.matchMeta("B"));
     }
 
     // ---- 혼자 하기·판 결과 ----
@@ -289,6 +289,7 @@ class EconomyTest {
         assertEquals(List.of(0L, 0L), config.get("facility_bonus"));
         assertEquals(List.of(2L, 2L), config.get("max_speed"));
         assertEquals(List.of(Map.of(), Map.of()), config.get("unit_meta_levels"));
+        assertEquals(List.of(Map.of(), Map.of()), config.get("relic_levels"), "151 §3");
         assertEquals(false, config.get("tutorial"), "91 §3: 없으면 false");
         assertEquals(2L, r.get("rev"), "웨이퍼를 써서 저장 (119)");
         String id = (String) r.get("match_id");
@@ -614,14 +615,14 @@ class EconomyTest {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(10, "[]"), false);
-        // 900 × 1.06 = 954, 경험치 100 × 1.10 = 110
-        assertEquals(Map.of("gold", 954L, "xp", 110L), r.get("reward"));
-        assertEquals(1454L, gold(r));
-        assertEquals(110L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
-        assertEquals(Map.of("gold", 954L, "xp", 110L), result("A", id, rec(10, "[]"), false).get("reward"));
+        // 151: 금 도금 와이어 3레벨 = +1.2% → 900 × 1.012 = 910, 경험치는 그대로 100
+        assertEquals(Map.of("gold", 910L, "xp", 100L), r.get("reward"));
+        assertEquals(1410L, gold(r));
+        assertEquals(100L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        assertEquals(Map.of("gold", 910L, "xp", 100L), result("A", id, rec(10, "[]"), false).get("reward"));
         Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
-        assertEquals(Map.of("gold", 954L, "xp", 0L), d.get("reward"));
-        assertEquals(2408L, gold(d));
+        assertEquals(Map.of("gold", 910L, "xp", 0L), d.get("reward"));
+        assertEquals(2320L, gold(d));
     }
 
     @Test

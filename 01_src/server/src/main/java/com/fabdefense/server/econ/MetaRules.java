@@ -88,27 +88,27 @@ public final class MetaRules {
         return true;
     }
 
-    /** 공동 카운터 한도 보너스 = 유물마다 레벨 × counter_per_level */
+    /** 공동 카운터 한도 보너스 (151 §2: 5레벨마다 +1, 올림) */
     public static long counterBonus(ProfileDoc p, MetaData d) {
-        return facilitySum(p, d, "counter_per_level");
+        return relicTotal(p, d, "counter");
     }
 
-    /** 판 보상 골드 보너스 bp (149 §3) */
+    /** 판 보상 골드 보너스 bp (149 §3, 151 §2) */
     public static long goldBp(ProfileDoc p, MetaData d) {
-        return facilitySum(p, d, "gold_bp_per_level");
+        return relicTotal(p, d, "reward_gold_bp");
     }
 
-    /** 판 보상 패스 경험치 보너스 bp (149 §3) */
-    public static long xpBp(ProfileDoc p, MetaData d) {
-        return facilitySum(p, d, "xp_bp_per_level");
-    }
-
-    private static long facilitySum(ProfileDoc p, MetaData d, String field) {
+    /** 유물 효과 값 (151 §2, 클라이언트 RelicMath): 레벨 L(0~max)의 값 = ceil(L / every) × per_level, 같은 효과는 합 */
+    static long relicTotal(ProfileDoc p, MetaData d, String effect) {
         long total = 0;
         for (JsonNode f : d.facilities()) {
-            JsonNode per = f.get(field);
-            total += Math.min(p.facilityLevel(f.get("id").asString()), f.get("max_level").longValue())
-                    * (per == null ? 0 : per.longValue());
+            if (!effect.equals(f.get("effect").asString())) {
+                continue;
+            }
+            long lv = Math.max(0, Math.min(p.facilityLevel(f.get("id").asString()), f.get("max_level").longValue()));
+            JsonNode every = f.get("every");
+            long e = every == null ? 1 : every.longValue();
+            total += (lv + e - 1) / e * f.get("per_level").longValue();
         }
         return total;
     }
@@ -352,10 +352,9 @@ public final class MetaRules {
         return new Reward(gold, xp);
     }
 
-    /** 유물 보너스 (149 §3, MatchRewards.boosted): 골드 × (10000 + goldBp) / 10000, 경험치도 xpBp로 (둘 다 내림) */
+    /** 유물 보너스 (149 §3, 151 §2, MatchRewards.boosted): 골드 × (10000 + goldBp) / 10000 (내림), 경험치는 그대로 */
     public static Reward boostReward(ProfileDoc p, MetaData d, Reward reward) {
-        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000,
-                reward.xp() * (10000 + xpBp(p, d)) / 10000);
+        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000, reward.xp());
     }
 
     public static Reward applyReward(ProfileDoc p, MetaData d, long now, Reward reward, boolean doubled) {
@@ -638,10 +637,12 @@ public final class MetaRules {
     // ---- 판 설정 (13 §11, MatchSetup) ----
 
     /** 자리 하나의 판 값 */
-    public record SlotMeta(long facilityBonus, long maxSpeed, Map<String, Long> unitLevels) {
+    public record SlotMeta(long facilityBonus, long maxSpeed, Map<String, Long> unitLevels, Map<String, Long> relicLevels) {
     }
 
+    /** relicLevels = 유물 레벨 사본 (151 §3, 판 안 효과는 Sim이 계산) */
     public static SlotMeta slotMeta(ProfileDoc p, MetaData d, long now) {
-        return new SlotMeta(counterBonus(p, d), maxSpeed(p, d, now), new LinkedHashMap<>(p.unitLevels));
+        return new SlotMeta(counterBonus(p, d), maxSpeed(p, d, now), new LinkedHashMap<>(p.unitLevels),
+                new LinkedHashMap<>(p.facilityLevels));
     }
 }

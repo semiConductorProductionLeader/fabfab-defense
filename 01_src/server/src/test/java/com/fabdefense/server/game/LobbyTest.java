@@ -96,6 +96,7 @@ class LobbyTest {
         assertEquals(List.of(0, 0), cfg.get("facility_bonus"));
         assertEquals(List.of(2, 2), cfg.get("max_speed"));
         assertEquals(List.of(Map.of(), Map.of()), cfg.get("unit_meta_levels"));
+        assertEquals(List.of(Map.of(), Map.of()), cfg.get("relic_levels")); // 151 §3
         assertFalse(cfg.containsKey("t"));
         int seed = (Integer) cfg.get("seed_value");
         assertTrue(seed >= 1 && seed <= 2147483646);
@@ -539,8 +540,9 @@ class LobbyTest {
         lobby.handle(b, joinRoom((String) a.last("room_created").get("code")));
         @SuppressWarnings("unchecked")
         Map<String, Object> cfg = (Map<String, Object>) b.last("matched").get("config");
-        assertEquals(List.of(3, 0), cfg.get("facility_bonus"));
+        assertEquals(List.of(1, 0), cfg.get("facility_bonus")); // 151: ceil(3 / 5)
         assertEquals(List.of(Map.of("silicon", 2), Map.of()), cfg.get("unit_meta_levels"));
+        assertEquals(List.of(Map.of("cleanroom_filter", 3), Map.of()), cfg.get("relic_levels"));
     }
 
     @Test
