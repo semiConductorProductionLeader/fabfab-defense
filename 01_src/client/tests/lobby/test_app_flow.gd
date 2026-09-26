@@ -87,7 +87,7 @@ func test_solo_match_uses_profile_config() -> void:
 	lobby.battle_tab.solo_button.pressed.emit()
 	assert_true(app.current is MatchScreen)
 	assert_false(_match().standalone)
-	assert_true(_match().session.sim.state.counter_limit == 107)
+	assert_true(_match().session.sim.state.counter_limit == 102, "클린룸 7레벨 = +2 (151)")
 	assert_true(_match().session.sim.state.players[0].controlled_by == 0)
 
 
@@ -165,7 +165,7 @@ func test_retry_same_mode() -> void:
 
 func test_random_match_starts_fake_coop() -> void:
 	var lobby := _lobby()
-	app.ctx.profile.facility_levels["cleanroom_filter"] = 4
+	app.ctx.profile.facility_levels["cleanroom_filter"] = 20
 	lobby.battle_tab.random_button.pressed.emit()
 	assert_true(lobby.matchmaking.visible)
 	lobby.step(1.0)
@@ -176,7 +176,7 @@ func test_random_match_starts_fake_coop() -> void:
 	assert_eq(s.session.local_player, 0)
 	assert_eq(s.session.delay_turns, 3)
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
-	assert_eq(s.session.sim.state.counter_limit, 100 + (4 + rec.config.facility_bonus[1]) / 2)
+	assert_eq(s.session.sim.state.counter_limit, 100 + (4 + rec.config.facility_bonus[1]) / 2, "20레벨 = +4 (151)")
 	for i in 100:
 		s.step(0.05)
 	assert_false(s.session.desynced)

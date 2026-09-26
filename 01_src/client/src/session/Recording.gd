@@ -90,6 +90,7 @@ static func config_to_dict(c: MatchConfig) -> Dictionary:
 		"seed_value": c.seed_value, "difficulty": c.difficulty, "solo": c.solo,
 		"facility_bonus": Array(c.facility_bonus), "max_speed": Array(c.max_speed),
 		"unit_meta_levels": Array(c.unit_meta_levels), "tutorial": c.tutorial,
+		"relic_levels": Array(c.relic_levels),
 	}
 
 
@@ -102,6 +103,9 @@ static func config_from_dict(d: Dictionary) -> MatchConfig:
 	c.max_speed.assign(d["max_speed"])
 	c.unit_meta_levels.assign(d["unit_meta_levels"])
 	c.tutorial = d.get("tutorial", false) == true
+	# 옛 녹화에는 없다 → 빈 값 (구현사항 151 §3)
+	if d.get("relic_levels") is Array:
+		c.relic_levels.assign(d["relic_levels"])
 	return c
 
 

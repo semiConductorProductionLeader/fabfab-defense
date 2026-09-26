@@ -22,6 +22,9 @@ var unit_meta_levels: Dictionary = {}
 var meta_bonus: Array = []
 ## 유닛 정의 순서: 켜진 레벨 해금 스킬 수 (143 §3)
 var unlock_counts: Array[int] = []
+## 유물 효과 bp (구현사항 151 §4): 모든 유닛 공격력, 보스에게 주는 피해
+var relic_dmg_bp: int = 0
+var relic_boss_bp: int = 0
 ## 슬롯 결과 3개 (unit id). 비어 있으면 대기 중인 결과 없음
 var pending_slot: Array[String] = []
 var slot_rng: DetRng

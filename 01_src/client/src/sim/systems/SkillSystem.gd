@@ -60,6 +60,7 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 		var hits: Array = ev["hit_ids"]
 		var enemies := state.enemies
 		var burn_total := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u)) if s.effect == E.BURN else 0
+		var bb := CombatSystem.boss_bp(state, u)
 		match s.effect:
 			E.ALLY_BUFF:
 				for o in state.placed_units_by_id():
@@ -71,12 +72,12 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 					continue
 				for j in enemies.size():
 					if MapModel.dist2(epos[j], upos) <= s.radius * s.radius:
-						_status(enemies[j], s, burn_total)
+						_status(enemies[j], s, burn_total, bb)
 						hits.append(enemies[j].id)
 			E.GLOBAL_DAMAGE:
 				var dmg := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
 				for e in enemies:
-					EnemyOps.damage(e, dmg)
+					EnemyOps.damage(e, dmg, bb)
 					hits.append(e.id)
 
 
@@ -85,18 +86,19 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 	var tgt := enemies[target]
 	var hits: Array = _emit(state, u, s, tgt.id)["hit_ids"]
 	var p := power_bp(state, defs, u)
+	var bb := CombatSystem.boss_bp(state, u)
 	match s.effect:
 		E.BURST_DAMAGE:
-			EnemyOps.damage(tgt, _scaled(base, s.mult_bp, p))
+			EnemyOps.damage(tgt, _scaled(base, s.mult_bp, p), bb)
 			hits.append(tgt.id)
 		E.CRIT:
-			EnemyOps.damage(tgt, _scaled(base, s.mult_bp - SimConst.BP, p))
+			EnemyOps.damage(tgt, _scaled(base, s.mult_bp - SimConst.BP, p), bb)
 			hits.append(tgt.id)
 		E.AOE_BURST:
 			var dmg := _scaled(base, s.mult_bp, p)
 			for j in enemies.size():
 				if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
-					EnemyOps.damage(enemies[j], dmg)
+					EnemyOps.damage(enemies[j], dmg, bb)
 					hits.append(enemies[j].id)
 		E.SELF_HASTE:
 			_buff(u, SimConst.BP, s.speed_bp, s.duration_ticks)
@@ -108,21 +110,21 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 		E.STUN, E.VULN, E.BURN:
 			var total := _scaled(base, s.mult_bp, p) if s.effect == E.BURN else 0
 			if s.radius <= 0:
-				_status(tgt, s, total)
+				_status(tgt, s, total, bb)
 				hits.append(tgt.id)
 			else:
 				for j in enemies.size():
 					if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
-						_status(enemies[j], s, total)
+						_status(enemies[j], s, total, bb)
 						hits.append(enemies[j].id)
 		E.GLOBAL_DAMAGE:
 			var dmg := _scaled(base, s.mult_bp, p)
 			for e in enemies:
-				EnemyOps.damage(e, dmg)
+				EnemyOps.damage(e, dmg, bb)
 				hits.append(e.id)
 		E.CHAIN:
 			hits.append(tgt.id)
-			_chain(enemies, epos, target, base * p / SimConst.BP, s, hits)
+			_chain(enemies, epos, target, base * p / SimConst.BP, s, hits, bb)
 		E.EXECUTE:
 			if tgt.hp > 0 and tgt.hp * SimConst.BP <= tgt.max_hp * s.threshold_bp:
 				EnemyOps.damage(tgt, tgt.hp)
@@ -130,7 +132,8 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 
 
 ## 대상 위치에서 hops번 점프. 점프마다 먼저 decay를 곱한다. 거리 제한 없음, 대상 자신은 맞지 않는다.
-static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, start: int, s: SkillDef, hits: Array) -> void:
+## bb = 보스 피해 배율 (151 §4)
+static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, start: int, s: SkillDef, hits: Array, bb: int = SimConst.BP) -> void:
 	var hit := {target: true}
 	var cur := target
 	var dmg := start
@@ -147,7 +150,7 @@ static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: in
 				best_d2 = d2
 		if best < 0:
 			return
-		EnemyOps.damage(enemies[best], dmg)
+		EnemyOps.damage(enemies[best], dmg, bb)
 		hits.append(enemies[best].id)
 		hit[best] = true
 		cur = best
@@ -163,8 +166,8 @@ static func _buff(u: UnitState, dmg_bp: int, spd_bp: int, ticks: int) -> void:
 	u.buff_ticks = ticks
 
 
-## 상태 효과 하나 (burn_total은 과열 총량, 141 §3)
-static func _status(e: EnemyState, s: SkillDef, burn_total: int) -> void:
+## 상태 효과 하나 (burn_total은 과열 총량, 141 §3). 과열은 걸 때 보스면 bb(보스 피해 배율, 151 §4)를 곱한다
+static func _status(e: EnemyState, s: SkillDef, burn_total: int, bb: int = SimConst.BP) -> void:
 	match s.effect:
 		E.SLOW:
 			EnemyOps.slow(e, s.speed_bp, s.duration_ticks)
@@ -173,7 +176,7 @@ static func _status(e: EnemyState, s: SkillDef, burn_total: int) -> void:
 		E.VULN:
 			EnemyOps.vuln(e, s.dmg_bp, s.duration_ticks)
 		E.BURN:
-			EnemyOps.burn(e, burn_total, s.duration_ticks)
+			EnemyOps.burn(e, burn_total * bb / SimConst.BP if e.def.is_boss else burn_total, s.duration_ticks)
 
 
 ## 연출용 필드 (121 §2): 효과를 처리하며 hit_ids·ally_ids를 채운다. 이벤트는 상태가 아니다 (해시·녹화 밖)

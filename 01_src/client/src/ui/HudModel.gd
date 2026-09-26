@@ -12,7 +12,7 @@ static func _ceil_sec(ticks: int) -> int:
 ## 이번 웨이브 남은 시간(초, 올림). 보스 웨이브는 보스 제한 시간 기준.
 static func seconds_left(state: MatchState, defs: Defs) -> int:
 	var r := defs.rules
-	var limit := r.boss_time_limit_ticks if state.wave.is_boss else r.normal_wave_ticks
+	var limit := state.boss_time_limit_ticks if state.wave.is_boss else r.normal_wave_ticks
 	return _ceil_sec(limit - state.wave.elapsed)
 
 

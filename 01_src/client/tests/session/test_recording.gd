@@ -111,3 +111,15 @@ func test_tutorial_config_roundtrip() -> void:
 	assert_true(Recording.config_from_dict(JSON.parse_string(JSON.stringify(d))).tutorial)
 	d.erase("tutorial")
 	assert_false(Recording.config_from_dict(d).tutorial)
+
+
+## 151 §3: 유물 레벨이 녹화에 담기고, 옛 녹화(없음)는 빈 값
+func test_relic_levels_roundtrip() -> void:
+	var c := TestSim.config(9, false)
+	c.relic_levels = [{"chiller": 4}, {"etch_chamber": 2}]
+	var d := Recording.config_to_dict(c)
+	var back := Recording.config_from_dict(JSON.parse_string(JSON.stringify(d)))
+	assert_eq(int(back.relic_levels[0]["chiller"]), 4)
+	assert_eq(int(back.relic_levels[1]["etch_chamber"]), 2)
+	d.erase("relic_levels")
+	assert_eq(Array(Recording.config_from_dict(d).relic_levels), [{}, {}])

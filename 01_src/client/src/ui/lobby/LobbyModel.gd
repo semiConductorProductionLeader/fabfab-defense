@@ -29,7 +29,7 @@ static func item_icon(item: Dictionary) -> String:
 ## 무작위 유물 조각의 확률 (149 리뷰 I-2): "유물 조각은 유물 3종 중 하나 (각 33.33%)"
 static func relic_each_text(meta: MetaDefs) -> String:
 	var k: int = meta.raw["facilities"].size()
-	return TranslationServer.translate("RELIC_EACH").format({"k": k, "p": BoxOpener.percent_text(10000 / k)})
+	return TranslationServer.translate("RELIC_EACH").format({"k": k, "p": BoxOpener.percent_text((10000 + k / 2) / k)})
 
 
 ## 상자에 무작위 유물 조각이 있나
@@ -220,15 +220,55 @@ static func relic_rows(p: Profile, meta: MetaDefs) -> Array:
 	return out
 
 
-## 유물 효과 글자 (149 §7): 가진 효과 필드로 고른다
+## 유물 효과 글자 (149 §7, 151 §5): 효과 종류별 글자, 값은 RelicMath
+const RELIC_EFFECT_KEYS := {
+	"counter": "FAC_EFFECT", "boss_time_ms": "FAC_EFFECT_BOSS_TIME", "dmg_bp": "FAC_EFFECT_DMG",
+	"boss_dmg_bp": "FAC_EFFECT_BOSS", "slow_bp": "FAC_EFFECT_SLOW", "bench": "FAC_EFFECT_BENCH",
+	"reward_gold_bp": "FAC_EFFECT_GOLD",
+}
+
+
 static func relic_effect(p: Profile, f: Dictionary) -> String:
+	return relic_effect_at(f, p.facility_level(f["id"]))
+
+
+## 레벨 lv일 때의 효과 글자
+static func relic_effect_at(f: Dictionary, lv: int) -> String:
+	var effect: String = f["effect"]
+	var v := RelicMath.value(f, lv)
+	var n := str(v)
+	if effect.ends_with("_bp"):
+		n = bp_text(v)
+	elif effect.ends_with("_ms"):
+		n = sec_text(v)
+	return TranslationServer.translate(RELIC_EFFECT_KEYS.get(effect, "FAC_EFFECT")).format({"n": n})
+
+
+## 다음 레벨 효과 한 줄 (151 §5). 최대 레벨이면 ""
+static func relic_next(p: Profile, f: Dictionary) -> String:
 	var lv := p.facility_level(f["id"])
-	var tr := TranslationServer
-	if f.has("gold_bp_per_level"):
-		return tr.translate("FAC_EFFECT_GOLD").format({"n": lv * int(f["gold_bp_per_level"]) / 100})
-	if f.has("xp_bp_per_level"):
-		return tr.translate("FAC_EFFECT_XP").format({"n": lv * int(f["xp_bp_per_level"]) / 100})
-	return tr.translate("FAC_EFFECT").format({"n": lv * int(f.get("counter_per_level", 0))})
+	if lv >= int(f["max_level"]):
+		return ""
+	return TranslationServer.translate("FAC_NEXT").format({"e": relic_effect_at(f, lv + 1)})
+
+
+## bp → 뒤 0을 뗀 퍼센트 (20 → "0.2%", 1000 → "10%")
+static func bp_text(bp: int) -> String:
+	return _trim_frac(bp, 100) + "%"
+
+
+## ms → 뒤 0을 뗀 초 (200 → "0.2", 10000 → "10")
+static func sec_text(ms: int) -> String:
+	return _trim_frac(ms, 1000)
+
+
+## v / div를 소수로, 뒤 0과 점을 뗀다 (정수 연산만)
+static func _trim_frac(v: int, div: int) -> String:
+	var digits := str(div).length() - 1
+	var frac := ("%0" + str(digits) + "d") % (absi(v) % div)
+	frac = frac.rstrip("0")
+	var whole := ("-" if v < 0 else "") + str(absi(v) / div)
+	return whole if frac == "" else whole + "." + frac
 
 
 ## 유물 뽑기 버튼 (149 §7)

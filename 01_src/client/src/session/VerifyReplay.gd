@@ -40,15 +40,11 @@ static func check(d: Dictionary) -> String:
 	for k in ["facility_bonus", "max_speed"]:
 		if not _ints(c.get(k), SimConst.PLAYER_COUNT):
 			return "config." + k
-	var lv: Variant = c.get("unit_meta_levels")
-	if not lv is Array or lv.size() != SimConst.PLAYER_COUNT:
+	if not _level_maps(c.get("unit_meta_levels")):
 		return "config.unit_meta_levels"
-	for m in lv:
-		if not m is Dictionary:
-			return "config.unit_meta_levels"
-		for k in m:
-			if not k is String or not m[k] is int:
-				return "config.unit_meta_levels"
+	# 유물 레벨 (151 §3): 옛 녹화에는 없어도 된다
+	if c.has("relic_levels") and not _level_maps(c["relic_levels"]):
+		return "config.relic_levels"
 	if not d.get("final_turn") is int or d["final_turn"] < 0:
 		return "final_turn"
 	var turns: Variant = d.get("turns")
@@ -67,4 +63,17 @@ static func _ints(v: Variant, n: int) -> bool:
 	for x in v:
 		if not x is int:
 			return false
+	return true
+
+
+## 플레이어 수 길이의 [{문자열: 정수}] 배열인가
+static func _level_maps(lv: Variant) -> bool:
+	if not lv is Array or lv.size() != SimConst.PLAYER_COUNT:
+		return false
+	for m in lv:
+		if not m is Dictionary:
+			return false
+		for k in m:
+			if not k is String or not m[k] is int:
+				return false
 	return true

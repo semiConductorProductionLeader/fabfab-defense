@@ -423,7 +423,7 @@ func test_probability_relic_note() -> void:
 	var l := _lobby_now()
 	s.box_odds_buttons["rare"].pressed.emit()
 	var note := LobbyModel.relic_each_text(app.ctx.meta)
-	assert_eq(note, "유물 조각은 유물 3종 중 하나 (각 33.33%)")
+	assert_eq(note, "유물 조각은 유물 7종 중 하나 (각 14.29%)", "151: 7종, 반올림")
 	assert_string_contains(l.probability.rolls_label.text, note)
 	s.box_odds_buttons["normal"].pressed.emit()
 	assert_false(l.probability.rolls_label.text.contains(note), "유물 조각이 없는 상자")
@@ -1460,10 +1460,10 @@ func test_details_fit_panel_all_locales() -> void:
 			assert_lte(last.position.y + last.size.y, d.level_label.position.y, "스킬이 보너스 머리 위")
 			var cell: Control = d.bonus_cells[d.bonus_cells.size() - 1]
 			assert_lte(cell.position.y + cell.size.y, d.cost_label.position.y, "보너스가 비용 위")
-		for fid in ["cleanroom_filter", "gold_wire", "probe_card"]:
+		for fid in ["cleanroom_filter", "chiller", "probe_card", "ion_implanter", "etch_chamber", "wafer_cassette", "gold_wire"]:
 			l.facility_detail.show_facility(fid)
 			var f := l.facility_detail
-			for lb: Label in [f.cost_label, f.effect_label, f.level_label, f.title_label]:
+			for lb: Label in [f.cost_label, f.effect_label, f.level_label, f.next_label, f.title_label]:
 				assert_lte(_tw(lb), lb.size.x, "%s %s: %s" % [loc, fid, lb.text])
 	TranslationServer.set_locale(prev)
 
@@ -1634,7 +1634,7 @@ func test_relic_cells() -> void:
 	l.select_tab(LobbyScreen.TAB_UNITS)
 	l.units_tab.show_sub(1)
 	var t := l.units_tab
-	assert_eq(t.facility_buttons.size(), 3)
+	assert_eq(t.facility_buttons.size(), 7)
 	for id in t.facility_buttons:
 		assert_eq(t.facility_buttons[id].size, UnitsTab.CELL)
 		assert_not_null(t.facility_icons[id].texture, "유물 그림 %s" % id)

@@ -16,6 +16,8 @@ var waves: Array[WaveDef] = []
 var rules: RulesDef
 ## 영구 강화 레벨 구간 보너스 (meta.json unit_levels)
 var unit_levels: UnitLevelDef
+## 유물 정의 (meta.json facilities 그대로, RelicMath가 읽는다 — 구현사항 151 §3)
+var relics: Array = []
 var map: MapModel
 ## 혼자 하기 전용 맵 (map_solo.json, 구현사항 75). 없으면 null.
 var solo_map: MapModel
@@ -30,7 +32,7 @@ func for_match(solo: bool) -> Defs:
 	if _solo_defs == null:
 		var d := Defs.new()
 		for prop in ["units", "unit_by_id", "units_by_grade", "enemies", "enemy_by_id", "recipes",
-				"skills", "skill_by_id", "waves", "rules", "unit_levels"]:
+				"skills", "skill_by_id", "waves", "rules", "unit_levels", "relics"]:
 			d.set(prop, get(prop))
 		d.map = solo_map
 		d.solo_map = solo_map

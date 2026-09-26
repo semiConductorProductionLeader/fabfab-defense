@@ -95,7 +95,7 @@ static func check_end(state: MatchState, defs: Defs) -> void:
 				state.outcome = SimConst.Outcome.WIN
 			else:
 				start_wave(state, defs, wv.number + 1)
-		elif wv.elapsed >= r.boss_time_limit_ticks:
+		elif wv.elapsed >= state.boss_time_limit_ticks:
 			state.outcome = SimConst.Outcome.LOSE_BOSS_TIMEOUT
 		return
 	var alive_from_wave := false

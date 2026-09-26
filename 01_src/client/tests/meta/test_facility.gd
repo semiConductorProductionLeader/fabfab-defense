@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 13 §6, 149 §2·§3: 유물 (코드 이름 facility). 비용 = 그 유물의 조각 + 골드
+## 구현사항 13 §6, 149 §2·§3, 151 §2: 유물 (코드 이름 facility). 비용 = 그 유물의 조각 + 골드
 
 const ID := "cleanroom_filter"
 
@@ -15,11 +15,12 @@ func before_each() -> void:
 	p = Profile.new_from(meta)
 
 
-func test_three_relics() -> void:
+func test_seven_relics_max_50() -> void:
 	var ids := []
 	for f in meta.raw["facilities"]:
 		ids.append(f["id"])
-	assert_eq(ids, ["cleanroom_filter", "gold_wire", "probe_card"])
+		assert_eq(f["max_level"], 50, f["id"])
+	assert_eq(ids, ["cleanroom_filter", "chiller", "probe_card", "ion_implanter", "etch_chamber", "wafer_cassette", "gold_wire"])
 
 
 func test_facility_acquire_and_level_cost() -> void:
@@ -53,20 +54,30 @@ func test_facility_max_level() -> void:
 	assert_eq(Facility.cost(meta, ID, 50), {})
 	assert_false(Facility.level_up(p, meta, ID))
 	assert_eq(p.facility_level(ID), 50)
-	assert_eq(Facility.cost(meta, "gold_wire", 25), {}, "골드 와이어 최대 25")
+	assert_eq(Facility.cost(meta, "gold_wire", 50), {}, "골드 와이어 최대 50 (151)")
+	assert_eq(Facility.cost(meta, "gold_wire", 49), {"shards": 54, "gold": 2650})
 
 
 func test_counter_bonus() -> void:
 	assert_eq(Facility.counter_bonus(p, meta), 0)
 	p.facility_levels[ID] = 12
 	p.facility_levels["gold_wire"] = 5
-	assert_eq(Facility.counter_bonus(p, meta), 12, "골드 와이어는 카운터와 무관")
+	assert_eq(Facility.counter_bonus(p, meta), 3, "5레벨마다 +1 올림 (151 §2), 골드 와이어는 무관")
+	p.facility_levels[ID] = 1
+	assert_eq(Facility.counter_bonus(p, meta), 1, "1레벨부터 +1")
+	p.facility_levels[ID] = 50
+	assert_eq(Facility.counter_bonus(p, meta), 10)
 
 
-func test_gold_and_xp_bonus_bp() -> void:
-	assert_eq([Facility.gold_bp(p, meta), Facility.xp_bp(p, meta)], [0, 0])
+func test_gold_bonus_bp() -> void:
+	assert_eq(Facility.gold_bp(p, meta), 0)
 	p.facility_levels["gold_wire"] = 3
 	p.facility_levels["probe_card"] = 10
 	p.facility_levels[ID] = 7
-	assert_eq(Facility.gold_bp(p, meta), 600)
-	assert_eq(Facility.xp_bp(p, meta), 2000)
+	assert_eq(Facility.gold_bp(p, meta), 120, "레벨당 0.4%")
+
+
+func test_no_xp_bonus() -> void:
+	for f in meta.raw["facilities"]:
+		assert_ne(f["effect"], "xp_bp", "패스 경험치 유물은 없앴다 (151)")
+		assert_false(f.has("xp_bp_per_level"))

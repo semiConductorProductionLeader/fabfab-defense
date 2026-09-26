@@ -1,13 +1,15 @@
 class_name MovementSystem
 extends RefCounted
 ## 틱 처리 3단계: 적 이동 (구현사항 07 §5). 적 ID 순서.
-## 속도 = 기본 × 대시 × 2페이즈 × 감속, 한 단계씩 곱하고 바로 나눈다. 기절이면 멈추지만 타이머는 줄어든다.
+## 속도 = 기본 × 루프 유물 감속(151 §4) × 대시 × 2페이즈 × 감속, 한 단계씩 곱하고 바로 나눈다. 기절이면 멈추지만 타이머는 줄어든다.
 
 
 static func step(state: MatchState) -> void:
 	for e in state.enemies:
 		var stunned := e.stun_ticks > 0
 		var v := e.def.speed_per_tick
+		if e.loop_id < state.loop_speed_bp.size():
+			v = v * state.loop_speed_bp[e.loop_id] / SimConst.BP
 		if e.dash_ticks > 0:
 			v = v * e.def.g_speed_bp / SimConst.BP
 		if e.phase2:

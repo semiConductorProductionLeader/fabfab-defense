@@ -21,23 +21,11 @@ static func level_up(p: Profile, meta: MetaDefs, id: String) -> bool:
 	return true
 
 
-## 공동 카운터 한도 보너스 = 유물마다 레벨 × counter_per_level
+## 공동 카운터 한도 보너스 (151 §2: 5레벨마다 +1, 올림)
 static func counter_bonus(p: Profile, meta: MetaDefs) -> int:
-	return _sum(p, meta, "counter_per_level")
+	return RelicMath.total(meta.raw["facilities"], p.facility_levels, "counter")
 
 
-## 판 보상 골드 보너스 bp (149 §3)
+## 판 보상 골드 보너스 bp (149 §3, 151 §2)
 static func gold_bp(p: Profile, meta: MetaDefs) -> int:
-	return _sum(p, meta, "gold_bp_per_level")
-
-
-## 판 보상 패스 경험치 보너스 bp (149 §3)
-static func xp_bp(p: Profile, meta: MetaDefs) -> int:
-	return _sum(p, meta, "xp_bp_per_level")
-
-
-static func _sum(p: Profile, meta: MetaDefs, field: String) -> int:
-	var total := 0
-	for f in meta.raw["facilities"]:
-		total += mini(p.facility_level(f["id"]), f["max_level"]) * f.get(field, 0)
-	return total
+	return RelicMath.total(meta.raw["facilities"], p.facility_levels, "reward_gold_bp")

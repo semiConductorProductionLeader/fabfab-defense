@@ -17,6 +17,10 @@ var next_entity_id: int = 1
 var outcome: int = SimConst.Outcome.NONE
 ## 빠른 처치 보너스를 받은 보스 웨이브 수
 var fast_boss_kills: int = 0
+## 보스 제한 시간 = 기본 + 칠러 보너스 (구현사항 151 §4)
+var boss_time_limit_ticks: int = 0
+## loop_id → 적 기본 속도 배율 bp (에칭 챔버, 151 §4)
+var loop_speed_bp: Array[int] = []
 var wave_rng: DetRng
 ## 스킬 발동 확률 (스트림 3)
 var combat_rng: DetRng

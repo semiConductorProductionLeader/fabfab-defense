@@ -415,3 +415,16 @@ func test_back_clears_peek_first() -> void:
 	screen.back()
 	assert_eq(screen.map_view.range_tile, -1)
 	assert_false(screen.menu.visible, "메뉴는 다음 뒤로 가기에서")
+
+
+## 151 §5: 웨이퍼 카세트 → 보관함 칸 수 = 두 플레이어 중 큰 값, 슬롯도 7칸까지
+func test_bench_bar_follows_relic_bench() -> void:
+	var c := TestSim.config(11, true)
+	c.relic_levels = [{"wafer_cassette": 26}, {}]
+	screen.start(c, 0)
+	screen.step(0.0)
+	assert_eq(_state().players[0].bench.size(), 7)
+	assert_eq(screen.bench_bar.slot_count(), 7)
+	assert_true(screen.bench_bar.slot_visible(6))
+	screen.start(TestSim.config(11, true), 0)
+	assert_eq(screen.bench_bar.slot_count(), 5)

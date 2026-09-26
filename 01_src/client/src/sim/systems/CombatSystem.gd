@@ -31,11 +31,11 @@ static func step(state: MatchState, defs: Defs) -> void:
 		var dmg := unit_damage(state, defs, u)
 		match d.attack_type:
 			SimConst.AttackType.SINGLE:
-				EnemyOps.damage(enemies[ti], dmg)
+				EnemyOps.damage(enemies[ti], dmg, boss_bp(state, u))
 			SimConst.AttackType.PIERCE:
-				_pierce(enemies, epos, ti, d, dmg)
+				_pierce(enemies, epos, ti, d, dmg, boss_bp(state, u))
 			SimConst.AttackType.AOE:
-				_aoe(enemies, epos, ti, upos, d, dmg)
+				_aoe(enemies, epos, ti, upos, d, dmg, boss_bp(state, u))
 		state.emit(SimConst.Ev.UNIT_ATTACK, {"unit_id": u.id, "target_id": enemies[ti].id})
 		u.atk_count += 1
 		SkillSystem.on_attack(state, defs, u, ti, epos, dmg)
@@ -54,11 +54,17 @@ static func meta_bonus(state: MatchState, u: UnitState) -> Array:
 	return state.players[u.owner].meta_bonus[u.def.index]
 
 
-## 유닛 공격력 = 기본 × 등급 강화 × 영구 강화 × 버프 (구현사항 07 §2).
+## 유닛 공격력 = 기본 × 등급 강화 × 영구 강화 × 유물 × 버프 (구현사항 07 §2, 151 §4).
 static func unit_damage(state: MatchState, defs: Defs, u: UnitState) -> int:
-	var lvl: int = state.players[u.owner].grade_levels[u.def.grade]
+	var owner := state.players[u.owner]
+	var lvl: int = owner.grade_levels[u.def.grade]
 	var meta: int = meta_bonus(state, u)[0]
-	return u.def.damage * (SimConst.BP + lvl * defs.rules.grade_upgrade_bp) / SimConst.BP * (SimConst.BP + meta) / SimConst.BP * u.buff_dmg_bp / SimConst.BP
+	return u.def.damage * (SimConst.BP + lvl * defs.rules.grade_upgrade_bp) / SimConst.BP * (SimConst.BP + meta) / SimConst.BP * (SimConst.BP + owner.relic_dmg_bp) / SimConst.BP * u.buff_dmg_bp / SimConst.BP
+
+
+## 보스에게 주는 피해 배율 bp = BP + 주인의 이온 주입기 (151 §4). EnemyOps.damage에 넘긴다
+static func boss_bp(state: MatchState, u: UnitState) -> int:
+	return SimConst.BP + state.players[u.owner].relic_boss_bp
 
 
 ## 공격 간격(틱) = 기본 ÷ 버프 속도 ÷ 해킹 배율 ÷ 영구 강화 속도, 최소 1.
@@ -94,12 +100,12 @@ static func nearest(enemies: Array[EnemyState], epos: Array[Vector2i], from: Vec
 
 
 ## 관통: 맞은 적 위치에서 사거리 안의 다음 적으로 이어진다. 단계마다 피해 × decay.
-static func _pierce(enemies: Array[EnemyState], epos: Array[Vector2i], first: int, d: UnitDef, dmg: int) -> void:
+static func _pierce(enemies: Array[EnemyState], epos: Array[Vector2i], first: int, d: UnitDef, dmg: int, bb: int) -> void:
 	var hit := {}
 	var cur := first
 	var hop := dmg
 	for i in d.pierce_chain:
-		EnemyOps.damage(enemies[cur], maxi(1, hop))
+		EnemyOps.damage(enemies[cur], maxi(1, hop), bb)
 		hit[cur] = true
 		var nxt := nearest(enemies, epos, epos[cur], d.attack_range, hit)
 		if nxt < 0:
@@ -109,7 +115,7 @@ static func _pierce(enemies: Array[EnemyState], epos: Array[Vector2i], first: in
 
 
 ## 범위: splash_radius가 있으면 대상 중심, 없으면 자기 중심 사거리 전체.
-static func _aoe(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, upos: Vector2i, d: UnitDef, dmg: int) -> void:
+static func _aoe(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, upos: Vector2i, d: UnitDef, dmg: int, bb: int) -> void:
 	var center := upos
 	var radius := d.attack_range
 	if d.splash_radius > 0:
@@ -117,4 +123,4 @@ static func _aoe(enemies: Array[EnemyState], epos: Array[Vector2i], target: int,
 		radius = d.splash_radius
 	for i in enemies.size():
 		if enemies[i].hp > 0 and MapModel.dist2(epos[i], center) <= radius * radius:
-			EnemyOps.damage(enemies[i], dmg)
+			EnemyOps.damage(enemies[i], dmg, bb)
