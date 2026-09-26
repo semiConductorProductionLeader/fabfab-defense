@@ -193,3 +193,29 @@ func test_other_icon_switches_detail() -> void:
 	assert_true(bar.detail_panel.visible)
 	assert_eq(bar.detail_index, 1)
 	assert_eq(bar.detail_name.text, vd.name_of("skills", def.all_skills[1].id))
+
+
+## 최종 리뷰 I1: 설명 수치는 판 안 등급 강화까지 넣은 실제 값 (피해 스탯과 같은 기준)
+func test_detail_includes_grade_levels() -> void:
+	var u := _skilled()
+	var p := sim.state.players[0]
+	p.grade_levels[u.def.grade] = 2
+	bar.refresh(sim.state, sim.defs, vd)
+	bar.skill_buttons[0].pressed.emit()
+	var s := u.def.all_skills[0]
+	var power := SkillSystem.power_bp(sim.state, sim.defs, u) - SimConst.BP
+	var proc: int = p.grade_levels[u.def.grade] * sim.defs.rules.skill_proc_bp_per_level + CombatSystem.meta_bonus(sim.state, u)[SimConst.MetaBonus.PROC]
+	assert_eq(bar.detail_desc.text, LobbyModel.skill_desc_text(s, power))
+	assert_eq(bar.detail_trigger.text, LobbyModel.skill_trigger_text(s, proc))
+
+
+## 최종 리뷰 I1: 설명이 열린 채 등급 강화를 하면 바로 새 값
+func test_open_detail_follows_grade_up() -> void:
+	var u := _skilled()
+	bar.skill_buttons[0].pressed.emit()
+	var before := bar.detail_desc.text
+	sim.state.players[0].grade_levels[u.def.grade] = 3
+	bar.refresh(sim.state, sim.defs, vd)
+	assert_true(bar.detail_panel.visible)
+	assert_ne(bar.detail_desc.text, before)
+	assert_eq(bar.detail_desc.text, LobbyModel.skill_desc_text(u.def.all_skills[0], SkillSystem.power_bp(sim.state, sim.defs, u) - SimConst.BP))

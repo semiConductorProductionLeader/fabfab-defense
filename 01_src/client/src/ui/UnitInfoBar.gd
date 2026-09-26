@@ -50,6 +50,9 @@ var _last_skills := -1
 var _last_damage := ""
 var _last_interval := ""
 var _state: MatchState
+var _defs: Defs
+## 설명을 채운 때의 등급 강화 레벨 (바뀌면 다시 채운다, 최종 리뷰 I1)
+var _detail_level := -1
 var _vd: ViewData
 
 
@@ -191,7 +194,10 @@ func refresh(state: MatchState, defs: Defs, vd: ViewData) -> void:
 	if unit == null:
 		return
 	_state = state
+	_defs = defs
 	_vd = vd
+	if detail_index >= 0 and _grade_level() != _detail_level:
+		open_detail(detail_index)
 	var d := unit.def
 	var dmg := "—" if d.attack_type == SimConst.AttackType.SUPPORT else str(CombatSystem.unit_damage(state, defs, unit))
 	if dmg != _last_damage:
@@ -229,24 +235,32 @@ func _on_skill(i: int) -> void:
 	open_detail(i)
 
 
-## 스킬 설명 (155 §2): 주인의 영구 강화(위력·확률)를 반영한다. 판 안 등급 강화는 넣지 않는다 (117 §4)
+## 스킬 설명 (155 §2): 실제 값 = 주인의 영구 강화 + 판 안 등급 강화 (`SkillSystem`과 같은 식, 최종 리뷰 I1)
 func open_detail(i: int) -> void:
 	if unit == null or _state == null or i >= skill_ids.size():
 		return
 	var s := unit.def.all_skills[i]
 	var b: Array = CombatSystem.meta_bonus(_state, unit)
+	var level := _grade_level()
+	var proc: int = level * _defs.rules.skill_proc_bp_per_level + b[SimConst.MetaBonus.PROC]
+	var power := SkillSystem.power_bp(_state, _defs, unit) - SimConst.BP
 	detail_index = i
+	_detail_level = level
 	_detail_icon.texture = UiKit.icon("skill/" + LobbyModel.SKILL_ICONS[s.effect])
 	detail_name.text = _vd.name_of("skills", s.id)
 	UiKit.fit(detail_name, 32)
-	detail_trigger.text = LobbyModel.skill_trigger_text(s, b[SimConst.MetaBonus.PROC])
+	detail_trigger.text = LobbyModel.skill_trigger_text(s, proc)
 	UiKit.fit(detail_trigger, 26)
-	detail_desc.text = LobbyModel.skill_desc_text(s, b[SimConst.MetaBonus.POWER])
+	detail_desc.text = LobbyModel.skill_desc_text(s, power)
 	UiKit.fit_wrap(detail_desc, 28, 80)
 	detail_panel.visible = true
 	skill_frame.position = skill_buttons[i].position - Vector2(6, 6)
 	skill_frame.visible = true
 	_refresh_hint()
+
+
+func _grade_level() -> int:
+	return _state.players[unit.owner].grade_levels[unit.def.grade]
 
 
 func close_detail() -> void:
