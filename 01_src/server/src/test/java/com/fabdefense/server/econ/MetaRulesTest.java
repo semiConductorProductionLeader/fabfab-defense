@@ -36,12 +36,17 @@ class MetaRulesTest {
     @Test
     void unitCostByLevelGradeAndLegendary() {
         assertEquals(new MetaRules.UnitCost(100, 2, 0), MetaRules.unitCost(D, D.unit("silicon"), 1));
-        assertEquals(new MetaRules.UnitCost(5800, 50, 0), MetaRules.unitCost(D, D.unit("silicon"), 14));
+        assertEquals(new MetaRules.UnitCost(5800, 130, 0), MetaRules.unitCost(D, D.unit("silicon"), 14));
+        // 카드 등급 배율, 올림 (구현사항 131 §2)
+        assertEquals(117, MetaRules.unitCost(D, D.unit("alloy"), 14).cards());
+        assertEquals(98, MetaRules.unitCost(D, D.unit("transistor"), 14).cards());
+        assertEquals(78, MetaRules.unitCost(D, D.unit("cpu"), 14).cards());
+        assertEquals(2, MetaRules.unitCost(D, D.unit("cpu"), 1).cards());
         assertNull(MetaRules.unitCost(D, D.unit("silicon"), 15));
         assertNull(MetaRules.unitCost(D, D.unit("silicon"), 0));
         assertEquals(new MetaRules.UnitCost(150, 2, 0), MetaRules.unitCost(D, D.unit("transistor"), 1));
         assertEquals(new MetaRules.UnitCost(300, 0, 1), MetaRules.unitCost(D, D.unit("gaming_pc"), 1));
-        assertEquals(new MetaRules.UnitCost(5800 * 3, 0, 8), MetaRules.unitCost(D, D.unit("gaming_pc"), 14));
+        assertEquals(new MetaRules.UnitCost(5800 * 3, 0, 30), MetaRules.unitCost(D, D.unit("gaming_pc"), 14));
     }
 
     @Test

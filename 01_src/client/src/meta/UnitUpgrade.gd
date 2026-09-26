@@ -11,9 +11,11 @@ static func cost(meta: MetaDefs, unit: UnitDef, level: int) -> Dictionary:
 	var i := level - 1
 	var gold: int = ul["upgrade_gold"][i] * ul["grade_gold_bp"][unit.grade] / 10000
 	var legendary := unit.grade == SimConst.Grade.LEGENDARY
+	# 카드 = 곡선 × 등급 배율, 올림 (구현사항 131 §2)
+	var cards := 0 if legendary else (int(ul["upgrade_cards"][i]) * int(ul["grade_cards_bp"][unit.grade]) + 9999) / 10000
 	return {
 		"gold": gold,
-		"cards": 0 if legendary else ul["upgrade_cards"][i],
+		"cards": cards,
 		"cores": ul["upgrade_cores"][i] if legendary else 0,
 	}
 
