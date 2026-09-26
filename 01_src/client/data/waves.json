@@ -535,7 +535,7 @@
     "wave": 21,
     "source_wave": 22,
     "is_boss": false,
-    "hp_bp": 24700,
+    "hp_bp": 27200,
     "entries": [
       {
         "enemy": "fast",
@@ -567,7 +567,7 @@
     "wave": 22,
     "source_wave": 24,
     "is_boss": false,
-    "hp_bp": 26100,
+    "hp_bp": 31300,
     "entries": [
       {
         "enemy": "fast",
@@ -593,7 +593,7 @@
     "wave": 23,
     "source_wave": 26,
     "is_boss": false,
-    "hp_bp": 27500,
+    "hp_bp": 35800,
     "entries": [
       {
         "enemy": "fast",
@@ -625,7 +625,7 @@
     "wave": 24,
     "source_wave": 28,
     "is_boss": false,
-    "hp_bp": 28900,
+    "hp_bp": 40500,
     "entries": [
       {
         "enemy": "fast",
@@ -663,7 +663,7 @@
     "wave": 25,
     "source_wave": 31,
     "is_boss": false,
-    "hp_bp": 31000,
+    "hp_bp": 46500,
     "entries": [
       {
         "enemy": "fast",
@@ -689,7 +689,7 @@
     "wave": 26,
     "source_wave": 33,
     "is_boss": false,
-    "hp_bp": 32400,
+    "hp_bp": 51800,
     "entries": [
       {
         "enemy": "fast",
@@ -715,7 +715,7 @@
     "wave": 27,
     "source_wave": 35,
     "is_boss": false,
-    "hp_bp": 33800,
+    "hp_bp": 57500,
     "entries": [
       {
         "enemy": "fast",
@@ -747,7 +747,7 @@
     "wave": 28,
     "source_wave": 37,
     "is_boss": false,
-    "hp_bp": 35200,
+    "hp_bp": 63400,
     "entries": [
       {
         "enemy": "fast",
@@ -773,7 +773,7 @@
     "wave": 29,
     "source_wave": 38,
     "is_boss": false,
-    "hp_bp": 35900,
+    "hp_bp": 68200,
     "entries": [
       {
         "enemy": "fast",
@@ -811,7 +811,7 @@
     "wave": 30,
     "source_wave": 40,
     "is_boss": true,
-    "hp_bp": 37300,
+    "hp_bp": 74600,
     "entries": [
       {
         "enemy": "boss_hacker",

@@ -36,7 +36,6 @@ func test_dict_roundtrip() -> void:
 	p.ad_free = true
 	p.starter_pack_bought = true
 	p.daily = {"day": "2026-09-25", "bought": [0, 3]}
-	p.difficulty = 1
 	p.settings["locale"] = "en"
 	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
 	assert_eq(q.to_dict(), p.to_dict())
@@ -135,3 +134,11 @@ func test_guide_settings_round_trip() -> void:
 	var r := Profile.from_dict({"settings": {"guide_done": "yes", "guide_steps": [1, "place", null]}}, meta)
 	assert_eq(r.settings["guide_done"], false)
 	assert_eq(r.settings["guide_steps"], ["place"], "글자만")
+
+
+## 113 §2: 첫 버전은 보통만 — 옛 저장의 어려움(1)은 보통으로 읽는다
+func test_old_hard_difficulty_loads_as_normal() -> void:
+	var d := Profile.new_from(meta).to_dict()
+	d["difficulty"] = 1
+	assert_eq(Profile.from_dict(d, meta).difficulty, 0)
+	assert_eq(Profile.MAX_DIFFICULTY, 0)

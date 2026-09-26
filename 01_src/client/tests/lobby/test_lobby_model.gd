@@ -84,7 +84,7 @@ func test_unit_stats_include_level_bonus() -> void:
 	assert_eq(base["interval_ms"], u.attack_interval_ticks * 50)
 	p.unit_levels["silicon"] = 15
 	var up := LobbyModel.unit_stats(p, meta, defs, "silicon")
-	assert_eq(up["damage"], u.damage * 28000 / 10000)
+	assert_eq(up["damage"], u.damage * 53153 / 10000)
 	assert_eq(up["interval_ms"], u.attack_interval_ticks * 50 * 10000 / 12000)
 
 
@@ -96,7 +96,7 @@ func test_unit_stats_next_level_damage() -> void:
 	p.unit_levels["silicon"] = 2
 	var s2 := LobbyModel.unit_stats(p, meta, defs, "silicon")
 	assert_eq(s2["damage"], s1["next_damage"])
-	assert_eq(s2["next_damage"], u.damage * 13000 / 10000, "3레벨은 +10% 한 번 더 + 구간 보너스 +10%")
+	assert_eq(s2["next_damage"], u.damage * 13310 / 10000, "3레벨은 ×1.1 한 번 더 × 구간 보너스 1.1")
 	p.unit_levels["silicon"] = 15
 	assert_eq(LobbyModel.unit_stats(p, meta, defs, "silicon")["next_damage"], 0, "최대 레벨")
 

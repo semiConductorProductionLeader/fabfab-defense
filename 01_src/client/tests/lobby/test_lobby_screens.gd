@@ -968,18 +968,15 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 	assert_eq(b.hero.texture.resource_path, "res://assets/sprites/bg/battle_hero/base.png", "71 §3: 파란 로봇을 뺀 바탕")
 	assert_eq(b.hero.size, Vector2(768, 640))
 	assert_eq(b.hero.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(b.hero.position, Vector2(156, 136 + floorf((h - BattleTab.BOTTOM_GROUP - 136 - 640) / 2)))
-	assert_eq(b.normal_button.get_parent(), b.diff_pill)
-	assert_eq(b.hard_button.get_parent(), b.diff_pill)
-	assert_eq(UiTheme.kit_name(b.diff_pill.get_theme_stylebox("panel")), "panel_cream")
+	var top := BattleTab.HERO_TOP
+	assert_eq(b.hero.position, Vector2(156, top + floorf((h - BattleTab.BOTTOM_GROUP - top - 640) / 2)))
 	assert_false("info_card" in b, "옛 정보 카드 없음")
 	assert_false("info_bubble" in b, "카운터 한도·배속 말풍선 없음")
-	var pill := Rect2(b.diff_pill.position, b.diff_pill.size)
 	var hero := Rect2(b.hero.position, b.hero.size)
 	var start := Rect2(b.random_button.position, b.random_button.size)
 	var friend := Rect2(b.friend_button.position, b.friend_button.size)
 	var solo := Rect2(b.solo_button.position, b.solo_button.size)
-	assert_lte(pill.end.y, hero.position.y, "알약 아래 그림")
+	assert_gte(hero.position.y, top, "그림은 위 여백 아래")
 	assert_lte(hero.end.y, start.position.y, "그림 아래 시작")
 	assert_lte(start.end.y, friend.position.y, "시작 아래 친구")
 	assert_eq(friend.position.y, solo.position.y, "친구·혼자 한 줄")
@@ -987,7 +984,7 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 	var area := start.get_area()
 	assert_gt(area, friend.get_area(), "시작 버튼이 가장 큼")
 	assert_gt(friend.get_area(), solo.get_area())
-	for r: Rect2 in [pill, hero, start, friend, solo]:
+	for r: Rect2 in [hero, start, friend, solo]:
 		assert_true(Rect2(0, 0, 1080, h).encloses(r), str(r))
 
 
