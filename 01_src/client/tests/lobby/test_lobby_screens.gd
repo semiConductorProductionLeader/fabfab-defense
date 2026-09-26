@@ -417,6 +417,18 @@ func test_probability_notes_ten_open() -> void:
 	assert_string_contains(l.probability.rolls_label.text, tr("ODDS_TEN_NOTE"))
 
 
+## 149 리뷰 I-2: 상자 유물 조각은 어느 유물인지 무작위 — 유물마다 확률을 적는다
+func test_probability_relic_note() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	s.box_odds_buttons["rare"].pressed.emit()
+	var note := LobbyModel.relic_each_text(app.ctx.meta)
+	assert_eq(note, "유물 조각은 유물 3종 중 하나 (각 33.33%)")
+	assert_string_contains(l.probability.rolls_label.text, note)
+	s.box_odds_buttons["normal"].pressed.emit()
+	assert_false(l.probability.rolls_label.text.contains(note), "유물 조각이 없는 상자")
+
+
 func test_probability_rows_rendered() -> void:
 	var s := _shop()
 	var l := _lobby_now()
@@ -869,6 +881,10 @@ func test_shop_featured_banner() -> void:
 	assert_eq(s.product_buttons["starter_pack"].get_parent(), s.featured_card)
 	assert_eq(s.cards["starter_pack"], s.featured_card)
 	assert_not_null(s.card_art["starter_pack"].texture)
+	var icons := s.featured_card.get_children().filter(func(n: Node) -> bool: return n is TextureRect and n != s.card_art["starter_pack"])
+	assert_eq(icons.size(), app.ctx.meta.product("starter_pack")["grants"].size())
+	for ic: TextureRect in icons:
+		assert_not_null(ic.texture, "리뷰 I-1: 받는 것마다 아이콘 (유물 조각은 그 유물 그림)")
 	assert_eq(s.featured_card.position.y, s.content.get_children().map(func(c: Control) -> float: return c.position.y).min(), "맨 위")
 	app.ctx.profile.starter_pack_bought = true
 	var l := _lobby_now()
@@ -1635,6 +1651,8 @@ func test_relic_draw_buttons() -> void:
 	l.select_tab(LobbyScreen.TAB_UNITS)
 	l.units_tab.show_sub(1)
 	var t := l.units_tab
+	assert_string_contains(t.draw_note.text, LobbyModel.relic_each_text(app.ctx.meta), "뽑기 확률 공개")
+	assert_string_contains(t.draw_note.text, "3~6")
 	assert_false(t.draw_buttons[0].disabled)
 	assert_true(t.draw_buttons[1].disabled, "10회 = 골드 10,000")
 	t.draw_buttons[0].pressed.emit()

@@ -579,6 +579,10 @@ func test_top_bar_wafer_chip_opens_overlay() -> void:
 	lobby.wafer_chip_button.pressed.emit()
 	assert_true(lobby.wafer_overlay.visible)
 	assert_string_contains(lobby.wafer_overlay.next_label.text, "6:00")
+	# 창을 연 채로 시간이 가면 다음 충전 글자도 1초마다 (리뷰 M-1)
+	lobby.wafer_overlay.next_label.text = ""
+	lobby.step(1.1)
+	assert_ne(lobby.wafer_overlay.next_label.text, "")
 
 
 func test_wafer_overlay_ad_and_refill() -> void:

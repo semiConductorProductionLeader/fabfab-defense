@@ -49,6 +49,8 @@ var _relic_bars := {}
 ## 유물 뽑기 ×1, ×10 (149 §7)
 var draw_buttons: Array[Button] = []
 var draw_price_labels: Array[Label] = []
+## 뽑기 확률 공개 한 줄 (149 리뷰 I-2)
+var draw_note: Label
 const DRAW_COUNTS := [1, 10]
 const DRAW_H := 150.0
 
@@ -185,7 +187,12 @@ func _build_facilities() -> void:
 		price.text = str(RelicDraw.price(ctx.meta, n))
 		draw_buttons.append(b)
 		draw_price_labels.append(price)
-	var y := 10 + int(DRAW_H) + 30
+	var d: Dictionary = ctx.meta.raw["relic_draw"]
+	draw_note = UiKit.label(content, Vector2(40, 10 + DRAW_H + 8), Vector2(1000, 50), 28, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_note.text = "%s · %s" % [LobbyModel.relic_each_text(ctx.meta),
+			tr("RELIC_DRAW_AMOUNT").format({"n": "%d~%d" % [d["min"], d["max"]]})]
+	UiKit.fit(draw_note, 28)
+	var y := 10 + int(DRAW_H) + 70
 	var fs: Array = ctx.meta.raw["facilities"]
 	for i in fs.size():
 		var id: String = fs[i]["id"]

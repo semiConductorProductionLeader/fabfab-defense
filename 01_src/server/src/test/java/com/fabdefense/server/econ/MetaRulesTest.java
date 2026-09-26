@@ -154,6 +154,20 @@ class MetaRulesTest {
     }
 
     @Test
+    void relicShardsItemWithFacilityIdIsFixed() {
+        // 149 리뷰 I-2: 결제 상품·패스 보상은 유물이 정해져 있다
+        RandomGenerator rng = TestEcon.rng();
+        ProfileDoc p = ProfileDoc.start(D);
+        for (int k = 0; k < 10; k++) {
+            List<Map<String, Object>> got = MetaRules.grantItem(p, D,
+                    TestJson.tree("{\"kind\":\"relic_shards\",\"min\":5,\"max\":5,\"facility_id\":\"probe_card\"}"), rng);
+            assertEquals("probe_card", got.get(0).get("facility_id"));
+            assertEquals(5L, got.get(0).get("amount"));
+        }
+        assertEquals(50, p.shardCount("probe_card"));
+    }
+
+    @Test
     void relicShardsItemPicksARelic() {
         RandomGenerator rng = TestEcon.rng();
         java.util.Set<String> seen = new java.util.HashSet<>();

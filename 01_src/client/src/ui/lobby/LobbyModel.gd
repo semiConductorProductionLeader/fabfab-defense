@@ -19,6 +19,27 @@ static func currency_icon(kind: String) -> String:
 	return "res://assets/sprites/ui/cur_%s.png" % ("wafer" if kind == "wafers" else kind)
 
 
+## 보상 항목 아이콘 경로: 유물 조각은 그 유물 그림 (149 리뷰 I-1), 나머지는 재화 아이콘
+static func item_icon(item: Dictionary) -> String:
+	if item["kind"] == "relic_shards" and item.has("facility_id"):
+		return relic_icon(item["facility_id"])
+	return currency_icon(item["kind"])
+
+
+## 무작위 유물 조각의 확률 (149 리뷰 I-2): "유물 조각은 유물 3종 중 하나 (각 33.33%)"
+static func relic_each_text(meta: MetaDefs) -> String:
+	var k: int = meta.raw["facilities"].size()
+	return TranslationServer.translate("RELIC_EACH").format({"k": k, "p": BoxOpener.percent_text(10000 / k)})
+
+
+## 상자에 무작위 유물 조각이 있나
+static func box_has_random_relic(meta: MetaDefs, box_id: String) -> bool:
+	for r in BoxOpener.probability_rows(meta, box_id):
+		if r["item"]["kind"] == "relic_shards" and not r["item"].has("facility_id"):
+			return true
+	return false
+
+
 ## 유물 그림 경로 (149 §8)
 static func relic_icon(id: String) -> String:
 	return "res://assets/sprites/ui/relic_%s.png" % id

@@ -299,7 +299,8 @@
       {
         "kind": "relic_shards",
         "min": 3,
-        "max": 3
+        "max": 3,
+        "facility_id": "gold_wire"
       },
       {
         "kind": "box",
@@ -325,7 +326,8 @@
       {
         "kind": "relic_shards",
         "min": 5,
-        "max": 5
+        "max": 5,
+        "facility_id": "probe_card"
       },
       {
         "kind": "box",
@@ -424,7 +426,8 @@
         {
           "kind": "relic_shards",
           "min": 10,
-          "max": 10
+          "max": 10,
+          "facility_id": "cleanroom_filter"
         }
       ]
     },

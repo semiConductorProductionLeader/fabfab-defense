@@ -385,3 +385,9 @@ func test_relic_effect_text() -> void:
 	assert_eq(LobbyModel.relic_effect(p, meta.facility("cleanroom_filter")), "카운터 한도 +3")
 	assert_eq(LobbyModel.relic_effect(p, meta.facility("gold_wire")), "판 보상 골드 +4%")
 	assert_eq(LobbyModel.relic_effect(p, meta.facility("probe_card")), "패스 경험치 +0%")
+
+
+## 리뷰 I-1: 항목 아이콘 — 유물 조각은 그 유물 그림
+func test_item_icon() -> void:
+	assert_eq(LobbyModel.item_icon({"kind": "gold"}), "res://assets/sprites/ui/cur_gold.png")
+	assert_eq(LobbyModel.item_icon({"kind": "relic_shards", "facility_id": "gold_wire"}), "res://assets/sprites/ui/relic_gold_wire.png")

@@ -385,6 +385,8 @@ func step(delta: float) -> void:
 		_wafer_tick = 0.0
 		var i := LobbyModel.CURRENCIES.find("wafers")
 		_set_currency(i, tr("CUR_WAFERS"), ctx.wafer_count(), WaferOverlay.count_text(ctx))
+		if wafer_overlay.visible:
+			wafer_overlay.refresh()  # 다음 충전 시간은 창에서 본다 (149 리뷰 M-1)
 	_update_guide(delta)
 
 

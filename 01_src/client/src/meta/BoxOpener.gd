@@ -1,7 +1,7 @@
 class_name BoxOpener
 extends RefCounted
 ## 상자 열기와 확률 공개 (구현사항 13 §7). 보상 항목 지급(grant_item)은 패스·상품도 같이 쓴다.
-## 항목: {kind: gold|diamonds|cores, min, max} | {kind: relic_shards, min, max} (149 §5) | {kind: cards, grade, count} | {kind: box, id}
+## 항목: {kind: gold|diamonds|cores, min, max} | {kind: relic_shards, min, max, facility_id?} (149 §5, id가 없으면 무작위 유물) | {kind: cards, grade, count} | {kind: box, id}
 
 
 ## 다이아가 모자라거나 없는 상자면 빈 배열 (아무것도 안 바뀜). pay = false면 공짜로 연다 (광고·패스)
@@ -86,7 +86,7 @@ static func grant_item(p: Profile, meta: MetaDefs, defs: Defs, it: Dictionary, r
 			p.cards[u.id] = p.card_count(u.id) + it["count"]
 			return [{"kind": "cards", "amount": it["count"], "unit_id": u.id}]
 		"relic_shards":
-			return [RelicDraw.grant(p, meta, rng, it["min"], it["max"])]
+			return [RelicDraw.grant(p, meta, rng, it["min"], it["max"], it.get("facility_id", ""))]
 		"box":
 			return open(p, meta, defs, it["id"], rng, false)
 	push_warning("unknown reward kind: %s" % it["kind"])

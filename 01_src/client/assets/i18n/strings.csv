@@ -169,6 +169,8 @@ FAC_EFFECT_GOLD,판 보상 골드 +{n}%,Match gold +{n}%,対戦報酬ゴール�
 FAC_EFFECT_XP,패스 경험치 +{n}%,Pass XP +{n}%,パス経験値 +{n}%
 COST_RELIC,비용: 조각 {shards} ({have}) · 골드 {gold} ({have_gold}),Cost: {shards} shards ({have}) · {gold} gold ({have_gold}),費用: かけら {shards}（{have}）・ゴールド {gold}（{have_gold}）
 RELIC_DRAW,유물 뽑기 ×{n},Relic draw ×{n},遺物ガチャ ×{n}
+RELIC_DRAW_AMOUNT,한 번에 {n}개,{n} per draw,1回で{n}個
+RELIC_EACH,유물 조각은 유물 {k}종 중 하나 (각 {p}),Relic shards go to one of {k} relics ({p} each),遺物のかけらは{k}種のうち1つ（各{p}）
 SETTINGS,설정,Settings,設定
 LANGUAGE,언어,Language,言語
 LANG_AUTO,자동,Auto,自動

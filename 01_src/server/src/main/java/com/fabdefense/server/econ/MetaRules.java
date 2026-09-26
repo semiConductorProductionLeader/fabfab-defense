@@ -145,18 +145,22 @@ public final class MetaRules {
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (int i = 0; i < n; i++) {
-            out.add(grantRelicShards(p, d, rng, r.get("min").longValue(), r.get("max").longValue()));
+            out.add(grantRelicShards(p, d, rng, r.get("min").longValue(), r.get("max").longValue(), null));
         }
         return out;
     }
 
-    /** 유물 하나를 고르게 뽑아(데이터 순서) 조각 lo~hi개를 더한다. 상자·패스의 relic_shards 항목도 이것 */
-    static Map<String, Object> grantRelicShards(ProfileDoc p, MetaData d, RandomGenerator rng, long lo, long hi) {
+    /**
+     * 유물 하나를 고르게 뽑아(데이터 순서) 조각 lo~hi개를 더한다. 상자·패스의 relic_shards 항목도 이것.
+     * fixedId가 있으면 그 유물 (결제 상품·패스 보상, 149 리뷰 I-2)
+     */
+    static Map<String, Object> grantRelicShards(ProfileDoc p, MetaData d, RandomGenerator rng, long lo, long hi,
+            String fixedId) {
         List<String> ids = new ArrayList<>();
         for (JsonNode f : d.facilities()) {
             ids.add(f.get("id").asString());
         }
-        String id = ids.get(rng.nextInt(0, ids.size()));
+        String id = fixedId != null ? fixedId : ids.get(rng.nextInt(0, ids.size()));
         long amount = rng.nextLong(lo, hi + 1);
         p.facilityShards.put(id, p.shardCount(id) + amount);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -229,7 +233,9 @@ public final class MetaRules {
                 return List.of(item(kind, n, null));
             }
             case "relic_shards" -> {
-                return List.of(grantRelicShards(p, d, rng, it.get("min").longValue(), it.get("max").longValue()));
+                JsonNode fixed = it.get("facility_id");
+                return List.of(grantRelicShards(p, d, rng, it.get("min").longValue(), it.get("max").longValue(),
+                        fixed == null ? null : fixed.asString()));
             }
             case "cards" -> {
                 List<MetaData.Unit> pool = d.unitsOfGrade(it.get("grade").intValue());

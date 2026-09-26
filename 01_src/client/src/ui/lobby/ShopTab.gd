@@ -177,7 +177,7 @@ func _featured(id: String, y: float) -> float:
 	for i in grants.size():
 		var g: Dictionary = grants[i]
 		var ic := TextureRect.new()
-		var path := LobbyModel.currency_icon(g["kind"])
+		var path := LobbyModel.item_icon(g)
 		ic.texture = load(path) if ResourceLoader.exists(path) else null
 		ic.position = Vector2(340 + i * 215, 128)
 		ic.size = Vector2(56, 56)

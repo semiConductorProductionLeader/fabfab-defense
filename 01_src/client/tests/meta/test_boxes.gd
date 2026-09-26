@@ -202,3 +202,31 @@ func test_grant_relic_shards() -> void:
 func test_no_parts_items_left() -> void:
 	var text := JSON.stringify(meta.raw)
 	assert_false(text.contains("\"parts"), "parts 항목·필드 없음")
+
+
+## 리뷰 I-2: 정의에 facility_id가 있으면 그 유물로 정해진다 (결제·패스 보상)
+func test_grant_fixed_relic() -> void:
+	for i in 10:
+		var got := BoxOpener.grant_item(p, meta, defs, {"kind": "relic_shards", "min": 5, "max": 5, "facility_id": "probe_card"}, _rng(i))
+		assert_eq(got, [{"kind": "relic_shards", "amount": 5, "facility_id": "probe_card"}])
+	assert_eq(p.shard_count("probe_card"), 50)
+
+
+## 리뷰 I-2: 결제 상품·패스의 유물 조각은 유물이 정해져 있다 (무작위는 확률을 공개하는 상자·뽑기만)
+func test_paid_and_pass_relic_items_are_fixed() -> void:
+	var ids: Array = meta.raw["facilities"].map(func(f: Dictionary) -> String: return f["id"])
+	var items := []
+	for pr in meta.raw["products"]:
+		items.append_array(pr.get("grants", []))
+	for k in meta.raw["pass"]:
+		var v: Variant = meta.raw["pass"][k]
+		if v is Array:
+			items.append_array(v)
+		elif v is Dictionary:
+			items.append_array(v.values())
+	var n := 0
+	for it in items:
+		if it is Dictionary and it.get("kind") == "relic_shards":
+			n += 1
+			assert_has(ids, it.get("facility_id", ""), str(it))
+	assert_gt(n, 0)
