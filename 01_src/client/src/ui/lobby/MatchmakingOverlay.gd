@@ -1,11 +1,19 @@
 class_name MatchmakingOverlay
 extends Overlay
 ## 랜덤 매칭 대기 (구현사항 15 §6): 경과 시간, 취소, 혼자 시작. 닫으면 매칭을 취소한다.
+## 195 §3: 시간 위에 찾는 중 마스코트(랜덤 매칭 그림)가 위아래로 흔들린다 (advance로 움직여 테스트가 본다).
 
 signal matched(local_player: int)
 signal solo_requested
 
+## 마스코트 그림: 위치·크기, 흔들림 폭·주기(초)
+const ICON_Y := 118.0
+const ICON_SIZE := 128.0
+const BOB_AMP := 8.0
+const BOB_PERIOD := 1.2
+
 var ctx: MetaContext
+var search_icon: TextureRect
 var elapsed_label: Label
 ## 매칭 실패 글자 (서버 연결 실패 등, 구현사항 25 §6)
 var error_label: Label
@@ -19,8 +27,10 @@ func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	build_panel(Vector2(90, 560), Vector2(900, 700), tr("MATCHING"))
 	close_button.visible = false
-	elapsed_label = UiKit.label(panel, Vector2(30, 180), Vector2(840, 160), 80, HORIZONTAL_ALIGNMENT_CENTER)
-	error_label = UiKit.label(panel, Vector2(30, 360), Vector2(840, 90), 36, HORIZONTAL_ALIGNMENT_CENTER)
+	search_icon = UiKit.icon_rect(panel, Vector2((900 - ICON_SIZE) / 2.0, ICON_Y), Vector2(ICON_SIZE, ICON_SIZE), "mode_random")
+	elapsed_label = UiKit.label(panel, Vector2(30, 270), Vector2(840, 110), 60, HORIZONTAL_ALIGNMENT_CENTER)
+	elapsed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	error_label = UiKit.label(panel, Vector2(30, 382), Vector2(840, 90), 36, HORIZONTAL_ALIGNMENT_CENTER)
 	error_label.add_theme_color_override("font_color", UiTheme.DANGER_INK)
 	error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cancel_button = UiKit.button(panel, Vector2(60, 480), Vector2(370, 130), tr("CANCEL"), 42)
@@ -36,6 +46,7 @@ func setup(p_ctx: MetaContext) -> void:
 func begin() -> void:
 	_active = true
 	_elapsed = 0.0
+	search_icon.position.y = ICON_Y
 	error_label.text = ""
 	_show_elapsed()
 	open()
@@ -46,6 +57,7 @@ func advance(delta: float) -> void:
 	if _active:
 		_elapsed += delta
 		_show_elapsed()
+		search_icon.position.y = ICON_Y - sin(_elapsed * TAU / BOB_PERIOD) * BOB_AMP
 
 
 func _show_elapsed() -> void:

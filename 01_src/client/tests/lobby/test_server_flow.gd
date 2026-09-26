@@ -500,7 +500,7 @@ func test_server_solo_end_uploads_recording_then_shows_reward() -> void:
 	assert_false(m.has("result"))
 	_reply(mc, true, {"reward": {"gold": 123, "xp": 4}}, 123)
 	assert_eq(app.ctx.profile.gold, g0 + 123, "서버 프로필")
-	assert_true(s.result_overlay.reward_label.text.contains("123"))
+	assert_true(s.result_overlay.reward_gold_label.text.contains("123"))
 	assert_false(s.result_overlay.double_button.disabled)
 
 
@@ -531,7 +531,7 @@ func test_server_double_reward_goes_to_server() -> void:
 	_reply(mc, true, {"reward": {"gold": 123, "xp": 0}}, 123)
 	assert_eq(app.ctx.profile.gold, g1 + 123)
 	assert_eq(s.result_overlay.double_button.text, tr("DOUBLED"))
-	assert_true(s.result_overlay.reward_label.text.contains("246"))
+	assert_true(s.result_overlay.reward_gold_label.text.contains("246"))
 
 
 func test_server_solo_forfeit_toasts_after_reply() -> void:
