@@ -258,23 +258,35 @@ func test_unit_detail_skill_rows() -> void:
 	d.show_unit("gaming_pc")
 	var want := LobbyModel.skill_rows(app.ctx.profile, app.ctx.defs, "gaming_pc")
 	assert_false(d.no_skill_label.visible)
-	for i in 3:
+	assert_eq(want.size(), 5, "143: 전설 기본 3 + 해금 2")
+	for i in 5:
 		var r: Dictionary = d.skill_rows[i]
 		assert_true(r["root"].visible, str(i))
+		assert_eq(r["root"].modulate.a, 0.5 if want[i]["locked"] else 1.0, "잠긴 줄은 흐리게 %d" % i)
 		assert_eq(r["icon"].texture, UiKit.icon(want[i]["icon"]))
 		assert_eq(UiTheme.kit_name(r["box"].get_theme_stylebox("panel")), want[i]["kit"])
 		assert_eq(r["name"].text, app.ctx.vd.name_of("skills", want[i]["id"]))
 		assert_eq(r["trigger"].text, want[i]["trigger"])
 		assert_eq(r["desc"].text, want[i]["desc"])
 		assert_true(r["line"] is ColorRect and r["line"].size.y == 2.0)
+	assert_eq(d.skill_rows[3]["trigger"].text, "Lv6 해금")
 	d.show_unit("psu")
-	assert_true(d.skill_rows[1]["root"].visible)
-	assert_false(d.skill_rows[2]["root"].visible, "스킬 2개")
+	assert_true(d.skill_rows[2]["root"].visible)
+	assert_false(d.skill_rows[3]["root"].visible, "스킬 3개 (기본 2 + 해금 1)")
 	d.show_unit("silicon")
-	assert_true(d.no_skill_label.visible)
-	assert_eq(d.no_skill_label.text, tr("SKILL_NONE"))
-	for r in d.skill_rows:
-		assert_false(r["root"].visible)
+	assert_false(d.no_skill_label.visible, "커먼도 해금 스킬 한 줄")
+	assert_true(d.skill_rows[0]["root"].visible)
+	assert_false(d.skill_rows[1]["root"].visible)
+
+
+## 143 §4: 스킬 해금 보너스 칸은 "{name} 해금"
+func test_unit_detail_bonus_skill_unlock_text() -> void:
+	var l := _lobby()
+	l.unit_detail.show_unit("silicon")
+	assert_eq(l.unit_detail.bonus_labels[1].text, "순도 정제 해금")
+	assert_eq(l.unit_detail.bonus_labels[3].text, "스킬 위력 +20%")
+	l.unit_detail.show_unit("gaming_pc")
+	assert_eq(l.unit_detail.bonus_labels[3].text, "멜트다운 해금")
 
 
 func test_unit_detail_shows_reason_when_short() -> void:
@@ -1347,7 +1359,7 @@ func test_details_fit_panel_all_locales() -> void:
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		for id in ["gaming_pc", "server", "psu", "cooling_sys", "silicon"]:
+		for id in ["gaming_pc", "server", "supercomp", "smartphone", "drone", "psu", "cooling_sys", "silicon", "germanium"]:
 			l.unit_detail.show_unit(id)
 			var d := l.unit_detail
 			var one_line: Array[Label] = [d.cost_label, d.level_label, d.no_skill_label]

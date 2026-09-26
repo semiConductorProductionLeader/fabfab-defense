@@ -100,6 +100,11 @@ static func with_skills(unit_id: String, skill_ids: Array, overrides: Dictionary
 		for k in overrides:
 			s.set(k, overrides[k])
 		d.skills.append(s)
+	# 해금 스킬은 뺀다 (143 §3): 이 정의의 스킬은 기본 스킬뿐
+	d.all_skills = d.skills.duplicate()
+	d.skill_levels.clear()
+	for i in d.skills.size():
+		d.skill_levels.append(1)
 	return d
 
 

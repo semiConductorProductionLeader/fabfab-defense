@@ -734,3 +734,13 @@ func test_draw_button_fits_all_locales() -> void:
 		s.upgrade_overlay.show_draw(40, true)
 		assert_lte(l.get_minimum_size().x, l.size.x, "%s 대박 글자" % loc)
 	TranslationServer.set_locale(prev)
+
+
+## 143 §4: 판 안 정보창은 주인의 켜진 스킬만 (해금 전 스킬은 안 보임)
+func test_unit_info_lists_only_active_skills() -> void:
+	var u := _give(0, "silicon", 0)
+	screen.unit_info.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
+	assert_eq(screen.unit_info.skills_label.text, "", "Lv1 커먼은 스킬 없음")
+	_state().players[0].unlock_counts[u.def.index] = 1
+	screen.unit_info.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
+	assert_string_contains(screen.unit_info.skills_label.text, screen.vd.name_of("skills", "silicon_refine"))

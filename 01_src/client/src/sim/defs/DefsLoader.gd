@@ -51,6 +51,12 @@ static func build(raw: Dictionary) -> Defs:
 		u.skill_ids = d["skill_ids"]
 		for sid in u.skill_ids:
 			u.skills.append(defs.skill_by_id[sid])
+			u.all_skills.append(defs.skill_by_id[sid])
+			u.skill_levels.append(1)
+		# 레벨 해금 스킬 (143 §2·§3): 기본 스킬 뒤, 레벨 순
+		for e in d.get("unlocks", []):
+			u.all_skills.append(defs.skill_by_id[e[1]])
+			u.skill_levels.append(e[0])
 		defs.units.append(u)
 		defs.unit_by_id[u.id] = u
 		defs.units_by_grade[u.grade].append(u)

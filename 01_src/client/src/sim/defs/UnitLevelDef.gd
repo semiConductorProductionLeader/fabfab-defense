@@ -2,32 +2,29 @@ class_name UnitLevelDef
 extends RefCounted
 ## 영구 강화 레벨 보너스 (구현사항 13 §3, 111 §3): 레벨마다 오르는 기본 피해 + 구간 보너스. meta.json의 unit_levels에서 Sim이 쓰는 부분.
 
-const KINDS := {"dmg": 0, "spd": 1, "power": 2, "proc": 3, "unique1": 4, "unique2": 5}
+const KINDS := {"dmg": 0, "spd": 1, "power": 2, "proc": 3, "unique1": 4, "unique2": 5, "skill": 6}
 
 var max_level: int = 15
 ## 레벨마다 오르는 기본 수치 [종류, bp] (구현사항 113 §1): 복리 — 레벨 L이면 (1 + bp)^(L − 1). 클래시로얄처럼 레벨 = 기본 공격력
 var per_level: Array = []
 ## [[레벨, 종류(SimConst.MetaBonus), bp]]
 var milestones: Array = []
-## 커먼~유니크의 고유 강화 자리 보너스 [종류, bp]
+## 고유 강화 자리 [[종류, bp] (unique1), [종류, bp] (unique2)] (143 §2). 종류 SKILL은 숫자 없이 스킬 해금
 var common_unique: Array = []
-## unit_index → [[종류, bp] (unique1), [종류, bp] (unique2)]
-var legendary_unique: Dictionary = {}
+var legendary_unique: Array = []
 
 
-static func from_dict(d: Dictionary, unit_by_id: Dictionary) -> UnitLevelDef:
+static func from_dict(d: Dictionary, _unit_by_id: Dictionary) -> UnitLevelDef:
 	var ul := UnitLevelDef.new()
 	ul.max_level = d["max_level"]
 	if d.has("per_level"):
 		ul.per_level = [KINDS[d["per_level"][0]], d["per_level"][1]]
 	for m in d["milestones"]:
 		ul.milestones.append([m[0], KINDS[m[1]], m[2]])
-	ul.common_unique = [KINDS[d["common_unique"][0]], d["common_unique"][1]]
-	for id in d["legendary_unique"]:
-		var pairs := []
-		for pr in d["legendary_unique"][id]:
-			pairs.append([KINDS[pr[0]], pr[1]])
-		ul.legendary_unique[(unit_by_id[id] as UnitDef).index] = pairs
+	for pr in d["common_unique"]:
+		ul.common_unique.append([KINDS[pr[0]], pr[1]])
+	for pr in d["legendary_unique"]:
+		ul.legendary_unique.append([KINDS[pr[0]], pr[1]])
 	return ul
 
 
@@ -48,10 +45,10 @@ func bonus(u: UnitDef, level: int) -> Array[int]:
 			continue
 		var kind: int = m[1]
 		if kind == SimConst.MetaBonus.UNIQUE1 or kind == SimConst.MetaBonus.UNIQUE2:
-			var pr: Array = common_unique
-			if legendary_unique.has(u.index):
-				pr = legendary_unique[u.index][kind - SimConst.MetaBonus.UNIQUE1]
-			out[pr[0]] += pr[1]
+			var slots: Array = legendary_unique if u.grade == SimConst.Grade.LEGENDARY else common_unique
+			var pr: Array = slots[kind - SimConst.MetaBonus.UNIQUE1]
+			if pr[0] != SimConst.MetaBonus.SKILL:
+				out[pr[0]] += pr[1]
 		else:
 			out[kind] += m[2]
 	# 레벨 몫은 구간 합 위에 곱한다: (1 + 레벨 몫) × (1 + 구간) − 1

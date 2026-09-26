@@ -39,16 +39,19 @@ func test_every_level_raises_damage_even_for_weak_units() -> void:
 
 
 func test_milestones_accumulate() -> void:
-	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간: 3 피해 1000, 6 커먼 고유 피해 1000, 9 속도, 12 고유 피해, 15 피해·속도
+	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간: 3 피해 1000, 6 스킬 해금(숫자 없음), 9 속도, 12 커먼 위력 2000, 15 피해·속도 (143 §2)
 	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [3310, 0, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [15720, 1000, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [43153, 2000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 6}), 0, "silicon"), [7715, 0, 0, 0], "6레벨은 스킬 해금만")
+	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [13577, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 12}), 0, "silicon"), [21379, 1000, 2000, 0], "12레벨 스킬 위력 +20%")
+	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [35560, 2000, 2000, 0])
 
 
 func test_legendary_unique_bonus() -> void:
-	assert_eq(_bonus(_sim({"server": 6}), 0, "server"), [7715, 0, 2000, 0])
-	assert_eq(_bonus(_sim({"server": 12}), 0, "server"), [21379, 1000, 2000, 2000])
-	assert_eq(_bonus(_sim({"drone": 15}), 0, "drone"), [35560, 3000, 2000, 0])
+	# 143 §2: 전설의 6·12레벨은 둘 다 스킬 해금 (숫자 보너스 없음)
+	assert_eq(_bonus(_sim({"server": 6}), 0, "server"), [7715, 0, 0, 0])
+	assert_eq(_bonus(_sim({"server": 12}), 0, "server"), [21379, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"drone": 15}), 0, "drone"), [35560, 2000, 0, 0])
 
 
 func test_damage_and_interval_apply_bonus() -> void:
@@ -57,18 +60,18 @@ func test_damage_and_interval_apply_bonus() -> void:
 	var u0 := TestSim.give(base, 0, "tungsten")
 	var u1 := TestSim.give(up, 0, "tungsten")
 	var d0 := CombatSystem.unit_damage(base.state, base.defs, u0)
-	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 53153 / 10000)
+	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 45560 / 10000)
 	var i0 := CombatSystem.attack_interval(base.state, u0)
 	assert_eq(i0, u0.def.attack_interval_ticks)
 	assert_eq(CombatSystem.attack_interval(up.state, u1), i0 * 10000 / 12000)
 
 
 func test_skill_power_and_proc_apply_bonus() -> void:
-	var sim := _sim({"server": 12})
-	var u := TestSim.give(sim, 0, "server")
+	var sim := _sim({"doping": 12})
+	var u := TestSim.give(sim, 0, "doping")
 	var s: SkillDef = u.def.skills[0]
 	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 12000)
-	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), mini(10000, s.proc_bp * 12000 / 10000))
+	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), s.proc_bp, "확률 보너스는 없다 (143)")
 
 
 func test_bonus_uses_owner_levels() -> void:
@@ -88,7 +91,7 @@ func test_meta_bonus_in_hash() -> void:
 
 
 func test_levels_clamped_and_unknown_ignored() -> void:
-	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [43153, 2000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [35560, 2000, 2000, 0])
 	assert_eq(_bonus(_sim({"silicon": -4}), 0, "silicon"), [0, 0, 0, 0])
 	var sim := _sim({"no_such_unit": 10})
 	assert_eq(_bonus(sim, 0, "silicon"), [0, 0, 0, 0])

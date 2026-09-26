@@ -52,8 +52,9 @@ func show_unit(u: UnitState, loc: int, can_sell: bool, state: MatchState, defs: 
 	lines.append(tr("INFO_INTERVAL").format({"n": String.num(CombatSystem.attack_interval(state, u) / float(SimConst.TICKS_PER_SEC), 2)}))
 	stats_label.text = "\n".join(lines)
 	var names: Array[String] = []
-	for s in d.skills:
-		names.append(vd.name_of("skills", s.id))
+	# 주인의 레벨로 켜진 스킬만 (143 §4)
+	for i in CombatSystem.active_skill_count(state, u):
+		names.append(vd.name_of("skills", d.all_skills[i].id))
 	skills_label.text = "%s: %s" % [tr("INFO_SKILLS"), ", ".join(names)] if names.size() > 0 else ""
 	sell_button.text = tr("SELL").format({"n": d.sell_price})
 	sell_button.visible = can_sell

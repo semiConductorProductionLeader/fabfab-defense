@@ -99,7 +99,7 @@ func _skill(id: String) -> Dictionary:
 
 
 func test_skills_file_has_all_catalog_skills() -> void:
-	assert_eq(raw["skills"].size(), 43)
+	assert_eq(raw["skills"].size(), 79, "143: 해금 36")
 	for s in raw["skills"]:
 		for k in ["trigger", "n", "interval_ms", "proc_bp", "effect", "mult_bp", "radius", "duration_ms", "speed_bp", "dmg_bp", "hops", "decay_bp", "coin", "threshold_bp"]:
 			assert_typeof(s[k], TYPE_INT, "%s.%s" % [s["id"], k])
@@ -179,15 +179,32 @@ func test_cost_curves_length_14() -> void:
 	assert_eq(ul["grade_cards_bp"].size(), 4, "커먼~유니크 (전설은 코어)")
 
 
-func test_every_legendary_has_unique_bonus() -> void:
-	var lu: Dictionary = raw["meta"]["unit_levels"]["legendary_unique"]
-	var n := 0
+## 143 §2: 모든 유닛의 해금 레벨 = 그 등급에서 skill 자리인 구간 레벨. 해금 스킬은 있고, 기본 스킬과 겹치지 않고, 이름이 세 언어
+func test_unlocks_match_skill_milestones() -> void:
+	var ul: Dictionary = raw["meta"]["unit_levels"]
+	var skill_ids := {}
+	for sk in raw["skills"]:
+		skill_ids[sk["id"]] = sk
+	var used := {}
 	for u in raw["units"]:
-		if u["grade"] == 4:
-			n += 1
-			assert_true(lu.has(u["id"]), "전설 고유 강화 " + u["id"])
-			assert_eq(lu[u["id"]].size(), 2)
-	assert_eq(lu.size(), n)
+		var pr: Array = ul["legendary_unique"] if u["grade"] == 4 else ul["common_unique"]
+		var want := []
+		for m in ul["milestones"]:
+			var k: String = m[1]
+			if (k == "unique1" and pr[0][0] == "skill") or (k == "unique2" and pr[1][0] == "skill"):
+				want.append(m[0])
+		assert_true(u.has("unlocks"), u["id"])
+		var got := []
+		for e in u["unlocks"]:
+			got.append(e[0])
+			assert_true(skill_ids.has(e[1]), e[1])
+			assert_false(u["skill_ids"].has(e[1]), "기본과 겹침 " + e[1])
+			assert_false(used.has(e[1]), "두 유닛이 같은 해금 스킬 " + e[1])
+			used[e[1]] = true
+			for lang in ["ko", "en", "ja"]:
+				assert_ne(String(skill_ids[e[1]]["name"].get(lang, "")), "", e[1] + " " + lang)
+		assert_eq(got, want, u["id"])
+	assert_eq(used.size(), 36)
 
 
 func test_product_ids_unique() -> void:

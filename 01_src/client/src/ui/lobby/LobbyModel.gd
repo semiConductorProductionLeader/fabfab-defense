@@ -85,15 +85,21 @@ const SKILL_KITS := ["btn_red", "btn_red", "btn_red", "btn_green", "btn_yellow",
 	"btn_red", "btn_red", "btn_red", "btn_blue", "btn_red"]
 
 
-## 스킬 줄 (117 §4): {id, icon, kit, trigger, desc}. 이 유닛의 영구 강화 스킬 위력·발동 확률을 반영 (판 안 등급 강화는 뺌)
+## 스킬 줄 (117 §4): {id, icon, kit, trigger, desc, locked, unlock_level}. 이 유닛의 영구 강화 스킬 위력·발동 확률을 반영 (판 안 등급 강화는 뺌).
+## 레벨 해금 스킬(143 §4)까지 모두 싣는다. 잠긴 줄은 발동 자리에 "Lv6 해금", 설명은 그대로 (무엇이 열리는지 미리)
 static func skill_rows(p: Profile, defs: Defs, unit_id: String) -> Array:
 	var u: UnitDef = defs.unit_by_id[unit_id]
-	var b := defs.unit_levels.bonus(u, p.unit_level(unit_id))
+	var lv := p.unit_level(unit_id)
+	var b := defs.unit_levels.bonus(u, lv)
 	var out := []
-	for s: SkillDef in u.skills:
+	for i in u.all_skills.size():
+		var s := u.all_skills[i]
+		var need: int = u.skill_levels[i]
+		var locked := lv < need
 		out.append({
 			"id": s.id, "icon": "skill/" + SKILL_ICONS[s.effect], "kit": SKILL_KITS[s.effect],
-			"trigger": _skill_trigger(s, b[SimConst.MetaBonus.PROC]), "desc": _skill_desc(s, b[SimConst.MetaBonus.POWER]),
+			"trigger": _t("SKILL_UNLOCK_AT").format({"lv": need}) if locked else _skill_trigger(s, b[SimConst.MetaBonus.PROC]),
+			"desc": _skill_desc(s, b[SimConst.MetaBonus.POWER]), "locked": locked, "unlock_level": need,
 		})
 	return out
 

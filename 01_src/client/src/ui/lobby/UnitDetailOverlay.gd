@@ -9,10 +9,13 @@ const STAT_W := 650.0
 const STAT_H := 58.0
 const SKILL_Y := 410.0
 const SKILL_W := 900.0
-const SKILL_H := 116.0
-const SKILL_MAX := 3
-const SKILL_DESC_H := 60.0
-const BONUS_Y := 770.0
+## 전설 기본 3 + 레벨 해금 2 (143 §4)
+const SKILL_H := 96.0
+const SKILL_MAX := 5
+const SKILL_DESC_H := 52.0
+const BONUS_Y := 900.0
+## 잠긴(해금 전) 스킬 줄 투명도
+const LOCKED_ALPHA := 0.5
 const CELL_W := 444.0
 const CELL_H := 60.0
 const CELL_GAP := 12.0
@@ -43,7 +46,7 @@ var icon_panel: Panel
 
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
-	build_panel(Vector2(60, 300), Vector2(960, 1300), "")
+	build_panel(Vector2(60, 200), Vector2(960, 1420), "")
 	icon_panel = UiKit.panel(panel, Vector2(30, 100), Vector2(220, 220), UiTheme.PANEL)
 	_icon = TextureRect.new()
 	_icon.position = Vector2(40, 104)
@@ -65,8 +68,8 @@ func setup(p_ctx: MetaContext) -> void:
 	level_label = UiKit.label(panel, Vector2(480, BONUS_Y), Vector2(450, 44), 30, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in ctx.meta.unit_levels()["milestones"].size():
 		_bonus_cell(Vector2(30 + (i % 2) * (CELL_W + CELL_GAP), BONUS_Y + 52 + (i / 2) * (CELL_H + 8)))
-	cost_label = UiKit.label(panel, Vector2(30, 1030), Vector2(900, 70), 34)
-	upgrade_button = UiKit.button(panel, Vector2(280, 1110), Vector2(400, 140), tr("UPGRADE"), 42)
+	cost_label = UiKit.label(panel, Vector2(30, 1175), Vector2(900, 64), 34)
+	upgrade_button = UiKit.button(panel, Vector2(280, 1250), Vector2(400, 130), tr("UPGRADE"), 42)
 	upgrade_button.pressed.connect(_on_upgrade)
 
 
@@ -109,10 +112,11 @@ func refresh() -> void:
 		r["root"].visible = i < kr.size()
 		if i >= kr.size():
 			continue
+		r["root"].modulate.a = LOCKED_ALPHA if kr[i]["locked"] else 1.0
 		r["icon"].texture = UiKit.icon(kr[i]["icon"])
 		r["box"].add_theme_stylebox_override("panel", UiTheme.kit_box(kr[i]["kit"], UiTheme.PANEL))
 		r["name"].text = ctx.vd.name_of("skills", kr[i]["id"])
-		UiKit.fit(r["name"], 30)
+		UiKit.fit(r["name"], 28)
 		r["trigger"].text = kr[i]["trigger"]
 		UiKit.fit(r["trigger"], 22)
 		r["desc"].text = kr[i]["desc"]
@@ -122,8 +126,11 @@ func refresh() -> void:
 	UiKit.fit(level_label, 30)
 	var bl := UnitUpgrade.bonus_lines(ctx.meta, u, lv)
 	for i in bonus_labels.size():
-		bonus_labels[i].text = tr("BONUS_SHORT").format({
-			"what": tr("BONUS_" + String(bl[i]["kind"]).to_upper()), "pct": bl[i]["bp"] / 100})
+		if bl[i]["kind"] == "skill":
+			bonus_labels[i].text = tr("BONUS_SKILL").format({"name": ctx.vd.name_of("skills", bl[i].get("skill_id", ""))})
+		else:
+			bonus_labels[i].text = tr("BONUS_SHORT").format({
+				"what": tr("BONUS_" + String(bl[i]["kind"]).to_upper()), "pct": bl[i]["bp"] / 100})
 		UiKit.fit(bonus_labels[i], 26)
 		# 크림 창 위: 달성 초록·미달성 흐림 (리뷰 I-2)
 		bonus_labels[i].add_theme_color_override("font_color", UiTheme.GOOD_INK if bl[i]["reached"] else UiTheme.DIM_INK)
@@ -174,17 +181,17 @@ func _skill_row(y: float, i: int) -> Dictionary:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bg)
 	var box := Panel.new()
-	box.position = Vector2(6, 10)
-	box.size = Vector2(96, 96)
+	box.position = Vector2(6, 8)
+	box.size = Vector2(80, 80)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
-	var icon := UiKit.icon_rect(root, Vector2(22, 26), Vector2(64, 64), "skill/burst")
-	var name := UiKit.label(root, Vector2(120, 4), Vector2(520, 48), 30)
+	var icon := UiKit.icon_rect(root, Vector2(18, 20), Vector2(56, 56), "skill/burst")
+	var name := UiKit.label(root, Vector2(104, 0), Vector2(536, 44), 28)
 	name.add_theme_color_override("font_color", UiTheme.INK)
-	var trigger := UiKit.label(root, Vector2(650, 10), Vector2(244, 40), 22, HORIZONTAL_ALIGNMENT_CENTER)
+	var trigger := UiKit.label(root, Vector2(650, 6), Vector2(244, 36), 22, HORIZONTAL_ALIGNMENT_CENTER)
 	trigger.add_theme_stylebox_override("normal", _round_box(UiTheme.INK, 20))
 	trigger.add_theme_color_override("font_color", Color.WHITE)
-	var desc := UiKit.label(root, Vector2(120, 52), Vector2(774, SKILL_DESC_H), 24)
+	var desc := UiKit.label(root, Vector2(104, 42), Vector2(790, SKILL_DESC_H), 24)
 	desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_color_override("font_color", DESC_INK)

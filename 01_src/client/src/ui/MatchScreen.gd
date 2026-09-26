@@ -473,7 +473,7 @@ func _skill_fx(ev: Dictionary) -> void:
 	var coin := 0
 	for u in session.sim.state.placed_units_by_id():
 		if u.id == ev["unit_id"]:
-			for s: SkillDef in u.def.skills:
+			for s: SkillDef in u.def.all_skills:
 				if s.id == ev["skill_id"]:
 					coin = s.coin
 	effect_layer.skill_fx(ev, {"unit": suv.body_center(), "enemies": enemies, "allies": allies,
