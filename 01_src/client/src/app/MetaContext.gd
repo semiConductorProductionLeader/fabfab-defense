@@ -227,8 +227,10 @@ func claim_pass_all(cb: Callable) -> void:
 	if server != null:
 		_request("pass_claim_all", {}, cb)
 		return
+	# 성공 = 받을 칸이 있었음 (서버와 같게: 항목이 비어도 칸은 받은 것, 리뷰 사소 1)
+	var n := SeasonPass.claimable_count(profile, meta, now())
 	var items := SeasonPass.claim_all(profile, meta, defs, now(), rng)
-	_local_done(not items.is_empty(), {"items": items}, cb)
+	_local_done(n > 0, {"items": items}, cb)
 
 
 ## 메시지 함 새로 받기 (179 §4). 서버면 mail_list, 아니면 게임 안 우편

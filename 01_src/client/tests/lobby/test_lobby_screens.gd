@@ -2046,6 +2046,12 @@ func test_pass_claim_all_hidden_when_nothing() -> void:
 	t3.refresh()
 	assert_true(t3.claim_all_button.disabled, "기다리는 동안 막힘")
 	t3._claim_all_waiting = false
+	# 실패(받을 것 없음 DENIED)면 기다림이 풀리고 결과 창은 안 뜬다
+	var t4 := _pass_tab(0)
+	t4._claim_all()
+	assert_false(t4._claim_all_waiting)
+	assert_false(t4.claim_all_button.disabled)
+	assert_false(_lobby_now().box_result.visible)
 
 
 func test_pass_claim_all_merged_result() -> void:

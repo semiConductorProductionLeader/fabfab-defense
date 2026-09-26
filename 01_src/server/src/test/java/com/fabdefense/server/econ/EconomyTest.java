@@ -383,6 +383,11 @@ class EconomyTest {
         assertEquals(Map.of("kind", "gold", "amount", 200L), items.get(0), "1단계 무료부터");
         assertEquals(List.of(1L, 2L), ((Map<?, ?>) data(c).get("pass")).get("claimed_free"));
         assertEquals("DENIED", send("A", "{'id':3,'op':'pass_claim_all'}").get("code"));
+        now += 24 * HOUR; // 다음 날 (광고 하루 기준)
+        String id3 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(50L, ((Map<?, ?>) result("A", id3, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"),
+                "날이 바뀌면 다시");
     }
 
     @Test
