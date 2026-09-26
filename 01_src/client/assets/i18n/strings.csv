@@ -23,6 +23,7 @@ RESULT_FAST,빠른 보스 처치 {n},Fast boss kills {n},ボス速攻撃破 {n}
 RETRY,다시 하기,Play again,もう一度
 CLOSE,닫기,Close,閉じる
 SELL,판매 +{n},Sell +{n},売却 +{n}
+PARTNER_UNIT,동료 유닛,Partner's unit,仲間のユニット
 GRADE_0,커먼,Common,コモン
 GRADE_1,언커먼,Uncommon,アンコモン
 GRADE_2,레어,Rare,レア
@@ -32,10 +33,6 @@ ATK_0,단일,Single,単体
 ATK_1,범위,Area,範囲
 ATK_2,관통,Pierce,貫通
 ATK_3,지원,Support,支援
-INFO_DAMAGE,피해 {n},Damage {n},ダメージ {n}
-INFO_DAMAGE_NEXT,피해 {n} → {m},Damage {n} → {m},ダメージ {n} → {m}
-INFO_RANGE,사거리 {n}칸,Range {n} tiles,射程 {n}マス
-INFO_INTERVAL,공격 간격 {n}초,Attack every {n}s,攻撃間隔 {n}秒
 INFO_SKILLS,스킬,Skills,スキル
 STAT_DAMAGE,피해,Damage,ダメージ
 STAT_RANGE,사거리,Range,射程
