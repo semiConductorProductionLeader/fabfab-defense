@@ -42,7 +42,8 @@ func test_wave_conversion() -> void:
 	# 21웨이브부터 웨이브마다 10%씩 더 (복리 강화에 맞춤, 113 §3; 20웨이브까지는 그대로 — 중간 레벨이 약해지지 않게)
 	assert_eq(defs.waves[19].hp_bp, 23300)
 	assert_eq(defs.waves[20].hp_bp, 27200, "24700 × 1.1")
-	assert_eq(defs.waves[29].hp_bp, 74600, "37300 × 2.0")
+	assert_eq(defs.waves[28].hp_bp, 68200, "35900 × 1.9")
+	assert_eq(defs.waves[29].hp_bp, 37300, "최종 보스는 원래 값 (115 §1: 전설 6렙 수준에서 깬다)")
 	assert_eq(w1.entries[0]["enemy_index"], defs.enemy_by_id["basic"].index)
 	assert_true(defs.waves[9].is_boss)
 
