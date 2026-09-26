@@ -150,5 +150,10 @@
   "bottom": 18,
   "side": 18,
   "top": 16
+ },
+ "pcb_board": {
+  "bottom": 36,
+  "side": 36,
+  "top": 36
  }
 }

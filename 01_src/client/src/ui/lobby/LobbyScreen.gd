@@ -195,8 +195,10 @@ func _build_tabs() -> void:
 			c = pass_tab
 		c.position = Vector2(0, 140)
 		c.size = Vector2(1080, 1580)
-		# 크림 카드 위 탭은 크림 테마 (63 §2, 리뷰 I-1). 전투 탭은 카드 없음
-		if i != TAB_BATTLE:
+		# 크림 카드 위 탭은 크림 테마 (63 §2, 리뷰 I-1). 전투 탭은 카드 없음. 유닛 탭은 어두운 PCB 판 위라 기본 테마 (163 §3)
+		if i == TAB_UNITS:
+			c.theme = UiTheme.shared()
+		elif i != TAB_BATTLE:
 			c.theme = UiTheme.on_cream()
 		add_child(c)
 		tabs.append(c)
@@ -262,6 +264,10 @@ func select_tab(i: int) -> void:
 	var changed := i != tab
 	tab = i
 	tab_card.visible = i != TAB_BATTLE
+	# 유닛 탭 뒤는 PCB 회로판, 다른 탭은 크림 판 (163 §3). 바뀔 때만 끼운다
+	var board := "pcb_board" if i == TAB_UNITS else "panel_cream"
+	if tab_card.get_theme_stylebox("panel").resource_name != board:
+		tab_card.add_theme_stylebox_override("panel", UiTheme.pcb_box() if i == TAB_UNITS else UiTheme.panel_box(UiTheme.CARD))
 	for j in tabs.size():
 		tabs[j].visible = j == i
 		tab_buttons[j].set_pressed_no_signal(j == i)

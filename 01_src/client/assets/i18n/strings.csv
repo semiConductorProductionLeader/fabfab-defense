@@ -160,12 +160,12 @@ BONUS_SPD,공격 속도,Attack speed,攻撃速度
 BONUS_POWER,스킬 위력,Skill power,スキル威力
 BONUS_PROC,스킬 발동 확률,Skill chance,スキル発動率
 FAC_CLEANROOM_FILTER,클린룸 필터,Cleanroom filter,クリーンルームフィルター
-FAC_GOLD_WIRE,골드 본딩 와이어,Gold bonding wire,金ボンディングワイヤー
-FAC_PROBE_CARD,프로브 카드,Probe card,プローブカード
+FAC_GOLD_WIRE,와이어 본더,Wire bonder,ワイヤーボンダー
+FAC_PROBE_CARD,프로브 스테이션,Probe station,プローバー
 FAC_CHILLER,칠러,Chiller,チラー
 FAC_ION_IMPLANTER,이온 주입기,Ion implanter,イオン注入装置
 FAC_ETCH_CHAMBER,에칭 챔버,Etch chamber,エッチングチャンバー
-FAC_WAFER_CASSETTE,웨이퍼 카세트,Wafer cassette,ウェーハカセット
+FAC_WAFER_CASSETTE,웨이퍼 이송 로봇,Wafer transfer robot,ウェーハ搬送ロボット
 FAC_EFFECT,카운터 한도 +{n},Counter limit +{n},カウンター上限 +{n}
 FAC_EFFECT_GOLD,판 보상 골드 +{n},Match gold +{n},対戦報酬ゴールド +{n}
 FAC_EFFECT_BOSS_TIME,보스 제한 시간 +{n}초,Boss time limit +{n}s,ボス制限時間 +{n}秒

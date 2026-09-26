@@ -1314,8 +1314,9 @@ func test_title_belts_in_front_layer() -> void:
 ## 63 §2·리뷰 I-1: 크림 카드 위에 놓이는 상점·유닛·패스 탭 글자도 크림 테마 (INK, 외곽선 없음)
 func test_card_tabs_use_cream_theme() -> void:
 	var l := _lobby()
-	for t: Control in [l.shop_tab, l.units_tab, l.pass_tab]:
+	for t: Control in [l.shop_tab, l.pass_tab]:
 		assert_eq(t.theme, UiTheme.on_cream())
+	assert_eq(l.units_tab.theme, UiTheme.shared(), "유닛 탭은 어두운 PCB 판 위 (163 §3)")
 	assert_null(l.battle_tab.theme, "전투 탭은 카드 없음")
 
 

@@ -47,7 +47,7 @@ func test_apply_adds_pass_xp() -> void:
 	assert_eq(SeasonPass.tier(p, meta, E), 1)
 
 
-## 149 §3: 골드 본딩 와이어·프로브 카드 보너스 (지급 전 보상값에, 내림)
+## 149 §3: 와이어 본더·프로브 스테이션 보너스 (지급 전 보상값에, 내림)
 func test_boosted_by_relics() -> void:
 	var r := {"gold": 601, "xp": 99}
 	assert_eq(MatchRewards.boosted(p, meta, r), r)

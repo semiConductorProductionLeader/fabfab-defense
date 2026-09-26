@@ -225,7 +225,7 @@ func test_item_text() -> void:
 	assert_eq(LobbyModel.item_text({"kind": "cards", "amount": 3, "unit_id": "silicon"}, vd), "실리콘 카드 3")
 	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "min": 3, "max": 6}, vd), "설비 부품 3~6")
 	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "min": 10, "max": 10}, vd), "설비 부품 10")
-	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "amount": 4, "facility_id": "gold_wire"}, vd), "골드 본딩 와이어 부품 4")
+	assert_eq(LobbyModel.item_text({"kind": "relic_shards", "amount": 4, "facility_id": "gold_wire"}, vd), "와이어 본더 부품 4")
 
 
 func test_counter_limit() -> void:

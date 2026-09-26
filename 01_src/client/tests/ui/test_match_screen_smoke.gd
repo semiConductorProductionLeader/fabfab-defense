@@ -447,7 +447,7 @@ func test_back_clears_peek_first() -> void:
 	assert_false(screen.menu.visible, "메뉴는 다음 뒤로 가기에서")
 
 
-## 151 §5: 웨이퍼 카세트 → 보관함 칸 수 = 두 플레이어 중 큰 값, 슬롯도 7칸까지
+## 151 §5: 웨이퍼 이송 로봇 → 보관함 칸 수 = 두 플레이어 중 큰 값, 슬롯도 7칸까지
 func test_bench_bar_follows_relic_bench() -> void:
 	var c := TestSim.config(11, true)
 	c.relic_levels = [{"wafer_cassette": 26}, {}]

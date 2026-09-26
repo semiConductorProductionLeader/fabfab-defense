@@ -197,6 +197,17 @@ static func card_box(grade: int) -> StyleBox:
 	return sb
 
 
+## 유닛 탭 뒤 PCB 회로판 (163 §3): 가운데 무늬를 가로·세로로 잘라 반복한다. 스킨이 없으면 크림 판
+static func pcb_box() -> StyleBox:
+	var sb := kit_box("pcb_board", CARD)
+	if not sb is StyleBoxTexture:
+		return panel_box(CARD)
+	(sb as StyleBoxTexture).axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	(sb as StyleBoxTexture).axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.resource_name = "pcb_board"
+	return sb
+
+
 ## 스타일의 부품 이름 (kit.json에 있는 스킨이면), 아니면 ""
 static func kit_name(sb: StyleBox) -> String:
 	var tex: Texture2D = (sb as StyleBoxTexture).texture if sb is StyleBoxTexture else null
