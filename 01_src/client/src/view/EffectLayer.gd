@@ -89,7 +89,7 @@ func float_text(pos: Vector2, text: String, color: Color = Color.WHITE, duration
 
 const SKILL_SEC := 0.45
 const RING_SEC := 0.35
-const ZIGZAG_SEC := 0.25
+const ZIGZAG_SEC := 0.3
 const FLASH_SEC := 0.25
 const COIN_ICON := "res://assets/sprites/ui/coin.png"
 
@@ -190,7 +190,7 @@ func zigzag(points: Array, color: Color) -> void:
 		return
 	var l := Line2D.new()
 	l.set_meta("zigzag", points.size())
-	l.width = 5
+	l.width = 9
 	l.default_color = color
 	var out := PackedVector2Array([points[0]])
 	for i in range(1, points.size()):
@@ -201,9 +201,14 @@ func zigzag(points: Array, color: Color) -> void:
 			out.append(a.lerp(b, k / 4.0) + side * randf_range(-14.0, 14.0))
 		out.append(b)
 	l.points = out
+	var core := Line2D.new()
+	core.width = 3
+	core.default_color = Color(1, 1, 1, 0.95)
+	core.points = out
+	l.add_child(core)
 	add_child(l)
 	var tw := l.create_tween()
-	tw.tween_property(l, "modulate:a", 0.0, ZIGZAG_SEC)
+	tw.tween_property(l, "modulate:a", 0.0, ZIGZAG_SEC).set_ease(Tween.EASE_IN)
 	tw.tween_callback(l.queue_free)
 
 
