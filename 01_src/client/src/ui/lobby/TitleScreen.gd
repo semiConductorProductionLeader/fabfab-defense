@@ -8,8 +8,15 @@ signal start_pressed
 const BLINK_SEC := 0.9
 ## "터치해서 시작" 패널 윗변 ~ 화면 아래끝 거리
 const TAP_BOTTOM := 200.0
-## 게임 이름 흔들림 (45 §3-4)
-const TITLE_Y := 300.0
+## 로고(엠블럼 + 게임 이름) 흔들림 (45 §3-4, 137 §3)
+const LOGO_Y := 110.0
+## 엠블럼 확대 (160×112 → 480×336)
+const EMBLEM_SCALE := 3.0
+## 엠블럼 아래끝과 글자 윗변이 겹치는 만큼
+const EMBLEM_OVERLAP := 30.0
+const TITLE_FONT := 120
+const TITLE_MIN_FONT := 64
+const TITLE_W := 1000.0
 const TITLE_BOB := 8.0
 const TITLE_BOB_SEC := 3.0
 
@@ -22,6 +29,10 @@ var ambient_back: AmbientLayer
 ## 마을 앞: 김·반짝이·드론·눈 깜빡임 (45 §3, 47 §4)
 var ambient: AmbientLayer
 var title_label: Label
+## 엠블럼 + 이름 묶음 (함께 흔들린다)
+var logo: Control
+## 로고 그림. 파일이 없으면 null (글자만)
+var emblem: TextureRect
 var _time := 0.0
 var _content: Control
 var _tap: Label
@@ -30,8 +41,8 @@ var tap_pill: Panel
 var _blink: Tween
 
 
-## sky_path·town_path: 층 그림 (테스트가 누락을 흉내 낸다)
-func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TITLE_TOWN) -> void:
+## sky_path·town_path·emblem_path: 층·로고 그림 (테스트가 누락을 흉내 낸다)
+func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TITLE_TOWN, emblem_path: String = UiTheme.LOGO_EMBLEM) -> void:
 	size = Vector2(1080, 1920)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UiTheme.shared()
@@ -58,10 +69,29 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 	_content.size = size
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
-	title_label = UiKit.label(_content, Vector2(40, TITLE_Y), Vector2(1000, 200), 96, HORIZONTAL_ALIGNMENT_CENTER)
+	logo = Control.new()
+	logo.position = Vector2(0, LOGO_Y)
+	logo.size = Vector2(size.x, 600)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(logo)
+	var text_y := 0.0
+	if ResourceLoader.exists(emblem_path):
+		emblem = TextureRect.new()
+		emblem.texture = load(emblem_path)
+		emblem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		emblem.stretch_mode = TextureRect.STRETCH_SCALE
+		emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emblem.size = emblem.texture.get_size() * EMBLEM_SCALE
+		emblem.position = Vector2((size.x - emblem.size.x) / 2.0, 0)
+		emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		logo.add_child(emblem)
+		text_y = emblem.size.y - EMBLEM_OVERLAP
+	title_label = UiKit.label(logo, Vector2((size.x - TITLE_W) / 2.0, text_y), Vector2(TITLE_W, 180), TITLE_FONT, HORIZONTAL_ALIGNMENT_CENTER)
 	title_label.text = tr("GAME_TITLE")
 	title_label.add_theme_color_override("font_color", UiTheme.ACCENT)
-	title_label.add_theme_constant_override("outline_size", 12)
+	title_label.add_theme_color_override("font_outline_color", UiTheme.INK)
+	title_label.add_theme_constant_override("outline_size", 18)
+	_fit_title()
 	tap_pill = UiKit.panel(_content, Vector2(270, 1720), Vector2(540, 120), UiTheme.CARD)
 	tap_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tap = UiKit.label(tap_pill, Vector2(0, 0), Vector2(540, 100), 48, HORIZONTAL_ALIGNMENT_CENTER)
@@ -69,6 +99,7 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 
 
 func _ready() -> void:
+	_fit_title()  # 트리에 들어와 실제 테마 글꼴로 다시 잰다
 	_blink = create_tween().set_loops()
 	_blink.tween_property(_tap, "modulate:a", 0.35, BLINK_SEC)
 	_blink.tween_property(_tap, "modulate:a", 1.0, BLINK_SEC)
@@ -83,7 +114,16 @@ func advance(delta: float) -> void:
 	_time += delta
 	ambient_back.advance(delta)
 	ambient.advance(delta)
-	title_label.position.y = TITLE_Y + TITLE_BOB * sin(TAU * _time / TITLE_BOB_SEC)
+	logo.position.y = LOGO_Y + TITLE_BOB * sin(TAU * _time / TITLE_BOB_SEC)
+
+
+## 긴 이름(일본어)은 폭에 맞춰 글자를 줄인다 (137 §3)
+func _fit_title() -> void:
+	var font := title_label.get_theme_font(&"font")
+	var fs := UiTheme.fs(TITLE_FONT)
+	while fs > UiTheme.fs(TITLE_MIN_FONT) and font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > TITLE_W:
+		fs = maxi(fs - 4, UiTheme.fs(TITLE_MIN_FONT))
+	title_label.add_theme_font_size_override("font_size", fs)
 
 
 func blink_tween() -> Tween:

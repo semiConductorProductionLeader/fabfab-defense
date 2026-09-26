@@ -252,6 +252,9 @@ const LOBBY_BG := "res://assets/sprites/bg/lobby_bg.png"
 ## 타이틀 층 (47 §2): 하늘 / 마을(하늘 투명). 없으면 TITLE_BG 한 장
 const TITLE_SKY := "res://assets/sprites/bg/title/sky.png"
 const TITLE_TOWN := "res://assets/sprites/bg/title/town.png"
+## 로고 엠블럼·앱 아이콘 (8z 구현사항 137 §2)
+const LOGO_EMBLEM := "res://assets/sprites/ui/logo_emblem.png"
+const APP_ICON := "res://assets/sprites/ui/app_icon.png"
 
 
 ## 그림 배경: 화면을 덮게 늘림(긴 화면은 좌우를 조금 자름), 최근접. 그림이 없으면 그라데이션 (43 §3)

@@ -1069,12 +1069,14 @@ func test_title_ambient_layer_above_background() -> void:
 func test_title_advance_moves_layer_and_bobs_title() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
-	assert_eq(t.title_label.position.y, 300.0)
+	# 137 §3: 엠블럼과 글자가 한 묶음(logo)으로 흔들린다
+	var y0 := TitleScreen.LOGO_Y
+	assert_eq(t.logo.position.y, y0)
 	t.advance(0.75)  # 3초 주기의 1/4: sin(π/2) = 1 → +8
 	assert_almost_eq(t.ambient.time, 0.75, 0.001)
-	assert_almost_eq(t.title_label.position.y, 308.0, 0.01)
+	assert_almost_eq(t.logo.position.y, y0 + 8.0, 0.01)
 	t.advance(1.5)  # 3/4 주기
-	assert_almost_eq(t.title_label.position.y, 292.0, 0.01)
+	assert_almost_eq(t.logo.position.y, y0 - 8.0, 0.01)
 
 
 func test_title_fit_height_fits_layer() -> void:
@@ -1387,3 +1389,97 @@ func test_pass_premium_button_text_fits_all_locales() -> void:
 		var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		assert_lte(tw, cw, "%s: %s (fs %d)" % [loc, b.text, fs])
 	TranslationServer.set_locale(prev)
+
+
+# ---- 8z 제목·로고 (구현사항 137) ----
+
+func test_game_title_in_three_languages() -> void:
+	var prev := TranslationServer.get_locale()
+	var want := {"ko": "팹팹 디펜스", "en": "FabFab Defense", "ja": "ファブファブ ディフェンス"}
+	for loc: String in want:
+		TranslationServer.set_locale(loc)
+		assert_eq(tr("GAME_TITLE"), want[loc], loc)
+	TranslationServer.set_locale(prev)
+
+
+func test_title_logo_emblem_above_text() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_not_null(t.emblem)
+	assert_eq(t.emblem.texture.resource_path, UiTheme.LOGO_EMBLEM)
+	assert_eq(t.emblem.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(t.emblem.get_parent(), t.logo)
+	assert_eq(t.title_label.get_parent(), t.logo)
+	assert_almost_eq(t.emblem.position.x + t.emblem.size.x / 2.0, 540.0, 1.0, "가운데")
+	assert_lte(t.emblem.position.y + t.emblem.size.y - 40.0, t.title_label.position.y, "엠블럼이 글자 위 (조금 겹쳐도 됨)")
+	assert_gte(t.title_label.get_theme_font_size("font_size"), UiTheme.fs(100), "한국어·영어는 크게")
+
+
+func test_title_text_fits_width_in_all_languages() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t: TitleScreen = autofree(TitleScreen.new())
+		add_child(t)
+		var fs := t.title_label.get_theme_font_size("font_size")
+		var w := t.title_label.get_theme_font(&"font").get_string_size(t.title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_lte(w, TitleScreen.TITLE_W, "%s 폭 안" % loc)
+	TranslationServer.set_locale(prev)
+
+
+## 138 최종 리뷰 I2: 트리에 들어간 뒤 라벨이 글자만큼 커져도 줄이는 기준은 TITLE_W
+func test_title_refit_in_tree_uses_box_width() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	t.title_label.text = "ファブファブ ディフェンス ファブ"
+	t._fit_title()
+	var fs := t.title_label.get_theme_font_size("font_size")
+	var w := t.title_label.get_theme_font(&"font").get_string_size(t.title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	assert_true(w <= TitleScreen.TITLE_W or fs == UiTheme.fs(TitleScreen.TITLE_MIN_FONT), "폭 %d 글자 %d" % [w, fs])
+
+
+func test_title_without_emblem_keeps_text() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new(UiTheme.TITLE_SKY, UiTheme.TITLE_TOWN, "res://no/emblem.png"))
+	add_child(t)
+	assert_null(t.emblem)
+	assert_eq(t.title_label.text, tr("GAME_TITLE"))
+
+
+func test_app_name_and_icon() -> void:
+	assert_eq(ProjectSettings.get_setting("application/config/name"), "FabFab Defense")
+	assert_eq(ProjectSettings.get_setting("application/config/icon"), UiTheme.APP_ICON)
+	var icon := (load(UiTheme.APP_ICON) as Texture2D).get_image()
+	assert_eq(icon.get_width(), icon.get_height(), "정사각")
+	var em := (load(UiTheme.LOGO_EMBLEM) as Texture2D).get_image()
+	assert_eq(em.get_pixel(0, 0).a, 0.0, "엠블럼 배경 투명")
+
+
+## 138 최종 리뷰 I1: 이름을 바꿔도 PC 저장 폴더(user://)는 예전 이름 그대로
+func test_user_dir_kept_after_rename() -> void:
+	assert_true(ProjectSettings.get_setting("application/config/use_custom_user_dir", false))
+	assert_eq(ProjectSettings.get_setting("application/config/custom_user_dir_name", ""), "Godot/app_userdata/Realtime Defense", "예전 기본 경로와 같게 (PC)")
+
+
+## 138 최종 리뷰 I3: 안드로이드 런처 아이콘은 크기별 원본을 직접 준다 (늘려서 뭉개지지 않게)
+func test_android_launcher_icons() -> void:
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://export_presets.cfg"), OK)
+	var want := {"main_192x192": 192, "adaptive_foreground_432x432": 432, "adaptive_background_432x432": 432}
+	for sec in ["preset.0.options", "preset.1.options"]:
+		for key in want:
+			var path: String = cfg.get_value(sec, "launcher_icons/" + key, "")
+			assert_true(ResourceLoader.exists(path), "%s %s" % [sec, key])
+			if ResourceLoader.exists(path):
+				assert_eq((load(path) as Texture2D).get_width(), want[key], key)
+	# 적응형 앞면: 불투명 픽셀이 보이는 원(지름 72/108) 밖으로 거의 나가지 않는다
+	var fg := (load("res://assets/sprites/ui/app_icon_fg_432.png") as Texture2D).get_image()
+	var out := 0
+	var total := 0
+	for y in 432:
+		for x in 432:
+			if fg.get_pixel(x, y).a > 0.0:
+				total += 1
+				if Vector2(x + 0.5, y + 0.5).distance_to(Vector2(216, 216)) > 144.0:
+					out += 1
+	assert_gt(total, 0)
+	assert_lt(float(out) / max(total, 1), 0.01, "원 밖 %d/%d" % [out, total])
