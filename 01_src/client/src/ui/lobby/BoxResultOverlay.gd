@@ -328,11 +328,11 @@ func _add_tile(i: int, item: Dictionary, pos: Vector2) -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = col
 		sb.set_corner_radius_all(18)
-		sb.shadow_color = Color(col, 0.9)
-		sb.shadow_size = 26
+		sb.shadow_color = Color(col.lightened(0.2), 1.0)
+		sb.shadow_size = 40
 		aura.add_theme_stylebox_override("panel", sb)
-		aura.position = pos + Vector2(6, 6)
-		aura.size = TILE - Vector2(12, 12)
+		aura.position = pos - Vector2(4, 4)
+		aura.size = TILE + Vector2(8, 8)
 		aura.pivot_offset = aura.size / 2.0
 		aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		aura.visible = false
@@ -574,7 +574,7 @@ func _apply() -> void:
 ## 테두리 빛은 숨 쉬듯 (1.6초 주기)
 func _apply_aura(i: int) -> void:
 	var aura: Control = auras[i]
-	aura.modulate.a = (0.55 + 0.45 * sin(_t * TAU / 1.6)) * tiles[i].modulate.a
+	aura.modulate.a = (0.75 + 0.25 * sin(_t * TAU / 1.6)) * tiles[i].modulate.a
 
 
 func _scroll_to(i: int) -> void:
