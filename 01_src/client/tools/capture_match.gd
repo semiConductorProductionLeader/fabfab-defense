@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -17,6 +17,7 @@ var _lobby_t: Array[float] = []
 var _lobby: LobbyScreen
 var _units: Array = ["copper", "silicon", "gold", "germanium"]
 var _detail := ""
+var _no_guide := false
 
 
 func _initialize() -> void:
@@ -35,6 +36,8 @@ func _initialize() -> void:
 			_lobby_t = _lobby_t.slice(0, 4)
 		if a.begins_with("--locale="):
 			_locale = a.substr(9)
+		if a == "--no-guide":
+			_no_guide = true
 		if a.begins_with("--detail="):
 			_detail = a.substr(9)
 		if a.begins_with("--units="):
@@ -121,6 +124,8 @@ func _show_lobby() -> void:
 	app.auto_boot = false
 	root.add_child(app)
 	app.boot(PackedStringArray())
+	if _no_guide:
+		c.finish_guide()
 	if _locale != "":
 		TranslationServer.set_locale(_locale)
 	var l := app.show_lobby()

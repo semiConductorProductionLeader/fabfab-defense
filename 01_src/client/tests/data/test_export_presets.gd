@@ -50,3 +50,9 @@ func test_version_codes_in_step() -> void:
 	assert_gte(r, 1)
 	assert_eq(r, d, "--bump가 둘을 같이 올린다")
 	assert_eq(cfg.get_value(_section("Android Release") + ".options", "version/name"), cfg.get_value(_section("Android") + ".options", "version/name"))
+
+
+## 147 §3: 스토어 앱 id (올린 뒤 못 바꾼다). 세 프리셋 모두 같다
+func test_package_name_is_store_id() -> void:
+	for n in ["Android", "Android Emulator", "Android Release"]:
+		assert_eq(cfg.get_value(_section(n) + ".options", "package/unique_name"), "com.factoryjam.fabfabdefense", n)
