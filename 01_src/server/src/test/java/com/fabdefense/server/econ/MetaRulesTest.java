@@ -399,6 +399,35 @@ class MetaRulesTest {
     }
 
     @Test
+    void passHasNoFacilityParts() {
+        // 175 §1: 패스 부품 자리는 다이아
+        for (int t = 1; t <= 30; t++) {
+            for (boolean prem : new boolean[] {false, true}) {
+                assertNotEquals("relic_shards", MetaRules.passReward(D, t, prem).get("kind").asString(), t + " " + prem);
+            }
+        }
+        assertEquals("diamonds", MetaRules.passReward(D, 4, false).get("kind").asString());
+        assertEquals(30, MetaRules.passReward(D, 4, false).get("min").asInt());
+        assertEquals("diamonds", MetaRules.passReward(D, 4, true).get("kind").asString());
+        assertEquals(50, MetaRules.passReward(D, 4, true).get("min").asInt());
+    }
+
+    @Test
+    void starterPackPartsGoToRandomFacility() {
+        // 175 §2: 부품 10개를 설비 하나에, 설비는 무작위
+        java.util.Set<String> got = new java.util.HashSet<>();
+        for (int s = 0; s < 12; s++) {
+            ProfileDoc p = ProfileDoc.start(D);
+            assertTrue(MetaRules.grantProduct(p, D, "starter_pack", EPOCH, new java.util.SplittableRandom(s)));
+            List<String> ids = p.facilityShards.entrySet().stream().filter(e -> e.getValue() > 0).map(Map.Entry::getKey).toList();
+            assertEquals(1, ids.size());
+            assertEquals(10L, p.facilityShards.get(ids.get(0)));
+            got.add(ids.get(0));
+        }
+        assertTrue(got.size() > 1, "시드마다 다른 설비가 나올 수 있다");
+    }
+
+    @Test
     void maxSpeedByPremium() {
         ProfileDoc p = ProfileDoc.start(D);
         assertEquals(2, MetaRules.maxSpeed(p, D, EPOCH));

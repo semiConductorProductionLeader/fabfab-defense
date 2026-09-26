@@ -948,6 +948,9 @@ func test_shop_featured_banner() -> void:
 	assert_eq(icons.size(), app.ctx.meta.product("starter_pack")["grants"].size())
 	for ic: TextureRect in icons:
 		assert_not_null(ic.texture, "리뷰 I-1: 받는 것마다 아이콘 (유물 조각은 그 유물 그림)")
+	# 175 §2: 무작위 설비 부품이 든 결제 상품은 배너에 확률을 적는다
+	assert_not_null(s.featured_note)
+	assert_eq(s.featured_note.text, LobbyModel.relic_each_text(app.ctx.meta))
 	assert_eq(s.featured_card.position.y, s.content.get_children().map(func(c: Control) -> float: return c.position.y).min(), "맨 위")
 	app.ctx.profile.starter_pack_bought = true
 	var l := _lobby_now()

@@ -418,6 +418,9 @@ func test_relic_next_text() -> void:
 func test_item_icon() -> void:
 	assert_eq(LobbyModel.item_icon({"kind": "gold"}), "res://assets/sprites/ui/cur_gold.png")
 	assert_eq(LobbyModel.item_icon({"kind": "relic_shards", "facility_id": "gold_wire"}), "res://assets/sprites/ui/relic_gold_wire.png")
+	# 175 §2: 무작위 부품은 물음표 설비 그림
+	assert_eq(LobbyModel.item_icon({"kind": "relic_shards", "min": 10, "max": 10}), "res://assets/sprites/ui/relic_any.png")
+	assert_true(ResourceLoader.exists("res://assets/sprites/ui/relic_any.png"))
 
 
 ## 165 §3: 희귀도 — 골드·다이아 0, 카드는 등급, 설비 부품·상자 2, 코어 4
