@@ -121,8 +121,8 @@ func advance(delta: float) -> void:
 func _fit_title() -> void:
 	var font := title_label.get_theme_font(&"font")
 	var fs := UiTheme.fs(TITLE_FONT)
-	while fs > UiTheme.fs(TITLE_MIN_FONT) and font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > title_label.size.x:
-		fs -= 4
+	while fs > UiTheme.fs(TITLE_MIN_FONT) and font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > TITLE_W:
+		fs = maxi(fs - 4, UiTheme.fs(TITLE_MIN_FONT))
 	title_label.add_theme_font_size_override("font_size", fs)
 
 

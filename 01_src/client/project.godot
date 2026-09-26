@@ -17,6 +17,8 @@ boot_splash/bg_color=Color(1, 1, 1, 1)
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/sprites/ui/app_icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Realtime Defense"
 
 [debug]
 
