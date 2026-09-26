@@ -957,10 +957,39 @@ func test_battle_tab_button_kinds() -> void:
 	assert_eq(lobby.theme, UiTheme.shared())
 
 
-func test_title_blinks() -> void:
+## 시작 버튼: 크게 숨 쉬고(가운데 기준), 빛줄기가 버튼을 가로질러 지나간다
+func test_title_start_button_pulses_and_shines() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
-	assert_true(t.blink_tween().is_valid())
+	var x0 := t.shine.position.x
+	t.advance(TitleScreen.SHINE_SEC / 3.0)
+	assert_gt(t.shine.position.x, x0, "빛줄기가 오른쪽으로 지나간다")
+	assert_eq(t.tap_pill.pivot_offset, t.tap_pill.size / 2.0, "가운데 기준으로 커진다")
+	t.advance(TitleScreen.PULSE_SEC / 4.0 - TitleScreen.SHINE_SEC / 3.0)
+	assert_gt(t.tap_pill.scale.x, 1.02, "숨 들이쉼")
+	t.advance(TitleScreen.PULSE_SEC / 2.0)
+	assert_lt(t.tap_pill.scale.x, 1.0, "숨 내쉼")
+	assert_true(t.tap_pill.clip_contents, "빛줄기는 버튼 밖으로 안 나간다")
+	assert_eq(t.shine.get_parent(), t.tap_pill)
+	assert_eq(t.tap_chips.size(), 2, "양옆 칩")
+	for c in t.tap_chips:
+		assert_eq(c.get_parent(), t.tap_pill)
+	var box := Rect2(t._tap.position, t._tap.size)
+	assert_false(box.intersects(Rect2(t.tap_chips[0].position, t.tap_chips[0].size)), "글자와 칩이 안 겹친다")
+	assert_false(box.intersects(Rect2(t.tap_chips[1].position, t.tap_chips[1].size)))
+
+
+## 긴 일본어도 칩 사이 칸에 들어간다
+func test_title_start_text_fits_all_locales() -> void:
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t: TitleScreen = autofree(TitleScreen.new())
+		add_child(t)
+		var fs := t._tap.get_theme_font_size("font_size")
+		var w := t._tap.get_theme_font(&"font").get_string_size(t._tap.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_lte(w, t._tap.size.x, loc)
+		assert_gte(fs, UiTheme.fs(40), loc + " 너무 작아지지 않음")
+	TranslationServer.set_locale("ko")
 
 
 # ---- 7e 공장 배경 (구현사항 43 §3) ----
@@ -969,11 +998,12 @@ func test_title_factory_background() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
 	assert_eq(t._bg.texture.resource_path, UiTheme.TITLE_SKY, "47 §4: 하늘 층")
-	assert_eq(t.tap_pill.position, Vector2(270, 1720), "언덕 위 알약 패널")
-	assert_eq(t.tap_pill.size, Vector2(540, 120))
-	assert_eq(t._tap.get_parent(), t.tap_pill, "글자는 패널 안")
-	assert_eq(UiTheme.kit_name(t.tap_pill.get_theme_stylebox("panel")), "panel_cream")
-	assert_almost_eq(t.tap_pill.get_theme_stylebox("panel").modulate_color.a, UiTheme.CARD_ALPHA, 0.001)
+	assert_eq(t.tap_pill.size, Vector2(640, 150), "큰 시작 버튼")
+	assert_eq(t.tap_pill.position, Vector2(220, 1920 - TitleScreen.TAP_BOTTOM), "언덕 위 가운데")
+	assert_eq(t._tap.get_parent(), t.tap_pill, "글자는 버튼 안")
+	assert_eq(UiTheme.kit_name(t.tap_pill.get_theme_stylebox("panel")), "btn_orange", "주황 버튼 스킨")
+	assert_eq(t._tap.get_theme_color("font_color"), Color.WHITE)
+	assert_gte(t._tap.get_theme_constant("outline_size"), 12, "굵은 테두리 글자")
 	assert_false("art" in t, "옛 타이틀 그림 없음")
 
 
@@ -982,9 +1012,9 @@ func test_title_tap_pill_stays_near_bottom_on_tall_screen() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
 	t.fit_height(2424)
-	assert_eq(t._content.position.y + t.tap_pill.position.y, 2424.0 - 200.0)
+	assert_eq(t._content.position.y + t.tap_pill.position.y, 2424.0 - TitleScreen.TAP_BOTTOM)
 	t.fit_height(1920)
-	assert_eq(t._content.position.y + t.tap_pill.position.y, 1720.0)
+	assert_eq(t._content.position.y + t.tap_pill.position.y, 1920.0 - TitleScreen.TAP_BOTTOM)
 
 
 func test_lobby_background_and_tab_card() -> void:

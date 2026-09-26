@@ -1,13 +1,25 @@
 class_name TitleScreen
 extends Control
 ## 타이틀 (구현사항 15 §5, 33 §6-4, 43 §3-1, 45 §3, 47 §4): 공장 마을 그림을 층으로 나눠
-## 하늘 → 구름(뒤층) → 마을 → 김·드론·깜빡임(앞층) + 흔들리는 게임 이름 + 깜빡이는 "터치해서 시작". 아무 곳이나 누르면 로비.
+## 하늘 → 구름(뒤층) → 마을 → 김·드론·깜빡임(앞층) + 흔들리는 게임 이름 + 숨 쉬는 "터치해서 시작" 버튼. 아무 곳이나 누르면 로비.
 
 signal start_pressed
 
-const BLINK_SEC := 0.9
-## "터치해서 시작" 패널 윗변 ~ 화면 아래끝 거리
-const TAP_BOTTOM := 200.0
+## "터치해서 시작" 버튼 윗변 ~ 화면 아래끝 거리
+const TAP_BOTTOM := 215.0
+const TAP_SIZE := Vector2(640, 150)
+const TAP_FONT := 60
+## 버튼 숨쉬기 (가운데 기준 확대·축소)
+const PULSE_SEC := 1.6
+const PULSE_AMP := 0.05
+## 빛줄기: 버튼을 가로지르는 데 걸리는 시간, 다음 줄기까지 쉬는 시간
+const SHINE_SEC := 0.7
+const SHINE_REST := 1.8
+const SHINE_W := 70.0
+## 양옆 칩 크기·흔들림
+const CHIP := 64.0
+const CHIP_BOB := 6.0
+const CHIP_X := 20.0
 ## 로고(엠블럼 + 게임 이름) 흔들림 (45 §3-4, 137 §3)
 const LOGO_Y := 110.0
 ## 엠블럼 확대 (160×112 → 480×336)
@@ -36,9 +48,12 @@ var emblem: TextureRect
 var _time := 0.0
 var _content: Control
 var _tap: Label
-## "터치해서 시작" 뒤 반투명 알약 패널 (43 §3-1, 그림 위에서 읽히게)
+## "터치해서 시작" 주황 버튼 (그림 위에서 눈에 띄게)
 var tap_pill: Panel
-var _blink: Tween
+## 버튼을 가로지르는 빛줄기
+var shine: ColorRect
+## 글자 양옆에서 통통 튀는 칩
+var tap_chips: Array[TextureRect] = []
 
 
 ## sky_path·town_path·emblem_path: 층·로고 그림 (테스트가 누락을 흉내 낸다)
@@ -92,17 +107,51 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 	title_label.add_theme_color_override("font_outline_color", UiTheme.INK)
 	title_label.add_theme_constant_override("outline_size", 18)
 	_fit_title()
-	tap_pill = UiKit.panel(_content, Vector2(270, 1720), Vector2(540, 120), UiTheme.CARD)
+	_build_tap()
+
+
+func _build_tap() -> void:
+	tap_pill = Panel.new()
+	tap_pill.position = Vector2((size.x - TAP_SIZE.x) / 2.0, 1920.0 - TAP_BOTTOM)
+	tap_pill.size = TAP_SIZE
+	tap_pill.pivot_offset = TAP_SIZE / 2.0
+	tap_pill.clip_contents = true
 	tap_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tap = UiKit.label(tap_pill, Vector2(0, 0), Vector2(540, 100), 48, HORIZONTAL_ALIGNMENT_CENTER)
+	tap_pill.add_theme_stylebox_override("panel", UiTheme.kit_box("btn_orange", UiTheme.ACCENT))
+	_content.add_child(tap_pill)
+	shine = ColorRect.new()
+	shine.color = Color(1, 1, 1, 0.35)
+	shine.size = Vector2(SHINE_W, TAP_SIZE.y * 2.0)
+	shine.rotation = deg_to_rad(20)
+	shine.position = Vector2(-SHINE_W * 3.0, -TAP_SIZE.y / 2.0)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tap_pill.add_child(shine)
+	# 스킨 아래 그림자 두께만큼 글자를 위로 (버튼 윗면 가운데)
+	var text_x := CHIP_X + CHIP + 12.0
+	_tap = UiKit.label(tap_pill, Vector2(text_x, 0), Vector2(TAP_SIZE.x - text_x * 2.0, TAP_SIZE.y - 14), TAP_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	_tap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_tap.text = tr("TAP_TO_START")
+	_tap.add_theme_color_override("font_color", Color.WHITE)
+	_tap.add_theme_color_override("font_outline_color", UiTheme.INK)
+	_tap.add_theme_constant_override("outline_size", 14)
+	UiKit.fit(_tap, TAP_FONT)
+	var chip_tex := UiKit.icon("chip")
+	for side in [0, 1]:
+		var c := TextureRect.new()
+		c.texture = chip_tex
+		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		c.size = Vector2(CHIP, CHIP)
+		c.position = Vector2(CHIP_X if side == 0 else TAP_SIZE.x - CHIP_X - CHIP, (TAP_SIZE.y - 14 - CHIP) / 2.0)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tap_pill.add_child(c)
+		tap_chips.append(c)
 
 
 func _ready() -> void:
 	_fit_title()  # 트리에 들어와 실제 테마 글꼴로 다시 잰다
-	_blink = create_tween().set_loops()
-	_blink.tween_property(_tap, "modulate:a", 0.35, BLINK_SEC)
-	_blink.tween_property(_tap, "modulate:a", 1.0, BLINK_SEC)
+	UiKit.fit(_tap, TAP_FONT)
 
 
 func _process(delta: float) -> void:
@@ -115,6 +164,14 @@ func advance(delta: float) -> void:
 	ambient_back.advance(delta)
 	ambient.advance(delta)
 	logo.position.y = LOGO_Y + TITLE_BOB * sin(TAU * _time / TITLE_BOB_SEC)
+	var s := 1.0 + PULSE_AMP * sin(TAU * _time / PULSE_SEC)
+	tap_pill.scale = Vector2(s, s)
+	var cycle := fmod(_time, SHINE_SEC + SHINE_REST)
+	var from := -SHINE_W * 3.0
+	shine.position.x = from + (TAP_SIZE.x - from) * minf(cycle / SHINE_SEC, 1.0)
+	var base_y := (TAP_SIZE.y - 14 - CHIP) / 2.0
+	for i in tap_chips.size():
+		tap_chips[i].position.y = base_y - CHIP_BOB * absf(sin(TAU * _time / PULSE_SEC + i * PI / 2.0))
 
 
 ## 긴 이름(일본어)은 폭에 맞춰 글자를 줄인다 (137 §3)
@@ -124,10 +181,6 @@ func _fit_title() -> void:
 	while fs > UiTheme.fs(TITLE_MIN_FONT) and font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > TITLE_W:
 		fs = maxi(fs - 4, UiTheme.fs(TITLE_MIN_FONT))
 	title_label.add_theme_font_size_override("font_size", fs)
-
-
-func blink_tween() -> Tween:
-	return _blink
 
 
 ## 긴 화면: 입력 영역은 세로 전체, 글자는 1920 기준 그대로 세로 가운데 (구현사항 17 §5a)
