@@ -366,12 +366,19 @@ func step(delta: float) -> void:
 			exit_requested.emit("disconnected")
 
 
+## 다시 연결 창 말고 모든 창을 닫는다 (레시피북은 쌓인 창까지)
+func close_overlays() -> void:
+	for n in overlay_root.get_children():
+		if n is RecipeOverlay:
+			(n as RecipeOverlay).dismiss()
+		elif n is Overlay and n != reconnect:
+			(n as Overlay).close()
+
+
 ## 끊긴 쪽 (27 §6): 판을 멈추고 마감(지금 + 대기)까지 다시 연결한다
 func _begin_reconnect() -> void:
 	guide_view.hide_step()
-	for n in overlay_root.get_children():
-		if n is Overlay and n != reconnect:
-			(n as Overlay).close()
+	close_overlays()
 	_rejoin_deadline = ctx.now() + ResumeStore.WAIT_SEC
 	_rejoiner = ctx.new_rejoiner()
 	_rejoiner.rejoined.connect(func(res: Dictionary) -> void:

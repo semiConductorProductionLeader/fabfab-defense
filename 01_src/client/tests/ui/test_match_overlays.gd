@@ -643,3 +643,20 @@ func test_legendary_materials_clear_button() -> void:
 			for j in r.ingredients.size():
 				var c := ro.material_cell(r.index, j)
 				assert_lte(c.position.x + c.size.x, b.position.x - 10.0, "%s 재료 %d" % [r.result, j])
+
+
+## 리뷰 I1: 다시 연결할 때 창을 모두 닫으면 쌓인 창과 레시피북이 함께 닫힌다
+func test_close_overlays_closes_whole_recipe_stack() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
+	screen.close_overlays()
+	assert_eq(ro.stack_depth(), 0)
+	assert_false(ro.visible)
+
+
+## 127 §2: 판 결과·새 판으로 숨기면 쌓인 창도 비운다
+func test_hiding_recipe_book_clears_stack() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
+	ro.visible = false
+	assert_eq(ro.stack_depth(), 0)

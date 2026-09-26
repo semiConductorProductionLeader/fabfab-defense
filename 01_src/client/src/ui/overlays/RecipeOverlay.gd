@@ -81,6 +81,20 @@ func close() -> void:
 	super.close()
 
 
+## 쌓인 창까지 한 번에 닫는다 (다시 연결 등으로 창을 모두 닫을 때)
+func dismiss() -> void:
+	_stack.clear()
+	_rebuild_sub()
+	super.close()
+
+
+## 숨겨지면(판 결과·새 판) 쌓인 창을 비운다 (127 §2)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible and not _stack.is_empty():
+		_stack.clear()
+		_rebuild_sub()
+
+
 func select_grade(g: int) -> void:
 	grade = g
 	for i in GRADES.size():
