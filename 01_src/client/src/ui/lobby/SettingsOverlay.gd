@@ -2,6 +2,7 @@ class_name SettingsOverlay
 extends Overlay
 ## 설정 (구현사항 15 §5): 언어(자동/한국어/English/日本語), 사운드, 진동. 값은 프로필에 저장.
 ## 라이선스 버튼 (구현사항 41 §4a), 패치노트 버튼 (179 §4)
+## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -9,6 +10,11 @@ signal locale_changed
 signal license_requested
 ## 패치노트를 열어 달라 (179 §4)
 signal patch_notes_requested
+## 이 제공자로 로그인 연결을 해 달라 (181 §5)
+signal link_requested(provider: String)
+
+## 계정 줄이 있을 때 더하는 높이
+const ACCOUNT_ROW := 120
 
 const LOCALE_NAMES := {"": "LANG_AUTO", "ko": "한국어", "en": "English", "ja": "日本語"}
 
@@ -19,11 +25,15 @@ var sound_button: Button
 var vibration_button: Button
 var license_button: Button
 var patch_notes_button: Button
+## "google" | "apple" → Button (계정 줄이 없으면 비어 있다)
+var account_buttons := {}
 
 
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
-	build_panel(Vector2(90, 400), Vector2(900, 1070), tr("SETTINGS"))
+	var providers: Array = ctx.social.providers() if ctx.can_link() else []
+	var extra := 0 if providers.is_empty() else ACCOUNT_ROW
+	build_panel(Vector2(90, 400 - extra / 2), Vector2(900, 1070 + extra), tr("SETTINGS"))
 	var l := UiKit.label(panel, Vector2(30, 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
 	var i := 0
@@ -37,9 +47,18 @@ func setup(p_ctx: MetaContext) -> void:
 	vibration_button = UiKit.button(panel, Vector2(30, 690), Vector2(840, 120), "", 38)
 	sound_button.pressed.connect(_toggle.bind("sound"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
-	patch_notes_button = UiKit.button(panel, Vector2(30, 840), Vector2(840, 90), tr("PATCH_NOTES"), 34)
+	var n := providers.size()
+	for k in n:
+		var p: String = providers[k]
+		var w := (840 - 20 * (n - 1)) / n
+		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), 840), Vector2(w, 100), "", 34)
+		b.pressed.connect(func() -> void: link_requested.emit(p))
+		account_buttons[p] = b
+	if n > 0:
+		ctx.account_changed.connect(refresh)
+	patch_notes_button = UiKit.button(panel, Vector2(30, 840 + extra), Vector2(840, 90), tr("PATCH_NOTES"), 34)
 	patch_notes_button.pressed.connect(func() -> void: patch_notes_requested.emit())
-	license_button = UiKit.button(panel, Vector2(30, 950), Vector2(840, 90), tr("LICENSES"), 34)
+	license_button = UiKit.button(panel, Vector2(30, 950 + extra), Vector2(840, 90), tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
 	refresh()
 
@@ -50,6 +69,17 @@ func refresh() -> void:
 		locale_buttons[k].set_pressed_no_signal(s.get("locale", "") == k)
 	sound_button.text = "%s: %s" % [tr("SOUND"), tr("ON" if s.get("sound", true) else "OFF")]
 	vibration_button.text = "%s: %s" % [tr("VIBRATION"), tr("ON" if s.get("vibration", true) else "OFF")]
+	for p: String in account_buttons:
+		var linked := ctx.linked.has(p)
+		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())
+		account_buttons[p].disabled = linked
+
+
+## 열 때 연결 상태를 새로 받는다 (181 §5)
+func open() -> void:
+	super.open()
+	if not account_buttons.is_empty():
+		ctx.refresh_account()
 
 
 func _set_locale(k: String) -> void:

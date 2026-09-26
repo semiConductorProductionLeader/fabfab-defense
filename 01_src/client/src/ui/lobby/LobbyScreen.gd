@@ -140,6 +140,7 @@ func _init(p_ctx: MetaContext) -> void:
 	wafer_chip_button.pressed.connect(open_wafers)
 	settings.license_requested.connect(licenses.open)
 	settings.patch_notes_requested.connect(patch_notes.open)
+	settings.link_requested.connect(_link_account)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD"))
@@ -153,6 +154,20 @@ func _init(p_ctx: MetaContext) -> void:
 	ctx.purchase_finished.connect(_on_purchase_finished)
 	ctx.request_failed.connect(_on_request_failed)
 	select_tab(TAB_BATTLE)
+
+
+## 구글·애플 로그인 연결 (181 §5). 다른 계정에 붙어 있으면 그 계정으로 바꿀지 묻는다
+func _link_account(provider: String) -> void:
+	ctx.link_social(provider, func(res: Dictionary) -> void:
+		if res["ok"]:
+			toast.show_text(tr("ACCOUNT_LINK_OK"))
+		elif res["code"] == "LINKED_ELSEWHERE":
+			var ticket: String = res["ticket"]
+			confirm.ask(tr("ACCOUNT_SWITCH_CONFIRM"), func() -> void:
+				ctx.switch_account(ticket, func(ok: bool) -> void:
+					toast.show_text(tr("ACCOUNT_SWITCH_OK" if ok else "ACCOUNT_LINK_FAIL"))))
+		elif res["code"] != "CANCELLED":
+			toast.show_text(tr("ACCOUNT_LINK_FAIL")))
 
 
 func _build_top_bar() -> void:
