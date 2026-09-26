@@ -36,6 +36,13 @@ class AdminMailControllerTest {
         return r;
     }
 
+    /** 몸을 요청에 싣는다 (컨트롤러가 검사 뒤에 직접 읽는다, 최종 리뷰 I-1) */
+    static MockHttpServletRequest req(String addr, String token, String body) {
+        MockHttpServletRequest r = req(addr, token);
+        r.setContent(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return r;
+    }
+
     static String j(String s) {
         return s.replace('\'', '"');
     }
@@ -46,7 +53,7 @@ class AdminMailControllerTest {
 
     @Test
     void sendsListsAndDeletes() {
-        var r = ctl.send(req("127.0.0.1", TOKEN), OK_BODY);
+        var r = ctl.send(req("127.0.0.1", TOKEN, OK_BODY));
         assertEquals(200, r.getStatusCode().value());
         String id = (String) r.getBody().get("id");
         assertTrue(id.startsWith("m"));
@@ -67,7 +74,7 @@ class AdminMailControllerTest {
 
     @Test
     void oneAccountAndNoExpiry() {
-        var r = ctl.send(req("127.0.0.1", TOKEN), j("{'to':'ACC1','title':{'ko':'t'},'body':{'ko':'b'},'items':[],'days':0}"));
+        var r = ctl.send(req("127.0.0.1", TOKEN, j("{'to':'ACC1','title':{'ko':'t'},'body':{'ko':'b'},'items':[],'days':0}")));
         assertEquals(200, r.getStatusCode().value());
         var m = store.mailsFor("ACC1", NOW_MS / 1000).get(0);
         assertEquals("ACC1", m.target());
@@ -78,11 +85,11 @@ class AdminMailControllerTest {
     @Test
     void refusesWithoutTokenOrFromOutside() {
         var off = new AdminMailController(store, DATA, new AdminProperties(""), () -> NOW_MS);
-        assertEquals(404, off.send(req("127.0.0.1", ""), OK_BODY).getStatusCode().value(), "토큰 설정이 없으면 막힘");
+        assertEquals(404, off.send(req("127.0.0.1", "", OK_BODY)).getStatusCode().value(), "토큰 설정이 없으면 막힘");
         assertEquals(404, off.list(req("127.0.0.1", null)).getStatusCode().value());
-        assertEquals(403, ctl.send(req("127.0.0.1", null), OK_BODY).getStatusCode().value());
-        assertEquals(403, ctl.send(req("127.0.0.1", "wrong"), OK_BODY).getStatusCode().value());
-        assertEquals(403, ctl.send(req("203.0.113.5", TOKEN), OK_BODY).getStatusCode().value(), "루프백만");
+        assertEquals(403, ctl.send(req("127.0.0.1", null, OK_BODY)).getStatusCode().value());
+        assertEquals(403, ctl.send(req("127.0.0.1", "wrong", OK_BODY)).getStatusCode().value());
+        assertEquals(403, ctl.send(req("203.0.113.5", TOKEN, OK_BODY)).getStatusCode().value(), "루프백만");
         assertEquals(403, ctl.delete(req("203.0.113.5", TOKEN), "m1").getStatusCode().value());
         assertEquals(List.of(), store.mailsFor("ACC1", NOW_MS / 1000));
     }
@@ -106,10 +113,18 @@ class AdminMailControllerTest {
                 "{'to':'*'," + base + ",'items':" + "[" + "{'kind':'gold','amount':1},".repeat(10) + "{'kind':'gold','amount':1}]}",
                 "{'to':'*','title':{'ko':'t'},'body':{'ko':'b'},'items':[],'days':-1}");
         for (String b : bad) {
-            var r = ctl.send(req("127.0.0.1", TOKEN), j(b));
+            var r = ctl.send(req("127.0.0.1", TOKEN, j(b)));
             assertEquals(400, r.getStatusCode().value(), b);
             assertTrue(r.getBody().containsKey("error"), b);
         }
+        assertEquals(List.of(), store.mailsFor("ACC1", NOW_MS / 1000));
+    }
+
+    /** 최종 리뷰 I-1: 큰 몸은 읽지 않고 거절 */
+    @Test
+    void rejectsOversizedBody() {
+        String big = "{\"to\":\"*\",\"pad\":\"" + "x".repeat(AdminMailController.MAX_BODY_BYTES) + "\"}";
+        assertEquals(413, ctl.send(req("127.0.0.1", TOKEN, big)).getStatusCode().value());
         assertEquals(List.of(), store.mailsFor("ACC1", NOW_MS / 1000));
     }
 }

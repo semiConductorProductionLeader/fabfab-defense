@@ -3,6 +3,8 @@ package com.fabdefense.server.admin;
 import com.fabdefense.server.econ.MetaData;
 import com.fabdefense.server.game.AccountStore;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -20,7 +22,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -52,11 +53,23 @@ public class AdminMailController {
         this.nowMs = nowMs;
     }
 
+    /** 몸은 검사를 통과한 뒤에 이 크기까지만 읽는다 (최종 리뷰 I-1: @RequestBody는 검사 전에 전부 읽는다) */
+    public static final int MAX_BODY_BYTES = 64 * 1024;
+
     @PostMapping
-    public ResponseEntity<Map<String, Object>> send(HttpServletRequest req, @RequestBody String body) {
+    public ResponseEntity<Map<String, Object>> send(HttpServletRequest req) {
         ResponseEntity<Map<String, Object>> denied = guard(req);
         if (denied != null) {
             return denied;
+        }
+        String body;
+        try {
+            body = readCapped(req);
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "body"));
+        }
+        if (body == null) {
+            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(Map.of("error", "body too large"));
         }
         MailAdmin.Mail m;
         try {
@@ -107,6 +120,17 @@ public class AdminMailController {
             return m;
         }).toList();
         return ResponseEntity.ok(Map.of("mails", out));
+    }
+
+    /** 너무 크면 null */
+    private static String readCapped(HttpServletRequest req) throws IOException {
+        if (req.getContentLengthLong() > MAX_BODY_BYTES) {
+            return null;
+        }
+        try (InputStream in = req.getInputStream()) {
+            byte[] b = in.readNBytes(MAX_BODY_BYTES + 1);
+            return b.length > MAX_BODY_BYTES ? null : new String(b, StandardCharsets.UTF_8);
+        }
     }
 
     /** null = 통과 */
