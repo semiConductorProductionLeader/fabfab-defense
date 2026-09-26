@@ -434,7 +434,7 @@ func test_server_purchase_finishes_after_reply() -> void:
 	var c := _server_ctx(conns)
 	_boot(c, conns)
 	var fin := []
-	c.purchase_finished.connect(func(id: String, granted: bool) -> void: fin.append([id, granted]))
+	c.purchase_finished.connect(func(id: String, granted: bool, items: Array) -> void: fin.append([id, granted, items]))
 	var d := c.profile.diamonds
 	assert_true(c.purchase("diamonds_s"))
 	assert_eq(c.purchase_pending, "diamonds_s", "서버 응답까지 기다린다")
@@ -447,9 +447,10 @@ func test_server_purchase_finishes_after_reply() -> void:
 	assert_eq(fin, [])
 	var server := Profile.new_from(c.meta)
 	server.diamonds = d + 120
-	_answer(c, conns, true, server, 2, {"items": []})
+	var got := [{"kind": "diamonds", "amount": 120}]
+	_answer(c, conns, true, server, 2, {"items": got})
 	assert_eq(c.purchase_pending, "")
-	assert_eq(fin, [["diamonds_s", true]])
+	assert_eq(fin, [["diamonds_s", true, got]], "175 리뷰 I-1: 서버가 준 것을 그대로")
 	assert_eq(c.profile.diamonds, d + 120)
 
 
@@ -472,11 +473,11 @@ func test_server_purchase_refused() -> void:
 	var c := _server_ctx(conns)
 	_boot(c, conns)
 	var fin := []
-	c.purchase_finished.connect(func(id: String, granted: bool) -> void: fin.append([id, granted]))
+	c.purchase_finished.connect(func(id: String, granted: bool, items: Array) -> void: fin.append([id, granted, items]))
 	c.purchase("diamonds_s")
 	c.advance(0.016)
 	_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "RECEIPT_INVALID"})
-	assert_eq(fin, [["diamonds_s", false]])
+	assert_eq(fin, [["diamonds_s", false, []]])
 	assert_eq(c.purchase_pending, "")
 
 

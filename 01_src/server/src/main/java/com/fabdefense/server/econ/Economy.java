@@ -204,8 +204,7 @@ public final class Economy {
         if (!store.addPurchase(tx, account, product, nowMs.getAsLong())) {
             return Outcome.fail("RECEIPT_INVALID"); // 다른 계정이 막 같은 거래를 넣었다
         }
-        MetaRules.grantProduct(p, data, product, now, rng);
-        return Outcome.ok(Map.of("items", List.of()));
+        return Outcome.ok(Map.of("items", MetaRules.grantProductItems(p, data, product, now, rng)));
     }
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */

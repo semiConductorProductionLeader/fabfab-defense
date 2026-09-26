@@ -219,15 +219,30 @@ class EconomyTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void starterPackPurchaseTellsWhichFacility() {
+        // 175 리뷰 I-1: 무작위 설비 부품 — 어느 설비인지 결과에 있다
+        Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'starter_pack','receipt':'fake:starter_pack:1'}");
+        assertEquals(true, r.get("ok"));
+        List<Map<String, Object>> items = (List<Map<String, Object>>) r.get("items");
+        Map<String, Object> shard = items.stream().filter(it -> "relic_shards".equals(it.get("kind"))).findFirst().orElseThrow();
+        assertEquals(10L, shard.get("amount"));
+        assertNotNull(shard.get("facility_id"));
+        assertEquals(3, items.size(), "다이아·골드·부품");
+    }
+
+    @Test
     void purchaseWithFakeReceipt() {
         Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
         assertEquals(true, r.get("ok"));
         assertEquals(220L, data(r).get("diamonds"));
-        assertEquals(List.of(), r.get("items"));
-        // 같은 영수증 다시 = 지급 없이 ok
+        // 175 리뷰 I-1: 받은 것을 돌려준다
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 120L)), r.get("items"));
+        // 같은 영수증 다시 = 지급 없이 ok (받은 것 없음)
         r = send("A", "{'id':2,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
         assertEquals(true, r.get("ok"));
         assertEquals(220L, data(r).get("diamonds"));
+        assertEquals(List.of(), r.get("items"));
         assertEquals(2L, r.get("rev"));
         // 다른 계정 영수증
         assertEquals("RECEIPT_INVALID",
