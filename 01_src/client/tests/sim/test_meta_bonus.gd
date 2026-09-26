@@ -26,6 +26,17 @@ func test_every_level_raises_damage() -> void:
 	assert_eq(_bonus(_sim({"silicon": 5}), 0, "silicon"), [5000, 0, 0, 0])
 
 
+## 최종 리뷰 I-1: 피해가 낮은 유닛(copper 8, gold 9)도 레벨마다 피해가 적어도 1 오른다 (정수 나눗셈 버림)
+func test_every_level_raises_damage_even_for_weak_units() -> void:
+	for id in ["copper", "gold", "silicon"]:
+		var prev := -1
+		for lv in range(1, 16):
+			var sim := _sim({id: lv})
+			var d := CombatSystem.unit_damage(sim.state, sim.defs, TestSim.give(sim, 0, id))
+			assert_gt(d, prev, "%s Lv %d" % [id, lv])
+			prev = d
+
+
 func test_milestones_accumulate() -> void:
 	# 레벨 (L−1)×1000 + 구간 (3: 피해 1000, 6: 커먼 고유 피해 1000, 9: 속도, 12: 고유 피해, 15: 피해·속도)
 	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [3000, 0, 0, 0])

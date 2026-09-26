@@ -12,9 +12,14 @@ static func cleanup_kills(state: MatchState, defs: Defs) -> void:
 			alive.append(e)
 			continue
 		dead.append(e)
+		# 처치 숫자(+n)는 플레이어 0이 실제로 받은 코인 (혼자 하기는 두 몫, 협동은 각자 한 몫)
+		var shown := 0
 		for p in state.players:
-			_payee(state, p).coins += e.def.reward
-		state.emit(SimConst.Ev.ENEMY_KILLED, {"enemy_id": e.id, "def_id": e.def.id, "loop": e.loop_id, "reward": e.def.reward})
+			var payee := _payee(state, p)
+			payee.coins += e.def.reward
+			if payee == state.players[0]:
+				shown += e.def.reward
+		state.emit(SimConst.Ev.ENEMY_KILLED, {"enemy_id": e.id, "def_id": e.def.id, "loop": e.loop_id, "reward": shown})
 	state.enemies = alive
 	for e in dead:
 		GimmickSystem.spawn_split_children(state, defs, e)

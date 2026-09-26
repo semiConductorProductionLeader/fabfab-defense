@@ -18,6 +18,18 @@ func test_solo_kill_reward_doubles_for_player_zero() -> void:
 	EconomySystem.cleanup_kills(sim.state, sim.defs)
 	assert_eq(sim.state.players[0].coins, before + e.def.reward * 2)
 	assert_eq(sim.state.players[1].coins, 0)
+	# 최종 리뷰: 처치 숫자(+n)는 실제로 받은 코인
+	var ev: Dictionary = sim.state.events.filter(func(x: Dictionary) -> bool: return x["type"] == SimConst.Ev.ENEMY_KILLED)[0]
+	assert_eq(ev["reward"], e.def.reward * 2)
+
+
+func test_coop_kill_event_reward_is_one_share() -> void:
+	var sim := TestSim.make(3, false)
+	var e := TestSim.add_enemy(sim, "basic", 0, 0, 1)
+	e.hp = 0
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
+	var ev: Dictionary = sim.state.events.filter(func(x: Dictionary) -> bool: return x["type"] == SimConst.Ev.ENEMY_KILLED)[0]
+	assert_eq(ev["reward"], e.def.reward)
 
 
 func test_coop_players_each_get_their_share() -> void:

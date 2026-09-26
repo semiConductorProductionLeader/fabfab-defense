@@ -31,12 +31,20 @@ static func from_dict(d: Dictionary, unit_by_id: Dictionary) -> UnitLevelDef:
 	return ul
 
 
+## 레벨 하나의 몫 (bp). 피해 보너스면 기본 피해가 낮은 유닛도 레벨마다 적어도 1 오르게 올림 (111 §3, 최종 리뷰 I-1)
+func level_step(u: UnitDef) -> int:
+	var step: int = per_level[1]
+	if per_level[0] == SimConst.MetaBonus.DMG and u.damage > 0:
+		step = maxi(step, (SimConst.BP + u.damage - 1) / u.damage)
+	return step
+
+
 ## 레벨 level인 유닛의 보너스 합 [dmg, spd, power, proc] (bp). 레벨은 1~max_level로 자른다.
 func bonus(u: UnitDef, level: int) -> Array[int]:
 	var out: Array[int] = [0, 0, 0, 0]
 	var lv := clampi(level, 1, max_level)
 	if not per_level.is_empty():
-		out[per_level[0]] += (lv - 1) * per_level[1]
+		out[per_level[0]] += (lv - 1) * level_step(u)
 	for m in milestones:
 		if m[0] > lv:
 			continue
