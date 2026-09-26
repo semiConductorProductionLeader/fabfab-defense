@@ -113,7 +113,9 @@ func _process(_delta: float) -> bool:
 		_show_lobby()
 	# 스크롤 캡처: 104·107·110에 옮기고 두 프레임 뒤 찍는다. 패스 탭은 열 때 받을 단계로 스크롤하므로(183 §3-7) 그 뒤에
 	if not _scrolls.is_empty() and _frame == 104:
-		_scroll0 = _find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical
+		var s0 := _find_scroll(_lobby.tabs[_lobby.tab])
+		if s0 != null:
+			_scroll0 = s0.scroll_vertical
 	for i in _scrolls.size():
 		if _frame == 104 + i * 3:
 			var sc := _find_scroll(_lobby.tabs[_lobby.tab])
@@ -123,7 +125,9 @@ func _process(_delta: float) -> bool:
 			_shots[_frame] = "lobby_s%d" % i
 	# 마지막 스크롤 캡처 뒤 처음 자리로 (리뷰 M-3: 고정 프레임이면 세 번째 캡처가 맨 위였다)
 	if not _scrolls.is_empty() and _frame == 104 + _scrolls.size() * 3:
-		_find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical = _scroll0
+		var s1 := _find_scroll(_lobby.tabs[_lobby.tab])
+		if s1 != null:
+			s1.scroll_vertical = _scroll0
 	if _frame == 118:
 		_app.show_title()
 	# 로비 시각 캡처 (139): 136에 로비를 다시 띄우고, 140+3i에 시각을 맞추고 두 프레임 뒤 찍는다

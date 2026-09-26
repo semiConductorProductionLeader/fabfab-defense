@@ -385,6 +385,8 @@ static func pass_item_amount(item: Dictionary) -> String:
 		n = int(item["count"])
 	elif item.has("min"):
 		n = int(item["min"])
+		if int(item.get("max", n)) != n:
+			return "×%d~%d" % [n, int(item["max"])]
 	return "×%d" % n
 
 

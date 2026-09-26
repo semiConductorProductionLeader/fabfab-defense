@@ -280,7 +280,7 @@ func refresh() -> void:
 	track_fill.visible = track_fill.size.y > 0.5
 	for i in nodes.size():
 		var on := i + 1 <= r
-		if nodes[i].texture.resource_path != (NODE_ON if on else NODE_OFF):
+		if nodes[i].texture == null or nodes[i].texture.resource_path != (NODE_ON if on else NODE_OFF):
 			nodes[i].texture = load(NODE_ON if on else NODE_OFF)
 	_live.clear()
 	for row in LobbyModel.tier_rows(p, ctx.meta, now):

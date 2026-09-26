@@ -723,6 +723,11 @@ func test_pass_track_fill() -> void:
 	assert_eq(t.nodes[2].texture.resource_path, PassTab.NODE_OFF)
 	var z := _pass_tab(0)
 	assert_lte(z.track_fill.size.y, 1.0, "0단계 0 경험치 → 빈 줄")
+	var h := _pass_tab(50)
+	assert_almost_eq(h.track_fill.position.y + h.track_fill.size.y, PassTab.LIST_PAD + 0.5 * (h.row_center_y(1) - PassTab.LIST_PAD), 1.0, "0단계 절반 → 첫 동그라미까지 절반")
+	var m := _pass_tab(100000)
+	assert_almost_eq(m.track_fill.position.y + m.track_fill.size.y, m.row_center_y(m.nodes.size()), 1.0, "최대 → 끝까지")
+	assert_eq(m.nodes[m.nodes.size() - 1].texture.resource_path, PassTab.NODE_ON)
 
 
 ## 183 §3-7: 탭을 열면 받을 단계 줄로, 받은 뒤 새로 그려도 그대로, 다른 탭에서 오면 다시

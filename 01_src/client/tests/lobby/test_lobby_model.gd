@@ -479,6 +479,7 @@ func test_pass_item_cells() -> void:
 	var box := {"kind": "box", "id": "legendary"}
 	assert_eq(LobbyModel.pass_item_name(box), tr("BOX_LEGENDARY"))
 	assert_eq(LobbyModel.pass_item_amount(box), "×1")
+	assert_eq(LobbyModel.pass_item_amount({"kind": "gold", "min": 100, "max": 300}), "×100~300", "범위면 item_text처럼 a~b (최종 리뷰 I1)")
 	assert_eq(LobbyModel.pass_item_icon(box), "res://assets/sprites/shop/box_legendary.png")
 	assert_eq(LobbyModel.pass_item_kit(box), "card_green")
 	var cores := {"kind": "cores", "min": 1, "max": 1}
