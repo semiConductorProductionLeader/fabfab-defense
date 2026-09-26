@@ -341,3 +341,77 @@ func test_skill_event_spawns_effect_fx() -> void:
 		assert_eq(line.points[line.points.size() - 1], ev.body_center())
 	if label:
 		assert_eq(label.modulate, SkillFx.color(SimConst.Effect.CHAIN))
+
+# ── 사거리 표시 (구현사항 123) ────────────────────────────────
+
+func _placed(zone: int, def_id: String, tile: int) -> UnitState:
+	var u := _state().new_unit(screen.defs.unit_by_id[def_id], zone)
+	u.tile = tile
+	_state().players[zone].tiles[tile] = u
+	screen.step(0.0)
+	return u
+
+
+func test_tap_placed_unit_shows_range() -> void:
+	var tile: int = screen.defs.map.zone_tiles[0][2]
+	var u := _placed(0, "silicon", tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_eq(screen.map_view.range_tile, tile)
+	var r := u.def.attack_range
+	assert_eq(screen.map_view.range_radius_px(), Vector2(r * 128 / 1000.0, r * 108 / 1000.0))
+	screen.debug_tap(Vector2(5, 5))
+	assert_eq(screen.map_view.range_tile, -1, "빈 곳을 누르면 지움")
+
+
+func test_bench_unit_has_no_range() -> void:
+	_give(0, "silicon", 0)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	assert_eq(screen.map_view.range_tile, -1)
+
+
+func test_range_stays_while_info_open() -> void:
+	var tile: int = screen.defs.map.zone_tiles[0][2]
+	_placed(0, "silicon", tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_true(screen.unit_info.visible)
+	assert_eq(screen.map_view.range_tile, tile, "정보 패널이 열린 동안")
+	screen.unit_info.close()
+	screen.step(0.0)
+	assert_eq(screen.map_view.range_tile, -1, "패널을 닫으면 지움")
+
+
+func test_partner_unit_first_tap_peeks_range() -> void:
+	screen.start(TestSim.config(11, false), 0)
+	var tile: int = screen.defs.map.zone_tiles[1][0]
+	_placed(1, "psu", tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_false(screen.unit_info.visible, "첫 탭은 사거리만 (패널이 가리지 않게)")
+	assert_eq(screen.map_view.range_tile, tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_true(screen.unit_info.visible, "한 번 더 = 정보 패널")
+	screen.unit_info.close()
+	screen.step(0.0)
+	assert_eq(screen.map_view.range_tile, -1)
+
+
+func test_partner_peek_cleared_by_other_tap() -> void:
+	screen.start(TestSim.config(11, false), 0)
+	var tile: int = screen.defs.map.zone_tiles[1][0]
+	_placed(1, "psu", tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	screen.debug_tap(Vector2(5, 5))
+	assert_eq(screen.map_view.range_tile, -1)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_false(screen.unit_info.visible, "엿보기가 풀린 뒤라 다시 첫 탭")
+
+
+func test_back_clears_peek_first() -> void:
+	screen.start(TestSim.config(11, false), 0)
+	var tile: int = screen.defs.map.zone_tiles[1][0]
+	_placed(1, "psu", tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	screen.back()
+	assert_eq(screen.map_view.range_tile, -1)
+	assert_false(screen.menu.visible, "메뉴는 다음 뒤로 가기에서")

@@ -192,3 +192,16 @@ func test_chevrons_reach_past_tile_end() -> void:
 			for tip in v._chevron_tips(t):
 				best = maxf(best, tip.dot(d))
 			assert_gte(best, far, "칸 %d phase %s" % [t, phase])
+
+
+## 123 §3·§4: 사거리 타원 (쿼터뷰 비례)
+func test_set_range_ellipse() -> void:
+	var v := _view(0)
+	var t: int = map.zone_tiles[0][0]
+	v.set_range(t, 2500)
+	assert_eq(v.range_tile, t)
+	assert_eq(v.range_radius_px(), Vector2(2500 * 128 / 1000.0, 2500 * 108 / 1000.0))
+	v.set_range(-1, 2500)
+	assert_eq(v.range_tile, -1)
+	v.set_range(t, 0)
+	assert_eq(v.range_tile, -1, "사거리 0은 지움")

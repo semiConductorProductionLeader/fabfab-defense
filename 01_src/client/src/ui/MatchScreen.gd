@@ -102,6 +102,8 @@ var _tutorial_wave := -1
 var selected := {"kind": "none"}
 ## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
 var _selected_unit: UnitState
+## 동료 배치 유닛 사거리 엿보기 칸 (구현사항 123 §2), 없으면 −1
+var _peek_tile := -1
 var _ghost: Sprite2D
 ## 보관함·버튼 줄 뒤 받침 (33 §4-5)
 var dock: Panel
@@ -410,6 +412,7 @@ func _refresh() -> void:
 	action_bar.refresh(st, defs, active_zone, HudModel.controlled_zones(st, session.local_player))
 	_refresh_overlays()
 	_check_selection()
+	_refresh_range()
 
 
 func submit(cmd: PackedInt32Array) -> void:
@@ -521,6 +524,7 @@ func _motion(pos: Vector2) -> void:
 		return
 	if not _dragging and not mapper.is_tap(_press_pos, pos):
 		_dragging = true
+		_peek_tile = -1
 		_set_selected({"kind": "none"})
 		_ghost.texture = vd.unit_texture(u.def.id)
 		if _ghost.texture:
@@ -568,6 +572,7 @@ func _on_zone() -> void:
 		return
 	active_zone = zones[(zones.find(active_zone) + 1) % zones.size()]
 	map_view.set_active_zone(active_zone)
+	_peek_tile = -1
 	_set_selected({"kind": "none"})
 	_refresh()
 
@@ -719,7 +724,8 @@ func back() -> void:
 		if n is Overlay and n.visible:
 			n.close()
 			return
-	if selected["kind"] != "none":
+	if selected["kind"] != "none" or _peek_tile >= 0:
+		_peek_tile = -1
 		_set_selected({"kind": "none"})
 		return
 	if session != null:
@@ -768,6 +774,7 @@ func _on_started() -> void:
 	_ad_waiting = false
 	for n: Control in overlay_root.get_children():
 		n.visible = false
+	_peek_tile = -1
 	_set_selected({"kind": "none"})
 	# 말풍선은 있는 구역에만 (혼자 하기 맵은 구역 하나)
 	for i in mini(_bubbles.size(), session.sim.defs.map.zone_tiles.size()):
@@ -857,10 +864,19 @@ func _on_tap(loc: Dictionary) -> void:
 	_set_selected(r["select"])
 	var info: Dictionary = r["info"]
 	var u := _unit_at(info)
+	var peeked := _peek_tile
+	_peek_tile = -1
 	if u == null:
+		_refresh_range()
+		return
+	# 동료 배치 유닛: 첫 탭 = 사거리 엿보기, 같은 칸 한 번 더 = 정보 패널 (구현사항 123 §2)
+	if info["kind"] == "tile" and not mapper.can_control(u.owner) and peeked != info["tile"]:
+		_peek_tile = info["tile"]
+		_refresh_range()
 		return
 	var sell_loc: int = info["tile"] if info["kind"] == "tile" else Cmd.bench_location(info["index"])
 	unit_info.show_unit(u, sell_loc, mapper.can_control(u.owner), session.sim.state, defs, vd)
+	_refresh_range()
 
 
 func _set_selected(sel: Dictionary) -> void:
@@ -875,6 +891,38 @@ func _set_selected(sel: Dictionary) -> void:
 	elif kind == "tile":
 		z = mapper.zone_of(sel["tile"])
 	map_view.set_drop_zone(z)
+	_refresh_range()
+
+
+## 사거리 타원 (구현사항 123 §2): 선택된 배치 칸, 없으면 정보 패널의 배치 칸
+func _refresh_range() -> void:
+	if _peek_tile >= 0 and (_unit_on_tile(_peek_tile) == null or _any_overlay_open()):
+		_peek_tile = -1
+	var tile := -1
+	if selected.get("kind", "none") == "tile":
+		tile = selected["tile"]
+	elif _peek_tile >= 0:
+		tile = _peek_tile
+	elif unit_info.visible and unit_info.location >= 0:
+		tile = unit_info.location
+	var u := _unit_on_tile(tile)
+	map_view.set_range(tile if u != null else -1, u.def.attack_range if u != null else 0)
+
+
+func _any_overlay_open() -> bool:
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			return true
+	return false
+
+
+func _unit_on_tile(tile: int) -> UnitState:
+	if tile < 0:
+		return null
+	for p in session.sim.state.players:
+		if p.tiles.has(tile):
+			return p.tiles[tile]
+	return null
 
 
 ## 선택한 유닛이 사라졌거나 오버레이가 열리면 선택을 푼다 (구현사항 21 §4)
@@ -1145,6 +1193,7 @@ func _finish_tutorial_ui() -> void:
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
 			n.visible = false
+	_peek_tile = -1
 	_set_selected({"kind": "none"})
 	ctx.profile.settings["tutorial_claim"] = true
 	_mark_guide_done()
