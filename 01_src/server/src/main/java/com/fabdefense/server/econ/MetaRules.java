@@ -37,8 +37,11 @@ public final class MetaRules {
         long gold = ul.get("upgrade_gold").get(i).longValue() * ul.get("grade_gold_bp").get(unit.grade()).longValue()
                 / 10000;
         boolean legendary = unit.grade() == LEGENDARY;
-        return new UnitCost(gold, legendary ? 0 : ul.get("upgrade_cards").get(i).longValue(),
-                legendary ? ul.get("upgrade_cores").get(i).longValue() : 0);
+        // 카드 = 곡선 × 등급 배율, 올림 (구현사항 131 §2)
+        long cards = legendary ? 0
+                : (ul.get("upgrade_cards").get(i).longValue() * ul.get("grade_cards_bp").get(unit.grade()).longValue()
+                        + 9999) / 10000;
+        return new UnitCost(gold, cards, legendary ? ul.get("upgrade_cores").get(i).longValue() : 0);
     }
 
     public static boolean upgradeUnit(ProfileDoc p, MetaData d, String unitId) {

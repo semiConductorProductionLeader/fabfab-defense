@@ -21,9 +21,30 @@ func _u(id: String) -> UnitDef:
 
 func test_cost_curve_and_grade_multiplier() -> void:
 	assert_eq(UnitUpgrade.cost(meta, _u("silicon"), 1), {"gold": 100, "cards": 2, "cores": 0})
-	assert_eq(UnitUpgrade.cost(meta, _u("silicon"), 14), {"gold": 5800, "cards": 50, "cores": 0})
+	assert_eq(UnitUpgrade.cost(meta, _u("silicon"), 14), {"gold": 5800, "cards": 130, "cores": 0})
 	assert_eq(UnitUpgrade.cost(meta, _u("cpu"), 1)["gold"], 200, "유니크 ×2.0")
 	assert_eq(UnitUpgrade.cost(meta, _u("server"), 1), {"gold": 300, "cards": 0, "cores": 1})
+	assert_eq(UnitUpgrade.cost(meta, _u("server"), 14)["cores"], 30)
+
+
+## 131 §2: 카드 수에 등급 배율 (커먼 1.0 · 언커먼 0.9 · 레어 0.75 · 유니크 0.6, 올림)
+func test_card_grade_multiplier_rounds_up() -> void:
+	assert_eq(UnitUpgrade.cost(meta, _u("alloy"), 14)["cards"], 117, "130 × 0.9")
+	assert_eq(UnitUpgrade.cost(meta, _u("transistor"), 14)["cards"], 98, "130 × 0.75 = 97.5 → 98")
+	assert_eq(UnitUpgrade.cost(meta, _u("cpu"), 14)["cards"], 78, "130 × 0.6")
+	assert_eq(UnitUpgrade.cost(meta, _u("cpu"), 1)["cards"], 2, "2 × 0.6 = 1.2 → 2")
+	assert_eq(UnitUpgrade.cost(meta, _u("transistor"), 2)["cards"], 3, "4 × 0.75")
+
+
+## 131 §1: 15레벨까지 합 — 커먼 카드 592장, 전설 코어 162개
+func test_totals_to_max_level() -> void:
+	var cards := 0
+	var cores := 0
+	for lv in range(1, 15):
+		cards += UnitUpgrade.cost(meta, _u("silicon"), lv)["cards"]
+		cores += UnitUpgrade.cost(meta, _u("server"), lv)["cores"]
+	assert_eq(cards, 592)
+	assert_eq(cores, 162)
 
 
 func test_upgrade_exact_resources_then_zero() -> void:

@@ -172,6 +172,7 @@ func test_cost_curves_length_14() -> void:
 	for k in ["upgrade_gold", "upgrade_cards", "upgrade_cores"]:
 		assert_eq(ul[k].size(), ul["max_level"] - 1, k)
 	assert_eq(ul["grade_gold_bp"].size(), 5)
+	assert_eq(ul["grade_cards_bp"].size(), 4, "커먼~유니크 (전설은 코어)")
 
 
 func test_every_legendary_has_unique_bonus() -> void:
