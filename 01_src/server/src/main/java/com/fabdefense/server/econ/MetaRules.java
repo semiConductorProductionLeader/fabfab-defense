@@ -615,8 +615,13 @@ public final class MetaRules {
     }
 
     public static boolean grantProduct(ProfileDoc p, MetaData d, String id, long now, RandomGenerator rng) {
+        return grantProductItems(p, d, id, now, rng) != null;
+    }
+
+    /** 상품 지급, 받은 항목을 돌려준다 (결과 창, 175 리뷰 I-1). 살 수 없으면 null */
+    public static List<Map<String, Object>> grantProductItems(ProfileDoc p, MetaData d, String id, long now, RandomGenerator rng) {
         if (!canBuy(p, d, id, now)) {
-            return false;
+            return null;
         }
         switch (id) {
             case "ad_free" -> p.adFree = true;
@@ -628,10 +633,11 @@ public final class MetaRules {
             default -> {
             }
         }
+        List<Map<String, Object>> got = new ArrayList<>();
         for (JsonNode it : d.product(id).get("grants")) {
-            grantItem(p, d, it, rng);
+            got.addAll(grantItem(p, d, it, rng));
         }
-        return true;
+        return got;
     }
 
     // ---- 판 설정 (13 §11, MatchSetup) ----

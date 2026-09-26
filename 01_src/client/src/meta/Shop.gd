@@ -64,7 +64,8 @@ static func can_buy(p: Profile, meta: MetaDefs, id: String, now: int) -> bool:
 
 
 ## 결제 성공 뒤 부른다. 살 수 없는 상품이면 false이고 아무것도 바뀌지 않는다
-static func grant_product(p: Profile, meta: MetaDefs, defs: Defs, id: String, now: int, rng: RandomNumberGenerator) -> bool:
+## out: 받은 항목을 덧붙인다 (결과 창, 175 리뷰 I-1)
+static func grant_product(p: Profile, meta: MetaDefs, defs: Defs, id: String, now: int, rng: RandomNumberGenerator, out: Array = []) -> bool:
 	if not can_buy(p, meta, id, now):
 		return false
 	match id:
@@ -75,5 +76,5 @@ static func grant_product(p: Profile, meta: MetaDefs, defs: Defs, id: String, no
 		"pass_premium":
 			SeasonPass.buy_premium(p, meta, now)
 	for it in meta.product(id)["grants"]:
-		BoxOpener.grant_item(p, meta, defs, it, rng)
+		out.append_array(BoxOpener.grant_item(p, meta, defs, it, rng))
 	return true

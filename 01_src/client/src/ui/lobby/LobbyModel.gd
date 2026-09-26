@@ -19,10 +19,10 @@ static func currency_icon(kind: String) -> String:
 	return "res://assets/sprites/ui/cur_%s.png" % ("wafer" if kind == "wafers" else kind)
 
 
-## 보상 항목 아이콘 경로: 유물 조각은 그 유물 그림 (149 리뷰 I-1), 나머지는 재화 아이콘
+## 보상 항목 아이콘 경로: 유물 조각은 그 유물 그림 (149 리뷰 I-1), 무작위면 물음표 설비 (175 §2), 나머지는 재화 아이콘
 static func item_icon(item: Dictionary) -> String:
-	if item["kind"] == "relic_shards" and item.has("facility_id"):
-		return relic_icon(item["facility_id"])
+	if item["kind"] == "relic_shards":
+		return relic_icon(item["facility_id"]) if item.has("facility_id") else "res://assets/sprites/ui/relic_any.png"
 	return currency_icon(item["kind"])
 
 

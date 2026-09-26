@@ -335,8 +335,11 @@ func _on_request_failed(_code: String) -> void:
 	toast.show_text(tr("SERVER_UNREACHABLE"))
 
 
-func _on_purchase_finished(_id: String, granted: bool) -> void:
+## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만
+func _on_purchase_finished(_id: String, granted: bool, items: Array) -> void:
 	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
+	if granted and not items.is_empty():
+		box_result.show_items(BoxOpener.merge(items, ctx.defs), "PURCHASE_DONE")
 
 
 ## Android 뒤로 가기 (구현사항 17 §5): 맨 위 오버레이를 닫고, 없으면 끝내기 확인

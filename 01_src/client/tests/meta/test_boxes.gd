@@ -212,7 +212,7 @@ func test_grant_fixed_relic() -> void:
 	assert_eq(p.shard_count("probe_card"), 50)
 
 
-## 리뷰 I-2: 결제 상품·패스의 유물 조각은 유물이 정해져 있다 (무작위는 확률을 공개하는 상자·뽑기만)
+## 149 리뷰 I-2 → 175 §2: 패스에는 부품이 없고, 결제 상품의 부품은 정한 설비이거나 무작위(배너에 확률 공개, 로비 테스트)
 func test_paid_and_pass_relic_items_are_fixed() -> void:
 	var ids: Array = meta.raw["facilities"].map(func(f: Dictionary) -> String: return f["id"])
 	var items := []
@@ -224,12 +224,13 @@ func test_paid_and_pass_relic_items_are_fixed() -> void:
 			items.append_array(v)
 		elif v is Dictionary:
 			items.append_array(v.values())
-	var n := 0
 	for it in items:
 		if it is Dictionary and it.get("kind") == "relic_shards":
-			n += 1
-			assert_has(ids, it.get("facility_id", ""), str(it))
-	assert_gt(n, 0)
+			assert_true(not it.has("facility_id") or ids.has(it["facility_id"]), str(it))
+	for k in meta.raw["pass"]:
+		var v: Variant = meta.raw["pass"][k]
+		for it in (v if v is Array else (v.values() if v is Dictionary else [])):
+			assert_ne(it.get("kind"), "relic_shards", "175 §1: 패스에는 부품이 없다")
 
 
 ## 173 §1: 설비 부품은 설비 뽑기로. 상자에는 부품이 없고, 각 상자 확률 합은 10000

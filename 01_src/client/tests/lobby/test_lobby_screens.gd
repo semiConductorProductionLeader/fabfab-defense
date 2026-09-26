@@ -567,6 +567,26 @@ func test_purchase_success_and_fail() -> void:
 	assert_eq(s.product_buttons["starter_pack"].text, tr("OWNED"))
 
 
+## 175 리뷰 I-1: 받은 것이 있는 결제는 결과 창으로 보여 준다 — 스타터 팩 부품은 어느 설비인지 이름이 나온다
+func test_purchase_shows_granted_items() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	s.product_buttons["starter_pack"].pressed.emit()
+	assert_true(l.box_result.visible)
+	var fid := ""
+	for k in app.ctx.profile.facility_shards:
+		if int(app.ctx.profile.facility_shards[k]) > 0:
+			fid = k
+	assert_ne(fid, "")
+	var name := tr("FAC_" + fid.to_upper())
+	assert_true(l.box_result.rows.any(func(r: Label) -> bool: return r.text.replace("\n", " ").contains(name)), "설비 이름: " + name)
+	assert_eq(l.box_result.title_label.text, tr("PURCHASE_DONE"))
+	l.box_result.skip()
+	l.box_result.close()
+	s.product_buttons["ad_free"].pressed.emit()
+	assert_false(l.box_result.visible, "받은 것이 없으면 알림만")
+
+
 func test_purchase_locks_while_pending() -> void:
 	var s := _shop()
 	var iap := app.ctx.iap as FakeIap
@@ -948,6 +968,9 @@ func test_shop_featured_banner() -> void:
 	assert_eq(icons.size(), app.ctx.meta.product("starter_pack")["grants"].size())
 	for ic: TextureRect in icons:
 		assert_not_null(ic.texture, "리뷰 I-1: 받는 것마다 아이콘 (유물 조각은 그 유물 그림)")
+	# 175 §2: 무작위 설비 부품이 든 결제 상품은 배너에 확률을 적는다
+	assert_not_null(s.featured_note)
+	assert_eq(s.featured_note.text, LobbyModel.relic_each_text(app.ctx.meta))
 	assert_eq(s.featured_card.position.y, s.content.get_children().map(func(c: Control) -> float: return c.position.y).min(), "맨 위")
 	app.ctx.profile.starter_pack_bought = true
 	var l := _lobby_now()

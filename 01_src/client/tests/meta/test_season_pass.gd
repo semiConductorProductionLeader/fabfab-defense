@@ -112,3 +112,12 @@ func test_max_speed_with_premium() -> void:
 	SeasonPass.buy_premium(p, meta, E)
 	assert_eq(SeasonPass.max_speed(p, meta, rules, E), 4)
 	assert_eq(SeasonPass.max_speed(p, meta, rules, E + D), 2, "다음 시즌이면 끝")
+
+
+## 175 §1: 패스에는 설비 부품이 없다. 부품 자리(4·9·14…단계)는 다이아
+func test_pass_has_no_facility_parts() -> void:
+	for t in range(1, 31):
+		for prem in [false, true]:
+			assert_ne(SeasonPass.reward(meta, t, prem)["kind"], "relic_shards", "%d단계 %s" % [t, prem])
+	assert_eq(SeasonPass.reward(meta, 4, false), {"kind": "diamonds", "min": 30, "max": 30})
+	assert_eq(SeasonPass.reward(meta, 4, true), {"kind": "diamonds", "min": 50, "max": 50})
