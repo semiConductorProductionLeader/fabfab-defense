@@ -49,6 +49,9 @@ func _initialize() -> void:
 		_shots.erase(110)
 		_shots[113] = "lobby"
 	DirAccess.make_dir_recursive_absolute(_out)
+	# 판 화면도 이 언어로 (판을 만들기 전에 정한다)
+	if _locale != "":
+		TranslationServer.set_locale(_locale)
 	_screen = load("res://scenes/Match.tscn").instantiate()
 	root.add_child(_screen)
 
