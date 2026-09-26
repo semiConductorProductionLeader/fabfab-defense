@@ -5,3 +5,5 @@ build/
 __pycache__/
 01_src/client/android/
 01_src/signing/
+01_src/client/android_plugins/**/.gradle/
+01_src/client/android_plugins/**/local.properties
