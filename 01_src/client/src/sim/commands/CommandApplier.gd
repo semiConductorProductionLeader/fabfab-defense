@@ -48,7 +48,7 @@ static func apply(state: MatchState, defs: Defs, c: PackedInt32Array) -> bool:
 		Cmd.SELL:
 			return PlacementSystem.sell(state, p, a)
 		Cmd.COMBINE:
-			return RecipeSystem.combine(state, defs, p, a)
+			return RecipeSystem.combine(state, defs, p, a, b == 1)
 		Cmd.UPGRADE_GRADE:
 			return UpgradeSystem.upgrade(state, defs, p, a)
 	return false

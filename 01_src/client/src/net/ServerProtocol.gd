@@ -2,8 +2,8 @@ class_name ServerProtocol
 extends RefCounted
 ## 서버 메시지 도우미 (구현사항 25 §4). 버전, matched 설정 변환.
 
-## 4: 서버가 재화를 계산하고 녹화를 재생해 보상을 준다 (구현사항 37). 3: 매칭에 로그인 (29 §1). 2: 재접속 (27 §1)
-const PROTOCOL := 4
+## 5: 한 번에 조합 COMBINE b = 1 (구현사항 125). 4: 서버가 재화를 계산하고 녹화를 재생해 보상을 준다 (구현사항 37). 3: 매칭에 로그인 (29 §1). 2: 재접속 (27 §1)
+const PROTOCOL := 5
 ## 광고 하루 기준 = KST 자정 (서버 econ.ad-day-offset-minutes 540과 같은 값, 37 §3)
 const AD_DAY_OFFSET_SEC := 32400
 

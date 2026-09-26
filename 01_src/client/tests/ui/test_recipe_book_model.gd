@@ -53,7 +53,7 @@ func test_duplicate_materials_need_two_units() -> void:
 	r.ingredients = ["silicon", "silicon", "copper"]
 	r.result = "transistor"
 	TestSim.give(sim, 0, "silicon", 0)
-	var row := RecipeBookModel.row(sim.state.players[0], r)
+	var row := RecipeBookModel.row(sim.state.players[0], sim.defs, r)
 	assert_eq(row["materials"].map(func(m: Dictionary) -> bool: return m["owned"]), [true, false, false])
 
 
@@ -62,3 +62,55 @@ func _row_for(result: String) -> Dictionary:
 		if r["result"] == result:
 			return r
 	return {}
+
+
+## 125 §4: 만들어 씀(2)·한 번에(deep)가 RecipeSystem.plan·combine과 같다
+func test_deep_row_marks_crafted_material() -> void:
+	var zt: Array = sim.defs.map.zone_tiles[0]
+	for id in ["cpu", "gpu", "ram"]:
+		TestSim.give(sim, 0, id)
+	for i in 3:
+		TestSim.put(sim, 0, ["capacitor", "diode", "pcb"][i], zt[i])
+	var row := _row_for("gaming_pc")
+	assert_eq(row["materials"].map(func(m: Dictionary) -> int: return m["state"]), [1, 1, 1, 2])
+	assert_true(row["deep"])
+	assert_true(row["can_combine"])
+	assert_true(RecipeSystem.combine(sim.state, sim.defs, sim.state.players[0], row["recipe_index"], true))
+
+
+func test_direct_row_is_not_deep() -> void:
+	for id in ["silicon", "germanium", "silicon_wafer"]:
+		TestSim.give(sim, 0, id)
+	var row := _row_for("transistor")
+	assert_false(row["deep"])
+	assert_true(row["can_combine"])
+
+
+func test_missing_subtree_cannot_combine() -> void:
+	for id in ["cpu", "gpu", "ram", "diode"]:
+		TestSim.give(sim, 0, id)
+	var row := _row_for("gaming_pc")
+	assert_eq(row["materials"][3]["state"], 0)
+	assert_false(row["can_combine"])
+
+
+## 리뷰 I1: 쓸 배치 유닛 수 (하위 재료 포함)를 미리 보여 준다
+func test_row_counts_placed_units_used() -> void:
+	var zt: Array = sim.defs.map.zone_tiles[0]
+	for id in ["cpu", "gpu", "ram"]:
+		TestSim.give(sim, 0, id)
+	for i in 5:
+		TestSim.put(sim, 0, ["diode", "pcb", "silicon", "indium", "substrate"][i], zt[i])
+	assert_eq(_row_for("gaming_pc")["placed_used"], 5)
+	assert_eq(_row_for("transistor")["placed_used"], 0, "못 만들면 0")
+
+
+func test_row_uses_bench_fallback_when_full() -> void:
+	var zt: Array = sim.defs.map.zone_tiles[0]
+	for id in ["silicon", "germanium", "silicon_wafer", "gold", "gold"]:
+		TestSim.give(sim, 0, id)
+	for i in 3:
+		TestSim.put(sim, 0, ["transistor", "ic", "pcb"][i], zt[i])
+	var row := _row_for("cpu")
+	assert_true(row["can_combine"])
+	assert_eq(row["placed_used"], 2)

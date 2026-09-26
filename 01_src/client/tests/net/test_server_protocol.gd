@@ -10,7 +10,7 @@ func test_logic_version_has_protocol_and_data_hash() -> void:
 
 func test_protocol_is_4_for_server_economy() -> void:
 	# 서버가 재화를 계산한다: profile_put을 쓰는 클라이언트와 섞이지 않게 (37 §7)
-	assert_true(ServerProtocol.logic_version().begins_with("p4-"))
+	assert_true(ServerProtocol.logic_version().begins_with("p5-"))
 	assert_eq(ServerProtocol.AD_DAY_OFFSET_SEC, 9 * 3600)
 
 

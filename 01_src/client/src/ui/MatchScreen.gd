@@ -618,7 +618,7 @@ func _build_overlays() -> void:
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
 	recipe_overlay.combine_pressed.connect(func(r: int) -> void:
-		submit(Cmd.make(Cmd.COMBINE, session.local_player, active_zone, r)))
+		submit(Cmd.make(Cmd.COMBINE, session.local_player, active_zone, r, 1)))  # 한 번에 조합 (125 §3)
 	upgrade_overlay.upgrade_pressed.connect(func(g: int) -> void:
 		submit(Cmd.make(Cmd.UPGRADE_GRADE, session.local_player, active_zone, g)))
 	unit_info.sell_pressed.connect(func(z: int, loc: int) -> void:

@@ -30,7 +30,7 @@ public final class Economy {
     private static final Logger log = LoggerFactory.getLogger(Economy.class);
     private static final ObjectMapper JSON = JsonMapper.builder().build();
     private static final int LOCKS = 256;
-    public static final String VERSION_PREFIX = "p4-";
+    public static final String VERSION_PREFIX = "p5-";
 
     private final AccountStore store;
     private final MetaData data;

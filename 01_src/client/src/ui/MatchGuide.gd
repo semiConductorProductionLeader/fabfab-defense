@@ -134,7 +134,7 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 
 static func _can_combine(p: PlayerState, defs: Defs) -> bool:
 	for r in defs.recipes:
-		if RecipeBookModel.row(p, r)["can_combine"]:
+		if RecipeBookModel.row(p, defs, r)["can_combine"]:
 			return true
 	return false
 

@@ -489,3 +489,98 @@ func test_slot_and_recipe_names_fit_all_locales() -> void:
 		assert_gt(seen, 10, "조합 이름을 봤다")
 		ro.close()
 	TranslationServer.set_locale(prev)
+
+
+# ── 한 번에 조합 (구현사항 125 §4) ────────────────────────────────
+
+func _recipe_of(result: String) -> int:
+	for r in screen.defs.recipes:
+		if r.result == result:
+			return r.index
+	return -1
+
+
+func _put(zone: int, ids: Array) -> void:
+	var zt: Array = screen.defs.map.zone_tiles[zone]
+	for i in ids.size():
+		var u := _state().new_unit(screen.defs.unit_by_id[ids[i]], zone)
+		u.tile = zt[i]
+		_state().players[zone].tiles[zt[i]] = u
+
+
+func test_recipe_deep_combine() -> void:
+	_give(0, "cpu", 0)
+	_give(0, "gpu", 1)
+	_give(0, "ram", 2)
+	_put(0, ["capacitor", "diode", "pcb"])
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	ro.select_grade(4)
+	screen.step(0.0)
+	var idx := _recipe_of("gaming_pc")
+	assert_false(ro.craft_band(idx, 0).visible, "가진 재료는 띠 없음")
+	assert_true(ro.craft_band(idx, 3).visible, "SSD는 만들어 씀")
+	assert_eq(UiTheme.kit_name(ro.material_cell(idx, 3).get_theme_stylebox("panel")), UiTheme.GRADE_KITS[3], "만들어 씀도 재료 등급 바탕")
+	var b := ro.combine_button(idx)
+	assert_false(b.disabled)
+	assert_eq(b.text, tr("RECIPE_DEEP"))
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), "btn_green")
+	b.pressed.emit()
+	_steps(1)
+	var ids := []
+	for u in _state().players[0].bench:
+		if u != null:
+			ids.append(u.def.id)
+	assert_eq(ids, ["gaming_pc"])
+	assert_true(_state().players[0].tiles.is_empty())
+	screen.step(0.0)
+	assert_eq(ro.combine_button(_recipe_of("server")).text, tr("RECIPE"), "하위 조합 없으면 원래 글자")
+
+
+func test_recipe_material_tap_opens_its_grade() -> void:
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	ro.select_grade(4)
+	screen.step(0.0)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ro.material_cell(_recipe_of("gaming_pc"), 0).gui_input.emit(ev)
+	assert_eq(ro.grade, 3, "CPU 레시피가 있는 유니크 탭")
+	screen.step(0.0)
+	ro.material_cell(_recipe_of("cpu"), 0).gui_input.emit(ev)
+	assert_eq(ro.grade, 2, "트랜지스터 → 레어 탭")
+	screen.step(0.0)
+	ro.material_cell(_recipe_of("transistor"), 0).gui_input.emit(ev)
+	assert_eq(ro.grade, 2, "커먼 재료는 레시피가 없어 그대로")
+
+
+func test_legendary_materials_clear_button() -> void:
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	for g in RecipeOverlay.GRADES:
+		ro.select_grade(g)
+		screen.step(0.0)
+		for r in screen.defs.recipes:
+			if screen.defs.unit_by_id[r.result].grade != g:
+				continue
+			var b := ro.combine_button(r.index)
+			for j in r.ingredients.size():
+				var c := ro.material_cell(r.index, j)
+				assert_lte(c.position.x + c.size.x, b.position.x - 10.0, "%s 재료 %d" % [r.result, j])
+
+
+## 리뷰 I1: 배치 유닛을 쓰면 버튼 아래 "배치 N"
+func test_recipe_row_shows_placed_count() -> void:
+	_give(0, "cpu", 0)
+	_give(0, "gpu", 1)
+	_give(0, "ram", 2)
+	_put(0, ["diode", "pcb", "silicon", "indium", "substrate"])
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	ro.select_grade(4)
+	screen.step(0.0)
+	var l := ro.placed_label(_recipe_of("gaming_pc"))
+	assert_true(l.visible)
+	assert_eq(l.text, tr("RECIPE_PLACED").format({"n": 5}))
+	assert_false(ro.placed_label(_recipe_of("server")).visible, "못 하는 줄은 숨김")

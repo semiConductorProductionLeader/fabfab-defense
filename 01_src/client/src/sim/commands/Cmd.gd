@@ -12,7 +12,7 @@ const PLACE := 3            ## a = 보관함 칸, b = 타일
 const MOVE := 4             ## a = 출발 타일, b = 도착 타일
 const UNPLACE := 5          ## a = 타일
 const SELL := 6             ## a = 위치 (0 이상 = 타일, 음수 = 보관함, bench_location() 참조)
-const COMBINE := 7          ## a = 레시피 번호
+const COMBINE := 7          ## a = 레시피 번호, b = 1이면 한 번에 조합 (하위 레시피까지, 구현사항 125)
 const UPGRADE_GRADE := 8    ## a = 등급
 const SET_SPEED := 9        ## a = 배속
 const EMOTE := 10           ## a = 이모티콘 번호
