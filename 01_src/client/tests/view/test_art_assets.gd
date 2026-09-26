@@ -730,9 +730,9 @@ func test_ui_kit_skins() -> void:
 					bad = true
 		var my := (t + h - b) / 2
 		# 젤리 버튼(159 §2)은 세로 가운데 칸에 광택 띠가 있어 버튼 높이에 비례해 늘어난다 → 가로 열만 본다
-		# 칩 카드는 가운데 세로를 핀 주기로 반복한다 (늘리지 않음, 161 §3)
+		# 칩 카드는 양옆 핀을 뺐다 (9n 뒤 PCB 판 위에서 거슬림) → 세로도 한결같다
 		# PCB 판은 가운데가 반복 무늬 (163 §3)
-		for y in (range(t, h - b) if not (n.begins_with("btn_") or n.begins_with("card_") or n == "pcb_board") else []):
+		for y in (range(t, h - b) if not (n.begins_with("btn_") or n == "pcb_board") else []):
 			for x in w:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(x, my)):
 					bad = true

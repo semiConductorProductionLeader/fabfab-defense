@@ -5,7 +5,7 @@
 assets/sprites/ui/skin/card_<색>.png 5장을 만들고 kit.json에 여백을 적는다.
 
 - 1 그림 픽셀 = 3 화면 픽셀 (기존 스킨과 같은 결)
-- 양옆에 금색 핀. 가운데 세로 한 주기(8 그림 픽셀)만 핀이 있고, StyleBoxTexture가 세로로 반복한다.
+- 양옆 금색 핀은 뺐다 (9n 유닛 탭 PCB 판 위에서 무늬와 겹쳐 거슬림). 몸체가 그림 폭을 다 쓴다.
 - 왼쪽 위 1번 핀 점은 모서리 칸 안에 둔다 (늘어나지 않게).
 
 실행: python3 tools/art/make_chip_card.py  (01_src/client에서)
@@ -20,13 +20,10 @@ KITS = ["grey", "green", "blue", "purple", "orange"]
 S = 3            # 그림 픽셀 → 화면 픽셀
 W = 35           # 그림 픽셀 폭
 TOP = 9          # 위 모서리 칸 (그림 픽셀)
-TILE = 8         # 핀 한 주기
+TILE = 8         # 늘어나는 가운데 칸
 BOTTOM = 9       # 아래 모서리 칸
 H = TOP + TILE + BOTTOM
 SIDE = 9         # 옆 모서리 칸 (1번 핀 점이 들어가게)
-PIN = 3          # 핀 길이
-PIN_LIGHT = (246, 206, 92, 255)
-PIN_DARK = (184, 128, 44, 255)
 CLEAR = (0, 0, 0, 0)
 
 
@@ -44,7 +41,7 @@ def colors(kit):
 
 def art(c):
     px = [[CLEAR] * W for _ in range(H)]
-    x0, x1 = PIN, W - PIN - 1  # 몸체 바깥 테두리 열
+    x0, x1 = 0, W - 1  # 몸체 바깥 테두리 열
     for y in range(H):
         for x in range(x0, x1 + 1):
             edge_x = x in (x0, x1)
@@ -67,11 +64,6 @@ def art(c):
     for y in (3, 4, 5):
         for x in (5, 6, 7):
             px[y][x] = c["shade"]
-    # 핀: 가운데 주기에만 (세로 반복)
-    for y, col in ((TOP + 2, PIN_LIGHT), (TOP + 3, PIN_LIGHT), (TOP + 4, PIN_DARK)):
-        for x in range(0, PIN):
-            px[y][x] = col
-            px[y][W - 1 - x] = col
     return px
 
 
