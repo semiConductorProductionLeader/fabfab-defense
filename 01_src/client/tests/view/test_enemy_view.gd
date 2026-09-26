@@ -169,3 +169,17 @@ func test_vuln_and_burn_tint() -> void:
 	v.update_from(e)
 	v.advance(0.0)
 	assert_eq(v.sprite.modulate, Color.WHITE)
+
+
+## 9b 리뷰 I1: 과열로 매 틱 HP가 줄어도 흰 번쩍임이 과열 색조를 덮지 않는다
+func test_burn_ticks_do_not_flash() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	var v := _view(e)
+	e.burn_ticks = 5
+	for i in 5:
+		e.hp -= 5
+		v.update_from(e)
+		v.advance(0.05)
+	assert_eq(v.flash_left, 0.0)
+	assert_gt(v.sprite.modulate.r, v.sprite.modulate.b, "주황 색조가 보인다")

@@ -85,7 +85,8 @@ func move_to(pos: Vector2) -> void:
 
 
 func update_from(e: EnemyState) -> void:
-	if e.hp < _hp_raw:
+	# 과열 중에는 매 틱 HP가 줄어 번쩍임이 색조를 덮으므로 번쩍이지 않는다 (141 §5)
+	if e.hp < _hp_raw and e.burn_ticks <= 0:
 		flash_left = FLASH_SEC
 	_hp_raw = e.hp
 	var hp := clampf(float(e.hp) / maxf(1.0, e.max_hp), 0.0, 1.0)
