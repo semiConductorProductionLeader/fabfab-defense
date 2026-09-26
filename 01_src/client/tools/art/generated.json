@@ -326,5 +326,17 @@
  "build/art/skill_zap_0.png": {
   "job_id": "54e582fd-2784-4f6a-a05a-75ad50fbbc82",
   "tool": "create_image_pixen"
+ },
+ "assets/sprites/map/turn_chip.png": {
+  "job_id": "df97df95-213d-4674-b789-35c070a85013",
+  "tool": "create_image_pixen"
+ },
+ "tools/art/raw_map/match_backdrop_src.png": {
+  "job_id": "fee7f75e-9428-42fd-a18f-c144eb49f2ab",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/map/floor_plate.png": {
+  "job_id": "5f611a5c-b2ee-4a48-a643-fd5e5af3dd74",
+  "tool": "pixelart_workbench draw"
  }
 }

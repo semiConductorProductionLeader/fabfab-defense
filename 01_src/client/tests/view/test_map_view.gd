@@ -165,7 +165,10 @@ func test_old_cream_board_constants_removed() -> void:
 	var consts: Dictionary = (MapView as Script).get_script_constant_map()
 	for name in ["FLOW", "PATH_TOP", "SHARED_TOP", "PATH_EDGE", "BOARD_SIDE", "PATH_BORDER"]:
 		assert_false(consts.has(name), name)
-	for name in ["BELT_TOP", "BELT_SHARED", "BELT_MARK", "BELT_RAIL", "FRAME_EDGE", "FRAME_SIDE", "HAZARD_A", "HAZARD_B", "SAFETY"]:
+	# 169 §2: 리벳·노란 안전선은 바닥판 이음매·나사로 바뀜
+	for name in ["SAFETY", "SAFETY_INSET", "RIVET_INSET"]:
+		assert_false(consts.has(name), name)
+	for name in ["BELT_TOP", "BELT_SHARED", "BELT_MARK", "BELT_RAIL", "FRAME_EDGE", "FRAME_SIDE", "HAZARD_A", "HAZARD_B"]:
 		assert_true(consts.has(name), name)
 
 
@@ -214,8 +217,9 @@ func test_sparkle_fab_palette() -> void:
 	assert_eq(MapView.FRAME_RIM, Color("c2544d"))
 	assert_eq(MapView.HAZARD_A, Color("8eedbb"))
 	assert_eq(MapView.HAZARD_B, Color("50b88a"))
-	assert_eq(MapView.GROUND, Color("fbeede"))
-	assert_eq(MapView.GROUND_ALT, Color("f6e2cb"))
+	# 169 §4: 판 바탕은 안쪽 벽 그림과 이어지는 색 (9p 연분홍 체크에서 바뀜)
+	assert_eq(MapView.GROUND, Color("aa9893"))
+	assert_eq(MapView.GROUND_ALT, Color("9e8d89"))
 	var v := _view(0)
 	assert_eq(v._rim_box.bg_color, MapView.FRAME_RIM)
 	# 구역 섬 색은 그대로 (내 구역 민트, 67 §4 동료 주황)
@@ -265,3 +269,171 @@ func test_sparkles_twinkle_few_at_a_time() -> void:
 	assert_eq(ever.size(), 6, "모두 한 번은 반짝")
 	assert_eq(MapView.sparkle_alpha(0, 0.25), 1.0, "반짝임 가운데가 가장 밝음")
 	assert_eq(MapView.sparkle_alpha(0, 1.0), 0.0)
+
+
+## 169 §1: 회전판 원은 양쪽 벨트의 레일 사이 폭에 딱 맞고, 틀은 판 안쪽을 넘지 않는다
+func test_turntable_disk_fits_belt_lanes() -> void:
+	var solo := TestSim.defs().solo_map
+	for pair in [[map, 0], [map, 1], [solo, 0]]:
+		var m: MapModel = pair[0]
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(m, ViewTransform.for_player(m, pair[1]), pair[1])
+		var inner := v.vt.map_rect().grow(-MapView.FRAME_BORDER)
+		var checked := 0
+		for t in v.chip_tiles():
+			var frame := v.turntable_rect(t)
+			var disk := v.turntable_disk(t)
+			assert_true(inner.encloses(frame), "틀은 판 안쪽 안 %d" % t)
+			assert_eq(disk, frame.grow(-MapView.RAIL_W))
+			assert_eq(frame, v._tile_rect(t).intersection(inner))
+			var c := t % m.cols
+			var r := t / m.cols
+			for nb in [Vector2i(c - 1, r), Vector2i(c + 1, r), Vector2i(c, r - 1), Vector2i(c, r + 1)]:
+				if nb.x < 0 or nb.x >= m.cols or nb.y < 0 or nb.y >= m.rows:
+					continue
+				var n := m.tile_index(nb.x, nb.y)
+				if not v._belts.has(n) or v._belts[n]["turn"]:
+					continue
+				var br := v._tile_rect(n).intersection(inner)
+				var d: Vector2 = v._belts[n]["dir"]
+				if absf(d.x) > 0.5:
+					assert_almost_eq(disk.position.y, br.position.y + MapView.RAIL_W, 0.01, "가로 벨트 위 레일 안쪽 = 원 위 (칸 %d)" % t)
+					assert_almost_eq(disk.end.y, br.end.y - MapView.RAIL_W, 0.01, "아래")
+				else:
+					assert_almost_eq(disk.position.x, br.position.x + MapView.RAIL_W, 0.01, "세로 벨트 왼 레일 안쪽 = 원 왼쪽 (칸 %d)" % t)
+					assert_almost_eq(disk.end.x, br.end.x - MapView.RAIL_W, 0.01, "오른쪽")
+				checked += 1
+		assert_gte(checked, v.chip_tiles().size() * 2, "회전판마다 이웃 벨트 둘 이상")
+
+
+## 169 §1: 칩도 원에 맞춰 작게 (보이는 몸이 원의 0.6 안)
+func test_turn_chip_fits_disk() -> void:
+	var v := _view(0)
+	var tex := MapArt.texture("turn_chip")
+	assert_not_null(tex)
+	if tex == null:
+		return
+	var body := Vector2(tex.get_image().get_used_rect().size) * MapView.CHIP_SCALE
+	for t in v.chip_tiles():
+		var disk := v.turntable_disk(t)
+		assert_lte(body.x, disk.size.x * 0.6, "칸 %d 가로" % t)
+		assert_lte(body.y, disk.size.y * 0.6, "칸 %d 세로" % t)
+	assert_lt(v.turntable_disk(v.chip_tiles()[0]).size.x, ViewTransform.TILE_W - 24.0, "전(칸 − 24)보다 작다")
+
+
+## 169 §3: 벨트 판 이음은 화면 좌표 기준 32px 간격 — 이웃 칸끼리 이어지고, 칸 끝까지 덮고, 흐름 방향으로 흐른다
+func test_belt_slats_continue_and_flow() -> void:
+	var solo := TestSim.defs().solo_map
+	var vsign := {}
+	for pair in [[map, 0], [map, 1], [solo, 0]]:
+		var m: MapModel = pair[0]
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(m, ViewTransform.for_player(m, pair[1]), pair[1])
+		for t in v._belts:
+			if v._belts[t]["turn"]:
+				continue
+			var d: Vector2 = v._belts[t]["dir"]
+			var axis := 0 if absf(d.x) > 0.5 else 1
+			var sign := signf(d[axis])
+			if m == map and axis == 1:
+				vsign["%d:%d" % [pair[1], t]] = sign
+			var lane := v.belt_lane(t)
+			var a0: float = lane.position[axis]
+			var a1: float = lane.end[axis]
+			for ph in [0.0, 5.0, 17.0]:
+				v.belt_phase = ph
+				var a := v.slat_positions(t)
+				assert_gt(a.size(), 1, "칸 %d" % t)
+				for k in range(1, a.size()):
+					assert_almost_eq(a[k] - a[k - 1], MapView.SLAT_GAP, 0.01)
+				for q in a:
+					assert_almost_eq(fposmod(q - sign * ph, MapView.SLAT_GAP), 0.0, 0.01, "화면 좌표 기준, 흐름 방향으로 %.0fpx (칸 %d)" % [ph, t])
+				assert_lte(a[0], a0 + MapView.SLAT_GAP - 2.0 * MapView.SLAT_W, "칸 시작 쪽이 비지 않음 (칸 %d)" % t)
+				assert_gt(a[0] + 2.0 * MapView.SLAT_W, a0, "첫 이음이 칸에 걸침")
+				assert_gte(a[a.size() - 1] + MapView.SLAT_GAP, a1, "칸 끝 쪽이 비지 않음 (칸 %d)" % t)
+				assert_lt(a[a.size() - 1], a1, "끝 이음이 칸 안")
+	var flipped := 0
+	for key in vsign:
+		var parts: PackedStringArray = key.split(":")
+		if parts[0] != "0":
+			continue
+		var other := "1:" + parts[1]
+		if vsign.has(other):
+			assert_eq(vsign[other], -vsign[key], "세로 벨트는 내 쪽이 바뀌면 화면 흐름 부호가 뒤집힘 (칸 %s)" % parts[1])
+			flipped += 1
+	assert_gt(flipped, 0, "세로 벨트 비교")
+	assert_eq(fmod(MapView.BELT_CYCLE, MapView.SLAT_GAP), 0.0, "되돌아가도 끊기지 않음")
+
+
+## 169 §3: 판이 흐르는 자리 = 판 안쪽으로 자른 칸 − 흐름과 나란한 두 변의 틀 폭
+func test_belt_lane_between_rails() -> void:
+	var v := _view(0)
+	var inner := v.vt.map_rect().grow(-MapView.FRAME_BORDER)
+	for t in v._belts:
+		if v._belts[t]["turn"]:
+			continue
+		var r := v._tile_rect(t).intersection(inner)
+		var lane := v.belt_lane(t)
+		var d: Vector2 = v._belts[t]["dir"]
+		if absf(d.x) > 0.5:
+			assert_eq(lane.size, Vector2(r.size.x, r.size.y - 2.0 * MapView.RAIL_W), "칸 %d" % t)
+		else:
+			assert_eq(lane.size, Vector2(r.size.x - 2.0 * MapView.RAIL_W, r.size.y), "칸 %d" % t)
+		assert_eq(lane.get_center(), r.get_center())
+
+
+## 169 §3: 컨베이어 색 (로비 벨트 그림체)
+func test_conveyor_palette() -> void:
+	assert_eq(MapView.BELT_TOP, Color("8c9199"))
+	assert_eq(MapView.BELT_SHARED, Color("80858d"))
+	assert_eq(MapView.BELT_SLAT, Color("6f747b"))
+	assert_eq(MapView.BELT_SLAT_HI, Color("a3a8ae"))
+	assert_eq(MapView.BELT_MARK, Color("fff1c8"))
+	assert_eq(MapView.BELT_RAIL, Color("555b63"))
+	assert_eq(MapView.BELT_ROLLER, Color("e2ad48"))
+	assert_eq(MapView.BELT_RAIL_DARK, Color("3a3f46"))
+	assert_eq(MapView.BELT_ROLLER_HI, Color("ffd98a"))
+	assert_eq(MapView.RAIL_W, 12.0)
+	assert_gt(MapView.BELT_MARK.get_luminance() - MapView.BELT_TOP.get_luminance(), 0.3, "V자가 벨트 위에서 읽힘")
+
+
+## 169 §2: 구역 바닥 = 섬 바탕(이음매) line 색 + 칸마다 바닥판(윗면 색으로 곱함)
+func test_zone_floor_plates() -> void:
+	var v := _view(0)
+	assert_not_null(v._floor_plate, "바닥판 그림")
+	await wait_process_frames(2)
+	var last := v._zone_rects.size() - 1
+	assert_eq(v._zone_box.bg_color, v.zone_colors(last)["line"], "섬 바탕 = 이음매 색")
+
+
+## 169 §4: 판 뒤 안쪽 벽 그림, 판보다 어둡고 채도 낮게
+func test_backdrop_wall_is_muted() -> void:
+	var v := _view(0)
+	assert_not_null(v._backdrop, "벽 그림")
+	var tint := MapView.BACKDROP_TINT
+	for k in 3:
+		assert_lt(tint[k], 0.9, "어둡게")
+	assert_lt(tint.get_luminance(), MapView.FRAME_EDGE.get_luminance())
+	if v._backdrop:
+		assert_eq(v._backdrop.get_size() * MapView.BACKDROP_SCALE, Vector2(1080, 1216), "맵 영역 전체")
+
+
+## 169 §1: 틀 귀퉁이는 판 안쪽 둥근 모서리에 닿을 때만 둥글게 (네 모서리 칸마다 하나, 합침·갈라짐 칸은 없음)
+func test_turntable_frame_rounds_board_corners() -> void:
+	var solo := TestSim.defs().solo_map
+	for pair in [[map, 0, 4], [map, 1, 4], [solo, 0, 4]]:
+		var m: MapModel = pair[0]
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(m, ViewTransform.for_player(m, pair[1]), pair[1])
+		var rounded := 0
+		for t in v.chip_tiles():
+			var radii := v.turntable_corner_radii(t)
+			var n := radii.count(MapView.INNER_RADIUS)
+			assert_lte(n, 1, "칸 %d" % t)
+			rounded += n
+		assert_eq(rounded, pair[2], "판 네 모서리")
+	assert_eq(MapView.INNER_RADIUS, 28 - MapView.FRAME_BORDER)
+
