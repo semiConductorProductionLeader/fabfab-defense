@@ -27,7 +27,16 @@ const SKIN_PATH := "res://assets/sprites/ui/skin/panel.png"
 const SKIN_MARGIN_SIDE := 16
 const SKIN_MARGIN_TOP := 16
 const SKIN_MARGIN_BOTTOM := 21
-const PRESS_SHIFT := 6
+## 눌림 때 내용이 내려가는 px = 젤리 버튼 눌린 그림에서 면이 내려간 만큼 (159 §2, 39 §3-1의 6을 바꿈)
+const PRESS_SHIFT := 14
+## 버튼 글자: 굵은 외곽선 + 아래 그림자 (159 §4). UiButton은 글자 크기에 맞춰 이 범위 안에서 정한다
+const BTN_OUTLINE_SIZE := 10
+const BTN_SHADOW := Vector2(0, 5)
+const BTN_SHADOW_COLOR := Color("0b0a1f")
+## 꺼진 버튼 글자 외곽선: 흐린 회남색 (btn_off 테두리와 같음) — 켜진 버튼의 까만 외곽선과 달라 보이게
+const DISABLED_OUTLINE := Color("5d6275")
+## 꺼진 버튼 글자: 회색 면보다 밝은 회색 ("코어 부족"처럼 이유가 적힌 글자도 읽히게, 55 §2-3의 TEXT_DIM을 바꿈)
+const DISABLED_TEXT := Color("dfe2ea")
 ## UI 부품 한 벌 (63 §3·§4): 색별 PixelLab 스킨, 여백은 kit.json
 const KIT_DIR := "res://assets/sprites/ui/skin/"
 ## 크림 바탕 위 글자 (63 §2)
@@ -98,10 +107,17 @@ static func _build() -> Theme:
 		# 눌림은 노란 버튼이라 글자는 흰색 (39 §3-3)
 		th.set_color("font_pressed_color", t, TEXT)
 		th.set_color("font_hover_pressed_color", t, TEXT)
-		th.set_color("font_disabled_color", t, TEXT_DIM)
+		th.set_color("font_disabled_color", t, DISABLED_TEXT)
 		th.set_color("font_outline_color", t, OUTLINE)
-		th.set_constant("outline_size", t, OUTLINE_SIZE)
+		th.set_constant("outline_size", t, BTN_OUTLINE_SIZE)
 	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	# 버튼 속 라벨 (UiKit.label이 버튼 안에 만들면): 버튼 글자와 같은 굵은 외곽선 + 그림자 (159 §4)
+	th.set_type_variation(&"ButtonLabel", &"Label")
+	th.set_constant("outline_size", "ButtonLabel", BTN_OUTLINE_SIZE)
+	th.set_color("font_shadow_color", "ButtonLabel", BTN_SHADOW_COLOR)
+	th.set_constant("shadow_offset_x", "ButtonLabel", int(BTN_SHADOW.x))
+	th.set_constant("shadow_offset_y", "ButtonLabel", int(BTN_SHADOW.y))
+	th.set_constant("shadow_outline_size", "ButtonLabel", BTN_OUTLINE_SIZE)
 	th.set_color("font_color", "Label", TEXT)
 	th.set_color("font_outline_color", "Label", OUTLINE)
 	th.set_constant("outline_size", "Label", OUTLINE_SIZE)
@@ -113,15 +129,32 @@ static func _button_styles(th: Theme, type: String, kit: String, fallback: Color
 	var normal := kit_box(kit, fallback)
 	th.set_stylebox("normal", type, normal)
 	th.set_stylebox("hover", type, kit_box(kit, fallback))
-	# 눌림 = 노란 버튼, 내용 칸은 높이 그대로 PRESS_SHIFT만 내려간다. 켜진 토글(선택된 탭)도 이 모양 (63 §4-2)
-	var pressed := kit_box("btn_yellow", ACCENT)
-	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
-		pressed.set_content_margin(side, normal.get_content_margin(side))
-	pressed.content_margin_top += PRESS_SHIFT
-	pressed.content_margin_bottom -= PRESS_SHIFT
+	# 테마 눌림 = 노란 눌린 젤리: 켜진 토글(선택된 탭)이 쓰는 모양. 내용 칸은 높이 그대로 PRESS_SHIFT만 내려간다 (159 §3).
+	# 토글이 아닌 버튼을 누를 때는 UiButton이 같은 색 눌린 그림(press_box)으로 바꿔 끼운다
+	var pressed := _shifted(kit_box("btn_yellow_down", ACCENT), normal)
 	th.set_stylebox("pressed", type, pressed)
 	th.set_stylebox("hover_pressed", type, pressed)
-	th.set_stylebox("disabled", type, kit_box("btn_grey", DISABLED))
+	# 꺼짐 = 납작한 회색 (턱 없이 내려앉음, 광택 없음, 159 §3). 내용도 눌림처럼 내려간다
+	# 꺼짐 내용 여백은 테마 normal 기준 — 색별 덮어쓰기 스킨도 여백이 같아 그대로 맞는다 (160 최종 리뷰 6)
+	th.set_stylebox("disabled", type, _shifted(kit_box("btn_off", DISABLED), normal))
+
+
+## 젤리 눌린 그림 (159 §3): normal 스타일의 스킨 이름에 "_down"이 붙은 스킨. 내용 칸 = normal에서 PRESS_SHIFT만 아래.
+## 눌린 그림이 없으면(크림 창·그림 없는 대신 상자) null
+static func press_box(normal: StyleBox) -> StyleBox:
+	var k := kit_name(normal)
+	if k == "" or not _kit().has(k + "_down"):
+		return null
+	return _shifted(kit_box(k + "_down", ACCENT), normal)
+
+
+## sb의 내용 여백을 like에서 위 +PRESS_SHIFT, 아래 −PRESS_SHIFT로 (높이 그대로 내려감)
+static func _shifted(sb: StyleBox, like: StyleBox) -> StyleBox:
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		sb.set_content_margin(side, like.get_content_margin(side))
+	sb.content_margin_top += PRESS_SHIFT
+	sb.content_margin_bottom -= PRESS_SHIFT
+	return sb
 
 
 ## 색별 PixelLab 스킨 (63 §4-1). 스킨이 없으면 fallback 색의 둥근 상자
@@ -139,7 +172,8 @@ static func kit_box(kit: String, fallback: Color) -> StyleBox:
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 8
-	sb.content_margin_bottom = m["bottom"]
+	# 젤리 버튼은 내용 아래 여백을 턱 위까지만 (content_bottom, 159 §2)
+	sb.content_margin_bottom = m.get("content_bottom", m["bottom"])
 	return sb
 
 

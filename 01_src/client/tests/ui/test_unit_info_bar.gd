@@ -219,3 +219,22 @@ func test_open_detail_follows_grade_up() -> void:
 	assert_true(bar.detail_panel.visible)
 	assert_ne(bar.detail_desc.text, before)
 	assert_eq(bar.detail_desc.text, LobbyModel.skill_desc_text(u.def.all_skills[0], SkillSystem.power_bp(sim.state, sim.defs, u) - SimConst.BP))
+
+
+## 159 §5: 젤리 등급 칩은 9-patch 위아래 합보다 높고, 글자는 아래 입술 위 윗면에
+func test_grade_chip_fits_jelly_skin() -> void:
+	_show(TestSim.give(sim, 0, "gaming_pc"))
+	var sb := bar.grade_chip.get_theme_stylebox("panel") as StyleBoxTexture
+	assert_not_null(sb)
+	assert_gt(bar.grade_chip.size.y, sb.texture_margin_top + sb.texture_margin_bottom, "틀이 깨지지 않음")
+	assert_lt(bar.grade_chip_label.size.y, bar.grade_chip.size.y, "글자가 입술 위")
+	assert_lte(bar.grade_chip.position.y + bar.grade_chip.size.y, 76.0, "능력치 줄과 안 겹침")
+
+
+## 159 §3: 스킬 버튼을 누르면 같은 색 눌린 젤리 (노란 켜짐 모양 아님)
+func test_skill_button_press_same_color() -> void:
+	_skilled()
+	var b: Button = bar.skill_buttons[0]
+	var n := UiTheme.kit_name(b.get_theme_stylebox("normal"))
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("pressed")), n + "_down")
+	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("hover_pressed")), n + "_down")

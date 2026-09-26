@@ -1367,7 +1367,8 @@ func test_units_tab_button_labels_white() -> void:
 	var lab: Label = l.units_tab.level_labels["silicon"]
 	assert_eq(lab.theme, UiTheme.shared())
 	assert_eq(lab.get_theme_color("font_color"), UiTheme.TEXT)
-	assert_eq(lab.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	# 159 §4: 버튼 속 라벨은 버튼 글자처럼 굵은 외곽선 (ButtonLabel)
+	assert_eq(lab.get_theme_constant("outline_size"), UiTheme.BTN_OUTLINE_SIZE)
 	for id in l.units_tab.facility_labels:
 		assert_eq(l.units_tab.facility_labels[id].theme, UiTheme.shared())
 

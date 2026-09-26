@@ -14,9 +14,10 @@ static func label(parent: Node, pos: Vector2, size: Vector2, font_size: int = 40
 	l.add_theme_font_size_override("font_size", UiTheme.fs(font_size))
 	l.set_meta(&"box_w", size.x)  # fit이 재는 칸 폭 (글자를 넣어 라벨이 커져도 그대로, 107 §1)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 버튼 속 글자는 크림 창 안에서도 흰 글자 + 외곽선 (69 §4)
+	# 버튼 속 글자는 크림 창 안에서도 흰 글자 + 외곽선 (69 §4), 버튼 글자처럼 굵은 외곽선 + 그림자 (159 §4)
 	if parent is Button:
 		l.theme = UiTheme.shared()
+		l.theme_type_variation = &"ButtonLabel"
 	parent.add_child(l)
 	return l
 
