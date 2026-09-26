@@ -4,7 +4,8 @@
 
 ## 0. 올리기 전에 준비할 것
 
-- ☐ **개인정보처리방침 공개 URL** — Play는 로그인 없이 열리는 웹 주소를 요구한다.
+- ✅ **개인정보처리방침 공개 URL**: `https://semiconductorproductionleader.github.io/fabfab-privacy/` (GitHub `semiConductorProductionLeader/fabfab-privacy`, Pages). 방침을 고치면 `privacy_policy.html`을 그 저장소의 `index.html`로 다시 올린다.
+- (참고) Play는 로그인 없이 열리는 웹 주소를 요구한다. 다른 방법:
   - 연락처 이메일(`rlaxodn5235@gmail.com`)은 이미 들어 있다. 아래 중 하나로 올린다.
      - **GitHub Pages** (추천, 무료): 공개 저장소 하나를 새로 만들어 이 파일을 `index.html`로 올리고 Pages를 켠다. 게임 저장소와는 별개라 게임 코드는 올라가지 않는다.
      - **구글 사이트 / 노션 "웹에 게시"**: 페이지를 만들고 본문을 붙여 넣는다.
@@ -27,7 +28,7 @@ Play Console → **앱 만들기**
 
 | 항목 | 답 | 이유 |
 |---|---|---|
-| **개인정보처리방침** | 0단계에서 만든 URL | |
+| **개인정보처리방침** | `https://semiconductorproductionleader.github.io/fabfab-privacy/` | 0단계 |
 | **앱 액세스 권한** | 모든 기능을 특별한 액세스 권한 없이 사용할 수 있음 | 로그인 없음 |
 | **광고** | 아니요, 앱에 광고가 없습니다 | 광고 SDK 없음 (상점의 "광고 보기"는 테스트용 가짜) |
 | **콘텐츠 등급** | 아래 §3 | |
