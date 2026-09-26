@@ -31,6 +31,8 @@ var row_plates: Array[Panel] = []
 var level_pips: Array = []
 ## 작은 "lv/max"
 var level_texts: Array[Label] = []
+## 등급마다 마지막으로 칠한 [lv, max] — refresh가 매 프레임 불려도 같으면 다시 칠하지 않는다 (최종 리뷰 I-2)
+var _pip_state: Array = [[], [], [], [], []]
 var _buttons: Array[Button] = []
 var _draw_tween: Tween
 
@@ -77,9 +79,11 @@ func refresh(state: MatchState, defs: Defs, zone: int) -> void:
 	draw_button.disabled = p.coins < dc
 	for g in 5:
 		var lv: int = p.grade_levels[g]
-		level_texts[g].text = "%d/%d" % [lv, mx]
-		UiKit.fit(level_texts[g], 30)
-		_set_pips(g, lv, mx)
+		if _pip_state[g] != [lv, mx]:
+			_pip_state[g] = [lv, mx]
+			level_texts[g].text = "%d/%d" % [lv, mx]
+			UiKit.fit(level_texts[g], 30)
+			_set_pips(g, lv, mx)
 		if lv >= mx:
 			_buttons[g].text = tr("UPGRADE_MAX")
 			_buttons[g].disabled = true

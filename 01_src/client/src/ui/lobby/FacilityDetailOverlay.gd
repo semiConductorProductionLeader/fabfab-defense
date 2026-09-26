@@ -75,7 +75,8 @@ func refresh() -> void:
 	level_label.text = tr("UPGRADE_LEVEL").format({"lv": lv, "max": f["max_level"]})
 	UiKit.fit(level_label, 32)
 	var mx: int = f["max_level"]
-	level_fill.size.x = BAR_SIZE.x * clampf(float(lv) / maxf(1.0, mx), 0.0, 1.0)
+	# 낮은 레벨도 둥근 끝(막대 높이)만큼은 채워 채움이 막대 밖으로 삐져나오지 않게 (최종 리뷰 I-1)
+	level_fill.size.x = 0.0 if lv <= 0 else maxf(BAR_SIZE.y, BAR_SIZE.x * clampf(float(lv) / maxf(1.0, mx), 0.0, 1.0))
 	level_fill.visible = lv > 0
 	next_label.text = LobbyModel.relic_next(p, f)
 	UiKit.fit(next_label, 32)

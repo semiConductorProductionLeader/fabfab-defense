@@ -127,6 +127,22 @@ func test_upgrade_overlay_rows_and_pips() -> void:
 	assert_lte(f.get_string_size("%d/%d" % [mx, mx], HORIZONTAL_ALIGNMENT_LEFT, -1, o.level_texts[0].get_theme_font_size(&"font_size")).x, o.level_texts[0].size.x, "최대 글자도 칸 안")
 
 
+## 193 §4 최종 리뷰 I-2: 판 도중 매 프레임 refresh — 단계가 같으면 점 스타일을 다시 칠하지 않는다
+func test_upgrade_pips_not_restyled_when_unchanged() -> void:
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	var o := screen.upgrade_overlay
+	var sb := (o.level_pips[0][0] as Panel).get_theme_stylebox(&"panel") as StyleBoxFlat
+	watch_signals(sb)
+	o.refresh(_state(), screen.defs, 0)
+	o.refresh(_state(), screen.defs, 0)
+	assert_signal_not_emitted(sb, "changed", "같은 단계면 다시 칠하지 않음")
+	_state().players[0].grade_levels[0] = 2
+	o.refresh(_state(), screen.defs, 0)
+	for i in o.level_pips[0].size():
+		assert_eq(o.pip_color(0, i), ViewPalette.grade_color(0) if i < 2 else UpgradeOverlay.PIP_OFF, "점 %d" % i)
+
+
 ## 153 §1: 첫 탭에 상단 띠, 띠의 판매 버튼 한 번으로 판다
 func test_unit_info_sell() -> void:
 	_give(0, "silicon", 0)

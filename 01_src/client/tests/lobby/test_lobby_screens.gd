@@ -336,6 +336,16 @@ func test_unit_detail_cost_pills() -> void:
 	assert_false(gold.visible or card.visible, "최대 레벨이면 숨김")
 
 
+## 193 §3 최종 리뷰 I-1: 낮은 레벨에서도 채움이 둥근 막대 밖으로 나가지 않게 (최소 폭 = 막대 높이)
+func test_facility_level_fill_min_width() -> void:
+	var l := _lobby()
+	var d := l.facility_detail
+	app.ctx.profile.facility_levels["cleanroom_filter"] = 1
+	d.show_facility("cleanroom_filter")
+	assert_true(d.level_fill.visible)
+	assert_gte(d.level_fill.size.x, d.level_bar.size.y, "1/50도 둥근 끝만큼은 찬다")
+
+
 ## 193 §3: 설비 상세 — 그림 받침, 레벨 막대, 알약(부품 = 유물 그림, 골드)
 func test_facility_detail_bar_and_pills() -> void:
 	var l := _lobby()
