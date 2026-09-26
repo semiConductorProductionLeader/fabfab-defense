@@ -77,6 +77,8 @@ var flash: ColorRect
 ## 상자·깔기 중 어디를 눌러도 깔기 끝으로 (171 §1-6)
 var tap_catcher: Control
 var _t := 0.0
+## 테두리 빛 숨쉬기 시계 (_t는 끝나면 멈추지만 빛은 계속 숨 쉰다, 리뷰 I-1)
+var _glow_t := 0.0
 var _has_box := false
 var _rarity: Array[int] = []
 ## 카드마다 뒤집기 시작 시각 (-1 = 아직)
@@ -262,6 +264,7 @@ func close() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_glow_t += delta
 	if playing:
 		advance(delta)
 	# 빛나는 카드의 빛은 늘 천천히 돌고, 테두리 빛은 숨 쉬듯 밝아졌다 어두워진다
@@ -574,7 +577,7 @@ func _apply() -> void:
 ## 테두리 빛은 숨 쉬듯 (1.6초 주기)
 func _apply_aura(i: int) -> void:
 	var aura: Control = auras[i]
-	aura.modulate.a = (0.75 + 0.25 * sin(_t * TAU / 1.6)) * tiles[i].modulate.a
+	aura.modulate.a = (0.75 + 0.25 * sin(_glow_t * TAU / 1.6)) * tiles[i].modulate.a
 
 
 func _scroll_to(i: int) -> void:

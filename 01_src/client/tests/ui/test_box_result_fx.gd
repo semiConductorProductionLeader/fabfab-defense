@@ -311,3 +311,14 @@ func test_label_breaks_only_at_spaces() -> void:
 		var fs := l.get_theme_font_size(&"font_size")
 		for line in l.text.split("\n"):
 			assert_lte(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, l.size.x, line)
+
+
+## 리뷰 I-1: 다 열린 뒤에도 테두리 빛은 숨 쉰다 (_t가 멈춰도)
+func test_aura_keeps_breathing_after_end() -> void:
+	o.show_items(_items(), "BOX_RESULT")
+	o.skip()
+	var last := o.tiles.size() - 1
+	var aura: Control = o.auras[last]
+	var a0 := aura.modulate.a
+	o._process(0.4)
+	assert_ne(aura.modulate.a, a0)
