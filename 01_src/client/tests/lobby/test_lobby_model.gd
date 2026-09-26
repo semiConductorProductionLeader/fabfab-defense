@@ -53,7 +53,7 @@ func test_unit_rows_sorted_and_upgradable() -> void:
 	assert_eq(grades, sorted, "등급 순")
 	var cpu: Dictionary = rows.filter(func(r: Dictionary) -> bool: return r["unit_id"] == "silicon")[0]
 	assert_eq(cpu["level"], 1)
-	assert_eq(cpu["max"], 15)
+	assert_eq(cpu["max"], 20)
 	assert_false(cpu["can_upgrade"], "카드 없음")
 	p.cards["silicon"] = 2
 	rows = LobbyModel.unit_rows(p, meta, defs)
@@ -82,9 +82,9 @@ func test_unit_stats_include_level_bonus() -> void:
 	assert_eq(base["damage"], u.damage)
 	assert_eq(base["range_tiles_x10"], u.attack_range / 100)
 	assert_eq(base["interval_ms"], u.attack_interval_ticks * 50)
-	p.unit_levels["silicon"] = 15
+	p.unit_levels["silicon"] = 20
 	var up := LobbyModel.unit_stats(p, meta, defs, "silicon")
-	assert_eq(up["damage"], u.damage * 45560 / 10000)
+	assert_eq(up["damage"], u.damage * 73371 / 10000)
 	assert_eq(up["interval_ms"], u.attack_interval_ticks * 50 * 10000 / 12000)
 
 
@@ -96,8 +96,8 @@ func test_unit_stats_next_level_damage() -> void:
 	p.unit_levels["silicon"] = 2
 	var s2 := LobbyModel.unit_stats(p, meta, defs, "silicon")
 	assert_eq(s2["damage"], s1["next_damage"])
-	assert_eq(s2["next_damage"], u.damage * 13310 / 10000, "3레벨은 ×1.1 한 번 더 × 구간 보너스 1.1")
-	p.unit_levels["silicon"] = 15
+	assert_eq(s2["next_damage"], u.damage * 12100 / 10000, "3레벨은 ×1.1 한 번 더 (구간은 4레벨부터, 157)")
+	p.unit_levels["silicon"] = 20
 	assert_eq(LobbyModel.unit_stats(p, meta, defs, "silicon")["next_damage"], 0, "최대 레벨")
 
 
@@ -111,7 +111,7 @@ func test_upgrade_button_states() -> void:
 	assert_eq(b["state"], LobbyModel.READY)
 	assert_eq(b["cost"], {"gold": 100, "cards": 2, "cores": 0})
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.NO_CORES)
-	p.unit_levels["silicon"] = 15
+	p.unit_levels["silicon"] = 20
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.MAX)
 
 
@@ -337,26 +337,26 @@ func test_skill_rows_desc_text() -> void:
 
 ## 117 §4: 영구 강화 스킬 위력·발동 확률 보너스가 설명의 수를 올린다
 func test_skill_rows_reflect_meta_power_and_proc() -> void:
-	p.unit_levels["gpu"] = 12  # 143: 커먼~유니크 12레벨 스킬 위력 +20%
+	p.unit_levels["gpu"] = 16  # 143, 157: 커먼~유니크 16레벨 스킬 위력 +20%
 	var g := LobbyModel.skill_rows(p, defs, "gpu")
 	assert_eq(g[0]["desc"], "주변 1.5칸에 폭발 피해 144%")
 	assert_eq(g[1]["desc"], "치명타: 피해 280%", "치명타는 추가분에만")
-	p.unit_levels["server"] = 12  # 전설은 확률 보너스 없음
+	p.unit_levels["server"] = 16  # 전설은 확률 보너스 없음
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["trigger"], "공격 시 30%")
 
 
-## 143 §4: 해금 전 스킬은 잠김과 해금 레벨을 싣고, 발동 자리에 "Lv6 해금"
+## 143 §4: 해금 전 스킬은 잠김과 해금 레벨을 싣고, 발동 자리에 "Lv8 해금" (157)
 func test_skill_rows_locked_until_unlock_level() -> void:
 	var g := LobbyModel.skill_rows(p, defs, "gaming_pc")
 	assert_eq(g.map(func(r: Dictionary) -> bool: return r["locked"]), [false, false, false, true, true])
-	assert_eq(g.map(func(r: Dictionary) -> int: return r["unlock_level"]), [1, 1, 1, 6, 12])
-	assert_eq(g[3]["trigger"], "Lv6 해금")
+	assert_eq(g.map(func(r: Dictionary) -> int: return r["unlock_level"]), [1, 1, 1, 8, 16])
+	assert_eq(g[3]["trigger"], "Lv8 해금")
 	assert_eq(g[3]["desc"], "2초 동안 공격 속도 +50%", "설명은 미리 보인다")
-	p.unit_levels["gaming_pc"] = 6
+	p.unit_levels["gaming_pc"] = 8
 	g = LobbyModel.skill_rows(p, defs, "gaming_pc")
 	assert_eq([g[3]["locked"], g[4]["locked"]], [false, true])
 	assert_eq(g[3]["trigger"], "5번째 공격마다")
-	assert_eq(g[4]["trigger"], "Lv12 해금")
+	assert_eq(g[4]["trigger"], "Lv16 해금")
 
 
 ## 149 §7: 유물 뽑기 버튼 (값이 모자라면 비활성)

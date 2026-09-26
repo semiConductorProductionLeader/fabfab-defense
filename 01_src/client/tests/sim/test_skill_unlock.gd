@@ -16,20 +16,20 @@ func _unlocks(sim: Simulation, p: int, id: String) -> int:
 
 
 func test_unlock_counts_by_level() -> void:
-	assert_eq(_unlocks(_sim({"silicon": 5}), 0, "silicon"), 0)
-	assert_eq(_unlocks(_sim({"silicon": 6}), 0, "silicon"), 1)
-	assert_eq(_unlocks(_sim({"gaming_pc": 11}), 0, "gaming_pc"), 1)
-	assert_eq(_unlocks(_sim({"gaming_pc": 12}), 0, "gaming_pc"), 2)
-	assert_eq(_unlocks(_sim({"gaming_pc": 99}), 0, "gaming_pc"), 2, "15로 자름")
+	assert_eq(_unlocks(_sim({"silicon": 7}), 0, "silicon"), 0)
+	assert_eq(_unlocks(_sim({"silicon": 8}), 0, "silicon"), 1)
+	assert_eq(_unlocks(_sim({"gaming_pc": 15}), 0, "gaming_pc"), 1)
+	assert_eq(_unlocks(_sim({"gaming_pc": 16}), 0, "gaming_pc"), 2)
+	assert_eq(_unlocks(_sim({"gaming_pc": 99}), 0, "gaming_pc"), 2, "20으로 자름 (157)")
 
 
 func test_solo_uses_first_levels_for_both() -> void:
-	var sim := _sim({"silicon": 6}, {}, true)
+	var sim := _sim({"silicon": 8}, {}, true)
 	assert_eq(_unlocks(sim, 1, "silicon"), 1)
 
 
 func test_active_skill_count_is_owner_based() -> void:
-	var sim := _sim({"gaming_pc": 12}, {"gaming_pc": 6})
+	var sim := _sim({"gaming_pc": 16}, {"gaming_pc": 8})
 	var a := TestSim.give(sim, 0, "gaming_pc")
 	var b := TestSim.give(sim, 1, "gaming_pc")
 	assert_eq(CombatSystem.active_skill_count(sim.state, a), 5)
@@ -38,7 +38,7 @@ func test_active_skill_count_is_owner_based() -> void:
 	assert_eq(c.periodic_acc.size(), 5, "주기 칸은 전체 스킬 수")
 
 
-## 해금된 주기 스킬(ram_dump, 7초마다 전체 피해)만 돈다: Lv6 주인 것은 발동, Lv5는 발동하지 않는다
+## 해금된 주기 스킬(ram_dump, 7초마다 전체 피해)만 돈다: Lv8 주인 것은 발동, Lv7은 (157) 발동하지 않는다
 func _ram_dump_fires(level: int) -> int:
 	var sim := _sim({"ram": level})
 	var u := TestSim.put(sim, 0, "ram", TestSim.tile(sim, 3, 1))
@@ -56,14 +56,14 @@ func _ram_dump_fires(level: int) -> int:
 
 
 func test_unlocked_periodic_skill_fires() -> void:
-	assert_eq(_ram_dump_fires(5), 0)
-	assert_eq(_ram_dump_fires(6), 1)
+	assert_eq(_ram_dump_fires(7), 0)
+	assert_eq(_ram_dump_fires(8), 1)
 
 
 ## 해금 수가 다르면 해시가 다르다 (143 §3)
 func test_unlock_counts_in_hash() -> void:
-	var a := _sim({"silicon": 5})
-	var b := _sim({"silicon": 6})
+	var a := _sim({"silicon": 7})
+	var b := _sim({"silicon": 8})
 	# 레벨이 다르면 meta_bonus도 다르니, 보너스를 같게 맞추고 해금 수만 다르게 한다
 	b.state.players[0].meta_bonus = a.state.players[0].meta_bonus.duplicate(true)
 	assert_ne(a.compute_hash(), b.compute_hash())

@@ -213,7 +213,7 @@ func test_unit_detail_upgrade() -> void:
 	assert_eq(p.gold, 10000 - c["gold"])
 	assert_eq(p.card_count("silicon"), 10 - c["cards"])
 	assert_eq(_saved().unit_level("silicon"), 2, "저장됨")
-	assert_string_contains(d.level_label.text, "2/15")
+	assert_string_contains(d.level_label.text, "2/20")
 	assert_string_contains(l.currency_labels[0].text, str(p.gold), "재화 줄 갱신")
 
 
@@ -234,7 +234,7 @@ func test_unit_detail_shows_next_level_damage() -> void:
 	assert_eq(row["plus"].get_theme_color("font_color"), UiTheme.GOOD_INK)
 	d.upgrade_button.pressed.emit()
 	assert_eq(row["value"].text, str(st["next_damage"]), "강화 뒤 갱신")
-	p.unit_levels["silicon"] = 15
+	p.unit_levels["silicon"] = 20
 	d.refresh()
 	assert_false(row["plus"].visible, "최대 레벨")
 
@@ -272,7 +272,7 @@ func test_unit_detail_skill_rows() -> void:
 		assert_eq(r["trigger"].text, want[i]["trigger"])
 		assert_eq(r["desc"].text, want[i]["desc"])
 		assert_true(r["line"] is ColorRect and r["line"].size.y == 2.0)
-	assert_eq(d.skill_rows[3]["trigger"].text, "Lv6 해금")
+	assert_eq(d.skill_rows[3]["trigger"].text, "Lv8 해금")
 	d.show_unit("psu")
 	assert_true(d.skill_rows[2]["root"].visible)
 	assert_false(d.skill_rows[3]["root"].visible, "스킬 3개 (기본 2 + 해금 1)")
@@ -1369,7 +1369,7 @@ func _texts(n: Node) -> Array[String]:
 	return out
 
 
-## 107 §3: 클래시로얄식 카드 — 등급 바탕, 이름 없음, Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
+## 107 §3: 레벨 중심 카드 — 등급 바탕, 이름 없음, Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
 func test_unit_cards_clash_style() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile

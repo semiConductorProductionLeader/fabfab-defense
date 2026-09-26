@@ -105,9 +105,10 @@ func test_rules_skill_scaling_loaded() -> void:
 
 func test_unit_level_def_parsed() -> void:
 	var ul: UnitLevelDef = defs.unit_levels
-	assert_eq(ul.max_level, 15)
+	assert_eq(ul.max_level, 20, "157 §1")
 	assert_eq(ul.milestones.size(), 6)
-	assert_eq(ul.milestones[0], [3, SimConst.MetaBonus.DMG, 1000])
+	assert_eq(ul.milestones.map(func(m: Array) -> int: return m[0]), [4, 8, 12, 16, 20, 20], "157 §1: 4레벨 간격")
+	assert_eq(ul.milestones[0], [4, SimConst.MetaBonus.DMG, 1000])
 	var K := SimConst.MetaBonus
 	assert_eq(ul.legendary_unique, [[K.SKILL, 0], [K.SKILL, 0]], "143 §2")
 	assert_eq(ul.common_unique, [[K.SKILL, 0], [K.POWER, 2000]])
@@ -118,9 +119,9 @@ func test_all_skills_and_unlock_levels() -> void:
 	var g: UnitDef = defs.unit_by_id["gaming_pc"]
 	assert_eq(g.all_skills.map(func(s: SkillDef) -> String: return s.id),
 		["gaming_pc_overheat", "gaming_pc_gpu_burst", "gaming_pc_bsod", "gaming_pc_rgb", "gaming_pc_meltdown"])
-	assert_eq(g.skill_levels, [1, 1, 1, 6, 12])
+	assert_eq(g.skill_levels, [1, 1, 1, 8, 16])
 	assert_eq(g.skills.size(), 3, "기본 스킬은 그대로")
 	var si: UnitDef = defs.unit_by_id["silicon"]
 	assert_eq(si.skills.size(), 0)
 	assert_eq(si.all_skills.map(func(s: SkillDef) -> String: return s.id), ["silicon_refine"])
-	assert_eq(si.skill_levels, [6])
+	assert_eq(si.skill_levels, [8])
