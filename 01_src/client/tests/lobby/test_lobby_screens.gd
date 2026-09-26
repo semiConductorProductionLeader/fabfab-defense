@@ -214,7 +214,7 @@ func test_unit_detail_upgrade() -> void:
 	assert_string_contains(l.currency_labels[0].text, str(p.gold), "재화 줄 갱신")
 
 
-## 111 §3: 상세의 피해 줄은 "지금 → 다음 레벨" (강화하면 피해 자체가 오른다), 최대 레벨이면 지금만
+## 111 §3 · 117 §3: 피해 줄은 지금 값 + 초록 "+d" (강화하면 갱신), 최대 레벨이면 +d 없음
 func test_unit_detail_shows_next_level_damage() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
@@ -224,14 +224,57 @@ func test_unit_detail_shows_next_level_damage() -> void:
 	l.units_tab.unit_buttons["silicon"].pressed.emit()
 	var d := l.unit_detail
 	var st := LobbyModel.unit_stats(p, app.ctx.meta, app.ctx.defs, "silicon")
-	var first := d.stats_label.text.split("\n")[0]
-	assert_eq(first, tr("INFO_DAMAGE_NEXT").format({"n": st["damage"], "m": st["next_damage"]}))
-	assert_string_contains(first, "→")
+	var row: Dictionary = d.stat_rows[0]
+	assert_eq(row["value"].text, str(st["damage"]))
+	assert_true(row["plus"].visible)
+	assert_eq(row["plus"].text, "+%d" % (st["next_damage"] - st["damage"]))
+	assert_eq(row["plus"].get_theme_color("font_color"), UiTheme.GOOD_INK)
 	d.upgrade_button.pressed.emit()
-	assert_string_contains(d.stats_label.text.split("\n")[0], str(st["next_damage"]) + " →", "강화 뒤 갱신")
+	assert_eq(row["value"].text, str(st["next_damage"]), "강화 뒤 갱신")
 	p.unit_levels["silicon"] = 15
 	d.refresh()
-	assert_false(d.stats_label.text.split("\n")[0].contains("→"), "최대 레벨")
+	assert_false(row["plus"].visible, "최대 레벨")
+
+
+## 117 §3: 스탯 줄 3개 — 아이콘·이름·값, 줄 아래 구분선
+func test_unit_detail_stat_rows() -> void:
+	var l := _lobby()
+	l.unit_detail.show_unit("cpu")
+	var d := l.unit_detail
+	var want := LobbyModel.stat_rows(app.ctx.profile, app.ctx.meta, app.ctx.defs, "cpu")
+	assert_eq(d.stat_rows.size(), 3)
+	for i in 3:
+		var r: Dictionary = d.stat_rows[i]
+		assert_eq(r["icon"].texture, UiKit.icon(want[i]["icon"]), str(i))
+		assert_eq(r["name"].text, want[i]["name"])
+		assert_eq(r["value"].text, want[i]["value"])
+		assert_true(r["line"] is ColorRect and r["line"].size.y == 2.0, "구분선 %d" % i)
+
+
+## 117 §4: 스킬 줄 — 효과 아이콘·종류 스킨·이름·발동·설명, 커먼은 "스킬 없음"
+func test_unit_detail_skill_rows() -> void:
+	var l := _lobby()
+	var d := l.unit_detail
+	d.show_unit("gaming_pc")
+	var want := LobbyModel.skill_rows(app.ctx.profile, app.ctx.defs, "gaming_pc")
+	assert_false(d.no_skill_label.visible)
+	for i in 3:
+		var r: Dictionary = d.skill_rows[i]
+		assert_true(r["root"].visible, str(i))
+		assert_eq(r["icon"].texture, UiKit.icon(want[i]["icon"]))
+		assert_eq(UiTheme.kit_name(r["box"].get_theme_stylebox("panel")), want[i]["kit"])
+		assert_eq(r["name"].text, app.ctx.vd.name_of("skills", want[i]["id"]))
+		assert_eq(r["trigger"].text, want[i]["trigger"])
+		assert_eq(r["desc"].text, want[i]["desc"])
+		assert_true(r["line"] is ColorRect and r["line"].size.y == 2.0)
+	d.show_unit("psu")
+	assert_true(d.skill_rows[1]["root"].visible)
+	assert_false(d.skill_rows[2]["root"].visible, "스킬 2개")
+	d.show_unit("silicon")
+	assert_true(d.no_skill_label.visible)
+	assert_eq(d.no_skill_label.text, tr("SKILL_NONE"))
+	for r in d.skill_rows:
+		assert_false(r["root"].visible)
 
 
 func test_unit_detail_shows_reason_when_short() -> void:
@@ -1292,7 +1335,7 @@ func _tw(l: Label) -> float:
 	return l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
 
 
-## 107 §1: 1.3배 글자에도 유닛·설비 상세 글자가 창 안 (긴 스킬 이름·큰 재화 수, 세 언어)
+## 107 §1 · 117: 1.3배 글자에도 유닛·설비 상세 글자가 칸 안, 구역이 겹치지 않음 (세 언어)
 func test_details_fit_panel_all_locales() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
@@ -1302,17 +1345,27 @@ func test_details_fit_panel_all_locales() -> void:
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		for id in ["gaming_pc", "silicon"]:
+		for id in ["gaming_pc", "server", "psu", "cooling_sys", "silicon"]:
 			l.unit_detail.show_unit(id)
 			var d := l.unit_detail
-			for lb: Label in [d.cost_label, d.skills_label]:
-				assert_lte(lb.position.x + lb.size.x, d.panel.size.x - 20, "%s %s 칸이 창 안" % [loc, id])
-			assert_lte(_tw(d.cost_label), d.cost_label.size.x, "%s %s 비용" % [loc, id])
-			assert_lte(d.skills_label.get_minimum_size().y, d.skills_label.size.y, "%s %s 스킬 줄" % [loc, id])
-			assert_lte(d.skills_label.position.y + d.skills_label.size.y, d.level_label.position.y, "%s 스킬이 단계 위" % loc)
-			for s in d.stats_label.text.split("\n"):
-				var w := d.stats_label.get_theme_font("font").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, d.stats_label.get_theme_font_size("font_size")).x
-				assert_lte(w, d.stats_label.size.x, "%s %s: %s" % [loc, id, s])
+			var one_line: Array[Label] = [d.cost_label, d.level_label, d.no_skill_label]
+			for r in d.stat_rows:
+				one_line.append_array([r["name"], r["value"], r["plus"]])
+			for r in d.skill_rows:
+				if r["root"].visible:
+					one_line.append_array([r["name"], r["trigger"]])
+					var desc: Label = r["desc"]
+					assert_lte(desc.get_minimum_size().y, desc.size.y, "%s %s 설명 높이" % [loc, id])
+					assert_lte(desc.size.y, d.SKILL_DESC_H, "%s %s 설명 두 줄" % [loc, id])
+			one_line.append_array(d.bonus_labels)
+			for lb in one_line:
+				assert_lte(_tw(lb), lb.size.x, "%s %s: %s" % [loc, id, lb.text])
+				var gx := lb.get_global_rect().end.x - d.panel.get_global_rect().position.x
+				assert_lte(gx, d.panel.size.x - 20, "%s %s 창 안: %s" % [loc, id, lb.text])
+			var last: Control = d.skill_rows[d.skill_rows.size() - 1]["root"]
+			assert_lte(last.position.y + last.size.y, d.level_label.position.y, "스킬이 보너스 머리 위")
+			var cell: Control = d.bonus_cells[d.bonus_cells.size() - 1]
+			assert_lte(cell.position.y + cell.size.y, d.cost_label.position.y, "보너스가 비용 위")
 		l.facility_detail.show_facility("cleanroom_filter")
 		var f := l.facility_detail
 		assert_lte(_tw(f.cost_label), f.cost_label.size.x, "%s 설비 비용 %s" % [loc, f.cost_label.text])

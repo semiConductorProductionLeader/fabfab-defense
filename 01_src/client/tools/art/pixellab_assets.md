@@ -222,3 +222,20 @@
 | `assets/sprites/ui/skin/bar_green.png` | 같음 | `18042e17-874f-4f6e-8105-cb6ef2ff05ce` |
 | `assets/sprites/ui/skin/bar_blue.png` | 같음 | `fd147af0-9b25-414b-901c-962bfbc3f576` |
 | `assets/sprites/ui/card.png` | create_image_pixen 32×32 no_background (`images.json`) | `d8ee551b-30f7-49fe-a942-a7af1ce79e85` |
+
+## 8p 스킬 효과 아이콘 · 8q 웨이퍼 (2026-09-26, create_image_pixen 32×32, 설명 = `images.json`)
+
+| 파일 | job_id |
+|------|--------|
+| `assets/sprites/ui/cur_wafer.png` | `3ed3e535-b4a2-4ffc-b7e2-5cb62e39963b` |
+| `assets/sprites/ui/skill/aoe.png` | `7ee188aa-1806-4134-b23b-28c07a8931d9` |
+| `assets/sprites/ui/skill/buff.png` | `a31bdead-79ff-41ee-bdd7-4f49066b2947` |
+| `assets/sprites/ui/skill/burst.png` | `cc4e02e9-ad93-4a88-921b-cca92d1183ad` |
+| `assets/sprites/ui/skill/chain.png` | `beba26cc-4291-4946-bad3-e62b880b2867` |
+| `assets/sprites/ui/skill/coin.png` | `a916e8f3-a5a2-415f-a8f7-bdeef639c5b0` |
+| `assets/sprites/ui/skill/crit.png` | `0cbef1a7-576c-455e-8947-6ba51e165ec1` |
+| `assets/sprites/ui/skill/execute.png` | `f9a34410-6d60-4554-a641-ac960cd62172` |
+| `assets/sprites/ui/skill/global.png` | `4a11491f-ada9-4e2c-9ee1-80c85fc1dd2f` |
+| `assets/sprites/ui/skill/haste.png` | `6bcf7af3-e2e5-43d6-ad8f-aaea7e24f2de` |
+| `assets/sprites/ui/skill/slow.png` | `28849e08-35dd-48d3-903e-bfb55cd8e34d` |
+| `assets/sprites/ui/skill/stun.png` | `6308b564-1103-4f08-9916-45e12f7dec49` |

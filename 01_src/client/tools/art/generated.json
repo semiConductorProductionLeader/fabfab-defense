@@ -119,6 +119,10 @@
   "job_id": "4d68b806-0281-408d-a554-0dd260798af2",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/cur_wafer.png": {
+  "job_id": "3ed3e535-b4a2-4ffc-b7e2-5cb62e39963b",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/emote.png": {
   "job_id": "36998d72-f149-49f6-82bd-9984c1871cc5",
   "tool": "create_image_pixen"
@@ -157,6 +161,50 @@
  },
  "assets/sprites/ui/retry.png": {
   "job_id": "89e32c4c-4b28-4b92-b51a-c674dfb7ee95",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/aoe.png": {
+  "job_id": "7ee188aa-1806-4134-b23b-28c07a8931d9",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/buff.png": {
+  "job_id": "a31bdead-79ff-41ee-bdd7-4f49066b2947",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/burst.png": {
+  "job_id": "cc4e02e9-ad93-4a88-921b-cca92d1183ad",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/chain.png": {
+  "job_id": "beba26cc-4291-4946-bad3-e62b880b2867",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/coin.png": {
+  "job_id": "a916e8f3-a5a2-415f-a8f7-bdeef639c5b0",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/crit.png": {
+  "job_id": "0cbef1a7-576c-455e-8947-6ba51e165ec1",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/execute.png": {
+  "job_id": "f9a34410-6d60-4554-a641-ac960cd62172",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/global.png": {
+  "job_id": "4a11491f-ada9-4e2c-9ee1-80c85fc1dd2f",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/haste.png": {
+  "job_id": "6bcf7af3-e2e5-43d6-ad8f-aaea7e24f2de",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/slow.png": {
+  "job_id": "28849e08-35dd-48d3-903e-bfb55cd8e34d",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/stun.png": {
+  "job_id": "6308b564-1103-4f08-9916-45e12f7dec49",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/tab_battle.png": {
