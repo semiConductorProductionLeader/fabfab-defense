@@ -32,6 +32,7 @@ ATK_1,범위,Area,範囲
 ATK_2,관통,Pierce,貫通
 ATK_3,지원,Support,支援
 INFO_DAMAGE,피해 {n},Damage {n},ダメージ {n}
+INFO_DAMAGE_NEXT,피해 {n} → {m},Damage {n} → {m},ダメージ {n} → {m}
 INFO_RANGE,사거리 {n}칸,Range {n} tiles,射程 {n}マス
 INFO_INTERVAL,공격 간격 {n}초,Attack every {n}s,攻撃間隔 {n}秒
 INFO_SKILLS,스킬,Skills,スキル

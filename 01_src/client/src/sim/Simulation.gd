@@ -37,6 +37,11 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		if state.tutorial and i == 0:
 			p.chips = r.grade_upgrade_chip_costs[0][0]
 		state.players.append(p)
+	# 혼자 하기: 조작하지 않는 플레이어의 시작 코인도 플레이어 0에게 (111 §2)
+	for p in state.players:
+		if p.controlled_by < 0:
+			state.players[0].coins += p.coins
+			p.coins = 0
 
 
 ## 한 틱 진행 (구현사항 02 §6). 판이 끝났으면 이벤트만 비우고 아무것도 하지 않는다.

@@ -60,7 +60,9 @@ func refresh() -> void:
 	UiKit.grade_text(grade_label, u.grade)
 	var st := LobbyModel.unit_stats(p, ctx.meta, ctx.defs, unit_id)
 	var lines: Array[String] = [
-		tr("INFO_DAMAGE").format({"n": st["damage"]}),
+		# 다음 레벨 피해를 함께 (구현사항 111 §3)
+		tr("INFO_DAMAGE_NEXT").format({"n": st["damage"], "m": st["next_damage"]}) if st["next_damage"] > 0
+			else tr("INFO_DAMAGE").format({"n": st["damage"]}),
 		tr("INFO_RANGE").format({"n": String.num(st["range_tiles_x10"] / 10.0, 1)}),
 		tr("INFO_INTERVAL").format({"n": String.num(st["interval_ms"] / 1000.0, 2)}),
 	]

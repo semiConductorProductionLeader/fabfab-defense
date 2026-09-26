@@ -1,10 +1,12 @@
 class_name UnitLevelDef
 extends RefCounted
-## 영구 강화 레벨 구간 보너스 (구현사항 13 §3). meta.json의 unit_levels에서 Sim이 쓰는 부분.
+## 영구 강화 레벨 보너스 (구현사항 13 §3, 111 §3): 레벨마다 오르는 기본 피해 + 구간 보너스. meta.json의 unit_levels에서 Sim이 쓰는 부분.
 
 const KINDS := {"dmg": 0, "spd": 1, "power": 2, "proc": 3, "unique1": 4, "unique2": 5}
 
 var max_level: int = 15
+## 레벨마다 오르는 기본 수치 [종류, bp] (구현사항 111 §3): 레벨 L이면 (L − 1) × bp. 클래시로얄처럼 레벨 = 기본 공격력
+var per_level: Array = []
 ## [[레벨, 종류(SimConst.MetaBonus), bp]]
 var milestones: Array = []
 ## 커먼~유니크의 고유 강화 자리 보너스 [종류, bp]
@@ -16,6 +18,8 @@ var legendary_unique: Dictionary = {}
 static func from_dict(d: Dictionary, unit_by_id: Dictionary) -> UnitLevelDef:
 	var ul := UnitLevelDef.new()
 	ul.max_level = d["max_level"]
+	if d.has("per_level"):
+		ul.per_level = [KINDS[d["per_level"][0]], d["per_level"][1]]
 	for m in d["milestones"]:
 		ul.milestones.append([m[0], KINDS[m[1]], m[2]])
 	ul.common_unique = [KINDS[d["common_unique"][0]], d["common_unique"][1]]
@@ -31,6 +35,8 @@ static func from_dict(d: Dictionary, unit_by_id: Dictionary) -> UnitLevelDef:
 func bonus(u: UnitDef, level: int) -> Array[int]:
 	var out: Array[int] = [0, 0, 0, 0]
 	var lv := clampi(level, 1, max_level)
+	if not per_level.is_empty():
+		out[per_level[0]] += (lv - 1) * per_level[1]
 	for m in milestones:
 		if m[0] > lv:
 			continue

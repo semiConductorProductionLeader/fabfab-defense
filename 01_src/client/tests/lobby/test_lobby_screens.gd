@@ -214,6 +214,26 @@ func test_unit_detail_upgrade() -> void:
 	assert_string_contains(l.currency_labels[0].text, str(p.gold), "재화 줄 갱신")
 
 
+## 111 §3: 상세의 피해 줄은 "지금 → 다음 레벨" (강화하면 피해 자체가 오른다), 최대 레벨이면 지금만
+func test_unit_detail_shows_next_level_damage() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.gold = 10000
+	p.cards["silicon"] = 10
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	l.units_tab.unit_buttons["silicon"].pressed.emit()
+	var d := l.unit_detail
+	var st := LobbyModel.unit_stats(p, app.ctx.meta, app.ctx.defs, "silicon")
+	var first := d.stats_label.text.split("\n")[0]
+	assert_eq(first, tr("INFO_DAMAGE_NEXT").format({"n": st["damage"], "m": st["next_damage"]}))
+	assert_string_contains(first, "→")
+	d.upgrade_button.pressed.emit()
+	assert_string_contains(d.stats_label.text.split("\n")[0], str(st["next_damage"]) + " →", "강화 뒤 갱신")
+	p.unit_levels["silicon"] = 15
+	d.refresh()
+	assert_false(d.stats_label.text.split("\n")[0].contains("→"), "최대 레벨")
+
+
 func test_unit_detail_shows_reason_when_short() -> void:
 	var l := _lobby()
 	app.ctx.profile.gold = 0
