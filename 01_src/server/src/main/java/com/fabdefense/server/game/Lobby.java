@@ -82,13 +82,13 @@ public class Lobby {
                 case "find_random" -> findRandom(c, st, Messages.difficulty(m));
                 case "create_room" -> {
                     int difficulty = Messages.difficulty(m);
-                    if (loggedIn(c, st)) {
+                    if (loggedIn(c, st) && hasWafers(c, st)) {
                         createRoom(c, st, difficulty, economy.matchMeta(st.account));
                     }
                 }
                 case "join_room" -> {
                     String code = Messages.code(m);
-                    if (loggedIn(c, st)) {
+                    if (loggedIn(c, st) && hasWafers(c, st)) {
                         joinRoom(c, st, code, economy.matchMeta(st.account));
                     }
                 }
@@ -236,6 +236,15 @@ public class Lobby {
         }
     }
 
+    /** 잠금 밖 (계정 잠금·DB): 판 하나를 시작할 웨이퍼가 없으면 NO_WAFERS (119 §3) */
+    private boolean hasWafers(Client c, State st) {
+        if (economy.canStartCoop(st.account)) {
+            return true;
+        }
+        c.send(Messages.error("NO_WAFERS"));
+        return false;
+    }
+
     /** 로그인·제재 확인·판 값(서버 프로필, 37 §4)은 잠금 밖에서 (29 §3). 친구 방은 막지 않는다. */
     private void findRandom(Client c, State st, int difficulty) throws BadRequest {
         if (!loggedIn(c, st)) {
@@ -244,6 +253,9 @@ public class Lobby {
         long seconds = accounts.restrictedSeconds(st.account);
         if (seconds > 0) {
             c.send(Messages.msg("error", "code", "MATCH_RESTRICTED", "seconds", seconds));
+            return;
+        }
+        if (!hasWafers(c, st)) {
             return;
         }
         findRandomLocked(c, st, difficulty, economy.matchMeta(st.account));
@@ -342,7 +354,7 @@ public class Lobby {
         Map<String, Object> config = config(seats, difficulty);
         // 장부는 메모리 맵뿐이라 Lobby 잠금 안에서 불러도 된다 (계정 잠금·DB 없음)
         economy.coopStarted(id, seats.get(0).version(), config, difficulty, matchLog,
-                List.of(seats.get(0).account(), seats.get(1).account()));
+                List.of(seats.get(0).account(), seats.get(1).account()), List.of(cs));
         for (int s = 0; s < Match.SEATS; s++) {
             State st = clients.get(cs[s]);
             if (st != null) {

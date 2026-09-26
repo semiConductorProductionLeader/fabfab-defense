@@ -55,6 +55,16 @@ class GameSocketIntegrationTest {
                 }
             }
         }
+
+        /** 다음 메시지 (매칭 성립 뒤 따로 오는 웨이퍼 profile은 건너뛴다, 119 §3) */
+        JsonNode nextNonProfile() throws Exception {
+            while (true) {
+                JsonNode m = in.poll(5, TimeUnit.SECONDS);
+                if (m == null || !m.get("t").asString().equals("profile")) {
+                    return m;
+                }
+            }
+        }
     }
 
     Conn connect() throws Exception {
@@ -141,11 +151,11 @@ class GameSocketIntegrationTest {
         Conn[] q = matchedPair();
         q[1].send("{'t':'turn','n':0,'c':[]}");
         q[1].session.close(CloseStatus.NORMAL);
-        JsonNode first = q[0].in.poll(5, TimeUnit.SECONDS);
+        JsonNode first = q[0].nextNonProfile();
         assertNotNull(first);
         assertEquals("turn", first.get("t").asString());
         assertEquals(1, first.get("p").asInt());
-        JsonNode second = q[0].in.poll(5, TimeUnit.SECONDS);
+        JsonNode second = q[0].nextNonProfile();
         assertNotNull(second);
         assertEquals("peer_disconnected", second.get("t").asString());
         assertEquals(1, second.get("player").asInt());

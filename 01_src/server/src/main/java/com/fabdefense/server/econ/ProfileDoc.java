@@ -34,6 +34,9 @@ public final class ProfileDoc {
     /** 일일 상점 (85 §4): 날짜 키와 그날 산 칸 */
     public String dailyDay = "";
     public List<Long> dailyBought = new ArrayList<>();
+    /** 웨이퍼 (119 §2): −1 = 가득 (아직 쓴 적 없음), waferAt = wafers가 맞았던 유닉스 초 */
+    public long wafers = -1;
+    public long waferAt;
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -80,6 +83,8 @@ public final class ProfileDoc {
             p.dailyDay = day != null && day.isString() ? day.asString() : "";
             p.dailyBought = numList(dl.get("bought"));
         }
+        p.wafers = Math.max(-1, num(d, "wafers", -1));
+        p.waferAt = num(d, "wafer_at", 0);
         return p;
     }
 
@@ -111,6 +116,8 @@ public final class ProfileDoc {
         daily.put("day", dailyDay);
         daily.put("bought", List.copyOf(dailyBought));
         m.put("daily", daily);
+        m.put("wafers", wafers);
+        m.put("wafer_at", waferAt);
         return m;
     }
 

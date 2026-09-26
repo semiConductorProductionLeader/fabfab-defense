@@ -399,9 +399,14 @@ public final class MetaRules {
         return p.adCounts.getOrDefault(kind, 0L) < limit;
     }
 
-    /** 횟수를 올리고 보상을 준다. 거절이면 null. double_reward는 횟수만 (지급은 applyReward) */
     public static List<Map<String, Object>> grantAd(ProfileDoc p, MetaData d, String kind, String day,
             RandomGenerator rng) {
+        return grantAd(p, d, kind, day, rng, 0);
+    }
+
+    /** 횟수를 올리고 보상을 준다. 거절이면 null. double_reward는 횟수만 (지급은 applyReward). now는 웨이퍼 충전 시계 */
+    public static List<Map<String, Object>> grantAd(ProfileDoc p, MetaData d, String kind, String day,
+            RandomGenerator rng, long now) {
         if (!adAvailable(p, d, kind, day)) {
             return null;
         }
@@ -418,10 +423,84 @@ public final class MetaRules {
                 List<Map<String, Object>> r = openBox(p, d, ads.get("free_box_id").asString(), rng, false);
                 return r == null ? List.of() : r;
             }
+            case "wafers" -> {
+                long n = wafer(d, "ad_amount");
+                waferAdd(p, d, now, n);
+                return List.of(item("wafers", n, null));
+            }
             default -> {
                 return List.of();
             }
         }
+    }
+
+    // ---- 웨이퍼 (119 §2, 클라이언트 Wafers.gd와 같은 식) ----
+
+    public static long wafer(MetaData d, String key) {
+        return d.meta().get("wafers").get(key).longValue();
+    }
+
+    /** 저장 값을 지금으로 맞춘다 */
+    public static void waferSync(ProfileDoc p, MetaData d, long now) {
+        long max = wafer(d, "max");
+        if (p.wafers < 0) {
+            p.wafers = max;
+            p.waferAt = now;
+            return;
+        }
+        if (p.wafers >= max) {
+            p.waferAt = now;
+            return;
+        }
+        long regen = wafer(d, "regen_sec");
+        long n = Math.max(0, (now - p.waferAt) / regen);
+        p.wafers = Math.min(max, p.wafers + n);
+        p.waferAt += n * regen;
+        if (p.wafers >= max) {
+            p.waferAt = now;
+        }
+    }
+
+    /** 저장을 바꾸지 않고 지금 수 */
+    public static long waferCount(ProfileDoc p, MetaData d, long now) {
+        long w = p.wafers;
+        long at = p.waferAt;
+        waferSync(p, d, now);
+        long n = p.wafers;
+        p.wafers = w;
+        p.waferAt = at;
+        return n;
+    }
+
+    public static boolean waferSpend(ProfileDoc p, MetaData d, long now) {
+        long cost = wafer(d, "cost");
+        if (waferCount(p, d, now) < cost) {
+            return false;
+        }
+        waferSync(p, d, now);
+        p.wafers -= cost;
+        return true;
+    }
+
+    /** 협동 판 (이미 시작됨): 모자라면 0으로 */
+    public static void waferSpendClamped(ProfileDoc p, MetaData d, long now) {
+        waferSync(p, d, now);
+        p.wafers = Math.max(0, p.wafers - wafer(d, "cost"));
+    }
+
+    public static void waferAdd(ProfileDoc p, MetaData d, long now, long n) {
+        waferSync(p, d, now);
+        p.wafers = Math.min(wafer(d, "cap"), p.wafers + n);
+    }
+
+    public static boolean waferRefill(ProfileDoc p, MetaData d, long now) {
+        long price = wafer(d, "refill_diamonds");
+        if (p.diamonds < price) {
+            return false;
+        }
+        p.diamonds -= price;
+        waferAdd(p, d, now, wafer(d, "refill_amount"));
+        return true;
     }
 
     /** 튜토리얼 보상 (93 §4): 계정당 한 번. 이미 받았으면 null */

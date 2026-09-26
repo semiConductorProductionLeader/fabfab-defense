@@ -659,4 +659,41 @@ class LobbyTest {
     void matchedDelayBothUnknownIsMin() {
         assertEquals(3, matchedDelay(-1, -1));
     }
+
+    // ---- 웨이퍼 (119 §3) ----
+
+    void setWafers(FakeClient c, long wafers) {
+        String acc = accountOf(c);
+        economy.profile(acc);
+        String data = store.profiles.get(acc).data().replace("\"wafers\":-1,\"wafer_at\":0",
+                "\"wafers\":" + wafers + ",\"wafer_at\":" + now / 1000);
+        store.profiles.put(acc, new AccountStore.StoredProfile(1, data));
+    }
+
+    @Test
+    void shortOfWafersCannotQueueOrRoom() {
+        helloBoth("v", "v");
+        setWafers(a, 4);
+        lobby.handle(a, findRandom(0));
+        assertEquals("NO_WAFERS", a.last("error").get("code"));
+        lobby.handle(b, findRandom(0));
+        assertNull(b.last("matched"), "a는 큐에 없다");
+        lobby.handle(a, createRoom(0));
+        assertEquals(2, a.of("error").size());
+        assertNull(a.last("room_created"));
+        lobby.handle(b, j("{'t':'cancel'}"));
+        lobby.handle(b, createRoom(0));
+        lobby.handle(a, joinRoom((String) b.last("room_created").get("code")));
+        assertEquals(3, a.of("error").size());
+        assertEquals("NO_WAFERS", a.last("error").get("code"));
+        assertNull(b.last("matched"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void matchSpendsWafersOfBothAndPushesProfile() {
+        matchedPair();
+        assertEquals(25L, ((Map<String, Object>) a.last("profile").get("data")).get("wafers"));
+        assertEquals(25L, ((Map<String, Object>) b.last("profile").get("data")).get("wafers"));
+    }
 }
