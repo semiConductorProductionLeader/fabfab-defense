@@ -25,6 +25,9 @@ var _portrait: TextureRect
 var _skill_icons: Array[TextureRect] = []
 var _skill_labels: Array[Label] = []
 var _can_sell := false
+var _last_skills := -1
+var _last_damage := ""
+var _last_interval := ""
 
 
 func _init() -> void:
@@ -63,6 +66,10 @@ func show_unit(u: UnitState, loc: int, can_sell: bool, state: MatchState, defs: 
 	location = loc
 	_can_sell = can_sell
 	visible = true
+	_fill_fixed(vd)
+	_last_skills = -1
+	_last_damage = ""
+	_last_interval = ""
 	refresh(state, defs, vd)
 
 
@@ -71,10 +78,8 @@ func hide_bar() -> void:
 	visible = false
 
 
-## 보이는 동안 같은 유닛의 값을 다시 채운다 (버프·등급 강화가 바로 보이게)
-func refresh(state: MatchState, defs: Defs, vd: ViewData) -> void:
-	if unit == null:
-		return
+## 유닛이 바뀔 때만: 등급 틀·그림·이름·등급 줄·판매 글자 (최종 리뷰 I1: 매 프레임 새로 만들지 않는다)
+func _fill_fixed(vd: ViewData) -> void:
 	var d := unit.def
 	UiKit.grade_panel(_box, d.grade)
 	_portrait.texture = vd.unit_texture(d.id)
@@ -82,13 +87,32 @@ func refresh(state: MatchState, defs: Defs, vd: ViewData) -> void:
 	UiKit.fit(name_label, 36)
 	grade_label.text = "%s · %s" % [tr("GRADE_%d" % d.grade), tr("ATK_%d" % d.attack_type)]
 	UiKit.grade_text(grade_label, d.grade)
-	var dmg := CombatSystem.unit_damage(state, defs, unit)
-	stat_labels[0].text = "—" if d.attack_type == SimConst.AttackType.SUPPORT else str(dmg)
 	stat_labels[1].text = tr("STAT_RANGE_V").format({"n": String.num(d.attack_range / float(SimConst.TILE), 1)})
+	sell_button.visible = _can_sell
+	sell_button.text = tr("SELL").format({"n": d.sell_price})
+	partner_label.visible = not _can_sell
+	partner_label.text = tr("PARTNER_UNIT")
+
+
+## 매 프레임: 바뀔 수 있는 값(피해·공격 간격·켜진 스킬 수)만, 바뀌었을 때만 고친다
+func refresh(state: MatchState, defs: Defs, vd: ViewData) -> void:
+	if unit == null:
+		return
+	var d := unit.def
+	var dmg := "—" if d.attack_type == SimConst.AttackType.SUPPORT else str(CombatSystem.unit_damage(state, defs, unit))
+	if dmg != _last_damage:
+		_last_damage = dmg
+		stat_labels[0].text = dmg
 	var secs := CombatSystem.attack_interval(state, unit) / float(SimConst.TICKS_PER_SEC)
-	stat_labels[2].text = tr("STAT_INTERVAL_V").format({"n": String.num(secs, 2)})
-	skill_names.clear()
+	var iv := tr("STAT_INTERVAL_V").format({"n": String.num(secs, 2)})
+	if iv != _last_interval:
+		_last_interval = iv
+		stat_labels[2].text = iv
 	var n := mini(MAX_SKILLS, CombatSystem.active_skill_count(state, unit))
+	if n == _last_skills:
+		return
+	_last_skills = n
+	skill_names.clear()
 	for i in MAX_SKILLS:
 		var on := i < n
 		_skill_icons[i].visible = on
@@ -99,7 +123,3 @@ func refresh(state: MatchState, defs: Defs, vd: ViewData) -> void:
 			_skill_labels[i].text = vd.name_of("skills", s.id)
 			UiKit.fit(_skill_labels[i], 24)
 			skill_names.append(_skill_labels[i].text)
-	sell_button.visible = _can_sell
-	sell_button.text = tr("SELL").format({"n": d.sell_price})
-	partner_label.visible = not _can_sell
-	partner_label.text = tr("PARTNER_UNIT")

@@ -102,3 +102,16 @@ func test_hide_bar() -> void:
 	bar.hide_bar()
 	assert_false(bar.visible)
 	assert_null(bar.unit)
+
+
+## 최종 리뷰 I1: 매 프레임 refresh가 고정 부분(등급 틀·그림·이름)을 새로 만들지 않는다
+func test_refresh_keeps_fixed_parts() -> void:
+	var u := TestSim.give(sim, 0, "cpu")
+	_show(u)
+	var box := bar._box.get_theme_stylebox("panel")
+	var tex := bar._portrait.texture
+	bar.refresh(sim.state, sim.defs, vd)
+	assert_same(bar._box.get_theme_stylebox("panel"), box, "등급 틀을 다시 만들지 않음")
+	assert_same(bar._portrait.texture, tex)
+	_show(TestSim.give(sim, 0, "silicon"))
+	assert_ne(bar._box.get_theme_stylebox("panel"), box, "다른 유닛이면 새로 채움")

@@ -940,15 +940,17 @@ func _refresh_info_bar() -> void:
 		u = _unit_on_tile(_peek_tile)
 		loc = _peek_tile
 	var st := session.sim.state
+	var was := info_bar.visible
 	if u == null:
 		info_bar.hide_bar()
 	elif info_bar.unit != u or info_bar.location != loc:
 		info_bar.show_unit(u, loc, mapper.can_control(u.owner), st, defs, vd)
 	else:
 		info_bar.refresh(st, defs, vd)
-	_refresh_partner_tag()
 	if info_bar.visible:
 		partner_tag.visible = false
+	elif was:
+		_refresh_partner_tag()
 
 
 func _any_overlay_open() -> bool:
