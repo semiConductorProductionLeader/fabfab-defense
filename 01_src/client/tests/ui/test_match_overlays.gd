@@ -508,51 +508,126 @@ func _put(zone: int, ids: Array) -> void:
 		_state().players[zone].tiles[zt[i]] = u
 
 
-func test_recipe_deep_combine() -> void:
-	_give(0, "cpu", 0)
-	_give(0, "gpu", 1)
-	_give(0, "ram", 2)
-	_put(0, ["capacitor", "diode", "pcb"])
-	screen.action_bar.recipe_button.pressed.emit()
-	var ro := screen.recipe_overlay
-	ro.select_grade(4)
-	screen.step(0.0)
-	var idx := _recipe_of("gaming_pc")
-	assert_false(ro.craft_band(idx, 0).visible, "가진 재료는 띠 없음")
-	assert_true(ro.craft_band(idx, 3).visible, "SSD는 만들어 씀")
-	assert_eq(UiTheme.kit_name(ro.material_cell(idx, 3).get_theme_stylebox("panel")), UiTheme.GRADE_KITS[3], "만들어 씀도 재료 등급 바탕")
-	var b := ro.combine_button(idx)
-	assert_false(b.disabled)
-	assert_eq(b.text, tr("RECIPE_DEEP"))
-	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), "btn_green")
-	b.pressed.emit()
-	_steps(1)
+func _press(c: Control) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	c.gui_input.emit(ev)
+
+
+func _bench_ids() -> Array:
 	var ids := []
 	for u in _state().players[0].bench:
 		if u != null:
 			ids.append(u.def.id)
-	assert_eq(ids, ["gaming_pc"])
-	assert_true(_state().players[0].tiles.is_empty())
-	screen.step(0.0)
-	assert_eq(ro.combine_button(_recipe_of("server")).text, tr("RECIPE"), "하위 조합 없으면 원래 글자")
+	return ids
 
 
-func test_recipe_material_tap_opens_its_grade() -> void:
+func _open_legendary() -> RecipeOverlay:
 	screen.action_bar.recipe_button.pressed.emit()
 	var ro := screen.recipe_overlay
 	ro.select_grade(4)
 	screen.step(0.0)
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.pressed = true
-	ro.material_cell(_recipe_of("gaming_pc"), 0).gui_input.emit(ev)
-	assert_eq(ro.grade, 3, "CPU 레시피가 있는 유니크 탭")
+	return ro
+
+
+## 127 §3: 줄 버튼은 늘 "조합", 하위로만 만들 수 있으면 꺼짐. 초록 띠는 남는다
+func test_recipe_row_plain_combine_with_craft_band() -> void:
+	_give(0, "cpu", 0)
+	_give(0, "gpu", 1)
+	_give(0, "ram", 2)
+	_put(0, ["capacitor", "diode", "pcb"])
+	var ro := _open_legendary()
+	var idx := _recipe_of("gaming_pc")
+	assert_true(ro.craft_band(idx, 3).visible, "SSD는 눌러서 만들 수 있음")
+	assert_false(ro.craft_band(idx, 0).visible)
+	var b := ro.combine_button(idx)
+	assert_true(b.disabled)
+	assert_eq(b.text, tr("RECIPE"))
+
+
+## 127 §2: 재료 칸 → 쌓인 창, 또 누르면 한 층 더, close는 한 층씩
+func test_recipe_stack_push_and_pop() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 3))
+	assert_eq(ro.stack_depth(), 1)
+	assert_eq(ro.stack_top(), _recipe_of("ssd"))
+	assert_eq(ro.grade, 4, "탭은 그대로")
 	screen.step(0.0)
-	ro.material_cell(_recipe_of("cpu"), 0).gui_input.emit(ev)
-	assert_eq(ro.grade, 2, "트랜지스터 → 레어 탭")
+	_press(ro.sub_material_cell(0))
+	assert_eq(ro.stack_depth(), 2)
+	assert_eq(ro.stack_top(), _recipe_of("capacitor"))
+	var path := ro.sub_path_label().text
+	for id in ["gaming_pc", "ssd", "capacitor"]:
+		assert_true(path.contains(screen.vd.name_of("units", id)), path)
 	screen.step(0.0)
-	ro.material_cell(_recipe_of("transistor"), 0).gui_input.emit(ev)
-	assert_eq(ro.grade, 2, "커먼 재료는 레시피가 없어 그대로")
+	_press(ro.sub_material_cell(0))
+	assert_eq(ro.stack_depth(), 2, "커먼 재료는 레시피가 없어 그대로")
+	ro.close()
+	assert_eq(ro.stack_depth(), 1)
+	assert_true(ro.visible)
+	ro.close()
+	assert_eq(ro.stack_depth(), 0)
+	assert_true(ro.visible, "쌓인 창만 닫혔다")
+	ro.close()
+	assert_false(ro.visible)
+	screen.action_bar.recipe_button.pressed.emit()
+	assert_eq(ro.stack_depth(), 0)
+
+
+## 127 §2: 쌓인 창에서 그 재료만 조합 → 한 층 닫히고 다음 턴에 보관함
+func test_recipe_stack_combines_material() -> void:
+	_give(0, "cpu", 0)
+	_give(0, "gpu", 1)
+	_give(0, "ram", 2)
+	_put(0, ["capacitor", "diode", "pcb"])
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 3))
+	screen.step(0.0)
+	var b := ro.sub_combine_button()
+	assert_false(b.disabled)
+	b.pressed.emit()
+	assert_eq(ro.stack_depth(), 0, "누르면 한 층 닫힘")
+	_steps(1)
+	assert_true(_bench_ids().has("ssd"))
+	screen.step(0.0)
+	assert_false(ro.combine_button(_recipe_of("gaming_pc")).disabled, "이제 게이밍PC 조합 가능")
+
+
+func test_recipe_stack_button_disabled_without_materials() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
+	screen.step(0.0)
+	assert_true(ro.sub_combine_button().disabled)
+
+
+## 127 §2: 뒤로 가기 = 쌓인 창 한 층
+func test_back_pops_recipe_stack() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
+	screen.back()
+	assert_eq(ro.stack_depth(), 0)
+	assert_true(ro.visible)
+	screen.back()
+	assert_false(ro.visible)
+
+
+## 127 §5: 세 언어에서 길 글자가 칸 안
+func test_recipe_stack_path_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var ro := _open_legendary()
+		_press(ro.material_cell(_recipe_of("cooling_sys"), 3))
+		screen.step(0.0)
+		_press(ro.sub_material_cell(0))
+		screen.step(0.0)
+		var l := ro.sub_path_label()
+		assert_lte(_label_w(l), l.size.x + 0.5, "%s %s" % [loc, l.text])
+		ro.close()
+		ro.close()
+		ro.close()
+	TranslationServer.set_locale(prev)
 
 
 func test_legendary_materials_clear_button() -> void:
@@ -570,17 +645,18 @@ func test_legendary_materials_clear_button() -> void:
 				assert_lte(c.position.x + c.size.x, b.position.x - 10.0, "%s 재료 %d" % [r.result, j])
 
 
-## 리뷰 I1: 배치 유닛을 쓰면 버튼 아래 "배치 N"
-func test_recipe_row_shows_placed_count() -> void:
-	_give(0, "cpu", 0)
-	_give(0, "gpu", 1)
-	_give(0, "ram", 2)
-	_put(0, ["diode", "pcb", "silicon", "indium", "substrate"])
-	screen.action_bar.recipe_button.pressed.emit()
-	var ro := screen.recipe_overlay
-	ro.select_grade(4)
-	screen.step(0.0)
-	var l := ro.placed_label(_recipe_of("gaming_pc"))
-	assert_true(l.visible)
-	assert_eq(l.text, tr("RECIPE_PLACED").format({"n": 5}))
-	assert_false(ro.placed_label(_recipe_of("server")).visible, "못 하는 줄은 숨김")
+## 리뷰 I1: 다시 연결할 때 창을 모두 닫으면 쌓인 창과 레시피북이 함께 닫힌다
+func test_close_overlays_closes_whole_recipe_stack() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
+	screen.close_overlays()
+	assert_eq(ro.stack_depth(), 0)
+	assert_false(ro.visible)
+
+
+## 127 §2: 판 결과·새 판으로 숨기면 쌓인 창도 비운다
+func test_hiding_recipe_book_clears_stack() -> void:
+	var ro := _open_legendary()
+	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
+	ro.visible = false
+	assert_eq(ro.stack_depth(), 0)
