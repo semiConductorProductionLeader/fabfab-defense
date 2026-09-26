@@ -1004,5 +1004,34 @@
    "description": "round steel etching chamber vessel with a small window showing swirling green plasma gas, magical relic item icon, cute game item, sparkle"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/fab_sign.png",
+  "note": "9p 167 §5: 128×36 결과를 crop_box.py x 6 y 2 w 116 h 32로 잘라 씀 (위 걸이 두 줄·여백)",
+  "args": {
+   "width": 128,
+   "height": 36,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "low detail",
+   "seed": 11,
+   "description": "blank wide horizontal shop signboard nameplate, cream peach board face with rounded coral red frame, thin mint green stripe along the bottom, tiny gold rivets in the four corners, empty plain center for text, cute bright casual factory game, front view, flat"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/map/fab_chip.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "high top-down",
+   "outline": "single color black outline",
+   "detail": "low detail",
+   "seed": 5,
+   "description": "small square computer microchip seen from above, dark grey body with a glowing pale yellow and mint light square in the center, tiny gold pins on all four sides, cute bright game icon"
+  },
+  "tool": "create_image_pixen"
  }
 ]

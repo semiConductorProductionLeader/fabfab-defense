@@ -1,4 +1,8 @@
 {
+ "assets/sprites/map/fab_chip.png": {
+  "job_id": "51da69b7-bda4-4c60-bde8-116c6eace085",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/map/spawn_gate.png": {
   "job_id": "9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b",
   "tool": "create_image_pixen"
@@ -121,6 +125,10 @@
  },
  "assets/sprites/ui/emote.png": {
   "job_id": "36998d72-f149-49f6-82bd-9984c1871cc5",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/fab_sign.png": {
+  "job_id": "87e90280-a6e5-4531-b445-b5c21098cfcd",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/fast.png": {

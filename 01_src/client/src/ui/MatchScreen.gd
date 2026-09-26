@@ -4,6 +4,8 @@ extends Control
 ## 화면은 Sim 상태를 읽기만 하고, 조작은 명령으로 session.submit()에 넘긴다.
 
 const SCREEN := Vector2(1080, 1920)
+## 반짝 팹 벽 코랄 (167 §4)
+const START_BANNER_COLOR := Color(0.91, 0.439, 0.376, 0.9)
 ## 67 §5: 이 화면에서 처음 쓰는 아이콘
 const NEW_ICONS: Array[String] = ["partner"]
 
@@ -72,6 +74,8 @@ var tutorial_over := false
 var tutorial_done: TutorialDoneOverlay
 var toast: Toast
 var banner: Banner
+## 첫 웨이브 "반짝 팹 방어 시작!" 띠 (구현사항 167 §4, 보스 띠와 같은 자리·코랄)
+var start_banner: Toast
 ## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
 var waiting_banner: Toast
 ## desync 감지 띠 (개발 빌드)
@@ -603,6 +607,7 @@ func _build_overlays() -> void:
 	guide_view.skip_pressed.connect(_on_guide_skip)
 	toast = Toast.new()
 	banner = Banner.new()
+	start_banner = Toast.new(Vector2(0, 820), Vector2(1080, 180), START_BANNER_COLOR, 72)
 	waiting_banner = Toast.new(Vector2(140, 860), Vector2(800, 100))
 	waiting_banner.text_label.text = tr("WAITING_PARTNER")
 	desync_banner = Banner.new()
@@ -629,7 +634,7 @@ func _build_overlays() -> void:
 	tutorial_done.retry_pressed.connect(_claim_tutorial)
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
-	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
+	for n: Control in [banner, start_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
 		overlay_root.add_child(n)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
@@ -802,7 +807,7 @@ func _on_desync(t: int, _mine: int, _theirs: int) -> void:
 
 
 func _advance_overlays(delta: float) -> void:
-	for t: Toast in [toast, banner] + _bubbles:
+	for t: Toast in [toast, banner, start_banner] + _bubbles:
 		t.advance(delta)
 	slot_overlay.advance(delta)
 
@@ -842,6 +847,8 @@ func _on_overlay_event(ev: Dictionary) -> void:
 		E.WAVE_STARTED:
 			if ev["boss"]:
 				banner.show_text(tr("BOSS_WARNING"))
+			elif ev["wave"] == 1 and not tutorial:
+				start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (167 §4)
 		E.SPEED_CHANGED:
 			var key := "SPEED_SELF" if ev["player"] == lp else "SPEED_PARTNER"
 			toast.show_text(tr(key).format({"n": ev["speed"]}))

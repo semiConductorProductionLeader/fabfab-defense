@@ -275,3 +275,10 @@
 | `assets/sprites/ui/relic_ion_implanter.png` | create_image_pixen | `3ccae621-065a-4db2-badd-b452137d2763` (두 번째 그림, 자석 빔관이 웨이퍼에 빔을 쏘는 장비) |
 | `assets/sprites/ui/relic_etch_chamber.png` | create_image_pixen | `14843d53-eeff-4d95-a477-3cc0f47a6bca` |
 | `assets/sprites/ui/relic_wafer_cassette.png` | create_image_pixen | `9e9b6d75-bf2e-494e-8967-9be6a72f303f` (9n 웨이퍼 이송 로봇 (163 §2, 3장 중 세 번째)) |
+
+## 9p 반짝 팹 (2026-09-26, 구현사항 167 §5)
+
+| 파일 | 도구 | id |
+|---|---|---|
+| `assets/sprites/ui/fab_sign.png` | create_image_pixen 128×36 (seed 11) → x 6 y 2 w 116 h 32로 자름 | `87e90280-a6e5-4531-b445-b5c21098cfcd` (2장 중 첫째, 다른 후보 `06977c5a-988c-42e8-9d6d-52c97faabd92`) |
+| `assets/sprites/map/fab_chip.png` | create_image_pixen 32×32 (seed 5) | `51da69b7-bda4-4c60-bde8-116c6eace085` (2장 중 첫째, 다른 후보 `318827ad-c224-4221-9a06-24667144a9e8`) |
