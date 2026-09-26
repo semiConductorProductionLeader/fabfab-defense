@@ -162,6 +162,10 @@ func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriv
 	var gold := int(res["data"]["gold"])
 	if gold != gold0[0] + expect["gold"]:
 		return "gold %d != %d + %d" % [gold, gold0[0], expect["gold"]]
+	# 119 §6: 새 계정이 한 판 = 30 − 5 (판이 6분을 넘기면 1개 충전되어 26)
+	var wafers := int(res["data"]["wafers"])
+	if wafers < 25 or wafers > 26:
+		return "wafers %d != 25 after one match" % wafers
 	var again := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
 	if again.get("ok") != true or ServerProtocol.ints(again["reward"]) != expect or int(again["data"]["gold"]) != gold:
 		return "resend changed reward: %s" % again
