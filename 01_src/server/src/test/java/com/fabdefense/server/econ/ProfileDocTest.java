@@ -122,4 +122,14 @@ class ProfileDocTest {
         assertTrue(ProfileDoc.fromJson(tree("{\"parts\":0}")).facilityShards.isEmpty());
         assertTrue(ProfileDoc.fromJson(tree("{\"parts\":-3}")).facilityShards.isEmpty());
     }
+
+    @Test
+    void emotesRoundTrip() {
+        // 185 §3-3: 가진 전용 이모트, 문자열만
+        ProfileDoc p = ProfileDoc.fromJson(tree("{\"gold\":1,\"emotes\":[\"crown\",3,\"cheer\",\"crown\"]}"));
+        assertEquals(List.of("crown", "cheer"), p.emotes);
+        assertEquals(List.of("crown", "cheer"), p.toMap().get("emotes"));
+        assertEquals(List.of(), ProfileDoc.fromJson(tree("{\"gold\":1}")).toMap().get("emotes"));
+        assertEquals(List.of(), ProfileDoc.fromJson(tree("{\"emotes\":\"x\"}")).emotes);
+    }
 }

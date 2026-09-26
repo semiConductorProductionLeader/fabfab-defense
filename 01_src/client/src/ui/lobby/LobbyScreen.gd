@@ -60,6 +60,8 @@ var patch_notes: PatchNotesOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
+## 프리미엄 혜택 창 (185 §4-4)
+var pass_benefits: PassBenefitsOverlay
 ## 웨이퍼 충전 창 (119 §4)
 var wafer_overlay: WaferOverlay
 ## 진행 중인 게임 [돌아가기] [버리기] (27 §6)
@@ -129,9 +131,11 @@ func _init(p_ctx: MetaContext) -> void:
 	guide_view.skip_pressed.connect(func() -> void: confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _skip_tutorial))
 	overlay_root.add_child(guide_view)
 	shop_tab.setup(ctx, self)
+	pass_benefits = PassBenefitsOverlay.new()
+	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
 	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, mail_overlay, patch_notes, box_result,
-			probability, wafer_overlay, confirm, resume_dialog, reconnect, toast]:
+			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
@@ -467,6 +471,11 @@ func open_mode(mode: String) -> void:
 
 func open_wafers() -> void:
 	wafer_overlay.open_overlay()
+
+
+## 패스 구매 버튼·최종 보상 판 → 혜택 창 (185 §4-4)
+func open_pass_benefits() -> void:
+	pass_benefits.open_overlay()
 
 
 func _process(delta: float) -> void:

@@ -39,6 +39,7 @@ func test_dict_roundtrip() -> void:
 	p.starter_pack_bought = true
 	p.daily = {"day": "2026-09-25", "bought": [0, 3]}
 	p.settings["locale"] = "en"
+	p.emotes = ["cheer"]
 	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
 	assert_eq(q.to_dict(), p.to_dict())
 	assert_typeof(q.gold, TYPE_INT)
@@ -152,3 +153,13 @@ func test_old_parts_become_cleanroom_shards() -> void:
 	assert_eq(q.facility_shards, {"cleanroom_filter": 15, "gold_wire": 2})
 	assert_false(q.to_dict().has("parts"))
 	assert_eq(Profile.from_dict({"version": 1, "parts": 0}, meta).facility_shards, {})
+
+
+## 185 §3-3: 가진 전용 이모트 — 저장·읽기, 문자열만, 없으면 빈 배열
+func test_emotes_saved() -> void:
+	assert_eq(Profile.new_from(meta).emotes, [])
+	assert_eq(Profile.from_dict({"version": 1}, meta).emotes, [])
+	var q := Profile.from_dict({"version": 1, "emotes": ["crown", 3, null, "cheer"]}, meta)
+	assert_eq(q.emotes, ["crown", "cheer"])
+	assert_eq(Profile.from_dict({"version": 1, "emotes": "crown"}, meta).emotes, [])
+	assert_eq(q.to_dict()["emotes"], ["crown", "cheer"])

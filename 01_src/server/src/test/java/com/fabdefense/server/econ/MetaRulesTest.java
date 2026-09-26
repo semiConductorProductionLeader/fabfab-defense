@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /** 13 규칙을 클라이언트와 같은 값으로 (37 §9) */
 class MetaRulesTest {
@@ -378,7 +379,7 @@ class MetaRulesTest {
         assertNull(MetaRules.claimPass(p, D, now, 0, false, TestEcon.rng()));
         assertNull(MetaRules.claimPass(p, D, now, 1, true, TestEcon.rng())); // 프리미엄 없음
         p.passPremium = true;
-        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 30L)),
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 50L)), // 185 §2-2
                 MetaRules.claimPass(p, D, now, 1, true, TestEcon.rng()));
         MetaRules.addXp(p, D, now, 100_000);
         assertEquals(30, MetaRules.passTier(p, D, now));
@@ -390,8 +391,10 @@ class MetaRulesTest {
         assertEquals("box", MetaRules.passReward(D, 5, false).get("kind").asString());
         assertEquals("gold", MetaRules.passReward(D, 6, false).get("kind").asString());
         assertEquals("legendary", MetaRules.passReward(D, 10, true).get("id").asString());
-        assertEquals("rare", MetaRules.passReward(D, 15, true).get("id").asString());
-        assertEquals("legendary", MetaRules.passReward(D, 30, true).get("id").asString());
+        assertEquals("legendary", MetaRules.passReward(D, 20, true).get("id").asString());
+        // 185 §2-2: 15 = 전용 이모트, 30 = 최종 묶음
+        assertEquals("cheer", MetaRules.passReward(D, 15, true).get("id").asString());
+        assertEquals("bundle", MetaRules.passReward(D, 30, true).get("kind").asString());
         // 133 §2: 무료 10·20·30단계는 코어
         assertEquals("cores", MetaRules.passReward(D, 10, false).get("kind").asString());
         assertEquals("cores", MetaRules.passReward(D, 30, false).get("kind").asString());
@@ -408,8 +411,7 @@ class MetaRulesTest {
         }
         assertEquals("diamonds", MetaRules.passReward(D, 4, false).get("kind").asString());
         assertEquals(30, MetaRules.passReward(D, 4, false).get("min").asInt());
-        assertEquals("diamonds", MetaRules.passReward(D, 4, true).get("kind").asString());
-        assertEquals(50, MetaRules.passReward(D, 4, true).get("min").asInt());
+        assertEquals("cores", MetaRules.passReward(D, 4, true).get("kind").asString()); // 185 §2-2
     }
 
     @Test
@@ -583,5 +585,62 @@ class MetaRulesTest {
         assertEquals(Map.of("cleanroom_filter", 4L), s.relicLevels()); // 151 §3
         p.facilityLevels.put("cleanroom_filter", 5L);
         assertEquals(Map.of("cleanroom_filter", 4L), s.relicLevels()); // 사본
+    }
+
+    @Test
+    void emoteRewardAndDuplicate() {
+        // 185 §3-1: 처음이면 프로필에, 가졌으면 dup 다이아
+        ProfileDoc p = ProfileDoc.start(D);
+        JsonNode it = MetaRules.passReward(D, 15, true);
+        assertEquals(List.of(Map.of("kind", "emote", "id", "cheer")), MetaRules.grantItem(p, D, it, TestEcon.rng()));
+        assertEquals(List.of("cheer"), p.emotes);
+        long d0 = p.diamonds;
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 100L)), MetaRules.grantItem(p, D, it, TestEcon.rng()));
+        assertEquals(d0 + 100, p.diamonds);
+        assertEquals(List.of("cheer"), p.emotes);
+    }
+
+    @Test
+    void finalBundleGrantsAll() {
+        // 185 §3-2: 전설 상자(확정 코어 + 뽑기 4) + 골드 5000 + 다이아 150 + 이모트
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 3000);
+        p.passPremium = true;
+        long g0 = p.gold;
+        long d0 = p.diamonds;
+        List<Map<String, Object>> got = MetaRules.claimPass(p, D, now, 30, true, TestEcon.rng());
+        assertEquals(5 + 3, got.size());
+        assertEquals(Map.of("kind", "emote", "id", "crown"), got.get(got.size() - 1));
+        assertTrue(p.gold >= g0 + 5000);
+        assertEquals(d0 + 150, p.diamonds);
+        assertTrue(p.emotes.contains("crown"));
+    }
+
+    @Test
+    void finalBundleOwnedEmoteGivesDup() {
+        // 185 §3-1: 묶음 안 이모트를 이미 가졌으면 dup 다이아 200 (묶음 다이아 150과 따로)
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 3000);
+        p.passPremium = true;
+        p.emotes.add("crown");
+        long d0 = p.diamonds;
+        List<Map<String, Object>> got = MetaRules.claimPass(p, D, now, 30, true, TestEcon.rng());
+        assertEquals(d0 + 350, p.diamonds);
+        assertEquals(List.of("crown"), p.emotes);
+        for (Map<String, Object> it : got) {
+            assertNotEquals("emote", it.get("kind"));
+        }
+    }
+
+    @Test
+    void freeTrackUnchanged() {
+        // 185 §2-1: 무료 줄은 9y 전과 같다
+        String[] kinds = {"gold", "cards", "gold", "diamonds", "box"};
+        for (int t = 1; t <= 30; t++) {
+            String want = t % 10 == 0 ? "cores" : kinds[(t - 1) % 5];
+            assertEquals(want, MetaRules.passReward(D, t, false).get("kind").asString(), "무료 " + t);
+        }
     }
 }

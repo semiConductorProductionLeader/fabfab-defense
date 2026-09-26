@@ -1022,6 +1022,7 @@ func _on_upgrade() -> void:
 
 
 func _on_emote() -> void:
+	emote_picker.set_owned(ctx.profile.emotes if ctx != null else [])  # 185 §3-4
 	emote_picker.open()
 
 

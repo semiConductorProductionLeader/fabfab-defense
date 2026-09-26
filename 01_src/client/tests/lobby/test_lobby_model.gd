@@ -495,3 +495,42 @@ func test_pass_item_icons_exist() -> void:
 		for premium in [false, true]:
 			var path := LobbyModel.pass_item_icon(SeasonPass.reward(meta, t, premium))
 			assert_true(ResourceLoader.exists(path), "%d %s %s" % [t, premium, path])
+
+
+## 185 §4-2: 이모트·묶음 칸
+func test_pass_item_emote_and_bundle() -> void:
+	var em := SeasonPass.reward(meta, 15, true)
+	assert_eq(LobbyModel.pass_item_name(em), "가자!")
+	assert_eq(LobbyModel.pass_item_amount(em), "×1")
+	assert_eq(LobbyModel.pass_item_icon(em), "res://assets/sprites/ui/emote_cheer.png")
+	assert_eq(LobbyModel.pass_item_kit(em), "card_purple")
+	var fin := SeasonPass.reward(meta, 30, true)
+	assert_eq(LobbyModel.pass_item_name(fin), "최종 보상")
+	assert_eq(LobbyModel.pass_item_amount(fin), "", "묶음은 수량 없음")
+	assert_eq(LobbyModel.pass_item_icon(fin), "res://assets/sprites/ui/pass_final.png")
+	assert_eq(LobbyModel.pass_item_kit(fin), "card_orange")
+	assert_true(LobbyModel.pass_exclusive(em))
+	assert_true(LobbyModel.pass_exclusive(fin))
+	assert_false(LobbyModel.pass_exclusive(SeasonPass.reward(meta, 10, true)))
+	# 받은 결과 글자·희귀도 (상자 결과 창)
+	assert_eq(LobbyModel.item_text({"kind": "emote", "id": "crown"}, vd), "'최고야!' 이모트")
+	assert_eq(LobbyModel.item_rarity({"kind": "emote", "id": "crown"}, defs), 4)
+
+
+## 185 §5: 다이아어치 합과 비
+func test_pass_value() -> void:
+	assert_eq(LobbyModel.pass_value(meta, false), 1050)
+	assert_eq(LobbyModel.pass_value(meta, true), 5430)
+	assert_eq(LobbyModel.pass_value_ratio(meta), 5)
+	assert_eq(LobbyModel.item_value(meta, {"kind": "gold", "min": 100, "max": 300}), 20, "범위는 가운데")
+	assert_eq(LobbyModel.item_value(meta, {"kind": "emote", "id": "cheer"}), 0, "이모트는 값 없음")
+
+
+## 185 §4-4: 혜택 창 숫자는 데이터에서
+func test_pass_benefits() -> void:
+	var b := LobbyModel.pass_benefits(meta)
+	assert_eq(b["emotes"], ["cheer", "crown"])
+	assert_eq(b["legendary"], 3)
+	assert_eq(b["cores"], 16, "확정 코어 7 + 전설 상자 확정 3 × 3")
+	assert_eq(b["ratio"], 5)
+	assert_eq(b["final"], SeasonPass.reward(meta, 30, true))

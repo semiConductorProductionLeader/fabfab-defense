@@ -37,6 +37,8 @@ var difficulty := 0
 var settings: Dictionary = _default_settings()
 ## 받은 우편 id (구현사항 179 §2). 지금 목록에 없는 id는 받을 때 정리된다
 var mail_claimed: Array = []
+## 가진 전용 이모트 id (구현사항 185 §3-3). 영구 — 시즌이 바뀌어도 남는다
+var emotes: Array = []
 
 
 static func _default_pass() -> Dictionary:
@@ -88,6 +90,7 @@ func to_dict() -> Dictionary:
 		"wafers": wafers, "wafer_at": wafer_at,
 		"difficulty": difficulty, "settings": settings.duplicate(true),
 		"mail_claimed": mail_claimed.duplicate(),
+		"emotes": emotes.duplicate(),
 	}
 
 
@@ -133,6 +136,11 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		for x: Variant in mc:
 			if x is String:
 				p.mail_claimed.append(x)
+	var em: Variant = d.get("emotes")
+	if em is Array:
+		for x: Variant in em:
+			if x is String and not p.emotes.has(x):
+				p.emotes.append(x)
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

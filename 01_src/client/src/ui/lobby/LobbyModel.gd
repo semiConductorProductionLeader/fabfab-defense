@@ -373,12 +373,18 @@ static func pass_item_name(item: Dictionary) -> String:
 			return tr.translate("BOX_" + String(item["id"]).to_upper())
 		"relic_shards":
 			return tr.translate("ITEM_RELIC_ANY").format({"n": ""}).strip_edges()
+		"emote":
+			return tr.translate("EMOTE_" + String(item["id"]).to_upper())
+		"bundle":
+			return tr.translate("PASS_FINAL")
 	return String(item["kind"])
 
 
-## 수량 "×n" (상자는 ×1)
+## 수량 "×n" (상자는 ×1, 최종 묶음은 수량 없음 — 안의 항목 수가 수량처럼 읽히지 않게, 내용은 최종 보상 판에)
 static func pass_item_amount(item: Dictionary) -> String:
 	var n := 1
+	if item["kind"] == "bundle":
+		return ""
 	if item.has("amount"):
 		n = int(item["amount"])
 	elif item.has("count"):
@@ -401,6 +407,10 @@ static func pass_item_icon(item: Dictionary) -> String:
 			return "res://assets/sprites/ui/card.png"
 		"box":
 			return "res://assets/sprites/shop/box_%s.png" % item["id"]
+		"emote":
+			return "res://assets/sprites/ui/emote_%s.png" % item["id"]
+		"bundle":
+			return "res://assets/sprites/ui/pass_final.png"
 	return item_icon(item)
 
 
@@ -409,7 +419,72 @@ static func pass_item_kit(item: Dictionary) -> String:
 	if item["kind"] == "cards":
 		var g := clampi(int(item.get("grade", 0)), 0, UiTheme.GRADE_KITS.size() - 1)
 		return "card_" + String(UiTheme.GRADE_KITS[g]).trim_prefix("btn_")
+	if item["kind"] == "bundle":
+		return "card_orange"
 	return BoxResultOverlay.KIND_KITS.get(item["kind"], "card_grey")
+
+
+## 프리미엄에만 있는 보상 (185 §4-1: 이름을 금색으로)
+static func pass_exclusive(item: Dictionary) -> bool:
+	return item["kind"] == "emote" or item["kind"] == "bundle"
+
+
+## 항목 하나의 다이아어치 (185 §5, meta pass.value_diamonds). 범위는 가운데, 이모트 0, 묶음은 합
+static func item_value(meta: MetaDefs, item: Dictionary) -> int:
+	var v: Dictionary = meta.raw["pass"]["value_diamonds"]
+	var mid := func() -> float: return (float(item.get("min", 0)) + float(item.get("max", 0))) / 2.0
+	match String(item["kind"]):
+		"gold":
+			return int(mid.call() / float(v["gold_per_diamond"]))
+		"diamonds":
+			return int(mid.call())
+		"cores":
+			return int(mid.call() * float(v["cores"]))
+		"cards":
+			return int(item["count"]) * int((v["cards_by_grade"] as Array)[int(item["grade"])])
+		"box":
+			return int(meta.box(item["id"]).get("price_diamonds", 0))
+		"bundle":
+			var sum := 0
+			for sub: Dictionary in item["items"]:
+				sum += item_value(meta, sub)
+			return sum
+	return 0
+
+
+## 한 줄 30단계 합 (다이아어치)
+static func pass_value(meta: MetaDefs, premium: bool) -> int:
+	var sum := 0
+	for t in range(1, int(meta.raw["pass"]["tiers"]) + 1):
+		sum += item_value(meta, SeasonPass.reward(meta, t, premium))
+	return sum
+
+
+## "무료의 N배" — 소수는 버린다 (부풀리지 않게)
+static func pass_value_ratio(meta: MetaDefs) -> int:
+	return pass_value(meta, true) / maxi(1, pass_value(meta, false))
+
+
+## 혜택 창 숫자 (185 §4-4): 전용 이모트 id, 전설 상자 수, 확정 코어 수, 비, 최종 보상
+static func pass_benefits(meta: MetaDefs) -> Dictionary:
+	var out := {"emotes": [], "legendary": 0, "cores": 0, "ratio": pass_value_ratio(meta), "final": {}}
+	var tiers := int(meta.raw["pass"]["tiers"])
+	for t in range(1, tiers + 1):
+		var it := SeasonPass.reward(meta, t, true)
+		for sub: Dictionary in (it["items"] if it["kind"] == "bundle" else [it]):
+			match String(sub["kind"]):
+				"emote":
+					out["emotes"].append(sub["id"])
+				"cores":
+					out["cores"] += int(sub["min"])
+				"box":
+					if sub["id"] == "legendary":
+						out["legendary"] += 1
+					for g: Dictionary in meta.box(sub["id"]).get("guaranteed", []):
+						if g["kind"] == "cores":
+							out["cores"] += int(g["min"])
+	out["final"] = SeasonPass.reward(meta, tiers, true)
+	return out
 
 
 static func time_left_text(sec: int) -> String:
@@ -431,7 +506,7 @@ static func item_rarity(item: Dictionary, defs: Defs) -> int:
 			return int(item.get("grade", 0))
 		"relic_shards", "box":
 			return 2
-		"cores":
+		"cores", "emote":
 			return 4
 	return 0
 
@@ -476,6 +551,8 @@ static func item_text(item: Dictionary, vd: ViewData) -> String:
 			return tr.translate("ITEM_RELIC_ANY").format({"n": n})
 		"box":
 			return tr.translate("BOX_" + String(item["id"]).to_upper())
+		"emote":
+			return tr.translate("ITEM_EMOTE").format({"name": tr.translate("EMOTE_" + String(item["id"]).to_upper())})
 	return kind
 
 

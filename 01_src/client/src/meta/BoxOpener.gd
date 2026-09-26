@@ -89,6 +89,18 @@ static func grant_item(p: Profile, meta: MetaDefs, defs: Defs, it: Dictionary, r
 			return [RelicDraw.grant(p, meta, rng, it["min"], it["max"], it.get("facility_id", ""))]
 		"box":
 			return open(p, meta, defs, it["id"], rng, false)
+		"emote":
+			# 185 §3-1: 처음이면 프로필에, 가졌으면 dup 항목(다이아)
+			if p.emotes.has(it["id"]):
+				return grant_item(p, meta, defs, it["dup"], rng) if it.has("dup") else []
+			p.emotes.append(String(it["id"]))
+			return [{"kind": "emote", "id": it["id"]}]
+		"bundle":
+			# 185 §3-2: 안 항목을 차례로
+			var out := []
+			for sub: Dictionary in it["items"]:
+				out.append_array(grant_item(p, meta, defs, sub, rng))
+			return out
 	push_warning("unknown reward kind: %s" % it["kind"])
 	return []
 
