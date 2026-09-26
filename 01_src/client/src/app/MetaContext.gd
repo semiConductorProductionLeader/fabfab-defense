@@ -14,6 +14,8 @@ signal match_reward_done(match_id: String, ok: bool, reward: Dictionary)
 signal request_failed(code: String)
 ## 메시지 함 목록이 바뀌었다 (179 §4)
 signal mail_changed
+## 연결된 외부 계정이 바뀌었다 (181 §5)
+signal account_changed
 
 ## 데이터는 바뀌지 않으므로 프로세스에서 한 번만 읽는다
 static var _raw_cache: Dictionary = {}
@@ -47,6 +49,10 @@ var purchase_pending := ""
 var ad_pending := ""
 ## 보이는 우편 (179 §4). refresh_mail로 채운다
 var mails: Array = []
+## 기기 로그인 창 (181 §5)
+var social: SocialAuth = SocialAuth.new()
+## 이 계정에 연결된 제공자 ("google", "apple")
+var linked: Array = []
 
 
 static func create_default() -> MetaContext:
@@ -56,6 +62,7 @@ static func create_default() -> MetaContext:
 	c.setup(LocalMetaStore.new(), func() -> int: return int(Time.get_unix_time_from_system()), rng)
 	c.utc_offset_sec = int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 	c.accounts = AccountStore.new(AccountStore.DEFAULT_PATH)
+	c.social = SocialAuth.for_platform()
 	return c
 
 
@@ -240,6 +247,62 @@ func claim_mail(id: String, cb: Callable) -> void:
 		mails = Mailbox.visible(profile, game, now())
 		mail_changed.emit()
 	_local_done(res["ok"], {"items": res["items"]}, cb)
+
+
+## 구글·애플 로그인 연결을 쓸 수 있나 (181 §5): 서버이고 이 기기에 제공자가 있다
+func can_link() -> bool:
+	return server != null and not social.providers().is_empty()
+
+
+## 연결된 제공자를 다시 받는다
+func refresh_account() -> void:
+	if server == null:
+		return
+	server.auth("status", {}, func(ok: bool, m: Dictionary) -> void:
+		if ok and m.get("linked") is Array:
+			linked = m["linked"]
+			account_changed.emit())
+
+
+## nonce → 로그인 창 → link. cb({ok, code, ticket}). 로그인 창을 닫으면 code = CANCELLED,
+## 다른 계정에 붙어 있으면 code = LINKED_ELSEWHERE와 ticket (switch_account에 넘긴다)
+func link_social(provider: String, cb: Callable) -> void:
+	if server == null:
+		cb.call({"ok": false, "code": "OFFLINE", "ticket": ""})
+		return
+	server.auth("nonce", {}, func(ok: bool, m: Dictionary) -> void:
+		if not ok:
+			_link_done(cb, false, m)
+			return
+		social.sign_in(provider, str(m.get("nonce", "")), func(signed: bool, token: String) -> void:
+			if not signed:
+				cb.call({"ok": false, "code": "CANCELLED", "ticket": ""})
+				return
+			server.auth("link", {"provider": provider, "id_token": token}, func(ok2: bool, m2: Dictionary) -> void:
+				if ok2 and m2.get("linked") is Array:
+					linked = m2["linked"]
+					account_changed.emit()
+				_link_done(cb, ok2, m2))))
+
+
+func _link_done(cb: Callable, ok: bool, m: Dictionary) -> void:
+	_note_failure(m)
+	cb.call({"ok": ok, "code": str(m.get("code", "")), "ticket": str(m.get("ticket", ""))})
+
+
+## 표의 계정으로 바꾼다 (181 §4). 성공이면 계정 정보는 ServerMeta가 저장했고, 프로필·우편·연결 상태를 다시 받는다. cb(ok)
+func switch_account(ticket: String, cb: Callable) -> void:
+	if server == null:
+		cb.call(false)
+		return
+	server.auth("switch", {"ticket": ticket}, func(ok: bool, m: Dictionary) -> void:
+		if ok:
+			refresh_profile()
+			refresh_mail()
+			refresh_account()
+		else:
+			_note_failure(m)
+		cb.call(ok))
 
 
 ## 첫 실행 튜토리얼 판을 열까 (93 §1): 안내가 끝나지 않았고 계정이 보상을 받지 않았다

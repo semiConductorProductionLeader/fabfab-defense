@@ -62,6 +62,16 @@ func request(op: String, args: Dictionary, cb: Callable, retry := false) -> void
 		_retry_at = 0
 
 
+## 로그인 연결 요청 {t: auth, id, op, …args} (181 §4). cb(ok, m)는 auth_result 또는 실패({code})로 한 번.
+## 계정 바꾸기가 성공하면 새 계정 정보를 저장한다
+func auth(op: String, args: Dictionary, cb: Callable) -> void:
+	var msg := {"t": "auth", "id": _next_id, "op": op}
+	_next_id += 1
+	msg.merge(args)
+	_queue.append({"msg": msg, "cb": cb, "retry": false, "timeout_ms": REQUEST_TIMEOUT_MS, "parallel": false, "sent_at": 0})
+	_retry_at = 0
+
+
 func is_idle() -> bool:
 	return _queue.is_empty() and _waiting.is_empty()
 
@@ -121,6 +131,14 @@ func _poll() -> void:
 					adopted.emit(m["data"], int(m.get("rev", 0)))
 				if not q.is_empty():
 					_call(q, m.get("ok") == true, m)
+			"auth_result":
+				var id := int(m.get("id", -1))
+				var q := _finish(func(w: Dictionary) -> bool: return w["msg"]["t"] == "auth" and int(w["msg"]["id"]) == id)
+				var ok: bool = m.get("ok") == true
+				if ok and m.get("account_id") is String and m.get("secret") is String:
+					accounts.save(url, m["account_id"], m["secret"])
+				if not q.is_empty():
+					_call(q, ok, m)
 			"error":
 				var code: String = str(m.get("code", ""))
 				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED":
