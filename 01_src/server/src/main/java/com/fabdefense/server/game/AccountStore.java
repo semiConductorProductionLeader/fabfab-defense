@@ -51,4 +51,19 @@ public interface AccountStore {
 
     /** 최근 우편 limit통 (새것부터, 기한 지난 것도) */
     List<StoredMail> recentMails(int limit);
+
+    /** 외부 계정 연결 (181 §3). 외부 계정이 이미 붙었거나 이 계정에 같은 제공자가 있으면 false */
+    boolean linkIdentity(String provider, String subject, String accountId, long now);
+
+    /** 외부 계정이 붙은 계정. 없으면 null */
+    String identityAccount(String provider, String subject);
+
+    /** 이 계정에 붙은 제공자들 (이름순) */
+    List<String> identities(String accountId);
+
+    /** 추가 기기 키 (181 §3). 넣은 뒤 최근 keep개만 남긴다 */
+    void addKey(String accountId, String secretHash, long now, int keep);
+
+    /** 추가 기기 키들 (accounts.secret_hash 빼고) */
+    List<String> keyHashes(String accountId);
 }

@@ -6,20 +6,27 @@ import com.fabdefense.server.game.AccountStore.StoredProfile;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** 구현사항 29 §3 저장소 (H2 메모리). */
+/** 구현사항 29 §3 저장소 (H2 메모리). PostgresAccountStoreTest가 같은 테스트를 PostgreSQL에서 돌린다 (181 §3). */
 class JdbcAccountStoreTest {
     private static final AtomicInteger DB = new AtomicInteger();
-    JdbcDataSource ds;
+    DataSource ds;
     JdbcAccountStore store;
+
+    /** 테스트마다 빈 DB */
+    DataSource newDataSource() {
+        JdbcDataSource h2 = new JdbcDataSource();
+        h2.setURL("jdbc:h2:mem:store" + DB.incrementAndGet() + ";DB_CLOSE_DELAY=-1");
+        return h2;
+    }
 
     @BeforeEach
     void setUp() {
-        ds = new JdbcDataSource();
-        ds.setURL("jdbc:h2:mem:store" + DB.incrementAndGet() + ";DB_CLOSE_DELAY=-1");
+        ds = newDataSource();
         store = new JdbcAccountStore(ds);
     }
 
@@ -117,5 +124,34 @@ class JdbcAccountStoreTest {
         assertTrue(store.deleteMail(a));
         assertFalse(store.deleteMail(a));
         assertEquals(List.of(), store.mailsFor("ACC3", 200));
+    }
+
+    /** 181 §3: 외부 계정 하나는 한 계정에만, 한 계정은 제공자마다 하나만 */
+    @Test
+    void identitiesAreUniqueBothWays() {
+        assertNull(store.identityAccount("google", "g1"));
+        assertTrue(store.linkIdentity("google", "g1", "A", 5));
+        assertEquals("A", store.identityAccount("google", "g1"));
+        assertFalse(store.linkIdentity("google", "g1", "B", 6), "다른 계정에 같은 외부 계정");
+        assertFalse(store.linkIdentity("google", "g2", "A", 7), "같은 계정에 같은 제공자 둘");
+        assertTrue(store.linkIdentity("apple", "g1", "A", 8), "제공자가 다르면 sub가 같아도 된다");
+        assertEquals(List.of("apple", "google"), store.identities("A"));
+        assertEquals(List.of(), store.identities("B"));
+    }
+
+    /** 181 §3: 기기 키는 최근 keep개만 */
+    @Test
+    void deviceKeysKeepNewest() {
+        for (int i = 0; i < 12; i++) {
+            store.addKey("A", "k" + i, 100 + i, 10);
+        }
+        store.addKey("B", "kb", 5, 10);
+        List<String> keys = store.keyHashes("A");
+        assertEquals(10, keys.size());
+        assertFalse(keys.contains("k0"));
+        assertFalse(keys.contains("k1"));
+        assertTrue(keys.contains("k11"));
+        assertEquals(List.of("kb"), store.keyHashes("B"));
+        assertEquals(List.of(), store.keyHashes("C"));
     }
 }
