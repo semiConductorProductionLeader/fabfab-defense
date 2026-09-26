@@ -177,3 +177,39 @@ func test_skill_fx_respects_limit() -> void:
 		layer.play_sheet(tex, Vector2.ZERO, 5.0, 1.0)
 	layer.skill_fx(_ev(SE.STUN, [5, 6]), _where({5: Vector2(1, 1), 6: Vector2(2, 2)}))
 	assert_eq(layer.fx_count(), EffectLayer.MAX_FX)
+
+
+func _rings() -> Array:
+	return layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("ring"))
+
+
+## 리뷰 I1: 범위 안 적 순서(배열 순)와 무관하게 대상 자리에서 고리·시트
+func test_aoe_ring_centered_on_target_not_first_hit() -> void:
+	var ev := _ev(SE.AOE_BURST, [5, 6], [], 1500)
+	ev["target_id"] = 6
+	layer.skill_fx(ev, _where({5: Vector2(300, 400), 6: Vector2(500, 600)}))
+	assert_eq((_rings()[0] as Line2D).position, Vector2(500, 600))
+	var t := EffectLayer.fx_texture("skill_aoe")
+	var center := layer.get_children().filter(func(n: Node) -> bool: return n is Sprite2D and (n as Sprite2D).texture == t)
+	assert_eq((center[0] as Sprite2D).position, Vector2(500, 600))
+
+
+## 리뷰 I2: 주기 범위 스킬(대상 −1)은 유닛 둘레, 닿은 적이 없어도 고리
+func test_periodic_area_stun_ring_on_unit() -> void:
+	var ev := _ev(SE.STUN, [5], [], 1000)
+	ev["target_id"] = -1
+	layer.skill_fx(ev, _where({5: Vector2(300, 400)}))
+	assert_eq((_rings()[0] as Line2D).position, Vector2(100, 100))
+	layer.skill_fx(_ev(SE.STUN, [], [], 1000), _where())
+	assert_eq(_rings().size(), 2, "닿은 적이 없어도 범위는 보인다")
+
+
+## 리뷰 I3: 범위 감속도 고리
+func test_area_slow_has_ring() -> void:
+	var ev := _ev(SE.SLOW, [5], [], 1000)
+	ev["target_id"] = -1
+	layer.skill_fx(ev, _where({5: Vector2(300, 400)}))
+	assert_eq(_rings().size(), 1)
+	assert_eq((_rings()[0] as Line2D).position, Vector2(100, 100))
+	layer.skill_fx(_ev(SE.SLOW, [5]), _where({5: Vector2(300, 400)}))
+	assert_eq(_rings().size(), 1, "대상 감속(반지름 0)은 고리 없음")

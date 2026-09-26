@@ -106,19 +106,24 @@ func skill_fx(ev: Dictionary, where: Dictionary) -> void:
 	var tex := fx_texture(SkillFx.sheet(effect))
 	var col := SkillFx.color(effect)
 	var ring_r: Vector2 = where.get("radius", Vector2.ZERO)
+	# 범위 가운데: 주기 스킬(대상 −1)은 유닛, 대상이 있으면 대상 자리 (hit_ids는 적 배열 순이라 첫째가 대상이 아닐 수 있다)
+	var target: int = ev.get("target_id", -1)
+	var area: Variant = unit if target < 0 else enemies.get(target, pts[0] if not pts.is_empty() else null)
 	match effect:
 		E.BURST_DAMAGE, E.CRIT, E.EXECUTE, E.SLOW:
 			for p in pts:
 				_skill_sheet(tex, p, SKILL_SEC, FX_SCALE)
+			if effect == E.SLOW and int(ev.get("radius", 0)) > 0 and area != null:
+				ring(area, ring_r, col)
 		E.STUN:
 			for p in pts:
 				_skill_sheet(tex, p - Vector2(0, 30), SKILL_SEC * 1.5, FX_SCALE * 0.8)
-			if int(ev.get("radius", 0)) > 0 and not pts.is_empty():
-				ring(pts[0], ring_r, col)
+			if int(ev.get("radius", 0)) > 0 and area != null:
+				ring(area, ring_r, col)
 		E.AOE_BURST:
-			if not pts.is_empty():
-				ring(pts[0], ring_r, col)
-				_skill_sheet(tex, pts[0], SKILL_SEC, FX_SCALE)
+			if area != null:
+				ring(area, ring_r, col)
+				_skill_sheet(tex, area, SKILL_SEC, FX_SCALE)
 			for p in pts:
 				hit_spark(p)
 		E.SELF_HASTE:
