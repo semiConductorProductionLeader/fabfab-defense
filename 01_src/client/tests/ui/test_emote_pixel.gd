@@ -14,7 +14,9 @@ func before_each() -> void:
 
 ## §2: 이모트 6종 그림 + 버튼 그림 — 32×32, 네 모서리 투명
 func test_emote_icons_exist() -> void:
-	assert_eq(EmotePicker.EMOTES.size(), 6, "Cmd.EMOTE 번호 0..5 그대로")
+	assert_eq(EmotePicker.EMOTES.size(), 8, "Cmd.EMOTE 번호 0..5 그대로 + 패스 전용 6·7 (185 §3-4)")
+	assert_eq(EmotePicker.EMOTES.slice(0, 6), ["good", "help", "block", "faster", "sorry", "nice"])
+	assert_eq(EmotePicker.EMOTES.slice(6), ["cheer", "crown"])
 	var names: Array = []
 	for i in EmotePicker.EMOTES.size():
 		names.append("emote_" + EmotePicker.EMOTES[i])
@@ -35,6 +37,7 @@ func test_no_font_emoji() -> void:
 	for id: String in EmotePicker.EMOTES:
 		for c in id:
 			assert_lt(c.unicode_at(0), 128, "이모트 id는 영문: " + id)
+	screen.emote_picker.set_owned(EmotePicker.EMOTES.slice(EmotePicker.PASS_FROM))  # 가지면 이름 (185 §3-4)
 	for i in EmotePicker.EMOTES.size():
 		var b := screen.emote_picker.emote_button(i) as UiButton
 		assert_eq(b.icon_tex, EmotePicker.icon(i))
@@ -49,7 +52,7 @@ func _is_emoji(u: int) -> bool:
 		or u == 0xFE0F or u >= 0x1F000
 
 
-## §3: 창 — 3×2 버튼, 그림 위·이름 아래, 그림 128 (32×4), 겹치지 않고 창 안, 버튼 줄 위
+## §3 (185 §3-4: 3×3에 8개): 창 — 버튼, 그림 위·이름 아래, 그림 128 (32×4), 겹치지 않고 창 안, 버튼 줄 위
 func test_picker_grid() -> void:
 	var pk := screen.emote_picker
 	var rects: Array[Rect2] = []
@@ -66,6 +69,8 @@ func test_picker_grid() -> void:
 		rects.append(r)
 	assert_eq(pk.emote_button(3).position.y, pk.emote_button(4).position.y, "둘째 줄")
 	assert_lt(pk.emote_button(0).position.y, pk.emote_button(3).position.y, "두 줄")
+	assert_lt(pk.emote_button(3).position.y, pk.emote_button(6).position.y, "셋째 줄 (패스 전용)")
+	assert_eq(pk.emote_button(6).position.x, pk.emote_button(0).position.x)
 	assert_lte(pk.panel.position.y + pk.panel.size.y, screen.action_bar.position.y, "아래 버튼 줄을 가리지 않음")
 
 
@@ -137,7 +142,7 @@ func test_pick_sends_and_shows() -> void:
 
 ## 없는 번호는 무시 (동료 기기 버전이 다를 때)
 func test_bad_emote_ignored() -> void:
-	for e in [-1, 6, 99]:
+	for e in [-1, 8, 99]:
 		screen._on_overlay_event({"type": SimConst.Ev.EMOTE, "player": 1, "emote": e})
 	assert_false(screen._bubbles[1].visible)
 
@@ -169,3 +174,35 @@ func test_bubble_pop() -> void:
 	assert_true(bub.visible)
 	bub.advance(3.0)
 	assert_false(bub.visible)
+
+
+## 185 §3-4: 패스 전용 이모트 — 안 가지면 꺼짐·자물쇠·"시즌 패스", 가지면 켜짐
+func test_pass_emotes_locked_until_owned() -> void:
+	var pk := screen.emote_picker
+	pk.set_owned([])
+	for i in [6, 7]:
+		var b := pk.emote_button(i)
+		assert_true(b.disabled, str(i))
+		assert_true(pk.lock_icon(i).visible, str(i))
+		assert_eq(b.text, tr("EMOTE_PASS_ONLY"))
+	assert_false(pk.emote_button(0).disabled, "기본 여섯은 늘 켜짐")
+	assert_false(pk.lock_icon(0).visible)
+	pk.set_owned(["cheer"])
+	assert_false(pk.emote_button(6).disabled)
+	assert_false(pk.lock_icon(6).visible)
+	assert_eq(pk.emote_button(6).text, tr("EMOTE_CHEER"))
+	assert_true(pk.emote_button(7).disabled)
+
+
+## 185 §3-4: 가진 이모트를 판 화면이 창에 넘긴다 (프로필 emotes)
+func test_match_passes_owned_emotes() -> void:
+	screen._on_emote()
+	assert_true(screen.emote_picker.emote_button(6).disabled, "ctx 없음 → 가진 것 없음")
+	screen.emote_picker.close()
+
+
+## 185 §3-4: 동료가 보낸 전용 이모트도 말풍선 (그림은 모두에게 있다)
+func test_partner_pass_emote_shows() -> void:
+	screen._on_overlay_event({"type": SimConst.Ev.EMOTE, "player": 1, "emote": 7})
+	assert_true(screen._bubbles[1].visible)
+	assert_eq(screen._bubbles[1].icon_rect.texture, EmotePicker.icon(7))

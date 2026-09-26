@@ -79,8 +79,8 @@ func test_claim_rules() -> void:
 	assert_eq(SeasonPass.claim(p, meta, defs, E, 1, true, _rng()), [], "프리미엄 없음")
 	SeasonPass.buy_premium(p, meta, E)
 	var d0 := p.diamonds
-	assert_eq(SeasonPass.claim(p, meta, defs, E, 1, true, _rng()), [{"kind": "diamonds", "amount": 30}])
-	assert_eq(p.diamonds, d0 + 30)
+	assert_eq(SeasonPass.claim(p, meta, defs, E, 1, true, _rng()), [{"kind": "diamonds", "amount": 50}], "185 §2-2: 프리미엄 1단계 다이아 50")
+	assert_eq(p.diamonds, d0 + 50)
 	assert_eq(p.pass_state["claimed_premium"], [1])
 
 
@@ -90,10 +90,25 @@ func test_claim_box_reward_opens_box() -> void:
 	assert_eq(got.size(), 3, "5단계 무료 = 일반 상자 (뽑기 3)")
 
 
-func test_premium_overrides_on_10_20_30() -> void:
+## 185 §2-2: 프리미엄 30단계를 하나씩 — 10·20 전설 상자, 15 전용 이모트, 30 최종 묶음
+func test_premium_track_185() -> void:
+	assert_eq((meta.raw["pass"]["premium_cycle"] as Array).size(), 30)
 	assert_eq(SeasonPass.reward(meta, 10, true), {"kind": "box", "id": "legendary"})
-	assert_eq(SeasonPass.reward(meta, 30, true), {"kind": "box", "id": "legendary"})
+	assert_eq(SeasonPass.reward(meta, 20, true), {"kind": "box", "id": "legendary"})
 	assert_eq(SeasonPass.reward(meta, 5, true), {"kind": "box", "id": "rare"})
+	assert_eq(SeasonPass.reward(meta, 12, true), {"kind": "cards", "grade": 3, "count": 1})
+	var e15 := SeasonPass.reward(meta, 15, true)
+	assert_eq(e15["kind"], "emote")
+	assert_eq(e15["id"], "cheer")
+	assert_eq(e15["dup"], {"kind": "diamonds", "min": 100, "max": 100})
+	var fin := SeasonPass.reward(meta, 30, true)
+	assert_eq(fin["kind"], "bundle")
+	var items: Array = fin["items"]
+	assert_eq(items[0], {"kind": "box", "id": "legendary"})
+	assert_eq(items[1], {"kind": "gold", "min": 5000, "max": 5000})
+	assert_eq(items[2], {"kind": "diamonds", "min": 150, "max": 150})
+	assert_eq(items[3]["kind"], "emote")
+	assert_eq(items[3]["id"], "crown")
 	assert_eq(SeasonPass.reward(meta, 6, false), {"kind": "gold", "min": 200, "max": 200})
 
 
@@ -120,4 +135,54 @@ func test_pass_has_no_facility_parts() -> void:
 		for prem in [false, true]:
 			assert_ne(SeasonPass.reward(meta, t, prem)["kind"], "relic_shards", "%d단계 %s" % [t, prem])
 	assert_eq(SeasonPass.reward(meta, 4, false), {"kind": "diamonds", "min": 30, "max": 30})
-	assert_eq(SeasonPass.reward(meta, 4, true), {"kind": "diamonds", "min": 50, "max": 50})
+	assert_eq(SeasonPass.reward(meta, 4, true), {"kind": "cores", "min": 1, "max": 1}, "185 §2-2")
+
+
+## 185 §2-1: 무료 줄은 한 칸도 안 바뀐다 (9y 전 값)
+func test_free_track_unchanged() -> void:
+	var g2 := {"kind": "gold", "min": 200, "max": 200}
+	var c3 := {"kind": "cards", "grade": 0, "count": 3}
+	var g3 := {"kind": "gold", "min": 300, "max": 300}
+	var d3 := {"kind": "diamonds", "min": 30, "max": 30}
+	var nb := {"kind": "box", "id": "normal"}
+	var core := {"kind": "cores", "min": 1, "max": 1}
+	var cyc := [g2, c3, g3, d3, nb]
+	for t in range(1, 31):
+		var want: Dictionary = core if t % 10 == 0 else cyc[(t - 1) % 5]
+		assert_eq(SeasonPass.reward(meta, t, false), want, "무료 %d단계" % t)
+
+
+## 185 §3-1: 이모트 — 처음이면 프로필에, 가졌으면 dup
+func test_grant_emote_and_dup() -> void:
+	var it := {"kind": "emote", "id": "cheer", "dup": {"kind": "diamonds", "min": 100, "max": 100}}
+	var d0 := p.diamonds
+	assert_eq(BoxOpener.grant_item(p, meta, defs, it, _rng()), [{"kind": "emote", "id": "cheer"}])
+	assert_eq(p.emotes, ["cheer"])
+	assert_eq(p.diamonds, d0)
+	assert_eq(BoxOpener.grant_item(p, meta, defs, it, _rng()), [{"kind": "diamonds", "amount": 100}], "두 번째는 다이아")
+	assert_eq(p.emotes, ["cheer"])
+	assert_eq(p.diamonds, d0 + 100)
+
+
+## 185 §3-2: 묶음 — 안 항목을 차례로, 결과를 이어 붙인다
+func test_grant_bundle() -> void:
+	var it := {"kind": "bundle", "items": [{"kind": "gold", "min": 5000, "max": 5000}, {"kind": "box", "id": "legendary"},
+			{"kind": "emote", "id": "crown", "dup": {"kind": "diamonds", "min": 200, "max": 200}}]}
+	var g0 := p.gold
+	var got := BoxOpener.grant_item(p, meta, defs, it, _rng())
+	assert_eq(got[0], {"kind": "gold", "amount": 5000})
+	assert_eq(got[got.size() - 1], {"kind": "emote", "id": "crown"})
+	assert_eq(got.size(), 1 + 5 + 1, "골드 1 + 전설 상자(확정 코어 1 + 뽑기 4) + 이모트 1")
+	assert_gte(p.gold, g0 + 5000)
+	assert_true(p.emotes.has("crown"))
+
+
+## 185 §3-1: 30단계 최종 보상을 받으면 전용 이모트가 생긴다
+func test_claim_final_bundle() -> void:
+	SeasonPass.add_xp(p, meta, E, 3000)
+	SeasonPass.buy_premium(p, meta, E)
+	var got := SeasonPass.claim(p, meta, defs, E, 30, true, _rng())
+	assert_gt(got.size(), 3)
+	assert_true(p.emotes.has("crown"))
+	assert_eq(SeasonPass.claim(p, meta, defs, E, 15, true, _rng()), [{"kind": "emote", "id": "cheer"}])
+	assert_eq(p.emotes, ["crown", "cheer"])

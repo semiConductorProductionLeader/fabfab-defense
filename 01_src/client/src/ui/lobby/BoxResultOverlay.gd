@@ -42,7 +42,7 @@ const DIM_BOX := 0.8
 const DIM_CARDS := 0.55
 ## 재화별 카드 틀 (165 §2). 카드는 등급 틀 (UiTheme.card_box)
 const KIND_KITS := {"gold": "card_yellow", "diamonds": "card_blue", "cores": "card_orange",
-		"relic_shards": "card_purple", "box": "card_green"}
+		"relic_shards": "card_purple", "box": "card_green", "emote": "card_purple"}
 const UI_DIR := "res://assets/sprites/ui/"
 const BACK_KIT := "card_black"
 const BACK_FALLBACK := Color(0.17, 0.19, 0.24)
@@ -426,6 +426,8 @@ func _icon_of(item: Dictionary) -> Texture2D:
 			return _load(UI_DIR + "relic_%s.png" % fid)
 		"box":
 			return ShopLayout.art("box_" + String(item["id"]))
+		"emote":
+			return _load(UI_DIR + "emote_%s.png" % item["id"])  # 185 §4-2
 	return null
 
 

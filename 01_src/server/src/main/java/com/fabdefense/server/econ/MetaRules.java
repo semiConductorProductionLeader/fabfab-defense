@@ -248,6 +248,27 @@ public final class MetaRules {
                 List<Map<String, Object>> r = openBox(p, d, it.get("id").asString(), rng, false);
                 return r == null ? List.of() : r;
             }
+            case "emote" -> {
+                // 185 §3-1: 처음이면 프로필에, 가졌으면 dup 항목
+                String id = it.get("id").asString();
+                if (p.emotes.contains(id)) {
+                    JsonNode dup = it.get("dup");
+                    return dup == null ? List.of() : grantItem(p, d, dup, rng);
+                }
+                p.emotes.add(id);
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("kind", "emote");
+                m.put("id", id);
+                return List.of(m);
+            }
+            case "bundle" -> {
+                // 185 §3-2: 안 항목을 차례로
+                List<Map<String, Object>> out = new ArrayList<>();
+                for (JsonNode sub : it.get("items")) {
+                    out.addAll(grantItem(p, d, sub, rng));
+                }
+                return out;
+            }
             default -> {
                 return List.of();
             }

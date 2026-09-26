@@ -230,7 +230,11 @@ func test_paid_and_pass_relic_items_are_fixed() -> void:
 	for k in meta.raw["pass"]:
 		var v: Variant = meta.raw["pass"][k]
 		for it in (v if v is Array else (v.values() if v is Dictionary else [])):
-			assert_ne(it.get("kind"), "relic_shards", "175 §1: 패스에는 부품이 없다")
+			if not it is Dictionary:
+				continue  # value_diamonds 같은 숫자 표 (185 §5)
+			# 최종 묶음(185 §3-2)은 안까지 본다
+			for sub in (it["items"] if it.get("kind") == "bundle" else [it]):
+				assert_ne(sub.get("kind"), "relic_shards", "175 §1: 패스에는 부품이 없다")
 
 
 ## 173 §1: 설비 부품은 설비 뽑기로. 상자에는 부품이 없고, 각 상자 확률 합은 10000

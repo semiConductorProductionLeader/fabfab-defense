@@ -353,12 +353,89 @@
     "premium_cycle": [
       {
         "kind": "diamonds",
-        "min": 30,
-        "max": 30
+        "min": 50,
+        "max": 50
       },
       {
         "kind": "cards",
         "grade": 2,
+        "count": 2
+      },
+      {
+        "kind": "gold",
+        "min": 1000,
+        "max": 1000
+      },
+      {
+        "kind": "cores",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "box",
+        "id": "rare"
+      },
+      {
+        "kind": "diamonds",
+        "min": 50,
+        "max": 50
+      },
+      {
+        "kind": "cards",
+        "grade": 2,
+        "count": 3
+      },
+      {
+        "kind": "cores",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "gold",
+        "min": 1500,
+        "max": 1500
+      },
+      {
+        "kind": "box",
+        "id": "legendary"
+      },
+      {
+        "kind": "diamonds",
+        "min": 60,
+        "max": 60
+      },
+      {
+        "kind": "cards",
+        "grade": 3,
+        "count": 1
+      },
+      {
+        "kind": "cores",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "gold",
+        "min": 2000,
+        "max": 2000
+      },
+      {
+        "kind": "emote",
+        "id": "cheer",
+        "dup": {
+          "kind": "diamonds",
+          "min": 100,
+          "max": 100
+        }
+      },
+      {
+        "kind": "diamonds",
+        "min": 60,
+        "max": 60
+      },
+      {
+        "kind": "cards",
+        "grade": 3,
         "count": 2
       },
       {
@@ -367,13 +444,84 @@
         "max": 1
       },
       {
+        "kind": "box",
+        "id": "rare"
+      },
+      {
+        "kind": "box",
+        "id": "legendary"
+      },
+      {
         "kind": "diamonds",
-        "min": 50,
-        "max": 50
+        "min": 80,
+        "max": 80
+      },
+      {
+        "kind": "cards",
+        "grade": 3,
+        "count": 2
+      },
+      {
+        "kind": "cores",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "gold",
+        "min": 3000,
+        "max": 3000
       },
       {
         "kind": "box",
         "id": "rare"
+      },
+      {
+        "kind": "diamonds",
+        "min": 80,
+        "max": 80
+      },
+      {
+        "kind": "cards",
+        "grade": 3,
+        "count": 3
+      },
+      {
+        "kind": "cores",
+        "min": 2,
+        "max": 2
+      },
+      {
+        "kind": "diamonds",
+        "min": 100,
+        "max": 100
+      },
+      {
+        "kind": "bundle",
+        "items": [
+          {
+            "kind": "box",
+            "id": "legendary"
+          },
+          {
+            "kind": "gold",
+            "min": 5000,
+            "max": 5000
+          },
+          {
+            "kind": "diamonds",
+            "min": 150,
+            "max": 150
+          },
+          {
+            "kind": "emote",
+            "id": "crown",
+            "dup": {
+              "kind": "diamonds",
+              "min": 200,
+              "max": 200
+            }
+          }
+        ]
       }
     ],
     "free_overrides": {
@@ -393,19 +541,17 @@
         "max": 1
       }
     },
-    "premium_overrides": {
-      "10": {
-        "kind": "box",
-        "id": "legendary"
-      },
-      "20": {
-        "kind": "box",
-        "id": "legendary"
-      },
-      "30": {
-        "kind": "box",
-        "id": "legendary"
-      }
+    "premium_overrides": {},
+    "value_diamonds": {
+      "gold_per_diamond": 10,
+      "cards_by_grade": [
+        5,
+        10,
+        30,
+        90,
+        0
+      ],
+      "cores": 100
     }
   },
   "match_rewards": {

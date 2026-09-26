@@ -42,6 +42,8 @@ public final class ProfileDoc {
     public long waferAt;
     /** 받은 우편 id (179 §2) */
     public List<String> mailClaimed = new ArrayList<>();
+    /** 가진 전용 이모트 id (185 §3-3). 영구 */
+    public List<String> emotes = new ArrayList<>();
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -102,6 +104,14 @@ public final class ProfileDoc {
                 }
             }
         }
+        JsonNode em = d.get("emotes");
+        if (em != null && em.isArray()) {
+            for (JsonNode x : em) {
+                if (x.isString() && !p.emotes.contains(x.asString())) {
+                    p.emotes.add(x.asString());
+                }
+            }
+        }
         return p;
     }
 
@@ -136,6 +146,7 @@ public final class ProfileDoc {
         m.put("wafers", wafers);
         m.put("wafer_at", waferAt);
         m.put("mail_claimed", List.copyOf(mailClaimed));
+        m.put("emotes", List.copyOf(emotes));
         return m;
     }
 

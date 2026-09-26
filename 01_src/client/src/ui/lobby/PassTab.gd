@@ -3,9 +3,10 @@ extends Control
 ## 패스 탭 (구현사항 15 §5, 9x 화면은 183): 머리(제목·남은 기간), 경험치 막대, 칸 머리(무료 / 프리미엄 구매),
 ## 목록 창 안 스크롤 — 가운데 진행 줄·단계 동그라미, 왼쪽 무료·오른쪽 프리미엄 보상 칸.
 ## 규칙(받기·구매)은 그대로: 받기 → ctx.claim_pass, 구매 → lobby.request_purchase.
+## 9y (185 §4): 프리미엄 칸 금 테두리·왕관·반짝, 전용 보상 이름 금색, 목록 끝 최종 보상 판, 구매 버튼 → 혜택 창.
 
-## 183 §4 새 아이콘 (32×32, test_art_assets)
-const NEW_ICONS := ["pass_lock", "pass_check", "pass_crown"]
+## 183 §4·185 §7 새 아이콘 (32×32, test_art_assets)
+const NEW_ICONS := ["pass_lock", "pass_check", "pass_crown", "pass_final"]
 const NODE_ON := "res://assets/sprites/ui/pass_node_on.png"
 const NODE_OFF := "res://assets/sprites/ui/pass_node_off.png"
 ## 경험치 막대 (183 §3-2)
@@ -46,6 +47,20 @@ const DIM_CLAIMED := Color(0.62, 0.62, 0.66)
 const GLOW_PERIOD := 1.2
 const HOP_PX := 8.0
 const HOP_PERIOD := 0.6
+## 185 §4-1: 프리미엄 칸 금 테두리·왕관 딱지·반짝
+const GOLD := Color("f8d425")
+const GOLD_DARK := Color("a8741a")
+const GOLD_W := 4
+const CROWN_PX := 48
+const CROWN_POS := Vector2(CELL.x - 40, -12)
+const SPARKLE := "res://assets/sprites/fx_bg/sparkle.png"
+const SPARKLE_PX := 24
+const SPARKLE_POS := Vector2(CELL.x - 60, -14)
+const SPARKLE_PERIOD := 1.6
+## 185 §4-3: 목록 끝 최종 보상 판
+const FINAL_GAP := 16
+const FINAL_H := 260
+const FINAL_ICON := 96
 
 var ctx: MetaContext
 var lobby: LobbyScreen
@@ -67,8 +82,14 @@ var track_fill: Panel
 var nodes: Array[TextureRect] = []
 var free_buttons: Array[Button] = []
 var premium_buttons: Array[Button] = []
-## 칸: {root, glow, panel, icon, name, amount, button, lock, check}
+## 목록 끝 최종 보상 판 (185 §4-3)과 그 위 누름 버튼 (혜택 창), 묶음 항목 칸
+var final_panel: Panel
+var final_button: Button
+var final_items: Array = []
+## 칸: {root, glow, panel, frame, crown, sparkle, icon, name, amount, button, lock, check}
 var _cells := {}
+## 프리미엄 칸 반짝 (185 §4-1)
+var _sparkles: Array[TextureRect] = []
 var _t := 0.0
 ## 받을 수 있는 칸 (빛·튐)
 var _live: Array = []
@@ -124,7 +145,7 @@ func _build_columns() -> void:
 	_panel_text(free, tr("PASS_FREE"), 34)
 	premium_button = UiKit.button(self, Vector2(size.x - COL_X - HEAD.x, HEAD_Y), HEAD, "", 30, "pass_crown", &"PurpleButton")
 	premium_button.icon_px = 64  # 왕관이 작아지지 않게 (글자를 먼저 줄인다)
-	premium_button.pressed.connect(func() -> void: lobby.request_purchase("pass_premium"))
+	premium_button.pressed.connect(func() -> void: lobby.open_pass_benefits())  # 185 §4-4: 혜택 창 먼저
 	premium_badge = _kit_panel(self, premium_button.position, HEAD, "btn_yellow")
 	_icon(premium_badge, Vector2(24, 12), 64, UiKit.ICON_DIR + "pass_crown.png")
 	var bl := UiKit.label(premium_badge, Vector2(96, 0), Vector2(HEAD.x - 112, HEAD.y - 20), 32, HORIZONTAL_ALIGNMENT_CENTER)
@@ -162,7 +183,7 @@ func _build_list() -> void:
 	scroll.add_child(list)
 	var w := scroll.size.x
 	var tiers: int = ctx.meta.raw["pass"]["tiers"]
-	list.custom_minimum_size = Vector2(w, LIST_PAD * 2 + tiers * ROW_H)
+	list.custom_minimum_size = Vector2(w, LIST_PAD * 2 + tiers * ROW_H + FINAL_GAP + FINAL_H)
 	# 가운데 진행 줄: 홈(첫 줄 위 끝 ~ 마지막 동그라미) + 채움
 	var cx := w / 2.0
 	var track := _bar(list, Rect2(cx - TRACK_W / 2.0, LIST_PAD, TRACK_W, row_center_y(tiers) - LIST_PAD), TRACK_BG)
@@ -175,14 +196,73 @@ func _build_list() -> void:
 		nodes.append(n)
 		for premium in [false, true]:
 			var x := w - CELL_X - CELL.x if premium else CELL_X
-			var c := _cell(Vector2(x, LIST_PAD + (t - 1) * ROW_H + CELL_Y), SeasonPass.reward(ctx.meta, t, premium))
+			var c := _cell(Vector2(x, LIST_PAD + (t - 1) * ROW_H + CELL_Y), SeasonPass.reward(ctx.meta, t, premium), premium)
 			c["button"].pressed.connect(_claim.bind(t, premium))
 			_cells[_key(t, premium)] = c
 			(premium_buttons if premium else free_buttons).append(c["button"])
+	# 최종 보상 판 (185 §4-3): 30단계 줄 아래
+	var fr := Rect2(CELL_X, LIST_PAD + tiers * ROW_H + FINAL_GAP, w - CELL_X * 2, FINAL_H)
+	var f := build_final(list, fr, SeasonPass.reward(ctx.meta, tiers, true))
+	final_panel = f["panel"]
+	final_items = f["items"]
+	final_button = Button.new()
+	final_button.flat = true
+	final_button.size = fr.size
+	final_button.focus_mode = Control.FOCUS_NONE
+	final_button.add_theme_stylebox_override(&"normal", StyleBoxEmpty.new())
+	final_button.add_theme_stylebox_override(&"hover", StyleBoxEmpty.new())
+	final_button.add_theme_stylebox_override(&"pressed", StyleBoxEmpty.new())
+	final_button.pressed.connect(func() -> void: lobby.open_pass_benefits())
+	final_panel.add_child(final_button)
+
+
+## 최종 보상 판 (185 §4-3·§4-4 같은 부품): 보라 판 + 금 테두리, 위 제목, 아래 묶음 항목 그림·수량을 가로로.
+## {panel, items: [{icon, amount}]}
+static func build_final(parent: Control, r: Rect2, item: Dictionary) -> Dictionary:
+	var p := _kit_panel(parent, r.position, r.size, "btn_purple")
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	_gold_frame(p, r.size)
+	_icon(p, Vector2(20, 14), 64, "res://assets/sprites/ui/pass_final.png")
+	var title := UiKit.label(p, Vector2(96, 10), Vector2(r.size.x - 192, 64), 34, HORIZONTAL_ALIGNMENT_CENTER)
+	title.theme_type_variation = &"ButtonLabel"
+	title.add_theme_color_override("font_color", GOLD)
+	title.text = TranslationServer.translate("PASS_FINAL_TITLE")
+	UiKit.fit(title, 34)
+	var subs: Array = item["items"] if item.get("kind", "") == "bundle" else [item]
+	var slot_w := (r.size.x - 40) / maxf(1, subs.size())
+	var out := []
+	for k in subs.size():
+		var sub: Dictionary = subs[k]
+		var x := 20 + k * slot_w
+		var ic := _icon(p, Vector2(x + (slot_w - FINAL_ICON) / 2.0, 80), FINAL_ICON, LobbyModel.pass_item_icon(sub))
+		var am := UiKit.label(p, Vector2(x + 4, 176), Vector2(slot_w - 8, 50), 32, HORIZONTAL_ALIGNMENT_CENTER)
+		am.theme_type_variation = &"ButtonLabel"
+		am.text = LobbyModel.pass_item_name(sub) if sub["kind"] == "emote" else LobbyModel.pass_item_amount(sub)
+		UiKit.fit(am, 32)
+		out.append({"icon": ic, "amount": am})
+	return {"panel": p, "items": out}
+
+
+## 칸 둘레 금 테두리 (바깥 어두운 금 1 + 금 GOLD_W)
+static func _gold_frame(parent: Control, sz: Vector2) -> Panel:
+	var fr := Panel.new()
+	fr.size = sz
+	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = GOLD
+	sb.set_border_width_all(GOLD_W)
+	sb.set_corner_radius_all(14)
+	sb.shadow_color = GOLD_DARK
+	sb.shadow_size = 1
+	sb.anti_aliasing = false
+	fr.add_theme_stylebox_override(&"panel", sb)
+	parent.add_child(fr)
+	return fr
 
 
 ## 보상 칸 하나 (183 §3-6)
-func _cell(pos: Vector2, item: Dictionary) -> Dictionary:
+func _cell(pos: Vector2, item: Dictionary, premium: bool) -> Dictionary:
 	var root := Control.new()
 	root.position = pos
 	root.size = CELL
@@ -212,14 +292,26 @@ func _cell(pos: Vector2, item: Dictionary) -> Dictionary:
 	var nm := UiKit.label(panel, Vector2(160, 10), Vector2(CELL.x - 172, 42), 28)
 	nm.text = LobbyModel.pass_item_name(item)
 	UiKit.fit(nm, 28)
+	if LobbyModel.pass_exclusive(item):
+		nm.add_theme_color_override("font_color", GOLD)  # 185 §4-1: 프리미엄 전용
 	var amt := UiKit.label(panel, Vector2(160, 46), Vector2(CELL.x - 172, 58), 46)
 	amt.theme_type_variation = &"ButtonLabel"
 	amt.text = LobbyModel.pass_item_amount(item)
 	UiKit.fit(amt, 46)
 	var b := UiKit.button(panel, Vector2(160, 114), Vector2(CELL.x - 172, 74), "", 30)
+	# 185 §4-1: 프리미엄 칸 금 테두리·왕관·반짝 (무료 칸은 숨김)
+	var frame := _gold_frame(root, CELL)
+	frame.visible = premium
+	var crown := _icon(root, CROWN_POS, CROWN_PX, UiKit.ICON_DIR + "pass_crown.png")
+	crown.visible = premium
+	var sparkle := _icon(root, SPARKLE_POS, SPARKLE_PX, SPARKLE)
+	sparkle.visible = premium
+	if premium:
+		_sparkles.append(sparkle)
 	var lock := _icon(root, Vector2(92, 104), 64, UiKit.ICON_DIR + "pass_lock.png")
 	var check := _icon(root, Vector2(36, 40), 96, UiKit.ICON_DIR + "pass_check.png")
-	return {"root": root, "glow": glow, "panel": panel, "icon": icon, "name": nm, "amount": amt, "button": b, "lock": lock, "check": check}
+	return {"root": root, "glow": glow, "panel": panel, "frame": frame, "crown": crown, "sparkle": sparkle, "icon": icon,
+			"name": nm, "amount": amt, "button": b, "lock": lock, "check": check}
 
 
 func cell(t: int, premium: bool) -> Dictionary:
@@ -299,6 +391,8 @@ func _show_state(c: Dictionary, state: int, locked_premium: bool) -> void:
 	c["lock"].visible = locked_premium and state != LobbyModel.CLAIMED
 	c["check"].visible = state == LobbyModel.CLAIMED
 	c["panel"].modulate = Color.WHITE if claimable else (DIM_CLAIMED if state == LobbyModel.CLAIMED else DIM_LOCKED)
+	c["frame"].modulate = c["panel"].modulate
+	c["crown"].modulate = c["panel"].modulate
 	(c["icon"] as TextureRect).position = ICON_POS
 	c["glow"].modulate.a = 1.0
 	if claimable:
@@ -318,6 +412,9 @@ func _process(delta: float) -> void:
 	for c: Dictionary in _live:
 		c["glow"].modulate.a = glow_a
 		(c["icon"] as TextureRect).position = ICON_POS + Vector2(0, roundf(hop))
+	# 반짝: 칸마다 시작을 조금씩 밀어 한꺼번에 깜빡이지 않게 (185 §4-1)
+	for i in _sparkles.size():
+		_sparkles[i].modulate.a = 0.5 + 0.5 * sin(_t * TAU / SPARKLE_PERIOD + i * 0.9)
 
 
 func _claim(t: int, premium: bool) -> void:
@@ -329,8 +426,9 @@ func _on_claimed(ok: bool, res: Dictionary, t: int, premium: bool) -> void:
 	if not ok or items.is_empty():
 		return
 	var reward: Dictionary = SeasonPass.reward(ctx.meta, t, premium)
-	if reward["kind"] == "box":
-		lobby.box_result.show_items(items, "BOX_RESULT", reward["id"])
+	# 상자·이모트·최종 묶음은 결과 창 카드로 (185 §4-2)
+	if reward["kind"] in ["box", "emote", "bundle"]:
+		lobby.box_result.show_items(items, "BOX_RESULT", reward["id"] if reward["kind"] == "box" else "")
 	else:
 		var parts: Array[String] = []
 		for it in items:

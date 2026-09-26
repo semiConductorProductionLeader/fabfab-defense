@@ -705,7 +705,7 @@ func test_pass_premium_owned_badge() -> void:
 	var t := _pass_tab(250)
 	assert_true(t.premium_button.visible)
 	assert_false(t.premium_badge.visible)
-	t.premium_button.pressed.emit()
+	_buy_premium(t)
 	assert_true(app.ctx.profile.pass_state["premium"])
 	assert_false(t.premium_button.visible, "보유 → 구매 버튼 숨김")
 	assert_true(t.premium_badge.visible, "보유 배지")
@@ -762,7 +762,7 @@ func test_premium_buy_confirm_under_7_days() -> void:
 	var calls := [0]
 	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
 	assert_string_contains(t.time_label.text, tr("TIME_DH").format({"d": 6, "h": 0}))
-	t.premium_button.pressed.emit()
+	_buy_premium(t)
 	assert_true(l.confirm.visible, "확인 먼저")
 	assert_eq(calls[0], 0)
 	assert_string_contains(l.confirm.message_label.text, "6")
@@ -778,7 +778,7 @@ func test_premium_buy_confirm_under_7_days() -> void:
 func test_premium_buy_confirm_cancel() -> void:
 	_now = E + 24 * 86400
 	var t := _pass_tab(0)
-	t.premium_button.pressed.emit()
+	_buy_premium(t)
 	_lobby_now().confirm.cancel_button.pressed.emit()
 	assert_false(app.ctx.profile.pass_state["premium"])
 	assert_false(t.premium_button.disabled)
@@ -786,7 +786,7 @@ func test_premium_buy_confirm_cancel() -> void:
 
 func test_premium_buy_no_confirm_early() -> void:
 	var t := _pass_tab(0)
-	t.premium_button.pressed.emit()
+	_buy_premium(t)
 	assert_false(_lobby_now().confirm.visible)
 	assert_true(app.ctx.profile.pass_state["premium"])
 
@@ -1871,3 +1871,128 @@ func test_relic_draw_buttons() -> void:
 	assert_string_contains(l.box_result.rows[0].text.replace("\n", " "), tr("FAC_" + String(p.facility_shards.keys()[0]).to_upper()))
 	assert_true(t.draw_buttons[0].disabled, "뽑은 뒤 값이 모자람")
 	assert_eq(_saved().diamonds, 30)
+
+
+# ---- 9y 패스 보상 (구현사항 185) ----
+
+## 185 §4-4: 구매 버튼 → 혜택 창 → 창 구매 버튼이 결제
+func _buy_premium(t: PassTab) -> void:
+	t.premium_button.pressed.emit()
+	assert_true(_lobby_now().pass_benefits.visible, "혜택 창 먼저")
+	_lobby_now().pass_benefits.buy_button.pressed.emit()
+
+
+## 창 안 Label 글자가 칸을 넘지 않는다
+func _check_labels_fit(n: Node, where: String) -> void:
+	if n is Label and n.visible and (n as Label).text != "":
+		var l := n as Label
+		var fs := l.get_theme_font_size("font_size")
+		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			assert_lte(w, l.size.x + 1.0, "%s: %s (%d)" % [where, l.text, fs])
+		assert_gte(fs, 20, "%s: %s 글자가 너무 작음" % [where, l.text])
+	for c in n.get_children():
+		_check_labels_fit(c, where)
+
+
+func test_pass_premium_opens_benefits_first() -> void:
+	var t := _pass_tab(0)
+	var l := _lobby_now()
+	var calls := [0]
+	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
+	t.premium_button.pressed.emit()
+	var b := l.pass_benefits
+	assert_true(b.visible)
+	assert_eq(calls[0], 0, "바로 결제하지 않는다")
+	assert_false(app.ctx.profile.pass_state["premium"])
+	assert_eq(b.value_label.text, tr("PASS_BEN_VALUE").format({"n": 5}))
+	var texts := _labels(b)
+	assert_has(texts, tr("PASS_BEN_SPEED"))
+	assert_has(texts, tr("PASS_BEN_EMOTES").format({"n": 2}))
+	assert_has(texts, tr("PASS_BEN_LEGEND").format({"n": 3}))
+	assert_has(texts, tr("PASS_BEN_CORES").format({"n": 16}))
+	assert_has(texts, tr("PASS_FINAL_TITLE"))
+	assert_string_contains(b.buy_button.text, LobbyModel.krw_text(9900))
+	assert_false(b.buy_button.disabled)
+	b.buy_button.pressed.emit()
+	assert_eq(calls[0], 1)
+	assert_true(app.ctx.profile.pass_state["premium"])
+	assert_false(b.visible, "프리미엄이 되면 창을 닫는다")
+
+
+func test_pass_benefits_owned_and_pending() -> void:
+	var t := _pass_tab(0, true)
+	t.final_button.pressed.emit()
+	var b := _lobby_now().pass_benefits
+	assert_true(b.visible, "최종 보상 판을 누르면 혜택 창")
+	assert_true(b.buy_button.disabled)
+	assert_eq(b.buy_button.text, tr("PREMIUM_OWNED"))
+	b.close()
+	var t2 := _pass_tab(0)
+	(app.ctx.iap as FakeIap).hold = true
+	_buy_premium(t2)
+	assert_true(_lobby_now().pass_benefits.buy_button.disabled, "결제 중에는 꺼짐")
+	(app.ctx.iap as FakeIap).resolve(true)
+	assert_true(app.ctx.profile.pass_state["premium"])
+
+
+func test_pass_benefits_text_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var l := _lobby()
+		l.select_tab(LobbyScreen.TAB_PASS)
+		l.pass_tab.premium_button.pressed.emit()
+		await wait_process_frames(2)
+		_check_labels_fit(l.pass_benefits.panel, loc)
+		_check_labels_fit(l.pass_tab.final_panel, loc + " 최종 판")
+		var bb := l.pass_benefits.buy_button as UiButton
+		assert_false(bb.layout_parts().has("text_scale_x"), "%s: %s" % [loc, bb.text])
+		assert_true(Rect2(Vector2.ZERO, l.pass_benefits.panel.size).encloses(Rect2(bb.position, bb.size)), loc)
+	TranslationServer.set_locale(prev)
+
+
+## 185 §4-1: 프리미엄 칸만 금 테두리·왕관, 전용 보상 이름은 금색
+func test_pass_premium_cells_gold() -> void:
+	var t := _pass_tab(250)
+	for tier in [1, 15, 30]:
+		var pc := t.cell(tier, true)
+		var fc := t.cell(tier, false)
+		assert_true(pc["frame"].visible, "프리미엄 %d 금 테두리" % tier)
+		assert_true(pc["crown"].visible)
+		assert_false(fc["frame"].visible, "무료 %d 테두리 없음" % tier)
+		assert_false(fc["crown"].visible)
+	var gold := Color("f8d425")
+	assert_eq(t.cell(15, true)["name"].get_theme_color("font_color"), gold, "전용 이모트 이름 금색")
+	assert_eq(t.cell(30, true)["name"].get_theme_color("font_color"), gold)
+	assert_ne(t.cell(10, true)["name"].get_theme_color("font_color"), gold)
+	assert_eq(t.cell(15, true)["icon"].texture.resource_path, "res://assets/sprites/ui/emote_cheer.png")
+	assert_eq(t.cell(30, true)["icon"].texture.resource_path, "res://assets/sprites/ui/pass_final.png")
+	# 칸이 어두워지면 금 테두리도 같이
+	assert_eq(t.cell(20, true)["frame"].modulate, t.cell(20, true)["panel"].modulate)
+
+
+## 185 §4-3: 목록 끝 최종 보상 판 — 30단계 줄 아래, 스크롤 끝에서 창 안에 다 보인다
+func test_pass_final_panel_at_list_end() -> void:
+	var t := _pass_tab(250)
+	await wait_process_frames(3)
+	var fp := t.final_panel
+	assert_gt(fp.position.y, PassTab.LIST_PAD + 30 * PassTab.ROW_H - 1, "30단계 줄 아래")
+	assert_lte(fp.position.y + fp.size.y, t.list.custom_minimum_size.y, "목록 안")
+	assert_eq(t.final_items.size(), 4, "묶음 항목 넷")
+	t.scroll.scroll_vertical = int(t.list.custom_minimum_size.y)
+	await wait_process_frames(2)
+	var sr := t.scroll.get_global_rect()
+	var fr := fp.get_global_rect()
+	assert_true(sr.encloses(fr), "스크롤 끝에서 판 전체가 보임 %s %s" % [sr, fr])
+
+
+## 185 §4-2: 이모트 칸을 받으면 상자 결과 창에 이모트 카드, 프로필에 이모트
+func test_pass_claim_emote_shows_card() -> void:
+	var t := _pass_tab(1500, true)
+	t.premium_buttons[14].pressed.emit()
+	var l := _lobby_now()
+	assert_true(app.ctx.profile.emotes.has("cheer"))
+	assert_true(_saved().emotes.has("cheer"), "저장된다")
+	assert_true(l.box_result.visible)
+	assert_eq(l.box_result.shown, [{"kind": "emote", "id": "cheer"}])
