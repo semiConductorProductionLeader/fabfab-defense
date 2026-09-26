@@ -301,3 +301,9 @@ MAIL_SOON,곧 사라짐,Expires soon,まもなく期限切れ
 MAIL_REWARD,우편 보상,Mail reward,メール報酬
 PATCH_NOTES,패치노트,Patch notes,パッチノート
 PATCH_HEADER,버전 {v} · {date},Version {v} · {date},バージョン {v} · {date}
+EMOTE_GOOD,좋아요,Nice!,いいね
+EMOTE_HELP,도와줘,Help!,助けて
+EMOTE_BLOCK,가운데 막아줘,Hold middle!,真ん中を守って
+EMOTE_FASTER,배속 올리자,Speed up!,倍速にしよう
+EMOTE_SORRY,미안,Sorry,ごめん
+EMOTE_NICE,잘했어,Well done!,ナイス！
