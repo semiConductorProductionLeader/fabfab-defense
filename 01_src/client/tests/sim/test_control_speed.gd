@@ -31,7 +31,7 @@ func test_disconnect_hands_zone_to_partner() -> void:
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PLAYER_DISCONNECTED, SimConst.SENDER_SYSTEM, 1)))
 	assert_eq(sim.state.players[1].controlled_by, 0)
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 1)), "P1이 P2 구역 슬롯을 돌린다")
-	assert_eq(sim.state.players[1].coins, 20, "P2의 코인을 쓴다")
+	assert_eq(sim.state.players[1].coins, 15, "P2의 코인을 쓴다")  # 25 − 10
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 1, 1, 0)), "끊긴 P2는 조작 불가")
 
 
@@ -69,13 +69,13 @@ func test_malformed_commands_are_ignored() -> void:
 func test_player_commands_apply_in_player_then_arrival_order() -> void:
 	sim.state.players[0].coins = 5
 	TestSim.give(sim, 0, "silicon", 0)
-	# P2가 먼저 도착했어도 P1 명령이 먼저: P1 판매(+8) → P1 슬롯(5 필요) 순서가 유지된다
+	# P2가 먼저 도착했어도 P1 명령이 먼저: P1 판매(+8) → P1 슬롯(10 필요) 순서가 유지된다
 	sim.step_tick([
 		Cmd.make(Cmd.EMOTE, 1, -1, 0),
 		Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(0)),
 		Cmd.make(Cmd.SPIN_SLOT, 0, 0),
 	])
 	assert_eq(sim.state.players[0].spin_count, 1)
-	assert_eq(sim.state.players[0].coins, 8)
+	assert_eq(sim.state.players[0].coins, 3)
 	var types := TestSim.event_types(sim)
 	assert_lt(types.find(SimConst.Ev.UNIT_SOLD), types.find(SimConst.Ev.EMOTE))

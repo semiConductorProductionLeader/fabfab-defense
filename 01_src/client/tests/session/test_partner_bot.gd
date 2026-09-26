@@ -46,3 +46,17 @@ func test_partner_replay_asset_loads() -> void:
 	assert_gt(rec.final_turn, 1000)
 	assert_eq(rec.data_hash, DataFiles.data_hash(), "데이터가 바뀌면 tools/make_partner_replay.gd로 다시 만든다")
 	assert_eq(rec.replay(TestSim.defs()).compute_hash(), rec.final_hash)
+
+
+## 129 리뷰 I2: 녹화 동료도 남는 코인으로 칩을 뽑고, 칩이 되면 강화
+func test_bot_draws_chips_then_upgrades() -> void:
+	var sim := TestSim.make()
+	var p := sim.state.players[0]
+	for i in p.bench.size():
+		TestSim.give(sim, 0, "silicon", i)
+	for t in sim.defs.map.zone_tiles[0]:
+		TestSim.put(sim, 0, "silicon", t)
+	p.coins = 100
+	assert_eq(PartnerBot.commands(sim.state, sim.defs, 0), [Cmd.make(Cmd.DRAW_CHIPS, 0, 0)], "보관함 가득 → 칩 뽑기")
+	p.chips = 50
+	assert_eq(PartnerBot.commands(sim.state, sim.defs, 0), [Cmd.make(Cmd.UPGRADE_GRADE, 0, 0, 0)], "칩이 있으면 강화 먼저")

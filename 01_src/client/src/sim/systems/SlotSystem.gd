@@ -1,6 +1,6 @@
 class_name SlotSystem
 extends RefCounted
-## 슬롯: 돌리기(3개 결과) → 고르기(1개 보관함, 2개 칩). 요구사항 01 §6.
+## 슬롯: 돌리기(3개 결과) → 고르기(1개 보관함, 나머지는 버림 — 칩은 칩 뽑기로, 구현사항 129). 요구사항 01 §6.
 
 
 ## 첫 판 슬롯 (구현사항 91)
@@ -67,10 +67,6 @@ static func pick(state: MatchState, defs: Defs, p: PlayerState, idx: int) -> boo
 	var slot := p.first_empty_bench()
 	if slot < 0:
 		return false
-	for i in p.pending_slot.size():
-		if i != idx:
-			var other: UnitDef = defs.unit_by_id[p.pending_slot[i]]
-			p.chips += defs.rules.chip_drop[other.grade]
 	var u := state.new_unit(defs.unit_by_id[p.pending_slot[idx]], p.id)
 	p.bench[slot] = u
 	p.pending_slot.clear()

@@ -16,6 +16,7 @@ const COMBINE := 7          ## a = 레시피 번호, b = 1이면 한 번에 조�
 const UPGRADE_GRADE := 8    ## a = 등급
 const SET_SPEED := 9        ## a = 배속
 const EMOTE := 10           ## a = 이모티콘 번호
+const DRAW_CHIPS := 11      ## 코인으로 칩 뽑기 (구현사항 129)
 
 const PLAYER_DISCONNECTED := 100  ## zone = 대상 플레이어
 const PLAYER_RECONNECTED := 101

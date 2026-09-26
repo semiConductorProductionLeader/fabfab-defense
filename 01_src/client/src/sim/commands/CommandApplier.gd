@@ -51,6 +51,8 @@ static func apply(state: MatchState, defs: Defs, c: PackedInt32Array) -> bool:
 			return RecipeSystem.combine(state, defs, p, a, b == 1)
 		Cmd.UPGRADE_GRADE:
 			return UpgradeSystem.upgrade(state, defs, p, a)
+		Cmd.DRAW_CHIPS:
+			return ChipSystem.draw(state, defs, p)
 	return false
 
 

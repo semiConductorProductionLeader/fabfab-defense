@@ -126,7 +126,8 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 		"combine":
 			return _can_combine(p, defs)
 		"upgrade":
-			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0])
+			# 칩이 있거나, 칩을 뽑을 코인이 있으면 (129 — 칩은 코인으로 뽑는다)
+			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0]) or p.coins >= ChipSystem.cost(defs, p)
 		"counter":
 			return _tutorial or state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
 	return false

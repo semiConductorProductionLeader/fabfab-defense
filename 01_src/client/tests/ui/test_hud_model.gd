@@ -50,8 +50,8 @@ func test_counter_levels() -> void:
 func test_slot_button_states() -> void:
 	var p := sim.state.players[0]
 	var b := HudModel.slot_button(sim.state, sim.defs, 0)
-	assert_eq([b["state"], b["cost"]], [HudModel.SLOT_READY, 5])
-	p.coins = 4
+	assert_eq([b["state"], b["cost"]], [HudModel.SLOT_READY, 10])
+	p.coins = 9
 	assert_eq(HudModel.slot_button(sim.state, sim.defs, 0)["state"], HudModel.SLOT_NO_COINS)
 	p.coins = 100
 	for i in p.bench.size():

@@ -660,3 +660,77 @@ func test_hiding_recipe_book_clears_stack() -> void:
 	_press(ro.material_cell(_recipe_of("gaming_pc"), 0))
 	ro.visible = false
 	assert_eq(ro.stack_depth(), 0)
+
+
+# ── 8v: 칩 뽑기 (129 §3) ──
+
+func test_upgrade_overlay_draw_button_spends_coins_for_chips() -> void:
+	var p := _state().players[0]
+	p.coins = 100
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	var b := screen.upgrade_overlay.draw_button
+	assert_false(b.disabled)
+	assert_string_contains(b.text, str(ChipSystem.cost(screen.defs, p)))
+	b.pressed.emit()
+	_steps(1)
+	assert_eq(p.draw_count, 1)
+	assert_gt(p.chips, 0)
+	assert_eq(p.coins, 100 - screen.defs.rules.chip_draw_cost_base)
+	screen.step(0.0)
+	assert_string_contains(b.text, str(ChipSystem.cost(screen.defs, p)), "다음 값으로 바뀜")
+
+
+func test_draw_button_disabled_without_coins() -> void:
+	_state().players[0].coins = ChipSystem.cost(screen.defs, _state().players[0]) - 1
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	assert_true(screen.upgrade_overlay.draw_button.disabled)
+
+
+func test_draw_result_shows_amount() -> void:
+	var p := _state().players[0]
+	p.coins = 100
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.upgrade_overlay.draw_button.pressed.emit()
+	_steps(1)
+	var l := screen.upgrade_overlay.draw_result
+	assert_true(l.visible)
+	assert_string_contains(l.text, str(p.chips))
+
+
+func test_draw_result_jackpot_text() -> void:
+	screen.upgrade_overlay.show_draw(40, true)
+	assert_eq(screen.upgrade_overlay.draw_result.text, tr("CHIP_JACKPOT").format({"n": 40}))
+	screen.upgrade_overlay.show_draw(6, false)
+	assert_eq(screen.upgrade_overlay.draw_result.text, tr("CHIP_DRAWN").format({"n": 6}))
+
+
+## 동료가 뽑은 결과는 내 창에 띄우지 않는다
+func test_partner_draw_not_shown() -> void:
+	screen = _make(TestSim.config(11, false), 0)
+	screen.action_bar.upgrade_button.pressed.emit()
+	_state().players[1].coins = 100
+	screen.session.sim.step_tick([Cmd.make(Cmd.DRAW_CHIPS, 1, 1)])
+	for ev in _state().events:
+		screen._on_event(ev)
+	assert_false(screen.upgrade_overlay.draw_result.visible)
+
+
+func test_draw_button_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var s := _make(TestSim.config(11, true), 0)
+		s.action_bar.upgrade_button.pressed.emit()
+		s.step(0.0)
+		var b: UiButton = s.upgrade_overlay.draw_button
+		b.text = tr("CHIP_DRAW").format({"n": 999})
+		var parts := b.layout_parts()
+		var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, parts["font_size"]).x
+		assert_gte(parts["font_size"], 24, loc)
+		assert_lte(parts["text_pos"].x + tw, b.size.x - b.get_theme_stylebox("normal").content_margin_right + 0.01, "%s 칩 뽑기 글자" % loc)
+		var l := s.upgrade_overlay.draw_result
+		s.upgrade_overlay.show_draw(40, true)
+		assert_lte(l.get_minimum_size().x, l.size.x, "%s 대박 글자" % loc)
+	TranslationServer.set_locale(prev)

@@ -1,7 +1,7 @@
 class_name BalanceBot
 extends RefCounted
 ## 밸런스 확인용 자동 플레이 (구현사항 111 §4). 사람 흉내 욕심쟁이:
-## 슬롯 결과는 가장 센 것, 조합은 되는 대로, 칩은 배치가 가장 많은 등급에, 빈 칸은 경로가 많이 보이는 칸부터,
+## 슬롯 결과는 가장 센 것, 조합은 되는 대로, 칩은 배치가 가장 많은 등급에, 남는 코인은 칩 뽑기(129), 빈 칸은 경로가 많이 보이는 칸부터,
 ## 칸이 다 차면 보관함의 더 센 유닛과 가장 약한 배치 유닛을 바꾼다. Sim 명령만 쓴다 (규칙을 건너뛰지 않음).
 
 ## 결정 주기 (틱). 20틱 = 1초, 사람이 누르는 빠르기 정도
@@ -104,6 +104,9 @@ func _think(p: PlayerState) -> PackedInt32Array:
 		var weak := _weakest_tile(p)
 		if weak >= 0 and _score(p.bench[bi].def) > _score(p.tiles[weak].def):
 			return Cmd.make(Cmd.SELL, s, p.id, weak)
+	# 칩 뽑기가 슬롯보다 싸면 칩부터 (129 §4) — 코인을 유닛과 강화에 고루 쓴다
+	if ChipSystem.cost(sim.defs, p) < SlotSystem.cost(sim.defs, p) and p.coins >= ChipSystem.cost(sim.defs, p):
+		return Cmd.make(Cmd.DRAW_CHIPS, s, p.id)
 	if p.coins >= SlotSystem.cost(sim.defs, p) and p.first_empty_bench() >= 0:
 		return Cmd.make(Cmd.SPIN_SLOT, s, p.id)
 	# 보관함이 가득하고 둘 곳도 없으면 가장 약한 보관함 유닛을 판다 (다음 슬롯을 위해)
@@ -114,6 +117,10 @@ func _think(p: PlayerState) -> PackedInt32Array:
 				wi = i
 		if wi >= 0 and not _is_recipe_material(p, p.bench[wi].def):
 			return Cmd.make(Cmd.SELL, s, p.id, Cmd.bench_location(wi))
+	# 칩 뽑기 (129 §4): 할 일이 없을 때, 다음 슬롯 값은 남기고 (보관함이 가득하면 다 쓴다)
+	var keep := SlotSystem.cost(sim.defs, p) if p.first_empty_bench() >= 0 else 0
+	if p.coins >= ChipSystem.cost(sim.defs, p) + keep:
+		return Cmd.make(Cmd.DRAW_CHIPS, s, p.id)
 	return PackedInt32Array()
 
 

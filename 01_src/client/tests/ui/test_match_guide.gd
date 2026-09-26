@@ -10,6 +10,8 @@ func before_each() -> void:
 	sim = TestSim.make(7, true)
 	st = sim.state
 	defs = sim.defs
+	# 코인이 있으면 칩을 뽑을 수 있어 강화 안내가 뜬다 (129) — 칩 규칙만 보려고 0에서 시작
+	st.players[0].coins = 0
 
 
 func _up(g: MatchGuide, dt := 0.1) -> String:
@@ -235,3 +237,13 @@ func test_tutorial_deploy_ends_when_zone_full() -> void:
 		TestSim.put(sim, 0, "copper", t)
 	assert_ne(_up(g), "deploy")
 	assert_true(g.take_done().has("deploy"))
+
+
+## 129 리뷰 I1: 칩이 없어도 뽑을 코인이 있으면 강화 안내 (칩은 이제 코인으로 뽑는다)
+func test_upgrade_visible_with_coins_to_draw() -> void:
+	var g := MatchGuide.new(["slot", "place", "combine"])
+	st.players[0].chips = 0
+	st.players[0].coins = ChipSystem.cost(defs, st.players[0]) - 1
+	assert_eq(_up(g), "")
+	st.players[0].coins = ChipSystem.cost(defs, st.players[0])
+	assert_eq(_up(g), "upgrade")

@@ -403,6 +403,19 @@ func test_upgrade_hint_on_upgrade_popup() -> void:
 	_glow_around(s, s.upgrade_overlay.upgrade_button(0))
 
 
+## 129 리뷰 I1: 강화할 칩이 없으면 칩 뽑기 버튼을 가리킨다
+func test_upgrade_hint_points_at_draw_without_chips() -> void:
+	var s := _tutorial()
+	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
+	var p := s.session.sim.state.players[0]
+	p.chips = 0
+	p.coins = 100
+	s.action_bar.upgrade_button.pressed.emit()
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_DRAW_TAP"))
+	_glow_around(s, s.upgrade_overlay.draw_button)
+
+
 ## 팝업 안내가 없는 팝업(메뉴)에선 여전히 숨김
 func test_no_hint_on_menu_popup() -> void:
 	var s := _tutorial()
@@ -479,7 +492,7 @@ func test_new_texts_fit_all_locales() -> void:
 	var fs := v.label.get_theme_font_size("font_size")
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		for k in ["GUIDE_PICK", "GUIDE_COMBINE_TAP", "GUIDE_UPGRADE_TAP", "GUIDE_PARTNER", "PARTNER_HELLO"]:
+		for k in ["GUIDE_PICK", "GUIDE_COMBINE_TAP", "GUIDE_UPGRADE_TAP", "GUIDE_DRAW_TAP", "GUIDE_UPGRADE", "GUIDE_PARTNER", "PARTNER_HELLO"]:
 			var t := tr(k)
 			assert_ne(t, k, "%s %s 번역" % [loc, k])
 			var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y

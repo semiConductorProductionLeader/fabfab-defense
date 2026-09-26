@@ -16,18 +16,18 @@ func test_cmd_layout() -> void:
 func test_spin_costs_and_count() -> void:
 	var p := sim.state.players[0]
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(p.coins, 20)
+	assert_eq(p.coins, 15)  # 첫 슬롯 10 (129 §1)
 	assert_eq(p.pending_slot.size(), 3)
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 1)))
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(p.coins, 12)  # 5 + 1×3 = 8
+	assert_eq(p.coins, 2)  # 10 + 1×3 = 13
 	assert_eq(p.spin_count, 2)
 
 
 func test_spin_rejected_without_coins() -> void:
-	sim.state.players[0].coins = 4
+	sim.state.players[0].coins = 9
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(sim.state.players[0].coins, 4)
+	assert_eq(sim.state.players[0].coins, 9)
 
 
 func test_spin_rejected_when_bench_full() -> void:
@@ -42,16 +42,12 @@ func test_spin_rejected_while_result_pending() -> void:
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
 
 
-func test_pick_puts_unit_in_bench_and_others_become_chips() -> void:
+func test_pick_puts_unit_in_bench() -> void:
 	var p := sim.state.players[0]
 	TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0))
 	var reels := p.pending_slot.duplicate()
-	var expected_chips := 0
-	for i in [0, 2]:
-		expected_chips += sim.defs.rules.chip_drop[sim.defs.unit_by_id[reels[i]].grade]
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 1)))
 	assert_eq(p.bench[0].def.id, reels[1])
-	assert_eq(p.chips, expected_chips)
 	assert_true(p.pending_slot.is_empty())
 
 

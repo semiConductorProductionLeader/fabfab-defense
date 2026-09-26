@@ -14,7 +14,7 @@
   "boss_time_limit_ms": 120000,
   "boss_fast_kill_ms": 60000,
   "start_coins": 25,
-  "slot_cost_base": 5,
+  "slot_cost_base": 10,
   "slot_cost_step": 3,
   "slot_grade_bp": [
     7500,
@@ -60,12 +60,25 @@
       194
     ]
   ],
-  "chip_drop": [
-    1,
-    2,
-    4,
-    8,
-    16
+  "chip_draw_cost_base": 20,
+  "chip_draw_cost_step": 5,
+  "chip_draw_table": [
+    [
+      6,
+      5000
+    ],
+    [
+      10,
+      3000
+    ],
+    [
+      16,
+      1500
+    ],
+    [
+      40,
+      500
+    ]
   ],
   "default_speed": 2,
   "free_max_speed": 2,

@@ -68,6 +68,9 @@ UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},Lv {lv}/{max}
 UPGRADE_COST,칩 {n},{n} chips,チップ {n}
 UPGRADE_MAX,최대,Max,最大
 CHIPS,보유 칩 {n},Chips {n},所持チップ {n}
+CHIP_DRAW,칩 뽑기 {n},Draw chips {n},チップ抽選 {n}
+CHIP_DRAWN,+{n} 칩!,+{n} chips!,+{n} チップ!
+CHIP_JACKPOT,대박! +{n} 칩,Jackpot! +{n} chips,大当たり! +{n} チップ
 HACKED,해킹!,Hacked!,ハッキング！
 TIME_SEC,{n}초,{n}s,{n}秒
 FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,速攻撃破 {n}秒
@@ -238,9 +241,10 @@ GUIDE_MORE,조합하려면 재료 3개가 필요해요! 슬롯을 더 돌려요,
 GUIDE_PICK,셋 중 하나를 골라 보관함에 넣어요,Pick one of the three for your storage,3つから1つ選んで保管箱へ
 GUIDE_COMBINE_TAP,조합 버튼을 눌러요!,Tap Combine!,合成ボタンを押そう！
 GUIDE_UPGRADE_TAP,강화 버튼을 눌러요!,Tap Upgrade!,強化ボタンを押そう！
+GUIDE_DRAW_TAP,칩 뽑기를 눌러요!,Tap Draw chips!,チップ抽選を押そう！
 GUIDE_COMBINE,재료가 모였어요! 조합으로 더 센 유닛을 만들어요,Ingredients ready! Combine them into a stronger unit,素材がそろった！合成でもっと強いユニットに
 GUIDE_DEPLOY,조합으로 더 강한 유닛이 나왔어요! %s 유닛을 내 구역에 배치해요,Combining made a stronger unit! Place your %s in your zone,合成でもっと強いユニットができた！%sを自分のエリアに置こう
-GUIDE_UPGRADE,칩이 모였어요! 강화로 같은 등급 유닛을 모두 세게,Chips ready! Upgrade to power up every unit of a grade,チップがたまった！強化で同じ等級をまとめてパワーアップ
+GUIDE_UPGRADE,강화해 봐요! 코인으로 칩을 뽑아 같은 등급 유닛을 모두 세게,Upgrade time! Draw chips with coins to power up a whole grade,強化しよう！コインでチップを引いて同じ等級をまとめてパワーアップ
 GUIDE_COUNTER,쌓인 적이 한도를 넘으면 패배! 카운터를 지켜봐요,Too many enemies past the limit and you lose! Watch the counter,敵が上限を超えると負け！カウンターに注目
 GUIDE_SKIP,건너뛰기,Skip,スキップ
 GUIDE_PARTNER,동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요,Your partner is here! Defend this wave together,仲間が来たよ！隣の仲間と一緒にこのウェーブを守ろう

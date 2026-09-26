@@ -628,6 +628,8 @@ func _build_overlays() -> void:
 		submit(Cmd.make(Cmd.COMBINE, session.local_player, active_zone, r)))  # 한 레시피씩 (127 §1)
 	upgrade_overlay.upgrade_pressed.connect(func(g: int) -> void:
 		submit(Cmd.make(Cmd.UPGRADE_GRADE, session.local_player, active_zone, g)))
+	upgrade_overlay.draw_pressed.connect(func() -> void:
+		submit(Cmd.make(Cmd.DRAW_CHIPS, session.local_player, active_zone)))
 	unit_info.sell_pressed.connect(func(z: int, loc: int) -> void:
 		submit(Cmd.make(Cmd.SELL, session.local_player, z, loc)))
 	emote_picker.picked.connect(func(e: int) -> void:
@@ -828,6 +830,10 @@ func _on_overlay_event(ev: Dictionary) -> void:
 		E.SLOT_RESULT:
 			if slot_overlay.visible and slot_overlay.spinning and ev["player"] == slot_overlay.zone:
 				slot_overlay.show_result(ev["units"])
+		E.CHIPS_DRAWN:
+			# 내가 조작하는 지금 구역의 뽑기만 (129 §3)
+			if upgrade_overlay.visible and ev["player"] == active_zone and session.sim.state.players[active_zone].controlled_by == lp:
+				upgrade_overlay.show_draw(ev["chips"], ev["best"])
 		E.WAVE_STARTED:
 			if ev["boss"]:
 				banner.show_text(tr("BOSS_WARNING"))
@@ -1048,6 +1054,9 @@ func _popup_hint() -> Dictionary:
 			var b := upgrade_overlay.upgrade_button(g)
 			if not b.disabled:
 				return {"text": "GUIDE_UPGRADE_TAP", "target": _local_rect(b)}
+		# 강화할 칩이 없으면 칩 뽑기부터 (129 리뷰 I1)
+		if not upgrade_overlay.draw_button.disabled:
+			return {"text": "GUIDE_DRAW_TAP", "target": _local_rect(upgrade_overlay.draw_button)}
 	return {}
 
 
