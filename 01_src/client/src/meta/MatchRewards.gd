@@ -32,6 +32,19 @@ static func boosted(p: Profile, meta: MetaDefs, reward: Dictionary) -> Dictionar
 	return {"gold": int(reward["gold"]) * (10000 + Facility.gold_bp(p, meta)) / 10000, "xp": int(reward["xp"])}
 
 
+## 하루 첫 판 보너스 (189 §2-1): 보상이 있는 판(xp > 0)이고 오늘(day_key) 아직 안 받았으면 xp + first_match_xp,
+## 받은 날을 적는다. 유물 보너스(boosted) 뒤, apply 앞에 부른다. {gold, xp, bonus_xp}를 새로 돌려준다
+static func first_match_bonus(p: Profile, meta: MetaDefs, day_key: String, reward: Dictionary) -> Dictionary:
+	var out := reward.duplicate()
+	out["bonus_xp"] = 0
+	if int(reward["xp"]) > 0 and p.first_match_day != day_key:
+		var b: int = meta.raw["match_rewards"].get("first_match_xp", 0)
+		out["xp"] = int(reward["xp"]) + b
+		out["bonus_xp"] = b
+		p.first_match_day = day_key
+	return out
+
+
 static func result_from_state(state: MatchState) -> Dictionary:
 	return {"outcome": state.outcome, "wave_reached": state.wave.number, "fast_boss_kills": state.fast_boss_kills, "difficulty": state.difficulty}
 

@@ -256,3 +256,14 @@ func test_boxes_have_no_facility_parts() -> void:
 	assert_eq(leg.size(), 3)
 	assert_eq(leg[1]["percent_text"], "46.15%")
 	assert_eq(leg[2]["percent_text"], "53.85%")
+
+
+
+## 189 §4-4: 합치기 — amount 없는 이모트는 따로 두고, 다이아는 합친다
+func test_merge_keeps_emotes_apart() -> void:
+	var got := BoxOpener.merge([{"kind": "emote", "id": "cheer"}, {"kind": "diamonds", "amount": 150},
+			{"kind": "emote", "id": "crown"}, {"kind": "diamonds", "amount": 200}], defs)
+	assert_has(got, {"kind": "emote", "id": "cheer"})
+	assert_has(got, {"kind": "emote", "id": "crown"})
+	assert_has(got, {"kind": "diamonds", "amount": 350})
+	assert_eq(got.size(), 3)

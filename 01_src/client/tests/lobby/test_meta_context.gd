@@ -254,17 +254,22 @@ func test_local_match_reward_and_forfeit() -> void:
 	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
 	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	var expect := MatchRewards.compute(c.meta, result)
+	expect["xp"] += 50  # 189 §2-1: 오늘 첫 판
+	expect["bonus_xp"] = 50
 	assert_eq(got[0], [true, {"reward": expect}])
 	assert_eq(c.profile.gold, g + expect["gold"])
+	assert_eq(c.profile.first_match_day, c.day())
 	assert_eq(done, [["", true, expect]])
 	var lost := {"outcome": SimConst.Outcome.NONE, "wave_reached": MatchRewards.FORFEIT_MIN_CLEARED, "fast_boss_kills": 0, "difficulty": 0}
 	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
-	assert_eq(got[1][1]["reward"], {"gold": 0, "xp": 0}, "깬 웨이브 = wave − 1 < 5")
+	assert_eq(got[1][1]["reward"], {"gold": 0, "xp": 0, "bonus_xp": 0}, "깬 웨이브 = wave − 1 < 5")
 	lost["wave_reached"] = MatchRewards.FORFEIT_MIN_CLEARED + 1
 	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	var cleared := lost.duplicate()
 	cleared["wave_reached"] = MatchRewards.FORFEIT_MIN_CLEARED
-	assert_eq(got[2][1]["reward"], MatchRewards.compute(c.meta, cleared))
+	var want := MatchRewards.compute(c.meta, cleared)
+	want["bonus_xp"] = 0  # 같은 날 두 번째 판
+	assert_eq(got[2][1]["reward"], want)
 
 
 ## 149 §3: 유물 보너스를 붙인 값을 지급하고 답한다 (화면·광고 2배 기준도 이 값)
@@ -278,6 +283,8 @@ func test_local_match_reward_boosted_by_relics() -> void:
 	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	var expect := MatchRewards.boosted(c.profile, c.meta, MatchRewards.compute(c.meta, result))
 	assert_gt(expect["gold"], MatchRewards.compute(c.meta, result)["gold"])
+	expect["xp"] += 50  # 189 §2-1: 오늘 첫 판 (유물 보너스 뒤)
+	expect["bonus_xp"] = 50
 	assert_eq(got[0], [true, {"reward": expect}])
 	assert_eq(c.profile.gold, g + expect["gold"])
 	assert_eq(c.profile.pass_state["xp"], expect["xp"])

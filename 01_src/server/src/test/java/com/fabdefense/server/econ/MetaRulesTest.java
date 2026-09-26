@@ -442,10 +442,62 @@ class MetaRulesTest {
 
     @Test
     void matchRewardFormula() {
-        assertEquals(new MetaRules.Reward(100, 20), MetaRules.computeReward(D, 2, 10, 0, 0));
-        assertEquals(new MetaRules.Reward(150, 20), MetaRules.computeReward(D, 2, 10, 0, 1));
+        // 189 §2: 웨이브당 3, 승리 10 (승리 판은 그대로 100)
+        assertEquals(new MetaRules.Reward(100, 30), MetaRules.computeReward(D, 2, 10, 0, 0));
+        assertEquals(new MetaRules.Reward(150, 30), MetaRules.computeReward(D, 2, 10, 0, 1));
         assertEquals(new MetaRules.Reward((300 + 300 + 200) * 3 / 2, 100), MetaRules.computeReward(D, 1, 30, 2, 1));
         assertEquals(new MetaRules.Reward(600, 100), MetaRules.computeReward(D, 1, 30, 0, 0));
+    }
+
+    /** 189 §2-1: 하루 첫 판 보너스 — 보상이 있는 판만, 하루 한 번 (클라이언트 MatchRewards.first_match_bonus) */
+    @Test
+    void firstMatchBonus() {
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.Reward r = new MetaRules.Reward(100, 60);
+        assertEquals(new MetaRules.Reward(0, 0, 0), MetaRules.firstMatchBonus(p, D, "2026-09-27", new MetaRules.Reward(0, 0)));
+        assertEquals("", p.firstMatchDay, "보상 없는 판은 안 센다");
+        assertEquals(new MetaRules.Reward(100, 110, 50), MetaRules.firstMatchBonus(p, D, "2026-09-27", r));
+        assertEquals("2026-09-27", p.firstMatchDay);
+        assertEquals(new MetaRules.Reward(100, 60, 0), MetaRules.firstMatchBonus(p, D, "2026-09-27", r), "같은 날 두 번째");
+        assertEquals(50, MetaRules.firstMatchBonus(p, D, "2026-09-28", r).bonusXp(), "날이 바뀜");
+        Map<String, Object> m = new MetaRules.Reward(1, 2, 3).toMap();
+        assertEquals(Map.of("gold", 1L, "xp", 2L, "bonus_xp", 3L), m);
+        assertEquals(new MetaRules.Reward(200, 110, 50),
+                MetaRules.applyReward(p, D, EPOCH, new MetaRules.Reward(100, 110, 50), true), "지급해도 보너스 표시는 남는다");
+    }
+
+    /** 189 §4-1: 모두 받기 — 단계 순서, 같은 단계 무료 → 프리미엄(보유 시), 한 칸 받기와 같은 지급. 없으면 null */
+    @Test
+    void claimPassAllInOrder() {
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 350);
+        p.passPremium = true;
+        p.claimedFree.add(2L);
+        ProfileDoc twin = ProfileDoc.fromJson(TestJson.JSON.valueToTree(p.toMap()));
+        RandomGenerator r1 = TestEcon.rng();
+        List<Map<String, Object>> got = MetaRules.claimPassAll(p, D, now, r1);
+        RandomGenerator r2 = TestEcon.rng();
+        List<Map<String, Object>> seq = new java.util.ArrayList<>();
+        seq.addAll(MetaRules.claimPass(twin, D, now, 1, false, r2));
+        seq.addAll(MetaRules.claimPass(twin, D, now, 1, true, r2));
+        seq.addAll(MetaRules.claimPass(twin, D, now, 2, true, r2));
+        seq.addAll(MetaRules.claimPass(twin, D, now, 3, false, r2));
+        seq.addAll(MetaRules.claimPass(twin, D, now, 3, true, r2));
+        assertEquals(seq, got);
+        assertEquals(twin.gold, p.gold);
+        assertEquals(List.of(1L, 2L, 3L), p.claimedPremium);
+        assertNull(MetaRules.claimPassAll(p, D, now, TestEcon.rng()), "받을 것이 없다");
+    }
+
+    @Test
+    void claimPassAllFreeOnlyWithoutPremium() {
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 250);
+        assertNotNull(MetaRules.claimPassAll(p, D, now, TestEcon.rng()));
+        assertEquals(List.of(1L, 2L), p.claimedFree);
+        assertEquals(List.of(), p.claimedPremium);
     }
 
     @Test

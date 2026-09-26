@@ -348,19 +348,53 @@ public final class MetaRules {
         return grantItem(p, d, passReward(d, t, premium), rng);
     }
 
+    /** 모두 받기 (189 §4-1, SeasonPass.claim_all): 단계 1 → 도달, 같은 단계 무료 → 프리미엄(보유 시). 받을 것이 없으면 null */
+    public static List<Map<String, Object>> claimPassAll(ProfileDoc p, MetaData d, long now, RandomGenerator rng) {
+        long reached = passTier(p, d, now);
+        List<Map<String, Object>> out = new ArrayList<>();
+        boolean any = false;
+        for (long t = 1; t <= reached; t++) {
+            for (boolean premium : new boolean[] {false, true}) {
+                List<Map<String, Object>> got = claimPass(p, d, now, t, premium, rng);
+                if (got != null) {
+                    out.addAll(got);
+                    any = true;
+                }
+            }
+        }
+        return any ? out : null;
+    }
+
     public static long maxSpeed(ProfileDoc p, MetaData d, long now) {
         return hasPremium(p, d, now) ? d.passMaxSpeed() : d.freeMaxSpeed();
     }
 
     // ---- 판 보상 (13 §9, MatchRewards) ----
 
-    public record Reward(long gold, long xp) {
+    /** bonusXp = xp 안에 든 하루 첫 판 보너스 (189 §2-1, 결과 화면 표시용) */
+    public record Reward(long gold, long xp, long bonusXp) {
+        public Reward(long gold, long xp) {
+            this(gold, xp, 0);
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("gold", gold);
             m.put("xp", xp);
+            m.put("bonus_xp", bonusXp);
             return m;
         }
+    }
+
+    /** 하루 첫 판 보너스 (189 §2-1, MatchRewards.first_match_bonus): xp > 0이고 오늘 아직이면 + first_match_xp, 날을 적는다 */
+    public static Reward firstMatchBonus(ProfileDoc p, MetaData d, String dayKey, Reward r) {
+        if (r.xp() <= 0 || dayKey.equals(p.firstMatchDay)) {
+            return new Reward(r.gold(), r.xp(), 0);
+        }
+        JsonNode b = d.matchRewards().get("first_match_xp");
+        long bonus = b == null ? 0 : b.longValue();
+        p.firstMatchDay = dayKey;
+        return new Reward(r.gold(), r.xp() + bonus, bonus);
     }
 
     public static Reward computeReward(MetaData d, int outcome, long wave, long fastBossKills, int difficulty) {
@@ -375,14 +409,14 @@ public final class MetaRules {
 
     /** 유물 보너스 (149 §3, 151 §2, MatchRewards.boosted): 골드 × (10000 + goldBp) / 10000 (내림), 경험치는 그대로 */
     public static Reward boostReward(ProfileDoc p, MetaData d, Reward reward) {
-        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000, reward.xp());
+        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000, reward.xp(), reward.bonusXp());
     }
 
     public static Reward applyReward(ProfileDoc p, MetaData d, long now, Reward reward, boolean doubled) {
         long gold = reward.gold() * (doubled ? 2 : 1);
         p.gold += gold;
         addXp(p, d, now, reward.xp());
-        return new Reward(gold, reward.xp());
+        return new Reward(gold, reward.xp(), reward.bonusXp());
     }
 
     // ---- 광고·상품 (13 §10, Shop) ----

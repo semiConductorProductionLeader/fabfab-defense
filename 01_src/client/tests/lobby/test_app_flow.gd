@@ -371,6 +371,7 @@ func test_solo_leave_goes_lobby_with_forfeit_reward() -> void:
 	res["wave_reached"] = 7
 	var expected := MatchRewards.compute(app.ctx.meta, res)
 	assert_gt(expected["gold"], 0)
+	expected["xp"] += app.ctx.meta.raw["match_rewards"]["first_match_xp"]  # 189 §2-1: 오늘 첫 판 (알림은 합계)
 	var g0 := app.ctx.profile.gold
 	var xp0: int = app.ctx.profile.pass_state["xp"]
 	s.hud.menu_button.pressed.emit()

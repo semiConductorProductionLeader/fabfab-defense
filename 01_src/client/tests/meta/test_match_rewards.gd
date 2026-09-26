@@ -20,9 +20,9 @@ func _res(outcome: int, wave: int, fast: int = 0, diff: int = 0) -> Dictionary:
 
 
 func test_reward_formula() -> void:
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 30)), {"gold": 600, "xp": 100})
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 180, "xp": 24})
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 400, "xp": 40})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 30)), {"gold": 600, "xp": 100}, "189 §2: 승리 판은 그대로 1단계 (3 × 30 + 10)")
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 180, "xp": 36})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 400, "xp": 60}, "189 §2: 웨이브당 3")
 	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 0)), {"gold": 0, "xp": 0})
 
 
@@ -55,3 +55,21 @@ func test_boosted_by_relics() -> void:
 	p.facility_levels["probe_card"] = 5
 	assert_eq(MatchRewards.boosted(p, meta, r), {"gold": 608, "xp": 99}, "골드만 +1.2%, 경험치 유물은 없앴다 (151)")
 	assert_eq(r, {"gold": 601, "xp": 99}, "원본은 그대로")
+
+
+
+## 189 §2-1: 하루 첫 판 보너스 — 보상이 있는 판만, 하루 한 번, 날이 바뀌면 다시
+func test_first_match_bonus() -> void:
+	var r := {"gold": 100, "xp": 60}
+	var b := MatchRewards.first_match_bonus(p, meta, "2026-09-27", r)
+	assert_eq(b, {"gold": 100, "xp": 110, "bonus_xp": 50})
+	assert_eq(r, {"gold": 100, "xp": 60}, "원본은 그대로")
+	assert_eq(p.first_match_day, "2026-09-27")
+	assert_eq(MatchRewards.first_match_bonus(p, meta, "2026-09-27", r), {"gold": 100, "xp": 60, "bonus_xp": 0}, "같은 날 두 번째")
+	assert_eq(MatchRewards.first_match_bonus(p, meta, "2026-09-28", r)["bonus_xp"], 50, "날이 바뀜")
+
+
+func test_first_match_bonus_skips_empty_reward() -> void:
+	var z := MatchRewards.first_match_bonus(p, meta, "2026-09-27", {"gold": 0, "xp": 0})
+	assert_eq(z, {"gold": 0, "xp": 0, "bonus_xp": 0}, "보상 없는 판(이른 포기·협동 나가기)은 안 센다")
+	assert_eq(p.first_match_day, "", "날도 쓰지 않는다")
