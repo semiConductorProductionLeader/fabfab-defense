@@ -66,6 +66,13 @@ func refresh(state: MatchState, defs: Defs, zone: int) -> void:
 			var st: int = mats[j]["state"]
 			_set_material(entry["mats"][j], entry["grades"][j], st != 0)
 			entry["bands"][j].visible = st == 2
+		var pl: Label = entry["placed"]
+		var n_placed: int = r["placed_used"]
+		pl.visible = r["can_combine"] and n_placed > 0
+		if pl.visible and entry["placed_n"] != n_placed:
+			entry["placed_n"] = n_placed
+			pl.text = tr("RECIPE_PLACED").format({"n": n_placed})
+			UiKit.fit(pl, 20)
 		var b: Button = entry["button"]
 		b.disabled = not r["can_combine"]
 		if entry["deep"] != r["deep"]:
@@ -104,7 +111,16 @@ func _build_row(i: int, r: Dictionary, defs: Defs) -> void:
 		grades.append(defs.unit_by_id[id].grade)
 	var b := UiKit.button(_rows_root, Vector2(BUTTON_X, y + 20), Vector2(180, 90), tr("RECIPE"), 32)
 	b.pressed.connect(func() -> void: combine_pressed.emit(r["recipe_index"]))
-	_rows[r["recipe_index"]] = {"button": b, "result": result, "mats": mats, "bands": bands, "grades": grades, "deep": false}
+	# 쓸 배치 유닛 수 (하위 재료 포함, 리뷰 I1): 판 위 유닛이 빠진다는 것을 미리 보인다
+	var placed := UiKit.label(_rows_root, Vector2(BUTTON_X, y + 114), Vector2(180, 30), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	placed.add_theme_color_override("font_color", UiTheme.DIM_INK)
+	placed.visible = false
+	_rows[r["recipe_index"]] = {"button": b, "result": result, "mats": mats, "bands": bands, "grades": grades,
+		"deep": false, "placed": placed, "placed_n": -1}
+
+
+func placed_label(recipe_index: int) -> Label:
+	return _rows[recipe_index]["placed"] if _rows.has(recipe_index) else null
 
 
 ## 칸 아래쪽 초록 "조합" 띠 (만들어 쓸 재료)

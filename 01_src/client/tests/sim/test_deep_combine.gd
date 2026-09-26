@@ -119,3 +119,12 @@ func test_same_commands_same_hash() -> void:
 		_deep(GAMING_PC)
 		hashes.append(sim.compute_hash())
 	assert_eq(hashes[0], hashes[1])
+
+
+## 리뷰 I2: 보관함이 가득하고 가진(배치된) 유닛을 쓰면 칸이 없을 때, 보관함 재료로 만들어 쓰는 계획으로 다시 찾는다
+func test_full_bench_falls_back_to_crafting_from_bench() -> void:
+	_give(["silicon", "germanium", "silicon_wafer", "gold", "gold"])
+	_put(["transistor", "ic", "pcb"])
+	assert_true(_deep(CPU))
+	assert_eq(_units(), ["cpu", "gold", "gold", "transistor"], "배치된 트랜지스터는 남고 보관함 재료로 만든다")
+	assert_eq(_combined()["steps"], [0])

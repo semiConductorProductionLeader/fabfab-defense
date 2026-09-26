@@ -92,3 +92,25 @@ func test_missing_subtree_cannot_combine() -> void:
 	var row := _row_for("gaming_pc")
 	assert_eq(row["materials"][3]["state"], 0)
 	assert_false(row["can_combine"])
+
+
+## 리뷰 I1: 쓸 배치 유닛 수 (하위 재료 포함)를 미리 보여 준다
+func test_row_counts_placed_units_used() -> void:
+	var zt: Array = sim.defs.map.zone_tiles[0]
+	for id in ["cpu", "gpu", "ram"]:
+		TestSim.give(sim, 0, id)
+	for i in 5:
+		TestSim.put(sim, 0, ["diode", "pcb", "silicon", "indium", "substrate"][i], zt[i])
+	assert_eq(_row_for("gaming_pc")["placed_used"], 5)
+	assert_eq(_row_for("transistor")["placed_used"], 0, "못 만들면 0")
+
+
+func test_row_uses_bench_fallback_when_full() -> void:
+	var zt: Array = sim.defs.map.zone_tiles[0]
+	for id in ["silicon", "germanium", "silicon_wafer", "gold", "gold"]:
+		TestSim.give(sim, 0, id)
+	for i in 3:
+		TestSim.put(sim, 0, ["transistor", "ic", "pcb"][i], zt[i])
+	var row := _row_for("cpu")
+	assert_true(row["can_combine"])
+	assert_eq(row["placed_used"], 2)

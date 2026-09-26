@@ -6,6 +6,7 @@ SLOT_TITLE,슬롯,Slot,スロット
 RECIPE,조합,Combine,合成
 RECIPE_MAKE,조합,Craft,合成
 RECIPE_DEEP,한 번에,All-in-one,一括
+RECIPE_PLACED,배치 {n}개 사용,Uses {n} placed,配置{n}体を使用
 UPGRADE,강화,Upgrade,強化
 EMOTE,이모트,Emote,エモート
 ZONE,구역 {n},Zone {n},エリア {n}

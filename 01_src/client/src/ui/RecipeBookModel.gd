@@ -14,19 +14,17 @@ static func rows(state: MatchState, defs: Defs, zone: int, result_grade: int) ->
 
 ## materials[j] = {id, state: 0 없음·1 가짐·2 만들어 씀, owned: state == 1}. deep = 하위 조합이 들어감
 static func row(p: PlayerState, defs: Defs, recipe: RecipeDef) -> Dictionary:
-	var pl := RecipeSystem.plan(p, defs, recipe)
+	var pl := RecipeSystem.choose(p, defs, recipe)
 	var status: Array[int] = pl["status"]
 	var materials: Array[Dictionary] = []
 	for j in recipe.ingredients.size():
 		materials.append({"id": recipe.ingredients[j], "state": status[j], "owned": status[j] == 1})
-	var freed := 0
-	for u: UnitState in pl["used"]:
-		if u.tile < 0:
-			freed += 1
 	return {
 		"recipe_index": recipe.index,
 		"result": recipe.result,
 		"materials": materials,
 		"deep": pl["ok"] and not (pl["steps"] as Array).is_empty(),
-		"can_combine": pl["ok"] and p.empty_bench_count() + freed > 0,
+		"can_combine": pl["ok"] and pl["room"],
+		## 쓸 배치 유닛 수 (하위 재료 포함). 못 만들면 0 (리뷰 I1)
+		"placed_used": pl["placed"] if pl["ok"] else 0,
 	}

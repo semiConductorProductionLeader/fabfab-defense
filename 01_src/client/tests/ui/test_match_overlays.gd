@@ -568,3 +568,19 @@ func test_legendary_materials_clear_button() -> void:
 			for j in r.ingredients.size():
 				var c := ro.material_cell(r.index, j)
 				assert_lte(c.position.x + c.size.x, b.position.x - 10.0, "%s 재료 %d" % [r.result, j])
+
+
+## 리뷰 I1: 배치 유닛을 쓰면 버튼 아래 "배치 N"
+func test_recipe_row_shows_placed_count() -> void:
+	_give(0, "cpu", 0)
+	_give(0, "gpu", 1)
+	_give(0, "ram", 2)
+	_put(0, ["diode", "pcb", "silicon", "indium", "substrate"])
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	ro.select_grade(4)
+	screen.step(0.0)
+	var l := ro.placed_label(_recipe_of("gaming_pc"))
+	assert_true(l.visible)
+	assert_eq(l.text, tr("RECIPE_PLACED").format({"n": 5}))
+	assert_false(ro.placed_label(_recipe_of("server")).visible, "못 하는 줄은 숨김")
