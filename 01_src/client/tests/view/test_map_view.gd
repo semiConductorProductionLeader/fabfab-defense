@@ -384,6 +384,23 @@ func test_belt_lane_between_rails() -> void:
 		assert_eq(lane.get_center(), r.get_center())
 
 
+## 구역 섬 앞면 밑 벨트 틀: 섬 바로 아래 가로 벨트마다 앞면 밑에 붙고, V자 가운데를 가리지 않는다
+func test_lip_rails_under_zones() -> void:
+	for lp in 2:
+		var v := _view(lp)
+		var rails := v.lip_rails()
+		assert_eq(rails.size(), 12, "구역마다 아래 가로 벨트 6칸")
+		for rail in rails:
+			var on_lip := false
+			for z in 2:
+				var r := v.zone_rect(z)
+				if is_equal_approx(rail.position.y, r.end.y + MapView.ZONE_SIDE) and rail.position.x >= r.position.x and rail.end.x <= r.end.x:
+					on_lip = true
+			assert_true(on_lip, "앞면 바로 밑")
+			var lane_mid := rail.position.y - MapView.ZONE_SIDE + ViewTransform.TILE_H / 2.0
+			assert_lt(rail.end.y, lane_mid - 16.0, "V자 가운데(끝)를 가리지 않음")
+
+
 ## 169 §3: 컨베이어 색 (로비 벨트 그림체)
 func test_conveyor_palette() -> void:
 	assert_eq(MapView.BELT_TOP, Color("8c9199"))
