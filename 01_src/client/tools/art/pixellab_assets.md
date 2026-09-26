@@ -53,7 +53,7 @@
 |------|------|--------|
 | `assets/sprites/map/spawn_gate.png` | create_image_pixen | `9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b` |
 | `assets/sprites/ui/cur_cores.png` | create_image_pixen | `583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c` |
-| `assets/sprites/ui/cur_diamonds.png` | create_image_pixen | `369dc7fe-a4e7-4d9a-9989-4737ecd04f3d` |
+| `assets/sprites/ui/cur_diamonds.png` | create_image_pro 32×32 후보 3 (191 §1, 스타일·참고 `shop/dia_s.png`; 처음 그림 pixen `369dc7fe-a4e7-4d9a-9989-4737ecd04f3d`) | `7638f80b-256a-4c14-827c-0206be4ac500` |
 | `assets/sprites/ui/cur_gold.png` | create_image_pixen | `c65fc073-4d26-4cd3-a4e6-631d975f18b3` |
 | `build/art/explode_0.png` | create_image_pixen | `3f4e9ced-ee6d-447d-8d7f-96da3a7f3b14` |
 | `build/art/hit_spark_0.png` | create_image_pixen | `0b369447-3278-4b6f-90b0-272b7fccd7e1` |

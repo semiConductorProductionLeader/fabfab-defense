@@ -28,6 +28,7 @@ var box_open_buttons := {}
 var box_odds_buttons := {}
 ## 10개 열기 (구현사항 23 §3)
 var box_ten_buttons := {}
+const BOX_PRICE_ICON := 64
 var ad_buttons := {}
 var product_buttons := {}
 ## 상품 내용 글자 (다이아 카드는 수량)
@@ -36,6 +37,9 @@ var product_desc := {}
 var cards := {}
 var card_art := {}
 var section_ribbons := {}
+var scroll: ScrollContainer
+## scroll_to_section에서 리본 위 여백
+const SECTION_TOP_PAD := 20.0
 var featured_card: Panel
 ## 175 §2: 무작위 설비 부품이 든 추천 상품의 확률 안내 (없으면 null)
 var featured_note: Label
@@ -59,7 +63,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	lobby = p_lobby
 	size = Vector2(1080, 1580)
 	ctx.ad_finished.connect(_on_ad_finished)
-	var scroll := ScrollContainer.new()
+	scroll = ScrollContainer.new()
 	scroll.size = size
 	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -159,6 +163,14 @@ func _art(parent: Control, id: String, art_name: String, pos: Vector2, sz: Vecto
 	parent.add_child(t)
 	card_art[id] = t
 	return t
+
+
+## 리본 key 칸이 위에 보이게 스크롤 (191 §2-2, 위 재화 줄 다이아 칩)
+func scroll_to_section(key: String) -> void:
+	if not section_ribbons.has(key):
+		return
+	var r: Control = section_ribbons[key]
+	scroll.scroll_vertical = maxi(0, roundi(r.position.y - SECTION_TOP_PAD))
 
 
 func _ribbon(key: String, y: float) -> float:
@@ -327,6 +339,8 @@ func _box_card(id: String, pos: Vector2) -> void:
 	box_open_buttons[id].pressed.connect(_open_box.bind(id))
 	box_ten_buttons[id] = UiKit.button(c, Vector2(20, 452), Vector2(280, 96), "", 30, "cur_diamonds", &"OrangeButton")
 	box_ten_buttons[id].pressed.connect(_open_ten.bind(id))
+	for b: UiButton in [box_open_buttons[id], box_ten_buttons[id]]:
+		b.icon_px = BOX_PRICE_ICON  # "10개 4800"처럼 길어도 다이아는 그대로, 글자를 먼저 줄인다 (191 §3-3)
 
 
 ## 83 §3-4: 다이아 묶음

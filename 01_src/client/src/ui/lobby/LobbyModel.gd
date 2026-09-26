@@ -14,6 +14,40 @@ static func currency(p: Profile, wafers: int = 0) -> Array:
 	return CURRENCIES.map(func(k: String) -> Dictionary: return {"kind": k, "amount": wafers if k == "wafers" else p.get(k)})
 
 
+## 위 재화 줄의 수 (191 §2-1): 10만 아래는 쉼표 묶음, 위는 K·M·B로 줄여 쓴다. 내림이라 가진 것보다 크게 보이지 않는다
+static func short_amount(n: int) -> String:
+	n = maxi(0, n)
+	if n < 100000:
+		return _grouped(n)
+	for unit in [[1000000000, "B"], [1000000, "M"], [1000, "K"]]:
+		var base: int = unit[0]
+		if n >= base:
+			var whole := n / base
+			var digits := 2 if whole < 10 else (1 if whole < 100 else 0)
+			if unit[1] == "K":
+				digits = 1
+			var scale := int(pow(10, digits))
+			var v := n / (base / scale)
+			var text := str(v / scale)
+			var frac := v % scale
+			if frac > 0:
+				var f := str(frac).pad_zeros(digits)
+				while f.ends_with("0"):
+					f = f.left(-1)
+				text += "." + f
+			return text + unit[1]
+	return str(n)
+
+
+static func _grouped(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(-3)
+	return s + out
+
+
 ## 재화 아이콘 경로 (구현사항 31 §6). 파일이 없을 수 있다 (화면은 글자만 그린다). 웨이퍼 그림은 단수 이름 (119)
 static func currency_icon(kind: String) -> String:
 	return "res://assets/sprites/ui/cur_%s.png" % ("wafer" if kind == "wafers" else kind)

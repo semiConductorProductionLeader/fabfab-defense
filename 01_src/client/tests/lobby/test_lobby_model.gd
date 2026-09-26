@@ -534,3 +534,12 @@ func test_pass_benefits() -> void:
 	assert_eq(b["cores"], 16, "확정 코어 7 + 전설 상자 확정 3 × 3")
 	assert_eq(b["ratio"], 5)
 	assert_eq(b["final"], SeasonPass.reward(meta, 30, true))
+
+
+## 191 §2-1: 위 재화 줄 큰 수 줄여 쓰기 (내림)
+func test_short_amount() -> void:
+	var want := {0: "0", 500: "500", 9999: "9,999", 99999: "99,999", 100000: "100K", 123456: "123.4K",
+		999999: "999.9K", 1000000: "1M", 1234567: "1.23M", 1200000: "1.2M", 9999999: "9.99M",
+		12345678: "12.3M", 123456789: "123M", 999999999: "999M", 1000000000: "1B", 1234567890: "1.23B", -5: "0"}
+	for n in want:
+		assert_eq(LobbyModel.short_amount(n), want[n], str(n))

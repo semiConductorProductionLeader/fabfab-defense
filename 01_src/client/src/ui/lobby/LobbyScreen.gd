@@ -25,6 +25,13 @@ const TAB_ICON_LIFT := 24
 const TAB_BOUNCE_FROM := 0.8
 const TAB_BOUNCE_TIME := 0.22
 ## 7n에서 새로 만든 아이콘 (61 §2)
+## 위 재화 칩 (191 §2): 아이콘 64, 글자 x·폭·크기, 다이아 칩 "+" 표
+const CUR_ICON := 64
+const CUR_LABEL_X := 78.0
+const CUR_LABEL_W := 130.0
+const CUR_FONT := 34
+const PLUS_SIZE := 36.0
+const PLUS_COLOR := Color("5fc13a")
 const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
 var ctx: MetaContext
@@ -36,6 +43,9 @@ var currency_icons: Array[TextureRect] = []
 var currency_chips: Array[Panel] = []
 ## 웨이퍼 칩을 덮는 투명 버튼: 누르면 웨이퍼 창 (149 §6)
 var wafer_chip_button: Button
+## 다이아 칩 → 상점 다이아 칸, 칩 오른쪽 아래 "+" 표 (191 §2-2)
+var diamond_chip_button: Button
+var diamond_plus: Panel
 var _wafer_tick := 0.0
 var settings_button: Button
 var tab_buttons: Array[Button] = []
@@ -142,6 +152,7 @@ func _init(p_ctx: MetaContext) -> void:
 	units_tab.relics_drawn.connect(func(items: Array) -> void: box_result.show_items(items, "RELIC_RESULT"))
 	settings_button.pressed.connect(settings.open)
 	wafer_chip_button.pressed.connect(open_wafers)
+	diamond_chip_button.pressed.connect(open_diamond_shop)
 	settings.license_requested.connect(licenses.open)
 	settings.patch_notes_requested.connect(patch_notes.open)
 	settings.link_requested.connect(_link_account)
@@ -184,25 +195,61 @@ func _build_top_bar() -> void:
 		var icon := TextureRect.new()
 		var path := LobbyModel.currency_icon(LobbyModel.CURRENCIES[i])
 		icon.texture = load(path) if ResourceLoader.exists(path) else null
-		icon.position = Vector2(12, floorf(cy - 24))
-		icon.size = Vector2(48, 48)
+		# 191 §2: 칩 높이에 맞게 크게 (전 48)
+		icon.position = Vector2(8, floorf(cy - CUR_ICON / 2.0))
+		icon.size = Vector2(CUR_ICON, CUR_ICON)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(icon)
 		currency_icons.append(icon)
-		currency_labels.append(UiKit.label(chip, Vector2(66, floorf(cy - 40)), Vector2(142, 80), 32))
+		currency_labels.append(UiKit.label(chip, Vector2(CUR_LABEL_X, floorf(cy - 40)), Vector2(CUR_LABEL_W, 80), CUR_FONT))
 		if LobbyModel.CURRENCIES[i] == "wafers":
-			wafer_chip_button = Button.new()
-			wafer_chip_button.flat = true
-			wafer_chip_button.focus_mode = Control.FOCUS_NONE
-			for st in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
-				wafer_chip_button.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-			wafer_chip_button.position = chip.position
-			wafer_chip_button.size = chip.size
-			add_child(wafer_chip_button)
+			wafer_chip_button = _chip_button(chip)
+		elif LobbyModel.CURRENCIES[i] == "diamonds":
+			diamond_chip_button = _chip_button(chip)
+			diamond_plus = _plus_badge(chip)
 	settings_button = UiKit.icon_button(self, Vector2(930, 20), Vector2(130, 100), "gear")
 	settings_button.tooltip_text = tr("SETTINGS_SHORT")
+
+
+## 칩 위 투명 버튼 (웨이퍼 149, 다이아 191 §2-2)
+func _chip_button(chip: Panel) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	for st in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.position = chip.position
+	b.size = chip.size
+	add_child(b)
+	return b
+
+
+## 칩 오른쪽 아래 초록 "+" 표 (191 §2-2). 칩 틈(8) 안으로만 나간다. 누름은 칩 버튼이 받는다
+func _plus_badge(chip: Panel) -> Panel:
+	var p := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PLUS_COLOR
+	sb.border_color = UiTheme.OUTLINE
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(roundi(PLUS_SIZE / 2.0))
+	p.add_theme_stylebox_override("panel", sb)
+	p.size = Vector2(PLUS_SIZE, PLUS_SIZE)
+	p.position = chip.position + chip.size - Vector2(PLUS_SIZE - 6, PLUS_SIZE - 2)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := UiKit.label(p, Vector2.ZERO, p.size, 30, HORIZONTAL_ALIGNMENT_CENTER)
+	t.text = "+"
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.position.y = -2
+	add_child(p)
+	return p
+
+
+## 다이아 칩 (191 §2-2): 상점 탭 다이아 칸으로
+func open_diamond_shop() -> void:
+	select_tab(TAB_SHOP)
+	shop_tab.scroll_to_section("SHOP_DIAMONDS")
 
 
 func _build_tabs() -> void:
@@ -530,12 +577,12 @@ func _skip_tutorial() -> void:
 ## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게). text가 있으면 숫자 대신 (웨이퍼 n/최대)
 func _set_currency(i: int, cur_name: String, amount: int, text: String = "") -> void:
 	var lb := currency_labels[i]
-	var shown := str(amount) if text == "" else text
+	var shown := LobbyModel.short_amount(amount) if text == "" else text
 	if currency_icons[i].texture:
 		lb.text = shown
-		lb.position = Vector2(66, 3)
-		lb.size = Vector2(142, 80)
-		UiKit.fit(lb, 32)  # 큰 수는 줄여서 칸 안 (105 §2)
+		lb.position = Vector2(CUR_LABEL_X, 3)
+		lb.size = Vector2(CUR_LABEL_W, 80)
+		UiKit.fit(lb, CUR_FONT)  # 큰 수는 줄여서 칸 안 (105 §2)
 	else:
 		# 크기를 먼저: 큰 글자로 두 줄을 넣으면 Label이 칸보다 커진 채 남는다 (105 §2)
 		lb.add_theme_font_size_override("font_size", UiTheme.fs(24))
