@@ -24,15 +24,16 @@ var _tile_rank: Array = []
 var _born := {}
 
 
-static func config(seed_value: int, solo: bool, levels: int = 1, difficulty: int = 0) -> MatchConfig:
+## grade_levels: 등급(커먼~전설)마다 레벨 [5개]. 비어 있으면 모든 유닛 levels
+static func config(seed_value: int, solo: bool, levels: int = 1, difficulty: int = 0, grade_levels: Array = []) -> MatchConfig:
 	var c := MatchConfig.new()
 	c.seed_value = seed_value
 	c.solo = solo
 	c.difficulty = difficulty
-	if levels > 1:
+	if levels > 1 or not grade_levels.is_empty():
 		var lv := {}
 		for u in DataFiles.load_raw()["units"]:
-			lv[u["id"]] = levels
+			lv[u["id"]] = levels if grade_levels.is_empty() else int(grade_levels[int(u["grade"])])
 		c.unit_meta_levels = [lv, lv.duplicate()]
 	return c
 
