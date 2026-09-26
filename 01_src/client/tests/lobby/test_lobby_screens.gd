@@ -304,6 +304,74 @@ func test_unit_detail_upgrade() -> void:
 	assert_eq(l.currency_labels[0].text, LobbyModel.short_amount(p.gold), "재화 줄 갱신 (191 §2-1)")
 
 
+## 193 §2: 유닛 상세 비용은 알약 두 개 — 골드·카드(전설은 코어), 모자라면 빨강, 최대 레벨이면 숨김
+func test_unit_detail_cost_pills() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.gold = 10000
+	p.cards["silicon"] = 1
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	l.units_tab.unit_buttons["silicon"].pressed.emit()
+	var d := l.unit_detail
+	var c := UnitUpgrade.cost(app.ctx.meta, app.ctx.defs.unit_by_id["silicon"], 1)
+	var gold: CostPill = d.cost_pills[0]
+	var card: CostPill = d.cost_pills[1]
+	assert_true(gold.visible and card.visible)
+	assert_eq(gold.icon_rect.texture, UiKit.icon("cur_gold"))
+	assert_eq(gold.label.text, "%s / %s" % [LobbyModel.short_amount(c["gold"]), LobbyModel.short_amount(10000)])
+	assert_false(gold.short)
+	assert_eq(card.icon_rect.texture, UiKit.icon("card"))
+	assert_eq(card.short, c["cards"] > 1, "카드 모자람")
+	for pill: CostPill in d.cost_pills:
+		assert_true(Rect2(Vector2.ZERO, d.panel.size).encloses(Rect2(pill.position, pill.size)), "창 안")
+	var legend := ""
+	for u in app.ctx.defs.units:
+		if u.grade == SimConst.Grade.LEGENDARY:
+			legend = u.id
+			break
+	d.show_unit(legend)
+	assert_eq((d.cost_pills[1] as CostPill).icon_rect.texture, UiKit.icon("cur_cores"), "전설은 코어")
+	p.unit_levels["silicon"] = app.ctx.meta.unit_levels()["max_level"]
+	d.show_unit("silicon")
+	assert_false(gold.visible or card.visible, "최대 레벨이면 숨김")
+
+
+## 193 §3 최종 리뷰 I-1: 낮은 레벨에서도 채움이 둥근 막대 밖으로 나가지 않게 (최소 폭 = 막대 높이)
+func test_facility_level_fill_min_width() -> void:
+	var l := _lobby()
+	var d := l.facility_detail
+	app.ctx.profile.facility_levels["cleanroom_filter"] = 1
+	d.show_facility("cleanroom_filter")
+	assert_true(d.level_fill.visible)
+	assert_gte(d.level_fill.size.x, d.level_bar.size.y, "1/50도 둥근 끝만큼은 찬다")
+
+
+## 193 §3: 설비 상세 — 그림 받침, 레벨 막대, 알약(부품 = 유물 그림, 골드)
+func test_facility_detail_bar_and_pills() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.gold = 10000
+	p.facility_shards["cleanroom_filter"] = 3
+	var d := l.facility_detail
+	d.show_facility("cleanroom_filter")
+	assert_true(Rect2(d.icon_panel.position, d.icon_panel.size).encloses(Rect2(d.icon.position, d.icon.size)), "그림이 받침 안")
+	assert_eq(d.level_fill.size.x, 0.0, "0레벨이면 막대 빔")
+	var parts: CostPill = d.cost_pills[0]
+	var gold: CostPill = d.cost_pills[1]
+	assert_eq(parts.icon_rect.texture.resource_path, LobbyModel.relic_icon("cleanroom_filter"))
+	assert_true(parts.short, "부품 3개로 모자람")
+	assert_eq(gold.icon_rect.texture, UiKit.icon("cur_gold"))
+	assert_false(gold.short)
+	assert_true(Rect2(d.level_bar.position, d.level_bar.size).encloses(Rect2(d.level_label.position, d.level_label.size)), "글자가 막대 위 %s %s" % [d.level_label.position, d.level_label.size])
+	p.facility_levels["cleanroom_filter"] = 25
+	d.refresh()
+	assert_almost_eq(d.level_fill.size.x / d.level_bar.size.x, 0.5, 0.02, "25/50")
+	p.facility_levels["cleanroom_filter"] = 50
+	d.refresh()
+	assert_almost_eq(d.level_fill.size.x, d.level_bar.size.x, 0.5, "최대면 가득")
+	assert_false(parts.visible or gold.visible, "최대 레벨이면 숨김")
+
+
 ## 111 §3 · 117 §3: 피해 줄은 지금 값 + 초록 "+d" (강화하면 갱신), 최대 레벨이면 +d 없음
 func test_unit_detail_shows_next_level_damage() -> void:
 	var l := _lobby()
@@ -1693,7 +1761,9 @@ func test_details_fit_panel_all_locales() -> void:
 		for id in ["gaming_pc", "server", "supercomp", "smartphone", "drone", "psu", "cooling_sys", "silicon", "germanium"]:
 			l.unit_detail.show_unit(id)
 			var d := l.unit_detail
-			var one_line: Array[Label] = [d.cost_label, d.level_label, d.no_skill_label]
+			var one_line: Array[Label] = [d.level_label, d.no_skill_label]
+			for pill: CostPill in d.cost_pills:
+				one_line.append(pill.label)
 			for r in d.stat_rows:
 				one_line.append_array([r["name"], r["value"], r["plus"]])
 			for r in d.skill_rows:
@@ -1710,11 +1780,11 @@ func test_details_fit_panel_all_locales() -> void:
 			var last: Control = d.skill_rows[d.skill_rows.size() - 1]["root"]
 			assert_lte(last.position.y + last.size.y, d.level_label.position.y, "스킬이 보너스 머리 위")
 			var cell: Control = d.bonus_cells[d.bonus_cells.size() - 1]
-			assert_lte(cell.position.y + cell.size.y, d.cost_label.position.y, "보너스가 비용 위")
+			assert_lte(cell.position.y + cell.size.y, d.cost_pills[0].position.y, "보너스가 비용 위")
 		for fid in ["cleanroom_filter", "chiller", "probe_card", "ion_implanter", "etch_chamber", "wafer_cassette", "gold_wire"]:
 			l.facility_detail.show_facility(fid)
 			var f := l.facility_detail
-			for lb: Label in [f.cost_label, f.effect_label, f.level_label, f.next_label, f.title_label]:
+			for lb: Label in [f.cost_pills[0].label, f.cost_pills[1].label, f.effect_label, f.level_label, f.next_label, f.title_label]:
 				assert_lte(_tw(lb), lb.size.x, "%s %s: %s" % [loc, fid, lb.text])
 	TranslationServer.set_locale(prev)
 
