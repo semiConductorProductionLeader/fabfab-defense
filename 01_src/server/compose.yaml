@@ -1,7 +1,7 @@
 # 로컬 PostgreSQL (구현사항 181 §6). 개발용: 이 기기(127.0.0.1)에서만 열린다. 운영 DB는 클라우드 관리형을 쓴다.
 #   켜기:  docker compose up -d        끄기: docker compose down  (데이터까지 지우기: down -v)
 #   서버:  SPRING_PROFILES_ACTIVE=pg ./gradlew bootRun
-# 비밀번호를 바꾸려면 같은 셸에서 PG_PASSWORD를 주고 compose·서버를 켠다 (저장소에 넣지 않는다)
+# 비밀번호를 바꾸려면 .env(.env.example 복사)나 셸의 PG_PASSWORD로 준다 (저장소에 넣지 않는다)
 services:
   postgres:
     image: postgres:17-alpine

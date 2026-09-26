@@ -33,6 +33,8 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 개발자 .env가 테스트에 섞이지 않게 (187 §4)
+    systemProperty 'ENV_FILE', 'build/no-such.env'
     testLogging {
         events 'failed'
         exceptionFormat 'full'
