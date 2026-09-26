@@ -37,7 +37,8 @@ static func upgrade(p: Profile, meta: MetaDefs, unit: UnitDef) -> bool:
 	return true
 
 
-## 화면용 레벨 구간 목록 [{level, kind, bp, reached}]. 고유 강화 자리는 이 유닛의 실제 보너스로 바꿔 보여 준다
+## 화면용 레벨 구간 목록 [{level, kind, bp, reached}]. 고유 강화 자리는 이 유닛 등급의 실제 보너스로 바꿔 보여 준다.
+## 스킬 해금 자리(143 §4)는 kind "skill"에 그 레벨의 해금 스킬 id(skill_id)를 더한다
 static func bonus_lines(meta: MetaDefs, unit: UnitDef, level: int) -> Array:
 	var ul := meta.unit_levels()
 	var out := []
@@ -45,10 +46,14 @@ static func bonus_lines(meta: MetaDefs, unit: UnitDef, level: int) -> Array:
 		var kind: String = m[1]
 		var bp: int = m[2]
 		if kind == "unique1" or kind == "unique2":
-			var pr: Array = ul["common_unique"]
-			if ul["legendary_unique"].has(unit.id):
-				pr = ul["legendary_unique"][unit.id][0 if kind == "unique1" else 1]
+			var slots: Array = ul["legendary_unique"] if unit.grade == SimConst.Grade.LEGENDARY else ul["common_unique"]
+			var pr: Array = slots[0 if kind == "unique1" else 1]
 			kind = pr[0]
 			bp = pr[1]
-		out.append({"level": m[0], "kind": kind, "bp": bp, "reached": level >= m[0]})
+		var line := {"level": m[0], "kind": kind, "bp": bp, "reached": level >= m[0]}
+		if kind == "skill":
+			for i in range(unit.skills.size(), unit.all_skills.size()):
+				if unit.skill_levels[i] == m[0]:
+					line["skill_id"] = unit.all_skills[i].id
+		out.append(line)
 	return out

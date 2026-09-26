@@ -26,7 +26,8 @@ static func _roll(state: MatchState, defs: Defs, u: UnitState, s: SkillDef) -> b
 
 ## 주 공격 뒤: skill 순서로 ON_ATTACK(확률)과 EVERY_N(atk_count % n == 0).
 static func on_attack(state: MatchState, defs: Defs, u: UnitState, target: int, epos: Array[Vector2i], base: int) -> void:
-	for s in u.def.skills:
+	for i in CombatSystem.active_skill_count(state, u):
+		var s := u.def.all_skills[i]
 		var fire := false
 		if s.trigger == T.ON_ATTACK:
 			fire = _roll(state, defs, u, s)
@@ -38,15 +39,16 @@ static func on_attack(state: MatchState, defs: Defs, u: UnitState, target: int, 
 
 ## 주 대상이 이번 공격으로 죽었을 때 한 번.
 static func on_kill(state: MatchState, defs: Defs, u: UnitState, target: int, epos: Array[Vector2i], base: int) -> void:
-	for s in u.def.skills:
+	for i in CombatSystem.active_skill_count(state, u):
+		var s := u.def.all_skills[i]
 		if s.trigger == T.ON_KILL and _roll(state, defs, u, s):
 			_attack_effect(state, defs, u, s, target, epos, base)
 
 
 ## 주기 스킬: 누적 +1, interval 이상이면 0으로 되돌리고 발동.
 static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i, epos: Array[Vector2i]) -> void:
-	var skills := u.def.skills
-	for i in skills.size():
+	var skills := u.def.all_skills
+	for i in CombatSystem.active_skill_count(state, u):
 		var s := skills[i]
 		if s.trigger != T.PERIODIC:
 			continue

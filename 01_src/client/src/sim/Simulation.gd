@@ -31,7 +31,13 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		p.bench.resize(r.bench_size)
 		p.unit_meta_levels = config.unit_meta_levels[0 if config.solo else i]
 		for u in defs.units:
-			p.meta_bonus.append(defs.unit_levels.bonus(u, p.unit_meta_levels.get(u.id, 1)))
+			var lv := clampi(p.unit_meta_levels.get(u.id, 1), 1, defs.unit_levels.max_level)
+			p.meta_bonus.append(defs.unit_levels.bonus(u, lv))
+			var n := 0
+			for k in range(u.skills.size(), u.all_skills.size()):
+				if u.skill_levels[k] <= lv:
+					n += 1
+			p.unlock_counts.append(n)
 		p.slot_rng = DetRng.new(config.seed_value, 1 + i)
 		p.chip_rng = DetRng.new(config.seed_value, 4 + i)
 		# 튜토리얼 (93 §2): 플레이어 0은 첫 강화 값만큼 칩을 들고 시작
@@ -79,6 +85,7 @@ func compute_hash() -> int:
 		h.add_ints(p.grade_levels)
 		for b in p.meta_bonus:
 			h.add_ints(b)
+		h.add_ints(p.unlock_counts)
 		h.add_ints(p.slot_rng.state())
 		h.add_ints(p.chip_rng.state())
 		h.add_int(p.pending_slot.size())

@@ -89,6 +89,9 @@ func test_bonus_lines_reached() -> void:
 	var lines := UnitUpgrade.bonus_lines(meta, _u("server"), 6)
 	assert_eq(lines.size(), 6)
 	assert_eq(lines[0], {"level": 3, "kind": "dmg", "bp": 1000, "reached": true})
-	assert_eq(lines[1], {"level": 6, "kind": "power", "bp": 2000, "reached": true})
-	assert_eq(lines[3], {"level": 12, "kind": "proc", "bp": 2000, "reached": false})
-	assert_eq(UnitUpgrade.bonus_lines(meta, _u("silicon"), 1)[1], {"level": 6, "kind": "dmg", "bp": 1000, "reached": false})
+	# 143 §4: 스킬 해금 자리는 kind "skill"과 그 레벨의 해금 스킬 id
+	assert_eq(lines[1], {"level": 6, "kind": "skill", "bp": 0, "reached": true, "skill_id": "server_balance"})
+	assert_eq(lines[3], {"level": 12, "kind": "skill", "bp": 0, "reached": false, "skill_id": "server_cloud"})
+	var si := UnitUpgrade.bonus_lines(meta, _u("silicon"), 1)
+	assert_eq(si[1], {"level": 6, "kind": "skill", "bp": 0, "reached": false, "skill_id": "silicon_refine"})
+	assert_eq(si[3], {"level": 12, "kind": "power", "bp": 2000, "reached": false})

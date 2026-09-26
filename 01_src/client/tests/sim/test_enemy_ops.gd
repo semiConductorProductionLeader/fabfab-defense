@@ -84,7 +84,7 @@ func test_hacker_spawns_with_full_hack_cooldown() -> void:
 
 func test_new_unit_has_periodic_slot_per_skill() -> void:
 	var u := TestSim.give(sim, 0, "cooling_sys")
-	assert_eq(u.periodic_acc, [0, 0, 0] as Array[int])
+	assert_eq(u.periodic_acc, [0, 0, 0, 0, 0] as Array[int], "해금 스킬 칸까지 (143 §3)")
 	assert_eq([u.buff_dmg_bp, u.buff_spd_bp, u.hack_bp], [10000, 10000, 10000])
 
 

@@ -20,6 +20,8 @@ var grade_levels: Array[int] = [0, 0, 0, 0, 0]
 var unit_meta_levels: Dictionary = {}
 ## 유닛 정의 index → [dmg, spd, power, proc] 영구 강화 보너스 bp (구현사항 13 §3). init에서 계산
 var meta_bonus: Array = []
+## 유닛 정의 순서: 켜진 레벨 해금 스킬 수 (143 §3)
+var unlock_counts: Array[int] = []
 ## 슬롯 결과 3개 (unit id). 비어 있으면 대기 중인 결과 없음
 var pending_slot: Array[String] = []
 var slot_rng: DetRng

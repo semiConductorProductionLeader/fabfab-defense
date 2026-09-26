@@ -10,7 +10,7 @@ var tile: int = -1
 var cooldown: int = 0
 ## 공격 횟수 (EVERY_N 스킬)
 var atk_count: int = 0
-## 스킬별 주기 누적 틱 (def.skills 순서)
+## 스킬별 주기 누적 틱 (def.all_skills 순서, 143 §3)
 var periodic_acc: Array[int] = []
 ## 버프 칸 하나 (구현사항 07 §3)
 var buff_dmg_bp: int = SimConst.BP
@@ -26,7 +26,7 @@ func reset_combat() -> void:
 	cooldown = 0
 	atk_count = 0
 	periodic_acc.clear()
-	periodic_acc.resize(def.skills.size())
+	periodic_acc.resize(def.all_skills.size())
 	periodic_acc.fill(0)
 	buff_dmg_bp = SimConst.BP
 	buff_spd_bp = SimConst.BP

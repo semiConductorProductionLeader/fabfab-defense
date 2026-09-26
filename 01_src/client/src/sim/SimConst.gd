@@ -9,8 +9,8 @@ enum Trigger { ON_ATTACK, EVERY_N, PERIODIC, ON_KILL }
 enum Effect {
 	BURST_DAMAGE, CRIT, AOE_BURST, SELF_HASTE, LIFESTEAL, ALLY_BUFF, SLOW, STUN, GLOBAL_DAMAGE, CHAIN, EXECUTE, VULN, BURN,
 }
-## 영구 강화 보너스 종류 (구현사항 13 §2). meta.json의 문자열 dmg, spd, power, proc, unique1, unique2
-enum MetaBonus { DMG, SPD, POWER, PROC, UNIQUE1, UNIQUE2 }
+## 영구 강화 보너스 종류 (구현사항 13 §2). meta.json의 문자열 dmg, spd, power, proc, unique1, unique2, skill(143 §2: 숫자 없음, 스킬 해금)
+enum MetaBonus { DMG, SPD, POWER, PROC, UNIQUE1, UNIQUE2, SKILL }
 enum Gimmick { NONE, DASH, ARMOR, REGEN, PHASE2, SPLIT, AURA_REGEN, HACK }
 enum Ev {
 	SLOT_RESULT, SLOT_PICKED, UNIT_PLACED, UNIT_MOVED, UNIT_UNPLACED, UNIT_SOLD,

@@ -15,7 +15,13 @@
     "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 8,
-    "skill_ids": []
+    "skill_ids": [],
+    "unlocks": [
+      [
+        6,
+        "silicon_refine"
+      ]
+    ]
   },
   {
     "id": "copper",
@@ -33,7 +39,13 @@
     "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 8,
-    "skill_ids": []
+    "skill_ids": [],
+    "unlocks": [
+      [
+        6,
+        "copper_spark"
+      ]
+    ]
   },
   {
     "id": "tungsten",
@@ -51,7 +63,13 @@
     "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 8,
-    "skill_ids": []
+    "skill_ids": [],
+    "unlocks": [
+      [
+        6,
+        "tungsten_slam"
+      ]
+    ]
   },
   {
     "id": "indium",
@@ -69,7 +87,13 @@
     "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 8,
-    "skill_ids": []
+    "skill_ids": [],
+    "unlocks": [
+      [
+        6,
+        "indium_melt"
+      ]
+    ]
   },
   {
     "id": "germanium",
@@ -87,7 +111,13 @@
     "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 8,
-    "skill_ids": []
+    "skill_ids": [],
+    "unlocks": [
+      [
+        6,
+        "germanium_infrared"
+      ]
+    ]
   },
   {
     "id": "gold",
@@ -105,7 +135,13 @@
     "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 8,
-    "skill_ids": []
+    "skill_ids": [],
+    "unlocks": [
+      [
+        6,
+        "gold_flake"
+      ]
+    ]
   },
   {
     "id": "silicon_wafer",
@@ -125,6 +161,12 @@
     "sell_price": 18,
     "skill_ids": [
       "silicon_wafer_byproduct"
+    ],
+    "unlocks": [
+      [
+        6,
+        "wafer_dicing"
+      ]
     ]
   },
   {
@@ -145,6 +187,12 @@
     "sell_price": 18,
     "skill_ids": [
       "alloy_fracture"
+    ],
+    "unlocks": [
+      [
+        6,
+        "alloy_smash"
+      ]
     ]
   },
   {
@@ -165,6 +213,12 @@
     "sell_price": 18,
     "skill_ids": [
       "substrate_assist"
+    ],
+    "unlocks": [
+      [
+        6,
+        "substrate_barrier"
+      ]
     ]
   },
   {
@@ -185,6 +239,12 @@
     "sell_price": 18,
     "skill_ids": [
       "conductor_arc"
+    ],
+    "unlocks": [
+      [
+        6,
+        "conductor_overcurrent"
+      ]
     ]
   },
   {
@@ -205,6 +265,12 @@
     "sell_price": 18,
     "skill_ids": [
       "doping_surge"
+    ],
+    "unlocks": [
+      [
+        6,
+        "doping_impurity"
+      ]
     ]
   },
   {
@@ -225,6 +291,12 @@
     "sell_price": 18,
     "skill_ids": [
       "etching_acid"
+    ],
+    "unlocks": [
+      [
+        6,
+        "etching_spread"
+      ]
     ]
   },
   {
@@ -245,6 +317,12 @@
     "sell_price": 35,
     "skill_ids": [
       "transistor_overclock"
+    ],
+    "unlocks": [
+      [
+        6,
+        "transistor_switching"
+      ]
     ]
   },
   {
@@ -265,6 +343,12 @@
     "sell_price": 35,
     "skill_ids": [
       "resistor_strike"
+    ],
+    "unlocks": [
+      [
+        6,
+        "resistor_overload"
+      ]
     ]
   },
   {
@@ -285,6 +369,12 @@
     "sell_price": 35,
     "skill_ids": [
       "capacitor_charge"
+    ],
+    "unlocks": [
+      [
+        6,
+        "capacitor_leak"
+      ]
     ]
   },
   {
@@ -305,6 +395,12 @@
     "sell_price": 35,
     "skill_ids": [
       "diode_pulse"
+    ],
+    "unlocks": [
+      [
+        6,
+        "diode_reverse"
+      ]
     ]
   },
   {
@@ -325,6 +421,12 @@
     "sell_price": 35,
     "skill_ids": [
       "ic_efficiency"
+    ],
+    "unlocks": [
+      [
+        6,
+        "ic_parallel"
+      ]
     ]
   },
   {
@@ -345,6 +447,12 @@
     "sell_price": 35,
     "skill_ids": [
       "pcb_circuit"
+    ],
+    "unlocks": [
+      [
+        6,
+        "pcb_solder"
+      ]
     ]
   },
   {
@@ -366,6 +474,12 @@
     "skill_ids": [
       "cpu_burst",
       "cpu_critical"
+    ],
+    "unlocks": [
+      [
+        6,
+        "cpu_cache"
+      ]
     ]
   },
   {
@@ -387,6 +501,12 @@
     "skill_ids": [
       "gpu_parallel_render",
       "gpu_pipeline_crit"
+    ],
+    "unlocks": [
+      [
+        6,
+        "gpu_raytrace"
+      ]
     ]
   },
   {
@@ -408,6 +528,12 @@
     "skill_ids": [
       "ram_cache_hit",
       "ram_overclock"
+    ],
+    "unlocks": [
+      [
+        6,
+        "ram_dump"
+      ]
     ]
   },
   {
@@ -429,6 +555,12 @@
     "skill_ids": [
       "ssd_io_burst",
       "ssd_force_format"
+    ],
+    "unlocks": [
+      [
+        6,
+        "ssd_trim"
+      ]
     ]
   },
   {
@@ -450,6 +582,12 @@
     "skill_ids": [
       "mainboard_sync",
       "mainboard_uplink"
+    ],
+    "unlocks": [
+      [
+        6,
+        "mainboard_power"
+      ]
     ]
   },
   {
@@ -471,6 +609,12 @@
     "skill_ids": [
       "psu_voltage_boost",
       "psu_overdrive"
+    ],
+    "unlocks": [
+      [
+        6,
+        "psu_stable"
+      ]
     ]
   },
   {
@@ -493,6 +637,16 @@
       "gaming_pc_overheat",
       "gaming_pc_gpu_burst",
       "gaming_pc_bsod"
+    ],
+    "unlocks": [
+      [
+        6,
+        "gaming_pc_rgb"
+      ],
+      [
+        12,
+        "gaming_pc_meltdown"
+      ]
     ]
   },
   {
@@ -515,6 +669,16 @@
       "server_dataflood",
       "server_memory_leak",
       "server_uptime"
+    ],
+    "unlocks": [
+      [
+        6,
+        "server_balance"
+      ],
+      [
+        12,
+        "server_cloud"
+      ]
     ]
   },
   {
@@ -537,6 +701,16 @@
       "supercomp_overflow",
       "supercomp_analysis",
       "supercomp_final_calc"
+    ],
+    "unlocks": [
+      [
+        6,
+        "supercomp_quantum"
+      ],
+      [
+        12,
+        "supercomp_singularity"
+      ]
     ]
   },
   {
@@ -559,6 +733,16 @@
       "smartphone_burst_alert",
       "smartphone_iot_sync",
       "smartphone_emergency_push"
+    ],
+    "unlocks": [
+      [
+        6,
+        "smartphone_5g"
+      ],
+      [
+        12,
+        "smartphone_update"
+      ]
     ]
   },
   {
@@ -581,6 +765,16 @@
       "drone_precision_shot",
       "drone_thrust_boost",
       "drone_chain_missile"
+    ],
+    "unlocks": [
+      [
+        6,
+        "drone_bombard"
+      ],
+      [
+        12,
+        "drone_formation"
+      ]
     ]
   },
   {
@@ -603,6 +797,16 @@
       "cooling_cryofield",
       "cooling_flashfreeze",
       "cooling_thermalshock"
+    ],
+    "unlocks": [
+      [
+        6,
+        "cooling_spray"
+      ],
+      [
+        12,
+        "cooling_absolute_zero"
+      ]
     ]
   }
 ]

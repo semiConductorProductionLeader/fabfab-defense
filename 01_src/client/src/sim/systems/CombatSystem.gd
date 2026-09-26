@@ -45,6 +45,11 @@ static func step(state: MatchState, defs: Defs) -> void:
 
 
 ## 유닛 주인의 영구 강화 보너스 [dmg, spd, power, proc] (구현사항 13 §3)
+## 발동하는 스킬 수: 기본 스킬 + 주인의 해금 수 (143 §3). all_skills의 앞에서부터
+static func active_skill_count(state: MatchState, u: UnitState) -> int:
+	return mini(u.def.all_skills.size(), u.def.skills.size() + state.players[u.owner].unlock_counts[u.def.index])
+
+
 static func meta_bonus(state: MatchState, u: UnitState) -> Array:
 	return state.players[u.owner].meta_bonus[u.def.index]
 

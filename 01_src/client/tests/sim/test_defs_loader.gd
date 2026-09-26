@@ -65,7 +65,7 @@ func test_unit_skills_resolved() -> void:
 	assert_eq(cpu.skills[0].id, "cpu_burst")
 	assert_eq(cpu.skills[1].id, "cpu_critical")
 	assert_eq(defs.unit_by_id["silicon"].skills.size(), 0)
-	assert_eq(defs.skills.size(), 43)
+	assert_eq(defs.skills.size(), 79)
 	assert_eq(defs.skill_by_id["cpu_critical"].effect, SimConst.Effect.CRIT)
 
 
@@ -108,7 +108,19 @@ func test_unit_level_def_parsed() -> void:
 	assert_eq(ul.max_level, 15)
 	assert_eq(ul.milestones.size(), 6)
 	assert_eq(ul.milestones[0], [3, SimConst.MetaBonus.DMG, 1000])
-	assert_eq(ul.legendary_unique.size(), 6)
-	var server: UnitDef = defs.unit_by_id["server"]
-	assert_eq(ul.legendary_unique[server.index], [[SimConst.MetaBonus.POWER, 2000], [SimConst.MetaBonus.PROC, 2000]])
-	assert_eq(ul.common_unique, [SimConst.MetaBonus.DMG, 1000])
+	var K := SimConst.MetaBonus
+	assert_eq(ul.legendary_unique, [[K.SKILL, 0], [K.SKILL, 0]], "143 §2")
+	assert_eq(ul.common_unique, [[K.SKILL, 0], [K.POWER, 2000]])
+
+
+## 143 §3: 기본 스킬 뒤에 해금 스킬을 레벨 순으로
+func test_all_skills_and_unlock_levels() -> void:
+	var g: UnitDef = defs.unit_by_id["gaming_pc"]
+	assert_eq(g.all_skills.map(func(s: SkillDef) -> String: return s.id),
+		["gaming_pc_overheat", "gaming_pc_gpu_burst", "gaming_pc_bsod", "gaming_pc_rgb", "gaming_pc_meltdown"])
+	assert_eq(g.skill_levels, [1, 1, 1, 6, 12])
+	assert_eq(g.skills.size(), 3, "기본 스킬은 그대로")
+	var si: UnitDef = defs.unit_by_id["silicon"]
+	assert_eq(si.skills.size(), 0)
+	assert_eq(si.all_skills.map(func(s: SkillDef) -> String: return s.id), ["silicon_refine"])
+	assert_eq(si.skill_levels, [6])

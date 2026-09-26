@@ -41,72 +41,8 @@
         1000
       ]
     ],
-    "common_unique": [
-      "dmg",
-      1000
-    ],
-    "legendary_unique": {
-      "gaming_pc": [
-        [
-          "power",
-          2000
-        ],
-        [
-          "dmg",
-          1500
-        ]
-      ],
-      "server": [
-        [
-          "power",
-          2000
-        ],
-        [
-          "proc",
-          2000
-        ]
-      ],
-      "supercomp": [
-        [
-          "dmg",
-          1500
-        ],
-        [
-          "power",
-          2000
-        ]
-      ],
-      "smartphone": [
-        [
-          "proc",
-          2000
-        ],
-        [
-          "spd",
-          1000
-        ]
-      ],
-      "drone": [
-        [
-          "spd",
-          1000
-        ],
-        [
-          "power",
-          2000
-        ]
-      ],
-      "cooling_sys": [
-        [
-          "power",
-          2000
-        ],
-        [
-          "proc",
-          2000
-        ]
-      ]
-    },
+    "common_unique": [["skill", 0], ["power", 2000]],
+    "legendary_unique": [["skill", 0], ["skill", 0]],
     "upgrade_gold": [
       100,
       150,
