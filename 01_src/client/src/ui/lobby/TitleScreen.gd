@@ -32,6 +32,9 @@ const TITLE_MIN_FONT := 64
 const TITLE_W := 1000.0
 const TITLE_BOB := 8.0
 const TITLE_BOB_SEC := 3.0
+## 글자 로고 확대 (145 §2), 엠블럼 아래끝과 겹치는 만큼
+const WORD_SCALE := 3.0
+const WORD_OVERLAP := 30.0
 
 ## 하늘 층 (층이 없으면 한 장 그림)
 var _bg: TextureRect
@@ -46,6 +49,8 @@ var title_label: Label
 var logo: Control
 ## 로고 그림. 파일이 없으면 null (글자만)
 var emblem: TextureRect
+## 금속 도트 글자 로고 (145). 파일이 없으면 null (title_label을 보인다)
+var word: TextureRect
 var _time := 0.0
 var _content: Control
 var _tap: Label
@@ -57,8 +62,8 @@ var shine: ColorRect
 var tap_chips: Array[TextureRect] = []
 
 
-## sky_path·town_path·emblem_path: 층·로고 그림 (테스트가 누락을 흉내 낸다)
-func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TITLE_TOWN, emblem_path: String = UiTheme.LOGO_EMBLEM) -> void:
+## sky_path·town_path·emblem_path·word_fmt: 층·로고 그림 (테스트가 누락을 흉내 낸다). word_fmt의 %s = 언어
+func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TITLE_TOWN, emblem_path: String = UiTheme.LOGO_EMBLEM, word_fmt: String = UiTheme.LOGO_WORD) -> void:
 	size = Vector2(1080, 1920)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UiTheme.shared()
@@ -108,6 +113,19 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 	title_label.add_theme_color_override("font_outline_color", UiTheme.INK)
 	title_label.add_theme_constant_override("outline_size", 18)
 	_fit_title()
+	var word_path := UiTheme.logo_word_path(TranslationServer.get_locale(), word_fmt)
+	if ResourceLoader.exists(word_path):
+		word = TextureRect.new()
+		word.texture = load(word_path)
+		word.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		word.stretch_mode = TextureRect.STRETCH_SCALE
+		word.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		word.size = word.texture.get_size() * WORD_SCALE
+		var word_y := emblem.size.y - WORD_OVERLAP if emblem else 0.0
+		word.position = Vector2((size.x - word.size.x) / 2.0, word_y)
+		word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		logo.add_child(word)
+		title_label.visible = false
 	_build_tap()
 
 

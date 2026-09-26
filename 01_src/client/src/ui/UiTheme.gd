@@ -255,6 +255,9 @@ const TITLE_TOWN := "res://assets/sprites/bg/title/town.png"
 ## 로고 엠블럼·앱 아이콘 (8z 구현사항 137 §2)
 const LOGO_EMBLEM := "res://assets/sprites/ui/logo_emblem.png"
 const APP_ICON := "res://assets/sprites/ui/app_icon.png"
+## 금속 도트 글자 로고 (9d 구현사항 145). %s = ko·en·ja
+const LOGO_WORD := "res://assets/sprites/ui/logo_word_%s.png"
+const LOGO_WORD_LANGS := ["ko", "en", "ja"]
 
 
 ## 그림 배경: 화면을 덮게 늘림(긴 화면은 좌우를 조금 자름), 최근접. 그림이 없으면 그라데이션 (43 §3)
@@ -289,3 +292,9 @@ static func background(size: Vector2) -> TextureRect:
 	r.size = size
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## 언어 코드(ko_KR 등) → 글자 로고 경로. 없는 언어는 영어
+static func logo_word_path(locale: String, fmt: String = LOGO_WORD) -> String:
+	var lang := locale.substr(0, 2)
+	return fmt % (lang if lang in LOGO_WORD_LANGS else "en")
