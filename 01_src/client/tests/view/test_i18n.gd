@@ -150,3 +150,16 @@ func test_facility_machine_names() -> void:
 			assert_eq([row[1], row[2], row[3]], want[row[0]], row[0])
 			want.erase(row[0])
 	assert_eq(want.keys(), [], "키가 모두 있다")
+
+
+## 165 §1: 우리가 지키는 곳 = 반짝 팹
+func test_sparkle_fab_names() -> void:
+	var want := {
+		"FAB_NAME": ["반짝 팹", "Sparkle Fab", "キラキラファブ"],
+		"FAB_DEFEND_START": ["반짝 팹 방어 시작!", "Defend Sparkle Fab!", "キラキラファブ防衛スタート!"],
+	}
+	for row in _rows():
+		if want.has(row[0]):
+			assert_eq([row[1], row[2], row[3]], want[row[0]], row[0])
+			want.erase(row[0])
+	assert_eq(want.keys(), [], "키가 모두 있다")

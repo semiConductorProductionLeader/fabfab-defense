@@ -19,6 +19,8 @@ var ctx: MetaContext
 var hero: TextureRect
 ## 무대 움직임 (71 §3, 조각이 없으면 null)
 var hero_motion: HeroMotion
+## 무대 아래 이름 간판 (165 §2, 그림이 없으면 null)
+var fab_sign: FabSign
 var solo_button: Button
 var random_button: Button
 var friend_button: Button
@@ -36,6 +38,10 @@ func setup(p_ctx: MetaContext) -> void:
 		hero.size = hero.texture.get_size() * HERO_SCALE
 		add_child(hero)
 		hero_motion = HeroMotion.attach(hero, HERO_SCALE)
+	# 무대 아래 "반짝 팹" 간판 (165 §2)
+	fab_sign = FabSign.make()
+	if fab_sign != null:
+		add_child(fab_sign)
 	# 협동 먼저 (65 §1): 가장 큰 버튼 = 랜덤 매칭
 	random_button = UiKit.button(self, Vector2(60, 0), Vector2(960, 220), tr("COOP_START"), 64, "mode_random", &"PrimaryButton")
 	friend_button = UiKit.button(self, Vector2(60, 0), Vector2(690, ROW_H), tr("MODE_FRIEND"), 48, "mode_friend", &"OrangeButton")
@@ -56,6 +62,9 @@ func _layout() -> void:
 	var h := size.y
 	if hero != null:
 		hero.position = Vector2(floorf((1080 - hero.size.x) / 2), HERO_TOP + floorf((h - BOTTOM_GROUP - HERO_TOP - hero.size.y) / 2))
+	if fab_sign != null:
+		var sign_y := hero.position.y + hero.size.y - FabSign.OVERLAP if hero != null else HERO_TOP
+		fab_sign.position = Vector2(floorf((1080 - fab_sign.size.x) / 2), sign_y)
 	random_button.position.y = h - BOTTOM_GROUP
 	friend_button.position.y = h - ROW_H - 20
 	solo_button.position.y = h - ROW_H - 20
@@ -65,3 +74,5 @@ func _layout() -> void:
 func advance(delta: float) -> void:
 	if hero_motion != null:
 		hero_motion.advance(delta)
+	if fab_sign != null:
+		fab_sign.advance(delta)

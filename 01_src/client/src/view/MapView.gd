@@ -6,23 +6,36 @@ extends Node2D
 
 ## 사거리 타원 점 수 (구현사항 123 §3)
 const RANGE_POINTS := 48
-const GROUND := Color("d3e6e2")
-const GROUND_ALT := Color("c7ddd8")
+## 판 밖 바닥: 반짝 팹 연분홍 벽을 옅게 (165 §3-1, 전 민트 체크)
+const GROUND := Color("fbeede")
+const GROUND_ALT := Color("f6e2cb")
 ## 벨트 면 / 공유 경로 벨트 면 / V자 무늬 / 레일 (77 §2)
-const BELT_TOP := Color("b9c4cc")
-const BELT_SHARED := Color("adb9c2")
+## 벨트 면은 반짝 팹 회색 받침판 쪽으로 (165 §3-1)
+const BELT_TOP := Color("b3b7bc")
+const BELT_SHARED := Color("a7abb1")
 const BELT_MARK := Color("dfe6eb")
 const BELT_RAIL := Color("6cc6ae")
 const BELT_RAIL_DARK := Color("3f8f7e")
-## 강철 판 틀: 윗면 테두리 / 앞면
-const FRAME_EDGE := Color("9aa8b4")
-const FRAME_SIDE := Color("6f7e8c")
-const HAZARD_A := Color("f6c945")
-const HAZARD_B := Color("3d4b6b")
-const BOLT := Color("c3ccd4")
+## 판 틀 = 반짝 팹 벽 (165 §3-1, 전 강철): 윗면 테두리 크림 윗테 / 앞면 코랄 벽 / 바깥 둘레 짙은 코랄 선
+const FRAME_EDGE := Color("fedea5")
+const FRAME_SIDE := Color("e87060")
+const FRAME_RIM := Color("c2544d")
+## 판 앞면 윗부분 띠: 민트 줄 / 짙은 민트 아랫선 (165, 전 노랑·남색 경고 줄무늬 — 이름은 그대로)
+const HAZARD_A := Color("8eedbb")
+const HAZARD_B := Color("50b88a")
+const BOLT := Color("fff4dc")
 ## 회전판 윗면 / 테두리
-const TURN_TOP := Color("dde4e9")
-const TURN_RIM := Color("8e9ca8")
+const TURN_TOP := Color("e4e6e8")
+const TURN_RIM := Color("8e9093")
+## 회전판 가운데 빛나는 칩 (165 §3-2): 빛 색·주기, 반짝이 주기·보이는 시간·어긋남, 볼트가 도는 반지름 비
+const CHIP_GLOW := Color("ffe27a")
+const CHIP_GLOW_PERIOD := 2.0
+const CHIP_SCALE := 2.0
+const SPARKLE_PERIOD := 2.4
+const SPARKLE_TIME := 0.5
+const SPARKLE_STEP := 0.53
+const SPARKLE_OFFSET := Vector2(26, -30)
+const BOLT_ORBIT := 0.78
 ## 구역 안전선
 const SAFETY := Color(0.965, 0.788, 0.271, 0.85)
 const MINE_TOP := Color("c4efe6")
@@ -34,12 +47,15 @@ const PARTNER_SIDE := Color("e08a3c")
 const PARTNER_LINE := Color("f6b977")
 ## 구역 섬 앞면 높이, 판 윗면 테두리, 바깥 바닥 체크 한 칸
 const ZONE_SIDE := 22
-const FRAME_BORDER := 6
+const FRAME_BORDER := 10
+## 판 바깥 둘레 선 두께 (윗면 위·좌우)
+const FRAME_RIM_W := 4.0
 const GROUND_TILE := 128.0
 ## 벨트 레일 폭, 앞면 경고 줄무늬 높이·한 쌍 폭, 리벳·안전선 안쪽 거리
 const RAIL_W := 10.0
 const HAZARD_H := 14.0
-const HAZARD_W := 24.0
+## 민트 띠 아랫선 두께
+const MINT_LINE := 4.0
 const RIVET_INSET := 14.0
 const SAFETY_INSET := 10.0
 ## 벨트 흐름 (화면 px/초, 판 배속과 무관) / 되돌아가는 주기 (가로 V자 간격 64·세로 54의 공배수) / 한 주기에 회전판이 도는 바퀴
@@ -75,19 +91,27 @@ var _zone_rects := [Rect2(), Rect2()]
 var _slab_box: StyleBoxFlat
 ## 벽 기계 얼굴 그림 (WallFaces.load_art, 없으면 빈 사전)
 var _faces := {}
+## 칩 위 반짝이 (45 §2 조각, 없으면 null)
+var _sparkle: Texture2D
 var _board_box: StyleBoxFlat
+## 받침 바깥 짙은 코랄 둘레 (165 §3-1)
+var _rim_box: StyleBoxFlat
 var _zone_box := StyleBoxFlat.new()
 var _active_box: StyleBoxFlat
 
 
 func _init() -> void:
 	_faces = WallFaces.load_art()
+	_sparkle = FactoryDeco.texture("sparkle")
 	_slab_box = StyleBoxFlat.new()
 	_slab_box.bg_color = FRAME_SIDE
 	_slab_box.set_corner_radius_all(28)
-	_slab_box.shadow_color = Color(0, 0, 0, 0.22)
-	_slab_box.shadow_size = 14
-	_slab_box.shadow_offset = Vector2(0, 8)
+	_rim_box = StyleBoxFlat.new()
+	_rim_box.bg_color = FRAME_RIM
+	_rim_box.set_corner_radius_all(32)
+	_rim_box.shadow_color = Color(0, 0, 0, 0.22)
+	_rim_box.shadow_size = 14
+	_rim_box.shadow_offset = Vector2(0, 8)
 	_board_box = StyleBoxFlat.new()
 	_board_box.bg_color = BELT_TOP
 	_board_box.border_color = FRAME_EDGE
@@ -265,16 +289,18 @@ func _draw() -> void:
 	_draw_ground()
 	_draw_wall()
 	var board := vt.map_rect()
-	draw_style_box(_slab_box, Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB)))
+	var slab := Rect2(board.position, board.size + Vector2(0, ViewTransform.SLAB))
+	draw_style_box(_rim_box, slab.grow(FRAME_RIM_W))
+	draw_style_box(_slab_box, slab)
 	draw_style_box(_board_box, board)
 	_draw_frame_front(board)
 	var inner := board.grow(-FRAME_BORDER)
 	for t in _belts:
 		if not _belts[t]["turn"]:
 			_draw_belt(t, inner)
-	for t in _belts:
-		if _belts[t]["turn"]:
-			_draw_turntable(t, inner)
+	var chips := chip_tiles()
+	for i in chips.size():
+		_draw_turntable(chips[i], inner, i)
 	var gate := MapArt.texture("spawn_gate")
 	for t in _spawns:
 		if gate:
@@ -331,19 +357,11 @@ func _draw_zone(z: int) -> void:
 		draw_style_box(_active_box, r)
 
 
-## 판 앞면: 윗부분 경고 줄무늬 띠 + 칸 경계마다 볼트 (77 §4-1)
+## 판 앞면: 윗부분 민트 줄 띠 (반짝 팹 벽의 민트 줄무늬, 165 §3-1 — 전 경고 줄무늬) + 칸 경계마다 볼트 (77 §4-1)
 func _draw_frame_front(board: Rect2) -> void:
 	var band := Rect2(board.position.x + 28.0, board.end.y, board.size.x - 56.0, HAZARD_H)
 	draw_rect(band, HAZARD_B)
-	var clip := PackedVector2Array([band.position, Vector2(band.end.x, band.position.y), band.end, Vector2(band.position.x, band.end.y)])
-	var x := band.position.x - HAZARD_H
-	while x < band.end.x:
-		var stripe := PackedVector2Array([
-			Vector2(x, band.end.y), Vector2(x + HAZARD_H, band.position.y),
-			Vector2(x + HAZARD_H + HAZARD_W / 2.0, band.position.y), Vector2(x + HAZARD_W / 2.0, band.end.y)])
-		for poly in Geometry2D.intersect_polygons(stripe, clip):
-			draw_colored_polygon(poly, HAZARD_A)
-		x += HAZARD_W
+	draw_rect(Rect2(band.position, Vector2(band.size.x, HAZARD_H - MINT_LINE)), HAZARD_A)
 	var y := board.end.y + HAZARD_H + (ViewTransform.SLAB - HAZARD_H) / 2.0
 	for k in range(1, map.cols):
 		var c := Vector2(board.position.x + ViewTransform.TILE_W * k, y)
@@ -409,24 +427,73 @@ func _chevron_tips(t: int) -> PackedVector2Array:
 	return out
 
 
-## 회전판 칸: 타원 판 + 도는 볼트 넷 (77 §4-2)
-func _draw_turntable(t: int, inner: Rect2) -> void:
+## 회전판 칸: 타원 판 + 가운데 빛나는 칩(빛·반짝이, 165 §3-2) + 도는 볼트 넷 (77 §4-2)
+func _draw_turntable(t: int, inner: Rect2, i: int) -> void:
 	var tr := _tile_rect(t)
 	if _path_count.get(t, 0) > 1:
 		draw_rect(tr.intersection(inner), BELT_SHARED)
 	var c := tr.get_center()
 	var rad := (tr.size - Vector2(24, 24)) / 2.0
 	var pts := PackedVector2Array()
-	for i in 32:
-		var a := TAU * i / 32.0
+	for k in 32:
+		var a := TAU * k / 32.0
 		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
 	draw_colored_polygon(pts, TURN_TOP)
 	pts.append(pts[0])
 	draw_polyline(pts, TURN_RIM, 4.0)
+	_draw_chip(c, i)
 	var spin: int = _belts[t]["spin"]
 	var base := spin * TAU * TURNS_PER_CYCLE * belt_phase / BELT_CYCLE
 	for k in 4:
 		var a := base + k * PI / 2.0
-		var p := c + Vector2(cos(a) * rad.x * 0.6, sin(a) * rad.y * 0.6)
+		var p := c + Vector2(cos(a) * rad.x * BOLT_ORBIT, sin(a) * rad.y * BOLT_ORBIT)
 		draw_circle(p, 6.0, TURN_RIM)
 		draw_circle(p, 5.0, BOLT)
+	_draw_sparkle(c, i)
+
+
+## 빛나는 칩을 두는 칸 = 회전판 칸 (칸 번호 순, 순서가 빛·반짝이 어긋남 번호 i)
+func chip_tiles() -> Array[int]:
+	var out: Array[int] = []
+	for t in _belts:
+		if _belts[t]["turn"]:
+			out.append(t)
+	out.sort()
+	return out
+
+
+## 칩 빛 불투명도 (0.2 ~ 0.65, 회전판 i마다 0.37초 어긋남, 165 §3-2)
+static func chip_glow(i: int, t: float) -> float:
+	return 0.2 + 0.45 * (0.5 + 0.5 * sin(TAU * (t + i * 0.37) / CHIP_GLOW_PERIOD))
+
+
+## 반짝이 불투명도: 주기 2.4초 앞 0.5초만 sin 모양으로 켜짐 (회전판 i마다 0.53초 어긋남)
+static func sparkle_alpha(i: int, t: float) -> float:
+	var p := fposmod(t + i * SPARKLE_STEP, SPARKLE_PERIOD)
+	return sin(PI * p / SPARKLE_TIME) if p < SPARKLE_TIME else 0.0
+
+
+## 칩 아래 옅은 빛 타원 + 칩 그림 (그림이 없으면 빛도 없음)
+func _draw_chip(c: Vector2, i: int) -> void:
+	var chip := MapArt.texture("fab_chip")
+	if chip == null:
+		return
+	var glow := CHIP_GLOW
+	glow.a = chip_glow(i, wall_time)
+	var r := Vector2(ViewTransform.TILE_W * 0.4, ViewTransform.TILE_H * 0.36)
+	var pts := PackedVector2Array()
+	for k in 24:
+		var a := TAU * k / 24.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_colored_polygon(pts, glow)
+	var s := chip.get_size() * CHIP_SCALE
+	draw_texture_rect(chip, Rect2((c - s / 2.0).round(), s), false)
+
+
+func _draw_sparkle(c: Vector2, i: int) -> void:
+	var a := sparkle_alpha(i, wall_time)
+	var tex := _sparkle
+	if a <= 0.0 or tex == null:
+		return
+	var s := tex.get_size() * FactoryDeco.PIXEL
+	draw_texture_rect(tex, Rect2((c + SPARKLE_OFFSET - s / 2.0).round(), s), false, Color(1, 1, 1, a))

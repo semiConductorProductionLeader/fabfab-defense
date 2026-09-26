@@ -205,3 +205,63 @@ func test_set_range_ellipse() -> void:
 	assert_eq(v.range_tile, -1)
 	v.set_range(t, 0)
 	assert_eq(v.range_tile, -1, "사거리 0은 지움")
+
+
+## 165 §3-1: 판 틀·바닥은 반짝 팹 건물 색 (크림 윗테·코랄 벽·민트 줄)
+func test_sparkle_fab_palette() -> void:
+	assert_eq(MapView.FRAME_EDGE, Color("fedea5"))
+	assert_eq(MapView.FRAME_SIDE, Color("e87060"))
+	assert_eq(MapView.FRAME_RIM, Color("c2544d"))
+	assert_eq(MapView.HAZARD_A, Color("8eedbb"))
+	assert_eq(MapView.HAZARD_B, Color("50b88a"))
+	assert_eq(MapView.GROUND, Color("fbeede"))
+	assert_eq(MapView.GROUND_ALT, Color("f6e2cb"))
+	var v := _view(0)
+	assert_eq(v._rim_box.bg_color, MapView.FRAME_RIM)
+	# 구역 섬 색은 그대로 (내 구역 민트, 67 §4 동료 주황)
+	assert_eq(MapView.MINE_TOP, Color("c4efe6"))
+
+
+## 165 §3-2: 빛나는 칩은 회전판(꺾이는 칸)마다
+func test_chip_tiles_are_turntables() -> void:
+	var solo := TestSim.defs().solo_map
+	var v := _view(0)
+	assert_eq(v.chip_tiles().size(), 6, "8자 맵 네 모서리 + 합침·갈라짐")
+	for t in v.chip_tiles():
+		assert_true(v._belts[t]["turn"])
+	var s := MapView.new()
+	add_child_autofree(s)
+	s.setup(solo, ViewTransform.for_player(solo, 0), 0)
+	assert_eq(s.chip_tiles().size(), 4, "혼자 하기 네 모서리")
+
+
+func test_chip_glow_pulses_out_of_step() -> void:
+	var lo := INF
+	var hi := -INF
+	for k in 80:
+		var t := k * 0.05
+		for i in 6:
+			var a := MapView.chip_glow(i, t)
+			lo = minf(lo, a)
+			hi = maxf(hi, a)
+	assert_gte(lo, 0.2 - 0.001)
+	assert_lte(hi, 0.65 + 0.001)
+	assert_gt(hi - lo, 0.3)
+	assert_ne(MapView.chip_glow(0, 1.0), MapView.chip_glow(1, 1.0), "회전판마다 어긋남")
+
+
+func test_sparkles_twinkle_few_at_a_time() -> void:
+	var ever := {}
+	for k in 480:
+		var t := k * 0.01
+		var on := 0
+		for i in 6:
+			var a := MapView.sparkle_alpha(i, t)
+			assert_between(a, 0.0, 1.0)
+			if a > 0.0:
+				on += 1
+				ever[i] = true
+		assert_lte(on, 2, "한 시각에 많아야 둘 (t %s)" % t)
+	assert_eq(ever.size(), 6, "모두 한 번은 반짝")
+	assert_eq(MapView.sparkle_alpha(0, 0.25), 1.0, "반짝임 가운데가 가장 밝음")
+	assert_eq(MapView.sparkle_alpha(0, 1.0), 0.0)

@@ -153,6 +153,24 @@ func test_speed_toast_and_boss_banner() -> void:
 	assert_true(screen.banner.visible)
 
 
+## 165 §4: 첫 웨이브에 "반짝 팹 방어 시작!" 띠 (튜토리얼은 안내가 있어 뺀다)
+func test_fab_start_banner_on_first_wave() -> void:
+	assert_false(screen.start_banner.visible)
+	screen._on_event({"type": SimConst.Ev.WAVE_STARTED, "wave": 2, "boss": false})
+	assert_false(screen.start_banner.visible, "둘째 웨이브는 안 뜸")
+	screen._on_event({"type": SimConst.Ev.WAVE_STARTED, "wave": 1, "boss": false})
+	assert_true(screen.start_banner.visible)
+	assert_eq(screen.start_banner.text_label.text, tr("FAB_DEFEND_START"))
+	assert_false(screen.banner.visible, "보스 띠와 따로")
+	assert_eq(screen.start_banner.size, screen.banner.size, "보스 띠와 같은 자리·크기")
+	assert_eq(screen.start_banner.position, screen.banner.position)
+	_steps(60)
+	assert_false(screen.start_banner.visible, "2초 뒤 사라진다")
+	screen.tutorial = true
+	screen._on_event({"type": SimConst.Ev.WAVE_STARTED, "wave": 1, "boss": false})
+	assert_false(screen.start_banner.visible, "튜토리얼 판은 안 뜸")
+
+
 func test_partner_speed_toast() -> void:
 	screen._on_event({"type": SimConst.Ev.SPEED_CHANGED, "player": 1, "speed": 4})
 	assert_eq(screen.toast.text_label.text, tr("SPEED_PARTNER").format({"n": 4}))
