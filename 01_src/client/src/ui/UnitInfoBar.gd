@@ -11,7 +11,10 @@ const MAX_SKILLS := 4
 const COL_X := 212.0
 const COL_W := 200.0
 const NAME_MAX_W := 330.0
-const CHIP_H := 46.0
+const CHIP_H := 56.0  # 젤리 등급 칩: 9-patch 위아래 합 50보다 커야 한다 (159 §5)
+const CHIP_Y := 12.0
+## 젤리 칩 아래 입술 두께 — 글자 칸은 칩 높이에서 이만큼 뺀다
+const CHIP_LIP := 20.0
 const SKILL_Y := 134.0
 const SKILL_SIZE := 60.0
 const SKILL_STEP := 72.0
@@ -72,9 +75,9 @@ func _init() -> void:
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(_portrait)
 	name_label = UiKit.label(bg, Vector2(COL_X, 10), Vector2(NAME_MAX_W, 56), 38)
-	grade_chip = UiKit.panel(bg, Vector2(COL_X, 15), Vector2(100, CHIP_H), UiTheme.PANEL)
+	grade_chip = UiKit.panel(bg, Vector2(COL_X, CHIP_Y), Vector2(100, CHIP_H), UiTheme.PANEL)
 	grade_chip_label = _chip_label(grade_chip)
-	type_chip = UiKit.panel(bg, Vector2(COL_X, 15), Vector2(100, CHIP_H), UiTheme.PANEL)
+	type_chip = UiKit.panel(bg, Vector2(COL_X, CHIP_Y), Vector2(100, CHIP_H), UiTheme.PANEL)
 	type_chip_label = _chip_label(type_chip)
 	var stat_icons := ["sword", "range", "clock"]
 	for i in 3:
@@ -96,7 +99,7 @@ func _init() -> void:
 		b.size = Vector2(SKILL_SIZE, SKILL_SIZE)
 		b.focus_mode = Control.FOCUS_NONE
 		bg.add_child(b)
-		var icon := UiKit.icon_rect(b, Vector2(8, 6), Vector2(44, 44), "sword")
+		var icon := UiKit.icon_rect(b, Vector2(10, 1), Vector2(40, 40), "sword")  # 젤리 입술(아래 22) 위 윗면 가운데
 		b.pressed.connect(_on_skill.bind(i))
 		skill_buttons.append(b)
 		_skill_icons.append(icon)
@@ -169,9 +172,9 @@ func _fill_fixed(vd: ViewData) -> void:
 	var name_w := minf(NAME_MAX_W, font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	grade_chip.add_theme_stylebox_override("panel", UiTheme.grade_box(d.grade))
 	grade_chip_label.text = tr("GRADE_%d" % d.grade)
-	_place_chip(grade_chip, grade_chip_label, COL_X + name_w + 14)
+	_place_chip(grade_chip, grade_chip_label, COL_X + name_w + 14, CHIP_LIP)
 	type_chip_label.text = tr("ATK_%d" % d.attack_type)
-	_place_chip(type_chip, type_chip_label, grade_chip.position.x + grade_chip.size.x + 8)
+	_place_chip(type_chip, type_chip_label, grade_chip.position.x + grade_chip.size.x + 8, 0.0)
 	stat_labels[1].text = tr("STAT_RANGE_V").format({"n": String.num(d.attack_range / float(SimConst.TILE), 1)})
 	sell_button.visible = _can_sell
 	sell_button.text = tr("SELL").format({"n": d.sell_price})
@@ -180,12 +183,12 @@ func _fill_fixed(vd: ViewData) -> void:
 
 
 ## 칩 폭 = 글자 폭 + 28 (최소 84)
-func _place_chip(chip: Panel, l: Label, x: float) -> void:
+func _place_chip(chip: Panel, l: Label, x: float, lip: float) -> void:
 	var font := l.get_theme_font(&"font")
 	var w := maxf(84.0, font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size(&"font_size")).x + 28.0)
 	chip.position.x = x
 	chip.size = Vector2(w, CHIP_H)
-	l.size = chip.size
+	l.size = Vector2(w, CHIP_H - lip)
 	l.set_meta(&"box_w", w)
 
 
@@ -219,8 +222,13 @@ func refresh(state: MatchState, defs: Defs, vd: ViewData) -> void:
 		if on:
 			var s := d.all_skills[i]
 			var kit: String = LobbyModel.SKILL_KITS[s.effect]
-			for st in ["normal", "hover", "pressed"]:
-				skill_buttons[i].add_theme_stylebox_override(st, UiTheme.kit_box(kit, UiTheme.PANEL))
+			var nb := UiTheme.kit_box(kit, UiTheme.PANEL)
+			for st in ["normal", "hover"]:
+				skill_buttons[i].add_theme_stylebox_override(st, nb)
+			# 누르면 같은 색 눌린 모양 (노란 켜짐 모양이 아니라, 159 §3)
+			var down := UiTheme.press_box(nb)
+			for st in ["pressed", "hover_pressed"]:
+				skill_buttons[i].add_theme_stylebox_override(st, down if down != null else nb)
 			_skill_icons[i].texture = UiKit.icon("skill/" + LobbyModel.SKILL_ICONS[s.effect])
 			skill_ids.append(s.id)
 	if detail_index >= n:

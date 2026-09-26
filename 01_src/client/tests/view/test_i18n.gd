@@ -93,7 +93,7 @@ func test_lobby_in_japanese() -> void:
 	for row in _rows():
 		if row[0] == "TAB_BATTLE":
 			ja = row[3]
-	assert_eq(l.tab_buttons[LobbyScreen.TAB_BATTLE].text, ja)
+	assert_eq(l.tab_buttons[LobbyScreen.TAB_BATTLE].tooltip_text, ja, "탭 이름은 tooltip (157)")
 	l.select_tab(LobbyScreen.TAB_UNITS)
 	var unit_ja := ""
 	for u in DataFiles.load_raw()["units"]:

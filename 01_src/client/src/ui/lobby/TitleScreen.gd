@@ -19,7 +19,7 @@ const SHINE_W := 70.0
 const SHINE_TILT := 20.0
 ## 빛줄기 칸을 버튼 안쪽으로 줄이는 만큼 (스킨 둥근 모서리·테두리). 아래는 그림자 14도 더
 const SHINE_INSET := 8.0
-const TAP_SHADOW := 14.0
+const TAP_SHADOW := 24.0  # 젤리 주황 스킨 아래 입술+외곽선 (159 §5)
 ## 양옆 칩 크기·흔들림
 const CHIP := 64.0
 const CHIP_BOB := 6.0

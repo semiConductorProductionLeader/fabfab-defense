@@ -15,44 +15,106 @@
   "top": 16
  },
  "btn_blue": {
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_blue_down": {
   "bottom": 18,
-  "side": 14,
-  "top": 14
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_green": {
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_green_down": {
   "bottom": 18,
-  "side": 19,
-  "top": 19
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_grey": {
-  "bottom": 17,
-  "side": 16,
-  "top": 16
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_grey_down": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
+ },
+ "btn_off": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_orange": {
-  "bottom": 20,
-  "side": 13,
-  "top": 13
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_orange_down": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_purple": {
-  "bottom": 23,
-  "side": 16,
-  "top": 16
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_purple_down": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_red": {
-  "bottom": 20,
-  "side": 15,
-  "top": 15
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_red_down": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_teal": {
-  "bottom": 21,
-  "side": 13,
-  "top": 13
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_teal_down": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "btn_yellow": {
-  "bottom": 33,
-  "side": 21,
-  "top": 21
+  "bottom": 32,
+  "content_bottom": 24,
+  "side": 20,
+  "top": 18
+ },
+ "btn_yellow_down": {
+  "bottom": 18,
+  "content_bottom": 10,
+  "side": 20,
+  "top": 32
  },
  "card_blue": {
   "bottom": 27,

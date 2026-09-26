@@ -21,11 +21,60 @@ func test_button_kits() -> void:
 			continue
 		assert_eq(UiTheme.kit_name(normal), UiTheme.BUTTON_KITS[t], t)
 		assert_eq(UiTheme.kit_name(th.get_stylebox("hover", t)), UiTheme.BUTTON_KITS[t], t)
-		assert_eq(UiTheme.kit_name(pressed), "btn_yellow", t)
-		assert_eq(UiTheme.kit_name(th.get_stylebox("hover_pressed", t)), "btn_yellow", t)
-		assert_eq(UiTheme.kit_name(th.get_stylebox("disabled", t)), "btn_grey", t)
+		# 159 §3: 켜진 토글(테마 눌림) = 노란 눌린 젤리, 꺼짐 = 납작한 회색 (btn_off)
+		assert_eq(UiTheme.kit_name(pressed), "btn_yellow_down", t)
+		assert_eq(UiTheme.kit_name(th.get_stylebox("hover_pressed", t)), "btn_yellow_down", t)
+		var off = th.get_stylebox("disabled", t)
+		assert_eq(UiTheme.kit_name(off), "btn_off", t)
 		assert_eq(pressed.content_margin_top, normal.content_margin_top + UiTheme.PRESS_SHIFT, t)
+		assert_eq(pressed.content_margin_bottom, normal.content_margin_bottom - UiTheme.PRESS_SHIFT, t)
+		assert_eq(off.content_margin_top, normal.content_margin_top + UiTheme.PRESS_SHIFT, t)
+		assert_eq(off.content_margin_bottom, normal.content_margin_bottom - UiTheme.PRESS_SHIFT, t)
 	assert_eq(th.get_color("font_pressed_color", "Button"), UiTheme.TEXT)
+
+
+## 159 §2: 버튼 색마다 눌린 그림(_down)이 있고, 면이 PRESS_SHIFT만큼 내려간 모양 (위 여백 +, 아래 여백 −, 크기 같음)
+func test_jelly_down_kits() -> void:
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiTheme.KIT_DIR + "kit.json"))
+	for k: String in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey"]:
+		var d := k + "_down"
+		assert_true(m.has(d), d)
+		if not m.has(d):
+			continue
+		assert_eq(int(m[d]["top"]) - int(m[k]["top"]), UiTheme.PRESS_SHIFT, d)
+		assert_eq(int(m[k]["bottom"]) - int(m[d]["bottom"]), UiTheme.PRESS_SHIFT, d)
+		var a: Texture2D = load(UiTheme.KIT_DIR + k + ".png")
+		var b: Texture2D = load(UiTheme.KIT_DIR + d + ".png")
+		assert_eq(a.get_size(), b.get_size(), d)
+		var normal := UiTheme.kit_box(k, Color.RED)
+		var down := UiTheme.press_box(normal)
+		assert_eq(UiTheme.kit_name(down), d)
+		if down != null:
+			assert_eq(down.content_margin_top, normal.content_margin_top + UiTheme.PRESS_SHIFT, d)
+			assert_eq(down.content_margin_bottom, normal.content_margin_bottom - UiTheme.PRESS_SHIFT, d)
+			assert_eq(down.content_margin_left, normal.content_margin_left, d)
+	assert_null(UiTheme.press_box(UiTheme.kit_box("missing_kit", Color.RED)), "그림이 없으면 없음 (테마 눌림 그대로)")
+	assert_null(UiTheme.press_box(UiTheme.kit_box("panel_cream", Color.RED)), "눌린 그림이 없는 스킨")
+
+
+## 159 §4: 버튼 글자 굵은 외곽선 + 아래 그림자. 버튼 속 라벨(ButtonLabel)도 같게
+func test_button_text_outline_and_shadow() -> void:
+	var th := UiTheme.shared()
+	assert_gt(UiTheme.BTN_OUTLINE_SIZE, UiTheme.OUTLINE_SIZE)
+	assert_eq(th.get_constant("outline_size", "Button"), UiTheme.BTN_OUTLINE_SIZE)
+	assert_eq(th.get_type_variation_base(&"ButtonLabel"), &"Label")
+	assert_eq(th.get_constant("outline_size", "ButtonLabel"), UiTheme.BTN_OUTLINE_SIZE)
+	assert_gt(th.get_constant("shadow_offset_y", "ButtonLabel"), 0)
+	assert_gt(th.get_color("font_shadow_color", "ButtonLabel").a, 0.5)
+	var host := Control.new()
+	host.theme = th
+	add_child_autofree(host)
+	var b := UiKit.button(host, Vector2.ZERO, Vector2(300, 120), "Hi")
+	var l := UiKit.label(b, Vector2.ZERO, Vector2(100, 50))
+	assert_eq(l.theme_type_variation, &"ButtonLabel")
+	assert_eq(l.get_theme_constant("outline_size"), UiTheme.BTN_OUTLINE_SIZE)
+	var out := UiKit.label(host, Vector2.ZERO, Vector2(100, 50))
+	assert_eq(out.theme_type_variation, &"", "버튼 밖 라벨은 그대로")
 
 
 ## 63 §3-2: 텍스처 여백 = kit.json
@@ -39,7 +88,8 @@ func test_kit_box_margins_from_json() -> void:
 			assert_eq(sb.texture_margin_right, float(m[n]["side"]), n)
 			assert_eq(sb.texture_margin_top, float(m[n]["top"]), n)
 			assert_eq(sb.texture_margin_bottom, float(m[n]["bottom"]), n)
-			assert_eq(sb.content_margin_bottom, float(m[n]["bottom"]), n)
+			# 159 §2: 젤리 버튼은 내용 아래 여백(content_bottom)을 따로 둔다 (턱 위까지)
+			assert_eq(sb.content_margin_bottom, float(m[n].get("content_bottom", m[n]["bottom"])), n)
 			assert_eq(sb.modulate_color, Color.WHITE, n)
 	var none := UiTheme.kit_box("missing_kit", Color.RED)
 	assert_true(none is StyleBoxFlat, "그림이 없으면 대신 그림")
@@ -109,7 +159,8 @@ func test_cream_panel_label_and_button() -> void:
 	assert_eq(l.get_theme_color("font_color"), UiTheme.INK)
 	assert_eq(l.get_theme_constant("outline_size"), 0)
 	assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), "btn_blue")
-	assert_eq(b.get_theme_color("font_color"), UiTheme.TEXT)
+	# 159 §4: 버튼 글자는 UiButton이 직접 그린다 (흰 글자 그대로)
+	assert_eq((b as UiButton).layout_parts()["text_color"], UiTheme.TEXT)
 	var out := UiKit.label(host, Vector2.ZERO, Vector2(100, 50))
 	assert_eq(out.get_theme_color("font_color"), UiTheme.TEXT, "크림 밖은 그대로")
 
