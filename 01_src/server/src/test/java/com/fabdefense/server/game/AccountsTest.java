@@ -39,6 +39,26 @@ class AccountsTest {
         assertNotEquals(c.accountId(), accounts.register().accountId());
     }
 
+    /** 181 §3: 계정 바꾸기로 들어온 기기 키. 처음 키도 그대로 되고, 키는 최근 10개만 */
+    @Test
+    void deviceKeysAlsoLogIn() throws Exception {
+        Accounts.Credentials c = accounts.register();
+        Accounts.Credentials d = accounts.addDeviceKey(c.accountId());
+        assertEquals(c.accountId(), d.accountId());
+        assertNotEquals(c.secret(), d.secret());
+        assertTrue(accounts.verify(c.accountId(), c.secret()), "처음 기기");
+        assertTrue(accounts.verify(d.accountId(), d.secret()), "새 기기");
+        assertEquals(sha256(d.secret()), store.keyHashes(c.accountId()).get(0), "DB에는 해시만");
+        Accounts.Credentials other = accounts.register();
+        assertFalse(accounts.verify(other.accountId(), d.secret()), "다른 계정의 키는 안 된다");
+        for (int i = 0; i < Accounts.MAX_DEVICE_KEYS; i++) {
+            now++;
+            accounts.addDeviceKey(c.accountId());
+        }
+        assertFalse(accounts.verify(d.accountId(), d.secret()), "10개를 넘으면 오래된 키부터 빠진다");
+        assertTrue(accounts.verify(c.accountId(), c.secret()), "처음 키는 빠지지 않는다");
+    }
+
     @Test
     void verifyChecksSecret() {
         Accounts.Credentials c = accounts.register();

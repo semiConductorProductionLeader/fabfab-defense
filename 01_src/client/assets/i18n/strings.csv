@@ -308,3 +308,11 @@ EMOTE_BLOCK,가운데 막아줘,Hold middle!,真ん中を守って
 EMOTE_FASTER,배속 올리자,Speed up!,倍速にしよう
 EMOTE_SORRY,미안,Sorry,ごめん
 EMOTE_NICE,잘했어,Well done!,ナイス！
+ACCOUNT_LINK_GOOGLE,구글로 연결,Link Google,Googleで連携
+ACCOUNT_LINK_APPLE,애플로 연결,Link Apple,Appleで連携
+ACCOUNT_LINKED_GOOGLE,구글 연결됨,Google linked,Google連携済み
+ACCOUNT_LINKED_APPLE,애플 연결됨,Apple linked,Apple連携済み
+ACCOUNT_LINK_OK,계정을 연결했어요,Account linked,アカウントを連携しました
+ACCOUNT_LINK_FAIL,연결하지 못했어요,Couldn't link the account,連携できませんでした
+ACCOUNT_SWITCH_CONFIRM,이 계정에 저장된 진행이 있어요. 그 진행으로 바꿀까요? 지금 기기의 게스트 진행은 사라져요.,This account already has saved progress. Switch to it? The guest progress on this device will be lost.,このアカウントには保存された進行があります。切り替えますか？この端末のゲスト進行は失われます。
+ACCOUNT_SWITCH_OK,계정을 바꿨어요,Switched account,アカウントを切り替えました

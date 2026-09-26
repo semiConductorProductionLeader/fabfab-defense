@@ -90,4 +90,43 @@ public final class MemoryAccountStore implements AccountStore {
     public synchronized List<StoredMail> recentMails(int limit) {
         return mails.reversed().stream().limit(limit).toList();
     }
+
+    /** "provider/subject" → 계정 */
+    public final Map<String, String> identities = new HashMap<>();
+    /** 계정 → 추가 기기 키 (넣은 순서) */
+    public final Map<String, List<String>> keys = new HashMap<>();
+
+    @Override
+    public synchronized boolean linkIdentity(String provider, String subject, String accountId, long now) {
+        if (identities.containsKey(provider + "/" + subject) || identities(accountId).contains(provider)) {
+            return false;
+        }
+        identities.put(provider + "/" + subject, accountId);
+        return true;
+    }
+
+    @Override
+    public synchronized String identityAccount(String provider, String subject) {
+        return identities.get(provider + "/" + subject);
+    }
+
+    @Override
+    public synchronized List<String> identities(String accountId) {
+        return identities.entrySet().stream().filter(e -> e.getValue().equals(accountId))
+                .map(e -> e.getKey().substring(0, e.getKey().indexOf('/'))).sorted().toList();
+    }
+
+    @Override
+    public synchronized void addKey(String accountId, String secretHash, long now, int keep) {
+        List<String> k = keys.computeIfAbsent(accountId, x -> new ArrayList<>());
+        k.add(secretHash);
+        while (k.size() > keep) {
+            k.remove(0);
+        }
+    }
+
+    @Override
+    public synchronized List<String> keyHashes(String accountId) {
+        return List.copyOf(keys.getOrDefault(accountId, List.of()));
+    }
 }

@@ -49,6 +49,37 @@ public final class Messages {
         return new Hello(version, shortString(m, "account_id"), shortString(m, "secret"));
     }
 
+    /** auth 요청 (181 §4). 쓰지 않는 값은 null */
+    public record Auth(long id, String op, String provider, String idToken, String ticket) {
+    }
+
+    public static final int MAX_ID_TOKEN = 8192;
+
+    public static Auth auth(JsonNode m) throws BadRequest {
+        JsonNode idNode = m.get("id");
+        if (idNode == null || !idNode.isIntegralNumber() || !idNode.canConvertToLong()) {
+            throw new BadRequest("id");
+        }
+        String op = shortString(m, "op");
+        return switch (op) {
+            case "status", "nonce" -> new Auth(idNode.longValue(), op, null, null, null);
+            case "link" -> {
+                String provider = shortString(m, "provider");
+                if (!provider.equals("google") && !provider.equals("apple")) {
+                    throw new BadRequest("provider");
+                }
+                JsonNode tok = m.get("id_token");
+                if (tok == null || !tok.isString() || tok.asString().isEmpty()
+                        || tok.asString().length() > MAX_ID_TOKEN) {
+                    throw new BadRequest("id_token");
+                }
+                yield new Auth(idNode.longValue(), op, provider, tok.asString(), null);
+            }
+            case "switch" -> new Auth(idNode.longValue(), op, null, null, shortString(m, "ticket"));
+            default -> throw new BadRequest("op");
+        };
+    }
+
     public static String version(JsonNode m) throws BadRequest {
         JsonNode v = m.get("version");
         if (v == null || !v.isString() || v.asString().isEmpty() || v.asString().length() > 64) {

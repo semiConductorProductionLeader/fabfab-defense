@@ -1,5 +1,8 @@
 package com.fabdefense.server.ws;
 
+import com.fabdefense.server.auth.AuthProperties;
+import com.fabdefense.server.auth.OidcVerifier;
+import com.fabdefense.server.auth.SocialLogin;
 import com.fabdefense.server.econ.EconProperties;
 import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.FakeReceiptVerifier;
@@ -35,11 +38,13 @@ public class WsConfig implements WebSocketConfigurer {
     private final GameProperties props;
     private final EconProperties econ;
     private final DataSource dataSource;
+    private final AuthProperties auth;
 
-    public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource) {
+    public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource, AuthProperties auth) {
         this.props = props;
         this.econ = econ;
         this.dataSource = dataSource;
+        this.auth = auth;
     }
 
     @Bean(destroyMethod = "close")
@@ -83,9 +88,16 @@ public class WsConfig implements WebSocketConfigurer {
                 new FakeReceiptVerifier(econ.fakeReceipts()), verifyExecutor(), econ);
     }
 
+    /** 구글·애플 로그인 연결 (181) */
+    @Bean
+    public SocialLogin socialLogin() {
+        return new SocialLogin(accounts(), accountStore(), OidcVerifier.fromProperties(auth), new SecureRandom(),
+                System::currentTimeMillis);
+    }
+
     @Bean
     public Lobby lobby() {
-        return new Lobby(props, new SecureRandom(), timers(), accounts(), economy());
+        return new Lobby(props, new SecureRandom(), timers(), accounts(), economy(), socialLogin());
     }
 
     @Bean
