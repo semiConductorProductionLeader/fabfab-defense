@@ -60,6 +60,17 @@
 | `build/art/hit_spark_0.png` | create_image_pixen | `0b369447-3278-4b6f-90b0-272b7fccd7e1` |
 | `assets/sprites/fx/hit_spark.png` | animate_image (4 → 5장) | `8c4e7c5b-3875-46ee-82b9-9973592fa5ca` |
 | `assets/sprites/fx/explode.png` | animate_image (6 → 7장) | `266090b3-0e1c-4de5-83a0-c2ebddc3eb7f` |
+| `assets/sprites/fx/skill_burst.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `0bcaede8-43b9-4d12-9698-74cfdfc271a0` → `022f1123-4647-4825-909b-b466077140f7` |
+| `assets/sprites/fx/skill_crit.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `5060a726-5250-48df-a831-2365e8e9fb4e` → `cb755cc4-9da3-4033-9ad8-fb92d6876a2b` |
+| `assets/sprites/fx/skill_aoe.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `9b3741a1-4df9-42a0-a779-16b31dcf78f6` → `0d2d9f30-1e1b-4fc3-8949-5718f0c57780` |
+| `assets/sprites/fx/skill_buff.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `21e17f81-09d6-41c6-afba-a7371248e837` → `14675dc4-c5a7-4963-b540-4e13fc91d087` |
+| `assets/sprites/fx/skill_slow.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `ba17066c-3149-4510-b546-85d3b958efac` → `7a1630ce-5594-4052-a557-d07c1fe93344` |
+| `assets/sprites/fx/skill_stun.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `dfd4227f-d024-47bc-8c14-1bcd41b04908` → `48d75f02-91b9-4595-a990-c42b137ba0f3` |
+| `assets/sprites/fx/skill_haste.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `4aa7e572-7afb-473a-98a2-3e684121b26a` → `cc7247f9-a067-42ef-8cfd-d5af954b1a89` |
+| `assets/sprites/fx/skill_zap.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `54e582fd-2784-4f6a-a05a-75ad50fbbc82` → `6e6a233e-f025-44b1-bd9f-55a405bd3ef2` |
+| `assets/sprites/fx/skill_execute.png` (8r, 121 §3) | create_image_pixen → animate_image (6 → 7장, `pack_fx_sheet.py`) | `bf78fcf0-f13c-4d30-bfca-2e6cddea4f13` → `fec5cce2-34db-44bf-8474-ffcf30d6641d` |
+
+스킬 시트 메모: crit·haste 첫 설명은 불투명 바탕, stun은 고리로 나와 설명을 바꿔 다시 만들었다 (crit은 X자 칼 두 자루로 나옴 — 치명타로 읽혀 채택).
 
 ## 7b 쿼터뷰 이미지 (2026-09-25)
 

@@ -53,3 +53,127 @@ func test_frames_get_equal_time() -> void:
 	await wait_seconds(0.6)
 	assert_true(is_instance_valid(s))
 	assert_eq(s.frame, 3)
+
+
+# ── 8r (121 §3): 스킬 효과마다 연출 ──
+
+const SE := SimConst.Effect
+
+
+func _ev(effect: int, hits: Array = [], allies: Array = [], radius := 0) -> Dictionary:
+	return {"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": 1, "skill_id": "x", "effect": effect,
+		"target_id": hits[0] if not hits.is_empty() else -1, "hit_ids": hits, "ally_ids": allies, "radius": radius}
+
+
+func _where(enemies := {}, allies := {}) -> Dictionary:
+	return {"unit": Vector2(100, 100), "enemies": enemies, "allies": allies, "radius": Vector2(192, 162),
+		"map": Rect2(0, 0, 1000, 900), "name": "스킬", "coin": 2}
+
+
+func _of(cls: String) -> Array:
+	return layer.get_children().filter(func(n: Node) -> bool: return n.is_class(cls))
+
+
+func _sheets(tex_name: String) -> Array:
+	var t := EffectLayer.fx_texture(tex_name)
+	return layer.get_children().filter(func(n: Node) -> bool: return n is Sprite2D and t != null and (n as Sprite2D).texture == t)
+
+
+func _labels() -> Array:
+	return layer.get_children().filter(func(n: Node) -> bool: return n is Label)
+
+
+func test_kind_and_color_by_effect() -> void:
+	assert_eq(SkillFx.kind(SE.BURST_DAMAGE), "attack")
+	assert_eq(SkillFx.kind(SE.CHAIN), "attack")
+	assert_eq(SkillFx.kind(SE.SELF_HASTE), "boost")
+	assert_eq(SkillFx.kind(SE.ALLY_BUFF), "boost")
+	assert_eq(SkillFx.kind(SE.LIFESTEAL), "coin")
+	assert_eq(SkillFx.kind(SE.SLOW), "control")
+	assert_eq(SkillFx.kind(SE.STUN), "control")
+	assert_ne(SkillFx.color(SE.BURST_DAMAGE), SkillFx.color(SE.SLOW))
+
+
+func test_burst_plays_sheet_on_target_and_colored_name() -> void:
+	layer.skill_fx(_ev(SE.BURST_DAMAGE, [5]), _where({5: Vector2(300, 400)}))
+	var s := _sheets("skill_burst")
+	assert_eq(s.size(), 1)
+	assert_eq((s[0] as Sprite2D).position, Vector2(300, 400))
+	var names := _labels()
+	assert_eq(names.size(), 1)
+	assert_eq((names[0] as Label).text, "스킬")
+	assert_eq((names[0] as Label).modulate, SkillFx.color(SE.BURST_DAMAGE))
+
+
+func test_crit_shows_crit_text_instead_of_name() -> void:
+	layer.skill_fx(_ev(SE.CRIT, [5]), _where({5: Vector2(300, 400)}))
+	var texts := _labels().map(func(l: Label) -> String: return l.text)
+	assert_eq(texts, [tr("SKILL_FX_CRIT")])
+	assert_eq(_sheets("skill_crit").size(), 1)
+
+
+func test_aoe_ring_and_spark_per_enemy() -> void:
+	layer.skill_fx(_ev(SE.AOE_BURST, [5, 6, 7], [], 1500), _where({5: Vector2(300, 400), 6: Vector2(350, 400), 7: Vector2(400, 400)}))
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("ring")).size(), 1)
+	assert_eq(_sheets("skill_aoe").size(), 1)
+	assert_eq(_sheets("hit_spark").size(), 3)
+
+
+func test_chain_line_through_hits() -> void:
+	layer.skill_fx(_ev(SE.CHAIN, [5, 6, 7]), _where({5: Vector2(300, 400), 6: Vector2(350, 400), 7: Vector2(400, 500)}))
+	var lines := layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("zigzag"))
+	assert_eq(lines.size(), 1)
+	var pts := (lines[0] as Line2D).points
+	assert_eq(pts[0], Vector2(100, 100), "유닛에서 시작")
+	assert_eq(pts[pts.size() - 1], Vector2(400, 500), "마지막 적에서 끝")
+	assert_eq((lines[0] as Line2D).get_meta("zigzag"), 4, "유닛 + 닿은 적 3")
+
+
+func test_global_flash_and_capped_bolts() -> void:
+	var enemies := {}
+	var ids := []
+	for i in 20:
+		enemies[i] = Vector2(i * 10, 300)
+		ids.append(i)
+	layer.skill_fx(_ev(SE.GLOBAL_DAMAGE, ids), _where(enemies))
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("flash")).size(), 1)
+	assert_eq(_sheets("skill_zap").size(), SkillFx.GLOBAL_MAX)
+
+
+func test_coin_icon_rises() -> void:
+	layer.skill_fx(_ev(SE.LIFESTEAL), _where())
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("coin")).size(), 1)
+	var texts := _labels().map(func(l: Label) -> String: return l.text)
+	assert_true(texts.has("+2"))
+
+
+func test_buff_ring_and_ally_sparkles() -> void:
+	layer.skill_fx(_ev(SE.ALLY_BUFF, [], [3, 4], 2000), _where({}, {3: Vector2(10, 10), 4: Vector2(20, 20)}))
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("ring")).size(), 1)
+	assert_eq(_sheets("skill_buff").size(), 2)
+
+
+func test_slow_stun_haste_execute_sheets() -> void:
+	layer.skill_fx(_ev(SE.SLOW, [5]), _where({5: Vector2(1, 1)}))
+	layer.skill_fx(_ev(SE.STUN, [5, 6], [], 1000), _where({5: Vector2(1, 1), 6: Vector2(2, 2)}))
+	layer.skill_fx(_ev(SE.SELF_HASTE), _where())
+	layer.skill_fx(_ev(SE.EXECUTE, [5]), _where({5: Vector2(1, 1)}))
+	assert_eq(_sheets("skill_slow").size(), 1)
+	assert_eq(_sheets("skill_stun").size(), 2)
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("ring")).size(), 1, "범위 기절만 고리")
+	assert_eq(_sheets("skill_haste").size(), 1)
+	assert_eq(_sheets("skill_execute").size(), 1)
+
+
+func test_missing_enemy_positions_are_skipped() -> void:
+	layer.skill_fx(_ev(SE.BURST_DAMAGE, [5]), _where({}))
+	assert_eq(_sheets("skill_burst").size(), 0)
+	assert_eq(_labels().size(), 1, "이름 글자는 나온다")
+
+
+func test_skill_fx_respects_limit() -> void:
+	var tex := _sheet()
+	for i in EffectLayer.MAX_FX:
+		layer.play_sheet(tex, Vector2.ZERO, 5.0, 1.0)
+	layer.skill_fx(_ev(SE.STUN, [5, 6]), _where({5: Vector2(1, 1), 6: Vector2(2, 2)}))
+	assert_eq(layer.fx_count(), EffectLayer.MAX_FX)

@@ -755,5 +755,122 @@
   },
   "tool": "create_image_pixen",
   "note": "1차 네모 칩, 2차 얼굴 달린 CD → 원판·칩 격자·얼굴 없음을 강조, 위에서 본 모습"
+ },
+ {
+  "out": "build/art/skill_burst_0.png",
+  "args": {
+   "description": "big orange and red fiery impact burst with white hot center, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_crit_0.png",
+  "args": {
+   "description": "thin bright yellow and white X-shaped double sword slash streaks crossing, floating on empty transparent background, no square, no frame, no tile, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_aoe_0.png",
+  "args": {
+   "description": "round orange shockwave blast ring with fiery center and flying sparks, seen from slightly above, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 48,
+   "height": 48,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_haste_0.png",
+  "args": {
+   "description": "small green wind swirl gust with three curved speed lines, floating on empty transparent background, no square, no frame, no tile, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_buff_0.png",
+  "args": {
+   "description": "rising green and golden glowing sparkles and small upward arrows aura, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_slow_0.png",
+  "args": {
+   "description": "light blue ice crystal frost burst with snowflakes, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_stun_0.png",
+  "args": {
+   "description": "three separate small yellow five-pointed cartoon stars arranged in a circle, dizzy stars, floating on empty transparent background, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_zap_0.png",
+  "args": {
+   "description": "vertical bright cyan and white lightning bolt striking down from above with electric impact flash at the bottom, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 48,
+   "height": 48,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_execute_0.png",
+  "args": {
+   "description": "glowing crimson red cartoon skull mark with dark red flash, abstract effect only, no face, no character, no object, bright saturated pixel art game effect",
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail"
+  },
+  "tool": "create_image_pixen"
  }
 ]

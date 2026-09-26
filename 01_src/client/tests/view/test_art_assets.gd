@@ -711,3 +711,12 @@ func test_diamond_art_same_gem_color() -> void:
 		base += _gem_hue(ShopLayout.art(k)) / 3.0
 	for k in ["dia_xl", "dia_xxl"]:
 		assert_almost_eq(_gem_hue(ShopLayout.art(k)), base, 0.03, "%s 보석 색" % k)
+
+
+## 8r (121 §3): 스킬 효과 시트 9장, 가로 7프레임
+func test_skill_fx_sheets() -> void:
+	for n in ["skill_burst", "skill_crit", "skill_aoe", "skill_haste", "skill_buff", "skill_slow", "skill_stun", "skill_zap", "skill_execute"]:
+		var t := EffectLayer.fx_texture(n)
+		assert_not_null(t, n)
+		if t != null:
+			assert_eq(t.get_width(), t.get_height() * 7, n)

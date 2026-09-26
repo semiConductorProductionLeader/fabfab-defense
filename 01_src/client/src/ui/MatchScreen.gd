@@ -436,14 +436,39 @@ func _on_event(ev: Dictionary) -> void:
 				effect_layer.explode(ekv.position, ekv.is_boss)
 				effect_layer.float_text(ekv.body_center(), "+%d" % ev["reward"], Color(1, 0.85, 0.3))
 		E.SKILL_TRIGGERED:
-			var suv := unit_layer.view_of(ev["unit_id"])
-			if suv != null:
-				effect_layer.float_text(suv.body_center() - Vector2(0, 60), vd.name_of("skills", ev["skill_id"]), ViewPalette.BUFF, 0.8)
+			_skill_fx(ev)
 		E.UNIT_HACKED:
 			var huv := unit_layer.view_of(ev["unit_id"])
 			if huv != null:
 				effect_layer.float_text(huv.body_center() - Vector2(0, 60), tr("HACKED"), ViewPalette.HACK, 0.8)
 	_on_overlay_event(ev)
+
+
+## 스킬 발동 연출 (121 §3): 유닛·적·아군 노드 위치를 찾아 EffectLayer에 넘긴다
+func _skill_fx(ev: Dictionary) -> void:
+	var suv := unit_layer.view_of(ev["unit_id"])
+	if suv == null:
+		return
+	var enemies := {}
+	for id in ev.get("hit_ids", []):
+		var v := enemy_layer.view_of(id)
+		if v != null:
+			enemies[id] = v.body_center()
+	var allies := {}
+	for id in ev.get("ally_ids", []):
+		var a := unit_layer.view_of(id)
+		if a != null:
+			allies[id] = a.body_center()
+	var r := float(ev.get("radius", 0))
+	var coin := 0
+	for u in session.sim.state.placed_units_by_id():
+		if u.id == ev["unit_id"]:
+			for s: SkillDef in u.def.skills:
+				if s.id == ev["skill_id"]:
+					coin = s.coin
+	effect_layer.skill_fx(ev, {"unit": suv.body_center(), "enemies": enemies, "allies": allies,
+		"radius": Vector2(r * ViewTransform.TILE_W, r * ViewTransform.TILE_H) / SimConst.TILE,
+		"map": vt.map_rect(), "name": vd.name_of("skills", ev["skill_id"]), "coin": coin})
 
 
 # ── 조작 ────────────────────────────────────────────────────

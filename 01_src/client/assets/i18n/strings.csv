@@ -42,6 +42,7 @@ STAT_INTERVAL,공격 간격,Attack interval,攻撃間隔
 STAT_RANGE_V,{n}칸,{n} tiles,{n}マス
 STAT_INTERVAL_V,{n}초,{n}s,{n}秒
 SKILL_NONE,스킬 없음,No skills,スキルなし
+SKILL_FX_CRIT,치명타!,CRIT!,クリティカル!
 SKILL_T_HIT,공격 시 {p}%,{p}% on hit,攻撃時 {p}%
 SKILL_T_EVERY_N,{n}번째 공격마다,Every {n} attacks,{n}回攻撃ごと
 SKILL_T_PERIODIC,{s}초마다,Every {s}s,{s}秒ごと
