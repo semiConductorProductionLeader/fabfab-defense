@@ -134,6 +134,7 @@ CREATE TABLE IF NOT EXISTS account_keys (
 - 공통 설정: `auth.google-client-ids: ${AUTH_GOOGLE_CLIENT_IDS:}`, `auth.apple-client-ids: ${AUTH_APPLE_CLIENT_IDS:}` (쉼표로 여럿).
 - 비밀값은 환경 변수로만 준다. 저장소에 넣지 않는다.
 - PostgreSQL 드라이버는 실행 의존성(`runtimeOnly`)으로 넣는다.
+- **로컬 PostgreSQL (추가):** `01_src/server/compose.yaml`(postgres:17, 127.0.0.1만)과 `application-pg.yml`. `docker compose up -d` 뒤 `SPRING_PROFILES_ACTIVE=pg`로 서버를 켜면 개발 설정 그대로 DB만 PostgreSQL이다. 비밀번호는 `PG_PASSWORD`로 바꾼다 (기본값은 로컬 개발용).
 
 ## 7. 판단 기록
 
