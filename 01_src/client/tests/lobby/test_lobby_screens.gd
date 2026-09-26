@@ -423,7 +423,7 @@ func test_probability_relic_note() -> void:
 	var l := _lobby_now()
 	s.box_odds_buttons["rare"].pressed.emit()
 	var note := LobbyModel.relic_each_text(app.ctx.meta)
-	assert_eq(note, "유물 조각은 유물 7종 중 하나 (각 14.29%)", "151: 7종, 반올림")
+	assert_eq(note, "설비 부품은 설비 7종 중 하나 (각 14.29%)", "151: 7종, 반올림")
 	assert_string_contains(l.probability.rolls_label.text, note)
 	s.box_odds_buttons["normal"].pressed.emit()
 	assert_false(l.probability.rolls_label.text.contains(note), "유물 조각이 없는 상자")

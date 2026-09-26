@@ -121,3 +121,18 @@ func test_japanese_locale_uses_jp_base_font() -> void:
 	UiTheme.apply_locale_font("ko")
 	assert_eq(f.base_font.resource_path, BASE_FONT)
 	assert_eq(f.fallbacks[0].resource_path, JP_FONT)
+
+
+## 157 §2: 화면 이름은 "설비"(조각은 "부품"). 사용자에게 보이는 글자에 "유물·Relic·遺物·조각·shard·かけら"가 없다
+func test_equipment_name_not_relic() -> void:
+	var ph := RegEx.create_from_string("\\{[a-z_]+\\}")
+	for row in _rows():
+		for i in range(1, row.size()):
+			var text := ph.sub(row[i] as String, "", true)
+			for word in ["유물", "Relic", "relic", "遺物", "조각", "shard", "かけら"]:
+				assert_false(text.contains(word), "%s: %s" % [row[0], word])
+	var ko := {}
+	for row in _rows():
+		ko[row[0]] = row[1]
+	assert_eq(ko["SUB_FACILITIES"], "설비")
+	assert_eq(ko["RELIC_DRAW"], "설비 뽑기 ×{n}")
