@@ -366,6 +366,10 @@ func _draw_zone(z: int) -> void:
 	if _floor_plate:
 		for t in map.zone_tiles[z]:
 			draw_texture_rect(_floor_plate, _tile_rect(t), false, c["top"])
+	else:
+		# 바닥판 그림이 없을 때: 칸 경계선만 (그림 없이도 칸이 읽힌다)
+		for t in map.zone_tiles[z]:
+			draw_rect(_tile_rect(t), c["line"], false, 2.0)
 	if z == active_zone:
 		draw_style_box(_active_box, r)
 
@@ -387,12 +391,14 @@ func _draw_belt(t: int, inner: Rect2) -> void:
 	var d: Vector2 = _belts[t]["dir"]
 	var tr := _tile_rect(t)
 	var r := tr.intersection(inner)
-	draw_rect(r, BELT_SHARED if _path_count.get(t, 0) > 1 else BELT_TOP)
+	# 판 바탕이 이미 BELT_TOP이라 공유 칸만 따로 칠한다 (169 §3 움직임·그리기)
+	if _path_count.get(t, 0) > 1:
+		draw_rect(r, BELT_SHARED)
 	var horiz := absf(d.x) > 0.5
 	var along := tr.size.x if horiz else tr.size.y
 	var across := tr.size.y if horiz else tr.size.x
 	var side := Vector2(0, 1) if horiz else Vector2(1, 0)
-	var lane := r.grow_individual(0, -RAIL_W, 0, -RAIL_W) if horiz else r.grow_individual(-RAIL_W, 0, -RAIL_W, 0)
+	var lane := belt_lane(t)
 	for p in slat_positions(t):
 		if horiz:
 			draw_rect(Rect2(p, lane.position.y, SLAT_W, lane.size.y).intersection(lane), BELT_SLAT)
@@ -418,21 +424,35 @@ func _draw_belt(t: int, inner: Rect2) -> void:
 	for rail in rails:
 		var a0 := rail.position.x if horiz else rail.position.y
 		var a1 := rail.end.x if horiz else rail.end.y
-		var k := ceilf((a0 - ROLLER_GAP / 2.0) / ROLLER_GAP)
-		while k * ROLLER_GAP + ROLLER_GAP / 2.0 < a1:
+		# 칸 경계에 걸친 롤러도 양쪽 칸에서 잘라 그려 한 개로 보이게 한다
+		var k := ceilf((a0 - ROLLER_GAP / 2.0 - ROLLER / 2.0) / ROLLER_GAP)
+		while k * ROLLER_GAP + ROLLER_GAP / 2.0 - ROLLER / 2.0 < a1:
 			var m := k * ROLLER_GAP + ROLLER_GAP / 2.0
-			var rr := Rect2(m - ROLLER / 2.0, rail.get_center().y - ROLLER / 2.0, ROLLER, ROLLER) if horiz \
+			k += 1
+			if m + ROLLER / 2.0 <= a0:
+				continue
+			var full := Rect2(m - ROLLER / 2.0, rail.get_center().y - ROLLER / 2.0, ROLLER, ROLLER) if horiz \
 				else Rect2(rail.get_center().x - ROLLER / 2.0, m - ROLLER / 2.0, ROLLER, ROLLER)
-			rr = rr.intersection(rail)
+			var rr := full.intersection(rail)
 			if rr.size.x > 0 and rr.size.y > 0:
 				draw_rect(rr, BELT_ROLLER)
-				draw_rect(Rect2(rr.position, Vector2(rr.size.x, 2)), BELT_ROLLER_HI)
-			k += 1
+				var hi := Rect2(full.position, Vector2(full.size.x, 2)).intersection(rail)
+				if hi.size.x > 0 and hi.size.y > 0:
+					draw_rect(hi, BELT_ROLLER_HI)
 	var half_w := (across - 2.0 * RAIL_W) * 0.3
 	for tip in _chevron_tips(t):
 		var depth := along / 2.0 * 0.4
 		var pts := PackedVector2Array([tip - d * depth + side * half_w, tip, tip - d * depth - side * half_w])
 		draw_polyline(pts, BELT_MARK, 10.0)
+
+
+## 벨트 칸의 판이 흐르는 자리 (판 안쪽 테두리로 자른 칸에서 흐름과 나란한 두 변의 강철 틀 폭을 뺀 것, 169 §3)
+func belt_lane(t: int) -> Rect2:
+	var d: Vector2 = _belts[t]["dir"]
+	var r := _tile_rect(t).intersection(vt.map_rect().grow(-FRAME_BORDER))
+	if absf(d.x) > 0.5:
+		return r.grow_individual(0, -RAIL_W, 0, -RAIL_W)
+	return r.grow_individual(-RAIL_W, 0, -RAIL_W, 0)
 
 
 ## 벨트 판 이음 자리 (흐름 축 화면 좌표, 169 §3): 좌표 ≡ belt_phase × 흐름 부호 (mod SLAT_GAP) → 칸 경계에서 끊기지 않고 흐른다.

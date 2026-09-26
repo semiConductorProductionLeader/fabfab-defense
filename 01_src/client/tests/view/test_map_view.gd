@@ -322,26 +322,66 @@ func test_turn_chip_fits_disk() -> void:
 	assert_lt(v.turntable_disk(v.chip_tiles()[0]).size.x, ViewTransform.TILE_W - 24.0, "전(칸 − 24)보다 작다")
 
 
-## 169 §3: 벨트 판 이음은 화면 좌표 기준 32px 간격 — 이웃 칸끼리 이어지고, 흐름 방향으로 흐른다
+## 169 §3: 벨트 판 이음은 화면 좌표 기준 32px 간격 — 이웃 칸끼리 이어지고, 칸 끝까지 덮고, 흐름 방향으로 흐른다
 func test_belt_slats_continue_and_flow() -> void:
-	var v := _view(1)
+	var solo := TestSim.defs().solo_map
+	var vsign := {}
+	for pair in [[map, 0], [map, 1], [solo, 0]]:
+		var m: MapModel = pair[0]
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(m, ViewTransform.for_player(m, pair[1]), pair[1])
+		for t in v._belts:
+			if v._belts[t]["turn"]:
+				continue
+			var d: Vector2 = v._belts[t]["dir"]
+			var axis := 0 if absf(d.x) > 0.5 else 1
+			var sign := signf(d[axis])
+			if m == map and axis == 1:
+				vsign["%d:%d" % [pair[1], t]] = sign
+			var lane := v.belt_lane(t)
+			var a0: float = lane.position[axis]
+			var a1: float = lane.end[axis]
+			for ph in [0.0, 5.0, 17.0]:
+				v.belt_phase = ph
+				var a := v.slat_positions(t)
+				assert_gt(a.size(), 1, "칸 %d" % t)
+				for k in range(1, a.size()):
+					assert_almost_eq(a[k] - a[k - 1], MapView.SLAT_GAP, 0.01)
+				for q in a:
+					assert_almost_eq(fposmod(q - sign * ph, MapView.SLAT_GAP), 0.0, 0.01, "화면 좌표 기준, 흐름 방향으로 %.0fpx (칸 %d)" % [ph, t])
+				assert_lte(a[0], a0 + MapView.SLAT_GAP - 2.0 * MapView.SLAT_W, "칸 시작 쪽이 비지 않음 (칸 %d)" % t)
+				assert_gt(a[0] + 2.0 * MapView.SLAT_W, a0, "첫 이음이 칸에 걸침")
+				assert_gte(a[a.size() - 1] + MapView.SLAT_GAP, a1, "칸 끝 쪽이 비지 않음 (칸 %d)" % t)
+				assert_lt(a[a.size() - 1], a1, "끝 이음이 칸 안")
+	var flipped := 0
+	for key in vsign:
+		var parts: PackedStringArray = key.split(":")
+		if parts[0] != "0":
+			continue
+		var other := "1:" + parts[1]
+		if vsign.has(other):
+			assert_eq(vsign[other], -vsign[key], "세로 벨트는 내 쪽이 바뀌면 화면 흐름 부호가 뒤집힘 (칸 %s)" % parts[1])
+			flipped += 1
+	assert_gt(flipped, 0, "세로 벨트 비교")
+	assert_eq(fmod(MapView.BELT_CYCLE, MapView.SLAT_GAP), 0.0, "되돌아가도 끊기지 않음")
+
+
+## 169 §3: 판이 흐르는 자리 = 판 안쪽으로 자른 칸 − 흐름과 나란한 두 변의 틀 폭
+func test_belt_lane_between_rails() -> void:
+	var v := _view(0)
+	var inner := v.vt.map_rect().grow(-MapView.FRAME_BORDER)
 	for t in v._belts:
 		if v._belts[t]["turn"]:
 			continue
+		var r := v._tile_rect(t).intersection(inner)
+		var lane := v.belt_lane(t)
 		var d: Vector2 = v._belts[t]["dir"]
-		var axis := 0 if absf(d.x) > 0.5 else 1
-		var sign := signf(d[axis])
-		v.belt_phase = 0.0
-		var a := v.slat_positions(t)
-		assert_gt(a.size(), 1, "칸 %d" % t)
-		for k in range(1, a.size()):
-			assert_almost_eq(a[k] - a[k - 1], MapView.SLAT_GAP, 0.01)
-		for p in a:
-			assert_almost_eq(fposmod(p, MapView.SLAT_GAP), 0.0, 0.01, "화면 좌표 기준 (칸 경계에서 안 끊김)")
-		v.belt_phase = 5.0
-		for p in v.slat_positions(t):
-			assert_almost_eq(fposmod(p - sign * 5.0, MapView.SLAT_GAP), 0.0, 0.01, "흐름 방향으로 5px")
-	assert_eq(fmod(MapView.BELT_CYCLE, MapView.SLAT_GAP), 0.0, "되돌아가도 끊기지 않음")
+		if absf(d.x) > 0.5:
+			assert_eq(lane.size, Vector2(r.size.x, r.size.y - 2.0 * MapView.RAIL_W), "칸 %d" % t)
+		else:
+			assert_eq(lane.size, Vector2(r.size.x - 2.0 * MapView.RAIL_W, r.size.y), "칸 %d" % t)
+		assert_eq(lane.get_center(), r.get_center())
 
 
 ## 169 §3: 컨베이어 색 (로비 벨트 그림체)
@@ -353,6 +393,8 @@ func test_conveyor_palette() -> void:
 	assert_eq(MapView.BELT_MARK, Color("fff1c8"))
 	assert_eq(MapView.BELT_RAIL, Color("555b63"))
 	assert_eq(MapView.BELT_ROLLER, Color("e2ad48"))
+	assert_eq(MapView.BELT_RAIL_DARK, Color("3a3f46"))
+	assert_eq(MapView.BELT_ROLLER_HI, Color("ffd98a"))
 	assert_eq(MapView.RAIL_W, 12.0)
 	assert_gt(MapView.BELT_MARK.get_luminance() - MapView.BELT_TOP.get_luminance(), 0.3, "V자가 벨트 위에서 읽힘")
 
