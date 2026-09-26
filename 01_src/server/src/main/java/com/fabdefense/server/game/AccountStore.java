@@ -35,4 +35,20 @@ public interface AccountStore {
 
     /** 거래 id를 기록한 계정. 없으면 null */
     String purchaseAccount(String receipt);
+
+    /** 운영자 우편 (179 §3). target null = 모두. title·body·items는 JSON 글자. expires 0 = 기한 없음 (유닉스 초) */
+    record StoredMail(long id, String target, String title, String body, String items, long at, long expires) {
+    }
+
+    /** 새 우편 번호 */
+    long addMail(String target, String title, String body, String items, long at, long expires);
+
+    /** 모두 또는 그 계정 앞이고 기한이 남은 우편 (expires 0 또는 > now) */
+    List<StoredMail> mailsFor(String account, long now);
+
+    /** 없으면 false */
+    boolean deleteMail(long id);
+
+    /** 최근 우편 limit통 (새것부터, 기한 지난 것도) */
+    List<StoredMail> recentMails(int limit);
 }

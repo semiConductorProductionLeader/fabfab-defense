@@ -1,0 +1,14 @@
+{
+  "to": "*",
+  "title": {"ko": "점검 보상", "en": "Maintenance reward", "ja": "メンテナンス報酬"},
+  "body": {
+    "ko": "점검으로 불편을 드려 죄송합니다. 작은 선물을 보내 드려요!",
+    "en": "Sorry for the maintenance downtime. Here is a small gift!",
+    "ja": "メンテナンスでご不便をおかけしました。ささやかなプレゼントです！"
+  },
+  "items": [
+    {"kind": "diamonds", "amount": 100},
+    {"kind": "gold", "amount": 2000}
+  ],
+  "days": 7
+}

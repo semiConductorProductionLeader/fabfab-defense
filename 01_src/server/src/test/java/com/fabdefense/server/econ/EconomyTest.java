@@ -11,6 +11,7 @@ import com.fabdefense.server.game.FakeClient;
 import com.fabdefense.server.game.Meta;
 import com.fabdefense.server.game.MemoryAccountStore;
 import java.util.ArrayDeque;
+import tools.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -786,5 +787,58 @@ class EconomyTest {
         rejectExecutor = true;
         eco.coopSpend("m1", List.of("A"), List.of(c));
         assertEquals(25L, data(c.last("profile")).get("wafers"));
+    }
+
+    // ---- 메시지 함 (179 §3) ----
+
+    @SuppressWarnings("unchecked")
+    static List<String> mailIds(Map<String, Object> r) {
+        return ((List<Object>) r.get("mails")).stream().map(m -> ((JsonNode) TestJson.JSON.valueToTree(m)).get("id").asString())
+                .toList();
+    }
+
+    @Test
+    void mailListMergesGameAndStoredMailsForAccount() {
+        long sec = now / 1000;
+        store.addMail(null, "{\"ko\":\"모두\"}", "{\"ko\":\"b\"}", "[]", sec - 10, 0);
+        long mine = store.addMail("A", "{\"ko\":\"나\"}", "{\"ko\":\"b\"}", "[]", sec - 5, sec + 86400);
+        store.addMail("B", "{\"ko\":\"남\"}", "{\"ko\":\"b\"}", "[]", sec, 0);
+        store.addMail(null, "{\"ko\":\"지남\"}", "{\"ko\":\"b\"}", "[]", sec - 100, sec - 1);
+        send("A", "{'id':1,'op':'tutorial_reward'}");
+        long rev = storedRev("A");
+        Map<String, Object> r = send("A", "{'id':2,'op':'mail_list'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(List.of("m" + mine, "m1", "welcome"), mailIds(r), "새것부터, 남의 것·기한 지난 것 빼고");
+        assertEquals(rev, storedRev("A"), "목록은 프로필을 바꾸지 않는다");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mailClaimGrantsOnceAndRecords() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'mail_claim','mail':'welcome'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(List.of(Map.of("kind", "gold", "amount", 1000L)), r.get("items"));
+        assertEquals(1500L, gold(r));
+        assertEquals(List.of("welcome"), data(r).get("mail_claimed"));
+        assertEquals("DENIED", send("A", "{'id':2,'op':'mail_claim','mail':'welcome'}").get("code"), "두 번은 안 된다");
+        assertEquals(List.of(), mailIds(send("A", "{'id':3,'op':'mail_list'}")));
+        assertEquals("DENIED", send("A", "{'id':4,'op':'mail_claim','mail':'*'}").get("code"), "받을 것이 없다");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mailClaimAllAndStoredItems() {
+        long sec = now / 1000;
+        long id = store.addMail("A", "{\"ko\":\"t\"}", "{\"ko\":\"b\"}",
+                "[{\"kind\":\"diamonds\",\"min\":50,\"max\":50}]", sec, 0);
+        store.addMail(null, "{\"ko\":\"t\"}", "{\"ko\":\"b\"}", "[]", sec, sec + 10);
+        now += 20_000;
+        Map<String, Object> r = send("A", "{'id':1,'op':'mail_claim','mail':'*'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(150L, data(r).get("diamonds"));
+        assertEquals(List.of("m" + id, "welcome"), ((List<String>) data(r).get("mail_claimed")).stream().sorted().toList(),
+                "기한 지난 우편은 받지 않는다");
+        assertEquals("DENIED", send("B", "{'id':1,'op':'mail_claim','mail':'m" + id + "'}").get("code"),
+                "남의 우편");
     }
 }

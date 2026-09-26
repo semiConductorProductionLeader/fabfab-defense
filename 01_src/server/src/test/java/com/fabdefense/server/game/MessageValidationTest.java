@@ -142,4 +142,17 @@ class MessageValidationTest {
         assertEquals(2, s.n());
         assertEquals(7, s.data().get("resume_turn").asInt());
     }
+
+    /** 179 §3: 메시지 함 요청 */
+    @Test
+    void mailOps() throws Exception {
+        assertEquals("mail_list", MetaOp.parse(j("{'t':'meta','id':1,'op':'mail_list'}")).op());
+        var op = MetaOp.parse(j("{'t':'meta','id':2,'op':'mail_claim','mail':'m12'}"));
+        assertEquals("mail_claim", op.op());
+        assertEquals("m12", op.name());
+        assertEquals("*", MetaOp.parse(j("{'t':'meta','id':3,'op':'mail_claim','mail':'*'}")).name());
+        bad("{'t':'meta','id':4,'op':'mail_claim'}");
+        bad("{'t':'meta','id':4,'op':'mail_claim','mail':''}");
+        bad("{'t':'meta','id':4,'op':'mail_claim','mail':3}");
+    }
 }

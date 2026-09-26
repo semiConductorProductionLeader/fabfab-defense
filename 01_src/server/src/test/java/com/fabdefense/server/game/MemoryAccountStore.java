@@ -65,4 +65,29 @@ public final class MemoryAccountStore implements AccountStore {
     public synchronized String purchaseAccount(String receipt) {
         return purchases.get(receipt);
     }
+
+    public final List<StoredMail> mails = new ArrayList<>();
+
+    @Override
+    public synchronized long addMail(String target, String title, String body, String items, long at, long expires) {
+        long id = mails.stream().mapToLong(StoredMail::id).max().orElse(0) + 1;
+        mails.add(new StoredMail(id, target, title, body, items, at, expires));
+        return id;
+    }
+
+    @Override
+    public synchronized List<StoredMail> mailsFor(String account, long now) {
+        return mails.stream().filter(m -> (m.target() == null || m.target().equals(account))
+                && (m.expires() == 0 || m.expires() > now)).toList();
+    }
+
+    @Override
+    public synchronized boolean deleteMail(long id) {
+        return mails.removeIf(m -> m.id() == id);
+    }
+
+    @Override
+    public synchronized List<StoredMail> recentMails(int limit) {
+        return mails.reversed().stream().limit(limit).toList();
+    }
 }

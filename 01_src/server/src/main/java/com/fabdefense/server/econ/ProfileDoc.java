@@ -40,6 +40,8 @@ public final class ProfileDoc {
     /** 웨이퍼 (119 §2): −1 = 가득 (아직 쓴 적 없음), waferAt = wafers가 맞았던 유닉스 초 */
     public long wafers = -1;
     public long waferAt;
+    /** 받은 우편 id (179 §2) */
+    public List<String> mailClaimed = new ArrayList<>();
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -92,6 +94,14 @@ public final class ProfileDoc {
         }
         p.wafers = Math.max(-1, num(d, "wafers", -1));
         p.waferAt = num(d, "wafer_at", 0);
+        JsonNode mc = d.get("mail_claimed");
+        if (mc != null && mc.isArray()) {
+            for (JsonNode x : mc) {
+                if (x.isString()) {
+                    p.mailClaimed.add(x.asString());
+                }
+            }
+        }
         return p;
     }
 
@@ -125,6 +135,7 @@ public final class ProfileDoc {
         m.put("daily", daily);
         m.put("wafers", wafers);
         m.put("wafer_at", waferAt);
+        m.put("mail_claimed", List.copyOf(mailClaimed));
         return m;
     }
 
