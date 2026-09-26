@@ -26,8 +26,8 @@ Defend it together with a friend — or on your own.
 • 30 units across five grades, from Common to Legendary.
 
 ■ Level up your crew
-• Upgrade units to unlock a new skill at level 6 — Legendary units awaken a second skill at level 12!
-• Upgrade your facility to hold back even bigger waves.
+• Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
+• Upgrade your equipment to hold back even bigger waves.
 
 ■ 30 waves, epic bosses
 • Bosses appear on waves 10, 20 and 30. Defeat them all before time runs out!
