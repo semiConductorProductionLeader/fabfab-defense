@@ -61,20 +61,20 @@ func test_crit_adds_difference() -> void:
 
 
 func test_aoe_burst_hits_radius() -> void:
-	_put(TestSim.with_skill("server", "server_dataflood"))  # 250, ×0.8, 반경 1500
+	_put(TestSim.with_skill("server", "server_dataflood"))  # 420, ×1.0, 반경 1500 (141)
 	var target := _enemy_at(3, 0)
 	var near := _enemy_at(4, 0)
 	var far := _enemy_at(5, 0)
 	_combat()
-	assert_eq([target.hp, near.hp, far.hp], [10000 - 250 - 200, 10000 - 200, 10000])
+	assert_eq([target.hp, near.hp, far.hp], [10000 - 420 - 420, 10000 - 420, 10000])
 
 
 func test_global_damage_hits_all() -> void:
-	_put(TestSim.with_skill("gaming_pc", "gaming_pc_bsod", {"interval_ticks": 1}))  # 200, ×0.6, 사거리 3000
+	_put(TestSim.with_skill("gaming_pc", "gaming_pc_bsod", {"interval_ticks": 1}))  # 300, ×1.0, 사거리 3000 (141)
 	var a := _enemy_at(7, 4)
 	var b := _enemy_at(0, 4)
 	_combat()
-	assert_eq([a.hp, b.hp], [10000 - 120, 10000 - 120], "사거리 밖이어도 맞는다")
+	assert_eq([a.hp, b.hp], [10000 - 300, 10000 - 300], "사거리 밖이어도 맞는다")
 
 
 func test_self_haste_shortens_next_interval() -> void:
@@ -112,20 +112,20 @@ func test_periodic_ally_buff_reaches_partner_units() -> void:
 	var partner := _put(TestSim.defs().unit_by_id["silicon"], 1, 4, 1)
 	var far := _put(TestSim.defs().unit_by_id["silicon"], 0, 6, 1)
 	_combat()
-	assert_eq([partner.buff_dmg_bp, partner.buff_spd_bp, partner.buff_ticks], [10500, 10500, 30])
+	assert_eq([partner.buff_dmg_bp, partner.buff_spd_bp, partner.buff_ticks], [11000, 11000, 60])
 	assert_eq(far.buff_ticks, 0)
 	assert_eq(sup.buff_ticks, 0, "자기 자신은 제외")
 
 
 func test_periodic_fires_on_interval() -> void:
-	var u := _put(TestSim.with_skill("substrate", "substrate_assist"))  # 140틱
+	var u := _put(TestSim.with_skill("substrate", "substrate_assist"))  # 100틱 (141)
 	var partner := _put(TestSim.defs().unit_by_id["silicon"], 1, 4, 1)
-	for i in 139:
+	for i in 99:
 		_combat()
 	assert_eq(partner.buff_ticks, 0)
-	assert_eq(u.periodic_acc[0], 139)
+	assert_eq(u.periodic_acc[0], 99)
 	_combat()
-	assert_eq(partner.buff_ticks, 30)
+	assert_eq(partner.buff_ticks, 60)
 	assert_eq(u.periodic_acc[0], 0)
 
 
@@ -143,7 +143,7 @@ func test_on_attack_slow_and_stun_target() -> void:
 	var e := _enemy_at(3, 0)
 	var other := _enemy_at(4, 0)
 	_combat()
-	assert_eq([e.slow_bp, e.slow_ticks, e.stun_ticks], [7000, 30, 8])
+	assert_eq([e.slow_bp, e.slow_ticks, e.stun_ticks], [6500, 40, 10])
 	assert_eq([other.slow_ticks, other.stun_ticks], [0, 0])
 
 
@@ -153,34 +153,34 @@ func test_on_attack_stun_with_radius_hits_around_target() -> void:
 	var near := _enemy_at(4, 0)
 	var far := _enemy_at(5, 0)
 	_combat()
-	assert_eq([e.stun_ticks, near.stun_ticks, far.stun_ticks], [8, 8, 0])
+	assert_eq([e.stun_ticks, near.stun_ticks, far.stun_ticks], [10, 10, 0])
 
 
 func test_chain_hops_without_range_limit() -> void:
-	_put(TestSim.with_skill("server", "server_memory_leak"))  # 250, 3번, ×0.7, 사거리 4000
+	_put(TestSim.with_skill("server", "server_memory_leak"))  # 420, 3번, ×0.7, 사거리 4000
 	var target := _enemy_at(3, 0)
 	var b := _enemy_at(7, 4)  # (3,0)에서 거리² 32
 	var a := _enemy_at(0, 4)  # (3,0)에서 거리² 25
 	_combat()
-	assert_eq(target.hp, 10000 - 250, "대상은 주 공격만")
-	assert_eq(a.hp, 10000 - 175)
-	assert_eq(b.hp, 10000 - 122)
+	assert_eq(target.hp, 10000 - 420, "대상은 주 공격만")
+	assert_eq(a.hp, 10000 - 294)
+	assert_eq(b.hp, 10000 - 205)
 
 
 func test_execute_threshold() -> void:
-	_put(TestSim.with_skill("silicon", "ssd_force_format"))  # 10%
+	_put(TestSim.with_skill("silicon", "ssd_force_format"))  # 15% (141)
 	var e := _enemy_at(3, 0, 1000)
 	e.hp = 110
 	_combat()
 	assert_eq(e.hp, 0)
 	var u2 := _put(TestSim.with_skill("silicon", "ssd_force_format"), 1, 4, 1)
 	var e2 := _enemy_at(4, 0, 1000)
-	e2.hp = 120
+	e2.hp = 170
 	u2.cooldown = 0
 	e.hp = -1
 	sim.state.events.clear()
 	_combat()
-	assert_eq(e2.hp, 110)
+	assert_eq(e2.hp, 160)
 
 
 func test_on_kill_fires_once_per_attack() -> void:
@@ -202,12 +202,12 @@ func test_on_kill_not_fired_when_target_survives() -> void:
 
 
 func test_proc_and_power_scale_with_grade_level() -> void:
-	var u := _put(TestSim.defs().unit_by_id["conductor"])  # 등급 1, 1500
+	var u := _put(TestSim.defs().unit_by_id["conductor"])  # 등급 1, 2500 (141)
 	var s: SkillDef = u.def.skills[0]
-	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), 1500)
+	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), 2500)
 	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 10000)
 	sim.state.players[0].grade_levels[1] = 2
-	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), 1650)
+	assert_eq(SkillSystem.proc_chance(sim.state, sim.defs, u, s), 2750)
 	assert_eq(SkillSystem.power_bp(sim.state, sim.defs, u), 12000)
 
 

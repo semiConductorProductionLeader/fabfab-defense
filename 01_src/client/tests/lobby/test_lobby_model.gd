@@ -283,8 +283,8 @@ func test_skill_rows_icons_and_kits() -> void:
 	assert_eq(LobbyModel.skill_rows(p, defs, "silicon"), [], "커먼은 스킬 없음")
 	var rows := LobbyModel.skill_rows(p, defs, "gaming_pc")
 	assert_eq(rows.size(), 3)
-	assert_eq(rows.map(func(r: Dictionary) -> String: return r["id"]), ["gaming_pc_full_power", "gaming_pc_gpu_burst", "gaming_pc_bsod"])
-	assert_eq(rows.map(func(r: Dictionary) -> String: return r["icon"]), ["skill/burst", "skill/crit", "skill/global"])
+	assert_eq(rows.map(func(r: Dictionary) -> String: return r["id"]), ["gaming_pc_overheat", "gaming_pc_gpu_burst", "gaming_pc_bsod"])
+	assert_eq(rows.map(func(r: Dictionary) -> String: return r["icon"]), ["skill/burn", "skill/crit", "skill/global"])
 	assert_eq(rows[0]["kit"], "btn_red")
 	var psu := LobbyModel.skill_rows(p, defs, "psu")
 	assert_eq(psu[0]["icon"], "skill/buff")
@@ -292,13 +292,15 @@ func test_skill_rows_icons_and_kits() -> void:
 	assert_eq(psu[1]["icon"], "skill/stun")
 	assert_eq(psu[1]["kit"], "btn_blue")
 	assert_eq(LobbyModel.skill_rows(p, defs, "silicon_wafer")[0]["kit"], "btn_yellow")
+	var alloy := LobbyModel.skill_rows(p, defs, "alloy")
+	assert_eq([alloy[0]["icon"], alloy[0]["kit"]], ["skill/vuln", "btn_blue"], "141: 취약은 제어(파랑)")
 	assert_eq(LobbyModel.SKILL_ICONS.size(), SimConst.Effect.size())
 	for e in LobbyModel.SKILL_ICONS:
 		assert_true(ResourceLoader.exists(UiKit.ICON_DIR + "skill/" + e + ".png"), e)
 
 
 func test_skill_rows_trigger_text() -> void:
-	assert_eq(LobbyModel.skill_rows(p, defs, "gaming_pc")[0]["trigger"], "공격 시 20%")
+	assert_eq(LobbyModel.skill_rows(p, defs, "gaming_pc")[0]["trigger"], "공격 시 30%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "capacitor")[0]["trigger"], "4번째 공격마다")
 	assert_eq(LobbyModel.skill_rows(p, defs, "psu")[0]["trigger"], "4초마다")
 	assert_eq(LobbyModel.skill_rows(p, defs, "ssd")[0]["trigger"], "공격 시 25%")
@@ -307,20 +309,23 @@ func test_skill_rows_trigger_text() -> void:
 
 func test_skill_rows_desc_text() -> void:
 	var g := LobbyModel.skill_rows(p, defs, "gaming_pc")
-	assert_eq(g[0]["desc"], "추가 피해 200%")
+	assert_eq(g[0]["desc"], "주변 1.5칸 적 과열: 3초 동안 피해 100%")
 	assert_eq(g[1]["desc"], "치명타: 피해 300%")
-	assert_eq(g[2]["desc"], "모든 적에게 피해 60%")
+	assert_eq(g[2]["desc"], "모든 적에게 피해 100%")
+	assert_eq(LobbyModel.skill_rows(p, defs, "etching")[0]["desc"], "과열: 3초 동안 피해 100%")
+	assert_eq(LobbyModel.skill_rows(p, defs, "alloy")[0]["desc"], "적이 받는 피해 +15% (3초)")
+	assert_eq(LobbyModel.skill_rows(p, defs, "supercomp")[1]["desc"], "주변 1.5칸 적이 받는 피해 +25% (4초)")
 	var psu := LobbyModel.skill_rows(p, defs, "psu")
 	assert_eq(psu[0]["desc"], "주변 3칸 아군 피해·속도 +20% (3초)")
 	assert_eq(psu[1]["desc"], "주변 2.5칸 적 기절 0.8초")
-	assert_eq(LobbyModel.skill_rows(p, defs, "resistor")[0]["desc"], "적 이동 속도 -30% (1.5초)")
-	assert_eq(LobbyModel.skill_rows(p, defs, "diode")[0]["desc"], "적 기절 0.4초")
+	assert_eq(LobbyModel.skill_rows(p, defs, "resistor")[0]["desc"], "적 이동 속도 -35% (2초)")
+	assert_eq(LobbyModel.skill_rows(p, defs, "diode")[0]["desc"], "적 기절 0.5초")
 	assert_eq(LobbyModel.skill_rows(p, defs, "cooling_sys")[0]["desc"], "주변 3칸 적 이동 속도 -40% (1.8초)")
 	assert_eq(LobbyModel.skill_rows(p, defs, "cpu")[0]["desc"], "1.5초 동안 공격 속도 +100%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "silicon_wafer")[0]["desc"], "코인 +2")
-	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["desc"], "주변 1.5칸에 폭발 피해 80%")
+	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["desc"], "주변 1.5칸에 폭발 피해 100%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[1]["desc"], "3번 튕기는 공격 (튕길 때마다 70%)")
-	assert_eq(LobbyModel.skill_rows(p, defs, "ssd")[1]["desc"], "체력 10% 이하 적 즉시 처치")
+	assert_eq(LobbyModel.skill_rows(p, defs, "ssd")[1]["desc"], "체력 15% 이하 적 즉시 처치")
 	assert_eq(LobbyModel.skill_rows(p, defs, "ssd")[0]["trigger"], "공격 시 25%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "ssd").size(), 2)
 
@@ -329,7 +334,7 @@ func test_skill_rows_desc_text() -> void:
 func test_skill_rows_reflect_meta_power_and_proc() -> void:
 	p.unit_levels["gaming_pc"] = 6  # 고유 1: 스킬 위력 +20%
 	var g := LobbyModel.skill_rows(p, defs, "gaming_pc")
-	assert_eq(g[0]["desc"], "추가 피해 240%")
+	assert_eq(g[0]["desc"], "주변 1.5칸 적 과열: 3초 동안 피해 120%")
 	assert_eq(g[1]["desc"], "치명타: 피해 340%", "치명타는 추가분에만")
 	p.unit_levels["server"] = 12  # 고유 2: 발동 확률 +20%
-	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["trigger"], "공격 시 30%")
+	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["trigger"], "공격 시 36%")

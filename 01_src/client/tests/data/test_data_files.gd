@@ -113,7 +113,7 @@ func test_every_unit_skill_exists() -> void:
 
 func test_skill_values_converted() -> void:
 	var d := _skill("doping_surge")
-	assert_eq([d["trigger"], d["proc_bp"], d["effect"], d["mult_bp"]], [0, 1500, 1, 15000])
+	assert_eq([d["trigger"], d["proc_bp"], d["effect"], d["mult_bp"]], [0, 2000, 1, 20000])
 	var c := _skill("cooling_cryofield")
 	assert_eq([c["trigger"], c["interval_ms"], c["effect"], c["speed_bp"], c["duration_ms"], c["radius"]], [2, 1500, 6, 6000, 1800, 3000])
 	var m := _skill("server_memory_leak")
@@ -123,7 +123,11 @@ func test_skill_values_converted() -> void:
 	var n := _skill("capacitor_charge")
 	assert_eq([n["trigger"], n["n"], n["effect"], n["mult_bp"]], [1, 4, 0, 15000])
 	var x := _skill("supercomp_final_calc")
-	assert_eq([x["effect"], x["threshold_bp"]], [10, 1500])
+	assert_eq([x["effect"], x["threshold_bp"]], [10, 2000])
+	var v := _skill("alloy_fracture")
+	assert_eq([v["effect"], v["proc_bp"], v["dmg_bp"], v["duration_ms"]], [11, 2500, 11500, 3000], "141: 취약")
+	var f := _skill("etching_acid")
+	assert_eq([f["effect"], f["proc_bp"], f["mult_bp"], f["duration_ms"]], [12, 3000, 10000, 3000], "141: 과열")
 	var k := _skill("ssd_rebate")
 	assert_eq([k["trigger"], k["effect"], k["coin"]], [3, 4, 2])
 

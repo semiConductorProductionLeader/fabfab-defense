@@ -110,10 +110,10 @@ func skill_fx(ev: Dictionary, where: Dictionary) -> void:
 	var target: int = ev.get("target_id", -1)
 	var area: Variant = unit if target < 0 else enemies.get(target, pts[0] if not pts.is_empty() else null)
 	match effect:
-		E.BURST_DAMAGE, E.CRIT, E.EXECUTE, E.SLOW:
+		E.BURST_DAMAGE, E.CRIT, E.EXECUTE, E.SLOW, E.VULN, E.BURN:
 			for p in pts:
 				_skill_sheet(tex, p, SKILL_SEC, FX_SCALE)
-			if effect == E.SLOW and int(ev.get("radius", 0)) > 0 and area != null:
+			if effect in [E.SLOW, E.VULN, E.BURN] and int(ev.get("radius", 0)) > 0 and area != null:
 				ring(area, ring_r, col)
 		E.STUN:
 			for p in pts:

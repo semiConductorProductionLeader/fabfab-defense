@@ -872,5 +872,57 @@
    "detail": "medium detail"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/vuln.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cracked blue shield with a jagged crack and down arrow, weakened defense, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/burn.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "bright orange red flame fire, burning, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_vuln_0.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "description": "purple glowing cracked shards breaking apart, shattered mark, abstract effect only, no face, no character, no object, bright saturated pixel art game effect"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "build/art/skill_burn_0.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color outline",
+   "detail": "medium detail",
+   "description": "orange red flickering flames burst, fire effect, abstract effect only, no face, no character, no object, bright saturated pixel art game effect"
+  },
+  "tool": "create_image_pixen"
  }
 ]

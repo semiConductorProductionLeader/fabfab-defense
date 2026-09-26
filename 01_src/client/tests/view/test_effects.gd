@@ -91,6 +91,8 @@ func test_kind_and_color_by_effect() -> void:
 	assert_eq(SkillFx.kind(SE.LIFESTEAL), "coin")
 	assert_eq(SkillFx.kind(SE.SLOW), "control")
 	assert_eq(SkillFx.kind(SE.STUN), "control")
+	assert_eq(SkillFx.kind(SE.VULN), "control", "141: 취약은 제어")
+	assert_eq(SkillFx.kind(SE.BURN), "attack", "141: 과열은 공격")
 	assert_ne(SkillFx.color(SE.BURST_DAMAGE), SkillFx.color(SE.SLOW))
 
 
@@ -163,6 +165,15 @@ func test_slow_stun_haste_execute_sheets() -> void:
 	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("ring")).size(), 1, "범위 기절만 고리")
 	assert_eq(_sheets("skill_haste").size(), 1)
 	assert_eq(_sheets("skill_execute").size(), 1)
+
+
+## 141 §5: 취약·과열은 닿은 적마다 시트, 범위면 고리 하나
+func test_vuln_burn_sheets_and_area_ring() -> void:
+	layer.skill_fx(_ev(SE.VULN, [5]), _where({5: Vector2(1, 1)}))
+	layer.skill_fx(_ev(SE.BURN, [5, 6], [], 1500), _where({5: Vector2(1, 1), 6: Vector2(2, 2)}))
+	assert_eq(_sheets("skill_vuln").size(), 1)
+	assert_eq(_sheets("skill_burn").size(), 2)
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n.has_meta("ring")).size(), 1, "범위 과열만 고리")
 
 
 func test_missing_enemy_positions_are_skipped() -> void:

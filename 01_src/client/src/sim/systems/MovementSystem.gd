@@ -22,5 +22,9 @@ static func step(state: MatchState) -> void:
 			e.slow_ticks -= 1
 			if e.slow_ticks == 0:
 				e.slow_bp = SimConst.BP
+		if e.vuln_ticks > 0:
+			e.vuln_ticks -= 1
+			if e.vuln_ticks == 0:
+				e.vuln_bp = SimConst.BP
 		if not stunned:
 			e.progress += v

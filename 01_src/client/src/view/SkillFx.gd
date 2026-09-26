@@ -24,6 +24,8 @@ const SHEETS := {
 	E.STUN: "skill_stun",
 	E.GLOBAL_DAMAGE: "skill_zap",
 	E.EXECUTE: "skill_execute",
+	E.VULN: "skill_vuln",
+	E.BURN: "skill_burn",
 }
 
 
@@ -33,7 +35,7 @@ static func kind(effect: int) -> String:
 			return "boost"
 		E.LIFESTEAL:
 			return "coin"
-		E.SLOW, E.STUN:
+		E.SLOW, E.STUN, E.VULN:
 			return "control"
 	return "attack"
 

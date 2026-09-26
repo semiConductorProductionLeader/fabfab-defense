@@ -171,6 +171,10 @@
   "job_id": "a31bdead-79ff-41ee-bdd7-4f49066b2947",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/skill/burn.png": {
+  "job_id": "23b2b5e4-aa58-467c-973a-e22d6ad16acc",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/skill/burst.png": {
   "job_id": "cc4e02e9-ad93-4a88-921b-cca92d1183ad",
   "tool": "create_image_pixen"
@@ -205,6 +209,10 @@
  },
  "assets/sprites/ui/skill/stun.png": {
   "job_id": "6308b564-1103-4f08-9916-45e12f7dec49",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/vuln.png": {
+  "job_id": "ca91c61f-3a3c-4d55-811c-b01ba6168def",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/tab_battle.png": {
@@ -251,6 +259,10 @@
   "job_id": "21e17f81-09d6-41c6-afba-a7371248e837",
   "tool": "create_image_pixen"
  },
+ "build/art/skill_burn_0.png": {
+  "job_id": "acf0dd07-dcae-4964-b131-2594d05c64c9",
+  "tool": "create_image_pixen"
+ },
  "build/art/skill_burst_0.png": {
   "job_id": "0bcaede8-43b9-4d12-9698-74cfdfc271a0",
   "tool": "create_image_pixen"
@@ -273,6 +285,10 @@
  },
  "build/art/skill_stun_0.png": {
   "job_id": "dfd4227f-d024-47bc-8c14-1bcd41b04908",
+  "tool": "create_image_pixen"
+ },
+ "build/art/skill_vuln_0.png": {
+  "job_id": "2c2710ef-7954-40e9-8211-be63e92d31f0",
   "tool": "create_image_pixen"
  },
  "build/art/skill_zap_0.png": {
