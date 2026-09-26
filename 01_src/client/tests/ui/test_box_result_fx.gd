@@ -118,7 +118,21 @@ func test_only_rare_tiles_glow() -> void:
 	o.show_items(_items(), "BOX_RESULT")
 	for i in o.tiles.size():
 		var rare := LobbyModel.item_rarity(o.shown[i], ctx.defs) >= 3
-		assert_eq(o.tiles[i].has_node("Glow"), rare, str(o.shown[i]))
+		assert_eq(o.glows.has(i), rare, str(o.shown[i]))
+
+
+## 빛은 모든 카드 밑 한 층에 있어 옆 카드를 덮지 않고, 카드가 보일 때만 보인다
+func test_glow_under_tiles_and_follows_tile() -> void:
+	o.show_items(_items(), "BOX_RESULT")
+	var last := o.tiles.size() - 1
+	assert_true(o.glows.has(last), "코어가 마지막, 빛남")
+	var g: Control = o.glows[last]
+	assert_eq(g.get_parent(), o.glow_layer)
+	assert_lt(o.glow_layer.get_index(), o.tiles[0].get_index(), "빛 층이 카드들 밑")
+	assert_false(g.visible)
+	o.skip()
+	assert_true(g.visible)
+	assert_eq(g.position, o.tiles[last].position + o.tiles[last].size / 2.0)
 
 
 func test_reopen_resets() -> void:
@@ -129,3 +143,35 @@ func test_reopen_resets() -> void:
 	assert_eq(o.rows.size(), 1)
 	assert_true(o.playing)
 	assert_true(o.box_art.visible)
+
+
+## 카드가 적으면 창 가운데에 모인다: 마지막 줄이 덜 차면 그 줄을 가로 가운데로, 전체는 세로 가운데로
+func test_tiles_centered() -> void:
+	o.show_items([{"kind": "gold", "amount": 5}], "BOX_RESULT")
+	o.skip()
+	var t := o.tiles[0]
+	var mid_x := o.list.custom_minimum_size.x / 2.0
+	var mid_y := o.scroll.size.y / 2.0
+	assert_almost_eq(t.position.x + t.size.x / 2.0, mid_x, 1.0, "한 장은 가로 가운데")
+	assert_almost_eq(t.position.y + t.size.y / 2.0, mid_y, 1.0, "한 줄은 세로 가운데")
+	o.show_items(_items(), "BOX_RESULT")
+	o.skip()
+	var a := o.tiles[3]
+	assert_almost_eq(a.position.x + a.size.x / 2.0, mid_x, 1.0, "4번째 카드 혼자인 둘째 줄도 가운데")
+	var top := o.tiles[0].position.y
+	var bottom := a.position.y + a.size.y
+	assert_almost_eq((top + bottom) / 2.0, mid_y, 1.0, "두 줄 묶음도 세로 가운데")
+
+
+## 카드 글자는 띄어쓰기에서만 줄을 바꾼다 ("도핑재료 카/드 1"처럼 낱말 가운데서 끊지 않음)
+func test_label_breaks_only_at_spaces() -> void:
+	o.show_items([{"kind": "cards", "unit_id": "silicon_wafer", "count": 4}, {"kind": "cards", "unit_id": "doping", "count": 1}], "BOX_RESULT")
+	for l in o.rows:
+		var src := LobbyModel.item_text(o.shown[o.rows.find(l)], ctx.vd)
+		assert_eq(l.autowrap_mode, TextServer.AUTOWRAP_OFF)
+		assert_eq(l.text.replace("\n", " "), src, "줄바꿈은 띄어쓰기 자리에만")
+		assert_lte(l.text.count("\n"), 1, "두 줄까지")
+		var font := l.get_theme_font(&"font")
+		var fs := l.get_theme_font_size(&"font_size")
+		for line in l.text.split("\n"):
+			assert_lte(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, l.size.x, line)

@@ -1730,6 +1730,6 @@ func test_relic_draw_buttons() -> void:
 	assert_between(total, 3, 6)
 	assert_true(l.box_result.visible)
 	assert_eq(l.box_result.title_label.text, tr("RELIC_RESULT"))
-	assert_string_contains(l.box_result.rows[0].text, tr("FAC_" + String(p.facility_shards.keys()[0]).to_upper()))
+	assert_string_contains(l.box_result.rows[0].text.replace("\n", " "), tr("FAC_" + String(p.facility_shards.keys()[0]).to_upper()))
 	assert_true(t.draw_buttons[0].disabled, "뽑은 뒤 값이 모자람")
 	assert_eq(_saved().diamonds, 30)

@@ -8,10 +8,12 @@ const PANEL_POS := Vector2(90, 400)
 const PANEL_SIZE := Vector2(900, 1120)
 const SCROLL_POS := Vector2(50, 130)
 const SCROLL_SIZE := Vector2(800, 850)
-const TILE := Vector2(220, 270)
+const TILE := Vector2(200, 250)
 const GAP := 30.0
 const COLS := 3
-const ICON := Vector2(180, 160)
+const ICON := Vector2(160, 132)
+## 카드 아래 어두운 띠 위까지만 글자 (칩 카드 틀)
+const LABEL_BOTTOM := 16.0
 const BOX_PX := 360.0
 ## 상자 단계 시간표 (초)
 const DROP_END := 0.3
@@ -25,6 +27,9 @@ const TILE_STEP := 0.12
 const TILE_POP := 0.3
 const RARE := 3
 const GLOW_SPIN := 0.6
+## 상자 단계는 바탕을 더 어둡게 (상자·빛줄기가 돋보이게)
+const DIM_BOX := 0.8
+const DIM_CARDS := 0.55
 ## 재화별 카드 틀 (165 §2). 카드는 등급 틀
 const KIND_KITS := {"gold": "card_yellow", "diamonds": "card_blue", "cores": "card_orange",
 		"relic_shards": "card_purple", "box": "card_green"}
@@ -38,6 +43,9 @@ var tiles: Array[Control] = []
 ## 카드에 담긴 항목 (보여 주는 순서)
 var shown: Array = []
 var list: Control
+## 빛나는 카드의 빛 (카드 번호 → BoxRays). 모든 카드 밑 한 층(glow_layer)에 있어 옆 카드를 덮지 않는다
+var glows: Dictionary = {}
+var glow_layer: Control
 var scroll: ScrollContainer
 var ok_button: Button
 var playing := false
@@ -64,6 +72,9 @@ func setup(p_ctx: MetaContext) -> void:
 	list.custom_minimum_size = Vector2(SCROLL_SIZE.x - 20, 0)
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(list)
+	glow_layer = Control.new()
+	glow_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(glow_layer)
 	ok_button = UiKit.button(panel, Vector2((PANEL_SIZE.x - 400) / 2.0, PANEL_SIZE.y - 124), Vector2(400, 100), tr("OK"), 40, "", &"PrimaryButton")
 	ok_button.pressed.connect(close)
 	box_layer = Control.new()
@@ -98,12 +109,17 @@ func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String =
 	for t in tiles:
 		t.queue_free()
 	tiles.clear()
+	for g in glows.values():
+		(g as Node).queue_free()
+	glows.clear()
 	rows.clear()
 	shown = LobbyModel.reveal_order(items, ctx.defs)
-	for i in shown.size():
-		_add_tile(i, shown[i])
 	var n_rows := ceili(shown.size() / float(COLS))
-	list.custom_minimum_size.y = n_rows * TILE.y + maxi(0, n_rows - 1) * GAP + 20
+	var grid_h := n_rows * TILE.y + maxi(0, n_rows - 1) * GAP
+	list.custom_minimum_size.y = grid_h + 20
+	var top := maxf(10.0, (SCROLL_SIZE.y - grid_h) / 2.0)  # 적으면 세로 가운데
+	for i in shown.size():
+		_add_tile(i, shown[i], _tile_pos(i, shown.size(), top))
 	scroll.scroll_vertical = 0
 	var tex: Texture2D = ShopLayout.art("box_" + box_id) if box_id != "" else null
 	_has_box = tex != null
@@ -149,9 +165,8 @@ func _process(delta: float) -> void:
 	if playing:
 		advance(delta)
 	# 빛나는 카드의 빛은 늘 천천히 돈다
-	for t in tiles:
-		if t.has_node("Glow"):
-			(t.get_node("Glow") as Control).rotation += delta * GLOW_SPIN
+	for g in glows.values():
+		(g as Control).rotation += delta * GLOW_SPIN
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -168,9 +183,17 @@ func _on_catcher_input(event: InputEvent) -> void:
 		skip()
 
 
-func _add_tile(i: int, item: Dictionary) -> void:
+## 줄마다 가로 가운데 (덜 찬 마지막 줄도)
+func _tile_pos(i: int, n: int, top: float) -> Vector2:
+	var row := i / COLS
+	var in_row := mini(COLS, n - row * COLS)
+	var left := (list.custom_minimum_size.x - (in_row * TILE.x + (in_row - 1) * GAP)) / 2.0
+	return Vector2(left + (i % COLS) * (TILE.x + GAP), top + row * (TILE.y + GAP))
+
+
+func _add_tile(i: int, item: Dictionary, pos: Vector2) -> void:
 	var t := Control.new()
-	t.position = Vector2((i % COLS) * (TILE.x + GAP) + 10, (i / COLS) * (TILE.y + GAP) + 10)
+	t.position = pos
 	t.size = TILE
 	t.pivot_offset = TILE / 2.0
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -179,12 +202,14 @@ func _add_tile(i: int, item: Dictionary) -> void:
 	var kit := _kit_of(item, rarity)
 	if rarity >= RARE:
 		var glow := BoxRays.new()
-		glow.name = "Glow"
-		glow.radius = TILE.y * 0.62
+		glow.radius = TILE.y * 0.72
 		glow.count = 10
-		glow.color = Color(ViewPalette.grade_color(mini(rarity, UiTheme.GRADE_KITS.size() - 1)), 0.7)
-		glow.position = TILE / 2.0
-		t.add_child(glow)
+		glow.fill = 0.55
+		glow.color = Color(ViewPalette.grade_color(mini(rarity, UiTheme.GRADE_KITS.size() - 1)), 0.9)
+		glow.position = t.position + TILE / 2.0
+		glow.visible = false
+		glow_layer.add_child(glow)
+		glows[i] = glow
 	var frame := Panel.new()
 	frame.name = "Frame"
 	frame.size = TILE
@@ -193,7 +218,7 @@ func _add_tile(i: int, item: Dictionary) -> void:
 	t.add_child(frame)
 	var icon := TextureRect.new()
 	icon.name = "Icon"
-	icon.position = Vector2((TILE.x - ICON.x) / 2.0, 14)
+	icon.position = Vector2((TILE.x - ICON.x) / 2.0, 12)
 	icon.size = ICON
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -201,10 +226,10 @@ func _add_tile(i: int, item: Dictionary) -> void:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture = _icon_of(item)
 	t.add_child(icon)
-	var l := UiKit.label(t, Vector2(8, ICON.y + 14), Vector2(TILE.x - 16, TILE.y - ICON.y - 26), 28, HORIZONTAL_ALIGNMENT_CENTER)
+	var ly := 12 + ICON.y
+	var l := UiKit.label(t, Vector2(8, ly), Vector2(TILE.x - 16, TILE.y - LABEL_BOTTOM - ly), 28, HORIZONTAL_ALIGNMENT_CENTER)
 	l.theme = UiTheme.shared()  # 등급 색 틀 위: 흰 글자 + 외곽선
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = LobbyModel.item_text(item, ctx.vd)
 	_fit_two_lines(l)
 	rows.append(l)
@@ -240,19 +265,49 @@ static func _load(path: String) -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else null
 
 
-## 두 줄 안에 들어가게 글자를 줄인다 (165 §2)
+## 두 줄 안에 들어가게 띄어쓰기에서만 줄을 바꾸고, 넘치면 글자를 줄인다 (165 §2).
+## 글꼴 자동 줄바꿈은 한글 낱말 가운데서도 끊어서 ("도핑재료 카/드") 직접 나눈다
 func _fit_two_lines(l: Label) -> void:
-	var fs := UiTheme.fs(28)
 	var font := l.get_theme_font(&"font")
-	while fs > 18 and font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, l.size.x, fs).y > l.size.y:
+	var src := l.text
+	var fs := UiTheme.fs(28)
+	var lines := _wrap_words(src, font, fs, l.size.x)
+	while fs > 18 and (lines.size() > 2 or not _lines_fit(lines, font, fs, l.size.x)):
 		fs -= 2
+		lines = _wrap_words(src, font, fs, l.size.x)
+	if lines.size() > 2:  # 가장 작아도 넘치면 뒤를 둘째 줄에 모은다
+		lines = [lines[0], " ".join(lines.slice(1))]
+	l.text = "\n".join(lines)
 	l.add_theme_font_size_override("font_size", fs)
+
+
+static func _wrap_words(text: String, font: Font, fs: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var cur := ""
+	for w in text.split(" ", false):
+		var next := w if cur == "" else cur + " " + w
+		if cur != "" and font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+			out.append(cur)
+			cur = w
+		else:
+			cur = next
+	if cur != "":
+		out.append(cur)
+	return out
+
+
+static func _lines_fit(lines: PackedStringArray, font: Font, fs: int, width: float) -> bool:
+	for line in lines:
+		if font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+			return false
+	return true
 
 
 ## 시간 _t에 맞춰 상자·빛·카드를 놓는다
 func _apply() -> void:
 	var t := _t
 	var in_box := _has_box and t < BOX_END
+	_dim.color.a = DIM_BOX if in_box else DIM_CARDS
 	panel.visible = not in_box
 	box_art.visible = in_box
 	var c := size / 2.0
@@ -268,6 +323,8 @@ func _apply() -> void:
 		var k := (t - start - i * TILE_STEP) / TILE_POP
 		var tile := tiles[i]
 		tile.visible = k > 0.0
+		if glows.has(i):
+			(glows[i] as Control).visible = tile.visible
 		if not tile.visible:
 			continue
 		last_shown = i
@@ -277,6 +334,9 @@ func _apply() -> void:
 		var s := lerpf(0.2, peak, k / 0.6) if k < 0.6 else lerpf(peak, 1.0, (k - 0.6) / 0.4)
 		tile.scale = Vector2(s, s)
 		tile.modulate.a = minf(1.0, k / 0.4)
+		if glows.has(i):
+			(glows[i] as Control).scale = Vector2(s, s)
+			(glows[i] as Control).modulate.a = tile.modulate.a
 	# 새 카드가 나오면 창 안에서 따라 내려간다
 	if playing and last_shown >= 0:
 		var bottom := tiles[last_shown].position.y + TILE.y + 20
