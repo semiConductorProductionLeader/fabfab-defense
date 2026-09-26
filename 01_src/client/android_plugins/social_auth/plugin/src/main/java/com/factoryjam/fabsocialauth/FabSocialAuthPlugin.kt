@@ -1,6 +1,7 @@
 package com.factoryjam.fabsocialauth
 
 import android.os.CancellationSignal
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.credentials.CredentialManagerCallback
@@ -23,6 +24,10 @@ import org.godotengine.godot.plugin.UsedByGodot
  */
 class FabSocialAuthPlugin(godot: Godot) : GodotPlugin(godot) {
 
+    companion object {
+        private const val TAG = "FabSocialAuth"
+    }
+
     override fun getPluginName() = "FabSocialAuth"
 
     override fun getPluginSignals(): Set<SignalInfo> = setOf(
@@ -37,33 +42,47 @@ class FabSocialAuthPlugin(godot: Godot) : GodotPlugin(godot) {
             return
         }
         act.runOnUiThread {
-            val option = GetSignInWithGoogleOption.Builder(serverClientId).setNonce(nonce).build()
-            val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-            CredentialManager.create(act).getCredentialAsync(
-                act, request, CancellationSignal(), ContextCompat.getMainExecutor(act),
-                object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
-                    override fun onResult(result: GetCredentialResponse) {
-                        val c = result.credential
-                        if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                            try {
-                                done(true, GoogleIdTokenCredential.createFrom(c.data).idToken, "")
-                            } catch (e: Exception) {
-                                done(false, "", "SIGN_IN_FAILED")
-                            }
-                        } else {
+            // UI 스레드에서 던지면 앱이 죽는다 → 실패 신호로 (최종 리뷰 M2)
+            try {
+                start(act, serverClientId, nonce)
+            } catch (e: Exception) {
+                Log.w(TAG, "sign-in start failed", e)
+                done(false, "", "SIGN_IN_FAILED")
+            }
+        }
+    }
+
+    private fun start(act: android.app.Activity, serverClientId: String, nonce: String) {
+        val option = GetSignInWithGoogleOption.Builder(serverClientId).setNonce(nonce).build()
+        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+        CredentialManager.create(act).getCredentialAsync(
+            act, request, CancellationSignal(), ContextCompat.getMainExecutor(act),
+            object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                override fun onResult(result: GetCredentialResponse) {
+                    val c = result.credential
+                    if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                        try {
+                            done(true, GoogleIdTokenCredential.createFrom(c.data).idToken, "")
+                        } catch (e: Exception) {
+                            Log.w(TAG, "bad google credential", e)
                             done(false, "", "SIGN_IN_FAILED")
                         }
+                    } else {
+                        Log.w(TAG, "unexpected credential ${c.type}")
+                        done(false, "", "SIGN_IN_FAILED")
                     }
+                }
 
-                    override fun onError(e: GetCredentialException) {
-                        done(false, "", when (e) {
-                            is GetCredentialCancellationException -> "CANCELLED"
-                            is NoCredentialException -> "NO_CREDENTIAL"
-                            else -> "SIGN_IN_FAILED"
-                        })
-                    }
-                })
-        }
+                override fun onError(e: GetCredentialException) {
+                    // 콘솔 SHA-1 누락 등은 여기로 온다: logcat -s FabSocialAuth (최종 리뷰 M3)
+                    Log.w(TAG, "${e.type}: ${e.message}")
+                    done(false, "", when (e) {
+                        is GetCredentialCancellationException -> "CANCELLED"
+                        is NoCredentialException -> "NO_CREDENTIAL"
+                        else -> "SIGN_IN_FAILED"
+                    })
+                }
+            })
     }
 
     /** 신호는 Godot 스레드에서 */
