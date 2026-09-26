@@ -377,3 +377,21 @@ func test_backdrop_wall_is_muted() -> void:
 	if v._backdrop:
 		assert_eq(v._backdrop.get_size() * MapView.BACKDROP_SCALE, Vector2(1080, 1216), "맵 영역 전체")
 
+
+## 169 §1: 틀 귀퉁이는 판 안쪽 둥근 모서리에 닿을 때만 둥글게 (네 모서리 칸마다 하나, 합침·갈라짐 칸은 없음)
+func test_turntable_frame_rounds_board_corners() -> void:
+	var solo := TestSim.defs().solo_map
+	for pair in [[map, 0, 4], [map, 1, 4], [solo, 0, 4]]:
+		var m: MapModel = pair[0]
+		var v := MapView.new()
+		add_child_autofree(v)
+		v.setup(m, ViewTransform.for_player(m, pair[1]), pair[1])
+		var rounded := 0
+		for t in v.chip_tiles():
+			var radii := v.turntable_corner_radii(t)
+			var n := radii.count(MapView.INNER_RADIUS)
+			assert_lte(n, 1, "칸 %d" % t)
+			rounded += n
+		assert_eq(rounded, pair[2], "판 네 모서리")
+	assert_eq(MapView.INNER_RADIUS, 28 - MapView.FRAME_BORDER)
+

@@ -54,6 +54,8 @@ const PARTNER_LINE := Color("f6b977")
 ## 구역 섬 앞면 높이, 판 윗면 테두리, 바깥 바닥 체크 한 칸
 const ZONE_SIDE := 22
 const FRAME_BORDER := 10
+## 판 윗면 안쪽 모서리 반지름 (윗면 상자 모서리 28 − 윗테 FRAME_BORDER)
+const INNER_RADIUS := 18
 ## 판 바깥 둘레 선 두께 (사방, 앞면 아래 포함)
 const FRAME_RIM_W := 4.0
 const GROUND_TILE := 128.0
@@ -111,6 +113,8 @@ var _board_box: StyleBoxFlat
 ## 받침 바깥 짙은 코랄 둘레 (167 §3-1)
 var _rim_box: StyleBoxFlat
 var _zone_box := StyleBoxFlat.new()
+## 회전판 틀 (판 안쪽 둥근 모서리에 닿는 귀퉁이만 둥글게, 169 §1)
+var _turn_box := StyleBoxFlat.new()
 var _active_box: StyleBoxFlat
 
 
@@ -134,6 +138,7 @@ func _init() -> void:
 	_board_box.set_border_width_all(FRAME_BORDER)
 	_board_box.set_corner_radius_all(28)
 	_zone_box.set_corner_radius_all(18)
+	_turn_box.bg_color = BELT_RAIL
 	_zone_box.border_width_bottom = ZONE_SIDE
 	_zone_box.shadow_color = Color(0, 0, 0, 0.2)
 	_zone_box.shadow_size = 10
@@ -468,6 +473,19 @@ func turntable_rect(t: int) -> Rect2:
 	return _tile_rect(t).intersection(vt.map_rect().grow(-FRAME_BORDER))
 
 
+## 회전판 틀 귀퉁이 반지름 [왼위, 오른위, 오른아래, 왼아래]: 판 안쪽 모서리와 겹치는 귀퉁이만 INNER_RADIUS
+## (네모 틀이 판 윗테의 둥근 모서리 위로 튀어나오지 않게, 169 §1)
+func turntable_corner_radii(t: int) -> Array[int]:
+	var fr := turntable_rect(t)
+	var inner := vt.map_rect().grow(-FRAME_BORDER)
+	var corners := [fr.position, Vector2(fr.end.x, fr.position.y), fr.end, Vector2(fr.position.x, fr.end.y)]
+	var ic := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
+	var out: Array[int] = []
+	for k in 4:
+		out.append(INNER_RADIUS if (corners[k] as Vector2).is_equal_approx(ic[k]) else 0)
+	return out
+
+
 ## 회전판 원판이 내접하는 사각형 = 틀을 레일 폭만큼 줄인 것 → 원 가장자리 = 양쪽 벨트 레일 안쪽 선 (169 §1)
 func turntable_disk(t: int) -> Rect2:
 	return turntable_rect(t).grow(-RAIL_W)
@@ -476,7 +494,12 @@ func turntable_disk(t: int) -> Rect2:
 ## 회전판 칸 (169 §1): 강철 틀(벨트 레일이 이어짐)·귀퉁이 놋쇠 볼트 → 벨트 폭에 맞춘 원판 + 가운데 빛나는 칩(빛·반짝이, 167 §3-2) + 도는 볼트 넷 (77 §4-2)
 func _draw_turntable(t: int, _inner: Rect2, i: int) -> void:
 	var fr := turntable_rect(t)
-	draw_rect(fr, BELT_RAIL)
+	var radii := turntable_corner_radii(t)
+	_turn_box.corner_radius_top_left = radii[0]
+	_turn_box.corner_radius_top_right = radii[1]
+	_turn_box.corner_radius_bottom_right = radii[2]
+	_turn_box.corner_radius_bottom_left = radii[3]
+	draw_style_box(_turn_box, fr)
 	for p in [fr.position, Vector2(fr.end.x, fr.position.y), Vector2(fr.position.x, fr.end.y), fr.end]:
 		var q: Vector2 = p + (fr.get_center() - p).sign() * (RAIL_W / 2.0 + 4.0)
 		var b := Rect2(q - Vector2(ROLLER, ROLLER) / 2.0, Vector2(ROLLER, ROLLER))
