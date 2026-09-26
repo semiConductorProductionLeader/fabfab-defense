@@ -704,3 +704,25 @@ func test_switch_refused_while_requests_pending() -> void:
 	assert_eq(got, [false])
 	var ops: Array = conns.back().sent.map(func(m: Dictionary) -> String: return str(m.get("op", "")))
 	assert_does_not_have(ops, "switch")
+
+
+## 187 §3: 로그인 창 실패 코드는 그대로, 연결 중 다시 부르면 BUSY (nonce를 다시 받지 않는다)
+func test_link_social_passes_sign_in_code_and_busy() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var auth := SocialAuth.new()
+	c.social = auth
+	var got := []
+	c.link_social("google", func(res: Dictionary) -> void: got.append(res))
+	c.link_social("google", func(res: Dictionary) -> void: got.append(res))
+	assert_eq(got, [{"ok": false, "code": "BUSY", "ticket": ""}], "연결 중")
+	c.advance(0.016)
+	var nonces: Array = conns.back().sent.filter(func(m: Dictionary) -> bool: return m.get("op") == "nonce")
+	assert_eq(nonces.size(), 1)
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": true, "nonce": "n1"})
+	c.advance(0.016)
+	assert_eq(got[1], {"ok": false, "code": "SIGN_IN_FAILED", "ticket": ""}, "기본 SocialAuth의 실패 코드")
+	c.link_social("google", func(res: Dictionary) -> void: got.append(res))
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "nonce", "끝난 뒤엔 다시 된다")

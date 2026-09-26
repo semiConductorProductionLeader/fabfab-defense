@@ -13,6 +13,6 @@ func providers() -> Array:
 
 func sign_in(_provider: String, nonce: String, cb: Callable) -> void:
 	if cancel:
-		cb.call(false, "")
+		cb.call(false, "CANCELLED")
 	else:
 		cb.call(true, "fake:%s:%s" % [sub, nonce])

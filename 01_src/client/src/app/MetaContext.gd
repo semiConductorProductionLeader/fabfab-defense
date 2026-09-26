@@ -53,6 +53,8 @@ var mails: Array = []
 var social: SocialAuth = SocialAuth.new()
 ## 이 계정에 연결된 제공자 ("google", "apple")
 var linked: Array = []
+## 계정 연결 중 (nonce → 로그인 창 → link). 다시 누르면 BUSY
+var _linking := false
 
 
 static func create_default() -> MetaContext:
@@ -270,15 +272,22 @@ func link_social(provider: String, cb: Callable) -> void:
 	if server == null:
 		cb.call({"ok": false, "code": "OFFLINE", "ticket": ""})
 		return
+	# 연결 중 다시 누르면 nonce를 또 받지 않는다 (187 §3)
+	if _linking:
+		cb.call({"ok": false, "code": "BUSY", "ticket": ""})
+		return
+	_linking = true
 	server.auth("nonce", {}, func(ok: bool, m: Dictionary) -> void:
 		if not ok:
 			_link_done(cb, false, m)
 			return
-		social.sign_in(provider, str(m.get("nonce", "")), func(signed: bool, token: String) -> void:
+		social.sign_in(provider, str(m.get("nonce", "")), func(signed: bool, token_or_code: String) -> void:
 			if not signed:
-				cb.call({"ok": false, "code": "CANCELLED", "ticket": ""})
+				_linking = false
+				var code := token_or_code if token_or_code != "" else "CANCELLED"
+				cb.call({"ok": false, "code": code, "ticket": ""})
 				return
-			server.auth("link", {"provider": provider, "id_token": token}, func(ok2: bool, m2: Dictionary) -> void:
+			server.auth("link", {"provider": provider, "id_token": token_or_code}, func(ok2: bool, m2: Dictionary) -> void:
 				if ok2 and m2.get("linked") is Array:
 					linked = m2["linked"]
 					account_changed.emit()
@@ -286,6 +295,7 @@ func link_social(provider: String, cb: Callable) -> void:
 
 
 func _link_done(cb: Callable, ok: bool, m: Dictionary) -> void:
+	_linking = false
 	_note_failure(m)
 	cb.call({"ok": ok, "code": str(m.get("code", "")), "ticket": str(m.get("ticket", ""))})
 
