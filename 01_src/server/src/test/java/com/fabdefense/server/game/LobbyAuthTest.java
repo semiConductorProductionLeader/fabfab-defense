@@ -192,4 +192,21 @@ class LobbyAuthTest {
         plain.handle(c, j("{'t':'auth','id':3,'op':'nonce'}"));
         assertEquals("PROVIDER_OFF", c.last("auth_result").get("code"));
     }
+
+    /** 최종 리뷰 I3: 판 중에는 계정을 바꾸지 않는다 (나가기 제재·판 기록이 다른 계정으로 갈라진다) */
+    @Test
+    void switchRefusedInMatch() {
+        FakeClient old = guest();
+        link(old, "google", "g1");
+        FakeClient a = guest();
+        FakeClient b = guest();
+        String ticket = (String) link(a, "google", "g1").get("ticket");
+        lobby.handle(a, findRandom(0));
+        lobby.handle(b, findRandom(0));
+        assertNotNull(a.last("matched"));
+        Map<String, Object> r = auth(a, "'op':'switch','ticket':'" + ticket + "'");
+        assertEquals(false, r.get("ok"));
+        assertEquals("IN_MATCH", r.get("code"));
+        assertEquals(List.of(), store.keyHashes(accountOf(old)), "새 기기 키를 만들지 않는다");
+    }
 }

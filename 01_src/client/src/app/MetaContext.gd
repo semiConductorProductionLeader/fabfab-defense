@@ -291,8 +291,9 @@ func _link_done(cb: Callable, ok: bool, m: Dictionary) -> void:
 
 
 ## 표의 계정으로 바꾼다 (181 §4). 성공이면 계정 정보는 ServerMeta가 저장했고, 프로필·우편·연결 상태를 다시 받는다. cb(ok)
+## 기다리는 요청(판 결과 등)이 있으면 바꾸지 않는다: 보상이 버린 게스트로 가고 옛 프로필이 새 계정을 덮는다 (최종 리뷰 I2)
 func switch_account(ticket: String, cb: Callable) -> void:
-	if server == null:
+	if server == null or not server.can_switch():
 		cb.call(false)
 		return
 	server.auth("switch", {"ticket": ticket}, func(ok: bool, m: Dictionary) -> void:

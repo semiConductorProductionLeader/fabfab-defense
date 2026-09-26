@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * OIDC ID 토큰 검사 (181 §2): RS256 서명(제공자 JWKS), iss, aud, exp(오차 60초), sub.
- * nonce 비교는 부르는 쪽(SocialLogin)이 한다.
+ * nonce 비교는 부르는 쪽(SocialLogin)이 한다. 가짜 토큰은 fakeTokens이고 그 제공자에 실제 설정이 없을 때만.
  */
 public final class OidcVerifier implements IdTokenVerifier {
     public static final String GOOGLE = "google";
@@ -81,7 +81,8 @@ public final class OidcVerifier implements IdTokenVerifier {
 
     @Override
     public Verified verify(String provider, String idToken) throws AuthFailure {
-        if (fakeTokens && idToken.startsWith("fake:")) {
+        // 실제 클라이언트 id가 있는 제공자는 가짜를 받지 않는다: 가짜 sub로 진짜 외부 계정을 가로채지 못하게 (최종 리뷰 I1)
+        if (fakeTokens && idToken.startsWith("fake:") && !checkers.containsKey(provider)) {
             String[] parts = idToken.split(":", 3);
             if (parts.length != 3 || parts[1].isEmpty() || parts[1].length() > MAX_SUBJECT) {
                 throw new AuthFailure("BAD_TOKEN");

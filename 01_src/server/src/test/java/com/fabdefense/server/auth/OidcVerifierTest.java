@@ -94,4 +94,11 @@ class OidcVerifierTest {
         assertEquals("BAD_TOKEN", code(verifier(false), "google", "fake:dev:n9"));
         assertEquals("PROVIDER_OFF", code(verifier(false), "apple", "fake:dev:n9"));
     }
+
+    /** 최종 리뷰 I1: 실제 클라이언트 id가 있는 제공자는 가짜 토큰을 받지 않는다 (진짜 외부 계정을 가짜 sub로 가로채지 못하게) */
+    @Test
+    void fakeTokensRefusedForConfiguredProvider() throws Exception {
+        assertEquals("BAD_TOKEN", code(verifier(true), "google", "fake:real-google-sub:n9"));
+        assertEquals("apple", verifier(true).verify("apple", "fake:dev:n9").provider(), "설정 없는 제공자는 개발용으로 받는다");
+    }
 }

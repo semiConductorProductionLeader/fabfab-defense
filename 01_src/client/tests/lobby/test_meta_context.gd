@@ -687,3 +687,20 @@ func test_switch_account_reloads() -> void:
 	conns.back().push({"t": "profile", "rev": 50, "data": _json(server.to_dict())})
 	c.advance(0.016)
 	assert_eq(c.profile.gold, 9999, "바꾼 계정의 프로필")
+
+
+## 최종 리뷰 I2: 판 결과처럼 기다리는 요청이 있으면 계정을 바꾸지 않는다 (보상이 버린 게스트로 가고, 옛 프로필이 새 계정을 덮는다)
+func test_switch_refused_while_requests_pending() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.match_reward("M1", {"version": 1, "final_turn": 5}, {"outcome": SimConst.Outcome.WIN, "wave_reached": 3}, false,
+		func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "match_result")
+	var got := []
+	c.switch_account("tk", func(ok: bool) -> void: got.append(ok))
+	c.advance(0.016)
+	assert_eq(got, [false])
+	var ops: Array = conns.back().sent.map(func(m: Dictionary) -> String: return str(m.get("op", "")))
+	assert_does_not_have(ops, "switch")

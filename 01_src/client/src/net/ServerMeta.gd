@@ -72,6 +72,16 @@ func auth(op: String, args: Dictionary, cb: Callable) -> void:
 	_retry_at = 0
 
 
+## 계정을 바꿔도 되나 (최종 리뷰 I2): 프로필을 싣고 올 요청(meta·profile_get)이 남아 있지 않다.
+## 남아 있으면 그 답(옛 계정 프로필)이 새 계정을 덮고, 판 결과 보상은 버린 게스트로 간다. 우편 목록·auth는 괜찮다
+func can_switch() -> bool:
+	for q in _queue + _waiting:
+		var t: String = q["msg"]["t"]
+		if t == "profile_get" or (t == "meta" and q["msg"]["op"] != "mail_list"):
+			return false
+	return true
+
+
 func is_idle() -> bool:
 	return _queue.is_empty() and _waiting.is_empty()
 

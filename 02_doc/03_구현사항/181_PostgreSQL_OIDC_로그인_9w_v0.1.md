@@ -42,7 +42,8 @@
 - 계정은 **`(제공자, sub)`** 로만 알아본다. 이메일·이름은 받지도 저장하지도 않는다.
 - 공개 키는 가져와서 캐시한다 (nimbus-jose-jwt `JWKSourceBuilder`). 토큰 검사는 Lobby 잠금 밖에서 한다 (네트워크).
 - **가짜 토큰 (개발):** `auth.fake-tokens`가 켜져 있으면 `fake:<sub>:<nonce>` 모양의 토큰을 서명 없이 받는다 (결제의 `econ.fake-receipts`와 같은 방식, 37 §3). 운영 설정에서는 끈다.
-- 제공자의 클라이언트 id가 비어 있으면 그 제공자는 꺼져 있다 (`PROVIDER_OFF`). 가짜 토큰은 클라이언트 id와 상관없다.
+  - 실제 클라이언트 id가 설정된 제공자는 가짜 토큰을 받지 않는다. 가짜 sub로 진짜 외부 계정을 가로채지 못하게 한다 (최종 리뷰 I1).
+- 제공자의 클라이언트 id가 비어 있으면 그 제공자는 꺼져 있다 (`PROVIDER_OFF`). 단, 가짜 토큰이 켜져 있으면 가짜 토큰은 받는다.
 
 ## 3. 저장소 (29 §3에 더함)
 
@@ -82,7 +83,7 @@ CREATE TABLE IF NOT EXISTS account_keys (
 
 → {t: "auth", id, op: "switch", ticket}
 ← {t: "auth_result", id, ok: true, account_id, secret}
-← {t: "auth_result", id, ok: false, code: "BAD_TICKET"}
+← {t: "auth_result", id, ok: false, code: "BAD_TICKET" | "IN_MATCH"}
 ```
 
 - **nonce:** 계정마다 하나. 10분 동안 쓸 수 있고, `link` 한 번에 (맞든 틀리든) 없어진다. 새로 받으면 앞의 것은 버린다. 계정에 묶여 있어 로그인 창을 보는 동안 연결이 끊겨도 된다 (ServerMeta는 쉬면 연결을 닫는다).
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS account_keys (
   - 표는 그것을 받은 계정에서만, 10분 동안, 한 번만 쓸 수 있다.
   - 서버가 대상 계정에 **새 기기 키**를 만들어 `account_id`·`secret`으로 돌려준다.
   - 이 연결의 로그인은 곧바로 대상 계정으로 바뀐다 (대기열·방에서 먼저 뺀다).
+  - 판 중인 연결은 바꾸지 않는다: `IN_MATCH` (표는 남는다). 나가기 제재와 판 기록이 두 계정으로 갈라지지 않게 한다 (최종 리뷰 I3).
   - 원래 게스트 계정은 지우지 않는다 (다시 쓸 방법은 없다).
 - nonce와 표는 서버 메모리에만 둔다. 서버를 다시 켜면 사라지고, 앱이 처음부터 다시 한다.
 - 값 검사: `provider`는 두 값 중 하나, `id_token`은 8192자 이하, `ticket`은 64자 이하 글자. 틀리면 `BAD_REQUEST`.
@@ -114,6 +116,7 @@ CREATE TABLE IF NOT EXISTS account_keys (
   - `refresh_account()`: `status`로 `linked`를 채운다.
   - `link_social(provider, cb)`: `nonce` → `SocialAuth.sign_in` → `link`. `cb({ok, code, ticket})`. 로그인 창을 닫으면 `code = "CANCELLED"`.
   - `switch_account(ticket, cb)`: 성공이면 새 계정 정보를 `AccountStore`에 저장하고 프로필·우편·연결 상태를 다시 받는다. `cb(ok)`.
+    - 프로필을 싣고 올 요청(`meta`(우편 목록 빼고)·`profile_get`)이 남아 있으면 보내지 않고 실패한다 (`ServerMeta.can_switch`). 그 답이 새 계정을 덮고, 판 결과 보상이 버린 게스트로 가기 때문이다 (최종 리뷰 I2).
 - **설정 창 (15 §5):**
   - `can_link()`이면 "계정" 줄에 제공자 버튼을 둔다. iOS는 애플·구글 둘, 안드로이드는 구글 하나 (애플 심사: 다른 소셜 로그인을 넣으면 애플 로그인도 넣는다).
   - 버튼 글: 연결 전 "구글로 연결" / 연결 뒤 "구글 연결됨 ✓" (누를 수 없음).

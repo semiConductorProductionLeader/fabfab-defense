@@ -371,3 +371,17 @@ func test_auth_failure_passes_code() -> void:
 	assert_false(calls[0][0])
 	assert_eq(calls[0][1]["ticket"], "tk")
 	assert_eq(accounts.creds(URL)["account_id"], "ABCDEFGHJK", "실패면 계정 그대로")
+
+
+## 최종 리뷰 I2: 프로필을 싣고 올 요청(meta·profile_get)이 남아 있으면 계정을 바꾸지 않는다. 우편 목록·auth는 괜찮다
+func test_can_switch_only_without_profile_requests() -> void:
+	sm.start()
+	assert_false(sm.can_switch(), "부팅 profile_get이 남음")
+	_boot()
+	assert_true(sm.can_switch())
+	sm.request("mail_list", {}, _cb)
+	sm.auth("status", {}, _cb)
+	sm.advance(0.016)
+	assert_true(sm.can_switch(), "우편 목록·auth는 프로필을 바꾸지 않는다")
+	sm.request("match_result", {"match_id": "M"}, _cb)
+	assert_false(sm.can_switch())

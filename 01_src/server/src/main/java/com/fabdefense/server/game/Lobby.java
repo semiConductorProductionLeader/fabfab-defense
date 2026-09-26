@@ -189,6 +189,10 @@ public class Lobby {
                 case "nonce" -> c.send(authOk(a, "nonce", social.nonce(account)));
                 case "link" -> c.send(authOk(a, "linked", social.link(account, a.provider(), a.idToken())));
                 case "switch" -> {
+                    // 판 중에는 바꾸지 않는다: 나가기 제재·판 기록이 두 계정으로 갈라진다 (최종 리뷰 I3)
+                    if (st.match != null) {
+                        throw new AuthFailure("IN_MATCH");
+                    }
                     Accounts.Credentials cr = social.switchTo(account, a.ticket());
                     switchLocked(c, st, cr.accountId());
                     c.send(Messages.msg("auth_result", "id", a.id(), "ok", true, "account_id", cr.accountId(),
