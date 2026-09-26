@@ -43,6 +43,8 @@ var licenses: LicenseOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
+## 웨이퍼 충전 창 (119 §4)
+var wafer_overlay: WaferOverlay
 ## 진행 중인 게임 [돌아가기] [버리기] (27 §6)
 var resume_dialog: ConfirmOverlay
 var reconnect: ReconnectOverlay
@@ -91,6 +93,8 @@ func _init(p_ctx: MetaContext) -> void:
 	probability = ProbabilityOverlay.new()
 	probability.setup(ctx)
 	confirm = ConfirmOverlay.new()
+	wafer_overlay = WaferOverlay.new()
+	wafer_overlay.setup(ctx)
 	resume_dialog = ConfirmOverlay.new()
 	resume_dialog.ok_button.text = tr("RESUME_BACK")
 	resume_dialog.cancel_button.text = tr("RESUME_DISCARD")
@@ -106,13 +110,15 @@ func _init(p_ctx: MetaContext) -> void:
 	shop_tab.setup(ctx, self)
 	pass_tab.setup(ctx, self)
 	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, box_result,
-			probability, confirm, resume_dialog, reconnect, toast]:
+			probability, wafer_overlay, confirm, resume_dialog, reconnect, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
 	settings_button.pressed.connect(settings.open)
+	battle_tab.wafers_pressed.connect(open_wafers)
 	settings.license_requested.connect(licenses.open)
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
+	ctx.matchmaker.failed.connect(_on_match_failed)
 	matchmaking.matched.connect(func(lp: int) -> void: play_requested.emit("random", lp))
 	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
@@ -237,6 +243,17 @@ func _purchase(id: String) -> void:
 
 
 ## 서버에 닿지 않은 동작 (구현사항 37 §7). 거절(DENIED)은 조용히 받은 프로필로 다시 그린다
+## 서버 매칭이 웨이퍼 부족으로 거절 (기기 표시가 늦었을 때): 매칭 창을 닫고 웨이퍼 창, 서버 프로필로 맞춘다
+func _on_match_failed(reason: String) -> void:
+	if reason != "NO_WAFERS":
+		return
+	for o: Control in [matchmaking, friend_room]:
+		if o.visible:
+			o.close()
+	ctx.refresh_profile()
+	open_wafers()
+
+
 func _on_request_failed(_code: String) -> void:
 	toast.show_text(tr("SERVER_UNREACHABLE"))
 
@@ -309,6 +326,11 @@ func _on_reconnect_leave() -> void:
 ## 모드 버튼 / 협동 다시 하기. 새 판을 시작하면 돌아갈 판은 버린다 (한 번에 한 판)
 func open_mode(mode: String) -> void:
 	ctx.resume.clear()
+	# 튜토리얼 판은 웨이퍼를 쓰지 않는다. 그 밖은 모자라면 판 대신 충전 창 (119 §4)
+	var tutorial := mode == "random" and ctx.needs_tutorial()
+	if not tutorial and not ctx.can_play():
+		open_wafers()
+		return
 	match mode:
 		"solo":
 			play_requested.emit("solo", 0)
@@ -320,6 +342,10 @@ func open_mode(mode: String) -> void:
 				matchmaking.begin()
 		"friend":
 			friend_room.begin()
+
+
+func open_wafers() -> void:
+	wafer_overlay.open_overlay()
 
 
 func _process(delta: float) -> void:

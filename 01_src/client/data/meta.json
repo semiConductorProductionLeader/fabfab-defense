@@ -403,7 +403,8 @@
     "daily": {
       "double_reward": -1,
       "free_box": 1,
-      "gold": 3
+      "gold": 3,
+      "wafers": 2
     },
     "gold_amount": 200,
     "free_box_id": "normal"
@@ -504,6 +505,7 @@
       "grants": []
     }
   ],
+  "wafers": {"max": 30, "cost": 5, "regen_sec": 360, "ad_amount": 5, "refill_diamonds": 50, "refill_amount": 30, "cap": 999},
   "daily_shop": {"slots": [
     {"cost_kind": "free", "cost": 0, "kind": "cards", "grade": 0, "count": 5},
     {"cost_kind": "gold", "cost": 250, "kind": "cards", "grade": 0, "count": 10},

@@ -104,10 +104,41 @@ public final class Economy {
         return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), levels);
     }
 
-    /** 협동 매칭 성립 (Lobby.start): 장부에 넣는다. accounts는 자리 순서 */
+    /** 협동 매칭 요청 전 (119 §3): 판 하나를 시작할 웨이퍼가 있나 */
+    public boolean canStartCoop(String account) {
+        synchronized (lock(account)) {
+            return MetaRules.waferCount(load(account).doc(), data, nowSec()) >= MetaRules.wafer(data, "cost");
+        }
+    }
+
+    /** 협동 매칭 성립 (Lobby.start, Lobby 잠금 안): 장부에 넣는다. accounts는 자리 순서 (메모리뿐) */
     public void coopStarted(String id, String version, Map<String, Object> config, int difficulty, MatchLog matchLog,
             List<String> accounts) {
         book.add(id, version, config, false, difficulty, matchLog, accounts);
+    }
+
+    /**
+     * 협동 판 웨이퍼 (119 §3): Lobby 잠금이 풀린 뒤 같은 스레드에서 (29 §3) 자리마다 계정 잠금 → 쓰기 → 저장 → 그 자리
+     * 연결에 profile. 검증 실행기를 쓰지 않는다 (대기열이 차면 공짜 판이 되므로, 8q 리뷰 I2).
+     */
+    public void coopSpend(String id, List<String> accounts, List<? extends Client> clients) {
+        for (int i = 0; i < accounts.size(); i++) {
+            try {
+                send(clients.get(i), spendCoop(accounts.get(i)));
+            } catch (RuntimeException ex) {
+                log.warn("coop wafer spend failed, match {} seat {}", id, i, ex);
+            }
+        }
+    }
+
+    private Map<String, Object> spendCoop(String account) {
+        synchronized (lock(account)) {
+            Loaded l = load(account);
+            MetaRules.waferSpendClamped(l.doc(), data, nowSec());
+            long rev = l.rev() + 1;
+            save(account, rev, l.doc());
+            return msg("profile", "rev", rev, "data", l.doc().toMap());
+        }
     }
 
     // ---- 요청 ----
@@ -134,10 +165,12 @@ public final class Economy {
             case "pass_claim" -> locked(account, op.id(),
                     p -> items(MetaRules.claimPass(p, data, now, op.n(), op.flag(), rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
-                    : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng)));
+                    : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng, now)));
             case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
             case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), op.flag(), now));
             // 화면이 본 날과 서버의 날이 다르면 (자정 무렵·기기 시계) 다른 품목에 값을 받지 않는다 (리뷰 I-1)
+            case "wafer_refill" -> locked(account, op.id(),
+                    p -> MetaRules.waferRefill(p, data, now) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
             case "tutorial_reward" -> locked(account, op.id(), p -> items(MetaRules.grantTutorial(p, data, rng)));
             case "daily_buy" -> locked(account, op.id(), p -> op.day() != MetaRules.dailyIndex(now, dayOffset())
                     ? Outcome.fail("DENIED")
@@ -172,6 +205,9 @@ public final class Economy {
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
     private Outcome soloStart(String account, String version, ProfileDoc p, int difficulty, boolean tutorial, long now) {
+        if (!MetaRules.waferSpend(p, data, now)) {
+            return Outcome.fail("NO_WAFERS"); // 119 §3: 장부에 넣지 않는다
+        }
         MetaRules.SlotMeta s = MetaRules.slotMeta(p, data, now);
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("seed_value", 1 + rng.nextInt(2147483646));
@@ -186,7 +222,8 @@ public final class Economy {
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("match_id", id);
         extra.put("config", config);
-        return Outcome.same(extra);
+        return Outcome.ok(extra); // 웨이퍼를 썼으므로 저장
+
     }
 
     // ---- 판 결과 (37 §4) ----

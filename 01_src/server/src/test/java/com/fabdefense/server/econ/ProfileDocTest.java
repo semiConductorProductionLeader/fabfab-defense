@@ -83,4 +83,15 @@ class ProfileDocTest {
         assertEquals(0, empty.gold);
         assertEquals(-1, empty.passSeason);
     }
+
+    /** 119 §2: 옛 저장(필드 없음) = −1 (가득), 값은 왕복 */
+    @Test
+    void wafersDefaultFullAndRoundTrip() {
+        assertEquals(-1L, ProfileDoc.fromJson(tree("{\"gold\":1}")).toMap().get("wafers"));
+        assertEquals(-1L, ProfileDoc.start(TestEcon.DATA).toMap().get("wafers"));
+        Map<String, Object> m = ProfileDoc.fromJson(tree("{\"wafers\":12,\"wafer_at\":345}")).toMap();
+        assertEquals(12L, m.get("wafers"));
+        assertEquals(345L, m.get("wafer_at"));
+        assertEquals(-1L, ProfileDoc.fromJson(tree("{\"wafers\":-7}")).toMap().get("wafers"));
+    }
 }

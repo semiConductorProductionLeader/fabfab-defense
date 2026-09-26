@@ -247,7 +247,7 @@ class EconomyTest {
         assertEquals(List.of(2L, 2L), config.get("max_speed"));
         assertEquals(List.of(Map.of(), Map.of()), config.get("unit_meta_levels"));
         assertEquals(false, config.get("tutorial"), "91 §3: 없으면 false");
-        assertEquals(1L, r.get("rev"));
+        assertEquals(2L, r.get("rev"), "웨이퍼를 써서 저장 (119)");
         String id = (String) r.get("match_id");
         assertEquals(1, eco.book().get(id).seats.length);
         assertTrue(eco.book().get(id).solo);
@@ -609,5 +609,95 @@ class EconomyTest {
             }
             assertTrue(thrown, b);
         }
+    }
+
+    // ---- 웨이퍼 (119) ----
+
+    long nowSec() {
+        return now / 1000;
+    }
+
+    void setWafers(String account, long wafers, long waferAt) {
+        eco.profile(account);
+        String data = store.profiles.get(account).data().replace("\"wafers\":-1,\"wafer_at\":0",
+                "\"wafers\":" + wafers + ",\"wafer_at\":" + waferAt);
+        store.profiles.put(account, new com.fabdefense.server.game.AccountStore.StoredProfile(1, data));
+    }
+
+    @Test
+    void soloStartSpendsWafers() {
+        Map<String, Object> r = soloStart("A");
+        assertEquals(25L, data(r).get("wafers"));
+        assertEquals(nowSec(), data(r).get("wafer_at"));
+        assertEquals(2L, r.get("rev"), "웨이퍼가 바뀌었으므로 저장한다");
+        assertEquals(2, storedRev("A"));
+    }
+
+    @Test
+    void soloStartWithoutWafersIsRefused() {
+        setWafers("A", 4, nowSec());
+        Map<String, Object> r = send("A", "{'id':1,'op':'solo_start','difficulty':0}");
+        assertEquals(false, r.get("ok"));
+        assertEquals("NO_WAFERS", r.get("code"));
+        assertNull(r.get("match_id"));
+        assertEquals(0, eco.book().size(), "장부에 넣지 않는다");
+        assertEquals(4L, data(r).get("wafers"));
+    }
+
+    @Test
+    void wafersRegenerateByServerClock() {
+        setWafers("A", 20, nowSec() - 360 * 3 - 10);
+        Map<String, Object> r = soloStart("A");
+        assertEquals(18L, data(r).get("wafers"), "20 + 3 − 5");
+        assertEquals(nowSec() - 10, data(r).get("wafer_at"), "나머지 10초는 남는다");
+        setWafers("B", 4, nowSec() - 360);
+        assertEquals(true, send("B", "{'id':1,'op':'solo_start','difficulty':0}").get("ok"), "4 + 1 = 5");
+    }
+
+    @Test
+    void waferRefillCostsDiamonds() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'wafer_refill'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(60L, data(r).get("wafers"), "가득 30 + 30 (상한 넘김)");
+        assertEquals(50L, data(r).get("diamonds"));
+        send("A", "{'id':2,'op':'wafer_refill'}");
+        Map<String, Object> no = send("A", "{'id':3,'op':'wafer_refill'}");
+        assertEquals("DENIED", no.get("code"));
+        assertEquals(90L, data(no).get("wafers"));
+    }
+
+    @Test
+    void wafersAdTwiceADay() {
+        assertEquals(35L, data(send("A", "{'id':1,'op':'ad_reward','kind':'wafers'}")).get("wafers"));
+        Map<String, Object> r = send("A", "{'id':2,'op':'ad_reward','kind':'wafers'}");
+        assertEquals(40L, data(r).get("wafers"));
+        assertEquals(List.of(Map.of("kind", "wafers", "amount", 5L)), r.get("items"));
+        assertEquals("DENIED", send("A", "{'id':3,'op':'ad_reward','kind':'wafers'}").get("code"));
+    }
+
+    @Test
+    void canStartCoopChecksWafers() {
+        assertTrue(eco.canStartCoop("A"));
+        setWafers("B", 4, nowSec());
+        assertFalse(eco.canStartCoop("B"));
+    }
+
+    @Test
+    void coopSpendSpendsEachSeatAndPushesProfile() {
+        setWafers("B", 3, nowSec());
+        FakeClient cb = new FakeClient();
+        eco.coopSpend("m1", List.of("A", "B"), List.of(c, cb));
+        assertEquals(25L, data(c.last("profile")).get("wafers"));
+        assertEquals(2L, c.last("profile").get("rev"));
+        assertEquals(0L, data(cb.last("profile")).get("wafers"), "모자라면 0 (판은 이미 시작됨)");
+        assertEquals(2, storedRev("B"));
+    }
+
+    /** 8q 리뷰 I2: 검증 대기열이 가득해도 협동 웨이퍼는 쓴다 (실행기를 쓰지 않는다) */
+    @Test
+    void coopSpendDoesNotDependOnVerifyQueue() {
+        rejectExecutor = true;
+        eco.coopSpend("m1", List.of("A"), List.of(c));
+        assertEquals(25L, data(c.last("profile")).get("wafers"));
     }
 }

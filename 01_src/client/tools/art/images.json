@@ -748,12 +748,12 @@
    "width": 32,
    "height": 32,
    "no_background": true,
-   "view": "side",
+   "view": "high top-down",
    "outline": "single color black outline",
    "detail": "medium detail",
-   "description": "perfectly circular round silicon wafer disc seen from the front, like a shiny CD, iridescent blue purple rainbow sheen, fine grid of tiny square chips inside the circle, isolated object, cute casual game icon, bold simple shape"
+   "description": "flat silicon wafer, a perfectly round thin shiny silver metal disc with a checkerboard grid of many tiny square computer chips etched on its face, rainbow reflection, small flat cut on one edge, no face, no hole, isolated object, cute casual game icon"
   },
   "tool": "create_image_pixen",
-  "note": "첫 시도는 네모 칩처럼 나와 원판을 강조해 다시 만듦"
+  "note": "1차 네모 칩, 2차 얼굴 달린 CD → 원판·칩 격자·얼굴 없음을 강조, 위에서 본 모습"
  }
 ]

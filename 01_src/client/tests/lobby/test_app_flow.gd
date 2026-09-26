@@ -492,3 +492,117 @@ func test_fake_coop_skips_splash() -> void:
 	a.boot(PackedStringArray(["--fake-coop"]))
 	app = a
 	assert_true(app.current is MatchScreen)
+
+
+# ── 119: 웨이퍼 (판 시작 에너지) ──────────────────────────────
+
+
+func _drain_wafers() -> void:
+	app.ctx.profile.wafers = 4
+	app.ctx.profile.wafer_at = app.ctx.now()
+	app.ctx.save()
+
+
+func test_solo_spends_wafers_locally() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.solo_button.pressed.emit()
+	assert_true(app.current is MatchScreen)
+	assert_eq(Wafers.count(app.ctx.profile, app.ctx.meta, app.ctx.now()), 25)
+	assert_eq(_saved().wafers, 25, "저장")
+
+
+func test_fake_coop_spends_wafers_locally() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	for i in 200:
+		lobby.step(0.1)
+		if app.current is MatchScreen:
+			break
+	assert_true(app.current is MatchScreen, "가짜 매칭 성립")
+	assert_eq(app.ctx.profile.wafers, 25)
+
+
+func test_short_wafers_open_overlay_instead_of_match() -> void:
+	var lobby := _lobby()
+	_drain_wafers()
+	for b: Button in [lobby.battle_tab.solo_button, lobby.battle_tab.random_button, lobby.battle_tab.friend_button]:
+		b.pressed.emit()
+		assert_true(app.current is LobbyScreen, b.text)
+		assert_true(lobby.wafer_overlay.visible, b.text)
+		assert_false(lobby.matchmaking.visible)
+		assert_false(lobby.friend_room.visible)
+		lobby.wafer_overlay.close()
+	assert_eq(app.ctx.profile.wafers, 4, "쓰지 않음")
+
+
+func test_tutorial_is_free_even_when_short() -> void:
+	var a := App.new()
+	var c := _ctx()
+	c.profile.settings["guide_done"] = false
+	c.profile.wafers = 0
+	c.profile.wafer_at = c.now()
+	a.ctx = c
+	a.auto_boot = false
+	a.auto_process = false
+	a.splash_enabled = false
+	add_child_autofree(a)
+	a.boot(PackedStringArray())
+	app = a
+	(a.current as TitleScreen).tap()
+	var lobby := a.current as LobbyScreen
+	if lobby != null:
+		lobby.battle_tab.random_button.pressed.emit()
+	assert_true(a.current is MatchScreen, "튜토리얼 판")
+	assert_eq(c.profile.wafers, 0)
+
+
+func test_solo_retry_when_short_goes_to_lobby_overlay() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	_drain_wafers()
+	_match().result_overlay.retry_button.pressed.emit()
+	for i in 3:
+		if app.current is MatchScreen:
+			_match().step(0.05)
+	assert_true(app.current is LobbyScreen)
+	assert_true((app.current as LobbyScreen).wafer_overlay.visible)
+
+
+func test_battle_tab_wafer_pill() -> void:
+	var lobby := _lobby()
+	var t := lobby.battle_tab
+	assert_eq(t.wafer_label.text, "30/30")
+	assert_false(t.wafer_timer.visible, "가득")
+	Wafers.spend(app.ctx.profile, app.ctx.meta, app.ctx.now())
+	app.ctx.save()
+	assert_eq(t.wafer_label.text, "25/30")
+	assert_true(t.wafer_timer.visible)
+	assert_string_contains(t.wafer_timer.text, "6:00")
+	t.wafer_button.pressed.emit()
+	assert_true(lobby.wafer_overlay.visible)
+
+
+func test_wafer_overlay_ad_and_refill() -> void:
+	var lobby := _lobby()
+	var p := app.ctx.profile
+	_drain_wafers()
+	var o := lobby.wafer_overlay
+	o.open_overlay()
+	assert_string_contains(o.count_label.text, "4/30")
+	assert_string_contains(o.ad_button.text, "+5")
+	o.ad_button.pressed.emit()
+	assert_eq(p.wafers, 9)
+	assert_string_contains(o.count_label.text, "9/30")
+	o.ad_button.pressed.emit()
+	assert_eq(p.wafers, 14)
+	assert_true(o.ad_button.disabled, "하루 2번")
+	p.diamonds = 49
+	o.refresh()
+	assert_true(o.refill_button.disabled)
+	p.diamonds = 50
+	o.refresh()
+	assert_false(o.refill_button.disabled)
+	o.refill_button.pressed.emit()
+	assert_eq(p.wafers, 44)
+	assert_eq(p.diamonds, 0)
+	assert_eq(_saved().wafers, 44)

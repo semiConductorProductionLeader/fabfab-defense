@@ -4,6 +4,8 @@ extends Control
 ## 큰 "같이 하기!"(랜덤 매칭) 버튼, 그 아래 친구 초대·혼자 하기. 아래 묶음은 탭 아래에 붙는다.
 
 signal mode_pressed(mode: String)
+## 웨이퍼 알약을 눌렀다 (119 §4)
+signal wafers_pressed
 
 const HERO_PATH := "res://assets/sprites/bg/battle_hero.png"
 const HERO_SCALE := 4.0
@@ -22,6 +24,11 @@ var hero_motion: HeroMotion
 var solo_button: Button
 var random_button: Button
 var friend_button: Button
+## 웨이퍼 알약 (119 §4): 아이콘 + n/30 + 다음 충전 타이머
+var wafer_button: Button
+var wafer_label: Label
+var wafer_timer: Label
+var _tick := 0.0
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -46,6 +53,11 @@ func setup(p_ctx: MetaContext) -> void:
 	solo_button.pressed.connect(func() -> void: mode_pressed.emit("solo"))
 	random_button.pressed.connect(func() -> void: mode_pressed.emit("random"))
 	friend_button.pressed.connect(func() -> void: mode_pressed.emit("friend"))
+	wafer_button = UiKit.button(self, Vector2(24, HERO_TOP), Vector2(400, 96), "", 36)
+	UiKit.icon_rect(wafer_button, Vector2(18, 16), Vector2(64, 64), "cur_wafer")
+	wafer_label = UiKit.label(wafer_button, Vector2(96, 0), Vector2(170, 90), 40)
+	wafer_timer = UiKit.label(wafer_button, Vector2(262, 0), Vector2(124, 90), 24, HORIZONTAL_ALIGNMENT_RIGHT)
+	wafer_button.pressed.connect(func() -> void: wafers_pressed.emit())
 	size = Vector2(1080, 1580)
 	_layout()
 	resized.connect(_layout)
@@ -66,8 +78,20 @@ func _layout() -> void:
 func advance(delta: float) -> void:
 	if hero_motion != null:
 		hero_motion.advance(delta)
+	# 충전 타이머는 1초마다
+	_tick += delta
+	if _tick >= 1.0:
+		_tick = 0.0
+		refresh()
 
 
-## 로비가 탭마다 부른다. 난이도 알약을 빼서 (113 §2) 지금은 바꿀 것이 없다
+## 로비가 탭마다·프로필이 바뀔 때 부른다: 웨이퍼 알약 (119 §4)
 func refresh() -> void:
-	pass
+	if wafer_label == null:
+		return
+	wafer_label.text = WaferOverlay.count_text(ctx)
+	UiKit.fit(wafer_label, 40)
+	var left := ctx.wafer_next_in()
+	wafer_timer.visible = left > 0
+	wafer_timer.text = tr("WAFER_NEXT").format({"t": WaferOverlay.clock(left)})
+	UiKit.fit(wafer_timer, 24)

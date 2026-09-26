@@ -33,6 +33,8 @@ public class Lobby {
         volatile String account;
         /** 잠금 안에서 센 나가기 — handle 끝에서 잠금 밖으로 기록한다 */
         volatile String leaveToRecord;
+        /** 잠금 밖에서 할 협동 웨이퍼 쓰기 (119 §3): 이 연결의 요청이 판을 성립시켰을 때 */
+        Runnable afterLock;
         String queueKey;
         String roomCode;
     }
@@ -82,13 +84,13 @@ public class Lobby {
                 case "find_random" -> findRandom(c, st, Messages.difficulty(m));
                 case "create_room" -> {
                     int difficulty = Messages.difficulty(m);
-                    if (loggedIn(c, st)) {
+                    if (loggedIn(c, st) && hasWafers(c, st)) {
                         createRoom(c, st, difficulty, economy.matchMeta(st.account));
                     }
                 }
                 case "join_room" -> {
                     String code = Messages.code(m);
-                    if (loggedIn(c, st)) {
+                    if (loggedIn(c, st) && hasWafers(c, st)) {
                         joinRoom(c, st, code, economy.matchMeta(st.account));
                     }
                 }
@@ -102,6 +104,11 @@ public class Lobby {
             c.send(Messages.error("BAD_REQUEST"));
         } finally {
             recordLeave(st);
+            Runnable r = st.afterLock;
+            st.afterLock = null;
+            if (r != null) {
+                r.run();
+            }
         }
     }
 
@@ -236,6 +243,15 @@ public class Lobby {
         }
     }
 
+    /** 잠금 밖 (계정 잠금·DB): 판 하나를 시작할 웨이퍼가 없으면 NO_WAFERS (119 §3) */
+    private boolean hasWafers(Client c, State st) {
+        if (economy.canStartCoop(st.account)) {
+            return true;
+        }
+        c.send(Messages.error("NO_WAFERS"));
+        return false;
+    }
+
     /** 로그인·제재 확인·판 값(서버 프로필, 37 §4)은 잠금 밖에서 (29 §3). 친구 방은 막지 않는다. */
     private void findRandom(Client c, State st, int difficulty) throws BadRequest {
         if (!loggedIn(c, st)) {
@@ -244,6 +260,9 @@ public class Lobby {
         long seconds = accounts.restrictedSeconds(st.account);
         if (seconds > 0) {
             c.send(Messages.msg("error", "code", "MATCH_RESTRICTED", "seconds", seconds));
+            return;
+        }
+        if (!hasWafers(c, st)) {
             return;
         }
         findRandomLocked(c, st, difficulty, economy.matchMeta(st.account));
@@ -267,7 +286,7 @@ public class Lobby {
         if (os != null) {
             os.queueKey = null;
         }
-        start(List.of(other, me), difficulty);
+        st.afterLock = start(List.of(other, me), difficulty);
     }
 
     private synchronized void createRoom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
@@ -294,7 +313,8 @@ public class Lobby {
         if (hs != null) {
             hs.roomCode = null;
         }
-        start(List.of(host, new Waiting(c, host.difficulty(), meta, st.version, st.account)), host.difficulty());
+        st.afterLock = start(List.of(host, new Waiting(c, host.difficulty(), meta, st.version, st.account)),
+                host.difficulty());
     }
 
     private synchronized void cancel(Client c, State st) {
@@ -327,7 +347,8 @@ public class Lobby {
         }
     }
 
-    private void start(List<Waiting> seats, int difficulty) {
+    /** 판을 연다 (Lobby 잠금 안). 돌려주는 일(웨이퍼 쓰기)은 부른 쪽이 잠금 밖에서 한다 */
+    private Runnable start(List<Waiting> seats, int difficulty) {
         String id = UUID.randomUUID().toString();
         Client[] cs = {seats.get(0).client(), seats.get(1).client()};
         String[] tokens = {token(), token()};
@@ -352,6 +373,9 @@ public class Lobby {
             cs[s].send(Messages.msg("matched", "match_id", id, "token", tokens[s], "player", s,
                     "config", config, "delay", delay));
         }
+        List<String> accs = List.of(seats.get(0).account(), seats.get(1).account());
+        List<Client> clientsOf = List.of(cs);
+        return () -> economy.coopSpend(id, accs, clientsOf);
     }
 
     private Map<String, Object> config(List<Waiting> seats, int difficulty) {
