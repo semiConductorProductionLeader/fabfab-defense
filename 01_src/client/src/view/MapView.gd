@@ -48,7 +48,7 @@ const PARTNER_LINE := Color("f6b977")
 ## 구역 섬 앞면 높이, 판 윗면 테두리, 바깥 바닥 체크 한 칸
 const ZONE_SIDE := 22
 const FRAME_BORDER := 10
-## 판 바깥 둘레 선 두께 (윗면 위·좌우)
+## 판 바깥 둘레 선 두께 (사방, 앞면 아래 포함)
 const FRAME_RIM_W := 4.0
 const GROUND_TILE := 128.0
 ## 벨트 레일 폭, 앞면 경고 줄무늬 높이·한 쌍 폭, 리벳·안전선 안쪽 거리

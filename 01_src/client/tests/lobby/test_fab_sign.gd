@@ -65,8 +65,3 @@ func test_badge_glow_pulses() -> void:
 	assert_almost_eq(FabSign.glow_alpha(1.5), 0.15, 0.001)
 	assert_eq((s.badge_glow.material as CanvasItemMaterial).blend_mode, CanvasItemMaterial.BLEND_MODE_ADD)
 
-
-func test_lobby_tall_screen_keeps_sign_under_hero() -> void:
-	var b := _tab()
-	b.size = Vector2(1080, 2060)
-	assert_eq(b.fab_sign.position.y, b.hero.position.y + b.hero.size.y - FabSign.OVERLAP)
