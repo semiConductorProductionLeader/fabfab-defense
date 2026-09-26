@@ -1,8 +1,9 @@
 class_name BoxResultOverlay
 extends Overlay
-## 상자 결과 (구현사항 15 §5, 23 §3, 165): 상자가 흔들리다 빛과 함께 열리고(상자 단계),
-## 받은 것이 그림 카드로 하나씩 튀어나온다(카드 단계). 흔한 것부터 좋은 것 순서, 연출 중 누르면 건너뛴다.
-## 나타남은 Tween 없이 시간 _t에서 바로 계산한다 (건너뛰기·테스트, 165 §4).
+## 상자 결과 (구현사항 15 §5, 23 §3, 165, 171): 상자가 흔들리다 빛과 함께 열리고(상자 단계),
+## 받은 것이 뒷면(검은 칩) 카드로 깔린다(깔기). 카드를 눌러 뒤집는다 (모두 열기, 바깥 누름도).
+## 흔한 것부터 좋은 것 순서, 뒷면에 등급 빛(희귀도 2+ 테두리, 3+ 도는 빛줄기), 좋은 것은 뜸 들이고 크게 뒤집힌다.
+## 모양은 Tween 없이 시간 _t에서 바로 계산한다 (건너뛰기·테스트, 165 §4). 카드마다 뒤집기 시작 시각 _flip_at.
 
 const PANEL_POS := Vector2(90, 400)
 const PANEL_SIZE := Vector2(900, 1120)
@@ -14,6 +15,7 @@ const COLS := 3
 const ICON := Vector2(160, 132)
 ## 카드 아래 어두운 띠 위까지만 글자 (칩 카드 틀)
 const LABEL_BOTTOM := 16.0
+const MARK := 96.0
 const BOX_PX := 360.0
 ## 상자 단계 시간표 (초)
 const DROP_END := 0.3
@@ -22,42 +24,67 @@ const SHAKE_LEN := 0.18
 const BURST := 1.05
 const BOX_END := 1.4
 const RAYS_END := 1.9
-## 카드 단계
-const TILE_STEP := 0.12
-const TILE_POP := 0.3
+## 깔기 (171 §1-2)
+const DEAL_STEP := 0.08
+const DEAL_POP := 0.3
+## 뒤집기 (171 §1-3·§3)
+const FLIP := 0.3
+const RARE_WAIT := 0.35
+const SETTLE := 0.2
+const OPEN_ALL_STEP := 0.1
 const RARE := 3
+const AURA := 2
 const GLOW_SPIN := 0.6
+## 누름으로 치는 거리 (넘으면 스크롤 끌기)
+const TAP_SLOP := 24.0
 ## 상자 단계는 바탕을 더 어둡게 (상자·빛줄기가 돋보이게)
 const DIM_BOX := 0.8
 const DIM_CARDS := 0.55
-## 재화별 카드 틀 (165 §2). 카드는 등급 틀
+## 재화별 카드 틀 (165 §2). 카드는 등급 틀 (UiTheme.card_box)
 const KIND_KITS := {"gold": "card_yellow", "diamonds": "card_blue", "cores": "card_orange",
 		"relic_shards": "card_purple", "box": "card_green"}
 const UI_DIR := "res://assets/sprites/ui/"
+const BACK_KIT := "card_black"
+const BACK_FALLBACK := Color(0.17, 0.19, 0.24)
+const SPARKLE := "res://assets/sprites/fx_bg/sparkle.png"
 
 var ctx: MetaContext
-## 카드 글자 (보여 주는 순서)
+## 카드 앞면 글자 (보여 주는 순서)
 var rows: Array[Label] = []
-## 카드 (보여 주는 순서)
+## 카드 (보여 주는 순서). 자식 Back(뒷면)·Front(앞면: Frame·Icon·글자)
 var tiles: Array[Control] = []
 ## 카드에 담긴 항목 (보여 주는 순서)
 var shown: Array = []
 var list: Control
-## 빛나는 카드의 빛 (카드 번호 → BoxRays). 모든 카드 밑 한 층(glow_layer)에 있어 옆 카드를 덮지 않는다
+## 희귀도 3+ 카드 뒤 도는 빛 (카드 번호 → BoxRays), 희귀도 2+ 테두리 빛 (카드 번호 → Panel).
+## 모두 카드들 밑 한 층(glow_layer)에 있어 옆 카드를 덮지 않는다
 var glows: Dictionary = {}
+var auras: Dictionary = {}
 var glow_layer: Control
+## 반짝이 층 (카드들 위)
+var fx_layer: Control
 var scroll: ScrollContainer
 var ok_button: Button
+## 뒷면이 남아 있을 때 확인 버튼 자리에 (171 §1-4)
+var open_all_button: Button
+## 끝(모두 뒤집힘 + 움직임 끝)까지 true
 var playing := false
 ## 상자 단계
 var box_layer: Control
 var box_art: TextureRect
 var rays: BoxRays
 var flash: ColorRect
-## 연출 중 어디를 눌러도 건너뛰기 (165 §1-3)
+## 상자·깔기 중 어디를 눌러도 깔기 끝으로 (171 §1-6)
 var tap_catcher: Control
 var _t := 0.0
+## 테두리 빛 숨쉬기 시계 (_t는 끝나면 멈추지만 빛은 계속 숨 쉰다, 리뷰 I-1)
+var _glow_t := 0.0
 var _has_box := false
+var _rarity: Array[int] = []
+## 카드마다 뒤집기 시작 시각 (-1 = 아직)
+var _flip_at: Array[float] = []
+var _burst_done: Array[bool] = []
+var _press_pos: Array[Vector2] = []
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -75,12 +102,20 @@ func setup(p_ctx: MetaContext) -> void:
 	glow_layer = Control.new()
 	glow_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list.add_child(glow_layer)
-	ok_button = UiKit.button(panel, Vector2((PANEL_SIZE.x - 400) / 2.0, PANEL_SIZE.y - 124), Vector2(400, 100), tr("OK"), 40, "", &"PrimaryButton")
+	fx_layer = Control.new()
+	fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	list.add_child(fx_layer)
+	var bpos := Vector2((PANEL_SIZE.x - 400) / 2.0, PANEL_SIZE.y - 124)
+	ok_button = UiKit.button(panel, bpos, Vector2(400, 100), tr("OK"), 40, "", &"PrimaryButton")
 	ok_button.pressed.connect(close)
+	open_all_button = UiKit.button(panel, bpos, Vector2(400, 100), tr("OPEN_ALL"), 40, "", &"PrimaryButton")
+	open_all_button.pressed.connect(flip_all)
+	# 상자·빛줄기는 결과 창 밑 (빛줄기가 사라지는 동안 카드를 덮지 않게, 165 리뷰 M2)
 	box_layer = Control.new()
 	box_layer.size = SCREEN
 	box_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box_layer)
+	move_child(box_layer, panel.get_index())
 	rays = BoxRays.new()
 	box_layer.add_child(rays)
 	box_art = TextureRect.new()
@@ -103,41 +138,65 @@ func setup(p_ctx: MetaContext) -> void:
 	add_child(tap_catcher)
 
 
+## 숨어 있으면 돌지 않는다 (_process가 있으면 엔진이 트리에 들어올 때 켠다, 165 리뷰 M1)
+func _ready() -> void:
+	set_process(visible)
+
+
 ## title_key: 창 제목 (설비 뽑기는 RELIC_RESULT, 149 §7). box_id: 연 상자 (있으면 상자 단계부터, 165 §1)
 func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String = "") -> void:
 	set_title(tr(title_key))
 	for t in tiles:
 		t.queue_free()
 	tiles.clear()
-	for g in glows.values():
+	for g in glows.values() + auras.values():
 		(g as Node).queue_free()
 	glows.clear()
+	auras.clear()
+	for f in fx_layer.get_children():
+		f.queue_free()
 	rows.clear()
 	shown = LobbyModel.reveal_order(items, ctx.defs)
+	_rarity.clear()
+	_flip_at.clear()
+	_burst_done.clear()
+	_press_pos.clear()
+	var best := 0
+	for it in shown:
+		var r := LobbyModel.item_rarity(it, ctx.defs)
+		_rarity.append(r)
+		_flip_at.append(-1.0)
+		_burst_done.append(false)
+		_press_pos.append(Vector2.ZERO)
+		best = maxi(best, r)
 	var n_rows := ceili(shown.size() / float(COLS))
 	var grid_h := n_rows * TILE.y + maxi(0, n_rows - 1) * GAP
 	list.custom_minimum_size.y = grid_h + 20
 	var top := maxf(10.0, (SCROLL_SIZE.y - grid_h) / 2.0)  # 적으면 세로 가운데
 	for i in shown.size():
 		_add_tile(i, shown[i], _tile_pos(i, shown.size(), top))
+	fx_layer.move_to_front()
 	scroll.scroll_vertical = 0
 	var tex: Texture2D = ShopLayout.art("box_" + box_id) if box_id != "" else null
 	_has_box = tex != null
 	box_art.texture = tex
+	# 빛줄기 색 = 가장 좋은 항목의 등급 색 (171 §1-1)
+	rays.color = Color(_grade_color(best), 0.55) if best >= AURA else BoxRays.DEFAULT_COLOR
+	rays.queue_redraw()
 	_t = 0.0
 	playing = true
 	open()
 	_apply()
-	set_process(true)
 
 
-## 카드 단계가 시작하는 시각 (상자가 없으면 0)
+## 카드 단계(깔기)가 시작하는 시각 (상자가 없으면 0)
 func cards_start() -> float:
 	return BOX_END if _has_box else 0.0
 
 
-func end_time() -> float:
-	return cards_start() + maxi(0, shown.size() - 1) * TILE_STEP + TILE_POP
+## 깔기가 끝나는 시각 (모두 뒷면으로 자리 잡음)
+func intro_end() -> float:
+	return cards_start() + maxi(0, shown.size() - 1) * DEAL_STEP + DEAL_POP
 
 
 ## 시간을 민다 (테스트, _process)
@@ -146,9 +205,46 @@ func advance(sec: float) -> void:
 	_apply()
 
 
-## 끝 상태로 (모든 카드가 보임)
+## 상자·깔기를 건너뛰어 모두 뒷면으로 깔린 상태 (171 §1-6)
+func skip_intro() -> void:
+	_t = maxf(_t, intro_end())
+	_apply()
+
+
+## 끝 상태로 (모두 뒤집힘, 반짝이 없이)
 func skip() -> void:
-	_t = maxf(_t, end_time())
+	skip_intro()
+	for i in tiles.size():
+		if _flip_at[i] < 0.0:
+			_flip_at[i] = _t
+	var end := _t
+	for i in tiles.size():
+		end = maxf(end, _flip_done(i))
+		_burst_done[i] = true
+	_t = end
+	_apply()
+
+
+func revealed(i: int) -> bool:
+	return _flip_at[i] >= 0.0 and _t >= _flip_at[i] + _wait(i) + FLIP / 2.0
+
+
+## 카드 하나를 뒤집기 시작한다 (이미 시작했으면 그대로)
+func flip(i: int) -> void:
+	if i < 0 or i >= tiles.size() or _flip_at[i] >= 0.0:
+		return
+	_flip_at[i] = maxf(_t, intro_end())
+	_apply()
+
+
+## 남은 뒷면 카드를 앞 카드부터 차례로 (171 §1-4). 좋은 것은 뜸 들이는 만큼 다음이 기다린다
+func flip_all() -> void:
+	var at := maxf(_t, intro_end())
+	for i in tiles.size():
+		if _flip_at[i] >= 0.0:
+			continue
+		_flip_at[i] = at
+		at += OPEN_ALL_STEP + _wait(i)
 	_apply()
 
 
@@ -157,30 +253,59 @@ func open() -> void:
 	box_layer.size = size
 	flash.size = size
 	tap_catcher.size = size
+	set_process(true)
+
+
+func close() -> void:
+	set_process(false)
+	super.close()
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_glow_t += delta
 	if playing:
 		advance(delta)
-	# 빛나는 카드의 빛은 늘 천천히 돈다
+	# 빛나는 카드의 빛은 늘 천천히 돌고, 테두리 빛은 숨 쉬듯 밝아졌다 어두워진다
 	for g in glows.values():
 		(g as Control).rotation += delta * GLOW_SPIN
+	if not playing:
+		for i in auras:
+			_apply_aura(i)
 
 
 func _gui_input(event: InputEvent) -> void:
-	if playing:
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-			skip()
-		accept_event()
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		super._gui_input(event)
 		return
-	super._gui_input(event)
+	if not playing:
+		super._gui_input(event)
+		return
+	accept_event()
+	if event.pressed:
+		return
+	# 바깥 누름: 연출 중 = 깔기 끝, 뒷면이 남았으면 = 모두 열기, 다 뒤집기 시작했으면 = 끝으로
+	if _t < intro_end():
+		skip_intro()
+	elif _flip_at.has(-1.0):
+		flip_all()
+	else:
+		skip()
 
 
 func _on_catcher_input(event: InputEvent) -> void:
 	if playing and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		skip()
+		skip_intro()
+
+
+func _on_tile_input(event: InputEvent, i: int) -> void:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if event.pressed:
+		_press_pos[i] = event.position
+	elif event.position.distance_to(_press_pos[i]) <= TAP_SLOP:
+		flip(i)
 
 
 ## 줄마다 가로 가운데 (덜 찬 마지막 줄도)
@@ -196,26 +321,63 @@ func _add_tile(i: int, item: Dictionary, pos: Vector2) -> void:
 	t.position = pos
 	t.size = TILE
 	t.pivot_offset = TILE / 2.0
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.mouse_filter = Control.MOUSE_FILTER_PASS  # 끌면 스크롤, 누르면 뒤집기
+	t.gui_input.connect(_on_tile_input.bind(i))
 	list.add_child(t)
-	var rarity := LobbyModel.item_rarity(item, ctx.defs)
-	var kit := _kit_of(item, rarity)
+	var rarity := _rarity[i]
+	var col := _grade_color(rarity)
+	if rarity >= AURA:
+		var aura := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = col
+		sb.set_corner_radius_all(18)
+		sb.shadow_color = Color(col.lightened(0.2), 1.0)
+		sb.shadow_size = 40
+		aura.add_theme_stylebox_override("panel", sb)
+		aura.position = pos - Vector2(4, 4)
+		aura.size = TILE + Vector2(8, 8)
+		aura.pivot_offset = aura.size / 2.0
+		aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		aura.visible = false
+		glow_layer.add_child(aura)
+		auras[i] = aura
 	if rarity >= RARE:
 		var glow := BoxRays.new()
 		glow.radius = TILE.y * 0.72
 		glow.count = 10
 		glow.fill = 0.55
-		glow.color = Color(ViewPalette.grade_color(mini(rarity, UiTheme.GRADE_KITS.size() - 1)), 0.9)
-		glow.position = t.position + TILE / 2.0
+		glow.color = Color(col, 0.9)
+		glow.position = pos + TILE / 2.0
 		glow.visible = false
 		glow_layer.add_child(glow)
 		glows[i] = glow
+	# 뒷면: 검은 칩 + 금색 반짝 표시 (171 §2)
+	var back := _face(t, "Back")
+	var bframe := Panel.new()
+	bframe.name = "Frame"
+	bframe.size = TILE
+	bframe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bframe.add_theme_stylebox_override("panel", UiTheme.kit_box(BACK_KIT, BACK_FALLBACK))
+	back.add_child(bframe)
+	var mark := TextureRect.new()
+	mark.name = "Mark"
+	mark.texture = _load(UI_DIR + "card_back_mark.png")
+	mark.size = Vector2(MARK, MARK)
+	mark.position = (TILE - mark.size) / 2.0
+	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.add_child(mark)
+	# 앞면
+	var front := _face(t, "Front")
 	var frame := Panel.new()
 	frame.name = "Frame"
 	frame.size = TILE
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_theme_stylebox_override("panel", UiTheme.kit_box(kit, ViewPalette.grade_color(clampi(rarity, 0, 4))))
-	t.add_child(frame)
+	var sb_front: StyleBox = UiTheme.card_box(rarity) if item["kind"] == "cards" \
+			else UiTheme.kit_box(KIND_KITS.get(item["kind"], "card_grey"), col)
+	frame.add_theme_stylebox_override("panel", sb_front)
+	front.add_child(frame)
 	var icon := TextureRect.new()
 	icon.name = "Icon"
 	icon.position = Vector2((TILE.x - ICON.x) / 2.0, 12)
@@ -225,9 +387,9 @@ func _add_tile(i: int, item: Dictionary, pos: Vector2) -> void:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture = _icon_of(item)
-	t.add_child(icon)
+	front.add_child(icon)
 	var ly := 12 + ICON.y
-	var l := UiKit.label(t, Vector2(8, ly), Vector2(TILE.x - 16, TILE.y - LABEL_BOTTOM - ly), 28, HORIZONTAL_ALIGNMENT_CENTER)
+	var l := UiKit.label(front, Vector2(8, ly), Vector2(TILE.x - 16, TILE.y - LABEL_BOTTOM - ly), 28, HORIZONTAL_ALIGNMENT_CENTER)
 	l.theme = UiTheme.shared()  # 등급 색 틀 위: 흰 글자 + 외곽선
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.text = LobbyModel.item_text(item, ctx.vd)
@@ -236,11 +398,17 @@ func _add_tile(i: int, item: Dictionary, pos: Vector2) -> void:
 	tiles.append(t)
 
 
-func _kit_of(item: Dictionary, rarity: int) -> String:
-	var kind: String = item["kind"]
-	if kind == "cards":
-		return "card_" + UiTheme.GRADE_KITS[clampi(rarity, 0, UiTheme.GRADE_KITS.size() - 1)].trim_prefix("btn_")
-	return KIND_KITS.get(kind, "card_grey")
+static func _face(t: Control, face_name: String) -> Control:
+	var c := Control.new()
+	c.name = face_name
+	c.size = TILE
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(c)
+	return c
+
+
+static func _grade_color(rarity: int) -> Color:
+	return ViewPalette.grade_color(clampi(rarity, 0, UiTheme.GRADE_KITS.size() - 1))
 
 
 func _icon_of(item: Dictionary) -> Texture2D:
@@ -303,6 +471,16 @@ static func _lines_fit(lines: PackedStringArray, font: Font, fs: int, width: flo
 	return true
 
 
+## 좋은 것은 뒤집기 전 뜸 들이기 (171 §3)
+func _wait(i: int) -> float:
+	return RARE_WAIT if _rarity[i] >= RARE else 0.0
+
+
+## 뒤집기와 튐이 모두 끝나는 시각
+func _flip_done(i: int) -> float:
+	return _flip_at[i] + _wait(i) + FLIP + SETTLE
+
+
 ## 시간 _t에 맞춰 상자·빛·카드를 놓는다
 func _apply() -> void:
 	var t := _t
@@ -312,43 +490,130 @@ func _apply() -> void:
 	box_art.visible = in_box
 	var c := size / 2.0
 	rays.position = c
+	var fl := 0.0
 	if _has_box:
-		_apply_box(t, c)
+		fl = _apply_box(t, c)
 	else:
 		rays.visible = false
-		flash.color.a = 0.0
 	var start := cards_start()
-	var last_shown := -1
+	var follow := -1
+	var all_done := true
 	for i in tiles.size():
-		var k := (t - start - i * TILE_STEP) / TILE_POP
 		var tile := tiles[i]
+		var k := (t - start - i * DEAL_STEP) / DEAL_POP
 		tile.visible = k > 0.0
 		if glows.has(i):
 			(glows[i] as Control).visible = tile.visible
+		if auras.has(i):
+			(auras[i] as Control).visible = tile.visible
+		if _flip_at[i] < 0.0 or t < _flip_done(i):
+			all_done = false
 		if not tile.visible:
 			continue
-		last_shown = i
-		k = minf(k, 1.0)
-		var peak := 1.3 if LobbyModel.item_rarity(shown[i], ctx.defs) >= RARE else 1.15
-		# 작게 시작 → 60%에서 가장 크게 → 제자리
-		var s := lerpf(0.2, peak, k / 0.6) if k < 0.6 else lerpf(peak, 1.0, (k - 0.6) / 0.4)
-		tile.scale = Vector2(s, s)
-		tile.modulate.a = minf(1.0, k / 0.4)
+		# 깔기: 작게 시작 → 60%에서 가장 크게 → 제자리 (뒷면)
+		var s := 1.0
+		var a := 1.0
+		if k < 1.0:
+			s = lerpf(0.2, 1.15, k / 0.6) if k < 0.6 else lerpf(1.15, 1.0, (k - 0.6) / 0.4)
+			a = minf(1.0, k / 0.4)
+			follow = i
+		var sx := s
+		var rot := 0.0
+		var front := false
+		var f := _flip_at[i]
+		if f >= 0.0 and t >= f:
+			var w := _wait(i)
+			var u := t - f
+			if u < w:
+				# 뜸 들이기: 점점 세게 떨림
+				rot = sin(u * 60.0) * 0.1 * (u / w)
+			elif u < w + FLIP / 2.0:
+				sx = s * (1.0 - (u - w) / (FLIP / 2.0))
+			elif u < w + FLIP:
+				front = true
+				sx = s * ((u - w - FLIP / 2.0) / (FLIP / 2.0))
+			else:
+				front = true
+				var p := clampf((u - w - FLIP) / SETTLE, 0.0, 1.0)
+				var peak := 1.35 if _rarity[i] >= RARE else 1.15
+				s *= 1.0 + (peak - 1.0) * sin(p * PI)
+				sx = s
+			if front and not _burst_done[i]:
+				_burst_done[i] = true
+				_burst(i)
+			if _rarity[i] >= RARE and u >= w + FLIP / 2.0:
+				# 좋은 것이 나오는 순간 번쩍 (171 §3)
+				fl = maxf(fl, 0.35 * (1.0 - clampf((u - w - FLIP / 2.0) / 0.3, 0.0, 1.0)))
+			if u < w + FLIP:
+				follow = i
+		elif _rarity[i] >= RARE and fmod(t, 1.2) < 0.2:
+			# 뒷면일 때 좋은 것은 가끔 살짝 떨린다 (171 §2)
+			rot = sin(fmod(t, 1.2) * 70.0) * 0.04
+		tile.scale = Vector2(sx, s)
+		tile.rotation = rot
+		tile.modulate.a = a
+		tile.get_node("Back").visible = not front
+		tile.get_node("Front").visible = front
 		if glows.has(i):
 			(glows[i] as Control).scale = Vector2(s, s)
-			(glows[i] as Control).modulate.a = tile.modulate.a
-	# 새 카드가 나오면 창 안에서 따라 내려간다
-	if playing and last_shown >= 0:
-		var bottom := tiles[last_shown].position.y + TILE.y + 20
-		scroll.scroll_vertical = maxi(scroll.scroll_vertical, int(bottom - SCROLL_SIZE.y))
-	if playing and t >= end_time():
+			(glows[i] as Control).modulate.a = a
+		if auras.has(i):
+			_apply_aura(i)
+			(auras[i] as Control).scale = Vector2(sx, s)
+	flash.color.a = fl
+	# 나오거나 뒤집히는 카드가 창 안에 보이게 따라간다
+	if follow >= 0:
+		_scroll_to(follow)
+	var intro := t < intro_end()
+	if playing and all_done and tiles.size() > 0:
+		playing = false
+	elif tiles.is_empty() and not intro:
 		playing = false
 	ok_button.visible = not playing
-	tap_catcher.visible = playing
-	set_process(visible)
+	open_all_button.visible = playing and not intro and _flip_at.has(-1.0)
+	tap_catcher.visible = playing and intro
 
 
-func _apply_box(t: float, c: Vector2) -> void:
+## 테두리 빛은 숨 쉬듯 (1.6초 주기)
+func _apply_aura(i: int) -> void:
+	var aura: Control = auras[i]
+	aura.modulate.a = (0.75 + 0.25 * sin(_glow_t * TAU / 1.6)) * tiles[i].modulate.a
+
+
+func _scroll_to(i: int) -> void:
+	var top := int(tiles[i].position.y) - 20
+	var bottom := int(tiles[i].position.y + TILE.y) + 20
+	if bottom > scroll.scroll_vertical + SCROLL_SIZE.y:
+		scroll.scroll_vertical = bottom - int(SCROLL_SIZE.y)
+	elif top < scroll.scroll_vertical:
+		scroll.scroll_vertical = maxi(0, top)
+
+
+## 뒤집힐 때 등급 색 반짝이 (171 §1-3). 좋은 것은 두 배
+func _burst(i: int) -> void:
+	var p := CPUParticles2D.new()
+	p.position = tiles[i].position + TILE / 2.0
+	p.texture = _load(SPARKLE)
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 28 if _rarity[i] >= RARE else 14
+	p.lifetime = 0.6
+	p.direction = Vector2.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 220.0
+	p.initial_velocity_max = 480.0
+	p.gravity = Vector2(0, 600)
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 6.0
+	p.color = _grade_color(_rarity[i]).lightened(0.3) if _rarity[i] >= 1 else Color(1, 0.95, 0.7)
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.finished.connect(p.queue_free)
+	fx_layer.add_child(p)
+	p.emitting = true
+
+
+## 상자 단계 모양. 번쩍임 값을 돌려준다
+func _apply_box(t: float, c: Vector2) -> float:
 	# 떨어지듯 나타남
 	var drop := clampf(t / DROP_END, 0.0, 1.0)
 	var y := lerpf(-260.0, 0.0, 1.0 - pow(1.0 - drop, 3))
@@ -367,11 +632,6 @@ func _apply_box(t: float, c: Vector2) -> void:
 	box_art.position = c - box_art.size / 2.0 + Vector2(0, y)
 	box_art.rotation = rot
 	box_art.scale = Vector2(sc, sc)
-	# 번쩍임: 터지는 순간 가장 밝고 BOX_END까지 사라진다
-	var f := 0.0
-	if t >= BURST and t < BOX_END:
-		f = 0.85 * (1.0 - (t - BURST) / (BOX_END - BURST))
-	flash.color.a = f
 	# 빛줄기: 터지면서 커지며 돌고, RAYS_END까지 사라진다
 	rays.visible = t >= BURST - 0.1 and t < RAYS_END
 	if rays.visible:
@@ -379,3 +639,7 @@ func _apply_box(t: float, c: Vector2) -> void:
 		rays.scale = Vector2(r, r) * 1.2
 		rays.rotation = t * 0.9
 		rays.modulate.a = 1.0 if t < BOX_END else 1.0 - (t - BOX_END) / (RAYS_END - BOX_END)
+	# 번쩍임: 터지는 순간 가장 밝고 BOX_END까지 사라진다
+	if t >= BURST and t < BOX_END:
+		return 0.85 * (1.0 - (t - BURST) / (BOX_END - BURST))
+	return 0.0

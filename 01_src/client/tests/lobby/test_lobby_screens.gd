@@ -478,14 +478,14 @@ func test_probability_notes_ten_open() -> void:
 	assert_string_contains(l.probability.rolls_label.text, tr("ODDS_TEN_NOTE"))
 
 
-## 149 리뷰 I-2: 상자 유물 조각은 어느 유물인지 무작위 — 유물마다 확률을 적는다
+## 149 리뷰 I-2: 유물 조각이 든 상자만 유물마다 확률을 적는다 (173부터 상자에는 없다)
 func test_probability_relic_note() -> void:
 	var s := _shop()
 	var l := _lobby_now()
 	s.box_odds_buttons["rare"].pressed.emit()
 	var note := LobbyModel.relic_each_text(app.ctx.meta)
 	assert_eq(note, "설비 부품은 설비 7종 중 하나 (각 14.29%)", "151: 7종, 반올림")
-	assert_string_contains(l.probability.rolls_label.text, note)
+	assert_false(l.probability.rolls_label.text.contains(note), "173: 상자에서 설비 부품이 안 나온다")
 	s.box_odds_buttons["normal"].pressed.emit()
 	assert_false(l.probability.rolls_label.text.contains(note), "유물 조각이 없는 상자")
 
