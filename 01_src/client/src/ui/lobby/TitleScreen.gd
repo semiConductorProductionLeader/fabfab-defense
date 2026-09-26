@@ -13,9 +13,10 @@ const TAP_FONT := 60
 const PULSE_SEC := 1.6
 const PULSE_AMP := 0.05
 ## 빛줄기: 버튼을 가로지르는 데 걸리는 시간, 다음 줄기까지 쉬는 시간
-const SHINE_SEC := 0.7
-const SHINE_REST := 1.8
+const SHINE_SEC := 1.4
+const SHINE_REST := 1.6
 const SHINE_W := 70.0
+const SHINE_TILT := 20.0
 ## 양옆 칩 크기·흔들림
 const CHIP := 64.0
 const CHIP_BOB := 6.0
@@ -122,7 +123,7 @@ func _build_tap() -> void:
 	shine = ColorRect.new()
 	shine.color = Color(1, 1, 1, 0.35)
 	shine.size = Vector2(SHINE_W, TAP_SIZE.y * 2.0)
-	shine.rotation = deg_to_rad(20)
+	shine.rotation = deg_to_rad(SHINE_TILT)
 	shine.position = Vector2(-SHINE_W * 3.0, -TAP_SIZE.y / 2.0)
 	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tap_pill.add_child(shine)
@@ -166,9 +167,12 @@ func advance(delta: float) -> void:
 	logo.position.y = LOGO_Y + TITLE_BOB * sin(TAU * _time / TITLE_BOB_SEC)
 	var s := 1.0 + PULSE_AMP * sin(TAU * _time / PULSE_SEC)
 	tap_pill.scale = Vector2(s, s)
+	# 기운 줄기의 아래끝은 윗변보다 왼쪽에 있으니, 아래끝까지 버튼 밖으로 나가야 끝난다. 쉬는 동안은 숨긴다
 	var cycle := fmod(_time, SHINE_SEC + SHINE_REST)
 	var from := -SHINE_W * 3.0
-	shine.position.x = from + (TAP_SIZE.x - from) * minf(cycle / SHINE_SEC, 1.0)
+	var to := TAP_SIZE.x + shine.size.y * sin(shine.rotation) + 8.0
+	shine.visible = cycle < SHINE_SEC
+	shine.position.x = from + (to - from) * smoothstep(0.0, 1.0, minf(cycle / SHINE_SEC, 1.0))
 	var base_y := (TAP_SIZE.y - 14 - CHIP) / 2.0
 	for i in tap_chips.size():
 		tap_chips[i].position.y = base_y - CHIP_BOB * absf(sin(TAU * _time / PULSE_SEC + i * PI / 2.0))

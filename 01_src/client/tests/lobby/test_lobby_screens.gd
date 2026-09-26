@@ -961,11 +961,9 @@ func test_battle_tab_button_kinds() -> void:
 func test_title_start_button_pulses_and_shines() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
-	var x0 := t.shine.position.x
-	t.advance(TitleScreen.SHINE_SEC / 3.0)
-	assert_gt(t.shine.position.x, x0, "빛줄기가 오른쪽으로 지나간다")
+	t.set_process(false)
 	assert_eq(t.tap_pill.pivot_offset, t.tap_pill.size / 2.0, "가운데 기준으로 커진다")
-	t.advance(TitleScreen.PULSE_SEC / 4.0 - TitleScreen.SHINE_SEC / 3.0)
+	t.advance(TitleScreen.PULSE_SEC / 4.0)
 	assert_gt(t.tap_pill.scale.x, 1.02, "숨 들이쉼")
 	t.advance(TitleScreen.PULSE_SEC / 2.0)
 	assert_lt(t.tap_pill.scale.x, 1.0, "숨 내쉼")
@@ -977,6 +975,32 @@ func test_title_start_button_pulses_and_shines() -> void:
 	var box := Rect2(t._tap.position, t._tap.size)
 	assert_false(box.intersects(Rect2(t.tap_chips[0].position, t.tap_chips[0].size)), "글자와 칩이 안 겹친다")
 	assert_false(box.intersects(Rect2(t.tap_chips[1].position, t.tap_chips[1].size)))
+
+
+## 빛줄기: 천천히 지나가고, 다 지나가면 끝에 남지 않고 쉰다 (사용자 피드백)
+func test_title_shine_sweeps_slowly_and_leaves() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	t.set_process(false)
+	assert_gte(TitleScreen.SHINE_SEC, 1.2, "천천히")
+	var x0 := t.shine.position.x
+	t.advance(TitleScreen.SHINE_SEC / 3.0)
+	assert_true(t.shine.visible)
+	assert_gt(t.shine.position.x, x0, "오른쪽으로 지나간다")
+	t.advance(TitleScreen.SHINE_SEC * 2.0 / 3.0 + 0.05)
+	assert_false(t.shine.visible, "쉬는 동안 버튼 끝에 남지 않는다")
+	t.advance(TitleScreen.SHINE_REST)
+	assert_true(t.shine.visible, "다음 줄기")
+	# 지나가는 마지막 순간에는 기운 줄기 전체가 버튼 오른쪽 밖
+	var t2: TitleScreen = autofree(TitleScreen.new())
+	add_child(t2)
+	t2.set_process(false)
+	t2.advance(TitleScreen.SHINE_SEC - 0.001)
+	var xf := t2.shine.get_transform()
+	var left := INF
+	for c in [Vector2.ZERO, Vector2(t2.shine.size.x, 0), Vector2(0, t2.shine.size.y), t2.shine.size]:
+		left = minf(left, (xf * c).x)
+	assert_gt(left, t2.tap_pill.size.x - 5.0, "끝에서는 버튼 밖")
 
 
 ## 긴 일본어도 칩 사이 칸에 들어간다
