@@ -2,6 +2,7 @@ package com.fabdefense.server.econ;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -293,6 +294,22 @@ class MetaRulesTest {
         assertEquals(Map.of("kind", "cores", "amount", 3L), items.get(0));
         assertEquals(5, items.size());
         assertEquals(100_000 - 480, p.diamonds);
+    }
+
+    @Test
+    void boxesNeverGiveFacilityParts() {
+        // 173 §1: 설비 부품은 설비 뽑기로만 (상자에서 뺌)
+        ProfileDoc p = rich();
+        RandomGenerator rng = TestEcon.rng();
+        Map<String, Long> before = Map.copyOf(p.facilityShards);
+        for (String id : List.of("normal", "rare", "legendary")) {
+            for (int i = 0; i < 100; i++) {
+                for (Map<String, Object> it : MetaRules.openBox(p, D, id, rng, false)) {
+                    assertNotEquals("relic_shards", it.get("kind"), id);
+                }
+            }
+        }
+        assertEquals(before, Map.copyOf(p.facilityShards), "부품이 늘지 않는다");
     }
 
     @Test

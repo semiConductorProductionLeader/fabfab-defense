@@ -230,3 +230,24 @@ func test_paid_and_pass_relic_items_are_fixed() -> void:
 			n += 1
 			assert_has(ids, it.get("facility_id", ""), str(it))
 	assert_gt(n, 0)
+
+
+## 173 §1: 설비 부품은 설비 뽑기로. 상자에는 부품이 없고, 각 상자 확률 합은 10000
+func test_boxes_have_no_facility_parts() -> void:
+	for b in meta.raw["boxes"]:
+		var bp := 0
+		for row in b["table"]:
+			assert_ne(row["item"]["kind"], "relic_shards", b["id"])
+			bp += int(row["bp"])
+		for g in b["guaranteed"]:
+			assert_ne(g["kind"], "relic_shards", b["id"])
+		assert_eq(bp, 10000, b["id"])
+	var rare := BoxOpener.probability_rows(meta, "rare")
+	var texts := []
+	for r in rare:
+		texts.append(r["percent_text"])
+	assert_eq(texts, ["43.75%", "31.25%", "18.75%", "6.25%"])
+	var leg := BoxOpener.probability_rows(meta, "legendary")
+	assert_eq(leg.size(), 3)
+	assert_eq(leg[1]["percent_text"], "46.15%")
+	assert_eq(leg[2]["percent_text"], "53.85%")
