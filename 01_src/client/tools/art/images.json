@@ -598,5 +598,162 @@
    "outline": "single color black outline",
    "detail": "medium detail"
   }
+ },
+ {
+  "out": "assets/sprites/ui/skill/burst.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "bright yellow lightning bolt striking with small orange impact spark, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/crit.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "red and yellow spiky starburst explosion with an exclamation mark shape, critical hit, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/aoe.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "orange round shockwave explosion ring with debris, area blast, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/haste.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "blue speed wings with white motion lines, fast attack speed boost, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/coin.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "gold coin with a green plus sign, bonus money, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/buff.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "three green upward arrows stacked with sparkles, team power up, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/slow.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "light blue snowflake crystal, freezing slow, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/stun.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "three yellow dizzy stars in a circle orbit, stunned, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/global.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "purple lightning storm cloud raining bolts, screen wide damage, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/chain.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cyan electric lightning jumping between three small dots, chain lightning, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/skill/execute.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "dark grey skull with red glowing eyes, instant kill, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/cur_wafer.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "perfectly circular round silicon wafer disc seen from the front, like a shiny CD, iridescent blue purple rainbow sheen, fine grid of tiny square chips inside the circle, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen",
+  "note": "첫 시도는 네모 칩처럼 나와 원판을 강조해 다시 만듦"
  }
 ]

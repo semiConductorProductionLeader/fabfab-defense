@@ -62,6 +62,88 @@ static func unit_stats(p: Profile, _meta: MetaDefs, defs: Defs, unit_id: String)
 	}
 
 
+## 스탯 줄 (117 §3): {icon, name, value, plus}. 피해는 다음 레벨 차이를 "+d" (최대 레벨이면 ""), 지원 유닛 피해는 "—"
+static func stat_rows(p: Profile, meta: MetaDefs, defs: Defs, unit_id: String) -> Array:
+	var st := unit_stats(p, meta, defs, unit_id)
+	var dmg := "—" if st["damage"] <= 0 else str(st["damage"])
+	var plus := ""
+	if st["damage"] > 0 and st["next_damage"] > st["damage"]:
+		plus = "+%d" % (st["next_damage"] - st["damage"])
+	return [
+		{"icon": "sword", "name": _t("STAT_DAMAGE"), "value": dmg, "plus": plus},
+		{"icon": "range", "name": _t("STAT_RANGE"),
+			"value": _t("STAT_RANGE_V").format({"n": num_text(st["range_tiles_x10"] / 10.0, 1)}), "plus": ""},
+		{"icon": "clock", "name": _t("STAT_INTERVAL"),
+			"value": _t("STAT_INTERVAL_V").format({"n": num_text(st["interval_ms"] / 1000.0, 2)}), "plus": ""},
+	]
+
+
+## 효과(SimConst.Effect 순서) → 아이콘 (ui/skill/) · 종류 스킨 (117 §4)
+const SKILL_ICONS := ["burst", "crit", "aoe", "haste", "coin", "buff", "slow", "stun", "global", "chain", "execute"]
+const SKILL_KITS := ["btn_red", "btn_red", "btn_red", "btn_green", "btn_yellow", "btn_green", "btn_blue", "btn_blue",
+	"btn_red", "btn_red", "btn_red"]
+
+
+## 스킬 줄 (117 §4): {id, icon, kit, trigger, desc}. 이 유닛의 영구 강화 스킬 위력·발동 확률을 반영 (판 안 등급 강화는 뺌)
+static func skill_rows(p: Profile, defs: Defs, unit_id: String) -> Array:
+	var u: UnitDef = defs.unit_by_id[unit_id]
+	var b := defs.unit_levels.bonus(u, p.unit_level(unit_id))
+	var out := []
+	for s: SkillDef in u.skills:
+		out.append({
+			"id": s.id, "icon": "skill/" + SKILL_ICONS[s.effect], "kit": SKILL_KITS[s.effect],
+			"trigger": _skill_trigger(s, b[SimConst.MetaBonus.PROC]), "desc": _skill_desc(s, b[SimConst.MetaBonus.POWER]),
+		})
+	return out
+
+
+static func _skill_trigger(s: SkillDef, proc_bonus: int) -> String:
+	var pct := mini(SimConst.BP, s.proc_bp * (SimConst.BP + proc_bonus) / SimConst.BP) / 100
+	match s.trigger:
+		SimConst.Trigger.EVERY_N:
+			return _t("SKILL_T_EVERY_N").format({"n": s.n})
+		SimConst.Trigger.PERIODIC:
+			return _t("SKILL_T_PERIODIC").format({"s": _secs(s.interval_ticks * SimConst.TICK_MS)})
+		SimConst.Trigger.ON_KILL:
+			return _t("SKILL_T_KILL") if pct >= 100 else _t("SKILL_T_KILL_P").format({"p": pct})
+	return _t("SKILL_T_HIT").format({"p": pct})
+
+
+static func _skill_desc(s: SkillDef, power: int) -> String:
+	var E := SimConst.Effect
+	var bp := SimConst.BP
+	var m := s.mult_bp * (bp + power) / bp / 100
+	if s.effect == E.CRIT:
+		m = (bp + (s.mult_bp - bp) * (bp + power) / bp) / 100
+	var v := {
+		"m": m, "r": num_text(s.radius / float(SimConst.TILE), 1),
+		"d": _secs(s.duration_ticks * SimConst.TICK_MS), "x": absi(s.speed_bp - bp) / 100,
+		"c": s.coin, "h": s.hops, "k": s.decay_bp / 100, "t": s.threshold_bp / 100,
+	}
+	var key: String = ["SKILL_E_BURST", "SKILL_E_CRIT", "SKILL_E_AOE", "SKILL_E_HASTE", "SKILL_E_COIN", "SKILL_E_BUFF",
+		"SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE"][s.effect]
+	if (s.effect == E.SLOW or s.effect == E.STUN) and s.radius > 0:
+		key += "_AREA"
+	return _t(key).format(v)
+
+
+## ms → 초 글자 (소수 한 자리, .0은 뗀다)
+static func _secs(ms: int) -> String:
+	return num_text(ms / 1000.0, 1)
+
+
+## 표시용 소수 (digits 자리까지, 끝의 0과 점은 뗀다: 3.0 → "3", 1.50 → "1.5")
+static func num_text(v: float, digits: int) -> String:
+	var t := String.num(v, digits)
+	if t.contains("."):
+		t = t.rstrip("0").rstrip(".")
+	return t
+
+
+static func _t(key: String) -> String:
+	return TranslationServer.translate(key)
+
+
 static func upgrade_button(p: Profile, meta: MetaDefs, defs: Defs, unit_id: String) -> Dictionary:
 	var u: UnitDef = defs.unit_by_id[unit_id]
 	var c := UnitUpgrade.cost(meta, u, p.unit_level(unit_id))

@@ -36,6 +36,32 @@ INFO_DAMAGE_NEXT,피해 {n} → {m},Damage {n} → {m},ダメージ {n} → {m}
 INFO_RANGE,사거리 {n}칸,Range {n} tiles,射程 {n}マス
 INFO_INTERVAL,공격 간격 {n}초,Attack every {n}s,攻撃間隔 {n}秒
 INFO_SKILLS,스킬,Skills,スキル
+STAT_DAMAGE,피해,Damage,ダメージ
+STAT_RANGE,사거리,Range,射程
+STAT_INTERVAL,공격 간격,Attack interval,攻撃間隔
+STAT_RANGE_V,{n}칸,{n} tiles,{n}マス
+STAT_INTERVAL_V,{n}초,{n}s,{n}秒
+SKILL_NONE,스킬 없음,No skills,スキルなし
+SKILL_T_HIT,공격 시 {p}%,{p}% on hit,攻撃時 {p}%
+SKILL_T_EVERY_N,{n}번째 공격마다,Every {n} attacks,{n}回攻撃ごと
+SKILL_T_PERIODIC,{s}초마다,Every {s}s,{s}秒ごと
+SKILL_T_KILL,처치 시,On kill,撃破時
+SKILL_T_KILL_P,처치 시 {p}%,{p}% on kill,撃破時 {p}%
+SKILL_E_BURST,추가 피해 {m}%,Extra {m}% damage,追加ダメージ {m}%
+SKILL_E_CRIT,치명타: 피해 {m}%,Critical hit: {m}% damage,クリティカル: ダメージ {m}%
+SKILL_E_AOE,주변 {r}칸에 폭발 피해 {m}%,Blast of {m}% damage within {r} tiles,周囲{r}マスに爆発ダメージ {m}%
+SKILL_E_HASTE,{d}초 동안 공격 속도 +{x}%,Attack speed +{x}% for {d}s,{d}秒間 攻撃速度 +{x}%
+SKILL_E_COIN,코인 +{c},+{c} coins,コイン +{c}
+SKILL_E_BUFF,주변 {r}칸 아군 피해·속도 +{x}% ({d}초),Allies within {r} tiles: damage & speed +{x}% ({d}s),周囲{r}マスの味方 ダメージ・速度 +{x}%（{d}秒）
+SKILL_E_SLOW,적 이동 속도 -{x}% ({d}초),Slows the enemy by {x}% ({d}s),敵の移動速度 -{x}%（{d}秒）
+SKILL_E_SLOW_AREA,주변 {r}칸 적 이동 속도 -{x}% ({d}초),Slows enemies within {r} tiles by {x}% ({d}s),周囲{r}マスの敵の移動速度 -{x}%（{d}秒）
+SKILL_E_STUN,적 기절 {d}초,Stuns the enemy for {d}s,敵をスタン {d}秒
+SKILL_E_STUN_AREA,주변 {r}칸 적 기절 {d}초,Stuns enemies within {r} tiles for {d}s,周囲{r}マスの敵をスタン {d}秒
+SKILL_E_GLOBAL,모든 적에게 피해 {m}%,{m}% damage to all enemies,全ての敵に {m}%ダメージ
+SKILL_E_CHAIN,{h}번 튕기는 공격 (튕길 때마다 {k}%),Bounces {h} times ({k}% per bounce),{h}回跳ねる攻撃（跳ねるたびに {k}%）
+SKILL_E_EXECUTE,체력 {t}% 이하 적 즉시 처치,Instantly defeats enemies under {t}% HP,HP{t}%以下の敵を即撃破
+BONUS_SHORT,{what} +{pct}%,{what} +{pct}%,{what} +{pct}%
+DETAIL_BONUS,레벨 보너스,Level bonuses,レベルボーナス
 UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},Lv {lv}/{max}
 UPGRADE_COST,칩 {n},{n} chips,チップ {n}
 UPGRADE_MAX,최대,Max,最大
