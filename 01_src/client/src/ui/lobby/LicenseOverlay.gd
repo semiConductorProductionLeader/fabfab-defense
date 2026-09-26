@@ -1,7 +1,9 @@
 class_name LicenseOverlay
 extends Overlay
-## 라이선스 (구현사항 41 §4a): Godot 엔진 MIT, Godot 로고 CC BY 4.0, 엔진 안 제3자 구성요소. 원문 그대로 (번역 안 함).
+## 라이선스 (구현사항 41 §4a): Godot 엔진 MIT, Godot 로고 CC BY 4.0, 엔진 안 제3자 구성요소, 글꼴 OFL 1.1. 원문 그대로 (번역 안 함).
 
+## 글꼴 라이선스 원문 (내보내기 include_filter에 넣는다)
+const FONT_LICENSES := ["res://assets/fonts/LICENSE_MPLUSRounded1c.txt", "res://assets/fonts/LICENSE_NanumSquareRound.txt"]
 const LOGO_CREDIT := "Godot logo by Andrea Calabró, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Unmodified."
 
 var text_label: Label
@@ -35,4 +37,7 @@ static func text() -> String:
 				lines.append("  © " + cr)
 			lines.append("  License: " + str(part["license"]))
 		parts.append("%s\n%s" % [c["name"], "\n".join(lines)])
+	parts.append("Fonts:")
+	for path: String in FONT_LICENSES:
+		parts.append(FileAccess.get_file_as_string(path).strip_edges())
 	return "\n\n".join(parts)
