@@ -286,14 +286,14 @@ func test_local_match_reward_boosted_by_relics() -> void:
 ## 149 §4: 유물 뽑기 (서버 없음 = 로컬 규칙)
 func test_local_draw_relics() -> void:
 	var c := _ctx()
-	c.profile.gold = 10500
+	c.profile.diamonds = 520
 	var twin := _ctx()
 	twin.profile.copy_from(c.profile)
 	var expect := RelicDraw.draw(twin.profile, twin.meta, twin.rng, 10)
 	var got := []
 	c.draw_relics(10, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	assert_eq(got[0], [true, {"items": expect}])
-	assert_eq(c.profile.gold, 500)
+	assert_eq(c.profile.diamonds, 20)
 	c.draw_relics(1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	assert_eq(got[1], [false, {"items": [], "code": "DENIED"}])
 

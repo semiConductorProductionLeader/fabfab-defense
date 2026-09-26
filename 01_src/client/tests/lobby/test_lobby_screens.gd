@@ -1647,16 +1647,18 @@ func test_relic_cells() -> void:
 func test_relic_draw_buttons() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
-	p.gold = 1500
+	p.diamonds = 80
+	p.gold = 999999
 	l.select_tab(LobbyScreen.TAB_UNITS)
 	l.units_tab.show_sub(1)
 	var t := l.units_tab
 	assert_string_contains(t.draw_note.text, LobbyModel.relic_each_text(app.ctx.meta), "뽑기 확률 공개")
 	assert_string_contains(t.draw_note.text, "3~6")
 	assert_false(t.draw_buttons[0].disabled)
-	assert_true(t.draw_buttons[1].disabled, "10회 = 골드 10,000")
+	assert_true(t.draw_buttons[1].disabled, "10회 = 다이아 500")
+	assert_eq(t.draw_price_labels[0].text, "50")
 	t.draw_buttons[0].pressed.emit()
-	assert_eq(p.gold, 500)
+	assert_eq(p.diamonds, 30)
 	var total := 0
 	for k in p.facility_shards:
 		total += p.facility_shards[k]
@@ -1665,4 +1667,4 @@ func test_relic_draw_buttons() -> void:
 	assert_eq(l.box_result.title_label.text, tr("RELIC_RESULT"))
 	assert_string_contains(l.box_result.rows[0].text, tr("FAC_" + String(p.facility_shards.keys()[0]).to_upper()))
 	assert_true(t.draw_buttons[0].disabled, "뽑은 뒤 값이 모자람")
-	assert_eq(_saved().gold, 500)
+	assert_eq(_saved().diamonds, 30)

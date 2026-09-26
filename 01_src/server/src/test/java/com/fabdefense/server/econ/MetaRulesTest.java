@@ -206,13 +206,14 @@ class MetaRulesTest {
     void relicDrawPaysAndGrants() {
         RandomGenerator rng = TestEcon.rng();
         ProfileDoc p = ProfileDoc.start(D);
+        p.diamonds = 600;
         p.gold = 12_000;
         List<Map<String, Object>> one = MetaRules.relicDraw(p, D, rng, 1);
         assertEquals(1, one.size());
-        assertEquals(11_000, p.gold);
+        assertEquals(550, p.diamonds);
         List<Map<String, Object>> ten = MetaRules.relicDraw(p, D, rng, 10);
         assertEquals(10, ten.size());
-        assertEquals(1_000, p.gold);
+        assertEquals(50, p.diamonds);
         long total = 0;
         for (Map<String, Object> it : ten) {
             assertEquals("relic_shards", it.get("kind"));
@@ -223,19 +224,20 @@ class MetaRulesTest {
         }
         total += (Long) one.get(0).get("amount");
         assertEquals(total, p.facilityShards.values().stream().mapToLong(Long::longValue).sum());
-        assertEquals(100, p.diamonds); // 값은 골드만
+        assertEquals(12_000, p.gold); // 9h: 값은 다이아만
     }
 
     @Test
     void relicDrawRefusalsChangeNothing() {
         ProfileDoc p = ProfileDoc.start(D);
-        p.gold = 9_999;
+        p.diamonds = 499;
+        p.gold = 999_999;
         String before = json(p);
-        assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 10)); // 10,000 모자람
+        assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 10)); // 다이아 500 모자람
         assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 2));
         assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 0));
         assertEquals(before, json(p));
-        p.gold = 999;
+        p.diamonds = 49;
         before = json(p);
         assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 1));
         assertEquals(before, json(p));
