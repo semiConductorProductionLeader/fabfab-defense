@@ -64,10 +64,18 @@ const TITLE := {
 	],
 }
 const LOBBY_ROOT := "res://assets/sprites/bg/lobby/"
-## 로비 (45 §3-3, 71 §2-1): 위 컨베이어, 노란 기계 얼굴 깜빡임 (belts.json의 blinks와 같아야 함)
+## 로비 (45 §3-3, 71 §2-1, 139): 위 컨베이어, 노란 기계 얼굴 깜빡임, 초록 기계 표정
+## (belts.json의 blinks·faces와 같아야 함)
 const LOBBY := {
 	"belts": LOBBY_ROOT + "belts.json",
 	"blinks": [{"tex": LOBBY_ROOT + "blink_0.png", "x": 19.0, "y": 126.0}],
+	"faces": {
+		"x": 292.0, "y": 121.0, "period": 12.0,
+		"frames": ["face_open", "face_talk", "face_wink", "face_wow"],
+		"timeline": [[3.0, 4.2, 0], [4.36, 5.4, 0],
+			[5.4, 5.6, 1], [5.6, 5.8, 0], [5.8, 6.0, 1], [6.0, 6.2, 0], [6.2, 6.4, 1], [6.4, 6.6, 0],
+			[6.6, 7.8, 2], [7.8, 8.2, 0], [8.2, 9.4, 3]],
+	},
 	"puffs": [Vector2(44, 338), Vector2(316, 368)],
 	"sparkles": [Vector2(44, 510), Vector2(316, 525), Vector2(44, 470), Vector2(316, 480)],
 }
@@ -97,6 +105,9 @@ var _puff_at: Array = []
 var _sparkle_at: Array = []
 var _sway_cfg: Array = []
 var _blink_cfg: Array = []
+## 초록 기계 표정 조각 (139 §3): frames 순서, 한 번에 하나만 보임
+var faces: Array[TextureRect] = []
+var _faces_cfg: Dictionary = {}
 
 
 func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
@@ -134,6 +145,8 @@ func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
 		if tex:
 			_blink_cfg.append(c)
 			blinks.append(_piece(tex))
+	if cfg.has("faces"):
+		_build_faces(cfg["faces"])
 	if cfg.has("drone_y"):
 		var sheet := FactoryDeco.texture(cfg.get("drone_tex", "drone"))
 		if sheet:
@@ -142,6 +155,28 @@ func _init(cfg: Dictionary, p_size: Vector2 = Vector2(1080, 1920)) -> void:
 			atlas.region = Rect2(0, 0, DRONE_FRAME, DRONE_FRAME)
 			drone = _piece(atlas)
 	fit(p_size)
+
+
+## 조각 파일이 하나라도 없으면 표정 움직임 전체를 뺀다 (원래 그림 그대로)
+func _build_faces(cfg: Dictionary) -> void:
+	var texs: Array[Texture2D] = []
+	for n: String in cfg["frames"]:
+		var tex := FactoryDeco.texture(LOBBY_ROOT + n + ".png")
+		if tex == null:
+			return
+		texs.append(tex)
+	_faces_cfg = cfg
+	for tex in texs:
+		faces.append(_piece(tex))
+
+
+## 시간 t에 보일 표정 번호 (없으면 -1 = 원래 얼굴)
+static func face_at(t: float, cfg: Dictionary) -> int:
+	var p := fposmod(t, float(cfg["period"]))
+	for seg: Array in cfg["timeline"]:
+		if p >= float(seg[0]) and p < float(seg[1]):
+			return int(seg[2])
+	return -1
 
 
 ## 크기를 바꾸고 배경과 같은 덮기 식으로 다시 맞춘다. 시간은 그대로
@@ -341,6 +376,12 @@ func _place() -> void:
 		blinks[i].scale = Vector2.ONE * pixel_scale
 		blinks[i].position = to_screen(Vector2(c["x"], c["y"]))
 		blinks[i].visible = fposmod(time + BLINK_STAGGER * i, BLINK_PERIOD) < BLINK_TIME
+	if not faces.is_empty():
+		var shown := face_at(time, _faces_cfg)
+		for i in faces.size():
+			faces[i].scale = Vector2.ONE * pixel_scale
+			faces[i].position = to_screen(Vector2(_faces_cfg["x"], _faces_cfg["y"]))
+			faces[i].visible = i == shown
 	if drone:
 		_place_drone()
 

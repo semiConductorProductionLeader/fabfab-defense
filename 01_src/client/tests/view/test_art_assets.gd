@@ -771,3 +771,39 @@ func test_skill_fx_sheets() -> void:
 		assert_not_null(t, n)
 		if t != null:
 			assert_eq(t.get_width(), t.get_height() * 7, n)
+
+
+## 139 §2: 초록 기계 얼굴 조각 — 상자 크기·불투명, 볼은 원본 그대로, 테두리에서 바뀐 칸은 바깥 이웃이 화면 바탕 (요소가 잘리지 않음)
+func test_lobby_face_pieces() -> void:
+	var bg := (load("res://assets/sprites/bg/lobby_bg.png") as Texture2D).get_image()
+	var cheek := Color8(0xd4, 0x6c, 0x5f)
+	var screen := [Color8(0x54, 0x76, 0x91), Color8(0x41, 0x52, 0x6d)]
+	for n in ["face_open", "face_talk", "face_wink", "face_wow"]:
+		var path := "res://assets/sprites/bg/lobby/%s.png" % n
+		assert_true(ResourceLoader.exists(path), n)
+		if not ResourceLoader.exists(path):
+			continue
+		var img := (load(path) as Texture2D).get_image()
+		assert_eq(img.get_size(), Vector2i(40, 27), n)
+		var bad_alpha := 0
+		var cut := 0
+		var cheek_diff := 0
+		for y in 27:
+			for x in 40:
+				var c := img.get_pixel(x, y)
+				var o := bg.get_pixel(292 + x, 121 + y)
+				if c.a < 1.0:
+					bad_alpha += 1
+				if not c.is_equal_approx(o):
+					for d: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+						var q := Vector2i(x, y) + d
+						if q.x < 0 or q.y < 0 or q.x >= 40 or q.y >= 27:
+							var out := bg.get_pixelv(Vector2i(292, 121) + q)
+							if not (out.is_equal_approx(screen[0]) or out.is_equal_approx(screen[1])):
+								cut += 1
+				var in_mouth := x + 292 >= 300 and x + 292 < 323
+				if o.is_equal_approx(cheek) and not in_mouth and not c.is_equal_approx(o):
+					cheek_diff += 1
+		assert_eq(bad_alpha, 0, "%s 불투명" % n)
+		assert_eq(cut, 0, "%s 테두리에서 요소가 잘림" % n)
+		assert_eq(cheek_diff, 0, "%s 볼" % n)
