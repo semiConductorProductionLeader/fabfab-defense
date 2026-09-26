@@ -418,3 +418,26 @@ func test_relic_next_text() -> void:
 func test_item_icon() -> void:
 	assert_eq(LobbyModel.item_icon({"kind": "gold"}), "res://assets/sprites/ui/cur_gold.png")
 	assert_eq(LobbyModel.item_icon({"kind": "relic_shards", "facility_id": "gold_wire"}), "res://assets/sprites/ui/relic_gold_wire.png")
+
+
+## 165 §3: 희귀도 — 골드·다이아 0, 카드는 등급, 설비 부품·상자 2, 코어 4
+func test_item_rarity() -> void:
+	assert_eq(LobbyModel.item_rarity({"kind": "gold", "amount": 10}, defs), 0)
+	assert_eq(LobbyModel.item_rarity({"kind": "diamonds", "amount": 10}, defs), 0)
+	assert_eq(LobbyModel.item_rarity({"kind": "cards", "unit_id": "silicon", "amount": 3}, defs), 0)
+	assert_eq(LobbyModel.item_rarity({"kind": "cards", "unit_id": "cpu", "amount": 3}, defs), 3)
+	assert_eq(LobbyModel.item_rarity({"kind": "cards", "unit_id": "gaming_pc", "amount": 1}, defs), 4)
+	assert_eq(LobbyModel.item_rarity({"kind": "cards", "grade": 2, "count": 1}, defs), 2)
+	assert_eq(LobbyModel.item_rarity({"kind": "relic_shards", "facility_id": "chiller", "amount": 3}, defs), 2)
+	assert_eq(LobbyModel.item_rarity({"kind": "box", "id": "normal"}, defs), 2)
+	assert_eq(LobbyModel.item_rarity({"kind": "cores", "amount": 1}, defs), 4)
+
+
+## 165 §3: 흔한 것부터 좋은 것 순서, 같은 희귀도는 원래 순서
+func test_reveal_order() -> void:
+	var a := {"kind": "cores", "amount": 1}
+	var b := {"kind": "cards", "unit_id": "cpu", "amount": 2}
+	var c := {"kind": "gold", "amount": 100}
+	var d := {"kind": "cards", "unit_id": "silicon", "amount": 5}
+	var e := {"kind": "cards", "unit_id": "transistor", "amount": 2}
+	assert_eq(LobbyModel.reveal_order([a, b, c, d, e], defs), [c, d, e, b, a])
