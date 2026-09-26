@@ -23,7 +23,7 @@ func test_level_one_has_no_bonus() -> void:
 ## 113 §1: 레벨 몫은 복리 1.1^(L−1) (정수, 단계마다 버림), 구간 피해는 (1 + 구간 합)으로 곱한다
 func test_every_level_raises_damage() -> void:
 	assert_eq(_bonus(_sim({"silicon": 2}), 0, "silicon"), [1000, 0, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4641, 0, 0, 0], "13310 × 1.1 (4레벨 구간, 157)")
+	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4641, 0, 0, 0], "13310 × 1.1 (4레벨 구간, 161)")
 	assert_eq(_bonus(_sim({"silicon": 5}), 0, "silicon"), [6105, 0, 0, 0], "14641 × 1.1")
 
 
@@ -39,7 +39,7 @@ func test_every_level_raises_damage_even_for_weak_units() -> void:
 
 
 func test_milestones_accumulate() -> void:
-	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간 (157 §1): 4 피해 1000, 8 스킬 해금(숫자 없음), 12 속도, 16 커먼 위력 2000, 20 피해·속도 (143 §2)
+	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간 (161 §1): 4 피해 1000, 8 스킬 해금(숫자 없음), 12 속도, 16 커먼 위력 2000, 20 피해·속도 (143 §2)
 	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [2100, 0, 0, 0], "3레벨은 구간 없음")
 	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4641, 0, 0, 0])
 	assert_eq(_bonus(_sim({"silicon": 8}), 0, "silicon"), [11434, 0, 0, 0], "8레벨은 스킬 해금만")
@@ -49,7 +49,7 @@ func test_milestones_accumulate() -> void:
 
 
 func test_legendary_unique_bonus() -> void:
-	# 143 §2, 157 §1: 전설의 8·16레벨은 둘 다 스킬 해금 (숫자 보너스 없음)
+	# 143 §2, 161 §1: 전설의 8·16레벨은 둘 다 스킬 해금 (숫자 보너스 없음)
 	assert_eq(_bonus(_sim({"server": 8}), 0, "server"), [11434, 0, 0, 0])
 	assert_eq(_bonus(_sim({"server": 16}), 0, "server"), [35939, 1000, 0, 0])
 	assert_eq(_bonus(_sim({"drone": 20}), 0, "drone"), [63371, 2000, 0, 0])

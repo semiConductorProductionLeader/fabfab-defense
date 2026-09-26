@@ -20,7 +20,7 @@ func test_unlock_counts_by_level() -> void:
 	assert_eq(_unlocks(_sim({"silicon": 8}), 0, "silicon"), 1)
 	assert_eq(_unlocks(_sim({"gaming_pc": 15}), 0, "gaming_pc"), 1)
 	assert_eq(_unlocks(_sim({"gaming_pc": 16}), 0, "gaming_pc"), 2)
-	assert_eq(_unlocks(_sim({"gaming_pc": 99}), 0, "gaming_pc"), 2, "20으로 자름 (157)")
+	assert_eq(_unlocks(_sim({"gaming_pc": 99}), 0, "gaming_pc"), 2, "20으로 자름 (161)")
 
 
 func test_solo_uses_first_levels_for_both() -> void:
@@ -38,7 +38,7 @@ func test_active_skill_count_is_owner_based() -> void:
 	assert_eq(c.periodic_acc.size(), 5, "주기 칸은 전체 스킬 수")
 
 
-## 해금된 주기 스킬(ram_dump, 7초마다 전체 피해)만 돈다: Lv8 주인 것은 발동, Lv7은 (157) 발동하지 않는다
+## 해금된 주기 스킬(ram_dump, 7초마다 전체 피해)만 돈다: Lv8 주인 것은 발동, Lv7은 (161) 발동하지 않는다
 func _ram_dump_fires(level: int) -> int:
 	var sim := _sim({"ram": level})
 	var u := TestSim.put(sim, 0, "ram", TestSim.tile(sim, 3, 1))

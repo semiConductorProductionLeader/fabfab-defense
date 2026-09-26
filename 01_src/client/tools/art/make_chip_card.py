@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""칩 패키지 모양 카드 틀 (구현사항 157 §3).
+"""칩 패키지 모양 카드 틀 (구현사항 161 §3).
 
 등급 버튼 스킨(btn_grey/green/blue/purple/orange)에서 색을 뽑아
 assets/sprites/ui/skin/card_<색>.png 5장을 만들고 kit.json에 여백을 적는다.

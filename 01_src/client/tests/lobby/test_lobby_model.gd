@@ -96,7 +96,7 @@ func test_unit_stats_next_level_damage() -> void:
 	p.unit_levels["silicon"] = 2
 	var s2 := LobbyModel.unit_stats(p, meta, defs, "silicon")
 	assert_eq(s2["damage"], s1["next_damage"])
-	assert_eq(s2["next_damage"], u.damage * 12100 / 10000, "3레벨은 ×1.1 한 번 더 (구간은 4레벨부터, 157)")
+	assert_eq(s2["next_damage"], u.damage * 12100 / 10000, "3레벨은 ×1.1 한 번 더 (구간은 4레벨부터, 161)")
 	p.unit_levels["silicon"] = 20
 	assert_eq(LobbyModel.unit_stats(p, meta, defs, "silicon")["next_damage"], 0, "최대 레벨")
 
@@ -337,7 +337,7 @@ func test_skill_rows_desc_text() -> void:
 
 ## 117 §4: 영구 강화 스킬 위력·발동 확률 보너스가 설명의 수를 올린다
 func test_skill_rows_reflect_meta_power_and_proc() -> void:
-	p.unit_levels["gpu"] = 16  # 143, 157: 커먼~유니크 16레벨 스킬 위력 +20%
+	p.unit_levels["gpu"] = 16  # 143, 161: 커먼~유니크 16레벨 스킬 위력 +20%
 	var g := LobbyModel.skill_rows(p, defs, "gpu")
 	assert_eq(g[0]["desc"], "주변 1.5칸에 폭발 피해 144%")
 	assert_eq(g[1]["desc"], "치명타: 피해 280%", "치명타는 추가분에만")
@@ -345,7 +345,7 @@ func test_skill_rows_reflect_meta_power_and_proc() -> void:
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["trigger"], "공격 시 30%")
 
 
-## 143 §4: 해금 전 스킬은 잠김과 해금 레벨을 싣고, 발동 자리에 "Lv8 해금" (157)
+## 143 §4: 해금 전 스킬은 잠김과 해금 레벨을 싣고, 발동 자리에 "Lv8 해금" (161)
 func test_skill_rows_locked_until_unlock_level() -> void:
 	var g := LobbyModel.skill_rows(p, defs, "gaming_pc")
 	assert_eq(g.map(func(r: Dictionary) -> bool: return r["locked"]), [false, false, false, true, true])

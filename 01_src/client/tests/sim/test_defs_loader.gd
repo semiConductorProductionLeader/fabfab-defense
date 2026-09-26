@@ -105,9 +105,9 @@ func test_rules_skill_scaling_loaded() -> void:
 
 func test_unit_level_def_parsed() -> void:
 	var ul: UnitLevelDef = defs.unit_levels
-	assert_eq(ul.max_level, 20, "157 §1")
+	assert_eq(ul.max_level, 20, "161 §1")
 	assert_eq(ul.milestones.size(), 6)
-	assert_eq(ul.milestones.map(func(m: Array) -> int: return m[0]), [4, 8, 12, 16, 20, 20], "157 §1: 4레벨 간격")
+	assert_eq(ul.milestones.map(func(m: Array) -> int: return m[0]), [4, 8, 12, 16, 20, 20], "161 §1: 4레벨 간격")
 	assert_eq(ul.milestones[0], [4, SimConst.MetaBonus.DMG, 1000])
 	var K := SimConst.MetaBonus
 	assert_eq(ul.legendary_unique, [[K.SKILL, 0], [K.SKILL, 0]], "143 §2")

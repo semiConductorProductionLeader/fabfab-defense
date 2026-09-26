@@ -151,7 +151,7 @@ static func grade_box(grade: int) -> StyleBox:
 	return sb
 
 
-## 로비 카드 틀 (157 §3): 칩 패키지 모양 — 양옆 핀이 세로로 반복된다. 스킨이 없으면 등급 버튼 틀
+## 로비 카드 틀 (161 §3): 칩 패키지 모양 — 양옆 핀이 세로로 반복된다. 스킨이 없으면 등급 버튼 틀
 static func card_box(grade: int) -> StyleBox:
 	var g := clampi(grade, 0, GRADE_KITS.size() - 1)
 	var kit: String = "card_" + GRADE_KITS[g].trim_prefix("btn_")

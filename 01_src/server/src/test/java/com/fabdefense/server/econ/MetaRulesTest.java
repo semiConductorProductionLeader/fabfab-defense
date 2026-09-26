@@ -44,7 +44,7 @@ class MetaRulesTest {
         assertEquals(98, MetaRules.unitCost(D, D.unit("transistor"), 14).cards());
         assertEquals(78, MetaRules.unitCost(D, D.unit("cpu"), 14).cards());
         assertEquals(2, MetaRules.unitCost(D, D.unit("cpu"), 1).cards());
-        assertNull(MetaRules.unitCost(D, D.unit("silicon"), 20)); // 157: 최대 20
+        assertNull(MetaRules.unitCost(D, D.unit("silicon"), 20)); // 161: 최대 20
         assertNull(MetaRules.unitCost(D, D.unit("silicon"), 0));
         assertEquals(new MetaRules.UnitCost(150, 2, 0), MetaRules.unitCost(D, D.unit("transistor"), 1));
         assertEquals(new MetaRules.UnitCost(300, 0, 1), MetaRules.unitCost(D, D.unit("gaming_pc"), 1));

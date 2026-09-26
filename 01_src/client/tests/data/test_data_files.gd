@@ -171,7 +171,7 @@ func test_box_tables_sum_to_10000() -> void:
 		assert_eq(s, 10000, "상자 " + b["id"])
 
 
-## 157 §1: 최대 20레벨, 1~15 비용은 그대로 (8n까지 맞춘 초중반 속도)
+## 161 §1: 최대 20레벨, 1~15 비용은 그대로 (8n까지 맞춘 초중반 속도)
 func test_cost_curves_length_19() -> void:
 	var ul: Dictionary = raw["meta"]["unit_levels"]
 	for k in ["upgrade_gold", "upgrade_cards", "upgrade_cores"]:

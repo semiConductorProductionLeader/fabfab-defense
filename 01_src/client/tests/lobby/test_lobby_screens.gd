@@ -1353,7 +1353,7 @@ func test_solo_icon_has_margin() -> void:
 	assert_true(used.end.x <= img.get_width() - 1 and used.end.y <= img.get_height() - 1, "오른쪽·아래 여백 %s" % used)
 
 
-## 107 §2, 157 §3: 유닛 상세 그림 뒤 = 등급 색 칩 카드 틀
+## 107 §2, 161 §3: 유닛 상세 그림 뒤 = 등급 색 칩 카드 틀
 func test_unit_detail_icon_on_grade_panel() -> void:
 	var l := _lobby()
 	for id in ["silicon", "transistor", "gaming_pc"]:

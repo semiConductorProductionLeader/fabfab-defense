@@ -123,7 +123,7 @@ func test_japanese_locale_uses_jp_base_font() -> void:
 	assert_eq(f.fallbacks[0].resource_path, JP_FONT)
 
 
-## 157 §2: 화면 이름은 "설비"(조각은 "부품"). 사용자에게 보이는 글자에 "유물·Relic·遺物·조각·shard·かけら"가 없다
+## 161 §2: 화면 이름은 "설비"(조각은 "부품"). 사용자에게 보이는 글자에 "유물·Relic·遺物·조각·shard·かけら"가 없다
 func test_equipment_name_not_relic() -> void:
 	var ph := RegEx.create_from_string("\\{[a-z_]+\\}")
 	for row in _rows():

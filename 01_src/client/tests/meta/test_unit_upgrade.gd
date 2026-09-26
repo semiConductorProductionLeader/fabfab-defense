@@ -43,7 +43,7 @@ func test_totals_to_max_level() -> void:
 	for lv in range(1, 20):
 		cards += UnitUpgrade.cost(meta, _u("silicon"), lv)["cards"]
 		cores += UnitUpgrade.cost(meta, _u("server"), lv)["cores"]
-	assert_eq(cards, 1827, "157 §1: 1~15 592 + 15~20 1235")
+	assert_eq(cards, 1827, "161 §1: 1~15 592 + 15~20 1235")
 	assert_eq(cores, 395, "162 + 233")
 
 
