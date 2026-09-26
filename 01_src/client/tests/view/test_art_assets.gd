@@ -53,11 +53,17 @@ func test_every_unit_has_mascot_sheets() -> void:
 				assert_gt(cell.position.y, 0, "%s 공격 %d 위가 잘림" % [id, f])
 
 
-## 7x (81 §4): 게이밍 PC 좌우 색 대칭 회귀 방지 — 뒤집은 칸과 색이 비슷한 불투명 칸이 절반 이상
+## 7x (81 §4)·8y (135 §4): 좌우 색 대칭 회귀 방지 — 뒤집은 칸과 색이 비슷한 불투명 칸이 0.7 이상
 ## (옛 비스듬한 상자 0.22 → 새 정면 0.84). 정면인지를 일반적으로 재는 지표는 아니다: 비대칭 장식이 많은
-## 정면 유닛(supercomp 0.19)도 낮게 나온다 (7x 리뷰 I-3). 게이밍 PC 한 장에만 쓴다.
-func test_gaming_pc_faces_front() -> void:
-	var img := (load("res://assets/sprites/units/legendary/unit_gaming_pc_sheet.png") as Texture2D).get_image()
+## 정면 유닛(supercomp 0.19)도 낮게 나온다 (7x 리뷰 I-3). 정면으로 다시 만든 세 장(게이밍 PC·GPU·RAM)에만 쓴다.
+func test_front_facing_units() -> void:
+	# 8y 구현사항 135: GPU·RAM도 정면으로 다시 만들었다 (옛 GPU 0.36, RAM 0.62)
+	for path in ["legendary/unit_gaming_pc", "unique/unit_gpu", "unique/unit_ram"]:
+		assert_gte(_mirror_ratio("res://assets/sprites/units/%s_sheet.png" % path), 0.7, "좌우 색 대칭 " + path)
+
+
+func _mirror_ratio(path: String) -> float:
+	var img := (load(path) as Texture2D).get_image()
 	var w := img.get_width()
 	var solid := 0
 	var same := 0
@@ -70,7 +76,7 @@ func test_gaming_pc_faces_front() -> void:
 			var m := img.get_pixel(w - 1 - x, y)
 			if m.a > 0.0 and absf(c.r - m.r) + absf(c.g - m.g) + absf(c.b - m.b) < 90.0 / 255.0:
 				same += 1
-	assert_gte(float(same) / solid, 0.5, "좌우 색 대칭")
+	return float(same) / solid
 
 
 ## 73 §2: 유닛 캐릭터 기록(unit_characters.json)에 데이터의 유닛 id가 빠짐없이 있다
