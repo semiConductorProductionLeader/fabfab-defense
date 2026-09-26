@@ -1069,12 +1069,14 @@ func test_title_ambient_layer_above_background() -> void:
 func test_title_advance_moves_layer_and_bobs_title() -> void:
 	var t: TitleScreen = autofree(TitleScreen.new())
 	add_child(t)
-	assert_eq(t.title_label.position.y, 300.0)
+	# 137 §3: 엠블럼과 글자가 한 묶음(logo)으로 흔들린다
+	var y0 := TitleScreen.LOGO_Y
+	assert_eq(t.logo.position.y, y0)
 	t.advance(0.75)  # 3초 주기의 1/4: sin(π/2) = 1 → +8
 	assert_almost_eq(t.ambient.time, 0.75, 0.001)
-	assert_almost_eq(t.title_label.position.y, 308.0, 0.01)
+	assert_almost_eq(t.logo.position.y, y0 + 8.0, 0.01)
 	t.advance(1.5)  # 3/4 주기
-	assert_almost_eq(t.title_label.position.y, 292.0, 0.01)
+	assert_almost_eq(t.logo.position.y, y0 - 8.0, 0.01)
 
 
 func test_title_fit_height_fits_layer() -> void:
@@ -1387,3 +1389,55 @@ func test_pass_premium_button_text_fits_all_locales() -> void:
 		var tw := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		assert_lte(tw, cw, "%s: %s (fs %d)" % [loc, b.text, fs])
 	TranslationServer.set_locale(prev)
+
+
+# ---- 8z 제목·로고 (구현사항 137) ----
+
+func test_game_title_in_three_languages() -> void:
+	var prev := TranslationServer.get_locale()
+	var want := {"ko": "팹팹 디펜스", "en": "FabFab Defense", "ja": "ファブファブ ディフェンス"}
+	for loc: String in want:
+		TranslationServer.set_locale(loc)
+		assert_eq(tr("GAME_TITLE"), want[loc], loc)
+	TranslationServer.set_locale(prev)
+
+
+func test_title_logo_emblem_above_text() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new())
+	add_child(t)
+	assert_not_null(t.emblem)
+	assert_eq(t.emblem.texture.resource_path, UiTheme.LOGO_EMBLEM)
+	assert_eq(t.emblem.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(t.emblem.get_parent(), t.logo)
+	assert_eq(t.title_label.get_parent(), t.logo)
+	assert_almost_eq(t.emblem.position.x + t.emblem.size.x / 2.0, 540.0, 1.0, "가운데")
+	assert_lte(t.emblem.position.y + t.emblem.size.y - 40.0, t.title_label.position.y, "엠블럼이 글자 위 (조금 겹쳐도 됨)")
+	assert_gte(t.title_label.get_theme_font_size("font_size"), UiTheme.fs(100), "한국어·영어는 크게")
+
+
+func test_title_text_fits_width_in_all_languages() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t: TitleScreen = autofree(TitleScreen.new())
+		add_child(t)
+		var fs := t.title_label.get_theme_font_size("font_size")
+		var w := t.title_label.get_theme_font(&"font").get_string_size(t.title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_lte(w, t.title_label.size.x, "%s 폭 안" % loc)
+	TranslationServer.set_locale(prev)
+
+
+func test_title_without_emblem_keeps_text() -> void:
+	var t: TitleScreen = autofree(TitleScreen.new(UiTheme.TITLE_SKY, UiTheme.TITLE_TOWN, "res://no/emblem.png"))
+	add_child(t)
+	assert_null(t.emblem)
+	assert_eq(t.title_label.text, tr("GAME_TITLE"))
+
+
+func test_app_name_and_icon() -> void:
+	assert_eq(ProjectSettings.get_setting("application/config/name"), "FabFab Defense")
+	assert_eq(ProjectSettings.get_setting("application/config/icon"), UiTheme.APP_ICON)
+	var icon := (load(UiTheme.APP_ICON) as Texture2D).get_image()
+	assert_eq(icon.get_width(), icon.get_height(), "정사각")
+	var em := (load(UiTheme.LOGO_EMBLEM) as Texture2D).get_image()
+	assert_eq(em.get_pixel(0, 0).a, 0.0, "엠블럼 배경 투명")
