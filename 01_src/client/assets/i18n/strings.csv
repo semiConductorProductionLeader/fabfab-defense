@@ -291,3 +291,9 @@ WAFER_REFILL,다이아 {d} → +{n},{d} diamonds → +{n},ダイヤ {d} → +{n}
 NO_WAFERS,웨이퍼가 모자랍니다,Not enough wafers,ウェハーが足りません
 FAB_NAME,반짝 팹,Sparkle Fab,キラキラファブ
 FAB_DEFEND_START,반짝 팹 방어 시작!,Defend Sparkle Fab!,キラキラファブ防衛スタート!
+EMOTE_GOOD,좋아요,Nice!,いいね
+EMOTE_HELP,도와줘,Help!,助けて
+EMOTE_BLOCK,가운데 막아줘,Hold middle!,真ん中を守って
+EMOTE_FASTER,배속 올리자,Speed up!,倍速にしよう
+EMOTE_SORRY,미안,Sorry,ごめん
+EMOTE_NICE,잘했어,Well done!,ナイス！

@@ -80,8 +80,10 @@ var start_banner: Toast
 var waiting_banner: Toast
 ## desync 감지 띠 (개발 빌드)
 var desync_banner: Banner
-## 테스트용: 마지막으로 띄운 이모트 말풍선 글자
+## 테스트용: 마지막으로 띄운 이모트 말풍선 그림 id (177 전에는 이모지 글자)
 var last_bubble_text := ""
+## 마지막으로 말풍선에 띄운 이모트 번호 (-1 = 없음, 177)
+var last_bubble_emote := -1
 var _bubbles: Array[Toast] = []
 var _partner_left_shown := false
 ## 서버 연결이 끊겼다 (step 끝에서 로비로, 구현사항 25 §6)
@@ -612,7 +614,8 @@ func _build_overlays() -> void:
 	waiting_banner.text_label.text = tr("WAITING_PARTNER")
 	desync_banner = Banner.new()
 	for z in SimConst.PLAYER_COUNT:
-		var bub := Toast.new(Vector2.ZERO, Vector2(200, 130), UiTheme.WINDOW, 80)
+		# 이모트 말풍선 (177 §4): 그림 칸 크기. 인사 글자(show_line)는 글자 폭만큼 넓힌다
+		var bub := Toast.new(Vector2.ZERO, Toast.ICON_BOX, UiTheme.WINDOW, 80)
 		_bubbles.append(bub)
 	slot_overlay = SlotOverlay.new()
 	var commons: Array[String] = []
@@ -868,7 +871,8 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			var e: int = ev["emote"]
 			if p >= 0 and p < _bubbles.size() and e >= 0 and e < EmotePicker.EMOTES.size():
 				last_bubble_text = EmotePicker.EMOTES[e]
-				_bubbles[p].show_text(last_bubble_text)
+				last_bubble_emote = e
+				_bubbles[p].show_icon(EmotePicker.icon(e))
 		E.OUTCOME:
 			# 튜토리얼: 판이 먼저 끝나면 완료로 친다 (93 §1)
 			if tutorial:
