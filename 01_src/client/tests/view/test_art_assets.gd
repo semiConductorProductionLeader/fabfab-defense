@@ -700,9 +700,10 @@ func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28, 165 §2: 노란 카드 → 29
-	assert_eq(m.size(), 29)
+	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28, 165 §2: 노란 카드 → 29, 171 §2: 검은 뒷면 카드 → 30
+	assert_eq(m.size(), 30)
 	assert_true(m.has("card_yellow"))
+	assert_true(m.has("card_black"))
 	assert_true(m.has("pcb_board"))
 	for g in UiTheme.GRADE_KITS:
 		assert_true(m.has("card_" + g.trim_prefix("btn_")), g)
@@ -859,3 +860,15 @@ func test_lobby_wink_visible_on_tall_screen() -> void:
 			if not o.get_pixel(x, y).is_equal_approx(w.get_pixel(x, y)):
 				diff += 1
 	assert_gt(diff, 10, "보이는 쪽에서 다른 칸 %d" % diff)
+
+
+## 171 §2: 상자 결과 카드 뒷면 가운데 금색 반짝 표시 (코드로 그린 픽셀 그림, 1 그림 픽셀 = 6px)
+func test_card_back_mark() -> void:
+	var tex: Texture2D = load("res://assets/sprites/ui/card_back_mark.png")
+	assert_not_null(tex)
+	if tex == null:
+		return
+	assert_eq(tex.get_size(), Vector2(96, 96))
+	var img := tex.get_image()
+	assert_lt(img.get_pixel(0, 0).a, 0.5, "모서리 투명")
+	assert_gt(img.get_pixel(48, 48).a, 0.5, "가운데 불투명")

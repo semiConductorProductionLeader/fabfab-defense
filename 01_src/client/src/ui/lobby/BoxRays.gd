@@ -5,7 +5,9 @@ extends Control
 
 var radius := 520.0
 var count := 12
-var color := Color(1.0, 0.95, 0.7, 0.55)
+const DEFAULT_COLOR := Color(1.0, 0.95, 0.7, 0.55)
+
+var color := DEFAULT_COLOR
 ## 부채꼴 한 개가 차지하는 비율 (0~1, 나머지는 빈 틈)
 var fill := 0.45
 
