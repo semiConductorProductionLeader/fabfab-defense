@@ -220,6 +220,11 @@ func claim_tutorial(cb: Callable) -> void:
 ## 혼자 하기 설정. res = {match_id (서버 없으면 ""), config: MatchConfig}
 func start_solo(cb: Callable) -> void:
 	if server == null:
+		# 판을 시작하며 웨이퍼를 쓴다 (119 §1). 모자라면 NO_WAFERS
+		if not Wafers.spend(profile, meta, now()):
+			_reply(cb, false, {"code": "NO_WAFERS"})
+			return
+		save()
 		var c := MatchSetup.solo(profile, meta, defs, now(), rng.randi_range(1, 2147483646))
 		_reply(cb, true, {"match_id": "", "config": c})
 		return
@@ -228,6 +233,36 @@ func start_solo(cb: Callable) -> void:
 			_failed(cb, m)
 			return
 		_reply(cb, true, {"match_id": str(m.get("match_id", "")), "config": ServerProtocol.config_from(m["config"])}))
+
+
+## 서버 없이 가짜 협동(랜덤·친구)을 열 때 웨이퍼를 쓴다 (119 §4). 서버가 있으면 서버가 매칭 성립 때 쓰므로 참
+func spend_coop_local() -> bool:
+	if server != null:
+		return true
+	if not Wafers.spend(profile, meta, now()):
+		return false
+	save()
+	return true
+
+
+## 다이아로 웨이퍼 충전 (119 §2)
+func refill_wafers(cb: Callable) -> void:
+	if server != null:
+		_request("wafer_refill", {}, cb)
+		return
+	_local_done(Wafers.refill(profile, meta, now()), {}, cb)
+
+
+func wafer_count() -> int:
+	return Wafers.count(profile, meta, now())
+
+
+func wafer_next_in() -> int:
+	return Wafers.next_in(profile, meta, now())
+
+
+func can_play() -> bool:
+	return Wafers.can_play(profile, meta, now())
 
 
 ## 판 보상. 서버가 있으면 녹화를 올리고 서버가 재생한 결과로 받는다 (result는 보내지 않는다).
@@ -352,7 +387,7 @@ func _on_ad_finished(kind: String, rewarded: bool) -> void:
 	ad_pending = ""
 	var items := []
 	if rewarded and kind != "double_reward":
-		items = Shop.grant_ad(profile, meta, defs, kind, day(), rng)
+		items = Shop.grant_ad(profile, meta, defs, kind, day(), rng, now())
 		save()
 	else:
 		profile_changed.emit()

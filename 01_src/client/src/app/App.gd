@@ -204,9 +204,14 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 		_solo_starting = true
 		ctx.start_solo(_on_solo_ready)
 		return
-	var s := _new_match_screen()
 	var p := ctx.profile
 	var m := ctx.matchmaker.take_match()
+	# 가짜 협동 (서버 없음): 판을 열며 웨이퍼를 쓴다 (119 §4). 서버 판은 서버가 매칭 성립 때 쓴다
+	if m.is_empty() and not ctx.spend_coop_local():
+		var l := current as LobbyScreen
+		(l if l != null else show_lobby()).open_wafers()
+		return
+	var s := _new_match_screen()
 	if not m.is_empty():
 		s.server_match_id = m["match_id"]
 		s.start(m["config"], m["player"], m["transport"], m["delay"])
@@ -242,6 +247,10 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		if l == null:
 			l = show_lobby()
 		elif res.get("code") == "OFFLINE":
+			return
+		# 웨이퍼가 모자람 (119 §4): 충전 창
+		if res.get("code") == "NO_WAFERS":
+			l.open_wafers()
 			return
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return

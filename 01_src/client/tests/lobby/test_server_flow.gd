@@ -462,6 +462,23 @@ func test_server_solo_start_failure_toasts() -> void:
 	assert_eq(l.toast.text_label.text, tr("SERVER_UNREACHABLE"))
 
 
+## 119 §4: 서버가 웨이퍼 모자람으로 거절하면 로비에서 충전 창. 서버 모드는 기기에서 쓰지 않는다 (서버 응답 프로필)
+func test_server_solo_no_wafers_opens_overlay() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.solo_button.pressed.emit()
+	app.ctx.advance(0.016)
+	_reply(mc, false, {"code": "NO_WAFERS"})
+	assert_true(app.current is LobbyScreen)
+	assert_true((app.current as LobbyScreen).wafer_overlay.visible)
+
+
+func test_server_solo_does_not_spend_locally() -> void:
+	var r := _server_solo()
+	assert_not_null(r[0])
+	assert_eq(app.ctx.profile.wafers, -1, "서버 응답 프로필 그대로 (기기에서 빼지 않음)")
+
+
 func test_server_solo_end_uploads_recording_then_shows_reward() -> void:
 	var r := _server_solo()
 	var s: MatchScreen = r[0]
