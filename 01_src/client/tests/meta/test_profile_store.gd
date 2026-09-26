@@ -18,7 +18,8 @@ func after_each() -> void:
 
 func test_new_profile_has_start_currencies() -> void:
 	var p := Profile.new_from(meta)
-	assert_eq([p.gold, p.diamonds, p.cores, p.parts], [500, 100, 0, 0])
+	assert_eq([p.gold, p.diamonds, p.cores], [500, 100, 0])
+	assert_eq(p.facility_shards, {})
 	assert_eq(p.unit_level("silicon"), 1)
 	assert_eq(p.facility_level("cleanroom_filter"), 0)
 	assert_eq(p.card_count("silicon"), 0)
@@ -31,6 +32,7 @@ func test_dict_roundtrip() -> void:
 	p.cards["silicon"] = 7
 	p.unit_levels["cpu"] = 4
 	p.facility_levels["cleanroom_filter"] = 3
+	p.facility_shards["gold_wire"] = 8
 	p.pass_state = {"season": 2, "xp": 350, "premium": true, "claimed_free": [1, 2], "claimed_premium": [1]}
 	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
 	p.ad_free = true
@@ -61,7 +63,7 @@ func test_copy_from_copies_every_field() -> void:
 	p.gold = 1
 	p.diamonds = 2
 	p.cores = 3
-	p.parts = 4
+	p.facility_shards["probe_card"] = 4
 	p.cards["silicon"] = 7
 	p.unit_levels["cpu"] = 4
 	p.facility_levels["cleanroom_filter"] = 3
@@ -142,3 +144,11 @@ func test_old_hard_difficulty_loads_as_normal() -> void:
 	d["difficulty"] = 1
 	assert_eq(Profile.from_dict(d, meta).difficulty, 0)
 	assert_eq(Profile.MAX_DIFFICULTY, 0)
+
+
+## 149 §2: 옛 공용 부품은 클린룸 필터 조각으로 (그때 유물은 그것 하나뿐)
+func test_old_parts_become_cleanroom_shards() -> void:
+	var q := Profile.from_dict({"version": 1, "parts": 12, "facility_shards": {"cleanroom_filter": 3, "gold_wire": 2}}, meta)
+	assert_eq(q.facility_shards, {"cleanroom_filter": 15, "gold_wire": 2})
+	assert_false(q.to_dict().has("parts"))
+	assert_eq(Profile.from_dict({"version": 1, "parts": 0}, meta).facility_shards, {})

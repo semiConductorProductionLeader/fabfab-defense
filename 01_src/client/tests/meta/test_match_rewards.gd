@@ -45,3 +45,13 @@ func test_apply_adds_pass_xp() -> void:
 	MatchRewards.apply(p, meta, E, {"gold": 10, "xp": 100}, false)
 	assert_eq(p.pass_state["xp"], 100)
 	assert_eq(SeasonPass.tier(p, meta, E), 1)
+
+
+## 149 §3: 골드 본딩 와이어·프로브 카드 보너스 (지급 전 보상값에, 내림)
+func test_boosted_by_relics() -> void:
+	var r := {"gold": 601, "xp": 99}
+	assert_eq(MatchRewards.boosted(p, meta, r), r)
+	p.facility_levels["gold_wire"] = 3
+	p.facility_levels["probe_card"] = 5
+	assert_eq(MatchRewards.boosted(p, meta, r), {"gold": 637, "xp": 108})
+	assert_eq(r, {"gold": 601, "xp": 99}, "원본은 그대로")

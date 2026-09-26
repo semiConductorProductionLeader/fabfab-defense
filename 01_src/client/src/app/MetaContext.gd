@@ -178,6 +178,15 @@ func open_box(id: String, n: int, cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 유물 뽑기 (구현사항 149 §4). n = 1 또는 10. res.items = [{kind: relic_shards, amount, facility_id}]
+func draw_relics(n: int, cb: Callable) -> void:
+	if server != null:
+		_request("relic_draw", {"n": n}, cb)
+		return
+	var items := RelicDraw.draw(profile, meta, rng, n)
+	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
 ## 일일 상점 칸 사기 (구현사항 85 §5). day = 화면이 보여 준 날짜 번호 — 오늘과 다르면 거절 (리뷰 I-1).
 ## res.items = [{kind, amount, unit_id?}]
 func buy_daily(slot: int, day: int, cb: Callable) -> void:
@@ -275,7 +284,7 @@ func can_play() -> bool:
 ## 서버가 없으면 result(MatchRewards.result_from_state)로 계산한다 (19 §4 포기 규칙 포함). res.reward = {gold, xp}
 func match_reward(match_id: String, recording: Dictionary, result: Dictionary, forfeit: bool, cb: Callable) -> void:
 	if server == null:
-		var reward := MatchRewards.forfeit_or_result(meta, result, forfeit)
+		var reward := MatchRewards.boosted(profile, meta, MatchRewards.forfeit_or_result(meta, result, forfeit))
 		MatchRewards.apply(profile, meta, now(), reward, false)
 		save()
 		_reply(cb, true, {"reward": reward})

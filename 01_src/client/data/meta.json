@@ -3,8 +3,7 @@
   "start_profile": {
     "gold": 500,
     "diamonds": 100,
-    "cores": 0,
-    "parts": 0
+    "cores": 0
   },
   "unit_levels": {
     "max_level": 15,
@@ -110,12 +109,36 @@
       "id": "cleanroom_filter",
       "max_level": 50,
       "counter_per_level": 1,
-      "parts_base": 5,
-      "parts_step": 1,
+      "shards_base": 5,
+      "shards_step": 1,
+      "gold_base": 200,
+      "gold_step": 50
+    },
+    {
+      "id": "gold_wire",
+      "max_level": 25,
+      "gold_bp_per_level": 200,
+      "shards_base": 5,
+      "shards_step": 1,
+      "gold_base": 200,
+      "gold_step": 50
+    },
+    {
+      "id": "probe_card",
+      "max_level": 25,
+      "xp_bp_per_level": 200,
+      "shards_base": 5,
+      "shards_step": 1,
       "gold_base": 200,
       "gold_step": 50
     }
   ],
+  "relic_draw": {
+    "cost_kind": "gold",
+    "cost": 1000,
+    "min": 3,
+    "max": 6
+  },
   "boxes": [
     {
       "id": "normal",
@@ -197,7 +220,7 @@
         },
         {
           "item": {
-            "kind": "parts",
+            "kind": "relic_shards",
             "min": 3,
             "max": 6
           },
@@ -243,7 +266,7 @@
         },
         {
           "item": {
-            "kind": "parts",
+            "kind": "relic_shards",
             "min": 8,
             "max": 15
           },
@@ -274,7 +297,7 @@
         "max": 300
       },
       {
-        "kind": "parts",
+        "kind": "relic_shards",
         "min": 3,
         "max": 3
       },
@@ -300,7 +323,7 @@
         "max": 1
       },
       {
-        "kind": "parts",
+        "kind": "relic_shards",
         "min": 5,
         "max": 5
       },
@@ -399,7 +422,7 @@
           "max": 3000
         },
         {
-          "kind": "parts",
+          "kind": "relic_shards",
           "min": 10,
           "max": 10
         }

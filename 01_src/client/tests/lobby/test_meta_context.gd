@@ -165,7 +165,7 @@ func test_local_upgrade_and_facility() -> void:
 	var cb := func(ok: bool, res: Dictionary) -> void: got.append([ok, res])
 	c.profile.cards["cpu"] = 99
 	c.profile.gold = 99999
-	c.profile.parts = 999
+	c.profile.facility_shards["cleanroom_filter"] = 999
 	var lv := c.profile.unit_level("cpu")
 	c.upgrade_unit("cpu", cb)
 	assert_eq(got[0], [true, {}])
@@ -267,6 +267,37 @@ func test_local_match_reward_and_forfeit() -> void:
 	assert_eq(got[2][1]["reward"], MatchRewards.compute(c.meta, cleared))
 
 
+## 149 §3: 유물 보너스를 붙인 값을 지급하고 답한다 (화면·광고 2배 기준도 이 값)
+func test_local_match_reward_boosted_by_relics() -> void:
+	var c := _ctx()
+	c.profile.facility_levels["gold_wire"] = 5
+	c.profile.facility_levels["probe_card"] = 5
+	var g := c.profile.gold
+	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 10, "fast_boss_kills": 1, "difficulty": 0}
+	var got := []
+	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	var expect := MatchRewards.boosted(c.profile, c.meta, MatchRewards.compute(c.meta, result))
+	assert_gt(expect["gold"], MatchRewards.compute(c.meta, result)["gold"])
+	assert_eq(got[0], [true, {"reward": expect}])
+	assert_eq(c.profile.gold, g + expect["gold"])
+	assert_eq(c.profile.pass_state["xp"], expect["xp"])
+
+
+## 149 §4: 유물 뽑기 (서버 없음 = 로컬 규칙)
+func test_local_draw_relics() -> void:
+	var c := _ctx()
+	c.profile.gold = 10500
+	var twin := _ctx()
+	twin.profile.copy_from(c.profile)
+	var expect := RelicDraw.draw(twin.profile, twin.meta, twin.rng, 10)
+	var got := []
+	c.draw_relics(10, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[0], [true, {"items": expect}])
+	assert_eq(c.profile.gold, 500)
+	c.draw_relics(1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[1], [false, {"items": [], "code": "DENIED"}])
+
+
 func test_local_double_reward() -> void:
 	var c := _ctx()
 	var g := c.profile.gold
@@ -292,6 +323,7 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		[func() -> void: c.upgrade_unit("cpu", cb), {"op": "unit_upgrade", "unit": "cpu"}],
 		[func() -> void: c.level_up_facility("f1", cb), {"op": "facility_up", "facility": "f1"}],
 		[func() -> void: c.open_box("normal", 10, cb), {"op": "box_open", "box": "normal", "n": 10}],
+		[func() -> void: c.draw_relics(10, cb), {"op": "relic_draw", "n": 10}],
 		[func() -> void: c.claim_pass(3, true, cb), {"op": "pass_claim", "tier": 3, "premium": true}],
 		[func() -> void: c.buy_daily(2, 20697, cb), {"op": "daily_buy", "slot": 2, "day": 20697}],
 	]
@@ -311,7 +343,7 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		before = c.profile.to_dict()
 		assert_eq(c.profile.gold, 1000 + rev, "응답의 프로필")
 		assert_eq(c.profile.rev, rev)
-	assert_eq(got.size(), 5)
+	assert_eq(got.size(), 6)
 	assert_eq(got[2][1]["items"], [{"kind": "gold", "amount": 3}])
 	assert_eq(typeof(got[2][1]["items"][0]["amount"]), TYPE_INT, "정수로")
 
