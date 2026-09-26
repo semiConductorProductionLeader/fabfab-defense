@@ -179,8 +179,8 @@
     }
   ],
   "relic_draw": {
-    "cost_kind": "gold",
-    "cost": 1000,
+    "cost_kind": "diamonds",
+    "cost": 50,
     "min": 3,
     "max": 6
   },

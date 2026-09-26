@@ -361,9 +361,10 @@ func test_skill_rows_locked_until_unlock_level() -> void:
 
 ## 149 §7: 유물 뽑기 버튼 (값이 모자라면 비활성)
 func test_relic_draw_button() -> void:
-	p.gold = 9999
-	assert_eq(LobbyModel.relic_draw_button(p, meta, 1), {"state": LobbyModel.READY, "price": 1000})
-	assert_eq(LobbyModel.relic_draw_button(p, meta, 10), {"state": LobbyModel.NO_GOLD, "price": 10000})
+	p.diamonds = 499
+	p.gold = 999999
+	assert_eq(LobbyModel.relic_draw_button(p, meta, 1), {"state": LobbyModel.READY, "price": 50})
+	assert_eq(LobbyModel.relic_draw_button(p, meta, 10), {"state": LobbyModel.NO_DIAMONDS, "price": 500}, "9h: 다이아로 뽑는다")
 
 
 ## 149 §7: 유물 칸 행 (조각 막대: 가진 조각/필요, 올릴 수 있으면 true, 최대면 need 0)

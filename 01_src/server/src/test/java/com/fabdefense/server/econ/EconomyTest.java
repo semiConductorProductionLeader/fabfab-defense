@@ -124,18 +124,19 @@ class EconomyTest {
         assertEquals(2, storedRev("A"));
     }
 
-    /** 149 §4: 유물 뽑기 — 골드를 내고 유물 조각. 모자라면 DENIED (아무것도 안 바뀜) */
+    /** 149 §4 (9h: 다이아): 유물 뽑기 — 다이아를 내고 유물 조각. 모자라면 DENIED (아무것도 안 바뀜) */
     @Test
     @SuppressWarnings("unchecked")
-    void relicDrawPaysGoldAndGrantsShards() {
-        Map<String, Object> r = send("A", "{'id':1,'op':'relic_draw','n':1}");
-        assertEquals("DENIED", r.get("code"), "시작 골드 500 < 1000");
-        assertEquals(500L, gold(r));
+    void relicDrawPaysDiamondsAndGrantsShards() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'relic_draw','n':10}");
+        assertEquals("DENIED", r.get("code"), "시작 다이아 100 < 500");
+        assertEquals(100L, (Long) data(r).get("diamonds"));
         assertEquals(1, storedRev("A"));
-        setGold("A", 12_000);
+        setDiamonds("A", 550);
         r = send("A", "{'id':2,'op':'relic_draw','n':10}");
         assertEquals(true, r.get("ok"));
-        assertEquals(2_000L, gold(r));
+        assertEquals(50L, (Long) data(r).get("diamonds"));
+        assertEquals(500L, gold(r), "골드는 안 씀");
         List<Map<String, Object>> items = (List<Map<String, Object>>) r.get("items");
         assertEquals(10, items.size());
         long total = 0;
@@ -148,7 +149,15 @@ class EconomyTest {
         assertEquals(total, shards.values().stream().mapToLong(Long::longValue).sum());
         assertEquals("DENIED", send("A", "{'id':3,'op':'relic_draw','n':10}").get("code"));
         assertEquals(true, send("A", "{'id':4,'op':'relic_draw','n':1}").get("ok"));
-        assertEquals(1_000L, (Long) data(c.last("meta_result")).get("gold"));
+        assertEquals(0L, (Long) data(c.last("meta_result")).get("diamonds"));
+    }
+
+    /** 저장된 프로필의 다이아를 바꾼다 (rev는 그대로) */
+    void setDiamonds(String account, long g) {
+        eco.profile(account);
+        var sp = store.profiles.get(account);
+        String data = sp.data().replaceFirst("\"diamonds\":\\d+", "\"diamonds\":" + g);
+        store.profiles.put(account, new com.fabdefense.server.game.AccountStore.StoredProfile(sp.rev(), data));
     }
 
     /** 저장된 프로필의 골드를 바꾼다 (rev는 그대로) */
