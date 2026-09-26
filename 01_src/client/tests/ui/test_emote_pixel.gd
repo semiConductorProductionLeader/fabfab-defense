@@ -199,6 +199,16 @@ func test_match_passes_owned_emotes() -> void:
 	screen._on_emote()
 	assert_true(screen.emote_picker.emote_button(6).disabled, "ctx 없음 → 가진 것 없음")
 	screen.emote_picker.close()
+	# 리뷰 9: ctx가 있으면 프로필 이모트대로 (MatchScreen._on_emote 실제 경로)
+	var c := MetaContext.new()
+	c.profile = Profile.new()
+	c.profile.emotes = ["cheer"]
+	screen.ctx = c
+	screen._on_emote()
+	assert_false(screen.emote_picker.emote_button(6).disabled, "가진 cheer 켜짐")
+	assert_true(screen.emote_picker.emote_button(7).disabled, "안 가진 crown 잠김")
+	screen.emote_picker.close()
+	screen.ctx = null
 
 
 ## 185 §3-4: 동료가 보낸 전용 이모트도 말풍선 (그림은 모두에게 있다)

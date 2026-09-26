@@ -618,6 +618,23 @@ class MetaRulesTest {
     }
 
     @Test
+    void finalBundleOwnedEmoteGivesDup() {
+        // 185 §3-1: 묶음 안 이모트를 이미 가졌으면 dup 다이아 200 (묶음 다이아 150과 따로)
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 3000);
+        p.passPremium = true;
+        p.emotes.add("crown");
+        long d0 = p.diamonds;
+        List<Map<String, Object>> got = MetaRules.claimPass(p, D, now, 30, true, TestEcon.rng());
+        assertEquals(d0 + 350, p.diamonds);
+        assertEquals(List.of("crown"), p.emotes);
+        for (Map<String, Object> it : got) {
+            assertNotEquals("emote", it.get("kind"));
+        }
+    }
+
+    @Test
     void freeTrackUnchanged() {
         // 185 §2-1: 무료 줄은 9y 전과 같다
         String[] kinds = {"gold", "cards", "gold", "diamonds", "box"};

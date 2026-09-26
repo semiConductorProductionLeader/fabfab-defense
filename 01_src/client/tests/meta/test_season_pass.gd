@@ -186,3 +186,16 @@ func test_claim_final_bundle() -> void:
 	assert_true(p.emotes.has("crown"))
 	assert_eq(SeasonPass.claim(p, meta, defs, E, 15, true, _rng()), [{"kind": "emote", "id": "cheer"}])
 	assert_eq(p.emotes, ["crown", "cheer"])
+
+
+## 리뷰 9: 최종 묶음 안 이모트를 이미 가졌으면 dup 다이아 200 (묶음 다이아 150과 따로)
+func test_claim_final_bundle_owned_emote() -> void:
+	SeasonPass.add_xp(p, meta, E, 3000)
+	SeasonPass.buy_premium(p, meta, E)
+	p.emotes = ["crown"]
+	var d0 := p.diamonds
+	var got := SeasonPass.claim(p, meta, defs, E, 30, true, _rng())
+	assert_eq(p.diamonds, d0 + 350)
+	assert_eq(p.emotes, ["crown"])
+	for it: Dictionary in got:
+		assert_ne(it["kind"], "emote")

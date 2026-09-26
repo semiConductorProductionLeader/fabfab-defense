@@ -1996,3 +1996,30 @@ func test_pass_claim_emote_shows_card() -> void:
 	assert_true(_saved().emotes.has("cheer"), "저장된다")
 	assert_true(l.box_result.visible)
 	assert_eq(l.box_result.shown, [{"kind": "emote", "id": "cheer"}])
+
+
+## 리뷰 1: 보유자가 연 혜택 창은 프로필이 바뀌어도 닫히지 않는다 (없음 → 있음일 때만 닫음)
+func test_pass_benefits_owner_stays_open() -> void:
+	var t := _pass_tab(0, true)
+	t.final_button.pressed.emit()
+	var b := _lobby_now().pass_benefits
+	app.ctx.profile_changed.emit()
+	assert_true(b.visible)
+
+
+## 리뷰 6: 최종 묶음 받기 — 이모트를 이미 가졌으면 다이아 150 + 중복 200이 한 카드로 합쳐 보인다
+func test_pass_claim_final_bundle_merged() -> void:
+	var t := _pass_tab(3000, true)
+	app.ctx.profile.emotes = ["crown"]
+	var d0 := app.ctx.profile.diamonds
+	t.premium_buttons[29].pressed.emit()
+	var l := _lobby_now()
+	assert_true(l.box_result.visible)
+	var dia := 0
+	for it: Dictionary in l.box_result.shown:
+		if it["kind"] == "diamonds":
+			dia += 1
+			assert_eq(it["amount"], 350)
+		assert_ne(it["kind"], "emote", "가진 이모트는 다시 안 준다")
+	assert_eq(dia, 1, "다이아 카드 하나")
+	assert_eq(app.ctx.profile.diamonds, d0 + 350)

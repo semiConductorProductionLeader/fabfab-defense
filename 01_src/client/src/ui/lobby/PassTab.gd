@@ -393,6 +393,9 @@ func _show_state(c: Dictionary, state: int, locked_premium: bool) -> void:
 	c["panel"].modulate = Color.WHITE if claimable else (DIM_CLAIMED if state == LobbyModel.CLAIMED else DIM_LOCKED)
 	c["frame"].modulate = c["panel"].modulate
 	c["crown"].modulate = c["panel"].modulate
+	# 반짝이도 칸 색을 따른다 (알파는 _process가 깜빡임)
+	var m: Color = c["panel"].modulate
+	c["sparkle"].modulate = Color(m.r, m.g, m.b, c["sparkle"].modulate.a)
 	(c["icon"] as TextureRect).position = ICON_POS
 	c["glow"].modulate.a = 1.0
 	if claimable:
@@ -428,7 +431,9 @@ func _on_claimed(ok: bool, res: Dictionary, t: int, premium: bool) -> void:
 	var reward: Dictionary = SeasonPass.reward(ctx.meta, t, premium)
 	# 상자·이모트·최종 묶음은 결과 창 카드로 (185 §4-2)
 	if reward["kind"] in ["box", "emote", "bundle"]:
-		lobby.box_result.show_items(items, "BOX_RESULT", reward["id"] if reward["kind"] == "box" else "")
+		# 묶음은 같은 종류를 합쳐 보인다 (다이아 150 + 중복 이모트 다이아 200 → 350)
+		var shown: Array = BoxOpener.merge(items, ctx.defs) if reward["kind"] == "bundle" else items
+		lobby.box_result.show_items(shown, "BOX_RESULT", reward["id"] if reward["kind"] == "box" else "")
 	else:
 		var parts: Array[String] = []
 		for it in items:

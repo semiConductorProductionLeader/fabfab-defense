@@ -11,7 +11,7 @@ const ROW_Y := 256.0
 const ROW_H := 128.0
 const ROW_ICON := 96
 const FINAL_Y := 780.0
-const FINAL_H := 250.0
+const FINAL_H := PassTab.FINAL_H  # 패스 탭 최종 판과 같은 부품·같은 높이
 const BUY_POS := Vector2(150, 1070)
 const BUY := Vector2(600, 130)
 
@@ -21,6 +21,8 @@ var value_label: Label
 var buy_button: Button
 ## 혜택 줄 [제목, 설명] 라벨
 var rows: Array = []
+## 열 때 프리미엄이었나 — 없음 → 있음으로 바뀔 때만 닫는다 (보유자가 내용을 다시 보는 중엔 안 닫음)
+var _owned_at_open := false
 
 
 func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
@@ -70,6 +72,7 @@ func _row(i: int, icons: Array, title: String, sub: String) -> void:
 
 
 func open_overlay() -> void:
+	_owned_at_open = SeasonPass.has_premium(ctx.profile, ctx.meta, ctx.now())
 	refresh()
 	open()
 
@@ -85,7 +88,7 @@ func refresh() -> void:
 func _on_profile_changed() -> void:
 	if not visible:
 		return
-	if SeasonPass.has_premium(ctx.profile, ctx.meta, ctx.now()):
+	if not _owned_at_open and SeasonPass.has_premium(ctx.profile, ctx.meta, ctx.now()):
 		close()
 	else:
 		refresh()
