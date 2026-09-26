@@ -97,6 +97,15 @@ func test_premium_overrides_on_10_20_30() -> void:
 	assert_eq(SeasonPass.reward(meta, 6, false), {"kind": "gold", "min": 200, "max": 200})
 
 
+## 133 §2: 무료 줄 10·20·30단계는 코어 1개 (원래 일반 상자), 다른 단계는 순환 그대로
+func test_free_overrides_cores_on_10_20_30() -> void:
+	var core := {"kind": "cores", "min": 1, "max": 1}
+	for t in [10, 20, 30]:
+		assert_eq(SeasonPass.reward(meta, t, false), core, "무료 %d단계" % t)
+	assert_eq(SeasonPass.reward(meta, 5, false), {"kind": "box", "id": "normal"}, "5단계는 여전히 일반 상자")
+	assert_eq(SeasonPass.reward(meta, 10, true), {"kind": "box", "id": "legendary"}, "프리미엄은 그대로")
+
+
 func test_max_speed_with_premium() -> void:
 	var rules := defs.rules
 	assert_eq(SeasonPass.max_speed(p, meta, rules, E), 2)

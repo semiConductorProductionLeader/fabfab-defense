@@ -113,18 +113,24 @@ class MetaRulesTest {
     @Test
     void boxPaysRollsAndCardsFromGradePool() {
         RandomGenerator rng = TestEcon.rng();
+        int coresSeen = 0;
         for (int k = 0; k < 50; k++) {
             ProfileDoc p = ProfileDoc.start(D);
             List<Map<String, Object>> items = MetaRules.openBox(p, D, "normal", rng, true);
             assertEquals(40, p.diamonds);
             assertEquals(3, items.size());
             long gold = 500;
+            long cores = 0;
             for (Map<String, Object> it : items) {
                 if (it.get("kind").equals("cards")) {
                     MetaData.Unit u = D.unit((String) it.get("unit_id"));
                     long count = (Long) it.get("amount");
                     assertTrue(u.grade() <= 2);
                     assertEquals(new long[] {3, 2, 1}[u.grade()], count);
+                } else if (it.get("kind").equals("cores")) {
+                    assertEquals(1L, it.get("amount"));
+                    cores += 1;
+                    coresSeen++;
                 } else {
                     assertEquals("gold", it.get("kind"));
                     long n = (Long) it.get("amount");
@@ -133,7 +139,9 @@ class MetaRulesTest {
                 }
             }
             assertEquals(gold, p.gold);
+            assertEquals(cores, p.cores);
         }
+        assertTrue(coresSeen > 0, "133 §3: 일반(광고) 상자에서 코어가 나온다");
     }
 
     @Test
@@ -225,6 +233,10 @@ class MetaRulesTest {
         assertEquals("legendary", MetaRules.passReward(D, 10, true).get("id").asString());
         assertEquals("rare", MetaRules.passReward(D, 15, true).get("id").asString());
         assertEquals("legendary", MetaRules.passReward(D, 30, true).get("id").asString());
+        // 133 §2: 무료 10·20·30단계는 코어
+        assertEquals("cores", MetaRules.passReward(D, 10, false).get("kind").asString());
+        assertEquals("cores", MetaRules.passReward(D, 30, false).get("kind").asString());
+        assertEquals("box", MetaRules.passReward(D, 15, false).get("kind").asString());
     }
 
     @Test
