@@ -156,3 +156,19 @@ func test_linked_elsewhere_cancel_keeps_account() -> void:
 	var ops: Array = _conn().sent.filter(func(m: Dictionary) -> bool: return m["t"] == "auth").map(
 		func(m: Dictionary) -> String: return m["op"])
 	assert_does_not_have(ops, "switch")
+
+
+## 187 §3: 로그인 창 실패(취소 아님)는 알림
+func test_sign_in_failure_shows_toast() -> void:
+	var l := _lobby(true)
+	app.ctx.social = SocialAuth.new()
+	l.settings.account_buttons["google"].pressed.emit()
+	_answer_auth("nonce", {"ok": true, "nonce": "n1"})
+	assert_eq(_toast(l), "연결하지 못했어요")
+
+
+func test_busy_does_nothing() -> void:
+	var l := _lobby(true)
+	l.settings.account_buttons["google"].pressed.emit()
+	l.settings.account_buttons["google"].pressed.emit()
+	assert_eq(_toast(l), "")
