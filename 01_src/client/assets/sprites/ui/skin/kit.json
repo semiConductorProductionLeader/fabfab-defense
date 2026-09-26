@@ -54,6 +54,31 @@
   "side": 21,
   "top": 21
  },
+ "card_blue": {
+  "bottom": 27,
+  "side": 27,
+  "top": 27
+ },
+ "card_green": {
+  "bottom": 27,
+  "side": 27,
+  "top": 27
+ },
+ "card_grey": {
+  "bottom": 27,
+  "side": 27,
+  "top": 27
+ },
+ "card_orange": {
+  "bottom": 27,
+  "side": 27,
+  "top": 27
+ },
+ "card_purple": {
+  "bottom": 27,
+  "side": 27,
+  "top": 27
+ },
  "panel_cream": {
   "bottom": 19,
   "side": 16,

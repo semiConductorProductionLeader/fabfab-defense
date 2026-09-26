@@ -94,7 +94,7 @@ func _build_units() -> void:
 			var u: UnitDef = units[i]
 			var pos := Vector2(40 + (i % 4) * (CELL.x + 10), y + (i / 4) * (CELL.y + 10))
 			var b := UiKit.button(content, pos, CELL, "", 28)
-			UiKit.grade_card(b, u.grade)
+			UiKit.chip_card(b, u.grade)
 			b.pressed.connect(func() -> void: unit_pressed.emit(u.id))
 			var icon := TextureRect.new()
 			icon.position = Vector2(25, 4)
@@ -198,7 +198,7 @@ func _build_facilities() -> void:
 		var id: String = fs[i]["id"]
 		var pos := Vector2(40 + (i % 4) * (CELL.x + 10), y + (i / 4) * (CELL.y + 10))
 		var b := UiKit.button(content, pos, CELL, "", 28)
-		UiKit.grade_card(b, 3)
+		UiKit.chip_card(b, 3)
 		b.pressed.connect(func() -> void: facility_pressed.emit(id))
 		var icon := TextureRect.new()
 		icon.position = Vector2(45, 14)

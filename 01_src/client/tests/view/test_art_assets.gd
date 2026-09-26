@@ -689,7 +689,9 @@ func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	assert_eq(m.size(), 13)
+	assert_eq(m.size(), 18, "157 §3: 칩 카드 5장")
+	for g in UiTheme.GRADE_KITS:
+		assert_true(m.has("card_" + g.trim_prefix("btn_")), g)
 	for n in UiTheme.BUTTON_KITS.values() + ["btn_yellow", "btn_grey", "panel_cream", "panel_mint", "bar_track", "bar_green", "bar_blue"]:
 		assert_true(m.has(n), n)
 	for n: String in m:
@@ -714,7 +716,8 @@ func test_ui_kit_skins() -> void:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(w / 2, y)):
 					bad = true
 		var my := (t + h - b) / 2
-		for y in range(t, h - b):
+		# 칩 카드는 가운데 세로를 핀 주기로 반복한다 (늘리지 않음, 157 §3)
+		for y in ([] if n.begins_with("card_") else range(t, h - b)):
 			for x in w:
 				if not _same_px(img.get_pixel(x, y), img.get_pixel(x, my)):
 					bad = true

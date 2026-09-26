@@ -1353,13 +1353,13 @@ func test_solo_icon_has_margin() -> void:
 	assert_true(used.end.x <= img.get_width() - 1 and used.end.y <= img.get_height() - 1, "오른쪽·아래 여백 %s" % used)
 
 
-## 107 §2: 유닛 상세 그림 뒤 = 등급 바탕
+## 107 §2, 157 §3: 유닛 상세 그림 뒤 = 등급 색 칩 카드 틀
 func test_unit_detail_icon_on_grade_panel() -> void:
 	var l := _lobby()
 	for id in ["silicon", "transistor", "gaming_pc"]:
 		l.unit_detail.show_unit(id)
 		var g: int = app.ctx.defs.unit_by_id[id].grade
-		assert_eq(UiTheme.kit_name(l.unit_detail.icon_panel.get_theme_stylebox("panel")), UiTheme.GRADE_KITS[g], id)
+		assert_eq(UiTheme.kit_name(l.unit_detail.icon_panel.get_theme_stylebox("panel")), "card_" + UiTheme.GRADE_KITS[g].trim_prefix("btn_"), id)
 
 
 func _texts(n: Node) -> Array[String]:
@@ -1370,7 +1370,7 @@ func _texts(n: Node) -> Array[String]:
 
 
 ## 107 §3: 레벨 중심 카드 — 등급 바탕, 이름 없음, Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
-func test_unit_cards_clash_style() -> void:
+func test_unit_cards_level_style() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
 	var ul := app.ctx.meta.unit_levels()
@@ -1378,7 +1378,7 @@ func test_unit_cards_clash_style() -> void:
 	l.select_tab(LobbyScreen.TAB_UNITS)
 	for u: UnitDef in app.ctx.defs.units:
 		var b: Button = t.unit_buttons[u.id]
-		assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), UiTheme.GRADE_KITS[u.grade], u.id)
+		assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), "card_" + UiTheme.GRADE_KITS[u.grade].trim_prefix("btn_"), u.id)
 		assert_false(app.ctx.vd.name_of("units", u.id) in _texts(b), "카드에 이름 없음 " + u.id)
 		assert_eq(t.level_labels[u.id].text, "Lv 1")
 	var need: int = ul["upgrade_cards"][0]

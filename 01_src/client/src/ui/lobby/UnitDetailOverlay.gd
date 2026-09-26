@@ -87,7 +87,7 @@ func refresh() -> void:
 	var lv := p.unit_level(unit_id)
 	set_title(ctx.vd.name_of("units", unit_id))
 	_icon.texture = ctx.vd.unit_texture(unit_id)
-	UiKit.grade_panel(icon_panel, u.grade)
+	UiKit.chip_panel(icon_panel, u.grade)
 	grade_label.text = "%s · %s" % [tr("GRADE_%d" % u.grade), tr("ATK_%d" % u.attack_type)]
 	UiKit.grade_text(grade_label, u.grade)
 	var sr := LobbyModel.stat_rows(p, ctx.meta, ctx.defs, unit_id)
