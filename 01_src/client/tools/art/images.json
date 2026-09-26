@@ -14,14 +14,15 @@
  {
   "out": "assets/sprites/ui/cur_gold.png",
   "args": {
-   "description": "shiny gold coin with a chip circuit emblem",
    "width": 32,
    "height": 32,
    "no_background": true,
    "view": "side",
    "outline": "single color black outline",
-   "detail": "medium detail"
-  }
+   "detail": "medium detail",
+   "description": "shiny round gold coin, modern mobile game currency icon, solid coin face with NO hole, raised rim, a simple embossed star in the center, bright yellow gold with white highlight on upper left"
+  },
+  "tool": "create_image_pixen"
  },
  {
   "out": "assets/sprites/ui/cur_diamonds.png",
@@ -40,18 +41,6 @@
   "out": "assets/sprites/ui/cur_cores.png",
   "args": {
    "description": "glowing purple quantum processor core orb in a metal frame",
-   "width": 32,
-   "height": 32,
-   "no_background": true,
-   "view": "side",
-   "outline": "single color black outline",
-   "detail": "medium detail"
-  }
- },
- {
-  "out": "assets/sprites/ui/cur_parts.png",
-  "args": {
-   "description": "pile of metal gears and a bolt, facility spare parts",
    "width": 32,
    "height": 32,
    "no_background": true,
@@ -922,6 +911,45 @@
    "outline": "single color outline",
    "detail": "medium detail",
    "description": "orange red flickering flames burst, fire effect, abstract effect only, no face, no character, no object, bright saturated pixel art game effect"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_cleanroom_filter.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "square cleanroom HEPA air filter panel with fine silver grid mesh and blue glowing frame, magical relic item icon, cute game item, sparkle"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_gold_wire.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "spool of shiny golden bonding wire coiled around a small reel, magical relic item icon, cute game item, sparkle"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/ui/relic_probe_card.png",
+  "args": {
+   "width": 64,
+   "height": 64,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "round green circuit board probe card with a ring of tiny silver needles in the center, magical relic item icon, cute game item, sparkle"
   },
   "tool": "create_image_pixen"
  }

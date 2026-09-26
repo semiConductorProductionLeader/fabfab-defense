@@ -54,8 +54,7 @@
 | `assets/sprites/map/spawn_gate.png` | create_image_pixen | `9a5cee1f-87bf-4ac1-8c0f-9f74ca15161b` |
 | `assets/sprites/ui/cur_cores.png` | create_image_pixen | `583d7b72-cd2f-4e8e-9bfa-cd96b7bad36c` |
 | `assets/sprites/ui/cur_diamonds.png` | create_image_pixen | `369dc7fe-a4e7-4d9a-9989-4737ecd04f3d` |
-| `assets/sprites/ui/cur_gold.png` | create_image_pixen | `76a09bb3-a59c-42ef-b215-b3458baf6bf8` |
-| `assets/sprites/ui/cur_parts.png` | create_image_pixen | `4d68b806-0281-408d-a554-0dd260798af2` |
+| `assets/sprites/ui/cur_gold.png` | create_image_pixen | `c65fc073-4d26-4cd3-a4e6-631d975f18b3` |
 | `build/art/explode_0.png` | create_image_pixen | `3f4e9ced-ee6d-447d-8d7f-96da3a7f3b14` |
 | `build/art/hit_spark_0.png` | create_image_pixen | `0b369447-3278-4b6f-90b0-272b7fccd7e1` |
 | `assets/sprites/fx/hit_spark.png` | animate_image (4 → 5장) | `8c4e7c5b-3875-46ee-82b9-9973592fa5ca` |
@@ -255,3 +254,13 @@
 | `assets/sprites/ui/skill/haste.png` | `6bcf7af3-e2e5-43d6-ad8f-aaea7e24f2de` |
 | `assets/sprites/ui/skill/slow.png` | `28849e08-35dd-48d3-903e-bfb55cd8e34d` |
 | `assets/sprites/ui/skill/stun.png` | `6308b564-1103-4f08-9916-45e12f7dec49` |
+
+## 9f 유물 (2026-09-26, 구현사항 149 §8)
+
+별 금화 `cur_gold.png`는 위 표의 id를 바꿨다. 유물 그림 64×64:
+
+| 파일 | 도구 | id |
+|---|---|---|
+| `assets/sprites/ui/relic_cleanroom_filter.png` | create_image_pixen | `d346b83c-958b-4807-9581-4c1d522b0551` |
+| `assets/sprites/ui/relic_gold_wire.png` | create_image_pixen | `d59bfd7b-36b5-472d-b79d-0b488ba73771` |
+| `assets/sprites/ui/relic_probe_card.png` | create_image_pixen | `f744511c-f760-4162-a259-ed29b7de28f4` |
