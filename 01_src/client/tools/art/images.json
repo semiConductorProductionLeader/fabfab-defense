@@ -1088,5 +1088,89 @@
    "description": "rolled parchment scroll partly open with a few lines of text and a small red ribbon, notice board news symbol, isolated object, cute casual game icon"
   },
   "tool": "create_image_pixen"
+ },
+ {
+  "out": "tools/art/raw_ui/pass/pass_lock_a.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a chunky golden padlock, closed shackle, round body with a dark keyhole, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "9x (183 §4) 후보"
+ },
+ {
+  "out": "tools/art/raw_ui/pass/pass_lock_b.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a chunky silver grey padlock with a gold rim, closed shackle, dark keyhole, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "9x (183 §4) 후보"
+ },
+ {
+  "out": "tools/art/raw_ui/pass/pass_check_a.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a big bold green check mark tick inside a round white circle badge, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "9x (183 §4) 후보"
+ },
+ {
+  "out": "tools/art/raw_ui/pass/pass_check_b.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a big bold bright green check mark tick, thick white inner border, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "9x (183 §4) 후보"
+ },
+ {
+  "out": "tools/art/raw_ui/pass/pass_crown_a.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a small shiny golden crown with three points and a red gem in the middle, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "9x (183 §4) 후보"
+ },
+ {
+  "out": "tools/art/raw_ui/pass/pass_crown_b.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "a small shiny golden crown with three round-tipped points and blue gems, filling the whole frame, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen",
+  "note": "9x (183 §4) 후보"
  }
 ]

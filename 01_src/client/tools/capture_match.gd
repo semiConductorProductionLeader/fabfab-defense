@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -28,6 +28,14 @@ var _no_guide := false
 var _start_banner := false
 ## 이모트 캡처 (-1 = 안 함, 177): 창을 열고 두 사람 말풍선
 var _emote := -1
+## 패치노트 창 (179 §4): 기본은 띄우지 않는다 (183 §6)
+var _patch_notes := false
+## 패스 여러 상태 (183 §6): 경험치·받을 칸·받은 칸·프리미엄 보유가 섞인 프로필
+var _pass_demo := false
+## --pass-demo=free: 같은 경험치·받은 칸, 프리미엄은 안 삼 (자물쇠 칸)
+var _pass_demo_free := false
+## 스크롤 캡처 전 스크롤 자리 (끝나면 되돌림)
+var _scroll0 := 0
 
 
 func _initialize() -> void:
@@ -50,6 +58,11 @@ func _initialize() -> void:
 			_start_banner = true
 		if a == "--no-guide":
 			_no_guide = true
+		if a == "--patch-notes":
+			_patch_notes = true
+		if a == "--pass-demo" or a == "--pass-demo=free":
+			_pass_demo = true
+			_pass_demo_free = a.ends_with("=free")
 		if a == "--select":
 			_select = true
 		if a.begins_with("--skill="):
@@ -67,9 +80,9 @@ func _initialize() -> void:
 			for u in a.substr(8).split(",", false):
 				_units.append(u.strip_edges())
 	if not _scrolls.is_empty():
-		# 스크롤 캡처(101~109) 뒤 맨 위로 되돌린 다음 찍는다
+		# 스크롤 캡처(104~112) 뒤 처음 자리로 되돌린 다음 찍는다
 		_shots.erase(110)
-		_shots[113] = "lobby"
+		_shots[115] = "lobby"
 	DirAccess.make_dir_recursive_absolute(_out)
 	# 판 화면도 이 언어로 (판을 만들기 전에 정한다)
 	if _locale != "":
@@ -98,18 +111,20 @@ func _process(_delta: float) -> bool:
 		_screen.start_banner.visible = false
 	if _frame == 100:
 		_show_lobby()
-	# 스크롤 캡처: 101·104·107에 옮기고 두 프레임 뒤 찍는다
+	# 스크롤 캡처: 104·107·110에 옮기고 두 프레임 뒤 찍는다. 패스 탭은 열 때 받을 단계로 스크롤하므로(183 §3-7) 그 뒤에
+	if not _scrolls.is_empty() and _frame == 104:
+		_scroll0 = _find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical
 	for i in _scrolls.size():
-		if _frame == 101 + i * 3:
+		if _frame == 104 + i * 3:
 			var sc := _find_scroll(_lobby.tabs[_lobby.tab])
 			if sc != null:
 				sc.scroll_vertical = _scrolls[i]
-		if _frame == 103 + i * 3:
+		if _frame == 106 + i * 3:
 			_shots[_frame] = "lobby_s%d" % i
-	# 마지막 스크롤 캡처 뒤 맨 위로 (리뷰 M-3: 108 고정이면 세 번째 캡처가 맨 위였다)
-	if not _scrolls.is_empty() and _frame == 101 + _scrolls.size() * 3:
-		_find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical = 0
-	if _frame == 115:
+	# 마지막 스크롤 캡처 뒤 처음 자리로 (리뷰 M-3: 고정 프레임이면 세 번째 캡처가 맨 위였다)
+	if not _scrolls.is_empty() and _frame == 104 + _scrolls.size() * 3:
+		_find_scroll(_lobby.tabs[_lobby.tab]).scroll_vertical = _scroll0
+	if _frame == 118:
 		_app.show_title()
 	# 로비 시각 캡처 (139): 136에 로비를 다시 띄우고, 140+3i에 시각을 맞추고 두 프레임 뒤 찍는다
 	if not _lobby_t.is_empty() and _frame == 136:
@@ -183,6 +198,11 @@ func _show_lobby() -> void:
 	app.boot(PackedStringArray())
 	if _no_guide:
 		c.finish_guide()
+	# 패치노트 창은 기본으로 띄우지 않는다 (탭을 가림, 183 §6). 찍으려면 --patch-notes
+	if not _patch_notes:
+		c.profile.settings["patch_seen"] = PatchNotes.latest_version()
+	if _pass_demo:
+		_apply_pass_demo(c)
 	if _locale != "":
 		TranslationServer.set_locale(_locale)
 	var l := app.show_lobby()
@@ -195,6 +215,17 @@ func _show_lobby() -> void:
 		l.unit_detail.show_unit(_detail)
 	if _relic != "":
 		l.facility_detail.show_facility(_relic)
+
+
+## --pass-demo (183 §6): 12단계 + 60%, 프리미엄 보유(=free면 안 삼), 무료 1~7·프리미엄 1~4 받음 → 받은 칸·받기 칸·잠김 칸이 다 보인다
+func _apply_pass_demo(c: MetaContext) -> void:
+	var now := c.now()
+	SeasonPass.refresh(c.profile, c.meta, now)
+	var per: int = c.meta.raw["pass"]["xp_per_tier"]
+	c.profile.pass_state["xp"] = per * 12 + per * 3 / 5
+	c.profile.pass_state["premium"] = not _pass_demo_free
+	c.profile.pass_state["claimed_free"] = [1, 2, 3, 4, 5, 6, 7]
+	c.profile.pass_state["claimed_premium"] = [] if _pass_demo_free else [1, 2, 3, 4]
 
 
 func _find_scroll(n: Node) -> ScrollContainer:

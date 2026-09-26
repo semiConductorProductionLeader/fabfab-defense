@@ -353,6 +353,63 @@ static func pass_summary(p: Profile, meta: MetaDefs, now: int) -> Dictionary:
 	}
 
 
+## 패스 탭을 열 때 보여 줄 단계 (183 §3-7): 받을 칸(무료·프리미엄)이 있는 가장 낮은 단계, 없으면 다음 단계 (최대 tiers)
+static func pass_focus_tier(p: Profile, meta: MetaDefs, now: int) -> int:
+	for r in tier_rows(p, meta, now):
+		if r["free"]["state"] == CLAIMABLE or r["premium"]["state"] == CLAIMABLE:
+			return r["tier"]
+	return mini(int(meta.raw["pass"]["tiers"]), _tier_of(_pass_now(p, meta, now), meta) + 1)
+
+
+## 패스 보상 칸 (183 §3-6): 이름 (수량 없이)
+static func pass_item_name(item: Dictionary) -> String:
+	var tr := TranslationServer
+	match String(item["kind"]):
+		"gold", "diamonds", "cores":
+			return tr.translate("CUR_" + String(item["kind"]).to_upper())
+		"cards":
+			return tr.translate("PASS_CARD_NAME").format({"who": tr.translate("GRADE_%d" % int(item.get("grade", 0)))})
+		"box":
+			return tr.translate("BOX_" + String(item["id"]).to_upper())
+		"relic_shards":
+			return tr.translate("ITEM_RELIC_ANY").format({"n": ""}).strip_edges()
+	return String(item["kind"])
+
+
+## 수량 "×n" (상자는 ×1)
+static func pass_item_amount(item: Dictionary) -> String:
+	var n := 1
+	if item.has("amount"):
+		n = int(item["amount"])
+	elif item.has("count"):
+		n = int(item["count"])
+	elif item.has("min"):
+		n = int(item["min"])
+	return "×%d" % n
+
+
+## 칸 그림: 상점 그림(64)이 있으면 그것, 아니면 재화·카드 아이콘(32)
+static func pass_item_icon(item: Dictionary) -> String:
+	match String(item["kind"]):
+		"gold":
+			return "res://assets/sprites/shop/gold_pile.png"
+		"diamonds":
+			return "res://assets/sprites/shop/dia_s.png"
+		"cards":
+			return "res://assets/sprites/ui/card.png"
+		"box":
+			return "res://assets/sprites/shop/box_%s.png" % item["id"]
+	return item_icon(item)
+
+
+## 칸 틀 스킨: 상자 결과 카드와 같은 색 규칙 (165, BoxResultOverlay.KIND_KITS). 카드는 등급 칩 틀
+static func pass_item_kit(item: Dictionary) -> String:
+	if item["kind"] == "cards":
+		var g := clampi(int(item.get("grade", 0)), 0, UiTheme.GRADE_KITS.size() - 1)
+		return "card_" + String(UiTheme.GRADE_KITS[g]).trim_prefix("btn_")
+	return BoxResultOverlay.KIND_KITS.get(item["kind"], "card_grey")
+
+
 static func time_left_text(sec: int) -> String:
 	sec = maxi(0, sec)
 	var d := sec / 86400

@@ -290,3 +290,14 @@
 | `assets/sprites/map/floor_plate.png` | `pixelart_workbench draw` 32×27 (픽셀 격자 직접, 회색조 클린룸 타공 바닥판) | `5f611a5c-b2ee-4a48-a643-fd5e5af3dd74` (짓는 식: 169 §2) |
 | `assets/sprites/map/turn_chip.png` | create_image_pixen 24×24 (seed 5, 9p `fab_chip`과 같은 설명) | `df97df95-213d-4674-b789-35c070a85013` (2장 중 첫째, 다른 후보 `5f83a9a4-c312-4aec-b85c-de70a89b04b9`) |
 | `tools/art/raw_map/match_backdrop_src.png` → `assets/sprites/bg/match_backdrop.png` | create_image_pixen 272×304 (seed 7) → `make_match_backdrop.py` (양옆 배관을 가장자리로, 세로 22픽셀 돌림) | `fee7f75e-9428-42fd-a18f-c144eb49f2ab` (2장 중 둘째, 다른 후보 `83c97756-a9cf-473e-bf24-9012e73579cd`) |
+
+## 9x 패스 창 (2026-09-27, 구현사항 183 §4)
+
+| 파일 | 도구 | id |
+|---|---|---|
+| `assets/sprites/ui/pass_lock.png` | create_image_pixen 32×32 (61 §2 설정) | `aefc90ef-7819-4ffa-afb0-7396a2c55dc1` (2장 중 둘째 은색, 다른 후보 금색 `a24b6650-9a86-4624-b7c2-4ead744e273d`) |
+| `assets/sprites/ui/pass_check.png` | create_image_pixen 32×32 | `fa23211e-4cb2-42d3-95a2-0fc6bebcdff7` (2장 중 둘째, 다른 후보 흰 원 배지 `8c5f321b-c403-4be1-a060-ad1981cf81d2`) |
+| `assets/sprites/ui/pass_crown.png` | create_image_pixen 32×32 | `9bcd596e-b407-4b6d-b2cc-e7e5ec4c9249` (2장 중 첫째, 다른 후보 파랑 보석 `457c7eb9-a81a-4eb9-acf9-946e5973a3b0`) |
+| `assets/sprites/ui/pass_node_on.png`·`pass_node_off.png` | `tools/art/make_pass_parts.py` (스크립트, PixelLab 아님) | — |
+
+- 후보 원본은 `tools/art/raw_ui/pass/`.

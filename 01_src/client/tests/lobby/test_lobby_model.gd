@@ -444,3 +444,53 @@ func test_reveal_order() -> void:
 	var d := {"kind": "cards", "unit_id": "silicon", "amount": 5}
 	var e := {"kind": "cards", "unit_id": "transistor", "amount": 2}
 	assert_eq(LobbyModel.reveal_order([a, b, c, d, e], defs), [c, d, e, b, a])
+
+
+# ---- 9x 패스 창 (구현사항 183) ----
+
+## 183 §3-7: 받을 칸이 있는 가장 낮은 단계, 없으면 다음 단계 (최대 30)
+func test_pass_focus_tier() -> void:
+	assert_eq(LobbyModel.pass_focus_tier(p, meta, E), 1, "0단계 → 다음 1")
+	SeasonPass.add_xp(p, meta, E, 350)
+	assert_eq(LobbyModel.pass_focus_tier(p, meta, E), 1, "1단계부터 받을 수 있음")
+	for t in [1, 2, 3]:
+		SeasonPass.claim(p, meta, defs, E, t, false, RandomNumberGenerator.new())
+	assert_eq(LobbyModel.pass_focus_tier(p, meta, E), 4, "다음 단계 (프리미엄 없음)")
+	SeasonPass.buy_premium(p, meta, E)
+	assert_eq(LobbyModel.pass_focus_tier(p, meta, E), 1, "프리미엄 1단계 받을 수 있음")
+	p.pass_state["xp"] = 99999
+	p.pass_state["claimed_free"] = range(1, 31)
+	p.pass_state["claimed_premium"] = range(1, 31)
+	assert_eq(LobbyModel.pass_focus_tier(p, meta, E), 30, "모두 받음 → 마지막")
+
+
+## 183 §3-6: 칸 이름·수량·그림·틀
+func test_pass_item_cells() -> void:
+	var gold := {"kind": "gold", "min": 200, "max": 200}
+	assert_eq(LobbyModel.pass_item_name(gold), tr("CUR_GOLD"))
+	assert_eq(LobbyModel.pass_item_amount(gold), "×200")
+	assert_eq(LobbyModel.pass_item_icon(gold), "res://assets/sprites/shop/gold_pile.png")
+	assert_eq(LobbyModel.pass_item_kit(gold), "card_yellow")
+	var cards := {"kind": "cards", "grade": 2, "count": 2}
+	assert_eq(LobbyModel.pass_item_name(cards), tr("PASS_CARD_NAME").format({"who": tr("GRADE_2")}))
+	assert_eq(LobbyModel.pass_item_amount(cards), "×2")
+	assert_eq(LobbyModel.pass_item_icon(cards), "res://assets/sprites/ui/card.png")
+	assert_eq(LobbyModel.pass_item_kit(cards), "card_blue", "레어 = 파랑 칩 틀")
+	var box := {"kind": "box", "id": "legendary"}
+	assert_eq(LobbyModel.pass_item_name(box), tr("BOX_LEGENDARY"))
+	assert_eq(LobbyModel.pass_item_amount(box), "×1")
+	assert_eq(LobbyModel.pass_item_icon(box), "res://assets/sprites/shop/box_legendary.png")
+	assert_eq(LobbyModel.pass_item_kit(box), "card_green")
+	var cores := {"kind": "cores", "min": 1, "max": 1}
+	assert_eq(LobbyModel.pass_item_name(cores), tr("CUR_CORES"))
+	assert_eq(LobbyModel.pass_item_icon(cores), "res://assets/sprites/ui/cur_cores.png")
+	assert_eq(LobbyModel.pass_item_kit(cores), "card_orange")
+	assert_eq(LobbyModel.pass_item_icon({"kind": "diamonds", "min": 30, "max": 30}), "res://assets/sprites/shop/dia_s.png")
+
+
+## 183 §3-6: 패스의 모든 보상 칸이 그림을 가진다
+func test_pass_item_icons_exist() -> void:
+	for t in range(1, 31):
+		for premium in [false, true]:
+			var path := LobbyModel.pass_item_icon(SeasonPass.reward(meta, t, premium))
+			assert_true(ResourceLoader.exists(path), "%d %s %s" % [t, premium, path])
