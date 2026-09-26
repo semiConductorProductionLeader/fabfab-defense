@@ -280,6 +280,14 @@ func test_result_reward_pending_and_failed() -> void:
 	m.double_busy = true
 	o.show_reward(m)
 	assert_true(o.double_button.disabled, "2배 요청 중")
+	# 189 §2-1: 오늘 첫 판 보너스 줄
+	m.reward = {"gold": 30, "xp": 110, "bonus_xp": 50}
+	o.show_reward(m)
+	assert_true(o.reward_label.text.contains(tr("REWARD_XP_FIRST").format({"n": 110, "b": 50})), o.reward_label.text)
+	m.reward = {"gold": 30, "xp": 60, "bonus_xp": 0}
+	o.show_reward(m)
+	assert_true(o.reward_label.text.contains(tr("REWARD_XP").format({"n": 60})))
+	assert_false(o.reward_label.text.contains("+50"))
 	var f := ResultRewardModel.new({"gold": 0, "xp": 0})
 	f.failed = true
 	o.show_reward(f)
@@ -381,6 +389,10 @@ func test_result_text_fits_all_locales() -> void:
 		for l in labels:
 			assert_lte(l.get_minimum_size().x, l.size.x, "%s: %s" % [loc, l.text])
 			assert_lte(l.get_minimum_size().y, l.size.y, "%s: %s" % [loc, l.text])
+		m.reward = {"gold": 12345, "xp": 999, "bonus_xp": 50}  # 189 §2-1: 첫 판 줄도 칸 안
+		o.show_reward(m)
+		assert_lte(o.reward_label.get_minimum_size().y, o.reward_label.size.y, "%s: first" % loc)
+		assert_lte(o.reward_label.get_minimum_size().x, o.reward_label.size.x, "%s: first" % loc)
 		for s in ["REWARD_PENDING", "REWARD_FAILED"]:
 			m.pending = s == "REWARD_PENDING"
 			m.failed = s == "REWARD_FAILED"
