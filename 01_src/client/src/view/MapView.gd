@@ -4,6 +4,8 @@ extends Node2D
 ## → 컨베이어 벨트(흐르는 V자)·회전판 → 스폰 문 → 구역 금속판(리벳·안전선) → 선택 칸. (아래 컨베이어는 MatchScreen.belt)
 ## 타일 그림 대신 넓은 단색 면 + 적은 수의 굵은 모양으로 그린다 (깔끔하게, 33 판단).
 
+## 사거리 타원 점 수 (구현사항 123 §3)
+const RANGE_POINTS := 48
 const GROUND := Color("d3e6e2")
 const GROUND_ALT := Color("c7ddd8")
 ## 벨트 면 / 공유 경로 벨트 면 / V자 무늬 / 레일 (77 §2)
@@ -53,6 +55,9 @@ var active_zone := 0
 var drop_zone := -1
 ## 탭으로 고른 칸 (-1이면 없음, 구현사항 21 §3)
 var selected_tile := -1
+## 사거리 타원 (구현사항 123): 칸 −1이면 없음
+var range_tile := -1
+var range_sim := 0
 
 ## 벨트 움직임 (px, 0 ~ BELT_CYCLE)
 var belt_phase := 0.0
@@ -171,6 +176,38 @@ func set_selected_tile(t: int) -> void:
 	queue_redraw()
 
 
+## 칸 −1 또는 사거리 0 이하면 지운다. 바뀔 때만 다시 그린다
+func set_range(tile: int, p_range: int) -> void:
+	if tile < 0 or p_range <= 0:
+		tile = -1
+		p_range = 0
+	if tile == range_tile and p_range == range_sim:
+		return
+	range_tile = tile
+	range_sim = p_range
+	queue_redraw()
+
+
+## 쿼터뷰 타원 반지름 (sim_to_screen과 같은 비례)
+func range_radius_px() -> Vector2:
+	return Vector2(range_sim * ViewTransform.TILE_W / float(SimConst.TILE), range_sim * ViewTransform.TILE_H / float(SimConst.TILE))
+
+
+func _draw_range() -> void:
+	var c := vt.tile_center_px(range_tile)
+	var r := range_radius_px()
+	var pts := PackedVector2Array()
+	for i in RANGE_POINTS:
+		var a := TAU * i / RANGE_POINTS
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	var fill := ViewPalette.SELECT
+	fill.a = 0.28
+	draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(0, 0, 0, 0.45), 8.0, true)
+	draw_polyline(pts, ViewPalette.SELECT, 5.0, true)
+
+
 func set_drop_zone(z: int) -> void:
 	drop_zone = z
 	queue_redraw()
@@ -246,6 +283,8 @@ func _draw() -> void:
 			draw_rect(_tile_rect(t).grow(-8.0), ViewPalette.SPAWN)
 	for z in _zone_rects.size():
 		_draw_zone(z)
+	if range_tile >= 0:
+		_draw_range()
 	if selected_tile >= 0:
 		var r := _tile_rect(selected_tile).grow(-4.0)
 		draw_rect(r.grow(4.0), Color(0, 0, 0, 0.5), false, 2.0)

@@ -135,6 +135,7 @@ func test_partner_unit_info_has_no_sell() -> void:
 	screen.step(0.0)
 	assert_false(screen.action_bar.zone_button.visible, "협동은 내 구역만")
 	screen.debug_tap(screen.vt.tile_center_px(tile))
+	screen.debug_tap(screen.vt.tile_center_px(tile))  # 첫 탭은 사거리 엿보기 (구현사항 123 §2)
 	assert_true(screen.unit_info.visible)
 	assert_false(screen.unit_info.sell_button.visible)
 
