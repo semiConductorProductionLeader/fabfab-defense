@@ -135,6 +135,7 @@ static func _button_styles(th: Theme, type: String, kit: String, fallback: Color
 	th.set_stylebox("pressed", type, pressed)
 	th.set_stylebox("hover_pressed", type, pressed)
 	# 꺼짐 = 납작한 회색 (턱 없이 내려앉음, 광택 없음, 159 §3). 내용도 눌림처럼 내려간다
+	# 꺼짐 내용 여백은 테마 normal 기준 — 색별 덮어쓰기 스킨도 여백이 같아 그대로 맞는다 (160 최종 리뷰 6)
 	th.set_stylebox("disabled", type, _shifted(kit_box("btn_off", DISABLED), normal))
 
 

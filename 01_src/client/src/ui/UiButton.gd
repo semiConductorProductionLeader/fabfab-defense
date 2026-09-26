@@ -132,6 +132,9 @@ func layout_parts() -> Dictionary:
 			parts["font_size"] = f
 			parts["show_text"] = true
 			var ptw := pf.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x
+			if ptw > pc.size.x and pc.size.x > 0.0:  # MIN_FONT에서도 넘치면 옆으로 눌러 칸 안에 (159 §4)
+				parts["text_scale_x"] = pc.size.x / ptw
+				ptw = pc.size.x
 			parts["text_pos"] = Vector2(pc.get_center().x - ptw / 2.0,
 				pc.get_center().y + (pf.get_ascent(f) - pf.get_descent(f)) / 2.0)
 		_text_style(parts, off)
@@ -154,6 +157,9 @@ func layout_parts() -> Dictionary:
 			fs = maxi(MIN_FONT, fs - 2)
 			tw = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var th := font.get_ascent(fs) + font.get_descent(fs)
+		if tw > c.size.x:  # MIN_FONT에서도 넘치면 옆으로 눌러 칸 안에 (159 §4)
+			parts["text_scale_x"] = c.size.x / tw
+			tw = c.size.x
 		if ip <= 0:
 			ip = _fit_unit(c.size.y - th - TOP_GAP, ICON_MAX)
 		var top := c.get_center().y - (ip + TOP_GAP + th) / 2.0
@@ -169,6 +175,10 @@ func layout_parts() -> Dictionary:
 		while fs > MIN_FONT and ip + GAP + tw > c.size.x:
 			fs = maxi(MIN_FONT, fs - 2)
 			tw = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var room := c.size.x - ip - GAP
+		if tw > room and room > 0.0:  # MIN_FONT에서도 넘치면 옆으로 눌러 칸 안에 (159 §4)
+			parts["text_scale_x"] = room / tw
+			tw = room
 		var left := floorf(c.get_center().x - (ip + GAP + tw) / 2.0)
 		var cy := c.get_center().y
 		parts["icon"] = Rect2(Vector2(left, floorf(cy - ip / 2.0)), Vector2(ip, ip))
@@ -211,12 +221,18 @@ func _draw_text(p: Dictionary) -> void:
 	var pos: Vector2 = p["text_pos"]
 	var ol: int = p["outline_size"]
 	var sc: Color = p["shadow_color"]
+	var sx: float = p.get("text_scale_x", 1.0)
+	if sx < 1.0:
+		draw_set_transform(pos, 0.0, Vector2(sx, 1.0))
+		pos = Vector2.ZERO
 	if sc.a > 0.0:
 		var sp: Vector2 = pos + p["shadow_offset"]
 		draw_string_outline(font, sp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ol, sc)
 		draw_string(font, sp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, sc)
 	draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ol, p["outline_color"])
 	draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, p["text_color"])
+	if sx < 1.0:
+		draw_set_transform(Vector2.ZERO)
 
 
 ## 지금 그리기 상태 스타일의 내용 칸 (눌림이면 PRESS_SHIFT만큼 아래)

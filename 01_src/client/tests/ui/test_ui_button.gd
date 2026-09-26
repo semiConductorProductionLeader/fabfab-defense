@@ -70,6 +70,19 @@ func test_plain_text_drawn_by_button_with_shadow() -> void:
 	assert_eq(b.layout_parts()["outline_color"], UiTheme.DISABLED_OUTLINE, "꺼지면 흐린 외곽선")
 
 
+## 159 §4: MIN_FONT에서도 넘치는 글자는 옆으로 눌러 내용 칸 안에 (직접 그리므로 clip이 없다)
+func test_overflowing_text_squeezed_into_content() -> void:
+	var b := UiKit.button(_host(), Vector2.ZERO, Vector2(114, 90), "とても長いボタンの文字です", 30) as UiButton
+	var p := b.layout_parts()
+	var c := _content(b)
+	var sx: float = p.get("text_scale_x", 1.0)
+	assert_lt(sx, 1.0)
+	var w := _text_w(b, p["font_size"]) * sx
+	assert_true(p["text_pos"].x >= c.position.x - 1.0 and p["text_pos"].x + w <= c.end.x + 1.0, "칸 안")
+	var ok := UiKit.button(_host(), Vector2.ZERO, Vector2(300, 90), "확인", 30) as UiButton
+	assert_eq(ok.layout_parts().get("text_scale_x", 1.0), 1.0, "들어가면 그대로")
+
+
 ## 159 §3: 누르면(토글 아님) 같은 색 눌린 젤리 — 턱이 줄고 내용이 PRESS_SHIFT만큼 내려감
 func test_momentary_press_uses_same_color_down_kit() -> void:
 	var host := _host()
