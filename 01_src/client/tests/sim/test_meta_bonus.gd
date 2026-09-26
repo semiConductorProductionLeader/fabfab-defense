@@ -39,7 +39,7 @@ func test_every_level_raises_damage_even_for_weak_units() -> void:
 
 
 func test_milestones_accumulate() -> void:
-	# 레벨 (L−1)×1000 + 구간 (3: 피해 1000, 6: 커먼 고유 피해 1000, 9: 속도, 12: 고유 피해, 15: 피해·속도)
+	# (1 + 레벨 복리) × (1 + 구간 피해) − 1. 구간: 3 피해 1000, 6 커먼 고유 피해 1000, 9 속도, 12 고유 피해, 15 피해·속도
 	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [3310, 0, 0, 0])
 	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [15720, 1000, 0, 0])
 	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [43153, 2000, 0, 0])

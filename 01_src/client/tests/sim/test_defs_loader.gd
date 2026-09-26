@@ -39,9 +39,10 @@ func test_wave_conversion() -> void:
 	var w1 := defs.waves[0]
 	assert_eq(w1.number, 1)
 	assert_eq(w1.hp_bp, 3000)  # 초반 완만 (구현사항 111 §1)
-	# 10웨이브부터 웨이브마다 5%씩 더 (복리 강화에 맞춤, 113 §3): 30웨이브 = 전 곡선 37300 × 2.0
-	assert_eq(defs.waves[9].hp_bp, 16300)
-	assert_eq(defs.waves[29].hp_bp, 74600)
+	# 21웨이브부터 웨이브마다 10%씩 더 (복리 강화에 맞춤, 113 §3; 20웨이브까지는 그대로 — 중간 레벨이 약해지지 않게)
+	assert_eq(defs.waves[19].hp_bp, 23300)
+	assert_eq(defs.waves[20].hp_bp, 27200, "24700 × 1.1")
+	assert_eq(defs.waves[29].hp_bp, 74600, "37300 × 2.0")
 	assert_eq(w1.entries[0]["enemy_index"], defs.enemy_by_id["basic"].index)
 	assert_true(defs.waves[9].is_boss)
 
