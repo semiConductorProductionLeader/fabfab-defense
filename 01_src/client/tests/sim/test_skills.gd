@@ -238,3 +238,82 @@ func test_support_unit_runs_periodic_only() -> void:
 	assert_eq(e.hp, 10000)
 	assert_eq(e.stun_ticks, 16)
 	assert_false(TestSim.event_types(sim).has(SimConst.Ev.UNIT_ATTACK))
+
+
+# ── 8r (121 §2): 연출용 이벤트 필드 ──
+
+func _ev(skill_id: String) -> Dictionary:
+	for ev in sim.state.events:
+		if ev["type"] == SimConst.Ev.SKILL_TRIGGERED and ev["skill_id"] == skill_id:
+			return ev
+	return {}
+
+
+func test_event_single_target_fields() -> void:
+	_put(TestSim.with_skill("transistor", "transistor_overclock"))
+	var e := _enemy_at(3, 0)
+	_combat()
+	var ev := _ev("transistor_overclock")
+	assert_eq(ev["effect"], SimConst.Effect.BURST_DAMAGE)
+	assert_eq(ev["target_id"], e.id)
+	assert_eq(ev["hit_ids"], [e.id])
+	assert_eq(ev["ally_ids"], [])
+
+
+func test_event_aoe_hits_only_radius() -> void:
+	_put(TestSim.with_skill("server", "server_dataflood"))
+	var target := _enemy_at(3, 0)
+	var near := _enemy_at(4, 0)
+	_enemy_at(5, 0)
+	_combat()
+	var ev := _ev("server_dataflood")
+	assert_eq(ev["hit_ids"], [target.id, near.id])
+	assert_eq(ev["radius"], 1500)
+
+
+func test_event_chain_hit_order() -> void:
+	_put(TestSim.with_skill("server", "server_memory_leak"))
+	var target := _enemy_at(3, 0)
+	var b := _enemy_at(7, 4)
+	var a := _enemy_at(0, 4)
+	_combat()
+	assert_eq(_ev("server_memory_leak")["hit_ids"], [target.id, a.id, b.id])
+
+
+func test_event_global_hits_all_and_periodic_has_no_target() -> void:
+	_put(TestSim.with_skill("gaming_pc", "gaming_pc_bsod", {"interval_ticks": 1}))
+	var a := _enemy_at(7, 4)
+	var b := _enemy_at(0, 4)
+	_combat()
+	var ev := _ev("gaming_pc_bsod")
+	assert_eq(ev["target_id"], -1)
+	assert_eq(ev["hit_ids"], [a.id, b.id])
+
+
+func test_event_ally_buff_lists_allies() -> void:
+	_put(TestSim.with_skill("substrate", "substrate_assist", {"interval_ticks": 1}))
+	var partner := _put(TestSim.defs().unit_by_id["silicon"], 1, 4, 1)
+	_put(TestSim.defs().unit_by_id["silicon"], 0, 6, 1)
+	_combat()
+	var ev := _ev("substrate_assist")
+	assert_eq(ev["ally_ids"], [partner.id])
+	assert_eq(ev["hit_ids"], [])
+
+
+func test_event_periodic_area_status_hits() -> void:
+	_put(TestSim.with_skills("cooling_sys", ["cooling_cryofield", "cooling_flashfreeze"], {"interval_ticks": 1}))
+	var near := _enemy_at(3, 0)
+	_enemy_at(7, 4)
+	_combat()
+	assert_eq(_ev("cooling_cryofield")["hit_ids"], [near.id])
+	assert_eq(_ev("cooling_flashfreeze")["hit_ids"], [near.id])
+
+
+func test_event_boost_and_coin_have_no_hits() -> void:
+	_put(TestSim.with_skill("cpu", "cpu_burst", {"n": 1}))
+	_put(TestSim.with_skill("silicon_wafer", "silicon_wafer_byproduct"), 1, 4, 1)
+	var e := _enemy_at(3, 0)
+	_combat()
+	assert_eq(_ev("cpu_burst")["hit_ids"], [])
+	assert_eq(_ev("cpu_burst")["target_id"], e.id)
+	assert_eq(_ev("silicon_wafer_byproduct")["hit_ids"], [])

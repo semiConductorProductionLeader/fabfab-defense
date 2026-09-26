@@ -314,3 +314,30 @@ func test_control_panel_decor() -> void:
 func test_partner_tag_hidden_in_solo() -> void:
 	_steps(1)
 	assert_false(screen.partner_tag.visible)
+
+
+## 8r (121 §3): 스킬 이벤트 → 연쇄 번개가 유닛 몸통에서 적 몸통으로, 이름 글자는 효과 종류 색
+func test_skill_event_spawns_effect_fx() -> void:
+	var sim := screen.session.sim
+	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 2, 6))
+	var e := TestSim.add_enemy(sim, "basic", 0, 500)
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	var uv := screen.unit_layer.view_of(u.id)
+	var ev := screen.enemy_layer.view_of(e.id)
+	screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": "server_memory_leak",
+		"effect": SimConst.Effect.CHAIN, "target_id": e.id, "hit_ids": [e.id], "ally_ids": [], "radius": 0})
+	var line: Line2D = null
+	var label: Label = null
+	for c in screen.effect_layer.get_children():
+		if c.has_meta("zigzag"):
+			line = c
+		if c is Label:
+			label = c
+	assert_not_null(line)
+	assert_not_null(label)
+	if line:
+		assert_eq(line.points[0], uv.body_center())
+		assert_eq(line.points[line.points.size() - 1], ev.body_center())
+	if label:
+		assert_eq(label.modulate, SkillFx.color(SimConst.Effect.CHAIN))
