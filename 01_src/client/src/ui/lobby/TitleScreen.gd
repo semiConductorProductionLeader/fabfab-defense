@@ -6,7 +6,7 @@ extends Control
 signal start_pressed
 
 ## "터치해서 시작" 버튼 윗변 ~ 화면 아래끝 거리
-const TAP_BOTTOM := 215.0
+const TAP_BOTTOM := 420.0
 const TAP_SIZE := Vector2(640, 150)
 const TAP_FONT := 60
 ## 버튼 숨쉬기 (가운데 기준 확대·축소)
