@@ -1,0 +1,31 @@
+#!/bin/bash
+# 게임 소개 페이지 + 개인정보처리방침을 GitHub Pages 저장소에 올린다 (구현사항 147 §4).
+#   / → 01_src/store/site_index.html, /privacy/ → privacy_policy.html, /img/ → 아이콘·대표 그래픽·스크린샷
+# 게임 저장소는 올리지 않는다. 페이지 저장소만 따로 clone해서 바꾼다.
+# 사용: tools/publish_site.sh [--dry-run]   (--dry-run: 올리지 않고 만든 폴더만 알려 준다)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO="${SITE_REPO:-semiConductorProductionLeader/fabfab-privacy}"
+STORE="$(cd .. && pwd)/store"
+TMP="$(mktemp -d)"
+gh repo clone "$REPO" "$TMP" -- -q
+find "$TMP" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+mkdir -p "$TMP/privacy" "$TMP/img"
+cp "$STORE/site_index.html" "$TMP/index.html"
+cp "$STORE/privacy_policy.html" "$TMP/privacy/index.html"
+cp "$STORE/icon_512.png" "$STORE"/feature_*.png "$TMP/img/"
+cp -R "$STORE/screens" "$TMP/img/screens"
+if [ "${1:-}" = "--dry-run" ]; then
+	echo "만든 폴더: $TMP"
+	exit 0
+fi
+cd "$TMP"
+git add -A
+if git diff --cached --quiet; then
+	echo "바뀐 것 없음"
+else
+	git -c user.name="factoryjam" -c user.email="rlaxodn5235@gmail.com" commit -q -m "사이트 갱신 $(date +%Y-%m-%d)"
+	git push -q origin HEAD
+	echo "올림 → https://$(echo "${REPO%%/*}" | tr '[:upper:]' '[:lower:]').github.io/${REPO#*/}/"
+fi
+rm -rf "$TMP"

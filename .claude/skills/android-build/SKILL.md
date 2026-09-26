@@ -57,6 +57,7 @@ tools/run_android.sh [캡처 폴더] [APK]              # 설치 → 실행 → 
 - 스크린샷: `tools/store_screens.sh [ko en ja]` → `01_src/store/screens/<lang>/` (1080×1920 5장).
 - 검사: `python3 tools/check_store.py` (글자 수·그림 규격).
 - 콘솔 입력 순서: `01_src/store/play_console_guide.md`.
+- 소개 페이지·개인정보처리방침(GitHub Pages): `tools/publish_site.sh` (`--dry-run`은 올리지 않고 폴더만). 방침 주소 `…github.io/fabfab-privacy/privacy/`.
 
 ## 끝나고
 

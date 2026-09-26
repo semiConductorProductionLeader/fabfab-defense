@@ -4,7 +4,9 @@
 
 ## 0. 올리기 전에 준비할 것
 
-- ✅ **개인정보처리방침 공개 URL**: `https://semiconductorproductionleader.github.io/fabfab-privacy/` (GitHub `semiConductorProductionLeader/fabfab-privacy`, Pages). 방침을 고치면 `privacy_policy.html`을 그 저장소의 `index.html`로 다시 올린다.
+- ✅ **개인정보처리방침 공개 URL**: `https://semiconductorproductionleader.github.io/fabfab-privacy/privacy/` — Play에는 이 주소를 넣는다.
+  - 사이트 첫 화면 `https://semiconductorproductionleader.github.io/fabfab-privacy/`은 게임 소개 페이지(한영일, 대표 그래픽·스크린샷, 방침 버튼)다. 스토어 설정의 **웹사이트** 칸에 넣는다.
+  - GitHub `semiConductorProductionLeader/fabfab-privacy` (Pages). 소개(`site_index.html`)·방침·그림을 고치면 `tools/publish_site.sh`로 다시 올린다.
 - (참고) Play는 로그인 없이 열리는 웹 주소를 요구한다. 다른 방법:
   - 연락처 이메일(`rlaxodn5235@gmail.com`)은 이미 들어 있다. 아래 중 하나로 올린다.
      - **GitHub Pages** (추천, 무료): 공개 저장소 하나를 새로 만들어 이 파일을 `index.html`로 올리고 Pages를 켠다. 게임 저장소와는 별개라 게임 코드는 올라가지 않는다.
@@ -28,7 +30,7 @@ Play Console → **앱 만들기**
 
 | 항목 | 답 | 이유 |
 |---|---|---|
-| **개인정보처리방침** | `https://semiconductorproductionleader.github.io/fabfab-privacy/` | 0단계 |
+| **개인정보처리방침** | `https://semiconductorproductionleader.github.io/fabfab-privacy/privacy/` | 0단계 |
 | **앱 액세스 권한** | 모든 기능을 특별한 액세스 권한 없이 사용할 수 있음 | 로그인 없음 |
 | **광고** | 아니요, 앱에 광고가 없습니다 | 광고 SDK 없음 (상점의 "광고 보기"는 테스트용 가짜) |
 | **콘텐츠 등급** | 아래 §3 | |
@@ -89,7 +91,7 @@ Play Console → **앱 만들기**
 | 태블릿 스크린샷 | 비워 둔다 (선택) |
 
 - **번역 추가**: "번역 관리" → 영어(en-US), 일본어(ja-JP)를 추가하고 `listing_en.md`·`listing_ja.md`, `feature_en/ja.png`, `screens/en|ja/`를 넣는다.
-- **스토어 설정**: 앱 카테고리 **전략** (또는 캐주얼), 태그 "타워 디펜스"·"협동", 연락처 이메일 `rlaxodn5235@gmail.com`.
+- **스토어 설정**: 앱 카테고리 **전략** (또는 캐주얼), 태그 "타워 디펜스"·"협동", 연락처 이메일 `rlaxodn5235@gmail.com`, 웹사이트 `https://semiconductorproductionleader.github.io/fabfab-privacy/`.
 
 ## 6. 비공개 테스트 트랙
 
