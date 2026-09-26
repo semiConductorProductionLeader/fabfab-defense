@@ -462,10 +462,10 @@ func test_partner_says_hello_on_release() -> void:
 		assert_almost_eq(b.get_rect().get_center().x, s._zone_center(partner).x, 1.0, "%s 최종 리뷰 M1: 가운데" % loc)
 		assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(b.get_rect()), "%s 화면 안" % loc)
 	TranslationServer.set_locale("ko")
-	# 이모트는 다시 원래 크기
+	# 이모트는 다시 원래 크기 (177 §4: 그림 말풍선)
 	var b0: Toast = s._bubbles[partner]
-	b0.show_text("😀")
-	assert_eq(b0.size, Vector2(200, 130))
+	b0.show_icon(EmotePicker.icon(0))
+	assert_eq(b0.size, Toast.ICON_BOX)
 	assert_almost_eq(b0.get_rect().get_center().x, s._zone_center(partner).x, 1.0)
 	assert_eq(b0.text_label.get_theme_font_size("font_size"), UiTheme.fs(80))
 
