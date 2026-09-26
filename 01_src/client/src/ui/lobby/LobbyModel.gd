@@ -363,6 +363,32 @@ static func time_left_text(sec: int) -> String:
 
 
 ## 보상·상자 항목 설명. 정의 항목({min, max} / {grade, count} / {id})과 받은 결과({amount, unit_id?}) 모두
+## 상자 결과 희귀도 (165 §3): 골드·다이아 0, 카드는 등급, 설비 부품·상자 2, 코어 4
+static func item_rarity(item: Dictionary, defs: Defs) -> int:
+	match String(item["kind"]):
+		"cards":
+			if item.has("unit_id") and defs.unit_by_id.has(item["unit_id"]):
+				return (defs.unit_by_id[item["unit_id"]] as UnitDef).grade
+			return int(item.get("grade", 0))
+		"relic_shards", "box":
+			return 2
+		"cores":
+			return 4
+	return 0
+
+
+## 보여 주는 순서 (165 §3): 흔한 것부터 좋은 것, 같은 희귀도는 원래 순서
+static func reveal_order(items: Array, defs: Defs) -> Array:
+	var ranked := []
+	for i in items.size():
+		ranked.append([item_rarity(items[i], defs), i])
+	ranked.sort()
+	var out := []
+	for r in ranked:
+		out.append(items[r[1]])
+	return out
+
+
 static func item_text(item: Dictionary, vd: ViewData) -> String:
 	var tr := TranslationServer
 	var kind: String = item["kind"]
