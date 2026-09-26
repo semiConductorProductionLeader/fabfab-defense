@@ -166,7 +166,7 @@ func _link_account(provider: String) -> void:
 			confirm.ask(tr("ACCOUNT_SWITCH_CONFIRM"), func() -> void:
 				ctx.switch_account(ticket, func(ok: bool) -> void:
 					toast.show_text(tr("ACCOUNT_SWITCH_OK" if ok else "ACCOUNT_LINK_FAIL"))))
-		elif res["code"] != "CANCELLED":
+		elif res["code"] != "CANCELLED" and res["code"] != "BUSY":
 			toast.show_text(tr("ACCOUNT_LINK_FAIL")))
 
 
