@@ -1655,7 +1655,11 @@ func test_matching_mascot_bobs_and_layout() -> void:
 	assert_almost_eq(m.search_icon.position.y, y0 + MatchmakingOverlay.BOB_AMP, 0.5, "4분의 3 주기에 가장 아래")
 	var icon_bottom := MatchmakingOverlay.ICON_Y + MatchmakingOverlay.ICON_SIZE + MatchmakingOverlay.BOB_AMP
 	assert_lte(icon_bottom, m.elapsed_label.position.y, "그림이 시간 위")
-	assert_lte(m.elapsed_label.get_minimum_size().y, m.elapsed_label.size.y, "시간 글자 높이")
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		UiTheme.apply_locale_font(loc)  # 일본어 글꼴은 글자 높이가 크다 (195 최종 리뷰)
+		assert_lte(m.elapsed_label.get_minimum_size().y, m.elapsed_label.size.y, "%s 시간 글자 높이" % loc)
+	UiTheme.apply_locale_font(prev)
 	assert_lte(m.elapsed_label.position.y + m.elapsed_label.size.y, m.error_label.position.y, "시간이 오류 위")
 	assert_lte(m.error_label.position.y + m.error_label.size.y, m.cancel_button.position.y, "오류가 버튼 위")
 	assert_gte(MatchmakingOverlay.ICON_Y - MatchmakingOverlay.BOB_AMP, 90.0, "그림이 제목 리본 아래")

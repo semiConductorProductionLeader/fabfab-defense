@@ -456,6 +456,7 @@ func test_result_button_icons_64() -> void:
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
+		UiTheme.apply_locale_font(loc)  # 일본어는 글꼴이 달라 글자 높이가 크다 (195 최종 리뷰)
 		o.lobby_button.text = tr("TO_LOBBY")
 		o.retry_button.text = tr("RETRY")
 		for b: UiButton in [o.lobby_button, o.retry_button]:
@@ -468,6 +469,7 @@ func test_result_button_icons_64() -> void:
 			var bottom: float = (p["text_pos"] as Vector2).y + f.get_descent(fs)
 			assert_lte(bottom, c.end.y + 0.5, "%s %s 글자 칸 안" % [loc, b.text])
 	TranslationServer.set_locale(prev)
+	UiTheme.apply_locale_font(prev)
 
 
 ## 세 언어에서 줄 이름·값·보상 글자가 칸 안
@@ -475,6 +477,7 @@ func test_result_text_fits_all_locales() -> void:
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
+		UiTheme.apply_locale_font(loc)  # 일본어는 글꼴이 달라 글자 높이가 크다 (195 최종 리뷰)
 		_state().fast_boss_kills = 12
 		var o := _result(SimConst.Outcome.LOSE_BOSS_TIMEOUT, false)
 		var m := ResultRewardModel.new({"gold": 12345, "xp": 999})
@@ -487,6 +490,8 @@ func test_result_text_fits_all_locales() -> void:
 			assert_lte(l.get_minimum_size().y, l.size.y, "%s: %s" % [loc, l.text])
 		m.reward = {"gold": 12345, "xp": 999, "bonus_xp": 50}  # 189 §2-1: 첫 판 줄도 칸 안
 		o.show_reward(m)
+		var gl := o.reward_gold_label
+		assert_lte(gl.get_theme_font(&"font").get_string_size(gl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, gl.get_theme_font_size(&"font_size")).x, gl.size.x, "%s: %s" % [loc, gl.text])
 		var xl := o.reward_xp_label
 		var xw := xl.get_theme_font(&"font").get_string_size(xl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, xl.get_theme_font_size(&"font_size")).x
 		assert_lte(xw, xl.size.x, "%s: first %s" % [loc, xl.text])
@@ -499,6 +504,7 @@ func test_result_text_fits_all_locales() -> void:
 		for b: UiButton in [o.double_button, o.lobby_button, o.retry_button]:
 			assert_gte(b.layout_parts()["font_size"], UiButton.MIN_FONT, "%s: %s" % [loc, b.text])
 	TranslationServer.set_locale(prev)
+	UiTheme.apply_locale_font(prev)
 
 
 func test_result_passes_solo_from_match() -> void:
