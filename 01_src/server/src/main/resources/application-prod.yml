@@ -1,0 +1,13 @@
+# 운영 설정 (181 §6). 실행: SPRING_PROFILES_ACTIVE=prod
+# 비밀값은 환경 변수로만 준다: DB_URL (예: jdbc:postgresql://<호스트>:5432/fabdefense), DB_USER, DB_PASSWORD,
+# AUTH_GOOGLE_CLIENT_IDS, AUTH_APPLE_CLIENT_IDS, ADMIN_TOKEN
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+econ:
+  # 실제 결제 검증이 붙기 전까지 결제는 모두 거절된다 (37 §3)
+  fake-receipts: false
+auth:
+  fake-tokens: false
