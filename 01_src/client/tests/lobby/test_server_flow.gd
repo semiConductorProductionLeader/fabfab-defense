@@ -644,3 +644,35 @@ func test_reward_answered_after_leaving_result_toasts_in_lobby() -> void:
 	_reply(r[1], true, {"reward": {"gold": 77, "xp": 2}}, 77)
 	assert_true(l.toast.visible)
 	assert_eq(l.toast.text_label.text, tr("REWARD_GOLD").format({"n": 77}) + " · " + tr("REWARD_XP").format({"n": 2}))
+
+
+## 8q 리뷰 I1: 협동 판의 웨이퍼는 서버가 판 연결로 쓴다. 로비로 돌아오면 서버 프로필을 다시 받아 알약을 맞춘다
+func test_server_lobby_return_refreshes_profile() -> void:
+	_lobby()
+	var mc := _boot_meta()
+	var gets := func() -> int: return mc.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "profile_get").size()
+	var n0: int = gets.call()
+	app.show_lobby()
+	app.ctx.advance(0.016)
+	assert_eq(gets.call(), n0 + 1)
+
+
+## 8q 리뷰 M5: 서버 매칭이 NO_WAFERS로 거절하면 매칭 창을 닫고 웨이퍼 창
+func test_server_random_no_wafers_opens_wafer_overlay() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	assert_true(lobby.matchmaking.visible)
+	_conn().push({"t": "error", "code": "NO_WAFERS"})
+	lobby.step(0.016)
+	assert_false(lobby.matchmaking.visible)
+	assert_true(lobby.wafer_overlay.visible)
+
+
+func test_server_friend_no_wafers_opens_wafer_overlay() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.friend_button.pressed.emit()
+	lobby.friend_room._on_create()
+	_conn().push({"t": "error", "code": "NO_WAFERS"})
+	lobby.step(0.016)
+	assert_false(lobby.friend_room.visible)
+	assert_true(lobby.wafer_overlay.visible)

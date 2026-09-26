@@ -186,6 +186,7 @@ func show_lobby() -> LobbyScreen:
 		apply_locale()
 		show_lobby().settings.open())
 	_swap(l)
+	ctx.refresh_profile()
 	l.offer_resume()
 	l.retry_tutorial_claim()
 	return l

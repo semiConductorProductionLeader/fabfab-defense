@@ -111,25 +111,23 @@ public final class Economy {
         }
     }
 
-    /**
-     * 협동 매칭 성립 (Lobby.start, Lobby 잠금 안): 장부에 넣는다. accounts·clients는 자리 순서.
-     * 웨이퍼는 검증 실행기에서 (계정 잠금·DB는 Lobby 잠금 밖, 29 §3) 쓰고 그 자리 연결에 profile을 보낸다 (119 §3).
-     */
+    /** 협동 매칭 성립 (Lobby.start, Lobby 잠금 안): 장부에 넣는다. accounts는 자리 순서 (메모리뿐) */
     public void coopStarted(String id, String version, Map<String, Object> config, int difficulty, MatchLog matchLog,
-            List<String> accounts, List<? extends Client> clients) {
+            List<String> accounts) {
         book.add(id, version, config, false, difficulty, matchLog, accounts);
-        try {
-            verifyExecutor.execute(() -> {
-                for (int i = 0; i < accounts.size(); i++) {
-                    try {
-                        send(clients.get(i), spendCoop(accounts.get(i)));
-                    } catch (RuntimeException ex) {
-                        log.warn("coop wafer spend failed, match {} seat {}", id, i, ex);
-                    }
-                }
-            });
-        } catch (RejectedExecutionException ex) {
-            log.warn("coop wafer spend skipped (queue full), match {}", id);
+    }
+
+    /**
+     * 협동 판 웨이퍼 (119 §3): Lobby 잠금이 풀린 뒤 같은 스레드에서 (29 §3) 자리마다 계정 잠금 → 쓰기 → 저장 → 그 자리
+     * 연결에 profile. 검증 실행기를 쓰지 않는다 (대기열이 차면 공짜 판이 되므로, 8q 리뷰 I2).
+     */
+    public void coopSpend(String id, List<String> accounts, List<? extends Client> clients) {
+        for (int i = 0; i < accounts.size(); i++) {
+            try {
+                send(clients.get(i), spendCoop(accounts.get(i)));
+            } catch (RuntimeException ex) {
+                log.warn("coop wafer spend failed, match {} seat {}", id, i, ex);
+            }
         }
     }
 

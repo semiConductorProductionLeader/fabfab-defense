@@ -42,6 +42,11 @@ func start() -> void:
 	_queue_get()
 
 
+## 서버 프로필을 다시 받는다 (이미 기다리는 profile_get이 있으면 그것으로)
+func refresh() -> void:
+	_queue_get()
+
+
 ## meta 요청 {t: meta, id, op, …args}. cb(ok, m)는 응답(meta_result 전체) 또는 실패({code})로 한 번.
 ## retry면 끊겨도 다시 보낸다 (서버가 같은 요청을 한 번만 처리하는 op만)
 func request(op: String, args: Dictionary, cb: Callable, retry := false) -> void:

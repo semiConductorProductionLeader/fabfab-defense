@@ -466,7 +466,7 @@ class EconomyTest {
     MatchLog coop(String id) {
         MatchLog log = new MatchLog();
         eco.coopStarted(id, VERSION, Map.of("seed_value", 77, "difficulty", 0, "solo", false), 0, log,
-                List.of("A", "B"), List.of(new FakeClient(), new FakeClient()));
+                List.of("A", "B"));
         now += HOUR;
         return log;
     }
@@ -683,14 +683,21 @@ class EconomyTest {
     }
 
     @Test
-    void coopStartedSpendsEachSeatAndPushesProfile() {
+    void coopSpendSpendsEachSeatAndPushesProfile() {
         setWafers("B", 3, nowSec());
         FakeClient cb = new FakeClient();
-        eco.coopStarted("m1", VERSION, Map.of(), 0, new MatchLog(), List.of("A", "B"),
-                List.of(c, cb));
+        eco.coopSpend("m1", List.of("A", "B"), List.of(c, cb));
         assertEquals(25L, data(c.last("profile")).get("wafers"));
         assertEquals(2L, c.last("profile").get("rev"));
         assertEquals(0L, data(cb.last("profile")).get("wafers"), "모자라면 0 (판은 이미 시작됨)");
         assertEquals(2, storedRev("B"));
+    }
+
+    /** 8q 리뷰 I2: 검증 대기열이 가득해도 협동 웨이퍼는 쓴다 (실행기를 쓰지 않는다) */
+    @Test
+    void coopSpendDoesNotDependOnVerifyQueue() {
+        rejectExecutor = true;
+        eco.coopSpend("m1", List.of("A"), List.of(c));
+        assertEquals(25L, data(c.last("profile")).get("wafers"));
     }
 }

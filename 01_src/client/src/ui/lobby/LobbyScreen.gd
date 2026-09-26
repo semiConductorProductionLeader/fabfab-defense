@@ -118,6 +118,7 @@ func _init(p_ctx: MetaContext) -> void:
 	battle_tab.wafers_pressed.connect(open_wafers)
 	settings.license_requested.connect(licenses.open)
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
+	ctx.matchmaker.failed.connect(_on_match_failed)
 	matchmaking.matched.connect(func(lp: int) -> void: play_requested.emit("random", lp))
 	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
@@ -242,6 +243,17 @@ func _purchase(id: String) -> void:
 
 
 ## 서버에 닿지 않은 동작 (구현사항 37 §7). 거절(DENIED)은 조용히 받은 프로필로 다시 그린다
+## 서버 매칭이 웨이퍼 부족으로 거절 (기기 표시가 늦었을 때): 매칭 창을 닫고 웨이퍼 창, 서버 프로필로 맞춘다
+func _on_match_failed(reason: String) -> void:
+	if reason != "NO_WAFERS":
+		return
+	for o: Control in [matchmaking, friend_room]:
+		if o.visible:
+			o.close()
+	ctx.refresh_profile()
+	open_wafers()
+
+
 func _on_request_failed(_code: String) -> void:
 	toast.show_text(tr("SERVER_UNREACHABLE"))
 

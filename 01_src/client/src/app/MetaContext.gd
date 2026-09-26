@@ -116,6 +116,12 @@ func _on_adopted(data: Dictionary, rev: int) -> void:
 	profile_changed.emit()
 
 
+## 서버 프로필을 다시 받는다 (협동 판의 웨이퍼는 서버가 판 연결로 쓴다, 119 §3·8q 리뷰 I1). 서버가 없으면 아무것도 안 함
+func refresh_profile() -> void:
+	if server != null:
+		server.refresh()
+
+
 ## 끊긴 판으로 돌아가기 (27 §6)
 func new_rejoiner() -> Rejoiner:
 	var r := Rejoiner.new()
