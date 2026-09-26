@@ -8,6 +8,7 @@
   },
   "unit_levels": {
     "max_level": 15,
+    "per_level": ["dmg", 1000],
     "milestones": [
       [
         3,

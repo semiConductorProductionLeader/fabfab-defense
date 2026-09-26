@@ -58,7 +58,7 @@ func test_solo_bonus_applies_in_both_zones() -> void:
 	sim.init(MatchSetup.solo(p, meta, defs, E, 5), defs)
 	var idx: int = defs.unit_by_id["tungsten"].index
 	assert_eq(sim.state.players[1].meta_bonus[idx], sim.state.players[0].meta_bonus[idx], "혼자 하기: 두 번째 구역 유닛도 내 레벨")
-	assert_eq(sim.state.players[1].meta_bonus[idx][0], 4000)
+	assert_eq(sim.state.players[1].meta_bonus[idx][0], 18000)
 
 
 func _run(levels: Dictionary) -> Array:

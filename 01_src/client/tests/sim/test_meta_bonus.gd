@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 13 §3: 영구 강화 효과 (Sim)
+## 구현사항 13 §3, 111 §3: 영구 강화 효과 (Sim). 레벨마다 피해 +10%(기본), 구간 보너스는 그 위에 더한다
 
 
 func _sim(levels0: Dictionary, levels1: Dictionary = {}, solo: bool = false) -> Simulation:
@@ -20,17 +20,34 @@ func test_level_one_has_no_bonus() -> void:
 	assert_eq(_bonus(_sim({"silicon": 1}), 0, "silicon"), [0, 0, 0, 0])
 
 
+func test_every_level_raises_damage() -> void:
+	assert_eq(_bonus(_sim({"silicon": 2}), 0, "silicon"), [1000, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 4}), 0, "silicon"), [4000, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 5}), 0, "silicon"), [5000, 0, 0, 0])
+
+
+## 최종 리뷰 I-1: 피해가 낮은 유닛(copper 8, gold 9)도 레벨마다 피해가 적어도 1 오른다 (정수 나눗셈 버림)
+func test_every_level_raises_damage_even_for_weak_units() -> void:
+	for id in ["copper", "gold", "silicon"]:
+		var prev := -1
+		for lv in range(1, 16):
+			var sim := _sim({id: lv})
+			var d := CombatSystem.unit_damage(sim.state, sim.defs, TestSim.give(sim, 0, id))
+			assert_gt(d, prev, "%s Lv %d" % [id, lv])
+			prev = d
+
+
 func test_milestones_accumulate() -> void:
-	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [1000, 0, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 5}), 0, "silicon"), [1000, 0, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [2000, 1000, 0, 0])
-	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [4000, 2000, 0, 0])
+	# 레벨 (L−1)×1000 + 구간 (3: 피해 1000, 6: 커먼 고유 피해 1000, 9: 속도, 12: 고유 피해, 15: 피해·속도)
+	assert_eq(_bonus(_sim({"silicon": 3}), 0, "silicon"), [3000, 0, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 9}), 0, "silicon"), [10000, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 15}), 0, "silicon"), [18000, 2000, 0, 0])
 
 
 func test_legendary_unique_bonus() -> void:
-	assert_eq(_bonus(_sim({"server": 6}), 0, "server"), [1000, 0, 2000, 0])
-	assert_eq(_bonus(_sim({"server": 12}), 0, "server"), [1000, 1000, 2000, 2000])
-	assert_eq(_bonus(_sim({"drone": 15}), 0, "drone"), [2000, 3000, 2000, 0])
+	assert_eq(_bonus(_sim({"server": 6}), 0, "server"), [6000, 0, 2000, 0])
+	assert_eq(_bonus(_sim({"server": 12}), 0, "server"), [12000, 1000, 2000, 2000])
+	assert_eq(_bonus(_sim({"drone": 15}), 0, "drone"), [16000, 3000, 2000, 0])
 
 
 func test_damage_and_interval_apply_bonus() -> void:
@@ -39,7 +56,7 @@ func test_damage_and_interval_apply_bonus() -> void:
 	var u0 := TestSim.give(base, 0, "tungsten")
 	var u1 := TestSim.give(up, 0, "tungsten")
 	var d0 := CombatSystem.unit_damage(base.state, base.defs, u0)
-	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 14000 / 10000)
+	assert_eq(CombatSystem.unit_damage(up.state, up.defs, u1), d0 * 28000 / 10000)
 	var i0 := CombatSystem.attack_interval(base.state, u0)
 	assert_eq(i0, u0.def.attack_interval_ticks)
 	assert_eq(CombatSystem.attack_interval(up.state, u1), i0 * 10000 / 12000)
@@ -70,7 +87,7 @@ func test_meta_bonus_in_hash() -> void:
 
 
 func test_levels_clamped_and_unknown_ignored() -> void:
-	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [4000, 2000, 0, 0])
+	assert_eq(_bonus(_sim({"silicon": 99}), 0, "silicon"), [18000, 2000, 0, 0])
 	assert_eq(_bonus(_sim({"silicon": -4}), 0, "silicon"), [0, 0, 0, 0])
 	var sim := _sim({"no_such_unit": 10})
 	assert_eq(_bonus(sim, 0, "silicon"), [0, 0, 0, 0])

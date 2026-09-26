@@ -47,10 +47,16 @@ static func _need(meta: MetaDefs, u: UnitDef, level: int) -> int:
 ## 레벨 보너스를 반영한 표시용 스탯 (구현사항 15 §5)
 static func unit_stats(p: Profile, _meta: MetaDefs, defs: Defs, unit_id: String) -> Dictionary:
 	var u: UnitDef = defs.unit_by_id[unit_id]
-	var b := defs.unit_levels.bonus(u, p.unit_level(unit_id))
+	var lv := p.unit_level(unit_id)
+	var b := defs.unit_levels.bonus(u, lv)
 	var bp := SimConst.BP
+	# 다음 레벨 피해 (구현사항 111 §3). 최대 레벨이면 0
+	var next := 0
+	if lv < defs.unit_levels.max_level:
+		next = u.damage * (bp + defs.unit_levels.bonus(u, lv + 1)[0]) / bp
 	return {
 		"damage": u.damage * (bp + b[0]) / bp,
+		"next_damage": next,
 		"range_tiles_x10": u.attack_range / 100,
 		"interval_ms": u.attack_interval_ticks * SimConst.TICK_MS * bp / (bp + b[1]),
 	}

@@ -38,7 +38,7 @@ func test_enemy_conversion() -> void:
 func test_wave_conversion() -> void:
 	var w1 := defs.waves[0]
 	assert_eq(w1.number, 1)
-	assert_eq(w1.hp_bp, 10000)
+	assert_eq(w1.hp_bp, 3000)  # 초반 완만 (구현사항 111 §1)
 	assert_eq(w1.entries[0]["enemy_index"], defs.enemy_by_id["basic"].index)
 	assert_true(defs.waves[9].is_boss)
 
