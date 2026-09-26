@@ -395,7 +395,7 @@ func refresh() -> void:
 			b.text = LobbyModel.krw_text(pb["price_krw"])
 
 
-## 다이아 아이콘 + 가격을 늘 보여 주고, 모자라면 눌 수 없게 흐리게 (클래시로얄식, 83 §1)
+## 다이아 아이콘 + 가격을 늘 보여 주고, 모자라면 눌 수 없게 흐리게 (가격만, 83 §1)
 func _price_button(b: UiButton, st: Dictionary, text: String) -> void:
 	b.disabled = st["state"] != LobbyModel.READY
 	b.text = text

@@ -29,7 +29,7 @@ var unit_list: ScrollContainer
 var facility_list: ScrollContainer
 ## unit id → Button
 var unit_buttons := {}
-## unit id → Label (Lv n), 카드 막대 (107 §3: 클래시로얄식 카드, 이름은 상세에서; 109 §2: 그림)
+## unit id → Label (Lv n), 카드 막대 (107 §3: 레벨 중심 카드, 이름은 상세에서; 109 §2: 그림)
 var level_labels := {}
 ## 홈 Panel
 var card_tracks := {}
