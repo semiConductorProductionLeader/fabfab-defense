@@ -28,7 +28,8 @@ static func ad_available(p: Profile, meta: MetaDefs, kind: String, day: String) 
 
 ## 광고를 끝까지 본 뒤 (또는 ad_free). 횟수를 올리고 보상을 준다. 거부면 빈 배열.
 ## double_reward는 횟수만 확인하고 보상은 MatchRewards.apply(doubled = true)가 한다
-static func grant_ad(p: Profile, meta: MetaDefs, defs: Defs, kind: String, day: String, rng: RandomNumberGenerator) -> Array:
+## now: 웨이퍼 광고의 충전 시계 (119 §2)
+static func grant_ad(p: Profile, meta: MetaDefs, defs: Defs, kind: String, day: String, rng: RandomNumberGenerator, now: int = 0) -> Array:
 	if not ad_available(p, meta, kind, day):
 		return []
 	_roll_day(p, day)
@@ -41,6 +42,10 @@ static func grant_ad(p: Profile, meta: MetaDefs, defs: Defs, kind: String, day: 
 			return [{"kind": "gold", "amount": n}]
 		"free_box":
 			return BoxOpener.open(p, meta, defs, ads["free_box_id"], rng, false)
+		"wafers":
+			var w: int = meta.raw["wafers"]["ad_amount"]
+			Wafers.add(p, meta, now, w)
+			return [{"kind": "wafers", "amount": w}]
 	return []
 
 
