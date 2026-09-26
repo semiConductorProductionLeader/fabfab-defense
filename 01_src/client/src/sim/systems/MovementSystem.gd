@@ -9,7 +9,9 @@ static func step(state: MatchState) -> void:
 		var stunned := e.stun_ticks > 0
 		var v := e.def.speed_per_tick
 		if e.loop_id < state.loop_speed_bp.size():
-			v = v * state.loop_speed_bp[e.loop_id] / SimConst.BP
+			var scaled := v * state.loop_speed_bp[e.loop_id] + e.move_rem
+			e.move_rem = scaled % SimConst.BP
+			v = scaled / SimConst.BP
 		if e.dash_ticks > 0:
 			v = v * e.def.g_speed_bp / SimConst.BP
 		if e.phase2:

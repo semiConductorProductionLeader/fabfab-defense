@@ -28,7 +28,7 @@ static func step(state: MatchState, defs: Defs) -> void:
 		var ti := nearest(enemies, epos, upos, d.attack_range, {})
 		if ti < 0:
 			continue
-		var dmg := unit_damage(state, defs, u)
+		var dmg := roll_damage(state, defs, u)
 		match d.attack_type:
 			SimConst.AttackType.SINGLE:
 				EnemyOps.damage(enemies[ti], dmg, boss_bp(state, u))
@@ -60,6 +60,17 @@ static func unit_damage(state: MatchState, defs: Defs, u: UnitState) -> int:
 	var lvl: int = owner.grade_levels[u.def.grade]
 	var meta: int = meta_bonus(state, u)[0]
 	return u.def.damage * (SimConst.BP + lvl * defs.rules.grade_upgrade_bp) / SimConst.BP * (SimConst.BP + meta) / SimConst.BP * (SimConst.BP + owner.relic_dmg_bp) / SimConst.BP * u.buff_dmg_bp / SimConst.BP
+
+
+## 판 안 피해: unit_damage와 같은 곱이지만 유물 곱의 나머지를 u.dmg_rem에 쌓는다 (151 §4). 유물이 0이면 unit_damage와 같다
+static func roll_damage(state: MatchState, defs: Defs, u: UnitState) -> int:
+	var owner := state.players[u.owner]
+	var lvl: int = owner.grade_levels[u.def.grade]
+	var meta: int = meta_bonus(state, u)[0]
+	var x := u.def.damage * (SimConst.BP + lvl * defs.rules.grade_upgrade_bp) / SimConst.BP * (SimConst.BP + meta) / SimConst.BP
+	var scaled := x * (SimConst.BP + owner.relic_dmg_bp) + u.dmg_rem
+	u.dmg_rem = scaled % SimConst.BP
+	return scaled / SimConst.BP * u.buff_dmg_bp / SimConst.BP
 
 
 ## 보스에게 주는 피해 배율 bp = BP + 주인의 이온 주입기 (151 §4). EnemyOps.damage에 넘긴다

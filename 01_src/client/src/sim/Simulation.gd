@@ -116,7 +116,7 @@ func compute_hash() -> int:
 	for e in s.enemies:
 		h.add_ints([e.id, e.def.index, e.loop_id, e.progress, e.hp, e.max_hp, e.wave_number])
 		h.add_ints([e.slow_bp, e.slow_ticks, e.stun_ticks, e.dash_ticks, e.armor_charges, e.regen_acc, int(e.phase2), e.hack_cd])
-		h.add_ints([e.vuln_bp, e.vuln_ticks, e.burn_left, e.burn_ticks])
+		h.add_ints([e.vuln_bp, e.vuln_ticks, e.burn_left, e.burn_ticks, e.move_rem, e.boss_rem])
 	return h.value
 
 
@@ -126,4 +126,4 @@ static func _hash_unit(h: StateHasher, u: UnitState) -> void:
 		return
 	h.add_ints([u.id, u.def.index, u.owner, u.tile, u.cooldown, u.atk_count])
 	h.add_ints(u.periodic_acc)
-	h.add_ints([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks, u.hack_bp, u.hack_ticks])
+	h.add_ints([u.buff_dmg_bp, u.buff_spd_bp, u.buff_ticks, u.hack_bp, u.hack_ticks, u.dmg_rem])

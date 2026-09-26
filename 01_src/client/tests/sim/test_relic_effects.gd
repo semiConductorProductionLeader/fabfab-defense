@@ -114,3 +114,57 @@ func test_hash_depends_on_relics() -> void:
 	for r in [{"chiller": 5}, {"probe_card": 5}, {"ion_implanter": 5}, {"etch_chamber": 5}, {"wafer_cassette": 5}]:
 		assert_ne(_sim(r).compute_hash(), h0, str(r))
 	assert_eq(_sim({"gold_wire": 5}).compute_hash(), h0, "판 밖 유물은 판에 영향 없음")
+
+
+## 최종 리뷰 I1: 작은 수에서도 평균이 표시값과 같다 (나머지 누적, 151 §4)
+func test_probe_card_level_one_adds_on_average() -> void:
+	var sim := _sim({"probe_card": 1})
+	var u := TestSim.give(sim, 0, "silicon")
+	var d: int = CombatSystem.unit_damage(_sim({}).state, sim.defs, TestSim.give(_sim({}), 0, "silicon"))
+	var total := 0
+	for i in 5000:
+		total += CombatSystem.roll_damage(sim.state, sim.defs, u)
+	assert_eq(total, d * 5000 * (BP + 20) / BP, "+0.2%가 쌓여서 들어간다")
+
+
+func test_roll_damage_without_relic_matches_unit_damage() -> void:
+	var sim := _sim({})
+	var u := TestSim.give(sim, 0, "silicon")
+	for i in 10:
+		assert_eq(CombatSystem.roll_damage(sim.state, sim.defs, u), CombatSystem.unit_damage(sim.state, sim.defs, u))
+	assert_eq(u.dmg_rem, 0)
+
+
+func test_ion_implanter_small_hits_add_on_average() -> void:
+	var boss := TestSim.add_enemy(_sim({}), "boss_scout", 0, 0, 10000000)
+	var total := 0
+	for i in 250:
+		total += EnemyOps.damage(boss, 30, BP + 40)
+	assert_eq(total, 30 * 250 * (BP + 40) / BP, "+0.4%가 쌓여서 들어간다")
+
+
+func test_etch_chamber_level_one_slows_exactly() -> void:
+	var sim := _sim({"etch_chamber": 1}, {})
+	var mine := sim.defs.map.loop_owner.find(0)
+	var a := TestSim.add_enemy(sim, "basic", mine, 0, 10000000)
+	var v: int = a.def.speed_per_tick
+	for i in 1000:
+		MovementSystem.step(sim.state)
+	assert_eq(a.progress, v * 1000 * (BP - 20) / BP, "-0.2%만 느려진다 (내림으로 -4%가 되지 않음)")
+
+
+func test_hash_includes_remainders() -> void:
+	var sim := _sim({})
+	var h0 := sim.compute_hash()
+	var e := TestSim.add_enemy(sim, "basic", 0, 0)
+	var h1 := sim.compute_hash()
+	e.move_rem = 7
+	assert_ne(sim.compute_hash(), h1)
+	e.move_rem = 0
+	e.boss_rem = 7
+	assert_ne(sim.compute_hash(), h1)
+	var u := TestSim.give(sim, 0, "silicon")
+	var h2 := sim.compute_hash()
+	u.dmg_rem = 7
+	assert_ne(sim.compute_hash(), h2)
+	assert_ne(h0, h1)

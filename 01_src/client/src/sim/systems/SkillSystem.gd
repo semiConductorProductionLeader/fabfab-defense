@@ -59,7 +59,7 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 		var ev := _emit(state, u, s, -1)
 		var hits: Array = ev["hit_ids"]
 		var enemies := state.enemies
-		var burn_total := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u)) if s.effect == E.BURN else 0
+		var burn_total := _scaled(CombatSystem.roll_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u)) if s.effect == E.BURN else 0
 		var bb := CombatSystem.boss_bp(state, u)
 		match s.effect:
 			E.ALLY_BUFF:
@@ -75,7 +75,7 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 						_status(enemies[j], s, burn_total, bb)
 						hits.append(enemies[j].id)
 			E.GLOBAL_DAMAGE:
-				var dmg := _scaled(CombatSystem.unit_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
+				var dmg := _scaled(CombatSystem.roll_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
 				for e in enemies:
 					EnemyOps.damage(e, dmg, bb)
 					hits.append(e.id)

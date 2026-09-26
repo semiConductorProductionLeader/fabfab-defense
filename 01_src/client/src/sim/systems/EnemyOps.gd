@@ -15,7 +15,9 @@ static func damage(e: EnemyState, amount: int, boss_bp: int = SimConst.BP) -> in
 		return 0
 	var d := e.def
 	if d.is_boss:
-		amount = amount * boss_bp / SimConst.BP
+		var scaled := amount * boss_bp + e.boss_rem
+		e.boss_rem = scaled % SimConst.BP
+		amount = scaled / SimConst.BP
 	if e.vuln_ticks > 0:
 		amount = amount * e.vuln_bp / SimConst.BP
 	if d.gimmick_type == SimConst.Gimmick.ARMOR and e.armor_charges > 0:
