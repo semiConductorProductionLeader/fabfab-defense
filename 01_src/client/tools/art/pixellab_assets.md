@@ -276,7 +276,7 @@
 | `assets/sprites/ui/relic_etch_chamber.png` | create_image_pixen | `14843d53-eeff-4d95-a477-3cc0f47a6bca` |
 | `assets/sprites/ui/relic_wafer_cassette.png` | create_image_pixen | `9e9b6d75-bf2e-494e-8967-9be6a72f303f` (9n 웨이퍼 이송 로봇 (163 §2, 3장 중 세 번째)) |
 
-## 9o 반짝 팹 (2026-09-26, 구현사항 165 §5)
+## 9p 반짝 팹 (2026-09-26, 구현사항 167 §5)
 
 | 파일 | 도구 | id |
 |---|---|---|

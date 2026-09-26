@@ -6,28 +6,28 @@ extends Node2D
 
 ## 사거리 타원 점 수 (구현사항 123 §3)
 const RANGE_POINTS := 48
-## 판 밖 바닥: 반짝 팹 연분홍 벽을 옅게 (165 §3-1, 전 민트 체크)
+## 판 밖 바닥: 반짝 팹 연분홍 벽을 옅게 (167 §3-1, 전 민트 체크)
 const GROUND := Color("fbeede")
 const GROUND_ALT := Color("f6e2cb")
 ## 벨트 면 / 공유 경로 벨트 면 / V자 무늬 / 레일 (77 §2)
-## 벨트 면은 반짝 팹 회색 받침판 쪽으로 (165 §3-1)
+## 벨트 면은 반짝 팹 회색 받침판 쪽으로 (167 §3-1)
 const BELT_TOP := Color("b3b7bc")
 const BELT_SHARED := Color("a7abb1")
 const BELT_MARK := Color("dfe6eb")
 const BELT_RAIL := Color("6cc6ae")
 const BELT_RAIL_DARK := Color("3f8f7e")
-## 판 틀 = 반짝 팹 벽 (165 §3-1, 전 강철): 윗면 테두리 크림 윗테 / 앞면 코랄 벽 / 바깥 둘레 짙은 코랄 선
+## 판 틀 = 반짝 팹 벽 (167 §3-1, 전 강철): 윗면 테두리 크림 윗테 / 앞면 코랄 벽 / 바깥 둘레 짙은 코랄 선
 const FRAME_EDGE := Color("fedea5")
 const FRAME_SIDE := Color("e87060")
 const FRAME_RIM := Color("c2544d")
-## 판 앞면 윗부분 띠: 민트 줄 / 짙은 민트 아랫선 (165, 전 노랑·남색 경고 줄무늬 — 이름은 그대로)
+## 판 앞면 윗부분 띠: 민트 줄 / 짙은 민트 아랫선 (167, 전 노랑·남색 경고 줄무늬 — 이름은 그대로)
 const HAZARD_A := Color("8eedbb")
 const HAZARD_B := Color("50b88a")
 const BOLT := Color("fff4dc")
 ## 회전판 윗면 / 테두리
 const TURN_TOP := Color("e4e6e8")
 const TURN_RIM := Color("8e9093")
-## 회전판 가운데 빛나는 칩 (165 §3-2): 빛 색·주기, 반짝이 주기·보이는 시간·어긋남, 볼트가 도는 반지름 비
+## 회전판 가운데 빛나는 칩 (167 §3-2): 빛 색·주기, 반짝이 주기·보이는 시간·어긋남, 볼트가 도는 반지름 비
 const CHIP_GLOW := Color("ffe27a")
 const CHIP_GLOW_PERIOD := 2.0
 const CHIP_SCALE := 2.0
@@ -94,7 +94,7 @@ var _faces := {}
 ## 칩 위 반짝이 (45 §2 조각, 없으면 null)
 var _sparkle: Texture2D
 var _board_box: StyleBoxFlat
-## 받침 바깥 짙은 코랄 둘레 (165 §3-1)
+## 받침 바깥 짙은 코랄 둘레 (167 §3-1)
 var _rim_box: StyleBoxFlat
 var _zone_box := StyleBoxFlat.new()
 var _active_box: StyleBoxFlat
@@ -357,7 +357,7 @@ func _draw_zone(z: int) -> void:
 		draw_style_box(_active_box, r)
 
 
-## 판 앞면: 윗부분 민트 줄 띠 (반짝 팹 벽의 민트 줄무늬, 165 §3-1 — 전 경고 줄무늬) + 칸 경계마다 볼트 (77 §4-1)
+## 판 앞면: 윗부분 민트 줄 띠 (반짝 팹 벽의 민트 줄무늬, 167 §3-1 — 전 경고 줄무늬) + 칸 경계마다 볼트 (77 §4-1)
 func _draw_frame_front(board: Rect2) -> void:
 	var band := Rect2(board.position.x + 28.0, board.end.y, board.size.x - 56.0, HAZARD_H)
 	draw_rect(band, HAZARD_B)
@@ -427,7 +427,7 @@ func _chevron_tips(t: int) -> PackedVector2Array:
 	return out
 
 
-## 회전판 칸: 타원 판 + 가운데 빛나는 칩(빛·반짝이, 165 §3-2) + 도는 볼트 넷 (77 §4-2)
+## 회전판 칸: 타원 판 + 가운데 빛나는 칩(빛·반짝이, 167 §3-2) + 도는 볼트 넷 (77 §4-2)
 func _draw_turntable(t: int, inner: Rect2, i: int) -> void:
 	var tr := _tile_rect(t)
 	if _path_count.get(t, 0) > 1:
@@ -462,7 +462,7 @@ func chip_tiles() -> Array[int]:
 	return out
 
 
-## 칩 빛 불투명도 (0.2 ~ 0.65, 회전판 i마다 0.37초 어긋남, 165 §3-2)
+## 칩 빛 불투명도 (0.2 ~ 0.65, 회전판 i마다 0.37초 어긋남, 167 §3-2)
 static func chip_glow(i: int, t: float) -> float:
 	return 0.2 + 0.45 * (0.5 + 0.5 * sin(TAU * (t + i * 0.37) / CHIP_GLOW_PERIOD))
 

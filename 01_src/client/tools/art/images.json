@@ -1007,7 +1007,7 @@
  },
  {
   "out": "assets/sprites/ui/fab_sign.png",
-  "note": "9o 165 §5: 128×36 결과를 crop_box.py x 6 y 2 w 116 h 32로 잘라 씀 (위 걸이 두 줄·여백)",
+  "note": "9p 167 §5: 128×36 결과를 crop_box.py x 6 y 2 w 116 h 32로 잘라 씀 (위 걸이 두 줄·여백)",
   "args": {
    "width": 128,
    "height": 36,

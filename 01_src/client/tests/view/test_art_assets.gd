@@ -150,7 +150,7 @@ func test_map_tiles_exist() -> void:
 		assert_false(FileAccess.file_exists(MapArt.ROOT + old + ".png"), old)
 
 
-## 165 §5: 반짝 팹 간판·빛나는 칩 (투명 바탕)
+## 167 §5: 반짝 팹 간판·빛나는 칩 (투명 바탕)
 func test_sparkle_fab_art() -> void:
 	for pair in [["res://assets/sprites/ui/fab_sign.png", Vector2i(116, 32)], ["res://assets/sprites/map/fab_chip.png", Vector2i(32, 32)]]:
 		assert_true(ResourceLoader.exists(pair[0]), pair[0])

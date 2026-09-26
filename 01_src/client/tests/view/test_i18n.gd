@@ -152,7 +152,7 @@ func test_facility_machine_names() -> void:
 	assert_eq(want.keys(), [], "키가 모두 있다")
 
 
-## 165 §1: 우리가 지키는 곳 = 반짝 팹
+## 167 §1: 우리가 지키는 곳 = 반짝 팹
 func test_sparkle_fab_names() -> void:
 	var want := {
 		"FAB_NAME": ["반짝 팹", "Sparkle Fab", "キラキラファブ"],

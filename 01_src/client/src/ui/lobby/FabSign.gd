@@ -1,6 +1,6 @@
 class_name FabSign
 extends Control
-## 전투 탭 무대 아래 "반짝 팹" 이름 간판 (구현사항 165 §2): PixelLab 빈 간판 그림 + 게임 글꼴 이름 글자
+## 전투 탭 무대 아래 "반짝 팹" 이름 간판 (구현사항 167 §2): PixelLab 빈 간판 그림 + 게임 글꼴 이름 글자
 ## + 왼쪽 끝 빛나는 칩 배지 (지붕 칩처럼 숨 쉬듯 빛남). 입력은 받지 않는다.
 
 const TEX_PATH := "res://assets/sprites/ui/fab_sign.png"

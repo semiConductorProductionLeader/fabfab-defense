@@ -19,7 +19,7 @@ var ctx: MetaContext
 var hero: TextureRect
 ## 무대 움직임 (71 §3, 조각이 없으면 null)
 var hero_motion: HeroMotion
-## 무대 아래 이름 간판 (165 §2, 그림이 없으면 null)
+## 무대 아래 이름 간판 (167 §2, 그림이 없으면 null)
 var fab_sign: FabSign
 var solo_button: Button
 var random_button: Button
@@ -38,7 +38,7 @@ func setup(p_ctx: MetaContext) -> void:
 		hero.size = hero.texture.get_size() * HERO_SCALE
 		add_child(hero)
 		hero_motion = HeroMotion.attach(hero, HERO_SCALE)
-	# 무대 아래 "반짝 팹" 간판 (165 §2)
+	# 무대 아래 "반짝 팹" 간판 (167 §2)
 	fab_sign = FabSign.make()
 	if fab_sign != null:
 		add_child(fab_sign)

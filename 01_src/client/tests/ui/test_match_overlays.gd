@@ -153,7 +153,7 @@ func test_speed_toast_and_boss_banner() -> void:
 	assert_true(screen.banner.visible)
 
 
-## 165 §4: 첫 웨이브에 "반짝 팹 방어 시작!" 띠 (튜토리얼은 안내가 있어 뺀다)
+## 167 §4: 첫 웨이브에 "반짝 팹 방어 시작!" 띠 (튜토리얼은 안내가 있어 뺀다)
 func test_fab_start_banner_on_first_wave() -> void:
 	assert_false(screen.start_banner.visible)
 	screen._on_event({"type": SimConst.Ev.WAVE_STARTED, "wave": 2, "boss": false})

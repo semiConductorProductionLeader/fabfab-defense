@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 165 §2: 전투 탭 무대 아래 "반짝 팹" 간판
+## 구현사항 167 §2: 전투 탭 무대 아래 "반짝 팹" 간판
 
 
 func _tab(h: float = 1580.0) -> BattleTab:

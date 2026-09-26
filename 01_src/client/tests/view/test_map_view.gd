@@ -207,7 +207,7 @@ func test_set_range_ellipse() -> void:
 	assert_eq(v.range_tile, -1, "사거리 0은 지움")
 
 
-## 165 §3-1: 판 틀·바닥은 반짝 팹 건물 색 (크림 윗테·코랄 벽·민트 줄)
+## 167 §3-1: 판 틀·바닥은 반짝 팹 건물 색 (크림 윗테·코랄 벽·민트 줄)
 func test_sparkle_fab_palette() -> void:
 	assert_eq(MapView.FRAME_EDGE, Color("fedea5"))
 	assert_eq(MapView.FRAME_SIDE, Color("e87060"))
@@ -222,7 +222,7 @@ func test_sparkle_fab_palette() -> void:
 	assert_eq(MapView.MINE_TOP, Color("c4efe6"))
 
 
-## 165 §3-2: 빛나는 칩은 회전판(꺾이는 칸)마다
+## 167 §3-2: 빛나는 칩은 회전판(꺾이는 칸)마다
 func test_chip_tiles_are_turntables() -> void:
 	var solo := TestSim.defs().solo_map
 	var v := _view(0)

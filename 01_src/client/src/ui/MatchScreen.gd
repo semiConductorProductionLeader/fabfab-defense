@@ -4,7 +4,7 @@ extends Control
 ## 화면은 Sim 상태를 읽기만 하고, 조작은 명령으로 session.submit()에 넘긴다.
 
 const SCREEN := Vector2(1080, 1920)
-## 반짝 팹 벽 코랄 (165 §4)
+## 반짝 팹 벽 코랄 (167 §4)
 const START_BANNER_COLOR := Color(0.91, 0.439, 0.376, 0.9)
 ## 67 §5: 이 화면에서 처음 쓰는 아이콘
 const NEW_ICONS: Array[String] = ["partner"]
@@ -74,7 +74,7 @@ var tutorial_over := false
 var tutorial_done: TutorialDoneOverlay
 var toast: Toast
 var banner: Banner
-## 첫 웨이브 "반짝 팹 방어 시작!" 띠 (구현사항 165 §4, 보스 띠와 같은 자리·코랄)
+## 첫 웨이브 "반짝 팹 방어 시작!" 띠 (구현사항 167 §4, 보스 띠와 같은 자리·코랄)
 var start_banner: Toast
 ## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
 var waiting_banner: Toast
@@ -848,7 +848,7 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			if ev["boss"]:
 				banner.show_text(tr("BOSS_WARNING"))
 			elif ev["wave"] == 1 and not tutorial:
-				start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (165 §4)
+				start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (167 §4)
 		E.SPEED_CHANGED:
 			var key := "SPEED_SELF" if ev["player"] == lp else "SPEED_PARTNER"
 			toast.show_text(tr(key).format({"n": ev["speed"]}))
