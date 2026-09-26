@@ -50,7 +50,13 @@ tools/run_android.sh [캡처 폴더] [APK]              # 설치 → 실행 → 
 ```
 
 - 캡처는 `build/android/captures/launch.png`에 남는다. 사용자에게 보일 때는 SendUserFile로 보낸다.
-- 서버 주소 설정(`fabdefense/network/server_url`)이 비어 있으면 혼자 하기만 된다. 에뮬레이터에서 호스트 서버는 `ws://10.0.2.2:<포트>/ws`. 8080은 사용자의 다른 프로세스가 쓰고 있으니 건드리지 않는다.
+- 서버 주소 설정(`fabdefense/network/server_url`)이 비어 있으면 온라인 매칭 대신 가짜 매칭(녹화된 동료)으로 협동·튜토리얼·혼자 하기가 된다. 에뮬레이터에서 호스트 서버는 `ws://10.0.2.2:<포트>/ws`. 8080은 사용자의 다른 프로세스가 쓰고 있으니 건드리지 않는다.
+
+## 스토어 자료
+
+- 스크린샷: `tools/store_screens.sh [ko en ja]` → `01_src/store/screens/<lang>/` (1080×1920 5장).
+- 검사: `python3 tools/check_store.py` (글자 수·그림 규격).
+- 콘솔 입력 순서: `01_src/store/play_console_guide.md`.
 
 ## 끝나고
 

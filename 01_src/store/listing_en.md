@@ -9,6 +9,8 @@ FabFab Defense: Co-op TD
 Grow chips with ore buddies! Real-time co-op tower defense for two.
 
 ## 자세한 설명
+[Closed test build] Co-op currently pairs you with a recorded partner; online matchmaking with friends and random players is coming soon. Shop purchases and ad rewards are free test versions — no real payments or ads.
+
 Enemy robots are storming a semiconductor factory where ores and parts come to life!
 Defend it together with a friend — or on your own.
 

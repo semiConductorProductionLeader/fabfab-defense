@@ -36,6 +36,10 @@ REL_OPTS="$(awk -v want="$PRESET" '
 ' export_presets.cfg)"
 CODE="$(printf '%s\n' "$REL_OPTS" | sed -n 's/^version\/code=//p')"
 NAME="$(printf '%s\n' "$REL_OPTS" | sed -n 's/^version\/name="\(.*\)"$/\1/p')"
+if [ -z "$CODE" ] || [ -z "$NAME" ]; then
+	echo "\"$PRESET\" 프리셋의 버전을 못 읽었다 (export_presets.cfg 확인)" >&2
+	exit 1
+fi
 OUT="build/android/fabdefense-$NAME-$CODE.aab"
 mkdir -p build/android
 touch build/.gdignore
@@ -47,6 +51,12 @@ INSTALL=()
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 "$GODOT" --headless --path . ${INSTALL[@]+"${INSTALL[@]}"} --export-release "$PRESET" "$OUT"
 JAVA_HOME="${JAVA_HOME:-$HOME/Library/Java/JavaVirtualMachines/corretto-17.0.11/Contents/Home}"
-"$JAVA_HOME/bin/jarsigner" -verify "$OUT" | grep -q "jar verified" && echo "서명 확인: jar verified (자체 서명 인증서 경고는 업로드 키라 정상)"
+# `a | grep && echo`는 set -e가 실패를 무시하므로 if로 막는다 (서명 안 된 AAB를 성공으로 끝내지 않게)
+VERIFY="$("$JAVA_HOME/bin/jarsigner" -verify "$OUT" 2>&1 || true)"
+if ! grep -q "jar verified" <<<"$VERIFY"; then
+	echo "서명 확인 실패: $OUT 가 업로드 키로 서명되지 않았다" >&2
+	exit 1
+fi
+echo "서명 확인: jar verified (자체 서명 인증서 경고는 업로드 키라 정상)"
 ls -la "$OUT"
 echo "버전 $NAME ($CODE) → $OUT"

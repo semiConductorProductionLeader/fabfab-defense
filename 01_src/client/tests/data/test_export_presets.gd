@@ -35,13 +35,20 @@ func test_release_preset_matches_debug_identity() -> void:
 	var d := _section("Android") + ".options"
 	for k in ["package/unique_name", "package/name", "permissions/internet", "launcher_icons/main_192x192", "launcher_icons/adaptive_foreground_432x432", "launcher_icons/adaptive_background_432x432"]:
 		assert_eq(cfg.get_value(r, k), cfg.get_value(d, k), k)
-	assert_eq(cfg.get_value(_section("Android Release"), "exclude_filter"), cfg.get_value(_section("Android"), "exclude_filter"), "테스트·도구 빼기")
+	# 넣는 파일(JSON 데이터)·빼는 파일이 세 프리셋 모두 같다 — 한쪽에만 넣으면 출시 AAB에서 데이터가 빠진다
+	for n in ["Android Emulator", "Android Release"]:
+		for k in ["export_filter", "include_filter", "exclude_filter"]:
+			assert_eq(cfg.get_value(_section(n), k), cfg.get_value(_section("Android"), k), "%s %s" % [n, k])
 
 
-func test_release_preset_has_no_secrets() -> void:
+## 147 §2: 키 경로·비밀번호는 저장소에 없다. Godot 4는 키 칸을 .godot/export_credentials.cfg에 두므로 .godot/와 키 폴더가 git에서 빠져야 한다
+func test_signing_secrets_stay_out_of_git() -> void:
 	var o := _section("Android Release") + ".options"
 	for k in ["keystore/release", "keystore/release_user", "keystore/release_password"]:
 		assert_eq(String(cfg.get_value(o, k, "")), "", k + " 은 환경 변수로")
+	var ig := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../.gitignore"))
+	for line in [".godot/", "01_src/signing/"]:
+		assert_true(ig.split("\n").has(line), ".gitignore에 " + line)
 
 
 func test_version_codes_in_step() -> void:
@@ -56,3 +63,29 @@ func test_version_codes_in_step() -> void:
 func test_package_name_is_store_id() -> void:
 	for n in ["Android", "Android Emulator", "Android Release"]:
 		assert_eq(cfg.get_value(_section(n) + ".options", "package/unique_name"), "com.factoryjam.fabfabdefense", n)
+
+
+## 17 §4: 모든 프리셋이 개발 전용 파일을 싣지 않는다
+func test_presets_exclude_dev_files() -> void:
+	var n := 0
+	for sec in cfg.get_sections():
+		if not sec.ends_with(".options") and sec.begins_with("preset."):
+			n += 1
+			var ex: String = cfg.get_value(sec, "exclude_filter", "")
+			for f in ["tests/*", "tools/*", "addons/gut/*", "build/*"]:
+				assert_true(ex.contains(f), "%s exclude_filter에 %s" % [sec, f])
+	assert_eq(n, 3, "Android, Android Emulator, Android Release")
+
+
+func test_scripts_mark_build_dir_gdignore() -> void:
+	# build/는 git에 없으므로 만드는 스크립트가 .gdignore를 둔다 (캡처 PNG가 가져오기·내보내기에 안 들어가게)
+	for p in ["res://tools/build_android.sh", "res://tools/run_android.sh", "res://tools/build_release.sh"]:
+		assert_true(FileAccess.get_file_as_string(p).contains("touch build/.gdignore"), p)
+
+
+## 147 §3: 서명 확인이 실패하거나 버전을 못 읽으면 빌드 스크립트가 실패로 끝난다 (서명 안 된 AAB를 올리지 않게)
+func test_release_script_fails_on_bad_signature_or_version() -> void:
+	var sh := FileAccess.get_file_as_string("res://tools/build_release.sh")
+	assert_true(sh.contains("서명 확인 실패"), "서명 실패 메시지")
+	assert_false(sh.contains("| grep -q \"jar verified\" && echo"), "&& 목록은 set -e가 실패를 무시한다")
+	assert_true(sh.contains("버전을 못 읽었다"), "빈 버전 검사")
