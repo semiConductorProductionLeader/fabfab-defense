@@ -31,6 +31,10 @@ static func commands(state: MatchState, defs: Defs, player: int) -> Array:
 		var lv := p.grade_levels[g]
 		if lv < defs.rules.grade_upgrade_max and p.chips >= defs.rules.grade_upgrade_chip_costs[g][lv]:
 			return [Cmd.make(Cmd.UPGRADE_GRADE, player, player, g)]
+	# 남는 코인으로 칩 뽑기 (129 리뷰 I2): 다음 슬롯 값은 남긴다 (보관함이 가득하면 다 쓴다)
+	var keep := SlotSystem.cost(defs, p) if has_space else 0
+	if p.coins >= ChipSystem.cost(defs, p) + keep:
+		return [Cmd.make(Cmd.DRAW_CHIPS, player, player)]
 	return []
 
 

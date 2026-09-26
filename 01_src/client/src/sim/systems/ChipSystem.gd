@@ -8,10 +8,10 @@ static func cost(defs: Defs, p: PlayerState) -> int:
 
 
 static func draw(state: MatchState, defs: Defs, p: PlayerState) -> bool:
-	var cost := cost(defs, p)
-	if p.coins < cost:
+	var c := cost(defs, p)
+	if p.coins < c:
 		return false
-	p.coins -= cost
+	p.coins -= c
 	p.draw_count += 1
 	var table := defs.rules.chip_draw_table
 	var roll := p.chip_rng.next_int(SimConst.BP)
@@ -22,6 +22,6 @@ static func draw(state: MatchState, defs: Defs, p: PlayerState) -> bool:
 			amount = row[0]
 			break
 	p.chips += amount
-	state.emit(SimConst.Ev.CHIPS_DRAWN, {"player": p.id, "chips": amount, "cost": cost,
+	state.emit(SimConst.Ev.CHIPS_DRAWN, {"player": p.id, "chips": amount, "cost": c,
 		"best": amount == int(table[table.size() - 1][0])})
 	return true

@@ -116,6 +116,19 @@ func test_tutorial_start_chips() -> void:
 	assert_eq(_sim(false, false).state.players[0].chips, 0)
 
 
+## 129 리뷰 I3: 튜토리얼 플레이어 0은 재료 슬롯 3번을 시작 코인으로 돌릴 수 있다
+func test_tutorial_start_coins_cover_three_spins() -> void:
+	var c := TestSim.config(7, false)
+	c.tutorial = true
+	var sim := Simulation.new()
+	sim.init(c, TestSim.defs())
+	var p := sim.state.players[0]
+	for i in SlotSystem.TUTORIAL_SPINS:
+		assert_true(SlotSystem.spin(sim.state, sim.defs, p), "슬롯 %d" % i)
+		assert_true(SlotSystem.pick(sim.state, sim.defs, p, 0))
+	assert_eq(sim.state.players[1].coins, sim.defs.rules.start_coins, "플레이어 1은 보통")
+
+
 ## 97 §2: 튜토리얼은 플레이어 0이 처음 슬롯을 돌리기 전엔 적·웨이브 시간이 멈춘다
 func test_no_enemies_before_first_spin() -> void:
 	var on := _sim(true, false)

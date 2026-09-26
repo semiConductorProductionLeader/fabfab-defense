@@ -1054,6 +1054,9 @@ func _popup_hint() -> Dictionary:
 			var b := upgrade_overlay.upgrade_button(g)
 			if not b.disabled:
 				return {"text": "GUIDE_UPGRADE_TAP", "target": _local_rect(b)}
+		# 강화할 칩이 없으면 칩 뽑기부터 (129 리뷰 I1)
+		if not upgrade_overlay.draw_button.disabled:
+			return {"text": "GUIDE_DRAW_TAP", "target": _local_rect(upgrade_overlay.draw_button)}
 	return {}
 
 

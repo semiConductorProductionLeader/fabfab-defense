@@ -37,6 +37,9 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		# 튜토리얼 (93 §2): 플레이어 0은 첫 강화 값만큼 칩을 들고 시작
 		if state.tutorial and i == 0:
 			p.chips = r.grade_upgrade_chip_costs[0][0]
+			# 재료 슬롯 3번을 시작 코인으로 돌릴 수 있게 (129 리뷰 I3)
+			var n := SlotSystem.TUTORIAL_SPINS
+			p.coins = maxi(p.coins, n * r.slot_cost_base + r.slot_cost_step * n * (n - 1) / 2)
 		state.players.append(p)
 	# 혼자 하기: 조작하지 않는 플레이어의 시작 코인도 플레이어 0에게 (111 §2)
 	for p in state.players:
