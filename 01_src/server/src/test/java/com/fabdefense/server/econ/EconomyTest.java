@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 /** 37 §9 EconomyTest: 메모리 저장소, 가짜 시계·검증기, 같은 스레드 실행기 */
 class EconomyTest {
     static final long HASH = 123;
-    static final String VERSION = "p4-" + HASH;
+    static final String VERSION = "p5-" + HASH;
     static final long START_MS = 1_790_000_000_000L;
     static final long HOUR = 3_600_000L;
 
