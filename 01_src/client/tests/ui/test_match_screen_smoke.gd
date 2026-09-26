@@ -183,9 +183,11 @@ func test_tap_bench_then_tile_places() -> void:
 	assert_eq(screen.selected, {"kind": "bench", "index": 0})
 	assert_eq(screen.bench_bar.selected_index, 0, "보관함 선택 표시")
 	assert_eq(screen.map_view.drop_zone, 0, "옮길 수 있는 구역 강조")
-	assert_false(screen.unit_info.visible, "첫 탭은 정보 패널을 열지 않는다")
+	assert_true(screen.info_bar.visible, "첫 탭에 상단 정보 띠 (153 §1)")
+	assert_eq(screen.info_bar.unit, _state().players[0].bench[0])
 	screen.debug_tap(screen.vt.tile_center_px(tile))
 	assert_eq(screen.selected["kind"], "none")
+	assert_false(screen.info_bar.visible, "옮긴 뒤 선택이 풀리면 띠도 닫힘")
 	assert_eq(screen.bench_bar.selected_index, -1)
 	assert_eq(screen.map_view.drop_zone, -1)
 	_steps(1)
@@ -370,16 +372,41 @@ func test_bench_unit_has_no_range() -> void:
 	assert_eq(screen.map_view.range_tile, -1)
 
 
-func test_range_stays_while_info_open() -> void:
+## 153 §1: 고른 유닛을 한 번 더 누르면 풀린다 (정보 패널 없음)
+func test_second_tap_on_own_unit_deselects() -> void:
 	var tile: int = screen.defs.map.zone_tiles[0][2]
-	_placed(0, "silicon", tile)
+	var u := _placed(0, "silicon", tile)
 	screen.debug_tap(screen.vt.tile_center_px(tile))
+	assert_true(screen.info_bar.visible)
+	assert_eq(screen.info_bar.unit, u)
+	assert_eq(screen.map_view.range_tile, tile)
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_true(screen.unit_info.visible)
-	assert_eq(screen.map_view.range_tile, tile, "정보 패널이 열린 동안")
-	screen.unit_info.close()
+	assert_eq(screen.selected["kind"], "none")
+	assert_false(screen.info_bar.visible)
+	assert_eq(screen.map_view.range_tile, -1)
+
+
+## 153 §3: 띠는 판 위쪽만 덮는다 — 띠가 보여도 배치 칸 탭은 판으로 간다
+func test_tile_taps_pass_while_bar_shown() -> void:
+	var a: int = screen.defs.map.zone_tiles[0][0]
+	var b: int = screen.defs.map.zone_tiles[0][1]
+	var u := _placed(0, "silicon", a)
+	screen.debug_tap(screen.vt.tile_center_px(a))
+	assert_false(UnitInfoBar.RECT.has_point(screen.vt.tile_center_px(b)))
+	screen.debug_tap(screen.vt.tile_center_px(b))
+	_steps(1)
+	assert_eq(u.tile, b, "옮겨짐")
+	assert_false(screen.info_bar.visible)
+
+
+## 153 §3: 띠가 보이는 동안 판 값이 바뀌면 다시 채운다
+func test_bar_refreshes_with_state() -> void:
+	var tile: int = screen.defs.map.zone_tiles[0][2]
+	var u := _placed(0, "silicon", tile)
+	screen.debug_tap(screen.vt.tile_center_px(tile))
+	u.buff_dmg_bp = SimConst.BP * 3
 	screen.step(0.0)
-	assert_eq(screen.map_view.range_tile, -1, "패널을 닫으면 지움")
+	assert_eq(screen.info_bar.stat_labels[0].text, str(CombatSystem.unit_damage(_state(), screen.defs, u)))
 
 
 func test_partner_unit_first_tap_peeks_range() -> void:
@@ -387,12 +414,13 @@ func test_partner_unit_first_tap_peeks_range() -> void:
 	var tile: int = screen.defs.map.zone_tiles[1][0]
 	_placed(1, "psu", tile)
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_false(screen.unit_info.visible, "첫 탭은 사거리만 (패널이 가리지 않게)")
 	assert_eq(screen.map_view.range_tile, tile)
+	assert_true(screen.info_bar.visible, "첫 탭 = 사거리 + 상단 띠 (153 §1)")
+	assert_false(screen.info_bar.sell_button.visible, "동료 유닛은 못 판다")
+	assert_true(screen.info_bar.partner_label.visible)
+	assert_false(screen.partner_tag.visible, "띠가 동료 이름표를 대신한다")
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_true(screen.unit_info.visible, "한 번 더 = 정보 패널")
-	screen.unit_info.close()
-	screen.step(0.0)
+	assert_false(screen.info_bar.visible, "한 번 더 = 닫기")
 	assert_eq(screen.map_view.range_tile, -1)
 
 
@@ -403,8 +431,9 @@ func test_partner_peek_cleared_by_other_tap() -> void:
 	screen.debug_tap(screen.vt.tile_center_px(tile))
 	screen.debug_tap(Vector2(5, 5))
 	assert_eq(screen.map_view.range_tile, -1)
+	assert_false(screen.info_bar.visible)
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_false(screen.unit_info.visible, "엿보기가 풀린 뒤라 다시 첫 탭")
+	assert_true(screen.info_bar.visible, "엿보기가 풀린 뒤라 다시 첫 탭 = 보임")
 
 
 func test_back_clears_peek_first() -> void:
@@ -414,6 +443,7 @@ func test_back_clears_peek_first() -> void:
 	screen.debug_tap(screen.vt.tile_center_px(tile))
 	screen.back()
 	assert_eq(screen.map_view.range_tile, -1)
+	assert_false(screen.info_bar.visible)
 	assert_false(screen.menu.visible, "메뉴는 다음 뒤로 가기에서")
 
 

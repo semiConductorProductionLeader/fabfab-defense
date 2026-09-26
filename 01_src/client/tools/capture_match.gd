@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -17,6 +17,7 @@ var _lobby_t: Array[float] = []
 var _lobby: LobbyScreen
 var _units: Array = ["copper", "silicon", "gold", "germanium"]
 var _detail := ""
+var _select := false
 ## 유닛 탭 하위 탭 (1 = 유물, 149) / 유물 상세
 var _sub := -1
 var _relic := ""
@@ -41,6 +42,8 @@ func _initialize() -> void:
 			_locale = a.substr(9)
 		if a == "--no-guide":
 			_no_guide = true
+		if a == "--select":
+			_select = true
 		if a.begins_with("--detail="):
 			_detail = a.substr(9)
 		if a.begins_with("--sub="):
@@ -67,6 +70,9 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 5:
 		_populate()
+	if _frame == 80 and _select:
+		var zt: Array = _screen.defs.map.zone_tiles[_screen.session.local_player]
+		_screen.debug_tap(_screen.vt.tile_center_px(zt[1]))
 	if _frame == 100:
 		_show_lobby()
 	# 스크롤 캡처: 101·104·107에 옮기고 두 프레임 뒤 찍는다

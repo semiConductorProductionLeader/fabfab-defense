@@ -55,7 +55,8 @@ var overlay_root: Control
 var slot_overlay: SlotOverlay
 var recipe_overlay: RecipeOverlay
 var upgrade_overlay: UpgradeOverlay
-var unit_info: UnitInfoPanel
+## 상단 유닛 정보 띠 (153): 고른 유닛·엿보는 동료 유닛
+var info_bar: UnitInfoBar
 var emote_picker: EmotePicker
 var result_overlay: ResultOverlay
 ## 인게임 메뉴와 나가기 확인 (구현사항 19)
@@ -298,6 +299,9 @@ func _ensure_built() -> void:
 	UiKit.icon_rect(partner_tag, Vector2(12, floorf(cy - 24)), Vector2(48, 48), "partner")
 	partner_label = UiKit.label(partner_tag, Vector2(68, floorf(cy - 30)), Vector2(160, 60), 30)
 	partner_tag.visible = false
+	info_bar = UnitInfoBar.new()
+	add_child(info_bar)
+	info_bar.sell_pressed.connect(_on_bar_sell)
 	_ghost = Sprite2D.new()
 	_ghost.visible = false
 	_ghost.modulate = Color(1, 1, 1, 0.75)
@@ -614,7 +618,6 @@ func _build_overlays() -> void:
 	recipe_overlay = RecipeOverlay.new()
 	recipe_overlay.setup(vd)
 	upgrade_overlay = UpgradeOverlay.new()
-	unit_info = UnitInfoPanel.new()
 	emote_picker = EmotePicker.new()
 	result_overlay = ResultOverlay.new()
 	menu = MatchMenuOverlay.new()
@@ -626,7 +629,7 @@ func _build_overlays() -> void:
 	tutorial_done.retry_pressed.connect(_claim_tutorial)
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
-	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
+	for n: Control in [banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
 		overlay_root.add_child(n)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
@@ -636,8 +639,6 @@ func _build_overlays() -> void:
 		submit(Cmd.make(Cmd.UPGRADE_GRADE, session.local_player, active_zone, g)))
 	upgrade_overlay.draw_pressed.connect(func() -> void:
 		submit(Cmd.make(Cmd.DRAW_CHIPS, session.local_player, active_zone)))
-	unit_info.sell_pressed.connect(func(z: int, loc: int) -> void:
-		submit(Cmd.make(Cmd.SELL, session.local_player, z, loc)))
 	emote_picker.picked.connect(func(e: int) -> void:
 		submit(Cmd.make(Cmd.EMOTE, session.local_player, -1, e)))
 	result_overlay.retry_pressed.connect(func() -> void:
@@ -825,8 +826,6 @@ func _refresh_overlays() -> void:
 		recipe_overlay.refresh(st, defs, active_zone)
 	if upgrade_overlay.visible:
 		upgrade_overlay.refresh(st, defs, active_zone)
-	if unit_info.visible and not _unit_still_at(unit_info.unit, unit_info.location):
-		unit_info.close()
 
 
 func _on_overlay_event(ev: Dictionary) -> void:
@@ -868,34 +867,34 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			if tutorial:
 				_finish_tutorial()
 				return
-			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, unit_info, emote_picker, menu, confirm]:
+			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, confirm]:
 				n.visible = false
+			info_bar.hide_bar()
 			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo)
 			_grant_reward()
 			result_overlay.show_reward(reward_model)
 
 
-## 탭 (구현사항 21 §2): 첫 탭 = 선택, 목표 탭 = 명령, 같은 유닛·동료 유닛 = 정보 패널
+## 탭 (구현사항 21 §2, 153 §1): 첫 탭 = 선택(+상단 띠), 목표 탭 = 명령, 고른 유닛을 다시 = 풀기.
+## 고를 수 없는 배치 유닛(동료 등): 첫 탭 = 사거리 엿보기(+띠), 같은 칸 한 번 더 = 닫기 (123 §2)
 func _on_tap(loc: Dictionary) -> void:
 	_check_selection()
+	var before := selected
 	var r := mapper.tap(selected, loc, active_zone)
 	submit(r["cmd"])
-	_set_selected(r["select"])
 	var info: Dictionary = r["info"]
-	var u := _unit_at(info)
 	var peeked := _peek_tile
 	_peek_tile = -1
-	if u == null:
-		_refresh_range()
-		return
-	# 동료 배치 유닛: 첫 탭 = 사거리 엿보기, 같은 칸 한 번 더 = 정보 패널 (구현사항 123 §2)
-	if info["kind"] == "tile" and not mapper.can_control(u.owner) and peeked != info["tile"]:
+	if info.get("kind", "none") == "tile" and info != before and peeked != info["tile"] and _unit_at(info) != null:
 		_peek_tile = info["tile"]
-		_refresh_range()
-		return
-	var sell_loc: int = info["tile"] if info["kind"] == "tile" else Cmd.bench_location(info["index"])
-	unit_info.show_unit(u, sell_loc, mapper.can_control(u.owner), session.sim.state, defs, vd)
-	_refresh_range()
+	_set_selected(r["select"])
+
+
+## 띠의 판매 (153 §1): 판 뒤 선택·엿보기를 푼다
+func _on_bar_sell(zone: int, loc: int) -> void:
+	submit(Cmd.make(Cmd.SELL, session.local_player, zone, loc))
+	_peek_tile = -1
+	_set_selected({"kind": "none"})
 
 
 func _set_selected(sel: Dictionary) -> void:
@@ -922,10 +921,34 @@ func _refresh_range() -> void:
 		tile = selected["tile"]
 	elif _peek_tile >= 0:
 		tile = _peek_tile
-	elif unit_info.visible and unit_info.location >= 0:
-		tile = unit_info.location
 	var u := _unit_on_tile(tile)
 	map_view.set_range(tile if u != null else -1, u.def.attack_range if u != null else 0)
+	_refresh_info_bar()
+
+
+## 상단 띠 (153 §3): 고른 유닛, 없으면 엿보는 유닛, 둘 다 없으면 닫는다. 보이는 동안 동료 이름표는 숨긴다
+func _refresh_info_bar() -> void:
+	if info_bar == null or session == null:
+		return
+	var u: UnitState = null
+	var loc := 0
+	var kind: String = selected.get("kind", "none")
+	if kind != "none":
+		u = _unit_at(selected)
+		loc = selected["tile"] if kind == "tile" else Cmd.bench_location(selected["index"])
+	elif _peek_tile >= 0:
+		u = _unit_on_tile(_peek_tile)
+		loc = _peek_tile
+	var st := session.sim.state
+	if u == null:
+		info_bar.hide_bar()
+	elif info_bar.unit != u or info_bar.location != loc:
+		info_bar.show_unit(u, loc, mapper.can_control(u.owner), st, defs, vd)
+	else:
+		info_bar.refresh(st, defs, vd)
+	_refresh_partner_tag()
+	if info_bar.visible:
+		partner_tag.visible = false
 
 
 func _any_overlay_open() -> bool:
@@ -954,14 +977,6 @@ func _check_selection() -> void:
 			blocked = true
 	if blocked:
 		_set_selected({"kind": "none"})
-
-
-func _unit_still_at(u: UnitState, loc: int) -> bool:
-	var p := session.sim.state.players[u.owner]
-	if loc >= 0:
-		return p.tiles.get(loc) == u
-	var i := -1 - loc
-	return i < p.bench.size() and p.bench[i] == u
 
 
 func _zone_center(z: int) -> Vector2:

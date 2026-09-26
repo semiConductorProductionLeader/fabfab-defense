@@ -99,6 +99,7 @@ func test_upgrade_overlay_upgrades() -> void:
 	assert_eq(_state().players[0].chips, 92)
 
 
+## 153 §1: 첫 탭에 상단 띠, 띠의 판매 버튼 한 번으로 판다
 func test_unit_info_sell() -> void:
 	_give(0, "silicon", 0)
 	var tile: int = screen.defs.map.zone_tiles[0][4]
@@ -106,12 +107,11 @@ func test_unit_info_sell() -> void:
 	_steps(1)
 	var coins := _state().players[0].coins
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_false(screen.unit_info.visible, "첫 탭 = 선택 (21 §2)")
-	screen.debug_tap(screen.vt.tile_center_px(tile))
-	assert_true(screen.unit_info.visible, "같은 유닛 두 번 = 정보")
-	assert_true(screen.unit_info.sell_button.visible)
-	screen.unit_info.sell_button.pressed.emit()
-	assert_false(screen.unit_info.visible)
+	assert_true(screen.info_bar.visible, "첫 탭 = 선택 + 띠")
+	assert_true(screen.info_bar.sell_button.visible)
+	screen.info_bar.sell_button.pressed.emit()
+	assert_false(screen.info_bar.visible)
+	assert_eq(screen.selected["kind"], "none")
 	_steps(1)
 	assert_false(_state().players[0].tiles.has(tile))
 	assert_eq(_state().players[0].coins, coins + 8)
@@ -121,9 +121,12 @@ func test_bench_unit_info() -> void:
 	_give(0, "cpu", 3)
 	screen.step(0.0)
 	screen.debug_tap(screen.bench_bar.slot_center(3))
-	screen.debug_tap(screen.bench_bar.slot_center(3))
-	assert_true(screen.unit_info.visible)
-	assert_eq(screen.unit_info.title_label.text, screen.vd.name_of("units", "cpu"))
+	assert_true(screen.info_bar.visible)
+	assert_eq(screen.info_bar.name_label.text, screen.vd.name_of("units", "cpu"))
+	assert_eq(screen.info_bar.location, Cmd.bench_location(3))
+	screen.info_bar.sell_button.pressed.emit()
+	_steps(1)
+	assert_null(_state().players[0].bench[3], "보관함 유닛도 띠에서 판다")
 
 
 func test_partner_unit_info_has_no_sell() -> void:
@@ -135,9 +138,8 @@ func test_partner_unit_info_has_no_sell() -> void:
 	screen.step(0.0)
 	assert_false(screen.action_bar.zone_button.visible, "협동은 내 구역만")
 	screen.debug_tap(screen.vt.tile_center_px(tile))
-	screen.debug_tap(screen.vt.tile_center_px(tile))  # 첫 탭은 사거리 엿보기 (구현사항 123 §2)
-	assert_true(screen.unit_info.visible)
-	assert_false(screen.unit_info.sell_button.visible)
+	assert_true(screen.info_bar.visible)
+	assert_false(screen.info_bar.sell_button.visible)
 
 
 func test_speed_toast_and_boss_banner() -> void:
@@ -380,11 +382,21 @@ func test_result_passes_solo_from_match() -> void:
 		tr("RESULT_TEAM_SOLO") if screen.session.recording.config.solo else tr("RESULT_TEAM_COOP"))
 
 
-func test_unit_info_title_in_ribbon() -> void:
+func test_info_bar_grade_outline() -> void:
 	_give(0, "cpu", 0)
-	screen.unit_info.show_unit(_state().players[0].bench[0], 0, true, _state(), screen.defs, screen.vd)
-	assert_true(screen.unit_info.ribbon.visible)
-	assert_eq(screen.unit_info.grade_label.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+	screen.info_bar.show_unit(_state().players[0].bench[0], 0, true, _state(), screen.defs, screen.vd)
+	assert_eq(screen.info_bar.grade_label.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+
+
+## 153 §1: 오버레이가 열리면 선택이 풀리고 띠도 닫힌다
+func test_overlay_closes_info_bar() -> void:
+	_give(0, "cpu", 0)
+	screen.step(0.0)
+	screen.debug_tap(screen.bench_bar.slot_center(0))
+	assert_true(screen.info_bar.visible)
+	screen.action_bar.recipe_button.pressed.emit()
+	screen.step(0.0)
+	assert_false(screen.info_bar.visible)
 
 
 ## 69 §4: 메뉴 안내 = 경고 글자색, 나가기 = 빨간 버튼 (곱하기 없음)
@@ -739,8 +751,8 @@ func test_draw_button_fits_all_locales() -> void:
 ## 143 §4: 판 안 정보창은 주인의 켜진 스킬만 (해금 전 스킬은 안 보임)
 func test_unit_info_lists_only_active_skills() -> void:
 	var u := _give(0, "silicon", 0)
-	screen.unit_info.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
-	assert_eq(screen.unit_info.skills_label.text, "", "Lv1 커먼은 스킬 없음")
+	screen.info_bar.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
+	assert_eq(screen.info_bar.skill_names, [], "Lv1 커먼은 스킬 없음")
 	_state().players[0].unlock_counts[u.def.index] = 1
-	screen.unit_info.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
-	assert_string_contains(screen.unit_info.skills_label.text, screen.vd.name_of("skills", "silicon_refine"))
+	screen.info_bar.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
+	assert_eq(screen.info_bar.skill_names, [screen.vd.name_of("skills", "silicon_refine")])
