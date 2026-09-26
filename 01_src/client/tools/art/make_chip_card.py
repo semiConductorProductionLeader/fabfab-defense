@@ -16,7 +16,11 @@ import os
 from PIL import Image
 
 SKIN = "assets/sprites/ui/skin"
-KITS = ["grey", "green", "blue", "purple", "orange", "yellow"]  # yellow: 상자 결과 골드 카드 (165 §2)
+KITS = ["grey", "green", "blue", "purple", "orange", "yellow", "black"]  # yellow: 상자 결과 골드 카드 (165 §2), black: 카드 뒷면 (171 §2)
+# 버튼 스킨이 없는 색은 정한 색을 쓴다. black = 실제 반도체 칩의 검은 몸체
+FIXED = {
+    "black": {"outline": (12, 14, 20, 255), "light": (78, 84, 100, 255), "fill": (44, 48, 60, 255), "shade": (26, 28, 36, 255)},
+}
 S = 3            # 그림 픽셀 → 화면 픽셀
 W = 35           # 그림 픽셀 폭
 TOP = 9          # 위 모서리 칸 (그림 픽셀)
@@ -28,6 +32,8 @@ CLEAR = (0, 0, 0, 0)
 
 
 def colors(kit):
+    if kit in FIXED:
+        return FIXED[kit]
     im = Image.open(os.path.join(SKIN, "btn_%s.png" % kit)).convert("RGBA")
     w, h = im.size
     x = w // 2

@@ -116,6 +116,11 @@
   "side": 20,
   "top": 32
  },
+ "card_black": {
+  "bottom": 27,
+  "side": 27,
+  "top": 27
+ },
  "card_blue": {
   "bottom": 27,
   "side": 27,
