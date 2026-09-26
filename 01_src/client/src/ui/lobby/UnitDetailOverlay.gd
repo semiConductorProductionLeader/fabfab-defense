@@ -37,7 +37,8 @@ var level_label: Label
 var bonus_cells: Array[Panel] = []
 var bonus_badges: Array[Panel] = []
 var bonus_labels: Array[Label] = []
-var cost_label: Label
+## 비용 알약 두 개: 골드, 카드(전설은 퀀텀 코어) (193 §2)
+var cost_pills: Array[CostPill] = []
 var upgrade_button: Button
 var _icon: TextureRect
 ## 그림 뒤 등급 바탕 (107 §2)
@@ -68,7 +69,12 @@ func setup(p_ctx: MetaContext) -> void:
 	level_label = UiKit.label(panel, Vector2(480, BONUS_Y), Vector2(450, 44), 30, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in ctx.meta.unit_levels()["milestones"].size():
 		_bonus_cell(Vector2(30 + (i % 2) * (CELL_W + CELL_GAP), BONUS_Y + 52 + (i / 2) * (CELL_H + 8)))
-	cost_label = UiKit.label(panel, Vector2(30, 1175), Vector2(900, 64), 34)
+	for i in 2:
+		var pill := CostPill.new()
+		pill.position = Vector2(50 + i * 440, 1175)
+		pill.size = Vector2(420, 64)
+		panel.add_child(pill)
+		cost_pills.append(pill)
 	upgrade_button = UiKit.button(panel, Vector2(280, 1250), Vector2(400, 130), tr("UPGRADE"), 42)
 	upgrade_button.pressed.connect(_on_upgrade)
 
@@ -139,17 +145,15 @@ func refresh() -> void:
 		(badge.get_child(0) as Label).text = "Lv%d" % bl[i]["level"]
 	var btn := LobbyModel.upgrade_button(p, ctx.meta, ctx.defs, unit_id)
 	var c: Dictionary = btn["cost"]
-	if c.is_empty():
-		cost_label.text = ""
-	else:
+	for pill in cost_pills:
+		pill.visible = not c.is_empty()
+	if not c.is_empty():
 		var legendary := u.grade == SimConst.Grade.LEGENDARY
-		cost_label.text = tr("COST_UNIT").format({
-			"gold": c["gold"], "have_gold": p.gold,
-			"what": tr("CUR_CORES") if legendary else tr("CARDS"),
-			"n": c["cores"] if legendary else c["cards"],
-			"have": p.cores if legendary else p.card_count(unit_id),
-		})
-	UiKit.fit(cost_label, 34)
+		cost_pills[0].set_cost(UiKit.icon("cur_gold"), c["gold"], p.gold)
+		if legendary:
+			cost_pills[1].set_cost(UiKit.icon("cur_cores"), c["cores"], p.cores)
+		else:
+			cost_pills[1].set_cost(UiKit.icon("card"), c["cards"], p.card_count(unit_id))
 	upgrade_button.disabled = btn["state"] != LobbyModel.READY
 	upgrade_button.text = tr("UPGRADE") if btn["state"] == LobbyModel.READY else tr(LobbyModel.state_key(btn["state"]))
 

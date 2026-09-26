@@ -99,6 +99,34 @@ func test_upgrade_overlay_upgrades() -> void:
 	assert_eq(_state().players[0].chips, 92)
 
 
+## 193 §4: 강화 창 — 칩 그림, 등급 줄 판, 단계 점(찬 점 = 등급 색), 작은 "lv/max"
+func test_upgrade_overlay_rows_and_pips() -> void:
+	_state().players[0].chips = 100
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	var o := screen.upgrade_overlay
+	var mx := screen.defs.rules.grade_upgrade_max
+	assert_eq(o.chip_icon.texture, UiKit.icon("chip"))
+	assert_lte(o.chip_icon.position.x + o.chip_icon.size.x, o.chips_label.position.x, "그림 옆 글자")
+	assert_eq(o.row_plates.size(), 5)
+	for g in 5:
+		var plate: Panel = o.row_plates[g]
+		assert_true(Rect2(Vector2.ZERO, o.panel.size).encloses(Rect2(plate.position, plate.size)), "줄 판 창 안")
+		assert_true(Rect2(plate.position, plate.size).encloses(Rect2(o.upgrade_button(g).position, o.upgrade_button(g).size)), "버튼이 판 안")
+		assert_eq(o.level_pips[g].size(), mx)
+		for pip: Panel in o.level_pips[g]:
+			assert_true(Rect2(plate.position, plate.size).encloses(Rect2(pip.position, pip.size)), "점이 판 안")
+	o.upgrade_button(0).pressed.emit()
+	_steps(1)
+	o.refresh(_state(), screen.defs, 0)
+	assert_eq(o.level_texts[0].text, "1/%d" % mx)
+	assert_eq(o.pip_color(0, 0), ViewPalette.grade_color(0), "찬 점은 등급 색")
+	assert_eq(o.pip_color(0, 1), UpgradeOverlay.PIP_OFF, "빈 점")
+	assert_eq(o.pip_color(1, 0), UpgradeOverlay.PIP_OFF)
+	var f := o.level_texts[0].get_theme_font(&"font")
+	assert_lte(f.get_string_size("%d/%d" % [mx, mx], HORIZONTAL_ALIGNMENT_LEFT, -1, o.level_texts[0].get_theme_font_size(&"font_size")).x, o.level_texts[0].size.x, "최대 글자도 칸 안")
+
+
 ## 153 §1: 첫 탭에 상단 띠, 띠의 판매 버튼 한 번으로 판다
 func test_unit_info_sell() -> void:
 	_give(0, "silicon", 0)

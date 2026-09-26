@@ -153,7 +153,6 @@ CLAIM,받기,Claim,受け取る
 CLAIMED,받음,Claimed,受け取り済み
 LOCKED,잠김,Locked,ロック中
 PREMIUM_LOCKED,프리미엄 전용,Premium only,プレミアム限定
-COST_UNIT,비용: 골드 {gold} ({have_gold}) · {what} {n} ({have}),Cost: {gold} gold ({have_gold}) · {n} {what} ({have}),費用: ゴールド {gold}（{have_gold}）・{what} {n}（{have}）
 BONUS_LINE,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%
 BONUS_DMG,피해,Damage,ダメージ
 BONUS_SPD,공격 속도,Attack speed,攻撃速度
@@ -174,7 +173,6 @@ FAC_EFFECT_BOSS,보스에게 주는 피해 +{n},Damage to bosses +{n},ボスへ�
 FAC_EFFECT_SLOW,내 루프 적 이동 속도 -{n},Enemy speed on my loop -{n},自分のループの敵の移動速度 -{n}
 FAC_EFFECT_BENCH,보관함 +{n}칸,Storage +{n} slots,保管箱 +{n}枠
 FAC_NEXT,다음 레벨: {e},Next level: {e},次のレベル: {e}
-COST_RELIC,비용: 부품 {shards} ({have}) · 골드 {gold} ({have_gold}),Cost: {shards} parts ({have}) · {gold} gold ({have_gold}),費用: パーツ {shards}（{have}）・ゴールド {gold}（{have_gold}）
 RELIC_DRAW,설비 뽑기 ×{n},Equipment draw ×{n},設備ガチャ ×{n}
 RELIC_DRAW_AMOUNT,한 번에 {n}개,{n} per draw,1回で{n}個
 RELIC_EACH,설비 부품은 설비 {k}종 중 하나 (각 {p}),Parts go to one of {k} equipment ({p} each),設備パーツは{k}種のうち1つ（各{p}）
