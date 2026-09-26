@@ -41,8 +41,8 @@ static func merge(items: Array, defs: Defs) -> Array:
 	var out := []
 	var at := {}
 	for it in items:
-		var key := "%s/%s/%s" % [it["kind"], it.get("unit_id", ""), it.get("facility_id", "")]
-		if at.has(key):
+		var key := "%s/%s/%s/%s" % [it["kind"], it.get("unit_id", ""), it.get("facility_id", ""), it.get("id", "")]
+		if at.has(key) and it.has("amount"):  # 이모트처럼 수가 없는 항목은 따로 둔다 (189 §4-4)
 			out[at[key]]["amount"] += it["amount"]
 		else:
 			at[key] = out.size()

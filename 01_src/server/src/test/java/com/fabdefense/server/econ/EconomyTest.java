@@ -351,17 +351,43 @@ class EconomyTest {
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, r.get("ok"));
-        // 어려움(1.5배) 승리 웨이브 30: (300 + 300) × 1.5 = 900, 경험치 60 + 40
-        assertEquals(Map.of("gold", 900L, "xp", 100L), r.get("reward"));
+        // 어려움(1.5배) 승리 웨이브 30: (300 + 300) × 1.5 = 900, 경험치 90 + 10 + 오늘 첫 판 50 (189 §2)
+        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), r.get("reward"));
         assertEquals(1400L, gold(r));
-        assertEquals(100L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        assertEquals(150L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
         long rev = (Long) r.get("rev");
         Map<String, Object> again = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, again.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 100L), again.get("reward"));
+        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), again.get("reward"));
         assertEquals(1400L, gold(again));
         assertEquals(rev, again.get("rev"));
         assertEquals(1, verifier.seen.size());
+    }
+
+    /** 189 §2-1·§4-2: 같은 날 두 번째 판은 보너스 없음, 모두 받기는 한 요청 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void firstMatchBonusOnceAndPassClaimAll() {
+        assertEquals("DENIED", send("A", "{'id':1,'op':'pass_claim_all'}").get("code"), "받을 것이 없다");
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(50L, ((Map<?, ?>) result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"));
+        String id2 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r2 = result("A", id2, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
+        assertEquals(Map.of("gold", 900L, "xp", 100L, "bonus_xp", 0L), r2.get("reward"), "같은 날 두 번째");
+        assertEquals(250L, ((Map<?, ?>) data(r2).get("pass")).get("xp"));
+        Map<String, Object> c = send("A", "{'id':2,'op':'pass_claim_all'}");
+        assertEquals(true, c.get("ok"));
+        List<Map<String, Object>> items = (List<Map<String, Object>>) c.get("items");
+        assertEquals(Map.of("kind", "gold", "amount", 200L), items.get(0), "1단계 무료부터");
+        assertEquals(List.of(1L, 2L), ((Map<?, ?>) data(c).get("pass")).get("claimed_free"));
+        assertEquals("DENIED", send("A", "{'id':3,'op':'pass_claim_all'}").get("code"));
+        now += 24 * HOUR; // 다음 날 (광고 하루 기준)
+        String id3 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(50L, ((Map<?, ?>) result("A", id3, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"),
+                "날이 바뀌면 다시");
     }
 
     @Test
@@ -379,12 +405,13 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 5, 0, HASH);
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(Map.of("gold", 0L, "xp", 0L), result("A", id, rec(3000, "[]"), true).get("reward"));
+        assertEquals(Map.of("gold", 0L, "xp", 0L, "bonus_xp", 0L), result("A", id, rec(3000, "[]"), true).get("reward"),
+                "보상 없는 판은 첫 판 보너스를 쓰지 않는다");
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 1, HASH);
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 14
-        assertEquals(Map.of("gold", 255L, "xp", 14L), result("A", id2, rec(3000, "[]"), true).get("reward"));
+        // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 21 + 오늘 첫 판 50
+        assertEquals(Map.of("gold", 255L, "xp", 71L, "bonus_xp", 50L), result("A", id2, rec(3000, "[]"), true).get("reward"));
     }
 
     @Test
@@ -395,7 +422,7 @@ class EconomyTest {
         Map<String, Object> r = result("A", id, rec(3000, "[]"), false);
         assertEquals("NOT_FINISHED", r.get("code"));
         verifier.next = FakeReplayVerifier.result(2, 9, 0, HASH);
-        assertEquals(Map.of("gold", 135L, "xp", 18L), result("A", id, rec(4000, "[]"), false).get("reward"));
+        assertEquals(Map.of("gold", 135L, "xp", 77L, "bonus_xp", 50L), result("A", id, rec(4000, "[]"), false).get("reward"));
     }
 
     @Test
@@ -624,11 +651,11 @@ class EconomyTest {
         result("A", id, rec(10, "[]"), false);
         Map<String, Object> r = send("A", dbl);
         assertEquals(true, r.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 0L), r.get("reward"));
+        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), r.get("reward"));
         assertEquals(2300L, gold(r));
         Map<String, Object> again = send("A", dbl);
         assertEquals(true, again.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 0L), again.get("reward"));
+        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), again.get("reward"));
         assertEquals(2300L, gold(again));
         assertEquals(r.get("rev"), again.get("rev"));
     }
@@ -640,13 +667,13 @@ class EconomyTest {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(10, "[]"), false);
-        // 151: 금 도금 와이어 3레벨 = +1.2% → 900 × 1.012 = 910, 경험치는 그대로 100
-        assertEquals(Map.of("gold", 910L, "xp", 100L), r.get("reward"));
+        // 151: 금 도금 와이어 3레벨 = +1.2% → 900 × 1.012 = 910, 경험치는 그대로 100 (+ 오늘 첫 판 50)
+        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), r.get("reward"));
         assertEquals(1410L, gold(r));
-        assertEquals(100L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
-        assertEquals(Map.of("gold", 910L, "xp", 100L), result("A", id, rec(10, "[]"), false).get("reward"));
+        assertEquals(150L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), result("A", id, rec(10, "[]"), false).get("reward"));
         Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
-        assertEquals(Map.of("gold", 910L, "xp", 0L), d.get("reward"));
+        assertEquals(Map.of("gold", 910L, "xp", 0L, "bonus_xp", 0L), d.get("reward"));
         assertEquals(2320L, gold(d));
     }
 

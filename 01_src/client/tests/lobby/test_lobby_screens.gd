@@ -2070,3 +2070,88 @@ func test_pass_claim_final_bundle_merged() -> void:
 		assert_ne(it["kind"], "emote", "가진 이모트는 다시 안 준다")
 	assert_eq(dia, 1, "다이아 카드 하나")
 	assert_eq(app.ctx.profile.diamonds, d0 + 350)
+
+
+
+# ---- 189 §4-3: 패스 모두 받기 ----
+func _base_list_h(t: PassTab) -> float:
+	return PassTab.LIST_PAD * 2 + 30 * PassTab.ROW_H + PassTab.FINAL_GAP + PassTab.FINAL_H
+
+
+func test_pass_claim_all_hidden_when_nothing() -> void:
+	var t := _pass_tab(0)
+	assert_false(t.claim_all_button.visible, "받을 칸이 없으면 숨김")
+	assert_eq(t.list.custom_minimum_size.y, _base_list_h(t))
+	var t2 := _pass_tab(250)
+	assert_true(t2.claim_all_button.visible)
+	assert_eq(t2.claim_all_button.text, tr("MAIL_CLAIM_ALL"))
+	assert_eq(t2.claim_all_label.text, "2", "무료 1·2")
+	assert_eq(t2.list.custom_minimum_size.y, _base_list_h(t2) + PassTab.CLAIM_ALL_PAD, "끝이 버튼 위로 올라오게")
+	var t3 := _pass_tab(250, true, [1])
+	assert_eq(t3.claim_all_label.text, "3", "무료 2 + 프리미엄 1·2")
+	t3._claim_all_waiting = true
+	t3.refresh()
+	assert_true(t3.claim_all_button.disabled, "기다리는 동안 막힘")
+	t3._claim_all_waiting = false
+	# 실패(받을 것 없음 DENIED)면 기다림이 풀리고 결과 창은 안 뜬다
+	var t4 := _pass_tab(0)
+	t4._claim_all()
+	assert_false(t4._claim_all_waiting)
+	assert_false(t4.claim_all_button.disabled)
+	assert_false(_lobby_now().box_result.visible)
+
+
+func test_pass_claim_all_merged_result() -> void:
+	var t := _pass_tab(3000, true)
+	var p := app.ctx.profile
+	var g0 := p.gold
+	t.claim_all_button.pressed.emit()
+	var l := _lobby_now()
+	assert_eq(p.pass_state["claimed_free"].size(), 30)
+	assert_eq(p.pass_state["claimed_premium"].size(), 30)
+	assert_eq(_saved().pass_state["claimed_premium"].size(), 30, "저장된다")
+	assert_true(p.emotes.has("cheer") and p.emotes.has("crown"), "15단계·30단계 이모트")
+	assert_gt(p.gold, g0)
+	assert_true(l.box_result.visible, "결과 창 하나")
+	assert_eq(l.box_result.title_label.text, tr("PASS_REWARDS"))
+	var kinds := {}
+	for it: Dictionary in l.box_result.shown:
+		var k: String = "%s/%s/%s/%s" % [it["kind"], it.get("unit_id", ""), it.get("facility_id", ""), it.get("id", "")]
+		assert_false(kinds.has(k), "같은 종류는 한 카드: " + k)
+		kinds[k] = true
+	assert_true(kinds.has("emote///cheer") and kinds.has("emote///crown"), "이모트 카드 둘")
+	assert_true(kinds.has("gold///"))
+	assert_false(t.claim_all_button.visible, "다 받으면 숨김")
+	assert_eq(t.free_buttons[0].text, tr("CLAIMED"))
+
+
+func test_pass_claim_all_inside_window_and_list_end_clear() -> void:
+	var l := _lobby()
+	app.ctx.profile.pass_state = {"season": 0, "xp": 3000, "premium": false, "claimed_free": [], "claimed_premium": []}
+	l.select_tab(LobbyScreen.TAB_PASS)
+	var t := l.pass_tab
+	for h in [1920.0, 2340.0]:
+		l.fit_height(h)
+		await wait_process_frames(3)
+		var b := t.claim_all_button.get_global_rect()
+		var win := t.window.get_global_rect()
+		assert_true(win.encloses(b), "버튼 ⊂ 목록 창 (%s ⊄ %s, h %d)" % [b, win, h])
+		assert_almost_eq(win.end.y - b.end.y, PassTab.CLAIM_ALL_GAP, 1.0, "창 아래 끝에서 띄움")
+		assert_almost_eq(b.get_center().x, win.get_center().x, 1.0, "가운데")
+		assert_true(t.claim_all_badge.get_global_rect().intersects(b), "배지는 버튼 오른쪽 위")
+		t.scroll.scroll_vertical = int(t.list.custom_minimum_size.y)
+		await wait_process_frames(2)
+		assert_lte(t.final_panel.get_global_rect().end.y, b.position.y, "스크롤 끝에서 최종 판이 버튼 위 (h %d)" % h)
+
+
+func test_pass_claim_all_text_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t := _pass_tab(250)
+		var b := t.claim_all_button as UiButton
+		assert_gte(b.layout_parts()["font_size"], UiButton.MIN_FONT, "%s: %s" % [loc, b.text])
+		t.claim_all_button.pressed.emit()
+		var r := _lobby_now().box_result
+		assert_lte(r.title_label.get_minimum_size().x, r.title_label.size.x, "%s: %s" % [loc, r.title_label.text])
+	TranslationServer.set_locale(prev)

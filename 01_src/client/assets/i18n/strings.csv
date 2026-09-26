@@ -333,3 +333,5 @@ ACCOUNT_LINK_OK,계정을 연결했어요,Account linked,アカウントを連�
 ACCOUNT_LINK_FAIL,연결하지 못했어요,Couldn't link the account,連携できませんでした
 ACCOUNT_SWITCH_CONFIRM,이 계정에 저장된 진행이 있어요. 그 진행으로 바꿀까요? 지금 기기의 게스트 진행은 사라져요.,This account already has saved progress. Switch to it? The guest progress on this device will be lost.,このアカウントには保存された進行があります。切り替えますか？この端末のゲスト進行は失われます。
 ACCOUNT_SWITCH_OK,계정을 바꿨어요,Switched account,アカウントを切り替えました
+PASS_REWARDS,패스 보상,Pass rewards,パス報酬
+REWARD_XP_FIRST,패스 경험치 +{n} (오늘 첫 판 +{b}),Pass XP +{n} (first match today +{b}),パス経験値 +{n}（今日の初回 +{b}）

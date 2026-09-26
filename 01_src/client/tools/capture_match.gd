@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -34,6 +34,9 @@ var _patch_notes := false
 var _pass_demo := false
 ## --pass-demo=free: 같은 경험치·받은 칸, 프리미엄은 안 삼 (자물쇠 칸)
 var _pass_demo_free := false
+## --pass-demo=claimed: 같은 경험치, 도달한 칸을 다 받음 (189 §6) / --pass-claim-all: 패스 탭에서 모두 받기를 누른다
+var _pass_demo_claimed := false
+var _pass_claim_all := false
 ## 185 §9: 혜택 창 띄우기 / 가진 패스 이모트
 var _pass_benefits := false
 var _emotes: Array = []
@@ -63,9 +66,12 @@ func _initialize() -> void:
 			_no_guide = true
 		if a == "--patch-notes":
 			_patch_notes = true
-		if a == "--pass-demo" or a == "--pass-demo=free":
+		if a == "--pass-demo" or a == "--pass-demo=free" or a == "--pass-demo=claimed":
 			_pass_demo = true
 			_pass_demo_free = a.ends_with("=free")
+			_pass_demo_claimed = a.ends_with("=claimed")
+		if a == "--pass-claim-all":
+			_pass_claim_all = true
 		if a == "--pass-benefits":
 			_pass_benefits = true
 		if a.begins_with("--emotes="):
@@ -232,6 +238,10 @@ func _show_lobby() -> void:
 		l.facility_detail.show_facility(_relic)
 	if _pass_benefits:
 		l.open_pass_benefits()
+	if _pass_claim_all:
+		l.select_tab(LobbyScreen.TAB_PASS)
+		l.pass_tab.claim_all_button.pressed.emit()
+		l.box_result.skip()  # 모두 뒤집은 끝 상태
 
 
 ## --pass-demo (183 §6): 12단계 + 60%, 프리미엄 보유(=free면 안 삼), 무료 1~7·프리미엄 1~4 받음 → 받은 칸·받기 칸·잠김 칸이 다 보인다
@@ -243,6 +253,10 @@ func _apply_pass_demo(c: MetaContext) -> void:
 	c.profile.pass_state["premium"] = not _pass_demo_free
 	c.profile.pass_state["claimed_free"] = [1, 2, 3, 4, 5, 6, 7]
 	c.profile.pass_state["claimed_premium"] = [] if _pass_demo_free else [1, 2, 3, 4]
+	if _pass_demo_claimed:
+		var all := range(1, 13)
+		c.profile.pass_state["claimed_free"] = all
+		c.profile.pass_state["claimed_premium"] = all.duplicate()
 
 
 func _find_scroll(n: Node) -> ScrollContainer:

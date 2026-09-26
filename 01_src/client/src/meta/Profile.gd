@@ -39,6 +39,8 @@ var settings: Dictionary = _default_settings()
 var mail_claimed: Array = []
 ## 가진 전용 이모트 id (구현사항 185 §3-3). 영구 — 시즌이 바뀌어도 남는다
 var emotes: Array = []
+## 하루 첫 판 보너스를 마지막으로 받은 날 (구현사항 189 §2-1, Shop.day_key 모양). 처음 ""
+var first_match_day := ""
 
 
 static func _default_pass() -> Dictionary:
@@ -91,6 +93,7 @@ func to_dict() -> Dictionary:
 		"difficulty": difficulty, "settings": settings.duplicate(true),
 		"mail_claimed": mail_claimed.duplicate(),
 		"emotes": emotes.duplicate(),
+		"first_match_day": first_match_day,
 	}
 
 
@@ -141,6 +144,8 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		for x: Variant in em:
 			if x is String and not p.emotes.has(x):
 				p.emotes.append(x)
+	var fd: Variant = d.get("first_match_day")
+	p.first_match_day = fd if fd is String else ""
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

@@ -170,6 +170,7 @@ public final class Economy {
             case "relic_draw" -> locked(account, op.id(), p -> items(MetaRules.relicDraw(p, data, rng, op.n())));
             case "pass_claim" -> locked(account, op.id(),
                     p -> items(MetaRules.claimPass(p, data, now, op.n(), op.flag(), rng)));
+            case "pass_claim_all" -> locked(account, op.id(), p -> items(MetaRules.claimPassAll(p, data, now, rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
                     : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng, now)));
             case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
@@ -317,7 +318,9 @@ public final class Economy {
                 MetaRules.Reward[] boosted = new MetaRules.Reward[1];
                 reply = locked(account, op.id(), p -> {
                     boosted[0] = MetaRules.boostReward(p, data, reward);
-                    MetaRules.applyReward(p, data, nowSec(), boosted[0], false);
+                    long t = nowSec();
+                    boosted[0] = MetaRules.firstMatchBonus(p, data, day(t), boosted[0]); // 189 §2-1
+                    MetaRules.applyReward(p, data, t, boosted[0], false);
                     return Outcome.ok(Map.of("reward", boosted[0].toMap()));
                 });
                 granted = boosted[0];

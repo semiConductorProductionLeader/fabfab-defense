@@ -199,3 +199,35 @@ func test_claim_final_bundle_owned_emote() -> void:
 	assert_eq(p.emotes, ["crown"])
 	for it: Dictionary in got:
 		assert_ne(it["kind"], "emote")
+
+
+
+## 189 §4-1: 모두 받기 — 단계 순서, 같은 단계는 무료 → 프리미엄, 한 칸 받기와 같은 지급
+func test_claim_all_order_and_grants() -> void:
+	SeasonPass.add_xp(p, meta, E, 350)
+	SeasonPass.buy_premium(p, meta, E)
+	p.pass_state["claimed_free"] = [2]
+	assert_eq(SeasonPass.claimable_count(p, meta, E), 5, "무료 1·3 + 프리미엄 1·2·3")
+	var twin := Profile.from_dict(p.to_dict(), meta)
+	var got := SeasonPass.claim_all(p, meta, defs, E, _rng())
+	# 같은 씨앗·같은 순서(1무 1프 2프 3무 3프)로 한 칸씩 받은 것과 같다
+	var r2 := _rng()
+	var seq := []
+	for t in [1, 2, 3]:
+		for prem in [false, true]:
+			if not SeasonPass.is_claimed(twin, t, prem):
+				seq.append_array(SeasonPass.claim(twin, meta, defs, E, t, prem, r2))
+	assert_eq(got, seq)
+	assert_eq(p.pass_state["claimed_free"], twin.pass_state["claimed_free"])
+	assert_eq(p.pass_state["claimed_premium"], [1, 2, 3])
+	assert_eq(SeasonPass.claimable_count(p, meta, E), 0)
+	assert_eq(SeasonPass.claim_all(p, meta, defs, E, _rng()), [], "받을 것이 없으면 빈 목록")
+
+
+func test_claim_all_free_only_without_premium() -> void:
+	SeasonPass.add_xp(p, meta, E, 250)
+	assert_eq(SeasonPass.claimable_count(p, meta, E), 2)
+	var got := SeasonPass.claim_all(p, meta, defs, E, _rng())
+	assert_false(got.is_empty())
+	assert_eq(p.pass_state["claimed_free"], [1, 2])
+	assert_eq(p.pass_state["claimed_premium"], [], "프리미엄 없으면 무료만")

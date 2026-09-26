@@ -156,6 +156,8 @@ func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriv
 		return "match_result failed: %s" % res.get("code", "")
 	var meta := MetaDefs.new(DataFiles.load_raw()["meta"])
 	var expect := MatchRewards.compute(meta, MatchRewards.result_from_state(d.sim.state))
+	# 189 §2-1: 새 계정의 첫 판이라 하루 첫 판 보너스가 붙는다 (보상 있는 판만)
+	expect = MatchRewards.first_match_bonus(Profile.new(), meta, "e2e", expect)
 	var got: Dictionary = ServerProtocol.ints(res["reward"])
 	if got != expect:
 		return "reward %s != device %s" % [got, expect]

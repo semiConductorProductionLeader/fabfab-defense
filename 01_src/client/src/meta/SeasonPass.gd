@@ -78,6 +78,31 @@ static func claim(p: Profile, meta: MetaDefs, defs: Defs, now: int, t: int, prem
 	return BoxOpener.grant_item(p, meta, defs, reward(meta, t, premium), rng)
 
 
+## 모두 받기 (189 §4-1): 단계 1 → 끝, 같은 단계는 무료 → 프리미엄(보유 시). 한 칸 받기와 같은 지급. 받은 항목을 이어 붙여 돌려준다
+static func claim_all(p: Profile, meta: MetaDefs, defs: Defs, now: int, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	for c: Array in _claimable(p, meta, now):
+		out.append_array(claim(p, meta, defs, now, c[0], c[1], rng))
+	return out
+
+
+## 지금 받을 수 있는 칸 수 (모두 받기 배지)
+static func claimable_count(p: Profile, meta: MetaDefs, now: int) -> int:
+	return _claimable(p, meta, now).size()
+
+
+static func _claimable(p: Profile, meta: MetaDefs, now: int) -> Array:
+	var out := []
+	var reached := tier(p, meta, now)
+	for t in range(1, reached + 1):
+		for premium: bool in [false, true]:
+			if premium and not p.pass_state["premium"]:
+				continue
+			if not is_claimed(p, t, premium):
+				out.append([t, premium])
+	return out
+
+
 ## 방 배속 권한: 이번 시즌 프리미엄이면 pass_max_speed, 아니면 free_max_speed
 static func max_speed(p: Profile, meta: MetaDefs, rules: RulesDef, now: int) -> int:
 	return rules.pass_max_speed if has_premium(p, meta, now) else rules.free_max_speed

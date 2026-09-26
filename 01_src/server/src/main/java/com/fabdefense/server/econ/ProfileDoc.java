@@ -44,6 +44,8 @@ public final class ProfileDoc {
     public List<String> mailClaimed = new ArrayList<>();
     /** 가진 전용 이모트 id (185 §3-3). 영구 */
     public List<String> emotes = new ArrayList<>();
+    /** 하루 첫 판 보너스를 마지막으로 받은 날 YYYY-MM-DD (189 §2-1). 처음 "" */
+    public String firstMatchDay = "";
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -112,6 +114,8 @@ public final class ProfileDoc {
                 }
             }
         }
+        JsonNode fd = d.get("first_match_day");
+        p.firstMatchDay = fd != null && fd.isString() ? fd.asString() : "";
         return p;
     }
 
@@ -147,6 +151,7 @@ public final class ProfileDoc {
         m.put("wafer_at", waferAt);
         m.put("mail_claimed", List.copyOf(mailClaimed));
         m.put("emotes", List.copyOf(emotes));
+        m.put("first_match_day", firstMatchDay);
         return m;
     }
 

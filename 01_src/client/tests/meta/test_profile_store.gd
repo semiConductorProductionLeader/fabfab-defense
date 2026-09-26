@@ -163,3 +163,13 @@ func test_emotes_saved() -> void:
 	assert_eq(q.emotes, ["crown", "cheer"])
 	assert_eq(Profile.from_dict({"version": 1, "emotes": "crown"}, meta).emotes, [])
 	assert_eq(q.to_dict()["emotes"], ["crown", "cheer"])
+
+
+
+## 189 §2-1: 하루 첫 판 보너스 날 저장
+func test_first_match_day_saved() -> void:
+	var p := Profile.new()
+	assert_eq(p.first_match_day, "")
+	p.first_match_day = "2026-09-27"
+	assert_eq(Profile.from_dict(p.to_dict(), meta).first_match_day, "2026-09-27")
+	assert_eq(Profile.from_dict({"first_match_day": 5}, meta).first_match_day, "", "문자열만")

@@ -123,6 +123,16 @@ class ProfileDocTest {
         assertTrue(ProfileDoc.fromJson(tree("{\"parts\":-3}")).facilityShards.isEmpty());
     }
 
+    /** 189 §2-1 */
+    @Test
+    void firstMatchDayRoundTrip() {
+        ProfileDoc p = ProfileDoc.fromJson(tree("{\"gold\":1,\"first_match_day\":\"2026-09-27\"}"));
+        assertEquals("2026-09-27", p.firstMatchDay);
+        assertEquals("2026-09-27", p.toMap().get("first_match_day"));
+        assertEquals("", ProfileDoc.fromJson(tree("{\"gold\":1}")).firstMatchDay);
+        assertEquals("", ProfileDoc.fromJson(tree("{\"first_match_day\":5}")).firstMatchDay);
+    }
+
     @Test
     void emotesRoundTrip() {
         // 185 §3-3: 가진 전용 이모트, 문자열만

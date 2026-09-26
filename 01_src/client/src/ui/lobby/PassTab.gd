@@ -4,6 +4,7 @@ extends Control
 ## 목록 창 안 스크롤 — 가운데 진행 줄·단계 동그라미, 왼쪽 무료·오른쪽 프리미엄 보상 칸.
 ## 규칙(받기·구매)은 그대로: 받기 → ctx.claim_pass, 구매 → lobby.request_purchase.
 ## 9y (185 §4): 프리미엄 칸 금 테두리·왕관·반짝, 전용 보상 이름 금색, 목록 끝 최종 보상 판, 구매 버튼 → 혜택 창.
+## 10a (189 §4-3): 목록 창 아래에 뜬 모두 받기 버튼·개수 배지 (받을 칸이 없으면 숨김).
 
 ## 183 §4·185 §7 새 아이콘 (32×32, test_art_assets)
 const NEW_ICONS := ["pass_lock", "pass_check", "pass_crown", "pass_final"]
@@ -61,6 +62,11 @@ const SPARKLE_PERIOD := 1.6
 const FINAL_GAP := 16
 const FINAL_H := 260
 const FINAL_ICON := 96
+## 189 §4-3: 모두 받기 버튼 (목록 창 아래 끝 − CLAIM_ALL_GAP), 배지, 보일 때 목록 아래 여백
+const CLAIM_ALL := Vector2(560, 120)
+const CLAIM_ALL_GAP := 24.0
+const CLAIM_ALL_PAD := 152
+const BADGE := 56.0
 
 var ctx: MetaContext
 var lobby: LobbyScreen
@@ -93,6 +99,11 @@ var _sparkles: Array[TextureRect] = []
 var _t := 0.0
 ## 받을 수 있는 칸 (빛·튐)
 var _live: Array = []
+## 모두 받기 (189 §4-3): 버튼·빨간 배지·배지 글자, 기다리는 중
+var claim_all_button: Button
+var claim_all_badge: Panel
+var claim_all_label: Label
+var _claim_all_waiting := false
 ## 보이게 된 뒤 몇 프레임 있다가 받을 단계로 스크롤 (레이아웃이 끝난 뒤, 183 §3-7)
 var _focus_wait := 0
 
@@ -214,6 +225,31 @@ func _build_list() -> void:
 	final_button.add_theme_stylebox_override(&"pressed", StyleBoxEmpty.new())
 	final_button.pressed.connect(func() -> void: lobby.open_pass_benefits())
 	final_panel.add_child(final_button)
+	_build_claim_all()
+
+
+## 모두 받기 (189 §4-3): 목록 창 아래 가운데에 뜬 초록 버튼 + 오른쪽 위 빨간 배지 (메시지 함 배지 모양, 179 §4)
+func _build_claim_all() -> void:
+	claim_all_button = UiKit.button(self, Vector2((size.x - CLAIM_ALL.x) / 2.0, 0), CLAIM_ALL, tr("MAIL_CLAIM_ALL"), 42, "",
+			&"PrimaryButton")
+	var bottom := WINDOW_BOTTOM + CLAIM_ALL_GAP
+	# 아래 끝을 먼저 (위 앵커가 아래 앵커를 넘으면 Godot가 아래를 밀어낸다)
+	claim_all_button.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -bottom)
+	claim_all_button.set_anchor_and_offset(SIDE_TOP, 1.0, -(bottom + CLAIM_ALL.y))
+	claim_all_button.pressed.connect(_claim_all)
+	var red := Color(0.9, 0.2, 0.25)
+	claim_all_badge = UiKit.panel(claim_all_button, Vector2(CLAIM_ALL.x - BADGE + 12, -16), Vector2(BADGE, BADGE), red)
+	var round := StyleBoxFlat.new()
+	round.bg_color = red
+	round.set_corner_radius_all(int(BADGE / 2))
+	round.border_color = Color.WHITE
+	round.set_border_width_all(3)
+	claim_all_badge.add_theme_stylebox_override("panel", round)
+	claim_all_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	claim_all_label = UiKit.label(claim_all_badge, Vector2.ZERO, Vector2(BADGE, BADGE), 28, HORIZONTAL_ALIGNMENT_CENTER)
+	claim_all_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	claim_all_label.add_theme_color_override("font_color", Color.WHITE)
+	claim_all_button.visible = false
 
 
 ## 최종 보상 판 (185 §4-3·§4-4 같은 부품): 보라 판 + 금 테두리, 위 제목, 아래 묶음 항목 그림·수량을 가로로.
@@ -378,6 +414,13 @@ func refresh() -> void:
 	for row in LobbyModel.tier_rows(p, ctx.meta, now):
 		_show_state(cell(row["tier"], false), row["free"]["state"], false)
 		_show_state(cell(row["tier"], true), row["premium"]["state"], not s["premium"])
+	# 모두 받기 (189 §4-3): 받을 칸이 있을 때만, 보이면 목록 끝이 버튼 위로 올라오게 여백
+	var n := SeasonPass.claimable_count(p, ctx.meta, now)
+	claim_all_button.visible = n > 0
+	claim_all_button.disabled = _claim_all_waiting
+	claim_all_label.text = "99+" if n > 99 else str(n)
+	UiKit.fit(claim_all_label, 28)
+	list.custom_minimum_size.y = LIST_PAD * 2 + tiers * ROW_H + FINAL_GAP + FINAL_H + (CLAIM_ALL_PAD if n > 0 else 0)
 
 
 ## locked_premium: 프리미엄 줄인데 안 삼 → 받기 전 칸에 자물쇠 (도달 전 "잠김" 칸도, 183 §3-6)
@@ -418,6 +461,24 @@ func _process(delta: float) -> void:
 	# 반짝: 칸마다 시작을 조금씩 밀어 한꺼번에 깜빡이지 않게 (185 §4-1)
 	for i in _sparkles.size():
 		_sparkles[i].modulate.a = 0.5 + 0.5 * sin(_t * TAU / SPARKLE_PERIOD + i * 0.9)
+
+
+## 모두 받기 → 결과 창 하나에 합쳐서 (189 §4-3). 기다리는 동안 버튼을 막는다. 실패(OFFLINE은 로비 알림)면 다시 그린다
+func _claim_all() -> void:
+	if _claim_all_waiting:
+		return
+	_claim_all_waiting = true
+	claim_all_button.disabled = true
+	ctx.claim_pass_all(_on_claimed_all)
+
+
+func _on_claimed_all(ok: bool, res: Dictionary) -> void:
+	_claim_all_waiting = false
+	refresh()
+	var items: Array = res.get("items", [])
+	if not ok or items.is_empty():
+		return
+	lobby.box_result.show_items(BoxOpener.merge(items, ctx.defs), "PASS_REWARDS")
 
 
 func _claim(t: int, premium: bool) -> void:

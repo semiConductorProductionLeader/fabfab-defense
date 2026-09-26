@@ -115,7 +115,11 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 		reward_label.text = tr("REWARD_FAILED")
 	else:
 		var gold: int = m.reward["gold"] + m.extra_gold()
-		reward_label.text = tr("REWARD_GOLD").format({"n": gold}) + "\n" + tr("REWARD_XP").format({"n": m.reward["xp"]})
+		# 189 §2-1: 하루 첫 판 보너스가 들었으면 따로 알린다 (옛 서버 답은 bonus_xp 없음 = 0)
+		var bonus: int = m.reward.get("bonus_xp", 0)
+		var xp_line := tr("REWARD_XP_FIRST").format({"n": m.reward["xp"], "b": bonus}) if bonus > 0 \
+				else tr("REWARD_XP").format({"n": m.reward["xp"]})
+		reward_label.text = tr("REWARD_GOLD").format({"n": gold}) + "\n" + xp_line
 	UiKit.fit_wrap(reward_label, 38, 128)  # 두 줄이 보상 칸 안 (107 §1)
 	double_button.disabled = waiting or not m.can_double()
 	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD")

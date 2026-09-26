@@ -222,6 +222,17 @@ func claim_pass(tier: int, premium: bool, cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 패스 모두 받기 (189 §4-2). 서버면 pass_claim_all 한 요청 (도중 실패 없음). res.items = 받은 항목 (합치지 않음)
+func claim_pass_all(cb: Callable) -> void:
+	if server != null:
+		_request("pass_claim_all", {}, cb)
+		return
+	# 성공 = 받을 칸이 있었음 (서버와 같게: 항목이 비어도 칸은 받은 것, 리뷰 사소 1)
+	var n := SeasonPass.claimable_count(profile, meta, now())
+	var items := SeasonPass.claim_all(profile, meta, defs, now(), rng)
+	_local_done(n > 0, {"items": items}, cb)
+
+
 ## 메시지 함 새로 받기 (179 §4). 서버면 mail_list, 아니면 게임 안 우편
 func refresh_mail() -> void:
 	if server != null:
@@ -393,6 +404,7 @@ func can_play() -> bool:
 func match_reward(match_id: String, recording: Dictionary, result: Dictionary, forfeit: bool, cb: Callable) -> void:
 	if server == null:
 		var reward := MatchRewards.boosted(profile, meta, MatchRewards.forfeit_or_result(meta, result, forfeit))
+		reward = MatchRewards.first_match_bonus(profile, meta, day(), reward)  # 189 §2-1
 		MatchRewards.apply(profile, meta, now(), reward, false)
 		save()
 		_reply(cb, true, {"reward": reward})
