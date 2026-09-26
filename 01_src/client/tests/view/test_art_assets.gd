@@ -161,6 +161,31 @@ func test_sparkle_fab_art() -> void:
 		assert_eq(img.get_pixel(0, 0).a, 0.0, "모서리 투명 " + pair[0])
 
 
+## 169 §6: 바닥판(회색조, 바깥 둘레 투명)·작은 칩·안쪽 벽
+func test_sparkle_fab_map2_art() -> void:
+	var paths := {"res://assets/sprites/map/floor_plate.png": Vector2i(32, 27), "res://assets/sprites/map/turn_chip.png": Vector2i(24, 24),
+		"res://assets/sprites/bg/match_backdrop.png": Vector2i(270, 304)}
+	for p: String in paths:
+		assert_true(ResourceLoader.exists(p), p)
+		if not ResourceLoader.exists(p):
+			continue
+		var img: Image = (load(p) as Texture2D).get_image()
+		assert_eq(img.get_size(), paths[p], p)
+		if p.ends_with("match_backdrop.png"):
+			assert_eq(img.get_pixel(0, 0).a, 1.0, "벽은 불투명")
+			assert_eq(img.get_pixel(269, 303).a, 1.0)
+		else:
+			assert_eq(img.get_pixel(0, 0).a, 0.0, "모서리 투명 " + p)
+	var plate: Image = (load("res://assets/sprites/map/floor_plate.png") as Texture2D).get_image()
+	for x in 32:
+		assert_eq(plate.get_pixel(x, 0).a, 0.0, "위 둘레 투명")
+		assert_eq(plate.get_pixel(x, 26).a, 0.0, "아래 둘레 투명")
+	var mid := plate.get_pixel(16, 12)
+	assert_eq(mid.a, 1.0)
+	assert_almost_eq(mid.r, mid.g, 0.001, "회색조 (구역 색으로 곱함)")
+	assert_gt(mid.r, 0.9, "밝게 — 구역 색이 그대로 보이게")
+
+
 func test_factory_backgrounds() -> void:
 	# 7e 공장 배경 (43 §2)
 	var sizes := {"title_bg": Vector2(360, 640), "lobby_bg": Vector2(360, 640), "match_wall": Vector2(360, 40),

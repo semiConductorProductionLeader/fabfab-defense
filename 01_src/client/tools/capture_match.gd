@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…).
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -78,6 +78,7 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 5:
 		_populate()
+		_center_tall()
 	if _frame == 80 and _select:
 		var zt: Array = _screen.defs.map.zone_tiles[_screen.session.local_player]
 		_screen.debug_tap(_screen.vt.tile_center_px(zt[1]))
@@ -116,6 +117,22 @@ func _process(_delta: float) -> bool:
 		img.save_png(path)
 		print("saved ", path)
 	return _frame > (135 if _lobby_t.is_empty() else 142 + (_lobby_t.size() - 1) * 3)
+
+
+## 긴 창(1080×1920보다 길면): App처럼 판 화면을 세로 가운데에 두고 뒤를 판 바탕색으로 (169 §5, 17 §5a)
+func _center_tall() -> void:
+	var vis := root.get_visible_rect().size
+	if vis.y <= 1920.5:
+		return
+	var g := ColorRect.new()
+	g.color = MapView.GROUND
+	g.size = vis
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(g)
+	root.move_child(g, 0)
+	_screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_screen.size = Vector2(1080, 1920)
+	_screen.position = Vector2(0, (vis.y - 1920.0) / 2.0)
 
 
 func _populate() -> void:
