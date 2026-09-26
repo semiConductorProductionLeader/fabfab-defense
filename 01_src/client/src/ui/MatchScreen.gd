@@ -215,7 +215,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	var mdefs := session.sim.defs
 	vt = ViewTransform.for_player(mdefs.map, local_player)
 	mapper = InputMapper.new(session.sim.state, mdefs, local_player)
-	# 보관함 칸 수 = 두 플레이어 중 큰 값 (웨이퍼 카세트, 151 §5)
+	# 보관함 칸 수 = 두 플레이어 중 큰 값 (웨이퍼 이송 로봇, 151 §5)
 	var bench_n := 0
 	for p in session.sim.state.players:
 		bench_n = maxi(bench_n, p.bench.size())

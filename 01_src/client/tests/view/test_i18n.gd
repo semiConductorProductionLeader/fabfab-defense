@@ -136,3 +136,17 @@ func test_equipment_name_not_relic() -> void:
 		ko[row[0]] = row[1]
 	assert_eq(ko["SUB_FACILITIES"], "설비")
 	assert_eq(ko["RELIC_DRAW"], "설비 뽑기 ×{n}")
+
+
+## 163 §1: 설비 7종은 모두 장비 이름 (재료·부품·용기 이름이 아님)
+func test_facility_machine_names() -> void:
+	var want := {
+		"FAC_GOLD_WIRE": ["와이어 본더", "Wire bonder", "ワイヤーボンダー"],
+		"FAC_PROBE_CARD": ["프로브 스테이션", "Probe station", "プローバー"],
+		"FAC_WAFER_CASSETTE": ["웨이퍼 이송 로봇", "Wafer transfer robot", "ウェーハ搬送ロボット"],
+	}
+	for row in _rows():
+		if want.has(row[0]):
+			assert_eq([row[1], row[2], row[3]], want[row[0]], row[0])
+			want.erase(row[0])
+	assert_eq(want.keys(), [], "키가 모두 있다")
