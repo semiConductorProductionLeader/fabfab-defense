@@ -124,6 +124,49 @@ class EconomyTest {
         assertEquals(2, storedRev("A"));
     }
 
+    /** 149 §4: 유물 뽑기 — 골드를 내고 유물 조각. 모자라면 DENIED (아무것도 안 바뀜) */
+    @Test
+    @SuppressWarnings("unchecked")
+    void relicDrawPaysGoldAndGrantsShards() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'relic_draw','n':1}");
+        assertEquals("DENIED", r.get("code"), "시작 골드 500 < 1000");
+        assertEquals(500L, gold(r));
+        assertEquals(1, storedRev("A"));
+        setGold("A", 12_000);
+        r = send("A", "{'id':2,'op':'relic_draw','n':10}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(2_000L, gold(r));
+        List<Map<String, Object>> items = (List<Map<String, Object>>) r.get("items");
+        assertEquals(10, items.size());
+        long total = 0;
+        for (Map<String, Object> it : items) {
+            assertEquals("relic_shards", it.get("kind"));
+            assertNotNull(TestEcon.DATA.facility((String) it.get("facility_id")));
+            total += (Long) it.get("amount");
+        }
+        Map<String, Long> shards = (Map<String, Long>) data(r).get("facility_shards");
+        assertEquals(total, shards.values().stream().mapToLong(Long::longValue).sum());
+        assertEquals("DENIED", send("A", "{'id':3,'op':'relic_draw','n':10}").get("code"));
+        assertEquals(true, send("A", "{'id':4,'op':'relic_draw','n':1}").get("ok"));
+        assertEquals(1_000L, (Long) data(c.last("meta_result")).get("gold"));
+    }
+
+    /** 저장된 프로필의 골드를 바꾼다 (rev는 그대로) */
+    void setGold(String account, long g) {
+        eco.profile(account);
+        var sp = store.profiles.get(account);
+        String data = sp.data().replaceFirst("\"gold\":\\d+", "\"gold\":" + g);
+        store.profiles.put(account, new com.fabdefense.server.game.AccountStore.StoredProfile(sp.rev(), data));
+    }
+
+    /** 저장된 프로필의 유물 레벨을 바꾼다 (rev는 그대로) */
+    void setFacilityLevels(String account, String levelsJson) {
+        eco.profile(account);
+        var sp = store.profiles.get(account);
+        String data = sp.data().replace("\"facility_levels\":{}", "\"facility_levels\":" + levelsJson);
+        store.profiles.put(account, new com.fabdefense.server.game.AccountStore.StoredProfile(sp.rev(), data));
+    }
+
     @Test
     void adGoldHasDailyLimitByKst() {
         for (int i = 0; i < 3; i++) {
@@ -564,6 +607,23 @@ class EconomyTest {
         assertEquals(r.get("rev"), again.get("rev"));
     }
 
+    /** 149 §3: 유물 보너스를 지급 전에 붙이고, 답·다시 묻기·광고 2배가 모두 붙인 값을 쓴다 */
+    @Test
+    void relicBonusBoostsMatchRewardAndDouble() {
+        setFacilityLevels("A", "{\"gold_wire\":3,\"probe_card\":5}");
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(10, "[]"), false);
+        // 900 × 1.06 = 954, 경험치 100 × 1.10 = 110
+        assertEquals(Map.of("gold", 954L, "xp", 110L), r.get("reward"));
+        assertEquals(1454L, gold(r));
+        assertEquals(110L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        assertEquals(Map.of("gold", 954L, "xp", 110L), result("A", id, rec(10, "[]"), false).get("reward"));
+        Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(Map.of("gold", 954L, "xp", 0L), d.get("reward"));
+        assertEquals(2408L, gold(d));
+    }
+
     @Test
     void doubleRewardNeedsGold() {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 2, 0, HASH);
@@ -584,6 +644,8 @@ class EconomyTest {
             "{'id':1,'op':'nope'}",
             "{'id':1,'op':'box_open','box':'normal','n':2}",
             "{'id':1,'op':'box_open','n':1}",
+            "{'id':1,'op':'relic_draw'}",
+            "{'id':1,'op':'relic_draw','n':5}",
             "{'id':1,'op':'unit_upgrade','unit':''}",
             "{'id':1,'op':'unit_upgrade','unit':'" + "x".repeat(65) + "'}",
             "{'id':1,'op':'pass_claim','tier':1}",

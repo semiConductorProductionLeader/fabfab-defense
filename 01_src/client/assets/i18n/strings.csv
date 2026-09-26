@@ -90,9 +90,10 @@ TIME_DH,{d}일 {h}시간,{d}d {h}h,{d}日{h}時間
 TIME_HM,{h}시간 {m}분,{h}h {m}m,{h}時間{m}分
 ITEM_GOLD,골드 {n},Gold {n},ゴールド {n}
 ITEM_DIAMONDS,다이아 {n},Diamonds {n},ダイヤ {n}
-ITEM_PARTS,설비 부품 {n},Facility parts {n},設備パーツ {n}
 ITEM_CORES,퀀텀 코어 {n},Quantum cores {n},クォンタムコア {n}
 ITEM_CARDS,{who} 카드 {n},{who} cards {n},{who}カード {n}
+ITEM_RELIC,{name} 조각 {n},{name} shards {n},{name}のかけら {n}
+ITEM_RELIC_ANY,유물 조각 {n},Relic shards {n},遺物のかけら {n}
 BOX_NORMAL,일반 상자,Normal box,ノーマルボックス
 BOX_RARE,희귀 상자,Rare box,レアボックス
 BOX_LEGENDARY,전설 상자,Legendary box,レジェンドボックス
@@ -105,13 +106,13 @@ TAB_PASS,패스,Pass,パス
 CUR_GOLD,골드,Gold,ゴールド
 CUR_DIAMONDS,다이아,Diamonds,ダイヤ
 CUR_CORES,퀀텀 코어,Cores,Qコア
-CUR_PARTS,설비 부품,Parts,設備パーツ
+CUR_WAFERS,웨이퍼,Wafers,ウェハー
 SETTINGS_SHORT,설정,Menu,設定
 DIFFICULTY,난이도,Difficulty,難易度
 DIFF_NORMAL,보통,Normal,ノーマル
 DIFF_HARD,어려움,Hard,ハード
 COUNTER_LIMIT,카운터 한도 {n},Counter limit {n},カウンター上限 {n}
-COUNTER_COOP_NOTE,협동에서는 두 사람 설비 보너스의 평균,In co-op the two facility bonuses are averaged,協力プレイでは2人の設備ボーナスの平均
+COUNTER_COOP_NOTE,협동에서는 두 사람 유물 보너스의 평균,In co-op the two relic bonuses are averaged,協力プレイでは2人の遺物ボーナスの平均
 MAX_SPEED,최대 배속 {n}×,Max speed {n}×,最大 {n}倍速
 PASS_TAG,(패스),(Pass),（パス）
 MODE_SOLO,혼자 하기,Solo,ひとりで
@@ -137,15 +138,15 @@ DOUBLED,2배 받음,Doubled,2倍受け取り済み
 TO_LOBBY,로비로,Lobby,ロビーへ
 AD_NOT_FINISHED,광고를 끝까지 보지 않았습니다,The ad was not finished,広告を最後まで視聴していません
 SUB_UNITS,유닛,Units,ユニット
-SUB_FACILITIES,설비,Facilities,設備
+SUB_FACILITIES,유물,Relics,遺物
 OWNED_CARDS,카드 {n},Cards {n},カード {n}
 OWNED_CORES,코어 {n},Cores {n},コア {n}
 CARDS,카드,Cards,カード
 MAX_LEVEL,최대 레벨,Max level,最大レベル
 NOT_ENOUGH_GOLD,골드 부족,Not enough gold,ゴールド不足
+NOT_ENOUGH_SHARDS,조각 부족,Not enough shards,かけら不足
 NOT_ENOUGH_CARDS,카드 부족,Not enough cards,カード不足
 NOT_ENOUGH_CORES,코어 부족,Not enough cores,コア不足
-NOT_ENOUGH_PARTS,부품 부족,Not enough parts,パーツ不足
 NOT_ENOUGH_DIAMONDS,다이아 부족,Not enough diamonds,ダイヤ不足
 ACQUIRE,획득,Acquire,獲得
 LEVEL_UP,레벨업,Level up,レベルアップ
@@ -155,14 +156,19 @@ CLAIMED,받음,Claimed,受け取り済み
 LOCKED,잠김,Locked,ロック中
 PREMIUM_LOCKED,프리미엄 전용,Premium only,プレミアム限定
 COST_UNIT,비용: 골드 {gold} ({have_gold}) · {what} {n} ({have}),Cost: {gold} gold ({have_gold}) · {n} {what} ({have}),費用: ゴールド {gold}（{have_gold}）・{what} {n}（{have}）
-COST_FACILITY,비용: 부품 {parts} ({have_parts}) · 골드 {gold} ({have_gold}),Cost: {parts} parts ({have_parts}) · {gold} gold ({have_gold}),費用: パーツ {parts}（{have_parts}）・ゴールド {gold}（{have_gold}）
 BONUS_LINE,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%,Lv {lv}  {what} +{pct}%
 BONUS_DMG,피해,Damage,ダメージ
 BONUS_SPD,공격 속도,Attack speed,攻撃速度
 BONUS_POWER,스킬 위력,Skill power,スキル威力
 BONUS_PROC,스킬 발동 확률,Skill chance,スキル発動率
 FAC_CLEANROOM_FILTER,클린룸 필터,Cleanroom filter,クリーンルームフィルター
+FAC_GOLD_WIRE,골드 본딩 와이어,Gold bonding wire,金ボンディングワイヤー
+FAC_PROBE_CARD,프로브 카드,Probe card,プローブカード
 FAC_EFFECT,카운터 한도 +{n},Counter limit +{n},カウンター上限 +{n}
+FAC_EFFECT_GOLD,판 보상 골드 +{n}%,Match gold +{n}%,対戦報酬ゴールド +{n}%
+FAC_EFFECT_XP,패스 경험치 +{n}%,Pass XP +{n}%,パス経験値 +{n}%
+COST_RELIC,비용: 조각 {shards} ({have}) · 골드 {gold} ({have_gold}),Cost: {shards} shards ({have}) · {gold} gold ({have_gold}),費用: かけら {shards}（{have}）・ゴールド {gold}（{have_gold}）
+RELIC_DRAW,유물 뽑기 ×{n},Relic draw ×{n},遺物ガチャ ×{n}
 SETTINGS,설정,Settings,設定
 LANGUAGE,언어,Language,言語
 LANG_AUTO,자동,Auto,自動
@@ -178,6 +184,7 @@ ODDS,확률,Odds,確率
 GUARANTEED,확정,Guaranteed,確定
 ROLLS_N,{n}회 뽑기,{n} draws,{n}回抽選
 BOX_RESULT,상자 결과,Box contents,ボックスの中身
+RELIC_RESULT,유물 뽑기 결과,Relic draw,遺物ガチャ結果
 SHOP_BOXES,상자,Boxes,ボックス
 SHOP_ADS,광고 보상,Ad rewards,広告報酬
 SHOP_PRODUCTS,상품,Products,商品

@@ -23,7 +23,9 @@ class MetaRulesTest {
         p.gold = 1_000_000;
         p.diamonds = 100_000;
         p.cores = 1000;
-        p.parts = 1000;
+        for (String id : List.of("cleanroom_filter", "gold_wire", "probe_card")) {
+            p.facilityShards.put(id, 1000L);
+        }
         return p;
     }
 
@@ -86,17 +88,19 @@ class MetaRulesTest {
         assertEquals(before, json(m));
     }
 
-    // ---- 설비 ----
+    // ---- 유물 (설비) ----
 
     @Test
     void facilityCostMaxAndCounterBonus() {
         assertEquals(new MetaRules.FacilityCost(5, 200), MetaRules.facilityCost(D, "cleanroom_filter", 0));
         assertEquals(new MetaRules.FacilityCost(8, 350), MetaRules.facilityCost(D, "cleanroom_filter", 3));
         assertNull(MetaRules.facilityCost(D, "cleanroom_filter", 50));
+        assertNull(MetaRules.facilityCost(D, "gold_wire", 25));
         assertNull(MetaRules.facilityCost(D, "nope", 0));
         ProfileDoc p = rich();
         assertTrue(MetaRules.levelUpFacility(p, D, "cleanroom_filter"));
-        assertEquals(995, p.parts);
+        assertEquals(995, p.shardCount("cleanroom_filter"));
+        assertEquals(1000, p.shardCount("gold_wire"));
         assertEquals(1_000_000 - 200, p.gold);
         assertEquals(1, MetaRules.counterBonus(p, D));
         p.facilityLevels.put("cleanroom_filter", 50L);
@@ -104,8 +108,117 @@ class MetaRulesTest {
         assertEquals(50, MetaRules.counterBonus(p, D));
         ProfileDoc poor = ProfileDoc.start(D);
         String before = json(poor);
-        assertFalse(MetaRules.levelUpFacility(poor, D, "cleanroom_filter")); // 부품 없음
+        assertFalse(MetaRules.levelUpFacility(poor, D, "cleanroom_filter")); // 조각 없음
         assertEquals(before, json(poor));
+    }
+
+    @Test
+    void relicLevelUpUsesOnlyItsOwnShards() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.facilityShards.put("cleanroom_filter", 100L);
+        p.facilityShards.put("probe_card", 4L);
+        String before = json(p);
+        assertFalse(MetaRules.levelUpFacility(p, D, "gold_wire")); // 다른 유물 조각으로는 못 올린다
+        assertFalse(MetaRules.levelUpFacility(p, D, "probe_card")); // 4 < 5
+        assertEquals(before, json(p));
+        p.facilityShards.put("gold_wire", 5L);
+        assertTrue(MetaRules.levelUpFacility(p, D, "gold_wire"));
+        assertEquals(0, p.shardCount("gold_wire"));
+        assertEquals(100, p.shardCount("cleanroom_filter"));
+        assertEquals(300, p.gold);
+        assertEquals(1, p.facilityLevel("gold_wire"));
+        assertEquals(0, MetaRules.counterBonus(p, D));
+    }
+
+    @Test
+    void relicEffectSums() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.facilityLevels.put("cleanroom_filter", 7L);
+        p.facilityLevels.put("gold_wire", 3L);
+        p.facilityLevels.put("probe_card", 5L);
+        assertEquals(7, MetaRules.counterBonus(p, D));
+        assertEquals(600, MetaRules.goldBp(p, D));
+        assertEquals(1000, MetaRules.xpBp(p, D));
+    }
+
+    @Test
+    void boostRewardFloors() {
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.Reward r = new MetaRules.Reward(601, 99);
+        assertEquals(r, MetaRules.boostReward(p, D, r)); // 유물 없음 = 그대로
+        p.facilityLevels.put("gold_wire", 3L);
+        p.facilityLevels.put("probe_card", 5L);
+        // 601 × 1.06 = 637.06 → 637, 99 × 1.10 = 108.9 → 108
+        assertEquals(new MetaRules.Reward(637, 108), MetaRules.boostReward(p, D, r));
+        assertEquals(new MetaRules.Reward(0, 0), MetaRules.boostReward(p, D, new MetaRules.Reward(0, 0)));
+    }
+
+    @Test
+    void relicShardsItemPicksARelic() {
+        RandomGenerator rng = TestEcon.rng();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int k = 0; k < 60; k++) {
+            ProfileDoc p = ProfileDoc.start(D);
+            List<Map<String, Object>> got = MetaRules.grantItem(p, D,
+                    TestJson.tree("{\"kind\":\"relic_shards\",\"min\":3,\"max\":6}"), rng);
+            assertEquals(1, got.size());
+            Map<String, Object> it = got.get(0);
+            assertEquals("relic_shards", it.get("kind"));
+            assertFalse(it.containsKey("unit_id"));
+            String id = (String) it.get("facility_id");
+            assertNotNull(D.facility(id));
+            long n = (Long) it.get("amount");
+            assertTrue(n >= 3 && n <= 6);
+            assertEquals(n, p.shardCount(id));
+            seen.add(id);
+        }
+        assertEquals(java.util.Set.of("cleanroom_filter", "gold_wire", "probe_card"), seen);
+    }
+
+    @Test
+    void relicDrawPaysAndGrants() {
+        RandomGenerator rng = TestEcon.rng();
+        ProfileDoc p = ProfileDoc.start(D);
+        p.gold = 12_000;
+        List<Map<String, Object>> one = MetaRules.relicDraw(p, D, rng, 1);
+        assertEquals(1, one.size());
+        assertEquals(11_000, p.gold);
+        List<Map<String, Object>> ten = MetaRules.relicDraw(p, D, rng, 10);
+        assertEquals(10, ten.size());
+        assertEquals(1_000, p.gold);
+        long total = 0;
+        for (Map<String, Object> it : ten) {
+            assertEquals("relic_shards", it.get("kind"));
+            assertNotNull(D.facility((String) it.get("facility_id")));
+            long n = (Long) it.get("amount");
+            assertTrue(n >= 3 && n <= 6);
+            total += n;
+        }
+        total += (Long) one.get(0).get("amount");
+        assertEquals(total, p.facilityShards.values().stream().mapToLong(Long::longValue).sum());
+        assertEquals(100, p.diamonds); // 값은 골드만
+    }
+
+    @Test
+    void relicDrawRefusalsChangeNothing() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.gold = 9_999;
+        String before = json(p);
+        assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 10)); // 10,000 모자람
+        assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 2));
+        assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 0));
+        assertEquals(before, json(p));
+        p.gold = 999;
+        before = json(p);
+        assertNull(MetaRules.relicDraw(p, D, TestEcon.rng(), 1));
+        assertEquals(before, json(p));
+    }
+
+    @Test
+    void dataHasNoPartsItems() {
+        // 149 §5: 옛 parts 항목은 모두 relic_shards로 (상자·패스·상품·튜토리얼)
+        assertFalse(D.meta().toString().contains("\"parts"), "parts가 남았다");
+        assertFalse(D.startProfile().has("parts"));
     }
 
     // ---- 상자 ----
@@ -370,7 +483,7 @@ class MetaRulesTest {
         assertTrue(MetaRules.grantProduct(p, D, "starter_pack", EPOCH, TestEcon.rng()));
         assertEquals(400, p.diamonds);
         assertEquals(3500, p.gold);
-        assertEquals(10, p.parts);
+        assertEquals(10, p.facilityShards.values().stream().mapToLong(Long::longValue).sum());
         String before = json(p);
         assertFalse(MetaRules.grantProduct(p, D, "starter_pack", EPOCH, TestEcon.rng()));
         assertEquals(before, json(p));

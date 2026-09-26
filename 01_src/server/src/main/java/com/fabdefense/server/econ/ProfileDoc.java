@@ -12,14 +12,17 @@ import tools.jackson.databind.JsonNode;
  */
 public final class ProfileDoc {
     public static final int VERSION = 1;
+    /** 옛 저장의 parts가 옮겨 가는 유물 (149 §2) */
+    static final String OLD_PARTS_FACILITY = "cleanroom_filter";
 
     public long gold;
     public long diamonds;
     public long cores;
-    public long parts;
     public final Map<String, Long> cards = new LinkedHashMap<>();
     public final Map<String, Long> unitLevels = new LinkedHashMap<>();
     public final Map<String, Long> facilityLevels = new LinkedHashMap<>();
+    /** 유물별 조각 (149 §2, 코드 이름은 설비) */
+    public final Map<String, Long> facilityShards = new LinkedHashMap<>();
     public long passSeason = -1;
     public long passXp;
     public boolean passPremium;
@@ -44,7 +47,6 @@ public final class ProfileDoc {
         p.gold = s.get("gold").longValue();
         p.diamonds = s.get("diamonds").longValue();
         p.cores = s.get("cores").longValue();
-        p.parts = s.get("parts").longValue();
         return p;
     }
 
@@ -56,10 +58,15 @@ public final class ProfileDoc {
         p.gold = num(d, "gold", 0);
         p.diamonds = num(d, "diamonds", 0);
         p.cores = num(d, "cores", 0);
-        p.parts = num(d, "parts", 0);
         numMap(d.get("cards"), p.cards);
         numMap(d.get("unit_levels"), p.unitLevels);
         numMap(d.get("facility_levels"), p.facilityLevels);
+        numMap(d.get("facility_shards"), p.facilityShards);
+        // 옛 공용 설비 부품 → 클린룸 필터 조각 (149 §2: 그때 유물은 그것 하나뿐)
+        long oldParts = num(d, "parts", 0);
+        if (oldParts > 0) {
+            p.facilityShards.put(OLD_PARTS_FACILITY, p.shardCount(OLD_PARTS_FACILITY) + oldParts);
+        }
         JsonNode ps = d.get("pass");
         if (ps != null && ps.isObject()) {
             p.passSeason = num(ps, "season", -1);
@@ -103,10 +110,10 @@ public final class ProfileDoc {
         m.put("gold", gold);
         m.put("diamonds", diamonds);
         m.put("cores", cores);
-        m.put("parts", parts);
         m.put("cards", new LinkedHashMap<>(cards));
         m.put("unit_levels", new LinkedHashMap<>(unitLevels));
         m.put("facility_levels", new LinkedHashMap<>(facilityLevels));
+        m.put("facility_shards", new LinkedHashMap<>(facilityShards));
         m.put("pass", pass);
         m.put("ads", ads);
         m.put("ad_free", adFree);
@@ -131,6 +138,10 @@ public final class ProfileDoc {
 
     public long cardCount(String id) {
         return cards.getOrDefault(id, 0L);
+    }
+
+    public long shardCount(String id) {
+        return facilityShards.getOrDefault(id, 0L);
     }
 
     private static long num(JsonNode d, String k, long def) {

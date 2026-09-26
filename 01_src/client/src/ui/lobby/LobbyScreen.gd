@@ -26,6 +26,9 @@ var currency_labels: Array[Label] = []
 var currency_icons: Array[TextureRect] = []
 ## 재화 칩 (61 §3)
 var currency_chips: Array[Panel] = []
+## 웨이퍼 칩을 덮는 투명 버튼: 누르면 웨이퍼 창 (149 §6)
+var wafer_chip_button: Button
+var _wafer_tick := 0.0
 var settings_button: Button
 var tab_buttons: Array[Button] = []
 var tabs: Array[Control] = []
@@ -114,8 +117,9 @@ func _init(p_ctx: MetaContext) -> void:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
+	units_tab.relics_drawn.connect(func(items: Array) -> void: box_result.show_items(items, "RELIC_RESULT"))
 	settings_button.pressed.connect(settings.open)
-	battle_tab.wafers_pressed.connect(open_wafers)
+	wafer_chip_button.pressed.connect(open_wafers)
 	settings.license_requested.connect(licenses.open)
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
 	ctx.matchmaker.failed.connect(_on_match_failed)
@@ -146,6 +150,15 @@ func _build_top_bar() -> void:
 		chip.add_child(icon)
 		currency_icons.append(icon)
 		currency_labels.append(UiKit.label(chip, Vector2(66, floorf(cy - 40)), Vector2(142, 80), 32))
+		if LobbyModel.CURRENCIES[i] == "wafers":
+			wafer_chip_button = Button.new()
+			wafer_chip_button.flat = true
+			wafer_chip_button.focus_mode = Control.FOCUS_NONE
+			for st in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
+				wafer_chip_button.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			wafer_chip_button.position = chip.position
+			wafer_chip_button.size = chip.size
+			add_child(wafer_chip_button)
 	settings_button = UiKit.icon_button(self, Vector2(930, 20), Vector2(130, 100), "gear")
 	settings_button.tooltip_text = tr("SETTINGS_SHORT")
 
@@ -217,9 +230,10 @@ func select_tab(i: int) -> void:
 
 
 func refresh() -> void:
-	var cur := LobbyModel.currency(ctx.profile)
+	var cur := LobbyModel.currency(ctx.profile, ctx.wafer_count())
 	for i in cur.size():
-		_set_currency(i, tr("CUR_" + String(cur[i]["kind"]).to_upper()), cur[i]["amount"])
+		var kind: String = cur[i]["kind"]
+		_set_currency(i, tr("CUR_" + kind.to_upper()), cur[i]["amount"], WaferOverlay.count_text(ctx) if kind == "wafers" else "")
 	var t := tabs[tab]
 	if t.has_method("refresh"):
 		t.refresh()
@@ -365,6 +379,12 @@ func step(delta: float) -> void:
 	ambient.advance(delta)
 	if battle_tab.visible:
 		battle_tab.advance(delta)
+	# 웨이퍼 칸은 1초마다 (충전이 보이게, 149 §6)
+	_wafer_tick += delta
+	if _wafer_tick >= 1.0:
+		_wafer_tick = 0.0
+		var i := LobbyModel.CURRENCIES.find("wafers")
+		_set_currency(i, tr("CUR_WAFERS"), ctx.wafer_count(), WaferOverlay.count_text(ctx))
 	_update_guide(delta)
 
 
@@ -389,17 +409,18 @@ func _skip_tutorial() -> void:
 	guide_view.hide_step()
 
 
-## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게)
-func _set_currency(i: int, cur_name: String, amount: int) -> void:
+## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게). text가 있으면 숫자 대신 (웨이퍼 n/최대)
+func _set_currency(i: int, cur_name: String, amount: int, text: String = "") -> void:
 	var lb := currency_labels[i]
+	var shown := str(amount) if text == "" else text
 	if currency_icons[i].texture:
-		lb.text = str(amount)
+		lb.text = shown
 		lb.position = Vector2(66, 3)
 		lb.size = Vector2(142, 80)
 		UiKit.fit(lb, 32)  # 큰 수는 줄여서 칸 안 (105 §2)
 	else:
 		# 크기를 먼저: 큰 글자로 두 줄을 넣으면 Label이 칸보다 커진 채 남는다 (105 §2)
 		lb.add_theme_font_size_override("font_size", UiTheme.fs(24))
-		lb.text = "%s\n%d" % [cur_name, amount]
+		lb.text = "%s\n%s" % [cur_name, shown]
 		lb.position = Vector2(12, 0)
 		lb.size = Vector2(196, 100)

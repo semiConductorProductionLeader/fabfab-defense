@@ -74,9 +74,12 @@ func test_currency_chips() -> void:
 ## 61 §3: 아이콘이 있으면 숫자만
 func test_currency_labels_amount_only() -> void:
 	var l := _lobby()
-	var cur := LobbyModel.currency(l.ctx.profile)
+	var cur := LobbyModel.currency(l.ctx.profile, l.ctx.wafer_count())
 	for i in cur.size():
-		assert_eq(l.currency_labels[i].text, str(cur[i]["amount"]))
+		if cur[i]["kind"] == "wafers":
+			assert_eq(l.currency_labels[i].text, WaferOverlay.count_text(l.ctx), "웨이퍼는 n/최대")
+		else:
+			assert_eq(l.currency_labels[i].text, str(cur[i]["amount"]))
 
 
 ## 61 §3: 9,999,999가 세 언어 모두 칸 안
@@ -97,7 +100,7 @@ func test_currency_label_without_icon_keeps_name() -> void:
 	var l := _lobby()
 	l.currency_icons[1].texture = null
 	l.refresh()
-	var cur := LobbyModel.currency(l.ctx.profile)
+	var cur := LobbyModel.currency(l.ctx.profile, l.ctx.wafer_count())
 	var lb := l.currency_labels[1]
 	assert_string_contains(lb.text, tr("CUR_" + String(cur[1]["kind"]).to_upper()))
 	assert_string_contains(lb.text, str(cur[1]["amount"]))
@@ -302,7 +305,7 @@ func test_unit_detail_shows_reason_when_short() -> void:
 func test_facility_acquire() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
-	p.parts = 100
+	p.facility_shards["cleanroom_filter"] = 100
 	p.gold = 10000
 	l.select_tab(LobbyScreen.TAB_UNITS)
 	l.units_tab.sub_buttons[1].pressed.emit()
@@ -314,7 +317,7 @@ func test_facility_acquire() -> void:
 	assert_eq(d.action_button.text, tr("ACQUIRE"))
 	d.action_button.pressed.emit()
 	assert_eq(p.facility_level("cleanroom_filter"), 1)
-	assert_eq(p.parts, 95)
+	assert_eq(p.shard_count("cleanroom_filter"), 95)
 	assert_eq(p.gold, 9800)
 	assert_eq(_saved().facility_level("cleanroom_filter"), 1)
 	assert_eq(d.action_button.text, tr("LEVEL_UP"))
@@ -1414,7 +1417,8 @@ func test_details_fit_panel_all_locales() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
 	p.gold = 1234567
-	p.parts = 9999
+	for f in app.ctx.meta.raw["facilities"]:
+		p.facility_shards[f["id"]] = 9999
 	p.cores = 999
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
@@ -1440,9 +1444,11 @@ func test_details_fit_panel_all_locales() -> void:
 			assert_lte(last.position.y + last.size.y, d.level_label.position.y, "스킬이 보너스 머리 위")
 			var cell: Control = d.bonus_cells[d.bonus_cells.size() - 1]
 			assert_lte(cell.position.y + cell.size.y, d.cost_label.position.y, "보너스가 비용 위")
-		l.facility_detail.show_facility("cleanroom_filter")
-		var f := l.facility_detail
-		assert_lte(_tw(f.cost_label), f.cost_label.size.x, "%s 설비 비용 %s" % [loc, f.cost_label.text])
+		for fid in ["cleanroom_filter", "gold_wire", "probe_card"]:
+			l.facility_detail.show_facility(fid)
+			var f := l.facility_detail
+			for lb: Label in [f.cost_label, f.effect_label, f.level_label, f.title_label]:
+				assert_lte(_tw(lb), lb.size.x, "%s %s: %s" % [loc, fid, lb.text])
 	TranslationServer.set_locale(prev)
 
 
@@ -1586,3 +1592,59 @@ func test_android_launcher_icons() -> void:
 					out += 1
 	assert_gt(total, 0)
 	assert_lt(float(out) / max(total, 1), 0.01, "원 밖 %d/%d" % [out, total])
+
+
+## 149 §6: 위 줄 웨이퍼 칸 — n/최대, 누르면 웨이퍼 창. 전투 탭 알약은 없다
+func test_top_bar_wafer_chip() -> void:
+	var l := _lobby()
+	var i := LobbyModel.CURRENCIES.find("wafers")
+	assert_eq(l.currency_labels[i].text, "30/30")
+	Wafers.spend(app.ctx.profile, app.ctx.meta, app.ctx.now())
+	app.ctx.save()
+	assert_eq(l.currency_labels[i].text, "25/30")
+	var b := l.wafer_chip_button
+	assert_eq(b.get_global_rect(), l.currency_chips[i].get_global_rect(), "칩 전체가 누르는 곳")
+	b.pressed.emit()
+	assert_true(l.wafer_overlay.visible)
+	assert_false("wafer_button" in l.battle_tab, "전투 탭 알약 없앰")
+
+
+## 149 §7: 유물 탭 — 유닛 카드 틀 칸 3개, 그림·Lv·조각 막대
+func test_relic_cells() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.facility_shards["gold_wire"] = 7
+	p.gold = 500
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	l.units_tab.show_sub(1)
+	var t := l.units_tab
+	assert_eq(t.facility_buttons.size(), 3)
+	for id in t.facility_buttons:
+		assert_eq(t.facility_buttons[id].size, UnitsTab.CELL)
+		assert_not_null(t.facility_icons[id].texture, "유물 그림 %s" % id)
+	assert_eq(t.facility_labels["gold_wire"].text, "Lv 0")
+	assert_eq(t.facility_texts["gold_wire"].text, "7/5")
+	assert_eq(t.facility_texts["cleanroom_filter"].text, "0/5")
+
+
+## 149 §7: 유물 뽑기 ×1·×10 → 상자 결과 창, 값이 모자라면 비활성
+func test_relic_draw_buttons() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	p.gold = 1500
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	l.units_tab.show_sub(1)
+	var t := l.units_tab
+	assert_false(t.draw_buttons[0].disabled)
+	assert_true(t.draw_buttons[1].disabled, "10회 = 골드 10,000")
+	t.draw_buttons[0].pressed.emit()
+	assert_eq(p.gold, 500)
+	var total := 0
+	for k in p.facility_shards:
+		total += p.facility_shards[k]
+	assert_between(total, 3, 6)
+	assert_true(l.box_result.visible)
+	assert_eq(l.box_result.title_label.text, tr("RELIC_RESULT"))
+	assert_string_contains(l.box_result.rows[0].text, tr("FAC_" + String(p.facility_shards.keys()[0]).to_upper()))
+	assert_true(t.draw_buttons[0].disabled, "뽑은 뒤 값이 모자람")
+	assert_eq(_saved().gold, 500)

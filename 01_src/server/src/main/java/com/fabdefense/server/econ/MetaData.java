@@ -94,6 +94,11 @@ public final class MetaData {
         return meta.get("start_profile");
     }
 
+    /** 유물 뽑기 {cost_kind, cost, min, max} (149 §4) */
+    public JsonNode relicDraw() {
+        return meta.get("relic_draw");
+    }
+
     public Iterable<JsonNode> facilities() {
         return meta.get("facilities");
     }

@@ -162,6 +162,7 @@ public final class Economy {
             case "box_open" -> locked(account, op.id(), p -> items(op.n() == 1
                     ? MetaRules.openBox(p, data, op.name(), rng, true)
                     : MetaRules.openMany(p, data, op.name(), rng, op.n())));
+            case "relic_draw" -> locked(account, op.id(), p -> items(MetaRules.relicDraw(p, data, rng, op.n())));
             case "pass_claim" -> locked(account, op.id(),
                     p -> items(MetaRules.claimPass(p, data, now, op.n(), op.flag(), rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
@@ -287,11 +288,14 @@ public final class Economy {
         try {
             Object result = verdict(op, e);
             if (result instanceof MetaRules.Reward reward) {
+                // 유물 보너스는 계정 잠금 안에서 지급 전에 붙이고, 그 값을 답·2배 기준(seat.reward)으로 쓴다 (149 §3)
+                MetaRules.Reward[] boosted = new MetaRules.Reward[1];
                 reply = locked(account, op.id(), p -> {
-                    MetaRules.applyReward(p, data, nowSec(), reward, false);
-                    return Outcome.ok(Map.of("reward", reward.toMap()));
+                    boosted[0] = MetaRules.boostReward(p, data, reward);
+                    MetaRules.applyReward(p, data, nowSec(), boosted[0], false);
+                    return Outcome.ok(Map.of("reward", boosted[0].toMap()));
                 });
-                granted = reward;
+                granted = boosted[0];
             } else {
                 String code = (String) result;
                 reply = locked(account, op.id(), p -> Outcome.fail(code));

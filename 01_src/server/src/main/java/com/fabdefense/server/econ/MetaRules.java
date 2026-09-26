@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * 메타 규칙 (구현사항 13, 37 §3). 클라이언트 UnitUpgrade·Facility·BoxOpener·SeasonPass·MatchRewards·Shop·MatchSetup을
  * 절마다 그대로 옮긴다. 거절은 null(또는 false)이고 그때 프로필은 바뀌지 않는다.
- * 항목 결과는 13 §7의 {kind, amount, unit_id?}.
+ * 항목 결과는 13 §7의 {kind, amount, unit_id?}, 유물 조각은 {kind: relic_shards, amount, facility_id} (149 §5).
  */
 public final class MetaRules {
     public static final int LEGENDARY = 4;
@@ -62,40 +62,108 @@ public final class MetaRules {
         return true;
     }
 
-    // ---- 설비 (13 §6, Facility) ----
+    // ---- 유물 (13 §6, 149 — 코드 이름은 설비, Facility) ----
 
-    public record FacilityCost(long parts, long gold) {
+    public record FacilityCost(long shards, long gold) {
     }
 
-    /** 없는 설비·최대 레벨이면 null */
+    /** 없는 유물·최대 레벨이면 null. 비용은 그 유물의 조각 + 골드 (149 §2) */
     public static FacilityCost facilityCost(MetaData d, String id, long level) {
         JsonNode f = d.facility(id);
         if (f == null || level < 0 || level >= f.get("max_level").longValue()) {
             return null;
         }
-        return new FacilityCost(f.get("parts_base").longValue() + f.get("parts_step").longValue() * level,
+        return new FacilityCost(f.get("shards_base").longValue() + f.get("shards_step").longValue() * level,
                 f.get("gold_base").longValue() + f.get("gold_step").longValue() * level);
     }
 
     public static boolean levelUpFacility(ProfileDoc p, MetaData d, String id) {
         FacilityCost c = facilityCost(d, id, p.facilityLevel(id));
-        if (c == null || p.parts < c.parts() || p.gold < c.gold()) {
+        if (c == null || p.shardCount(id) < c.shards() || p.gold < c.gold()) {
             return false;
         }
-        p.parts -= c.parts();
+        p.facilityShards.put(id, p.shardCount(id) - c.shards());
         p.gold -= c.gold();
         p.facilityLevels.put(id, p.facilityLevel(id) + 1);
         return true;
     }
 
+    /** 공동 카운터 한도 보너스 = 유물마다 레벨 × counter_per_level */
     public static long counterBonus(ProfileDoc p, MetaData d) {
+        return facilitySum(p, d, "counter_per_level");
+    }
+
+    /** 판 보상 골드 보너스 bp (149 §3) */
+    public static long goldBp(ProfileDoc p, MetaData d) {
+        return facilitySum(p, d, "gold_bp_per_level");
+    }
+
+    /** 판 보상 패스 경험치 보너스 bp (149 §3) */
+    public static long xpBp(ProfileDoc p, MetaData d) {
+        return facilitySum(p, d, "xp_bp_per_level");
+    }
+
+    private static long facilitySum(ProfileDoc p, MetaData d, String field) {
         long total = 0;
         for (JsonNode f : d.facilities()) {
-            JsonNode per = f.get("counter_per_level");
+            JsonNode per = f.get(field);
             total += Math.min(p.facilityLevel(f.get("id").asString()), f.get("max_level").longValue())
                     * (per == null ? 0 : per.longValue());
         }
         return total;
+    }
+
+    // ---- 유물 뽑기 (149 §4, RelicDraw) ----
+
+    /**
+     * n = 1 또는 10. n이 틀리거나 값(relic_draw.cost_kind: gold|diamonds) cost × n이 모자라면 null (아무것도 안 바뀜).
+     * 아니면 값을 내고 n번 뽑은 항목 [{kind: relic_shards, amount, facility_id}]
+     */
+    public static List<Map<String, Object>> relicDraw(ProfileDoc p, MetaData d, RandomGenerator rng, int n) {
+        JsonNode r = d.relicDraw();
+        if (n != 1 && n != 10) {
+            return null;
+        }
+        long price = r.get("cost").longValue() * n;
+        String kind = r.get("cost_kind").asString();
+        switch (kind) {
+            case "gold" -> {
+                if (p.gold < price) {
+                    return null;
+                }
+                p.gold -= price;
+            }
+            case "diamonds" -> {
+                if (p.diamonds < price) {
+                    return null;
+                }
+                p.diamonds -= price;
+            }
+            default -> {
+                return null;
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            out.add(grantRelicShards(p, d, rng, r.get("min").longValue(), r.get("max").longValue()));
+        }
+        return out;
+    }
+
+    /** 유물 하나를 고르게 뽑아(데이터 순서) 조각 lo~hi개를 더한다. 상자·패스의 relic_shards 항목도 이것 */
+    static Map<String, Object> grantRelicShards(ProfileDoc p, MetaData d, RandomGenerator rng, long lo, long hi) {
+        List<String> ids = new ArrayList<>();
+        for (JsonNode f : d.facilities()) {
+            ids.add(f.get("id").asString());
+        }
+        String id = ids.get(rng.nextInt(0, ids.size()));
+        long amount = rng.nextLong(lo, hi + 1);
+        p.facilityShards.put(id, p.shardCount(id) + amount);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("kind", "relic_shards");
+        m.put("amount", amount);
+        m.put("facility_id", id);
+        return m;
     }
 
     // ---- 상자 (13 §7, 23 §2, BoxOpener) ----
@@ -151,15 +219,17 @@ public final class MetaRules {
     public static List<Map<String, Object>> grantItem(ProfileDoc p, MetaData d, JsonNode it, RandomGenerator rng) {
         String kind = it.get("kind").asString();
         switch (kind) {
-            case "gold", "diamonds", "parts", "cores" -> {
+            case "gold", "diamonds", "cores" -> {
                 long n = rng.nextLong(it.get("min").longValue(), it.get("max").longValue() + 1);
                 switch (kind) {
                     case "gold" -> p.gold += n;
                     case "diamonds" -> p.diamonds += n;
-                    case "parts" -> p.parts += n;
                     default -> p.cores += n;
                 }
                 return List.of(item(kind, n, null));
+            }
+            case "relic_shards" -> {
+                return List.of(grantRelicShards(p, d, rng, it.get("min").longValue(), it.get("max").longValue()));
             }
             case "cards" -> {
                 List<MetaData.Unit> pool = d.unitsOfGrade(it.get("grade").intValue());
@@ -274,6 +344,12 @@ public final class MetaRules {
         gold = gold * r.get("difficulty_bp").get(difficulty).longValue() / 10000;
         long xp = r.get("xp_per_wave").longValue() * wave + (win ? r.get("win_xp").longValue() : 0);
         return new Reward(gold, xp);
+    }
+
+    /** 유물 보너스 (149 §3, MatchRewards.boosted): 골드 × (10000 + goldBp) / 10000, 경험치도 xpBp로 (둘 다 내림) */
+    public static Reward boostReward(ProfileDoc p, MetaData d, Reward reward) {
+        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000,
+                reward.xp() * (10000 + xpBp(p, d)) / 10000);
     }
 
     public static Reward applyReward(ProfileDoc p, MetaData d, long now, Reward reward, boolean doubled) {
