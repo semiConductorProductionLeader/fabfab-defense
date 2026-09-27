@@ -327,7 +327,7 @@ func needs_start_login() -> bool:
 ## 지금 게스트에 잃을 진행이 있다: 안내를 끝냈거나, 새 프로필과 진행 칸이 하나라도 다르다 (201 §2, 최종 리뷰 M2).
 ## 기기 설정·rev·웨이퍼 시계·광고 횟수·난이도·패스 시즌 번호는 저절로 바뀌어 진행으로 보지 않는다
 const PROGRESS_KEYS := ["gold", "diamonds", "cores", "cards", "unit_levels", "facility_levels", "facility_shards",
-	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day"]
+	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day", "first_win_day"]
 const PASS_PROGRESS_KEYS := ["xp", "premium", "claimed_free", "claimed_premium"]
 
 
