@@ -180,8 +180,42 @@ func show_splash() -> void:
 func show_title() -> void:
 	var t := TitleScreen.new()
 	# 첫 실행도 로비: 전투 탭 안내가 같이 하기를 가리킨다 (95 §1)
-	t.start_pressed.connect(func() -> void: show_lobby())
+	# 서버에 붙고 아직 고르지 않았으면 시작 로그인 판부터 (201 §2)
+	t.start_pressed.connect(func() -> void:
+		if ctx.needs_start_login():
+			t.show_login(ctx.social.providers())
+		else:
+			show_lobby())
+	t.login_pressed.connect(func(p: String) -> void: _start_login(t, p))
+	t.guest_pressed.connect(func() -> void:
+		ctx.finish_start_login()
+		show_lobby())
 	_swap(t)
+
+
+## 시작 로그인 (201 §2): 성공이면 로비, 진행 있는 게스트는 확인 창, 닫음·바쁨은 그대로, 그 밖은 알림
+func _start_login(t: TitleScreen, provider: String) -> void:
+	t.set_login_busy(true)
+	ctx.start_login(provider, func(res: Dictionary) -> void: _on_start_login(t, res))
+
+
+func _on_start_login(t: TitleScreen, res: Dictionary) -> void:
+	if current != t:
+		return
+	if res["ok"]:
+		show_lobby()
+		return
+	t.set_login_busy(false)
+	match res["code"]:
+		"CONFIRM_SWITCH":
+			var ticket: String = res["ticket"]
+			t.confirm.ask(tr("ACCOUNT_SWITCH_CONFIRM"), func() -> void:
+				t.set_login_busy(true)
+				ctx.confirm_start_switch(ticket, func(r: Dictionary) -> void: _on_start_login(t, r)))
+		"CANCELLED", "BUSY":
+			pass
+		_:
+			t.toast.show_text(tr("ACCOUNT_LINK_FAIL"))
 
 
 func show_lobby() -> LobbyScreen:

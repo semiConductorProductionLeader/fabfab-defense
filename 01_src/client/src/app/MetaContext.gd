@@ -55,6 +55,10 @@ var social: SocialAuth = SocialAuth.new()
 var linked: Array = []
 ## 계정 연결 중 (nonce → 로그인 창 → link). 다시 누르면 BUSY
 var _linking := false
+## 시작 로그인: 계정을 바꾼 뒤 새 프로필을 기다리는 중 (남은 초, 0이면 안 기다림 — 201 §2)
+const LOGIN_WAIT_MS := 5000
+var _login_wait := 0.0
+var _login_cb := Callable()
 
 
 static func create_default() -> MetaContext:
@@ -115,6 +119,10 @@ func is_server() -> bool:
 func advance(delta_sec: float) -> void:
 	if server != null:
 		server.advance(delta_sec)
+	if _login_wait > 0.0:
+		_login_wait -= delta_sec
+		if _login_wait <= 0.0:
+			_end_login_wait()
 
 
 ## 서버 프로필이 기준: 같은 Profile 객체에 넣고 로컬에 저장. 난이도·설정은 기기 값을 지킨다 (37 §7)
@@ -309,6 +317,62 @@ func _link_done(cb: Callable, ok: bool, m: Dictionary) -> void:
 	_linking = false
 	_note_failure(m)
 	cb.call({"ok": ok, "code": str(m.get("code", "")), "ticket": str(m.get("ticket", ""))})
+
+
+## 첫 실행 시작 로그인 판을 띄울까 (201 §2): 서버 모드, 이 기기에 제공자가 있고, 아직 고르지 않았다
+func needs_start_login() -> bool:
+	return can_link() and not profile.settings.get("start_login_done", false)
+
+
+## 지금 게스트에 잃을 진행이 있다 (안내를 끝냈거나 튜토리얼 보상을 받음)
+func guest_has_progress() -> bool:
+	return profile.settings.get("guide_done", false) or profile.tutorial_rewarded
+
+
+## 시작 로그인을 골랐다 (로그인 성공·게스트). 이 기기에서는 다시 묻지 않는다
+func finish_start_login() -> void:
+	profile.settings["start_login_done"] = true
+	save()
+
+
+## 시작 로그인 (201 §2): 지금 게스트에 붙이고, 다른 계정이 있으면 빈 게스트는 바로 바꾼다. cb({ok, code, ticket})
+## 진행이 있는 게스트면 code = "CONFIRM_SWITCH" (확인 뒤 confirm_start_switch)
+func start_login(provider: String, cb: Callable) -> void:
+	link_social(provider, func(res: Dictionary) -> void:
+		if res["ok"]:
+			finish_start_login()
+			cb.call(res)
+		elif res["code"] == "LINKED_ELSEWHERE":
+			if guest_has_progress():
+				cb.call({"ok": false, "code": "CONFIRM_SWITCH", "ticket": res["ticket"]})
+			else:
+				confirm_start_switch(res["ticket"], cb)
+		else:
+			cb.call(res))
+
+
+## 계정을 바꾸고 새 프로필을 받은 뒤(최대 LOGIN_WAIT_MS) 끝낸다. 로비가 옛 게스트 프로필로 튜토리얼을 띄우지 않게
+func confirm_start_switch(ticket: String, cb: Callable) -> void:
+	switch_account(ticket, func(ok: bool) -> void:
+		if not ok:
+			cb.call({"ok": false, "code": "SWITCH_FAILED", "ticket": ""})
+			return
+		_login_cb = cb
+		_login_wait = LOGIN_WAIT_MS / 1000.0
+		if not profile_changed.is_connected(_end_login_wait):
+			profile_changed.connect(_end_login_wait, CONNECT_ONE_SHOT))
+
+
+func _end_login_wait() -> void:
+	if profile_changed.is_connected(_end_login_wait):
+		profile_changed.disconnect(_end_login_wait)
+	_login_wait = 0.0
+	var cb := _login_cb
+	_login_cb = Callable()
+	if not cb.is_valid():
+		return
+	finish_start_login()
+	cb.call({"ok": true, "code": "", "ticket": ""})
 
 
 ## 표의 계정으로 바꾼다 (181 §4). 성공이면 계정 정보는 ServerMeta가 저장했고, 프로필·우편·연결 상태를 다시 받는다. cb(ok)
