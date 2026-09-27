@@ -181,3 +181,18 @@ func test_first_win_day_saved() -> void:
 	p.first_win_day = "2026-09-27"
 	assert_eq(Profile.from_dict(p.to_dict(), meta).first_win_day, "2026-09-27")
 	assert_eq(Profile.from_dict({"first_win_day": 5}, meta).first_win_day, "", "문자열만")
+
+
+func test_attendance_saved() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.attendance_day, "")
+	assert_eq(p.attendance_count, 0)
+	p.attendance_day = "2026-09-27"
+	p.attendance_count = 9
+	var q := Profile.from_dict(p.to_dict(), meta)
+	assert_eq(q.attendance_day, "2026-09-27")
+	assert_eq(q.attendance_count, 9)
+	var bad := Profile.from_dict({"attendance_day": 5, "attendance_count": "x"}, meta)
+	assert_eq(bad.attendance_day, "")
+	assert_eq(bad.attendance_count, 0)
+	assert_eq(Profile.from_dict({"attendance_count": -4}, meta).attendance_count, 0, "음수는 0")

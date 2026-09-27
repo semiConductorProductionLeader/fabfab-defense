@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 안전 영역 높이로 편다 (169 §5, 203 §12). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 상점 확률 창은 `--odds=starter_pack`(상품) 또는 `--odds=normal`(상자), 가짜 결제 직후(다이아 바로 지급·결과 창)는 `--buy=diamonds_s`, 상자 10개 열고 모두 열기 직후는 `--open-all=rare` (205). 노치 흉내(199 §6-5)는 `--safe-top=110 --safe-bottom=60`(가상 px, 로비·판 모두 SafeArea 여백 + 맨 위 검은 섬), 로비 재화를 큰 수로는 `--rich`. 판 화면 점검(203 §10): 보스 웨이브로 `--wave=10`, 내 보관함 앞 N칸에 유닛 `--bench=2`, 동료 구역까지 조작(이어받기 두 구역 줄) `--takeover`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 출석 창도 띄우지 않고(오늘 받은 것으로), 찍으려면 `--attendance=N`(지금까지 받은 횟수 N, 217). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 안전 영역 높이로 편다 (169 §5, 203 §12). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 상점 확률 창은 `--odds=starter_pack`(상품) 또는 `--odds=normal`(상자), 가짜 결제 직후(다이아 바로 지급·결과 창)는 `--buy=diamonds_s`, 상자 10개 열고 모두 열기 직후는 `--open-all=rare` (205). 노치 흉내(199 §6-5)는 `--safe-top=110 --safe-bottom=60`(가상 px, 로비·판 모두 SafeArea 여백 + 맨 위 검은 섬), 로비 재화를 큰 수로는 `--rich`. 판 화면 점검(203 §10): 보스 웨이브로 `--wave=10`, 내 보관함 앞 N칸에 유닛 `--bench=2`, 동료 구역까지 조작(이어받기 두 구역 줄) `--takeover`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -30,6 +30,8 @@ var _start_banner := false
 var _emote := -1
 ## 패치노트 창 (179 §4): 기본은 띄우지 않는다 (183 §6)
 var _patch_notes := false
+## 출석 창 (217 §5): -1 = 오늘 받은 것으로 (창 없음), N = 받은 횟수 N으로 자동 창
+var _attendance := -1
 ## 패스 여러 상태 (183 §6): 경험치·받을 칸·받은 칸·프리미엄 보유가 섞인 프로필
 var _pass_demo := false
 ## --pass-demo=free: 같은 경험치·받은 칸, 프리미엄은 안 삼 (자물쇠 칸)
@@ -77,6 +79,8 @@ func _initialize() -> void:
 			_no_guide = true
 		if a == "--patch-notes":
 			_patch_notes = true
+		if a.begins_with("--attendance="):
+			_attendance = maxi(int(a.substr(13)), 0)
 		if a == "--pass-demo" or a == "--pass-demo=free" or a == "--pass-demo=claimed":
 			_pass_demo = true
 			_pass_demo_free = a.ends_with("=free")
@@ -301,6 +305,10 @@ func _show_lobby() -> void:
 	# 패치노트 창은 기본으로 띄우지 않는다 (탭을 가림, 183 §6). 찍으려면 --patch-notes
 	if not _patch_notes:
 		c.profile.settings["patch_seen"] = PatchNotes.latest_version()
+	if _attendance < 0:
+		c.profile.attendance_day = c.day()
+	else:
+		c.profile.attendance_count = _attendance
 	if _pass_demo:
 		_apply_pass_demo(c)
 	if not _emotes.is_empty():

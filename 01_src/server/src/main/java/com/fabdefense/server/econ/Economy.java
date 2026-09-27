@@ -179,6 +179,7 @@ public final class Economy {
             case "pass_claim" -> locked(account, op.id(),
                     p -> items(MetaRules.claimPass(p, data, now, op.n(), op.flag(), rng)));
             case "pass_claim_all" -> locked(account, op.id(), p -> items(MetaRules.claimPassAll(p, data, now, rng)));
+            case "attendance_claim" -> locked(account, op.id(), p -> items(MetaRules.claimAttendance(p, data, day(now), rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
                     : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng, now)));
             case "purchase" -> {

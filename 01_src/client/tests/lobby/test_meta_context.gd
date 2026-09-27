@@ -326,6 +326,34 @@ func test_local_match_reward_grants_cards() -> void:
 	assert_eq(n, 8, "녹화 설정이 없으면 혼자 판, units 없어도 된다")
 
 
+## 217 §4: 서버가 없으면 기기가 출석을 받는다 (하루 한 번, 저장)
+func test_local_claim_attendance() -> void:
+	var c := _ctx()
+	var g0 := c.profile.gold
+	var got := []
+	c.claim_attendance(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[0], [true, {"items": [{"kind": "gold", "amount": 500}]}])
+	assert_eq(c.profile.gold, g0 + 500)
+	assert_eq(c.profile.attendance_day, c.day())
+	c.claim_attendance(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_false(got[1][0], "같은 날 두 번째")
+
+
+func test_server_claim_attendance() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	c.claim_attendance(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "attendance_claim")
+	var server := Profile.new_from(c.meta)
+	server.attendance_count = 1
+	_answer(c, conns, true, server, 2, {"items": [{"kind": "gold", "amount": 500}]})
+	assert_true(got[0][0])
+	assert_eq(c.profile.attendance_count, 1, "서버 프로필")
+
+
 ## 149 §3: 유물 보너스를 붙인 값을 지급하고 답한다 (화면·광고 2배 기준도 이 값)
 func test_local_match_reward_boosted_by_relics() -> void:
 	var c := _ctx()

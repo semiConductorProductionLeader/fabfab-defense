@@ -320,6 +320,11 @@ MAIL_DAYS_LEFT,{n}일 남음,{n} days left,残り{n}日
 MAIL_SOON,곧 사라짐,Expires soon,まもなく期限切れ
 MAIL_REWARD,우편 보상,Mail reward,メール報酬
 PATCH_NOTES,패치노트,Patch notes,パッチノート
+ATTENDANCE,출석 체크,Daily check-in,出席チェック
+ATTENDANCE_DAY,{n}일,Day {n},{n}日目
+ATTENDANCE_CLAIM,받기,Claim,受け取る
+ATTENDANCE_TOMORROW,내일 다시,Come back tomorrow,また明日
+ATTENDANCE_REWARD,출석 보상,Check-in reward,出席報酬
 PATCH_HEADER,버전 {v} · {date},Version {v} · {date},バージョン {v} · {date}
 EMOTE_GOOD,좋아요,Nice!,いいね
 EMOTE_HELP,도와줘,Help!,助けて

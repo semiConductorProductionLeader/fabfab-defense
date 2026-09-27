@@ -1091,6 +1091,19 @@
   "tool": "create_image_pixen"
  },
  {
+  "out": "assets/sprites/ui/calendar.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "cute desk calendar page with red top binding rings and a big green check mark on the page, daily attendance check-in symbol, isolated object, cute casual game icon"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
   "out": "tools/art/raw_ui/pass/pass_lock_a.png",
   "args": {
    "width": 32,

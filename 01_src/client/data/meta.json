@@ -585,6 +585,17 @@
       ]
     }
   },
+  "attendance": {
+    "cycle": [
+      {"kind": "gold", "min": 500, "max": 500},
+      {"kind": "diamonds", "min": 10, "max": 10},
+      {"kind": "cards", "grade": 0, "count": 10},
+      {"kind": "gold", "min": 1000, "max": 1000},
+      {"kind": "diamonds", "min": 20, "max": 20},
+      {"kind": "cards", "grade": 2, "count": 3},
+      {"kind": "bundle", "items": [{"kind": "cores", "min": 2, "max": 2}, {"kind": "box", "id": "normal"}]}
+    ]
+  },
   "tutorial": {
     "grants": [
       {

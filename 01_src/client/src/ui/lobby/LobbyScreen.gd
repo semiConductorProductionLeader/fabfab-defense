@@ -114,6 +114,8 @@ var licenses: LicenseOverlay
 ## 메시지 함·패치노트 (179 §4)
 var mail_overlay: MailOverlay
 var patch_notes: PatchNotesOverlay
+## 출석 창 (217 §5)
+var attendance: AttendanceOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
@@ -168,6 +170,8 @@ func _init(p_ctx: MetaContext) -> void:
 	mail_overlay.setup(ctx)
 	patch_notes = PatchNotesOverlay.new()
 	patch_notes.setup()
+	attendance = AttendanceOverlay.new()
+	attendance.setup(ctx)
 	box_result = BoxResultOverlay.new()
 	box_result.setup(ctx)
 	probability = ProbabilityOverlay.new()
@@ -191,7 +195,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, mail_overlay, patch_notes, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, mail_overlay, patch_notes, attendance, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -208,6 +212,9 @@ func _init(p_ctx: MetaContext) -> void:
 	settings.link_requested.connect(_link_account)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
+	battle_tab.attendance_pressed.connect(attendance.open)
+	attendance.rewarded.connect(func(items: Array) -> void:
+		box_result.show_items(BoxOpener.merge(items, ctx.defs), "ATTENDANCE_REWARD"))
 	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD"))
 	ctx.mail_changed.connect(func() -> void: battle_tab.set_mail_count(ctx.mails.size()))
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
@@ -543,6 +550,7 @@ func _bounce_tab_icon(i: int) -> void:
 
 
 func refresh() -> void:
+	battle_tab.set_attendance_dot(Attendance.can_claim(ctx.profile, ctx.day()))
 	var cur := LobbyModel.currency(ctx.profile, ctx.wafer_count())
 	for i in cur.size():
 		var kind: String = cur[i]["kind"]
@@ -659,6 +667,22 @@ func offer_patch_notes() -> void:
 		patch_notes.open()
 	ctx.profile.settings["patch_seen"] = latest
 	ctx.save()
+
+
+## 로비가 열릴 때 (App, 217 §5): 오늘 출석을 받을 수 있으면 출석 창. 튜토리얼 전·다른 창이 떠 있으면 안 열고,
+## 패치노트 창이 떠 있으면 그 창을 닫을 때. 자동으로는 하루 한 번
+func offer_attendance() -> void:
+	if ctx.needs_tutorial() or not Attendance.can_claim(ctx.profile, ctx.day()) or ctx.attendance_offered_day == ctx.day():
+		return
+	if patch_notes.visible:
+		if not patch_notes.closed.is_connected(offer_attendance):
+			patch_notes.closed.connect(offer_attendance, CONNECT_ONE_SHOT)
+		return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			return
+	ctx.attendance_offered_day = ctx.day()
+	attendance.open()
 
 
 ## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)

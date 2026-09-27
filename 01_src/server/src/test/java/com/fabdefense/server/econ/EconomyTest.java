@@ -471,6 +471,21 @@ class EconomyTest {
                 "날이 바뀌면 다시");
     }
 
+    /** 217 §4 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void attendanceClaimOncePerDay() {
+        Map<String, Object> c = send("A", "{'id':1,'op':'attendance_claim'}");
+        assertEquals(true, c.get("ok"));
+        assertEquals(List.of(Map.of("kind", "gold", "amount", 500L)), c.get("items"));
+        assertEquals(1L, data(c).get("attendance_count"));
+        assertEquals("DENIED", send("A", "{'id':2,'op':'attendance_claim'}").get("code"), "같은 날 두 번째");
+        now += 24 * HOUR;
+        Map<String, Object> c2 = send("A", "{'id':3,'op':'attendance_claim'}");
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 10L)), c2.get("items"), "다음 날 다음 칸");
+        assertEquals(2L, data(c2).get("attendance_count"));
+    }
+
     @Test
     void serverConfigIsReplayedNotDevices() {
         Map<String, Object> s = soloStart("A");
