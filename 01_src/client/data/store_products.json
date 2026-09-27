@@ -4,50 +4,42 @@
     {
       "id": "ad_free",
       "store_id": "com.factoryjam.fabfabdefense.ad_free",
-      "type": "non_consumable",
-      "usd": 499
+      "type": "non_consumable"
     },
     {
       "id": "starter_pack",
       "store_id": "com.factoryjam.fabfabdefense.starter_pack",
-      "type": "consumable",
-      "usd": 399
+      "type": "consumable"
     },
     {
       "id": "diamonds_s",
       "store_id": "com.factoryjam.fabfabdefense.diamonds_s",
-      "type": "consumable",
-      "usd": 99
+      "type": "consumable"
     },
     {
       "id": "diamonds_m",
       "store_id": "com.factoryjam.fabfabdefense.diamonds_m",
-      "type": "consumable",
-      "usd": 499
+      "type": "consumable"
     },
     {
       "id": "diamonds_l",
       "store_id": "com.factoryjam.fabfabdefense.diamonds_l",
-      "type": "consumable",
-      "usd": 999
+      "type": "consumable"
     },
     {
       "id": "diamonds_xl",
       "store_id": "com.factoryjam.fabfabdefense.diamonds_xl",
-      "type": "consumable",
-      "usd": 1999
+      "type": "consumable"
     },
     {
       "id": "diamonds_xxl",
       "store_id": "com.factoryjam.fabfabdefense.diamonds_xxl",
-      "type": "consumable",
-      "usd": 3999
+      "type": "consumable"
     },
     {
       "id": "pass_premium",
       "store_id": "com.factoryjam.fabfabdefense.pass_premium",
-      "type": "non_renewing",
-      "usd": 799
+      "type": "non_renewing"
     }
   ]
 }

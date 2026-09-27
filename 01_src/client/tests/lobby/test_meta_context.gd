@@ -496,7 +496,7 @@ func test_server_purchase_finishes_after_reply() -> void:
 	var c := _server_ctx(conns)
 	_boot(c, conns)
 	var fin := []
-	c.purchase_finished.connect(func(id: String, granted: bool, items: Array) -> void: fin.append([id, granted, items]))
+	c.purchase_finished.connect(func(id: String, granted: bool, items: Array, _code: String) -> void: fin.append([id, granted, items]))
 	var d := c.profile.diamonds
 	assert_true(c.purchase("diamonds_s"))
 	assert_eq(c.purchase_pending, "diamonds_s", "서버 응답까지 기다린다")
@@ -535,12 +535,153 @@ func test_server_purchase_refused() -> void:
 	var c := _server_ctx(conns)
 	_boot(c, conns)
 	var fin := []
-	c.purchase_finished.connect(func(id: String, granted: bool, items: Array) -> void: fin.append([id, granted, items]))
+	c.purchase_finished.connect(func(id: String, granted: bool, items: Array, _code: String) -> void: fin.append([id, granted, items]))
 	c.purchase("diamonds_s")
 	c.advance(0.016)
 	_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "RECEIPT_INVALID"})
 	assert_eq(fin, [["diamonds_s", false, []]])
 	assert_eq(c.purchase_pending, "")
+
+
+## 215 §3-2: 보낸 결제 요청들
+func _purchases(conns: Array) -> Array:
+	var out := []
+	for fc in conns:
+		for m in fc.sent:
+			if m.get("t") == "meta" and m.get("op") == "purchase":
+				out.append(m)
+	return out
+
+
+func _fin(c: MetaContext) -> Array:
+	var fin := []
+	c.purchase_finished.connect(func(id: String, granted: bool, _items: Array, code: String) -> void: fin.append([id, granted, code]))
+	return fin
+
+
+## 215 §3-2의 3.: 서버 답에 따라 거래를 끝낸다 / 끝내지 않는다
+func test_server_purchase_finishes_transaction_by_reply() -> void:
+	var cases := [[true, {}, true, ""], [true, {"dup": true}, true, ""], [false, {"code": "RECEIPT_USED"}, true, "RECEIPT_USED"],
+		[false, {"code": "VERIFY_UNAVAILABLE"}, false, "VERIFY_UNAVAILABLE"], [false, {"code": "RECEIPT_INVALID"}, false, "RECEIPT_INVALID"],
+		[false, {"code": "DENIED"}, false, "DENIED"]]
+	for k in cases:
+		var conns := []
+		var c := _server_ctx(conns)
+		_boot(c, conns)
+		var fin := _fin(c)
+		var iap := c.iap as FakeIap
+		c.purchase("diamonds_s")
+		c.advance(0.016)
+		var receipt: String = _last(conns)["receipt"]
+		_answer(c, conns, k[0], Profile.new_from(c.meta), 2, k[1])
+		assert_eq(iap.finished, [receipt] if k[2] else [], str(k))
+		assert_eq(fin, [["diamonds_s", k[0], k[3]]], "결제 버튼으로 산 것은 늘 알린다 " + str(k))
+		assert_eq(c.purchase_pending, "")
+
+
+## 215 §3-3: 결제 창 실패 코드는 서버에 가지 않고 그대로 알린다
+func test_purchase_failure_code_passed() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := _fin(c)
+	var iap := c.iap as FakeIap
+	for code in ["CANCELLED", "PENDING", "UNAVAILABLE", "FAILED"]:
+		iap.fail_code = code
+		iap.fail_next = true
+		assert_true(c.purchase("diamonds_s"))
+		assert_eq(c.purchase_pending, "")
+	c.advance(0.016)
+	assert_eq(_purchases(conns), [])
+	assert_eq(fin, [["diamonds_s", false, "CANCELLED"], ["diamonds_s", false, "PENDING"], ["diamonds_s", false, "UNAVAILABLE"],
+		["diamonds_s", false, "FAILED"]])
+	assert_eq(iap.restores, 0)
+	# 구글 ALREADY_OWNED: 끝나지 않은 같은 상품을 찾으러 복원
+	iap.fail_code = "ALREADY_OWNED"
+	iap.fail_next = true
+	c.purchase("diamonds_s")
+	assert_eq(iap.restores, 1)
+	assert_eq(fin.back(), ["diamonds_s", false, "ALREADY_OWNED"])
+
+
+## 215 §3-2의 4.: 끝나지 않은 거래는 로비가 뜬 뒤 보내고, 같은 영수증은 한 번만
+func test_unfinished_sent_after_lobby_ready_once() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := _fin(c)
+	var iap := c.iap as FakeIap
+	iap.unfinished.emit("ad_free", "fake:ad_free:7")
+	iap.unfinished.emit("ad_free", "fake:ad_free:7")
+	c.advance(0.016)
+	assert_eq(_purchases(conns), [], "로비 전에는 보내지 않는다 (시작 로그인 전 게스트 계정에 들어가지 않게)")
+	c.lobby_ready()
+	iap.unfinished.emit("ad_free", "fake:ad_free:7") # 보내는 중: 다시 안 보냄
+	c.advance(0.016)
+	var sent := _purchases(conns)
+	assert_eq(sent.size(), 1)
+	assert_eq([sent[0]["product"], sent[0]["receipt"]], ["ad_free", "fake:ad_free:7"])
+	# 이미 받은 것(dup) = 끝내고 조용히
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"dup": true})
+	assert_eq(iap.finished, ["fake:ad_free:7"])
+	assert_eq(fin, [])
+	# 새로 받은 것(구매 요청 승인 등) = 알린다
+	iap.unfinished.emit("diamonds_s", "fake:diamonds_s:8")
+	c.advance(0.016)
+	_answer(c, conns, true, Profile.new_from(c.meta), 3, {"items": [{"kind": "diamonds", "amount": 120}]})
+	assert_eq(fin, [["diamonds_s", true, ""]])
+	# 확인 못 함 = 끝내지 않고 조용히 (다음 시작 때 스토어가 다시 준다)
+	iap.unfinished.emit("diamonds_m", "fake:diamonds_m:9")
+	c.advance(0.016)
+	_answer(c, conns, false, Profile.new_from(c.meta), 3, {"code": "VERIFY_UNAVAILABLE"})
+	assert_eq(fin.size(), 1)
+	assert_eq(iap.finished, ["fake:ad_free:7", "fake:diamonds_s:8"])
+	# 다른 계정 것 = 끝내고 알린다
+	iap.unfinished.emit("ad_free", "fake:ad_free:10")
+	c.advance(0.016)
+	_answer(c, conns, false, Profile.new_from(c.meta), 3, {"code": "RECEIPT_USED"})
+	assert_eq(fin.back(), ["ad_free", false, "RECEIPT_USED"])
+	assert_eq(iap.finished.back(), "fake:ad_free:10")
+
+
+## 215 §3-2의 2.: 기다리는 상품이 아닌데 온 성공(늦게 온 결과)도 버리지 않고 보낸다
+func test_late_success_is_submitted() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.lobby_ready()
+	var iap := c.iap as FakeIap
+	iap.hold = true
+	c.purchase("diamonds_s")
+	c.purchase_pending = "" # 화면을 오가는 사이 기다림이 풀렸다
+	iap.resolve(true)
+	c.advance(0.016)
+	assert_eq(_purchases(conns).size(), 1)
+	assert_eq(_purchases(conns)[0]["product"], "diamonds_s")
+
+
+## 서버가 없으면 끝나지 않은 거래는 무시, 가짜 지급도 거래를 끝낸다
+func test_local_purchase_finishes_and_ignores_unfinished() -> void:
+	var c := _ctx()
+	var iap := c.iap as FakeIap
+	iap.unfinished.emit("diamonds_s", "fake:diamonds_s:1")
+	c.lobby_ready()
+	assert_eq(c._unfinished, [])
+	assert_false(c.restore_purchases(), "가짜 결제는 복원 없음")
+	var fin := _fin(c)
+	var d := c.profile.diamonds
+	c.purchase("diamonds_s")
+	assert_eq(c.profile.diamonds, d + 120)
+	assert_eq(iap.finished.size(), 1)
+	assert_eq(fin, [["diamonds_s", true, ""]])
+
+
+## 215 §3-1: 싱글톤이 없으면(데스크톱·헤드리스) 서버가 있어도 가짜
+func test_for_platform_falls_back_to_fake() -> void:
+	assert_true(IapService.for_platform(true) is FakeIap)
+	assert_true(IapService.for_platform(false) is FakeIap)
+	var conns := []
+	assert_true(_server_ctx(conns).iap is FakeIap)
 
 
 func test_server_ad_reward_granted_by_server() -> void:

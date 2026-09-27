@@ -5,7 +5,7 @@ extends RefCounted
 signal profile_changed
 ## 결제가 끝났다. granted = 결제 성공 + 지급까지 됨 (15 §7)
 ## items: 받은 항목 (없으면 빈 배열, 175 리뷰 I-1)
-signal purchase_finished(id: String, granted: bool, items: Array)
+signal purchase_finished(id: String, granted: bool, items: Array, code: String)
 ## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward는 items 빈 배열
 signal ad_finished(kind: String, rewarded: bool, items: Array)
 ## 판 보상 응답 (구현사항 37 §7). 포기처럼 결과 화면이 없을 때 로비가 알린다
@@ -45,6 +45,11 @@ var clock: Callable
 var utc_offset_sec := 0
 ## 결제 결과를 기다리는 상품 id ("" = 없음). 화면을 새로 만들어도 남도록 여기 둔다 (4b 최종 리뷰 I1)
 var purchase_pending := ""
+## 끝내지 않은 거래 줄 (215 §3-2의 4.): 로비가 뜨기 전에 찾은 것 [{id, receipt}]
+var _unfinished: Array = []
+## 서버에 보내는 중인 영수증 (같은 것을 두 번 보내지 않는다)
+var _submitting := {}
+var _lobby_ready := false
 ## 결과를 기다리는 광고 종류 ("" = 없음) (4b 최종 리뷰 I2)
 var ad_pending := ""
 ## 보이는 우편 (179 §4). refresh_mail로 채운다
@@ -85,12 +90,11 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	rng = p_rng
 	profile = store.load_profile(meta)
 	ads = FakeAds.new()
-	iap = FakeIap.new()
+	_set_iap(FakeIap.new())
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
 	accounts = AccountStore.new()
 	resume.now_unix_fn = func() -> int: return now()
-	iap.purchased.connect(_on_purchased)
 	ads.finished.connect(_on_ad_finished)
 
 
@@ -107,6 +111,11 @@ func use_server(url: String) -> void:
 	server.connection_factory = func() -> ServerConnection: return connection_factory.call()
 	server.adopted.connect(_on_adopted)
 	server.start()
+	# 실제 결제는 서버가 있어야 한다 (영수증 확인·지급, 215 §3-1). 네이티브 결제가 없으면 가짜 그대로
+	var store_iap := IapService.for_platform(true)
+	if store_iap is StoreIap:
+		_set_iap(store_iap)
+		iap.start()
 	# 광고 하루 = 서버 기준 (KST 자정). 화면의 "오늘 남은 횟수"가 서버와 같은 날로 센다
 	utc_offset_sec = ServerProtocol.AD_DAY_OFFSET_SEC
 
@@ -575,24 +584,103 @@ func purchase(id: String) -> bool:
 	return true
 
 
-func _on_purchased(id: String, ok: bool, receipt: String) -> void:
+func _set_iap(s: IapService) -> void:
+	if iap != null:
+		for c in [[iap.purchased, _on_purchased], [iap.unfinished, _on_unfinished],
+				[iap.products_changed, _on_products_changed]]:
+			if (c[0] as Signal).is_connected(c[1]):
+				(c[0] as Signal).disconnect(c[1])
+	iap = s
+	iap.purchased.connect(_on_purchased)
+	iap.unfinished.connect(_on_unfinished)
+	iap.products_changed.connect(_on_products_changed)
+
+
+## 결제 창 결과 (215 §3-2의 2.)
+func _on_purchased(id: String, ok: bool, receipt: String, code: String) -> void:
 	if id != purchase_pending:
+		# 화면을 오가는 사이 늦게 온 성공: 돈을 냈으니 끝나지 않은 거래처럼 보낸다
+		if ok and receipt != "":
+			_on_unfinished(id, receipt)
 		return
-	if ok and server != null:
-		# 서버가 영수증을 확인하고 지급한다. 응답이 와야 결제가 끝난다 (다시 보내도 한 번만 준다)
-		server.request("purchase", {"product": id, "receipt": receipt}, func(granted: bool, m: Dictionary) -> void:
-			purchase_pending = ""
-			profile_changed.emit()
-			purchase_finished.emit(id, granted, ServerProtocol.ints(m.get("items", [])) if granted else []), true)
+	if not ok:
+		purchase_pending = ""
+		profile_changed.emit()
+		if code == "ALREADY_OWNED":
+			# 구글: 같은 상품의 끝나지 않은 구매가 있다 → 찾아서 보내면 지급·소비된다
+			iap.restore()
+		purchase_finished.emit(id, false, [], code if code != "" else "FAILED")
+		return
+	if server != null:
+		_submit(id, receipt, true)
 		return
 	purchase_pending = ""
 	var items := []
-	var granted := ok and Shop.grant_product(profile, meta, defs, id, now(), rng, items)
+	var granted := Shop.grant_product(profile, meta, defs, id, now(), rng, items)
 	if granted:
 		save()
+		iap.finish(id, receipt)
 	else:
 		profile_changed.emit()
-	purchase_finished.emit(id, granted, items)
+	purchase_finished.emit(id, granted, items, "" if granted else "DENIED")
+
+
+## 서버가 영수증을 확인하고 지급한다 (retry: 다시 보내도 한 번만 준다). 답이 와야 거래를 끝낸다 (215 §3-2의 3.)
+func _submit(id: String, receipt: String, from_button: bool) -> void:
+	if _submitting.has(receipt):
+		return
+	_submitting[receipt] = true
+	server.request("purchase", {"product": id, "receipt": receipt}, func(granted: bool, m: Dictionary) -> void:
+		_submitting.erase(receipt)
+		_on_purchase_reply(id, receipt, from_button, granted, m), true)
+
+
+func _on_purchase_reply(id: String, receipt: String, from_button: bool, granted: bool, m: Dictionary) -> void:
+	var code := "" if granted else str(m.get("code", "FAILED"))
+	# 지급됨(처음·이미) 또는 다른 계정에 이미 지급 → 끝낸다. 확인 못 함·틀림·살 수 없음 → 스토어가 다음에 다시 준다
+	if granted or code == "RECEIPT_USED":
+		iap.finish(id, receipt)
+	if from_button and purchase_pending == id:
+		purchase_pending = ""
+	profile_changed.emit()
+	var dup: bool = granted and m.get("dup") == true
+	# 시작·복원 때 찾은 것: 새로 받았거나 다른 계정 것일 때만 알린다 (이미 받은 것·다음에 다시 할 것은 조용히)
+	if from_button or (granted and not dup) or code == "RECEIPT_USED":
+		purchase_finished.emit(id, granted, ServerProtocol.ints(m.get("items", [])) if granted else [], code)
+
+
+## 끝나지 않은 거래 (215 §3-2의 4.): 로비가 뜬 뒤 서버에 보낸다. 서버가 없으면 무시 (가짜 결제는 내지 않는다)
+func _on_unfinished(id: String, receipt: String) -> void:
+	if server == null or receipt == "":
+		return
+	if not _lobby_ready:
+		for u in _unfinished:
+			if u["receipt"] == receipt:
+				return
+		_unfinished.append({"id": id, "receipt": receipt})
+		return
+	_submit(id, receipt, false)
+
+
+## 로비가 떴다 (App.show_lobby): 시작 로그인(201)에서 계정을 고른 뒤라 모아 둔 거래를 보낸다
+func lobby_ready() -> void:
+	_lobby_ready = true
+	var q := _unfinished
+	_unfinished = []
+	for u in q:
+		_on_unfinished(u["id"], u["receipt"])
+
+
+## 설정 "구매 복원" (215 §3-5). 복원할 수 없으면 false
+func restore_purchases() -> bool:
+	if not iap.can_restore():
+		return false
+	iap.restore()
+	return true
+
+
+func _on_products_changed() -> void:
+	profile_changed.emit()
 
 
 ## 보상형 광고 요청 (15 §7). 다른 광고를 기다리는 중이거나 오늘 끝났으면 false.

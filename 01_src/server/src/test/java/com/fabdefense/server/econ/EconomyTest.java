@@ -32,6 +32,8 @@ class EconomyTest {
     boolean manualExecutor;
     boolean rejectExecutor;
     Economy eco;
+    /** null이면 가짜 영수증 확인 */
+    ReceiptVerifier receipts;
     FakeClient c;
 
     @BeforeEach
@@ -46,7 +48,7 @@ class EconomyTest {
 
     Economy economy(EconProperties props) {
         return new Economy(store, TestEcon.DATA, TestEcon.rng(), () -> now, verifier,
-                new FakeReceiptVerifier(props.fakeReceipts()),
+                receipts != null ? receipts : new FakeReceiptVerifier(props.fakeReceipts()),
                 r -> {
                     if (rejectExecutor) {
                         throw new java.util.concurrent.RejectedExecutionException("full");
@@ -293,6 +295,53 @@ class EconomyTest {
         Map<String, Object> r = send("A", "{'id':2,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:2'}");
         assertEquals("DENIED", r.get("code"));
         assertNull(store.purchaseAccount("fake:ad_free:2"));
+    }
+
+    /** 215 §6-5: 같은 계정 두 번 = dup, 스토어 확인 못 함 = VERIFY_UNAVAILABLE·기록 없음 */
+    @Test
+    void storeVerdictsMapToCodes() {
+        String[] next = {"OK"};
+        receipts = (product, receipt) -> switch (next[0]) {
+            case "OK" -> ReceiptVerifier.Verdict.ok("apple:" + receipt.length());
+            case "UNAVAILABLE" -> ReceiptVerifier.Verdict.UNAVAILABLE;
+            default -> ReceiptVerifier.Verdict.INVALID;
+        };
+        eco = economy(TestEcon.props());
+        // 긴 영수증(StoreKit JWS는 수 KB)도 받는다
+        String jws = "apple:" + "x".repeat(8000);
+        Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'" + jws + "'}");
+        assertEquals(true, r.get("ok"));
+        assertNull(r.get("dup"));
+        assertEquals("A", store.purchaseAccount("apple:8006"));
+        r = send("A", "{'id':2,'op':'purchase','product':'diamonds_s','receipt':'" + jws + "'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(true, r.get("dup"), "이미 이 계정에 지급됨: 기기는 거래를 끝낸다");
+        assertEquals(List.of(), r.get("items"));
+        assertEquals("RECEIPT_USED",
+                send("B", "{'id':3,'op':'purchase','product':'diamonds_s','receipt':'" + jws + "'}").get("code"));
+        next[0] = "UNAVAILABLE";
+        assertEquals("VERIFY_UNAVAILABLE",
+                send("A", "{'id':4,'op':'purchase','product':'diamonds_m','receipt':'apple:yy'}").get("code"));
+        assertNull(store.purchaseAccount("apple:8"));
+        next[0] = "INVALID";
+        assertEquals("RECEIPT_INVALID",
+                send("A", "{'id':5,'op':'purchase','product':'diamonds_m','receipt':'apple:yy'}").get("code"));
+    }
+
+    /** 215 §6-5: 확인과 저장 사이에 다른 계정이 같은 거래를 넣었다 → 지급도 저장도 없이 RECEIPT_USED */
+    @Test
+    void purchaseRaceSavesNothing() {
+        receipts = (product, receipt) -> ReceiptVerifier.Verdict.ok("google:t");
+        eco = economy(TestEcon.props());
+        long d = ((Number) data(eco.profile("A")).get("diamonds")).longValue();
+        store.purchases.put("google:t", "B");
+        store.hidePurchases = true;
+        Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'google:t'}");
+        assertEquals("RECEIPT_USED", r.get("code"));
+        store.hidePurchases = false;
+        assertEquals("B", store.purchaseAccount("google:t"));
+        assertEquals(d, ((Number) data(eco.profile("A")).get("diamonds")).longValue(), "지급 없음");
+        assertEquals(d, ((Number) data(r).get("diamonds")).longValue(), "답의 프로필도 처음 그대로");
     }
 
     @Test

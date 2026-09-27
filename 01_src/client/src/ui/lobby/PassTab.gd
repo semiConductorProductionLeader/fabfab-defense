@@ -393,7 +393,7 @@ func refresh() -> void:
 	# 프리미엄 (183 §3-3): 보유면 버튼을 숨기고 배지. 버튼 상태·글자는 그대로 둔다
 	premium_button.disabled = s["premium"] or ctx.purchase_pending != ""
 	premium_button.text = tr("PREMIUM_OWNED") if s["premium"] else "%s %s" % [
-		tr("PASS_PREMIUM"), LobbyModel.krw_text(ctx.meta.product("pass_premium")["price_krw"])]
+		tr("PASS_PREMIUM"), LobbyModel.price_text(ctx, "pass_premium")]
 	premium_button.visible = not s["premium"]
 	premium_badge.visible = s["premium"]
 	# 진행 줄 (183 §3-5)

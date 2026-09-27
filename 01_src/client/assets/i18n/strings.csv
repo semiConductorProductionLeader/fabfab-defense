@@ -211,8 +211,8 @@ DAILY_COUNT,×{n},×{n},×{n}
 AD_LEFT,오늘 {n}회,{n} left today,今日あと{n}回
 AD_WATCH_SHORT,광고 보기,Watch ad,広告を見る
 AD_DONE_TODAY,오늘 끝,Done for today,今日は終了
-PRODUCT_AD_FREE,광고 제거,Remove ads,広告削除
-PRODUCT_AD_FREE_DESC,광고 없이 광고 보상을 받습니다,Get ad rewards without ads,広告なしで広告報酬を受け取れます
+PRODUCT_AD_FREE,광고 건너뛰기,Skip Ads,広告スキップ
+PRODUCT_AD_FREE_DESC,"광고 없이 광고 보상, 다이아 {d}개, 웨이퍼 최대 +{w}","Ad rewards without ads, {d} diamonds, +{w} max wafers",広告なしで広告報酬、ダイヤ{d}個、ウェハー最大+{w}
 PRODUCT_STARTER_PACK,스타터 팩,Starter pack,スターターパック
 PRODUCT_DIAMONDS_S,다이아 (소),Diamonds (S),ダイヤ（小）
 PRODUCT_DIAMONDS_M,다이아 (중),Diamonds (M),ダイヤ（中）
@@ -225,6 +225,13 @@ PREMIUM_OWNED,프리미엄 보유,Premium owned,プレミアム所持
 PREMIUM_CONFIRM,이번 시즌이 {n}일 남았습니다. 구매할까요?,This season ends in {n} days. Buy anyway?,今シーズンは残り{n}日です。購入しますか？
 PURCHASE_DONE,구매 완료,Purchase complete,購入完了
 PURCHASE_FAILED,구매하지 못했습니다,Purchase failed,購入できませんでした
+PURCHASE_PENDING,결제 승인을 기다리고 있어요. 승인되면 들어와요,Waiting for payment approval. It will arrive once approved,支払いの承認待ちです。承認されると届きます
+PURCHASE_UNAVAILABLE,지금은 스토어에 연결할 수 없어요,Can't reach the store right now,現在ストアに接続できません
+PURCHASE_LATER,구매 확인이 늦어지고 있어요. 다음에 켤 때 다시 확인해요,Purchase check is delayed. We'll retry next launch,購入の確認が遅れています。次回起動時に再確認します
+PURCHASE_USED,이미 다른 계정에 들어간 구매예요,This purchase already went to another account,この購入は別のアカウントに付与済みです
+PURCHASE_PENDING_GRANT,끝나지 않은 구매를 먼저 확인해요,Checking an unfinished purchase first,未完了の購入を先に確認します
+RESTORE_PURCHASES,구매 복원,Restore purchases,購入の復元
+RESTORE_STARTED,구매 내역을 확인하고 있어요,Checking your purchases,購入履歴を確認しています
 PASS_FREE,무료,Free,無料
 PASS_PREMIUM,프리미엄,Premium,プレミアム
 PASS_TIME_LEFT,시즌 남은 기간 {t},Season ends in {t},シーズン残り {t}

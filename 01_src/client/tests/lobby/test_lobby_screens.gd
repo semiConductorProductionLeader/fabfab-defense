@@ -587,7 +587,7 @@ func test_fake_services_hold_until_resolve() -> void:
 	assert_eq(got, [["gold", true]])
 	var iap := FakeIap.new()
 	var bought := []
-	iap.purchased.connect(func(id: String, ok: bool, _r: String) -> void: bought.append([id, ok]))
+	iap.purchased.connect(func(id: String, ok: bool, _r: String, _c: String) -> void: bought.append([id, ok]))
 	iap.hold = true
 	iap.purchase("diamonds_s")
 	assert_eq(bought.size(), 0)
@@ -733,6 +733,58 @@ func test_ad_free_owner_skips_ad() -> void:
 	assert_eq(app.ctx.profile.gold, 200)
 
 
+## 215 §3-3: 실패 코드별 알림 (스스로 닫으면 알림 없음)
+func test_purchase_toasts_by_code() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var iap := app.ctx.iap as FakeIap
+	for k in [["PENDING", "PURCHASE_PENDING"], ["UNAVAILABLE", "PURCHASE_UNAVAILABLE"], ["FAILED", "PURCHASE_FAILED"],
+			["ALREADY_OWNED", "PURCHASE_PENDING_GRANT"]]:
+		iap.fail_code = k[0]
+		iap.fail_next = true
+		s.product_buttons["diamonds_s"].pressed.emit()
+		assert_eq(l.toast.text_label.text, tr(k[1]), k[0])
+	l.toast.text_label.text = ""
+	iap.fail_code = "CANCELLED"
+	iap.fail_next = true
+	s.product_buttons["diamonds_s"].pressed.emit()
+	assert_eq(l.toast.text_label.text, "", "취소는 알리지 않는다")
+	assert_eq(LobbyScreen.purchase_message(false, "VERIFY_UNAVAILABLE"), "PURCHASE_LATER")
+	assert_eq(LobbyScreen.purchase_message(false, "RECEIPT_USED"), "PURCHASE_USED")
+	assert_eq(LobbyScreen.purchase_message(false, "RECEIPT_INVALID"), "PURCHASE_FAILED")
+	assert_eq(LobbyScreen.purchase_message(true, ""), "PURCHASE_DONE")
+
+
+class RestorableIap extends FakeIap:
+	func can_restore() -> bool:
+		return true
+
+
+## 215 §3-5: 스토어 결제일 때만 설정에 구매 복원 (패치노트와 한 줄을 반씩)
+func test_settings_restore_button() -> void:
+	var l := _lobby()
+	assert_null(l.settings.restore_button, "가짜 결제는 복원 없음")
+	assert_eq(l.settings.patch_notes_button.size.x, 840.0)
+	var iap := RestorableIap.new()
+	app.ctx._set_iap(iap)
+	l = app.show_lobby()
+	var r := l.settings.restore_button
+	assert_not_null(r)
+	assert_eq(r.text, tr("RESTORE_PURCHASES"))
+	assert_false(r.get_rect().intersects(l.settings.patch_notes_button.get_rect()), "패치노트와 겹치지 않음")
+	assert_eq(r.position.y, l.settings.patch_notes_button.position.y, "한 줄")
+	r.pressed.emit()
+	assert_eq(iap.restores, 1)
+	assert_eq(l.toast.text_label.text, tr("RESTORE_STARTED"))
+
+
+## 215 §2-3·§2-4: 광고 건너뛰기 카드 = 이름 + 세 가지 혜택
+func test_ad_free_card_text() -> void:
+	var s := _shop()
+	assert_eq(tr("PRODUCT_AD_FREE"), "광고 건너뛰기")
+	assert_eq(s.product_desc["ad_free"].text, "광고 없이 광고 보상, 다이아 300개, 웨이퍼 최대 +10")
+
+
 func test_purchase_success_and_fail() -> void:
 	var s := _shop()
 	var l := _lobby_now()
@@ -804,7 +856,7 @@ func test_purchase_locks_while_pending() -> void:
 	var s := _shop()
 	var iap := app.ctx.iap as FakeIap
 	var calls := [0]
-	iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
+	iap.purchased.connect(func(_id: String, _ok: bool, _r: String, _c: String) -> void: calls[0] += 1)
 	app.ctx.profile.diamonds = 0
 	iap.hold = true
 	s.product_buttons["diamonds_s"].pressed.emit()
@@ -973,7 +1025,7 @@ func test_premium_buy_confirm_under_7_days() -> void:
 	var t := _pass_tab(250)
 	var l := _lobby_now()
 	var calls := [0]
-	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
+	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String, _c: String) -> void: calls[0] += 1)
 	assert_string_contains(t.time_label.text, tr("TIME_DH").format({"d": 6, "h": 0}))
 	_buy_premium(t)
 	assert_true(l.confirm.visible, "확인 먼저")
@@ -1022,7 +1074,7 @@ func test_purchase_pending_survives_rebuild() -> void:
 	var s := _shop()
 	var iap := app.ctx.iap as FakeIap
 	var calls := [0]
-	iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
+	iap.purchased.connect(func(_id: String, _ok: bool, _r: String, _c: String) -> void: calls[0] += 1)
 	iap.hold = true
 	s.product_buttons["starter_pack"].pressed.emit()
 	_lobby_now().settings.locale_buttons["en"].pressed.emit()
@@ -1379,8 +1431,14 @@ func test_shop_diamond_cards() -> void:
 	for id in ShopLayout.diamond_products(app.ctx.meta):
 		assert_not_null(s.card_art[id].texture, id)
 		assert_eq(s.product_desc[id].text, str(ShopLayout.diamond_amount(app.ctx.meta, id)))
-		assert_eq(s.product_buttons[id].text, LobbyModel.krw_text(app.ctx.meta.product(id)["price_krw"]))
-	assert_eq(s.product_buttons["diamonds_xxl"].text, LobbyModel.krw_text(59000))
+		assert_eq(s.product_buttons[id].text, LobbyModel.price_text(app.ctx, id))
+	# 215 §3-4: 스토어 가격을 모르면 게임 언어로 (한국어 원화, 일본어 엔, 그 밖 달러)
+	assert_eq(s.product_buttons["diamonds_xxl"].text, "₩59,000")
+	for k in [["ja", "¥7,800"], ["en", "$49.99"]]:
+		TranslationServer.set_locale(k[0])
+		s.refresh()
+		assert_eq(s.product_buttons["diamonds_xxl"].text, k[1], k[0])
+	TranslationServer.set_locale("ko")
 
 
 ## 87 §4: 다이아 카드 두 줄 — 최고 가치 표(둘째 줄 카드)가 윗줄 카드와 겹치지 않는다
@@ -2281,7 +2339,7 @@ func test_pass_premium_opens_benefits_first() -> void:
 	var t := _pass_tab(0)
 	var l := _lobby_now()
 	var calls := [0]
-	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String) -> void: calls[0] += 1)
+	app.ctx.iap.purchased.connect(func(_id: String, _ok: bool, _r: String, _c: String) -> void: calls[0] += 1)
 	t.premium_button.pressed.emit()
 	var b := l.pass_benefits
 	assert_true(b.visible)
@@ -2294,7 +2352,7 @@ func test_pass_premium_opens_benefits_first() -> void:
 	assert_has(texts, tr("PASS_BEN_LEGEND").format({"n": 3}))
 	assert_has(texts, tr("PASS_BEN_CORES").format({"n": 16}))
 	assert_has(texts, tr("PASS_FINAL_TITLE"))
-	assert_string_contains(b.buy_button.text, LobbyModel.krw_text(9900))
+	assert_string_contains(b.buy_button.text, LobbyModel.price_text(app.ctx, "pass_premium"))
 	assert_false(b.buy_button.disabled)
 	b.buy_button.pressed.emit()
 	assert_eq(calls[0], 1)

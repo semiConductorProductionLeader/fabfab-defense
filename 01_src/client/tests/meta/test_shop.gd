@@ -25,7 +25,7 @@ func _rng() -> RandomNumberGenerator:
 	return r
 
 
-func _on_signal(a: String, b: bool, _receipt := "") -> void:
+func _on_signal(a: String, b: bool, _receipt := "", _code := "") -> void:
 	_got.append([a, b])
 
 
@@ -108,12 +108,20 @@ func test_fake_services_emit() -> void:
 func test_fake_iap_gives_fake_receipt() -> void:
 	var iap := FakeIap.new()
 	var got := []
-	iap.purchased.connect(func(id: String, ok: bool, receipt: String) -> void: got.append([id, ok, receipt]))
+	iap.purchased.connect(func(id: String, ok: bool, receipt: String, code: String) -> void: got.append([id, ok, receipt, code]))
 	iap.purchase("diamonds_s")
 	iap.fail_next = true
 	iap.purchase("ad_free")
 	assert_true(str(got[0][2]).begins_with("fake:diamonds_s:"))
+	assert_eq(got[0][3], "")
 	assert_eq(got[1][2], "", "실패면 영수증 없음")
+	assert_eq(got[1][3], "FAILED", "실패 코드 (215 §3-1)")
+	iap.fail_code = "CANCELLED"
+	iap.fail_next = true
+	iap.purchase("diamonds_s")
+	assert_eq(got[2][3], "CANCELLED")
+	iap.finish("diamonds_s", got[0][2])
+	assert_eq(iap.finished, [got[0][2]])
 
 
 ## 175 §2: 스타터 팩 부품 10개는 설비 하나를 무작위로 (고정 설비가 아니다)

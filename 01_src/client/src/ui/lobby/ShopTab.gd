@@ -379,6 +379,13 @@ func _product_button(c: Control, id: String, pos: Vector2, sz: Vector2) -> void:
 
 
 func _product_text(pr: Dictionary) -> String:
+	if pr["id"] == "ad_free":
+		# 광고 건너뛰기: 세 가지 혜택 (215 §2-3). 다이아는 grants, 웨이퍼는 wafers.ad_free_max_bonus
+		var d := 0
+		for it in pr["grants"]:
+			if it["kind"] == "diamonds":
+				d += int(it["min"])
+		return tr("PRODUCT_AD_FREE_DESC").format({"d": d, "w": int(ctx.meta.raw["wafers"].get("ad_free_max_bonus", 0))})
 	if pr["grants"].is_empty():
 		return tr("PRODUCT_" + String(pr["id"]).to_upper() + "_DESC")
 	var parts: Array[String] = []
@@ -415,7 +422,7 @@ func refresh() -> void:
 		if owned:
 			b.text = tr("PREMIUM_OWNED" if id == "pass_premium" else "OWNED")
 		else:
-			b.text = LobbyModel.krw_text(pb["price_krw"])
+			b.text = LobbyModel.price_text(ctx, id) # 긴 현지 가격은 UiButton이 글자를 줄여 맞춘다 (107 §1)
 
 
 ## 다이아 아이콘 + 가격을 늘 보여 주고, 모자라면 눌 수 없게 흐리게 (가격만, 83 §1)
