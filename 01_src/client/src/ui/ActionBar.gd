@@ -2,8 +2,11 @@ class_name ActionBar
 extends Control
 ## 하단 버튼 줄 (구현사항 09 §6, 59 §3, 67 §2, 101 §1): 위 줄 = 코인 칩·칩 칩·활성 구역 전환·구역별 코인 칩,
 ## 아래 줄 = 크고 네모난 색 행동 버튼 넷 (슬롯 주황·조합 빨강·강화 초록·이모트 파랑).
+## 203 §4 (10h): 코인·칩·구역 칩은 남색 금속판 알약(MetalPill), 큰 아이콘 + 흰 굵은 숫자.
 
 ## 59 §2: 이 줄에서 처음 쓰는 아이콘
+## 1920 화면에서 y (긴 화면이면 MatchScreen이 내린다, 203 §12)
+const Y := 1565.0
 const NEW_ICONS: Array[String] = ["emote", "zone"]
 ## 지금 구역 코인 칩 색 (59 §3)
 const ZONE_ACTIVE := Color(0.1147, 0.5412, 0.4706)  # UiTheme.PRIMARY.darkened(0.25)
@@ -15,6 +18,23 @@ const BTN_Y := 88.0
 const BTN_STEP := 264.0
 ## 행동 버튼 넷의 아이콘 크기 — 같게 (67 §2)
 const BTN_ICON := 96
+## 203 §4: 코인·칩 알약 — 아이콘(왼쪽으로 MONEY_OUT, 위아래 8 튀어나옴), 글자 칸 x·오른쪽 여백·크기
+const MONEY_ICON := 88
+const MONEY_OUT := 30.0
+const MONEY_LABEL_X := 60.0
+const MONEY_PAD := 14.0
+const MONEY_FONT := 44
+const COIN_PILL := Rect2(48, 0, 212, 72)
+const CHIP_PILL := Rect2(300, 0, 168, 72)
+## 구역 바꾸기: 아이콘만 (지금 구역은 강조된 구역 칩이 보인다, 203 §4)
+const ZONE_BTN := Rect2(480, 0, 92, 72)
+const ZONE_BTN_ICON := 48
+## 구역 칩: 첫 칩 x·간격·폭, 아이콘(알약 안)·글자
+const ZONE_X0 := 582.0
+const ZONE_STEP := 246.0
+const ZONE_W := 240.0
+const ZONE_ICON := 40
+const ZONE_LABEL_X := 52.0
 
 signal slot_pressed
 signal recipe_pressed
@@ -39,21 +59,21 @@ var slot_state := HudModel.SLOT_READY
 
 
 func _init() -> void:
-	position = Vector2(0, 1565)
+	position = Vector2(0, Y)
 	size = Vector2(1080, 280)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cy := _cy(ROW_H)
-	coin_chip = UiKit.panel(self, Vector2(18, 0), Vector2(200, ROW_H), UiTheme.SLOT)
-	UiKit.icon_rect(coin_chip, Vector2(12, floorf(cy - 22)), Vector2(44, 44), "coin")
-	coin_label = UiKit.label(coin_chip, Vector2(64, floorf(cy - 32)), Vector2(128, 64), 40)
-	chip_chip = UiKit.panel(self, Vector2(230, 0), Vector2(180, ROW_H), UiTheme.SLOT)
-	UiKit.icon_rect(chip_chip, Vector2(12, floorf(cy - 22)), Vector2(44, 44), "chip")
-	chip_label = UiKit.label(chip_chip, Vector2(64, floorf(cy - 32)), Vector2(108, 64), 40)
-	zone_button = UiKit.button(self, Vector2(422, 0), Vector2(170, ROW_H), "", 28, "zone")
+	coin_chip = MetalPill.make(self, COIN_PILL.position, COIN_PILL.size, MetalPill.BG, MONEY_LABEL_X)
+	MetalPill.icon(coin_chip, "coin", MONEY_ICON, MONEY_OUT)
+	coin_label = _money_label(coin_chip)
+	chip_chip = MetalPill.make(self, CHIP_PILL.position, CHIP_PILL.size, MetalPill.BG, MONEY_LABEL_X)
+	MetalPill.icon(chip_chip, "chip", MONEY_ICON, MONEY_OUT)
+	chip_label = _money_label(chip_chip)
+	zone_button = UiKit.icon_button(self, ZONE_BTN.position, ZONE_BTN.size, "zone")
+	zone_button.icon_px = ZONE_BTN_ICON
 	for k in ZONE_CHIPS:
-		var chip := UiKit.panel(self, Vector2(604 + k * 228, 0), Vector2(220, ROW_H), UiTheme.SLOT)
-		UiKit.icon_rect(chip, Vector2(10, floorf(cy - 16)), Vector2(32, 32), "coin")
-		zone_labels.append(UiKit.label(chip, Vector2(46, floorf(cy - 25)), Vector2(168, 50), 24))
+		var chip := MetalPill.make(self, Vector2(ZONE_X0 + k * ZONE_STEP, 0), Vector2(ZONE_W, ROW_H), MetalPill.BG, ZONE_LABEL_X)
+		MetalPill.icon(chip, "coin", ZONE_ICON, -8.0)  # 알약 안 (8, 16)
+		zone_labels.append(MetalPill.label(chip, Vector2(ZONE_LABEL_X, 0), Vector2(ZONE_W - ZONE_LABEL_X - 14, ROW_H), 24))
 		chip.visible = false
 		zone_chips.append(chip)
 	# 행동 버튼: 색으로 구분 (67 §2)
@@ -73,8 +93,9 @@ func _init() -> void:
 
 func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> void:
 	coin_label.text = str(state.players[zone].coins)
-	UiKit.fit(coin_label, 40)  # 네 자리 코인도 칩 안 (107 §1)
+	UiKit.fit(coin_label, MONEY_FONT)  # 네 자리 코인도 칩 안 (107 §1)
 	chip_label.text = str(state.players[zone].chips)
+	UiKit.fit(chip_label, MONEY_FONT)
 	var sb := HudModel.slot_button(state, defs, zone)
 	slot_state = sb["state"]
 	match slot_state:
@@ -90,7 +111,7 @@ func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> voi
 	var many := zones.size() > 1
 	zone_button.visible = many
 	if many:
-		zone_button.text = tr("ZONE").format({"n": zone + 1})
+		zone_button.tooltip_text = tr("ZONE").format({"n": zone + 1})
 	for k in zone_chips.size():
 		var show := many and k < zones.size()
 		zone_chips[k].visible = show
@@ -98,9 +119,9 @@ func refresh(state: MatchState, defs: Defs, zone: int, zones: Array[int]) -> voi
 			var z := zones[k]
 			zone_labels[k].text = "%s  %d" % [tr("ZONE").format({"n": z + 1}), state.players[z].coins]
 			UiKit.fit(zone_labels[k], 24)  # 105 §2
-			UiKit.set_panel_color(zone_chips[k], ZONE_ACTIVE if z == zone else UiTheme.SLOT)
+			MetalPill.set_bg(zone_chips[k], ZONE_ACTIVE if z == zone else MetalPill.BG)
 
 
-## 칩 안 가운데 높이 — 버튼 내용 칸 가운데와 같은 식 (57 §3). 크림 스킨 아래 여백 19 (63 §3)
-static func _cy(h: float) -> float:
-	return (8 + h - 19) / 2.0
+## 코인·칩 알약 글자 (203 §4): 아이콘 오른쪽, 왼쪽 정렬
+static func _money_label(pill: Panel) -> Label:
+	return MetalPill.label(pill, Vector2(MONEY_LABEL_X, 0), Vector2(pill.size.x - MONEY_LABEL_X - MONEY_PAD, pill.size.y), MONEY_FONT)

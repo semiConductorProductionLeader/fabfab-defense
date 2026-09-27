@@ -81,23 +81,15 @@ func test_parse_args() -> void:
 	assert_eq(MatchScreen.parse_args(PackedStringArray()), {})
 
 
-## 67 §3: 동료 칩 — 협동에서 보이고 주황 "동료", 이탈 확정 뒤 회색 "동료 나감"
-func test_partner_tag() -> void:
+## 203 §14: 동료 알약 없음 (구역 색 민트·주황으로 구분). 나감은 알림 한 번 + 이어받은 구역 칩·구역 버튼이 계속 남는다
+func test_no_partner_tag_left_shown_by_takeover() -> void:
 	screen = _make(0, {"drop_at": 20})
 	screen.session._wait_turns = 10
 	_steps(1)
-	var tag := screen.partner_tag
-	assert_true(tag.visible)
-	assert_eq(tag.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	assert_eq(screen.partner_label.text, tr("PARTNER"))
-	assert_eq(tag.get_theme_stylebox("panel").modulate_color, MapView.PARTNER_SIDE)
-	var icon_found := false
-	for c in tag.get_children():
-		if c is TextureRect and c.texture == UiKit.icon("partner"):
-			icon_found = true
-	assert_true(icon_found, "주황 로봇 아이콘")
-	assert_true(Rect2(0, 130, 1080, 130).encloses(Rect2(tag.position, tag.size)), "HUD 아래 벽 띠")
+	assert_false("partner_tag" in screen, "동료 알약을 뺐다")
+	assert_ne(screen.map_view.zone_colors(0)["top"], screen.map_view.zone_colors(1)["top"], "구역 색이 다르다")
 	_steps(40)
 	assert_true(screen.session.is_abandoned(1))
-	assert_eq(screen.partner_label.text, tr("PARTNER_OUT"))
-	assert_eq(tag.get_theme_stylebox("panel").modulate_color, UiTheme.DISABLED)
+	assert_eq(screen.toast.text_label.text, tr("PARTNER_LEFT"))
+	assert_true(screen.action_bar.zone_button.visible, "나간 뒤에도 두 구역 조작이 남는다")
+	assert_true(screen.action_bar.zone_chips[1].visible, "동료 구역 칩")

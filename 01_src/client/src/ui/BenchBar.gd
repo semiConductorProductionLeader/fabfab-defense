@@ -1,9 +1,11 @@
 class_name BenchBar
 extends Control
 ## 보관함 칸 (구현사항 09 §6, 59 §4). 활성 구역 플레이어의 보관함을 보여 준다.
-## 빈 칸은 움푹한 홈 + 작은 흐린 칸 번호 (191 §3-2), 유닛 칸은 아래에 등급 막대.
+## 빈 칸은 짙은 강철 트레이 + 부품 소켓(BenchSocket), 칸 번호 없음 (203 §6, 191 §3-2를 바꿈). 유닛 칸은 아래에 등급 막대.
 ## 칸 수는 두 플레이어 중 큰 보관함 (웨이퍼 이송 로봇, 151 §5). 5칸 넘으면 폭 1080에 맞춰 줄이고, 보관함이 작은 플레이어면 남는 칸을 숨긴다.
 
+## 1920 화면에서 y (긴 화면이면 MatchScreen이 판이 길어진 만큼 내린다, 203 §12)
+const Y := 1365.0
 const SLOT := 170.0
 const GAP := 30.0
 const MARGIN := 55.0
@@ -13,16 +15,14 @@ const WIDE_MARGIN := 30.0
 const WIDE_GAP := 14.0
 ## 선택 테두리 모서리 둥글기 — 스킨 모서리와 맞춤 (59 §4)
 const SELECT_RADIUS := 20
-## 빈 칸 홈 여백·번호 글자 (191 §3-2, 전 번호 56)
+## 빈 칸 소켓 여백 (191 §3-2 홈 여백 그대로), 빈 칸 트레이 색 (203 §6, 전 크림 UiTheme.SLOT)
 const WELL_INSET := 18.0
-const NUMBER_FONT := 40
-const WELL_ALPHA := 0.12
+const TRAY := Color("46557a")
 
 var _panels: Array[Panel] = []
 var _icons: Array[TextureRect] = []
-var _numbers: Array[Label] = []
-## 빈 칸 홈 (191 §3-2)
-var _wells: Array[Panel] = []
+## 빈 칸 소켓 (203 §6)
+var _sockets: Array[BenchSocket] = []
 var _grade_bars: Array[ColorRect] = []
 ## 탭으로 고른 칸 (-1이면 없음, 구현사항 21 §3)
 var selected_index := -1
@@ -30,7 +30,7 @@ var _frame: Panel
 
 
 func _init() -> void:
-	position = Vector2(0, 1365)
+	position = Vector2(0, Y)
 	size = Vector2(1080, 190)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -42,8 +42,7 @@ func build(n: int) -> void:
 		c.queue_free()
 	_panels.clear()
 	_icons.clear()
-	_numbers.clear()
-	_wells.clear()
+	_sockets.clear()
 	_grade_bars.clear()
 	selected_index = -1
 	var slot := SLOT
@@ -56,18 +55,14 @@ func build(n: int) -> void:
 	var k := slot / SLOT
 	for i in n:
 		var pos := Vector2(margin + i * (slot + gap), TOP)
-		_panels.append(UiKit.panel(self, pos, Vector2(slot, slot), UiTheme.SLOT))
-		var well := Panel.new()
-		var wsb := StyleBoxFlat.new()
-		wsb.bg_color = Color(UiTheme.INK, WELL_ALPHA)  # 크림 칸 위 옅은 그늘
-		wsb.set_corner_radius_all(roundi(16 * k))
-		well.add_theme_stylebox_override("panel", wsb)
+		_panels.append(UiKit.panel(self, pos, Vector2(slot, slot), TRAY))
+		var sock := BenchSocket.new()
+		sock.k = k
 		# 칸 스킨 아래 턱을 뺀 윗면 안쪽
-		well.position = pos + Vector2(WELL_INSET, WELL_INSET) * k
-		well.size = Vector2(slot - 2 * WELL_INSET * k, slot - UiTheme.SKIN_MARGIN_BOTTOM - 2 * WELL_INSET * k + 8)
-		well.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(well)
-		_wells.append(well)
+		sock.position = pos + Vector2(WELL_INSET, WELL_INSET) * k
+		sock.size = Vector2(slot - 2 * WELL_INSET * k, slot - UiTheme.SKIN_MARGIN_BOTTOM - 2 * WELL_INSET * k + 8)
+		add_child(sock)
+		_sockets.append(sock)
 		var t := TextureRect.new()
 		t.position = pos + Vector2(12, 12) * k
 		t.size = Vector2(slot - 24 * k, slot - 24 * k)
@@ -76,10 +71,6 @@ func build(n: int) -> void:
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(t)
 		_icons.append(t)
-		var num := UiKit.label(self, pos, Vector2(slot, slot - UiTheme.SKIN_MARGIN_BOTTOM + 8), roundi(NUMBER_FONT * k), HORIZONTAL_ALIGNMENT_CENTER)
-		num.text = str(i + 1)
-		num.modulate = Color(UiTheme.TEXT_DIM, 0.35)
-		_numbers.append(num)
 		var bar := ColorRect.new()
 		bar.position = pos + Vector2(24 * k, slot - UiTheme.SKIN_MARGIN_BOTTOM - 16)
 		bar.size = Vector2(slot - 48 * k, 10)
@@ -113,18 +104,16 @@ func refresh(p: PlayerState, vd: ViewData) -> void:
 		_panels[i].visible = shown
 		_icons[i].visible = shown
 		if not shown:
-			_numbers[i].visible = false
-			_wells[i].visible = false
+			_sockets[i].visible = false
 			_grade_bars[i].visible = false
 			if selected_index == i:
 				set_selected(-1)
 			continue
 		var u: UnitState = p.bench[i]
 		_icons[i].texture = vd.unit_texture(u.def.id) if u != null else null
-		_numbers[i].visible = u == null
-		_wells[i].visible = u == null
+		_sockets[i].visible = u == null
 		_grade_bars[i].visible = u != null
-		var c := UiTheme.SLOT
+		var c := TRAY
 		if u != null:
 			c = ViewPalette.grade_color(u.def.grade).darkened(0.5)
 			_grade_bars[i].color = ViewPalette.grade_color(u.def.grade)
@@ -135,12 +124,14 @@ func icon_texture(i: int) -> Texture2D:
 	return _icons[i].texture
 
 
-func number_label(i: int) -> Label:
-	return _numbers[i]
+func socket(i: int) -> BenchSocket:
+	return _sockets[i]
 
 
-func well(i: int) -> Panel:
-	return _wells[i]
+## 칸 바탕 곱하기 색 (빈 칸 TRAY, 유닛 칸 등급 색 어둡게)
+func slot_color(i: int) -> Color:
+	var sb := _panels[i].get_theme_stylebox("panel")
+	return sb.modulate_color if sb is StyleBoxTexture else sb.bg_color
 
 
 func grade_bar(i: int) -> ColorRect:

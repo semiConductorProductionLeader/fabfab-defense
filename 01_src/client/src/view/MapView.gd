@@ -236,7 +236,7 @@ func set_range(tile: int, p_range: int) -> void:
 
 ## 쿼터뷰 타원 반지름 (sim_to_screen과 같은 비례)
 func range_radius_px() -> Vector2:
-	return Vector2(range_sim * ViewTransform.TILE_W / float(SimConst.TILE), range_sim * ViewTransform.TILE_H / float(SimConst.TILE))
+	return Vector2(range_sim * ViewTransform.TILE_W / float(SimConst.TILE), range_sim * vt.tile_h / float(SimConst.TILE))
 
 
 func _draw_range() -> void:
@@ -261,7 +261,7 @@ func set_drop_zone(z: int) -> void:
 
 func _tile_rect(t: int) -> Rect2:
 	var c := vt.tile_center_px(t)
-	var s := Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H)
+	var s := Vector2(ViewTransform.TILE_W, vt.tile_h)
 	return Rect2(c - s / 2, s)
 
 
@@ -342,11 +342,18 @@ func _draw() -> void:
 		draw_rect(r, ViewPalette.SELECT, false, 6.0)
 
 
-## 판 뒤: 반짝 팹 안쪽 벽 그림 (169 §4), 없으면 체크
+## 판 뒤 자리: MAP_AREA를 긴 화면에서 판이 길어진 만큼 아래로 늘린 것 (203 §12)
+func ground_rect() -> Rect2:
+	var a := ViewTransform.MAP_AREA
+	return Rect2(a.position, a.size + Vector2(0, vt.grow()))
+
+
+## 판 뒤: 반짝 팹 안쪽 벽 그림 (169 §4), 없으면 체크. 긴 화면이면 그림을 세로로 늘인다 (그림 대부분은 판·벨트가 덮는다, 203 §12)
 func _draw_ground() -> void:
-	var area := ViewTransform.MAP_AREA
+	var area := ground_rect()
 	if _backdrop:
-		draw_texture_rect(_backdrop, Rect2(area.position, _backdrop.get_size() * BACKDROP_SCALE), false, BACKDROP_TINT)
+		var sz := _backdrop.get_size() * BACKDROP_SCALE
+		draw_texture_rect(_backdrop, Rect2(area.position, Vector2(sz.x, sz.y + vt.grow())), false, BACKDROP_TINT)
 		return
 	draw_rect(area, GROUND)
 	var row := 0

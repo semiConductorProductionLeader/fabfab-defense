@@ -57,8 +57,8 @@ func test_hides_slots_beyond_player_bench() -> void:
 	remove_child(b)
 
 
-## 191 §3-2: 빈 칸은 움푹한 홈 + 작은 흐린 번호, 유닛 칸은 둘 다 숨김
-func test_empty_slot_well_and_small_number() -> void:
+## 203 §6 (10h, 191 §3-2를 바꿈): 빈 칸은 짙은 강철 트레이 + IC 소켓, 번호 없음. 유닛 칸은 소켓 숨김·등급 막대
+func test_empty_slot_is_socket_tray() -> void:
 	for n in [5, 7]:
 		var b := _bar(n)
 		add_child(b)
@@ -66,18 +66,41 @@ func test_empty_slot_well_and_small_number() -> void:
 		var p := _player(n)
 		b.refresh(p, vd)
 		for i in n:
-			var w: Control = b.well(i)
-			assert_true(w.visible, "홈 %d/%d" % [i, n])
-			assert_true(b.slot_rect(i).encloses(Rect2(w.global_position, w.size)), "홈이 칸 안 %d/%d" % [i, n])
-			var num := b.number_label(i)
-			assert_true(num.visible)
-			assert_eq(num.text, str(i + 1))
-			assert_lte(num.get_theme_font_size("font_size"), UiTheme.fs(40), "번호는 작게")
+			var s: Control = b.socket(i)
+			assert_true(s is BenchSocket, "소켓 %d/%d" % [i, n])
+			assert_true(s.visible, "소켓 %d/%d" % [i, n])
+			assert_eq(s.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+			assert_true(b.slot_rect(i).encloses(Rect2(s.global_position, s.size)), "소켓이 칸 안 %d/%d" % [i, n])
+			assert_eq(b.slot_color(i), BenchBar.TRAY, "트레이 색 %d/%d" % [i, n])
+			assert_false(b.grade_bar(i).visible)
+		for c in b.get_children():
+			assert_false(c is Label, "칸 번호 없음 (203 §6)")
 		var u := UnitState.new()
 		u.def = TestSim.defs().unit_by_id["silicon"]
 		p.bench[0] = u
 		b.refresh(p, vd)
-		assert_false(b.well(0).visible, "유닛 칸은 홈 숨김")
-		assert_false(b.number_label(0).visible)
-		assert_true(b.well(1).visible)
+		assert_false(b.socket(0).visible, "유닛 칸은 소켓 숨김")
+		assert_true(b.grade_bar(0).visible)
+		assert_eq(b.slot_color(0), ViewPalette.grade_color(u.def.grade).darkened(0.5))
+		assert_true(b.socket(1).visible)
+		p.bench[0] = null
+		b.refresh(p, vd)
+		assert_true(b.socket(0).visible, "비우면 되돌림")
+		assert_eq(b.slot_color(0), BenchBar.TRAY)
 		remove_child(b)
+
+
+## 소켓 무늬: 가운데 칩 자리 + 네 변 핀 셋씩 + 네 모서리 나사 (칸이 작으면 같이 줄어듦)
+func test_socket_pattern() -> void:
+	var s := BenchSocket.new()
+	s.size = Vector2(134, 110)
+	add_child_autofree(s)
+	var chip := s.chip_rect()
+	assert_almost_eq(chip.get_center().x, 67.0, 0.01)
+	assert_almost_eq(chip.get_center().y, 55.0, 0.01)
+	assert_almost_eq(chip.size.x, 110 * BenchSocket.CHIP_RATIO, 0.5)
+	assert_eq(s.pin_rects().size(), 12, "네 변 셋씩")
+	for r in s.pin_rects():
+		assert_true(Rect2(Vector2.ZERO, s.size).encloses(r), "핀이 홈 안")
+		assert_false(r.intersects(chip.grow(-1)), "핀은 칩 자리 밖")
+	assert_eq(s.screw_points().size(), 4)

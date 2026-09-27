@@ -295,12 +295,13 @@ func test_back_on_title_quits() -> void:
 	assert_eq(quit[0], 1)
 
 
-func test_tall_screen_centers_match_and_fills_lobby() -> void:
+func test_tall_screen_fills_match_and_lobby() -> void:
 	var l := _lobby()
 	app.fit_screen(Vector2(1080, 2424))
 	assert_eq(l.size.y, 2424.0)
 	l.battle_tab.solo_button.pressed.emit()
-	assert_eq(_match().position.y, 252.0, "판 화면은 세로 가운데")
+	assert_eq(_match().position.y, 0.0, "203 §12: 판 화면이 높이를 채운다 (전 세로 가운데 252)")
+	assert_eq(_match().screen_h, 2424.0)
 
 
 ## 최종 리뷰 M-1: 긴 화면에서 판 위아래 띠도 판 바닥색 (33 §4-5, 17 §5a)

@@ -60,7 +60,7 @@ func test_title_starts_coop_tutorial() -> void:
 	assert_true(s.tutorial)
 	assert_false(s.session.recording.config.solo, "협동 맵")
 	assert_true(s.session.recording.config.tutorial)
-	assert_true(s.partner_tag.visible, "동료 칩")
+	assert_ne(s.map_view.zone_colors(0)["top"], s.map_view.zone_colors(1)["top"], "동료 구역은 주황 (203 §14, 전 동료 칩)")
 	assert_true(s.guide_view.visible)
 	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"), "97: 내 설명 먼저")
 	assert_true((s.session.transport as ReplayTransport).hold_partner, "동료는 붙잡힘")

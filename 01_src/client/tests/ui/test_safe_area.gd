@@ -101,7 +101,8 @@ func test_app_places_screens_in_safe_area() -> void:
 	var m := app.current as MatchScreen
 	assert_not_null(m)
 	assert_eq(m.scale, Vector2.ONE)
-	assert_eq(m.position, Vector2(0, 120.0 + (2400.0 - 180.0 - 1920.0) / 2.0))
+	assert_eq(m.position, Vector2(0, 120.0), "203 §12: 판을 안전 영역 높이로 펴서 위 여백에 붙인다")
+	assert_eq(m.screen_h, 2400.0 - 180.0)
 	SafeArea.override_insets = Vector2(100, 0)
 	app.fit_screen(Vector2(1080, 1920))
 	var s := (1920.0 - 100.0) / 1920.0
@@ -109,10 +110,31 @@ func test_app_places_screens_in_safe_area() -> void:
 	assert_almost_eq(m.scale.y, s, 0.0001)
 	assert_eq(m.position.y, 100.0)
 	assert_almost_eq(m.position.x, (1080.0 - 1080.0 * s) / 2.0, 0.01, "가로 가운데")
+	assert_eq(m.screen_h, 1920.0, "모자라면 1920 그대로 줄인다")
+	assert_eq(m.tile_h, ViewTransform.TILE_H)
 	SafeArea.override_insets = null
 	app.fit_screen(Vector2(1080, 2424))
 	assert_eq(m.scale, Vector2.ONE)
-	assert_eq(m.position, Vector2(0, 252.0), "여백 0이면 전과 같음 (17 §5a)")
+	assert_eq(m.position, Vector2(0, 0), "여백 0이면 화면 끝에 붙는다 (203 §12, 전 가운데 252)")
+	assert_eq(m.screen_h, 2424.0)
+	assert_eq(m.tile_h, ViewTransform.TILE_H_MAX)
+
+
+## 203 §12: 아이폰 13 mini (1080×2340, 위 150·아래 100) — 판이 안전 영역을 채우고 칸이 커진다
+func test_app_match_fills_mini() -> void:
+	SafeArea.override_insets = Vector2(150, 100)
+	var l := _lobby()
+	app.fit_screen(Vector2(1080, 2340))
+	l.battle_tab.solo_button.pressed.emit()
+	var m := app.current as MatchScreen
+	assert_eq(m.scale, Vector2.ONE)
+	assert_eq(m.position, Vector2(0, 150))
+	assert_eq(m.screen_h, 2090.0)
+	assert_eq(m.tile_h, 126.0, "108 + floor(170 / 9)")
+	assert_eq(m.vt.tile_h, 126.0)
+	assert_lte(m.wave_track.position.y + m.wave_track.size.y, m.screen_h, "진행 줄이 아래 여백 위")
+	assert_gte(m.dock.position.y + m.dock.size.y, 2340.0 - 150.0, "받침이 홈 표시줄 여백까지")
+	assert_lte(m.hud.bg_panel.position.y, -150.0, "HUD 바탕이 노치 여백까지")
 
 
 ## 여백이 늦게 들어오면 (안드로이드 첫 프레임) 다시 배치한다 (최종 리뷰 I2)
