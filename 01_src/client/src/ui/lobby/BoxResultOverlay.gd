@@ -31,7 +31,6 @@ const DEAL_POP := 0.3
 const FLIP := 0.3
 const RARE_WAIT := 0.35
 const SETTLE := 0.2
-const OPEN_ALL_STEP := 0.1
 const RARE := 3
 const AURA := 2
 const GLOW_SPIN := 0.6
@@ -84,6 +83,8 @@ var _rarity: Array[int] = []
 ## 카드마다 뒤집기 시작 시각 (-1 = 아직)
 var _flip_at: Array[float] = []
 var _burst_done: Array[bool] = []
+## 모두 열기로 한꺼번에 뒤집는 카드 (205 §6): 뜸 들이기 없음, 스크롤 따라가지 않음
+var _batch: Array[bool] = []
 var _press_pos: Array[Vector2] = []
 
 
@@ -160,6 +161,7 @@ func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String =
 	_rarity.clear()
 	_flip_at.clear()
 	_burst_done.clear()
+	_batch.clear()
 	_press_pos.clear()
 	var best := 0
 	for it in shown:
@@ -167,6 +169,7 @@ func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String =
 		_rarity.append(r)
 		_flip_at.append(-1.0)
 		_burst_done.append(false)
+		_batch.append(false)
 		_press_pos.append(Vector2.ZERO)
 		best = maxi(best, r)
 	var n_rows := ceili(shown.size() / float(COLS))
@@ -237,14 +240,15 @@ func flip(i: int) -> void:
 	_apply()
 
 
-## 남은 뒷면 카드를 앞 카드부터 차례로 (171 §1-4). 좋은 것은 뜸 들이는 만큼 다음이 기다린다
+## 남은 뒷면 카드를 모두 같은 때 뒤집는다 (205 §6, 171 §1-4의 차례 뒤집기를 바꿈).
+## 뜸 들이기는 없고, 좋은 것의 큰 튐·번쩍임·반짝이는 그대로 같은 때 나온다
 func flip_all() -> void:
 	var at := maxf(_t, intro_end())
 	for i in tiles.size():
 		if _flip_at[i] >= 0.0:
 			continue
 		_flip_at[i] = at
-		at += OPEN_ALL_STEP + _wait(i)
+		_batch[i] = true
 	_apply()
 
 
@@ -473,9 +477,9 @@ static func _lines_fit(lines: PackedStringArray, font: Font, fs: int, width: flo
 	return true
 
 
-## 좋은 것은 뒤집기 전 뜸 들이기 (171 §3)
+## 좋은 것은 뒤집기 전 뜸 들이기 (171 §3). 모두 열기로 한꺼번에 뒤집을 때는 없다 (205 §6)
 func _wait(i: int) -> float:
-	return RARE_WAIT if _rarity[i] >= RARE else 0.0
+	return RARE_WAIT if _rarity[i] >= RARE and not _batch[i] else 0.0
 
 
 ## 뒤집기와 튐이 모두 끝나는 시각
@@ -546,7 +550,7 @@ func _apply() -> void:
 			if _rarity[i] >= RARE and u >= w + FLIP / 2.0:
 				# 좋은 것이 나오는 순간 번쩍 (171 §3)
 				fl = maxf(fl, 0.35 * (1.0 - clampf((u - w - FLIP / 2.0) / 0.3, 0.0, 1.0)))
-			if u < w + FLIP:
+			if u < w + FLIP and not _batch[i]:
 				follow = i
 		elif _rarity[i] >= RARE and fmod(t, 1.2) < 0.2:
 			# 뒷면일 때 좋은 것은 가끔 살짝 떨린다 (171 §2)

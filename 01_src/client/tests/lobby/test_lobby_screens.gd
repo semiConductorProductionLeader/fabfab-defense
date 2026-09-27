@@ -771,6 +771,35 @@ func test_purchase_shows_granted_items() -> void:
 	assert_false(l.box_result.visible, "받은 것이 없으면 알림만")
 
 
+## 205 §5: 다이아 묶음은 결과 창 없이 바로 — 알약 튐, "+N" 떠오름, 숫자가 올라간다
+func test_diamond_purchase_is_instant() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var p := app.ctx.profile
+	var before := p.diamonds
+	var di := LobbyModel.CURRENCIES.find("diamonds")
+	var chip: Panel = l.currency_chips[di]
+	s.product_buttons["diamonds_s"].pressed.emit()
+	assert_eq(p.diamonds, before + 120)
+	assert_false(l.box_result.visible, "결과 창 없음")
+	assert_eq(l.toast.text_label.text, tr("PURCHASE_DONE"))
+	var g: Label = l.diamond_gain_label
+	assert_true(g.visible)
+	assert_eq(g.text, "+120")
+	l.step(LobbyScreen.GAIN_POP / 2.0)
+	assert_gt(chip.scale.x, 1.05, "알약이 튄다")
+	var y0 := g.position.y
+	var shown := int(l.currency_labels[di].text.replace(",", ""))
+	assert_lt(shown, before + 120, "숫자가 올라가는 중")
+	assert_gte(shown, before)
+	l.step(0.3)
+	assert_lt(g.position.y, y0, "떠오른다")
+	l.step(LobbyScreen.GAIN_TIME)
+	assert_false(g.visible, "사라짐")
+	assert_eq(chip.scale, Vector2.ONE)
+	assert_eq(l.currency_labels[di].text, LobbyModel.short_amount(before + 120))
+
+
 func test_purchase_locks_while_pending() -> void:
 	var s := _shop()
 	var iap := app.ctx.iap as FakeIap
@@ -1268,9 +1297,36 @@ func test_shop_featured_banner() -> void:
 	assert_eq(icons.size(), app.ctx.meta.product("starter_pack")["grants"].size())
 	for ic: TextureRect in icons:
 		assert_not_null(ic.texture, "리뷰 I-1: 받는 것마다 아이콘 (유물 조각은 그 유물 그림)")
-	# 175 §2: 무작위 설비 부품이 든 결제 상품은 배너에 확률을 적는다
-	assert_not_null(s.featured_note)
-	assert_eq(s.featured_note.text, LobbyModel.relic_each_text(app.ctx.meta))
+	# 205 §4 (175 §2를 바꿈): 확률 글자 줄 대신 상자와 같은 "확률" 버튼 → 확률 창
+	assert_false("featured_note" in s, "확률 글자 줄 없음")
+	assert_false(_texts(s.featured_card).has(LobbyModel.relic_each_text(app.ctx.meta)))
+	var ob: Button = s.featured_odds_button
+	assert_not_null(ob)
+	assert_eq(ob.get_parent(), s.featured_card)
+	assert_eq(ob.text, tr("ODDS"))
+	var box_ob: Button = s.box_odds_buttons["normal"]
+	assert_eq(ob.size, box_ob.size, "상자 확률 버튼과 같은 크기")
+	assert_eq(ob.theme_type_variation, box_ob.theme_type_variation, "같은 모양")
+	var card_r := Rect2(Vector2.ZERO, s.featured_card.size)
+	var ob_r := Rect2(ob.position, ob.size)
+	assert_true(card_r.encloses(ob_r), "배너 안")
+	var pb: Button = s.product_buttons["starter_pack"]
+	assert_false(ob_r.intersects(Rect2(pb.position, pb.size)), "가격 버튼과 안 겹침")
+	for n: Node in s.featured_card.get_children():
+		if n is Label:
+			var lb := n as Label
+			assert_false(ob_r.intersects(Rect2(lb.position, lb.size)), "글자 칸과 안 겹침: " + lb.text)
+	var l0 := _lobby_now()
+	ob.pressed.emit()
+	assert_true(l0.probability.visible)
+	assert_string_contains(l0.probability.title_label.text, tr("PRODUCT_STARTER_PACK"))
+	assert_string_contains(l0.probability.title_label.text, tr("ODDS"))
+	var nf: int = app.ctx.meta.raw["facilities"].size()
+	assert_eq(l0.probability.rows.size(), 2 + nf, "확정 둘 + 설비마다")
+	var pct := BoxOpener.percent_text((10000 + nf / 2) / nf)
+	assert_eq(l0.probability.rows.filter(func(r: Label) -> bool: return r.text.ends_with(pct)).size(), nf)
+	assert_string_contains(l0.probability.rolls_label.text, LobbyModel.relic_each_text(app.ctx.meta))
+	l0.probability.close()
 	assert_eq(s.featured_card.position.y, s.content.get_children().map(func(c: Control) -> float: return c.position.y).min(), "맨 위")
 	app.ctx.profile.starter_pack_bought = true
 	var l := _lobby_now()
@@ -1700,6 +1756,12 @@ func test_units_tab_button_labels_white() -> void:
 	assert_eq(lab.get_theme_constant("outline_size"), UiTheme.BTN_OUTLINE_SIZE)
 	for id in l.units_tab.facility_labels:
 		assert_eq(l.units_tab.facility_labels[id].theme, UiTheme.shared())
+		assert_eq(l.units_tab.facility_labels[id].theme_type_variation, &"ButtonLabel")
+	# 205 §2-2: 이름도 흰 ButtonLabel
+	var nm: Label = l.units_tab.name_labels["silicon"]
+	assert_eq(nm.theme, UiTheme.shared())
+	assert_eq(nm.theme_type_variation, &"ButtonLabel")
+	assert_eq(lab.theme_type_variation, &"ButtonLabel")
 
 
 ## 69 §4: 유닛 상세 등급 글자 외곽선
@@ -1781,7 +1843,7 @@ func _texts(n: Node) -> Array[String]:
 	return out
 
 
-## 107 §3: 레벨 중심 카드 — 등급 바탕, 이름 없음, Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
+## 107 §3 (205 §2가 바꿈): 칩 카드 — 등급 바탕, 이름, 레벨 표 Lv, 카드 막대(가진/필요), 강화 가능 초록, 최대 "최대"
 func test_unit_cards_level_style() -> void:
 	var l := _lobby()
 	var p := app.ctx.profile
@@ -1791,8 +1853,10 @@ func test_unit_cards_level_style() -> void:
 	for u: UnitDef in app.ctx.defs.units:
 		var b: Button = t.unit_buttons[u.id]
 		assert_eq(UiTheme.kit_name(b.get_theme_stylebox("normal")), "card_" + UiTheme.GRADE_KITS[u.grade].trim_prefix("btn_"), u.id)
-		assert_false(app.ctx.vd.name_of("units", u.id) in _texts(b), "카드에 이름 없음 " + u.id)
+		assert_eq(t.name_labels[u.id].text, app.ctx.vd.name_of("units", u.id), "205 §2: 카드에 이름 " + u.id)
 		assert_eq(t.level_labels[u.id].text, "Lv 1")
+		assert_eq(t.level_labels[u.id].get_parent(), t.level_badges[u.id], "레벨은 레벨 표 안")
+		assert_eq(_color(t.level_badges[u.id]), UnitsTab.BADGE_BG, "강화 못 하면 남색 표")
 	var need: int = ul["upgrade_cards"][0]
 	assert_eq(t.card_texts["silicon"].get_theme_color("font_color"), UiTheme.TEXT, "막대 글자는 흰 글자 + 외곽선")
 	assert_eq(t.card_texts["silicon"].get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
@@ -1807,6 +1871,7 @@ func test_unit_cards_level_style() -> void:
 	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "가득")
 	assert_eq(UiTheme.kit_name(t.card_fills["silicon"].get_theme_stylebox("panel")), "bar_green", "강화 가능 초록")
 	assert_eq(t.card_icons["silicon"].texture.resource_path, UnitsTab.UPGRADE_ICON, "강화 가능이면 위 화살표")
+	assert_eq(_color(t.level_badges["silicon"]), UnitsTab.BADGE_UP_BG, "205 §2-3: 강화 가능이면 레벨 표 초록")
 	p.cards["silicon"] = need * 2
 	t.refresh()
 	assert_eq(t.card_bars["silicon"].size.x, UnitsTab.BAR.x, "넘쳐도 가득까지")
@@ -1833,6 +1898,109 @@ func test_unit_cards_level_style() -> void:
 		assert_lte(_tw(tx), tx.size.x, "막대 글자 폭 " + u.id)
 	t.unit_buttons["silicon"].pressed.emit()
 	assert_eq(l.unit_detail.title_label.text, app.ctx.vd.name_of("units", "silicon"), "누르면 이름")
+
+
+## 205 §2-2: 세 언어 카드 이름(유닛 30·설비 7)이 칸 안 — 한 줄은 26px 이상, 두 줄은 22px 이상, 다른 칸과 겹치지 않음
+func test_unit_card_names_fit_all_locales() -> void:
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var l := _lobby()
+		var t := l.units_tab
+		l.select_tab(LobbyScreen.TAB_UNITS)
+		var cards := {}
+		for u: UnitDef in app.ctx.defs.units:
+			cards[u.id] = [t.name_labels[u.id], t.unit_icons[u.id], t.card_tracks[u.id], t.card_icons[u.id], t.level_badges[u.id]]
+			assert_eq(t.name_labels[u.id].text, app.ctx.vd.name_of("units", u.id))
+		for id in t.facility_buttons:
+			cards["fac:" + id] = [t.facility_names[id], t.facility_icons[id], _relic_track(t, id), t.facility_bar_icons[id], t.facility_badges[id]]
+			assert_eq(t.facility_names[id].text, tr("FAC_" + String(id).to_upper()))
+		for key in cards:
+			var nl: Label = cards[key][0]
+			var r := Rect2(nl.position, nl.size)
+			assert_eq(r, Rect2(UnitsTab.NAME_POS, UnitsTab.NAME_SIZE), "%s %s 이름 칸" % [loc, key])
+			var fsz := nl.get_theme_font_size("font_size")
+			if nl.autowrap_mode == TextServer.AUTOWRAP_OFF:
+				assert_gte(fsz, UnitsTab.NAME_ONE_MIN, "%s %s 한 줄 글자 크기" % [loc, key])
+				assert_lte(_tw(nl), UnitsTab.NAME_SIZE.x, "%s %s 한 줄 폭" % [loc, key])
+			else:
+				assert_gte(fsz, UiButton.MIN_FONT, "%s %s 두 줄 글자 크기" % [loc, key])
+				var font := nl.get_theme_font("font")
+				var n := _wrapped_lines(nl).size()
+				assert_lte(n, 2, "%s %s 두 줄까지" % [loc, key])
+				assert_lte(n * font.get_height(fsz) + (n - 1) * nl.get_theme_constant("line_spacing"), UnitsTab.NAME_SIZE.y, "%s %s 두 줄 높이" % [loc, key])
+				assert_eq(nl.max_lines_visible, 2)
+				assert_false(nl.clip_text, "%s %s 두 줄은 잘리지 않게" % [loc, key])
+				for line in _wrapped_lines(nl):
+					assert_lte(nl.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x, UnitsTab.NAME_SIZE.x, "%s %s 줄 폭 %s" % [loc, key, line])
+			for other: Control in cards[key].slice(1):
+				assert_false(r.intersects(Rect2(other.position, other.size)), "%s %s 이름이 %s와 겹침" % [loc, key, other.name])
+	TranslationServer.set_locale("ko")
+
+
+func _relic_track(t: UnitsTab, id: String) -> Control:
+	return (t._relic_bars[id] as Dictionary)["track"]
+
+
+## 줄바꿈된 라벨의 줄 글자 (TextParagraph로 같은 폭에서 나눔)
+func _wrapped_lines(l: Label) -> Array[String]:
+	var para := TextParagraph.new()
+	para.add_string(l.text, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
+	para.width = UnitsTab.NAME_SIZE.x
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var out: Array[String] = []
+	for i in para.get_line_count():
+		var rg := para.get_line_range(i)
+		out.append(l.text.substr(rg.x, rg.y - rg.x).strip_edges())
+	return out
+
+
+## 205 §2-3: 강화할 수 있으면 막대 왼쪽 위 화살표가 위아래로 흔들린다, 아니면 제자리
+func test_upgrade_arrow_bobs() -> void:
+	var l := _lobby()
+	var p := app.ctx.profile
+	var t := l.units_tab
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	p.gold = 100000
+	p.cards["silicon"] = app.ctx.meta.unit_levels()["upgrade_cards"][0]
+	t.refresh()
+	var ic: TextureRect = t.card_icons["silicon"]
+	var still: TextureRect = t.card_icons["tungsten"]
+	var ys := {}
+	for k in 6:
+		t.advance(0.2)
+		ys[ic.position.y] = true
+		assert_eq(still.position, UnitsTab.ICON_POS, "강화 못 하면 제자리")
+	assert_gt(ys.size(), 2, "흔들림")
+	for y: float in ys:
+		assert_lte(absf(y - UnitsTab.ICON_POS.y), UnitsTab.BOB_PX + 0.01)
+	# 시간은 로비 step이 준다 (auto_process를 끄면 실제 프레임으로 움직이지 않음, 리뷰 3)
+	var y0 := ic.position.y
+	l.step(0.3)
+	assert_ne(ic.position.y, y0, "step이 흔든다")
+	p.cards["silicon"] = 0
+	t.refresh()
+	t.advance(0.2)
+	assert_eq(ic.position, UnitsTab.ICON_POS, "강화 못 하게 되면 제자리로")
+
+
+## 205 §2-4: 등급 제목 = 등급 젤리 띠 + 등급 색 선, 첫 카드와 안 겹침
+func test_grade_ribbons() -> void:
+	var l := _lobby()
+	var t := l.units_tab
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	assert_eq(t.grade_ribbons.size(), app.ctx.defs.units_by_grade.size())
+	for g in t.grade_ribbons.size():
+		var rb: Panel = t.grade_ribbons[g]
+		assert_eq(UiTheme.kit_name(rb.get_theme_stylebox("panel")), UiTheme.GRADE_KITS[g], "등급 %d 띠 스킨" % g)
+		assert_eq(rb.size, UnitsTab.RIBBON)
+		var lb: Label = rb.get_child(0)
+		assert_eq(lb.text, tr("GRADE_%d" % g))
+		assert_eq(lb.theme_type_variation, &"ButtonLabel")
+		assert_eq(t.grade_lines[g].color, ViewPalette.grade_color(g))
+		assert_gt(t.grade_lines[g].position.x, rb.position.x + rb.size.x, "선은 띠 오른쪽")
+		var first: UnitDef = app.ctx.defs.units_by_grade[g][0]
+		var b: Button = t.unit_buttons[first.id]
+		assert_gte(b.position.y, rb.position.y + rb.size.y, "띠 아래에 카드")
 
 
 ## 글자 폭 (현재 글자 크기)
@@ -2052,6 +2220,10 @@ func test_relic_cells() -> void:
 		assert_eq(t.facility_buttons[id].size, UnitsTab.CELL)
 		assert_not_null(t.facility_icons[id].texture, "유물 그림 %s" % id)
 	assert_eq(t.facility_labels["gold_wire"].text, "Lv 0")
+	assert_eq(t.facility_labels["gold_wire"].get_parent(), t.facility_badges["gold_wire"], "205 §2-5: 레벨 표")
+	assert_eq(t.facility_names["gold_wire"].text, tr("FAC_GOLD_WIRE"), "205 §2-5: 설비 이름")
+	assert_eq(_color(t.facility_badges["gold_wire"]), UnitsTab.BADGE_UP_BG, "부품·골드가 되면 초록 표")
+	assert_eq(_color(t.facility_badges["cleanroom_filter"]), UnitsTab.BADGE_BG)
 	assert_eq(t.facility_texts["gold_wire"].text, "7/5")
 	assert_eq(t.facility_texts["cleanroom_filter"].text, "0/5")
 

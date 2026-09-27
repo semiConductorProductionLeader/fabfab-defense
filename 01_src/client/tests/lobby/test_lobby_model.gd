@@ -543,3 +543,35 @@ func test_short_amount() -> void:
 		12345678: "12.3M", 123456789: "123M", 999999999: "999M", 1000000000: "1B", 1234567890: "1.23B", -5: "0"}
 	for n in want:
 		assert_eq(LobbyModel.short_amount(n), want[n], str(n))
+
+
+## 205 §4: 무작위 항목이 든 결제 상품 / 확률 줄 (확정 + 설비마다)
+func test_product_probability_rows() -> void:
+	assert_true(LobbyModel.product_has_random(meta, "starter_pack"))
+	for id in ["diamonds_s", "ad_free", "pass_premium"]:
+		assert_false(LobbyModel.product_has_random(meta, id), id)
+	var rows := LobbyModel.product_probability_rows(meta, "starter_pack")
+	var fs: Array = meta.raw["facilities"]
+	assert_eq(rows.size(), 2 + fs.size())
+	assert_true(rows[0]["guaranteed"])
+	assert_eq(rows[0]["item"]["kind"], "diamonds")
+	assert_true(rows[1]["guaranteed"])
+	assert_eq(rows[1]["item"]["kind"], "gold")
+	var pct := BoxOpener.percent_text((10000 + fs.size() / 2) / fs.size())
+	assert_eq(pct, "14.29%")
+	for i in fs.size():
+		var r: Dictionary = rows[2 + i]
+		assert_false(r["guaranteed"])
+		assert_eq(r["item"]["kind"], "relic_shards")
+		assert_eq(r["item"]["facility_id"], fs[i]["id"])
+		assert_eq(r["percent_text"], pct)
+		assert_string_contains(LobbyModel.item_text(r["item"], vd), "10")
+	assert_string_contains(LobbyModel.relic_each_text(meta), pct, "머리 글과 줄이 같은 값")
+
+
+## 205 §5: 받은 것이 모두 다이아면 합, 아니면 0
+func test_diamonds_only() -> void:
+	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 120}]), 120)
+	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 100}, {"kind": "diamonds", "amount": 20}]), 120)
+	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 300}, {"kind": "gold", "amount": 3000}]), 0)
+	assert_eq(LobbyModel.diamonds_only([]), 0)

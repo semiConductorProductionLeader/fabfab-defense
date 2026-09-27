@@ -41,8 +41,9 @@ var scroll: ScrollContainer
 ## scroll_to_section에서 리본 위 여백
 const SECTION_TOP_PAD := 20.0
 var featured_card: Panel
-## 175 §2: 무작위 설비 부품이 든 추천 상품의 확률 안내 (없으면 null)
-var featured_note: Label
+## 205 §4 (175 §2의 글자 줄을 바꿈): 무작위 항목이 든 추천 상품의 "확률" 버튼 (없으면 null) — 상자 확률 버튼과 같은 모양
+var featured_odds_button: Button
+const ODDS_SIZE := Vector2(114, 64)
 var best_badge: Panel
 var ad_badges := {}
 var ad_badge_labels := {}
@@ -186,7 +187,7 @@ func _featured(id: String, y: float) -> float:
 	cards[id] = c
 	_art(c, id, ShopLayout.product_art(id), Vector2(20, 40), Vector2(300, 300))
 	_badge(c, Vector2(16, 14), Vector2(220, 64), "btn_red", tr("SHOP_ONCE"), 30)
-	var name := UiKit.label(c, Vector2(340, 24), Vector2(640, 80), 50)
+	var name := UiKit.label(c, Vector2(340, 24), Vector2(500, 80), 50)
 	name.text = tr("PRODUCT_" + id.to_upper())
 	_shrink_to_fit(name)
 	var grants: Array = ctx.meta.product(id)["grants"]
@@ -195,20 +196,19 @@ func _featured(id: String, y: float) -> float:
 		var ic := TextureRect.new()
 		var path := LobbyModel.item_icon(g)
 		ic.texture = load(path) if ResourceLoader.exists(path) else null
-		ic.position = Vector2(340 + i * 215, 128)
+		ic.position = Vector2(340 + i * 215, 150)
 		ic.size = Vector2(56, 56)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.add_child(ic)
-		var n := UiKit.label(c, Vector2(402 + i * 215, 120), Vector2(150, 72), 38)
+		var n := UiKit.label(c, Vector2(402 + i * 215, 142), Vector2(150, 72), 38)
 		n.text = str(g["min"])
-	# 내용물은 아이콘 줄이 보여 준다 (설명 글자 줄은 두지 않음). 무작위 설비 부품이면 확률만 적는다 (175 §2)
-	featured_note = null
-	if grants.any(func(g: Dictionary) -> bool: return g["kind"] == "relic_shards" and not g.has("facility_id")):
-		featured_note = UiKit.label(c, Vector2(340, 192), Vector2(W - 360, 48), 28)
-		featured_note.text = LobbyModel.relic_each_text(ctx.meta)
-		UiKit.fit(featured_note, 28)
+	# 내용물은 아이콘 줄이 보여 준다 (설명 글자 줄은 두지 않음). 무작위 항목이 있으면 오른쪽 위 "확률" 버튼 → 확률 창 (205 §4)
+	featured_odds_button = null
+	if LobbyModel.product_has_random(ctx.meta, id):
+		featured_odds_button = UiKit.button(c, Vector2(W - ODDS_SIZE.x - 20, 14), ODDS_SIZE, tr("ODDS"), 26)
+		featured_odds_button.pressed.connect(func() -> void: lobby.probability.show_product(id))
 	_product_button(c, id, Vector2(W - 380, 250), Vector2(360, 110))
 	return y + 380
 
@@ -333,7 +333,7 @@ func _box_card(id: String, pos: Vector2) -> void:
 	name.text = tr("BOX_" + id.to_upper())
 	UiKit.grade_text(name, BOX_GRADE.get(id, SimConst.Grade.COMMON))
 	_shrink_to_fit(name)
-	box_odds_buttons[id] = UiKit.button(c, Vector2(320 - 124, 10), Vector2(114, 64), tr("ODDS"), 26)
+	box_odds_buttons[id] = UiKit.button(c, Vector2(320 - 124, 10), ODDS_SIZE, tr("ODDS"), 26)
 	box_odds_buttons[id].pressed.connect(func() -> void: lobby.probability.show_box(id))
 	box_open_buttons[id] = UiKit.button(c, Vector2(20, 346), Vector2(280, 96), "", 34, "cur_diamonds")
 	box_open_buttons[id].pressed.connect(_open_box.bind(id))
