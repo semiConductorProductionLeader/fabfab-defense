@@ -251,7 +251,7 @@ class EconomyTest {
         assertEquals(true, send("A", "{'id':6,'op':'daily_buy','slot':0,'day':20718}").get("ok"));
     }
 
-    /** 221 §3: daily_refresh — 본 날·본 횟수가 서버와 같을 때만 (바뀜: 광고 전용 — 다이아 없이, 하루 3번). daily_buy도 본 횟수 (없으면 0) */
+    /** 221 §3: daily_refresh — 본 날·본 횟수가 서버와 같을 때만 (바뀜 2: 다이아 없이 무료 1 + 광고 2 = 하루 3번, 서버는 둘을 같은 요청으로 받는다). daily_buy도 본 횟수 (없으면 0) */
     @Test
     void dailyRefreshAndBuySeen() {
         Map<String, Object> r = send("A", "{'id':1,'op':'daily_refresh','day':20717,'refresh':0}");
@@ -269,7 +269,7 @@ class EconomyTest {
         assertEquals(unit, items.get(0).get("unit_id"), "새 품목");
         setDiamonds("A", 0);
         r = send("A", "{'id':6,'op':'daily_refresh','day':20717,'refresh':1}");
-        assertEquals(true, r.get("ok"), "다이아 0이어도 (광고 전용)");
+        assertEquals(true, r.get("ok"), "다이아 0이어도 (광고 차례)");
         assertEquals(0L, data(r).get("diamonds"));
         assertEquals(true, send("A", "{'id':7,'op':'daily_refresh','day':20717,'refresh':2}").get("ok"));
         assertEquals("DENIED", send("A", "{'id':8,'op':'daily_refresh','day':20717,'refresh':3}").get("code"), "하루 3번");

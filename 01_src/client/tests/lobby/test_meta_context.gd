@@ -231,7 +231,7 @@ func test_local_buy_daily_same_as_rules() -> void:
 	assert_false(got[2][0])
 
 
-## 221 (바뀜: 광고 전용): 서버 없음 — 본 날·본 횟수가 지금과 같을 때만, 광고를 끝까지 본 뒤 새로 고친다.
+## 221 (바뀜 2): 서버 없음 — 본 날·본 횟수가 지금과 같을 때만. 첫 번째는 광고 없이, 그 뒤는 광고를 끝까지 본 뒤.
 ## 다이아는 쓰지 않는다. 사기도 본 횟수를 본다
 func test_local_refresh_daily() -> void:
 	var c := _ctx()
@@ -248,12 +248,11 @@ func test_local_refresh_daily() -> void:
 	assert_eq(shown[0], 0, "낡은 화면이면 광고도 안 띄운다")
 	ads.fail_next = true
 	c.refresh_daily(today, 0, cb)
-	assert_eq([got[2], c.ad_pending, c.profile.daily.get("refresh", 0)], [false, "", 0], "끝까지 안 봄")
-	c.refresh_daily(today, 0, cb)
-	assert_eq(got[3], true)
+	assert_eq([got[2], shown[0], c.ad_pending], [true, 0, ""], "첫 번째는 무료 — 광고 없음")
 	assert_eq([c.profile.daily["refresh"], c.profile.diamonds], [1, 0])
 	assert_eq(_ctx().profile.daily["refresh"], 1, "저장")
-	assert_eq(c.profile.ads.get("counts", {}).get(DailyShop.AD_KIND, 0), 0, "횟수는 daily.refresh 하나")
+	c.refresh_daily(today, 1, cb)
+	assert_eq([got[3], shown[0], c.ad_pending, c.profile.daily["refresh"]], [false, 1, "", 1], "두 번째는 광고 — 끝까지 안 봄")
 	c.buy_daily(0, today, cb, 0)
 	assert_eq(got[4], false, "본 횟수(0)가 지금(1)과 다르면 거절")
 	c.buy_daily(0, today, cb, 1)
@@ -261,9 +260,10 @@ func test_local_refresh_daily() -> void:
 	c.refresh_daily(today, 1, cb)
 	c.refresh_daily(today, 2, cb)
 	assert_eq(got.slice(6), [true, true])
+	assert_eq(c.profile.ads.get("counts", {}).get(DailyShop.AD_KIND, 0), 0, "횟수는 daily.refresh 하나")
 	c.refresh_daily(today, 3, cb)
 	assert_eq(got[8], false, "하루 최대")
-	assert_eq(shown[0], 4, "최대 뒤엔 광고를 안 띄운다")
+	assert_eq(shown[0], 3, "광고는 두 번째·세 번째만 (안 본 것 포함 3번), 최대 뒤엔 안 띄운다")
 
 
 ## 광고를 보는 중엔 두 번째 새로 고침·다른 광고가 없다
@@ -275,13 +275,15 @@ func test_local_refresh_daily_waits_for_ad() -> void:
 	var got := []
 	var cb := func(ok: bool, _res: Dictionary) -> void: got.append(ok)
 	c.refresh_daily(today, 0, cb)
+	assert_eq([got, c.ad_pending], [[true], ""], "무료 차례는 광고를 안 기다린다")
+	c.refresh_daily(today, 1, cb)
 	assert_eq(c.ad_pending, DailyShop.AD_KIND)
-	c.refresh_daily(today, 0, cb)
+	c.refresh_daily(today, 1, cb)
 	assert_false(c.show_ad("gold"))
-	assert_eq(got, [false], "두 번째는 바로 거절")
+	assert_eq(got, [true, false], "광고 기다리는 중 두 번째는 바로 거절")
 	ads.resolve(true)
-	assert_eq(got, [false, true])
-	assert_eq(c.profile.daily["refresh"], 1)
+	assert_eq(got, [true, false, true])
+	assert_eq(c.profile.daily["refresh"], 2)
 	assert_eq(c.ad_pending, "")
 
 
@@ -299,7 +301,8 @@ func test_local_refresh_daily_ad_free() -> void:
 	assert_eq(c.profile.daily["refresh"], 3)
 
 
-## 서버: 광고를 본 뒤 daily_refresh {day, refresh}. 응답까지 ad_pending, 기기에서 바꾸지 않는다
+## 서버: 첫 번째는 광고 없이 바로 daily_refresh, 그 뒤는 광고를 본 뒤. 광고 차례는 응답까지 ad_pending,
+## 기기에서 바꾸지 않는다
 func test_server_refresh_daily_after_ad() -> void:
 	var conns := []
 	var c := _server_ctx(conns)
@@ -308,29 +311,39 @@ func test_server_refresh_daily_after_ad() -> void:
 	ads.hold = true
 	var today := DailyShop.day_index(c.now(), c.utc_offset_sec)
 	var got := []
-	c.refresh_daily(today, 0, func(ok: bool, _res: Dictionary) -> void: got.append(ok))
+	var cb := func(ok: bool, _res: Dictionary) -> void: got.append(ok)
+	c.refresh_daily(today, 0, cb)
 	c.advance(0.016)
-	var n: int = conns.back().sent.size()
-	ads.resolve(true)
-	c.advance(0.016)
-	assert_eq(conns.back().sent.size(), n + 1, "광고 뒤에 보낸다")
 	var m := _last(conns)
-	assert_eq([m["op"], m["day"], m["refresh"]], ["daily_refresh", today, 0])
-	assert_eq(c.ad_pending, DailyShop.AD_KIND, "응답까지 기다린다")
-	assert_eq(c.profile.daily.get("refresh", 0), 0, "기기에서 바꾸지 않는다")
+	assert_eq([m["op"], m["day"], m["refresh"], c.ad_pending], ["daily_refresh", today, 0, ""], "무료 차례: 광고 없이 보냄")
 	var server := Profile.new_from(c.meta)
 	server.daily = {"day": c.day(), "bought": [], "refresh": 1}
 	_answer(c, conns, true, server, 2)
 	assert_eq(got, [true])
-	assert_eq(c.ad_pending, "")
 	assert_eq(c.profile.daily["refresh"], 1, "응답의 프로필")
+	c.refresh_daily(today, 1, cb)
+	c.advance(0.016)
+	var n: int = conns.back().sent.size()
+	assert_eq(c.ad_pending, DailyShop.AD_KIND, "광고 차례")
+	ads.resolve(true)
+	c.advance(0.016)
+	assert_eq(conns.back().sent.size(), n + 1, "광고 뒤에 보낸다")
+	m = _last(conns)
+	assert_eq([m["op"], m["day"], m["refresh"]], ["daily_refresh", today, 1])
+	assert_eq(c.ad_pending, DailyShop.AD_KIND, "응답까지 기다린다")
+	assert_eq(c.profile.daily["refresh"], 1, "기기에서 바꾸지 않는다")
+	server.daily = {"day": c.day(), "bought": [], "refresh": 2}
+	_answer(c, conns, true, server, 3)
+	assert_eq(got, [true, true])
+	assert_eq(c.ad_pending, "")
+	assert_eq(c.profile.daily["refresh"], 2)
 	# 광고를 끝까지 안 보면 보내지 않는다
 	n = conns.back().sent.size()
-	c.refresh_daily(today, 1, func(ok: bool, _res: Dictionary) -> void: got.append(ok))
+	c.refresh_daily(today, 2, cb)
 	ads.resolve(false)
 	c.advance(0.016)
 	assert_eq(conns.back().sent.size(), n)
-	assert_eq(got, [true, false])
+	assert_eq(got, [true, true, false])
 
 
 func test_local_start_solo() -> void:

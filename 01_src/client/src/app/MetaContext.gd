@@ -248,8 +248,9 @@ func buy_daily(slot: int, day: int, cb: Callable, seen: int = 0) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
-## 일일 상점 새로 고침 (221 §2·§3, 바뀜: 광고 전용). day·seen = 화면이 본 날짜 번호·오늘 횟수.
-## 보상형 광고를 끝까지 보면 (광고 건너뛰기면 바로) 새로 고친다 — 서버면 `daily_refresh`.
+## 일일 상점 새로 고침 (221 §2·§3, 바뀜 2). day·seen = 화면이 본 날짜 번호·오늘 횟수.
+## 무료 차례(`daily_shop.refresh.free`)는 광고 없이 바로, 그 뒤는 보상형 광고를 끝까지 보면 (광고 건너뛰기면 바로)
+## 새로 고친다 — 서버면 `daily_refresh`.
 ## 본 날·횟수가 지금과 다르거나, 광고를 못 띄우거나 (다른 광고 기다림·오늘 끝), 끝까지 안 보면 cb(false)
 func refresh_daily(day: int, seen: int, cb: Callable) -> void:
 	if not _refresh_req.is_empty() or day != DailyShop.day_index(now(), utc_offset_sec) \
@@ -257,6 +258,9 @@ func refresh_daily(day: int, seen: int, cb: Callable) -> void:
 		_reply(cb, false, {"code": "DENIED"})
 		return
 	_refresh_req = {"day": day, "seen": seen, "cb": cb}
+	if DailyShop.next_refresh_free(profile, meta, self.day()):
+		_do_refresh(false)
+		return
 	if not show_ad(DailyShop.AD_KIND):
 		_refresh_req = {}
 		_reply(cb, false, {"code": "DENIED"})
@@ -274,20 +278,33 @@ func _finish_refresh(rewarded: bool) -> void:
 		ad_finished.emit(kind, false, [])
 		_reply(cb, false, {"code": "AD_NOT_FINISHED"})
 		return
+	_refresh_req = req
+	_do_refresh(true)
+
+
+## 새로 고침 실행 (_refresh_req). by_ad: 광고 뒤 — ad_pending을 결과까지 두고 ad_finished를 알린다
+func _do_refresh(by_ad: bool) -> void:
+	var req := _refresh_req
+	_refresh_req = {}
+	var cb: Callable = req["cb"]
+	var kind := DailyShop.AD_KIND
 	if server != null:
 		_request("daily_refresh", {"day": req["day"], "refresh": req["seen"]}, func(ok: bool, res: Dictionary) -> void:
-			ad_pending = ""
-			profile_changed.emit()
-			ad_finished.emit(kind, true, [])
+			if by_ad:
+				ad_pending = ""
+				profile_changed.emit()
+				ad_finished.emit(kind, true, [])
 			_reply(cb, ok, res))
 		return
-	ad_pending = ""
+	if by_ad:
+		ad_pending = ""
 	var ok: bool = req["day"] == DailyShop.day_index(now(), utc_offset_sec) \
 			and req["seen"] == DailyShop.refresh_count(profile, self.day()) \
 			and DailyShop.refresh(profile, meta, now(), utc_offset_sec)
 	if not ok:
 		profile_changed.emit()
-	ad_finished.emit(kind, true, [])
+	if by_ad:
+		ad_finished.emit(kind, true, [])
 	_local_done(ok, {}, cb)
 
 

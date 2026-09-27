@@ -661,7 +661,8 @@ class MetaRulesTest {
         long now = D0 - KST + 100;
         p.gold = 5000;
         p.diamonds = 100;
-        assertEquals(3, MetaRules.dailyRefreshMax(D));
+        assertEquals(1, MetaRules.dailyRefreshFree(D), "221 바뀜 2: 첫 번째 무료");
+        assertEquals(3, MetaRules.dailyRefreshMax(D), "무료 1 + 광고 2");
         for (int s : new int[] {0, 1, 2, 5}) {
             assertNotNull(MetaRules.dailyBuy(p, D, now, KST, s));
         }
@@ -685,11 +686,14 @@ class MetaRulesTest {
         assertEquals(List.of(), p.dailyBought);
     }
 
-    /** 새로 고침 광고: adAvailable은 daily.refresh를 보고, ad_reward(grantAd)로는 새로 고치지 않는다 (횟수 안 셈) */
+    /** 새로 고침 광고: adAvailable은 daily.refresh를 보고 (무료 차례엔 광고 없음), ad_reward(grantAd)로는 새로 고치지 않는다 */
     @Test
     void shopRefreshAdKind() {
         ProfileDoc p = ProfileDoc.start(D);
         String day = MetaRules.dayKey(D0 - KST + 100, KST);
+        assertFalse(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, day), "무료 차례");
+        p.dailyDay = day;
+        p.dailyRefresh = 1;
         assertTrue(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, day));
         String before = json(p);
         assertNull(MetaRules.grantAd(p, D, MetaRules.SHOP_REFRESH_AD, day, TestEcon.rng()));
@@ -697,7 +701,7 @@ class MetaRulesTest {
         p.dailyDay = day;
         p.dailyRefresh = 3;
         assertFalse(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, day));
-        assertTrue(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, "2099-01-01"), "다른 날");
+        assertFalse(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, "2099-01-01"), "다른 날 = 다시 무료 차례");
     }
 
     @Test
