@@ -241,6 +241,20 @@ func claim_pass_all(cb: Callable) -> void:
 	_local_done(n > 0, {"items": items}, cb)
 
 
+## 출석 자동 창을 띄운 날 (217 §5, 최종 리뷰 I-2: 판 뒤 로비마다 다시 뜨지 않게). 기기 메모리만
+var attendance_offered_day := ""
+
+
+## 출석 받기 (217 §4). res.items = 받은 항목. 이미 받았으면 실패
+func claim_attendance(cb: Callable) -> void:
+	if server != null:
+		_request("attendance_claim", {}, cb)
+		return
+	var ok := Attendance.can_claim(profile, day())
+	var items := Attendance.claim(profile, meta, defs, day(), rng)
+	_local_done(ok, {"items": items}, cb)
+
+
 ## 메시지 함 새로 받기 (179 §4). 서버면 mail_list, 아니면 게임 안 우편
 func refresh_mail() -> void:
 	if server != null:
@@ -327,7 +341,8 @@ func needs_start_login() -> bool:
 ## 지금 게스트에 잃을 진행이 있다: 안내를 끝냈거나, 새 프로필과 진행 칸이 하나라도 다르다 (201 §2, 최종 리뷰 M2).
 ## 기기 설정·rev·웨이퍼 시계·광고 횟수·난이도·패스 시즌 번호는 저절로 바뀌어 진행으로 보지 않는다
 const PROGRESS_KEYS := ["gold", "diamonds", "cores", "cards", "unit_levels", "facility_levels", "facility_shards",
-	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day", "first_win_day"]
+	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day", "first_win_day",
+	"attendance_day", "attendance_count"]
 const PASS_PROGRESS_KEYS := ["xp", "premium", "claimed_free", "claimed_premium"]
 
 

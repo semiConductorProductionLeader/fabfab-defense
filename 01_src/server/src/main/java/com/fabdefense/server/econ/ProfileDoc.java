@@ -48,6 +48,9 @@ public final class ProfileDoc {
     public String firstMatchDay = "";
     /** 하루 첫 승리 상자를 받은 날 YYYY-MM-DD (213 §4). 처음 "" */
     public String firstWinDay = "";
+    /** 출석 (217 §2): 마지막으로 받은 날 YYYY-MM-DD, 지금까지 받은 횟수. 처음 "", 0 */
+    public String attendanceDay = "";
+    public long attendanceCount;
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -120,6 +123,9 @@ public final class ProfileDoc {
         p.firstMatchDay = fd != null && fd.isString() ? fd.asString() : "";
         JsonNode fw = d.get("first_win_day");
         p.firstWinDay = fw != null && fw.isString() ? fw.asString() : "";
+        JsonNode atd = d.get("attendance_day");
+        p.attendanceDay = atd != null && atd.isString() ? atd.asString() : "";
+        p.attendanceCount = Math.max(0, num(d, "attendance_count", 0));
         return p;
     }
 
@@ -157,6 +163,8 @@ public final class ProfileDoc {
         m.put("emotes", List.copyOf(emotes));
         m.put("first_match_day", firstMatchDay);
         m.put("first_win_day", firstWinDay);
+        m.put("attendance_day", attendanceDay);
+        m.put("attendance_count", attendanceCount);
         return m;
     }
 

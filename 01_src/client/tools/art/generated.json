@@ -103,6 +103,10 @@
   "job_id": "eb940f53-3e75-46b4-9100-d7e2bc6141a5",
   "tool": "create_image_pixen"
  },
+ "assets/sprites/ui/calendar.png": {
+  "job_id": "45b4aa23-c6ba-4ce1-b485-4741cb4dc788",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/ui/card.png": {
   "job_id": "d8ee551b-30f7-49fe-a942-a7af1ce79e85",
   "tool": "create_image_pixen"
@@ -120,9 +124,9 @@
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/cur_diamonds.png": {
+  "index": 3,
   "job_id": "7638f80b-256a-4c14-827c-0206be4ac500",
-  "tool": "create_image_pro",
-  "index": 3
+  "tool": "create_image_pro"
  },
  "assets/sprites/ui/cur_gold.png": {
   "job_id": "c65fc073-4d26-4cd3-a4e6-631d975f18b3",

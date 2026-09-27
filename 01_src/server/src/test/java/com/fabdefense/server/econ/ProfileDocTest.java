@@ -137,6 +137,22 @@ class ProfileDocTest {
         assertEquals("", ProfileDoc.fromJson(tree("{\"first_win_day\":5}")).firstWinDay);
     }
 
+    /** 217 §2 */
+    @Test
+    void attendanceRoundTrip() {
+        ProfileDoc p = ProfileDoc.fromJson(tree("{\"attendance_day\":\"2026-09-27\",\"attendance_count\":9}"));
+        assertEquals("2026-09-27", p.attendanceDay);
+        assertEquals(9L, p.attendanceCount);
+        assertEquals("2026-09-27", p.toMap().get("attendance_day"));
+        assertEquals(9L, p.toMap().get("attendance_count"));
+        ProfileDoc old = ProfileDoc.fromJson(tree("{\"gold\":1}"));
+        assertEquals("", old.attendanceDay);
+        assertEquals(0L, old.attendanceCount);
+        ProfileDoc bad = ProfileDoc.fromJson(tree("{\"attendance_day\":5,\"attendance_count\":-4}"));
+        assertEquals("", bad.attendanceDay);
+        assertEquals(0L, bad.attendanceCount, "음수는 0");
+    }
+
     @Test
     void emotesRoundTrip() {
         // 185 §3-3: 가진 전용 이모트, 문자열만

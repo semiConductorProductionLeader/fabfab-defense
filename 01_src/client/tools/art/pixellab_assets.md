@@ -311,3 +311,9 @@
 | `assets/sprites/ui/pass_final.png` | create_image_pixen 32×32 | `b38fcda6-aaf3-45a4-aa6e-a8fe88c15e9f` (2장 중 트로피, 다른 후보 금 보물상자 `b8383ac7-612c-4845-8238-51411bcfd23a` — 상점 상자와 헷갈려 뺌) |
 
 - 후보 원본은 `tools/art/raw_ui/pass_rewards/`.
+
+## 출석 달력 아이콘 (217 §5)
+
+| 파일 | 도구 | id |
+|---|---|---|
+| `assets/sprites/ui/calendar.png` | create_image_pixen 32×32 (`images.json`, 메시지 함·패치노트 아이콘과 같은 설정) | `45b4aa23-c6ba-4ce1-b485-4741cb4dc788` |

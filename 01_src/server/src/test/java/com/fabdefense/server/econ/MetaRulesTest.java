@@ -728,6 +728,35 @@ class MetaRulesTest {
         assertTrue(mine >= 550 && mine <= 700, "60% + 우연히: " + mine);
     }
 
+    /** 217 §2~§4: 하루 한 번, 빠져도 이어짐, 7일 뒤 1일 */
+    @Test
+    void claimAttendanceCycle() {
+        ProfileDoc p = ProfileDoc.start(D);
+        RandomGenerator rng = TestEcon.rng();
+        long g0 = p.gold;
+        assertEquals(List.of(Map.of("kind", "gold", "amount", 500L)), MetaRules.claimAttendance(p, D, "2026-09-01", rng));
+        assertEquals(g0 + 500, p.gold);
+        assertEquals("2026-09-01", p.attendanceDay);
+        assertEquals(1L, p.attendanceCount);
+        assertNull(MetaRules.claimAttendance(p, D, "2026-09-01", rng), "같은 날 두 번째");
+        assertEquals(1L, p.attendanceCount);
+        long d0 = p.diamonds;
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 10L)), MetaRules.claimAttendance(p, D, "2026-09-05", rng),
+                "빠진 날이 있어도 다음 칸");
+        assertEquals(d0 + 10, p.diamonds);
+        for (String d : List.of("06", "07", "08", "09")) {
+            assertNotNull(MetaRules.claimAttendance(p, D, "2026-09-" + d, rng));
+        }
+        List<Map<String, Object>> seventh = MetaRules.claimAttendance(p, D, "2026-09-10", rng);
+        assertEquals(Map.of("kind", "cores", "amount", 2L), seventh.get(0));
+        assertTrue(seventh.size() > 1, "상자 내용");
+        assertEquals(7L, p.attendanceCount);
+        assertEquals(List.of(Map.of("kind", "gold", "amount", 500L)), MetaRules.claimAttendance(p, D, "2026-09-11", rng),
+                "7일째 뒤 1일째");
+        p.attendanceCount = -3;
+        assertNotNull(MetaRules.claimAttendance(p, D, "2026-09-12", rng), "잘못된 값에서 멈추지 않는다");
+    }
+
     @Test
     void firstWinItemsOncePerDay() {
         ProfileDoc p = ProfileDoc.start(D);
