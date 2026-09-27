@@ -96,7 +96,7 @@ func test_presets_exclude_dev_files() -> void:
 			var ex: String = cfg.get_value(sec, "exclude_filter", "")
 			for f in ["tests/*", "tools/*", "addons/gut/*", "build/*"]:
 				assert_true(ex.contains(f), "%s exclude_filter에 %s" % [sec, f])
-	assert_eq(n, 3, "Android, Android Emulator, Android Release")
+	assert_eq(n, 4, "Android, Android Emulator, Android Release, iOS")
 
 
 func test_scripts_mark_build_dir_gdignore() -> void:
@@ -111,3 +111,15 @@ func test_release_script_fails_on_bad_signature_or_version() -> void:
 	assert_true(sh.contains("서명 확인 실패"), "서명 실패 메시지")
 	assert_false(sh.contains("| grep -q \"jar verified\" && echo"), "&& 목록은 set -e가 실패를 무시한다")
 	assert_true(sh.contains("버전을 못 읽었다"), "빈 버전 검사")
+
+
+## 아이폰 디버그 빌드 (구현사항 17 §4-1): 번들 ID는 안드로이드 패키지와 같고, 넣는·빼는 파일은 디버그 안드로이드와 같다 (개발 주소 파일 포함)
+func test_ios_preset_matches_android_debug() -> void:
+	var s := _section("iOS")
+	assert_ne(s, "", "iOS 프리셋")
+	assert_eq(cfg.get_value(s, "platform"), "iOS")
+	for k in ["export_filter", "include_filter", "exclude_filter"]:
+		assert_eq(cfg.get_value(s, k), cfg.get_value(_section("Android"), k), k)
+	var o := s + ".options"
+	assert_eq(cfg.get_value(o, "application/bundle_identifier"), cfg.get_value(_section("Android") + ".options", "package/unique_name"))
+	assert_eq(cfg.get_value(o, "application/app_store_team_id"), "DSA4DYT4R4")
