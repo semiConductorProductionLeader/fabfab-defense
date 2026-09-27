@@ -1,6 +1,7 @@
 class_name GimmickSystem
 extends RefCounted
-## 틱 처리 4단계: 적 기믹 (구현사항 07 §5). 적 ID 순서로 과열(141 §3) → 재생 → 2페이즈 → 오라 → 해킹.
+## 틱 처리 4단계: 적 기믹 (구현사항 07 §5). 적 ID 순서로 과열(141 §3) → 재생 → 2페이즈 → 오라 → 해킹 → 소환 주기(230 §2).
+## 소환 자식은 모든 적의 기믹을 처리한 뒤 목록 끝에 붙는다.
 ## 분열은 6단계(처치 정리)에서 spawn_split_children으로 처리한다.
 
 const HP_PER_SEC_DIV := SimConst.TICKS_PER_SEC
@@ -10,7 +11,8 @@ static func step(state: MatchState, defs: Defs) -> void:
 	var epos: Array[Vector2i] = []
 	for e in state.enemies:
 		epos.append(defs.map.enemy_pos(e.loop_id, e.progress))
-	for i in state.enemies.size():
+	var summoners: Array[EnemyState] = []
+	for i in epos.size():
 		var e := state.enemies[i]
 		if e.hp <= 0:
 			continue
@@ -26,6 +28,14 @@ static func step(state: MatchState, defs: Defs) -> void:
 				_aura(state, epos, i)
 			SimConst.Gimmick.HACK:
 				_hack(state, defs, e, epos[i])
+			SimConst.Gimmick.SUMMON:
+				e.hack_cd -= 1
+				if e.hack_cd <= 0:
+					e.hack_cd = e.def.g_interval_ticks
+					summoners.append(e)
+	for e in summoners:
+		_spawn_children(state, defs, e)
+		state.emit(SimConst.Ev.ENEMY_SUMMONED, {"enemy_id": e.id, "count": e.def.g_count})
 
 
 static func _regen(e: EnemyState) -> void:
@@ -88,6 +98,11 @@ static func _hack(state: MatchState, defs: Defs, e: EnemyState, pos: Vector2i) -
 static func spawn_split_children(state: MatchState, defs: Defs, parent: EnemyState) -> void:
 	if parent.def.gimmick_type != SimConst.Gimmick.SPLIT:
 		return
+	_spawn_children(state, defs, parent)
+
+
+## 분열·소환 공통: 부모의 루프·진행도·웨이브 번호로 자식 g_count마리
+static func _spawn_children(state: MatchState, defs: Defs, parent: EnemyState) -> void:
 	var child := defs.enemies[parent.def.g_child_index]
 	var hp_bp := defs.waves[parent.wave_number - 1].hp_bp
 	for i in parent.def.g_count:

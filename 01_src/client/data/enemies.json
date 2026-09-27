@@ -173,5 +173,23 @@
       "duration_ms": 8000,
       "speed_bp": 5000
     }
+  },
+  {
+    "id": "boss_overlord",
+    "name": {
+      "ko": "오버로드",
+      "en": "Overlord",
+      "ja": "オーバーロード"
+    },
+    "max_hp": 11000,
+    "speed": 313,
+    "reward": 500,
+    "is_boss": true,
+    "gimmick": {
+      "type": "summon",
+      "child": "elite",
+      "count": 2,
+      "interval_ms": 10000
+    }
   }
 ]

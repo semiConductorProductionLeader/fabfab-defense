@@ -103,6 +103,9 @@ func test_enemy_gimmicks_parsed() -> void:
 	assert_eq([a.gimmick_type, a.g_radius, a.g_hp_per_sec], [SimConst.Gimmick.AURA_REGEN, 2000, 30])
 	var h: EnemyDef = defs.enemy_by_id["boss_hacker"]
 	assert_eq([h.gimmick_type, h.g_interval_ticks, h.g_ticks, h.g_speed_bp], [SimConst.Gimmick.HACK, 160, 160, 5000])
+	var s: EnemyDef = defs.enemy_by_id["boss_overlord"]
+	assert_eq([s.gimmick_type, s.g_child_index, s.g_count, s.g_interval_ticks], [SimConst.Gimmick.SUMMON, e.index, 2, 200])
+	assert_true(s.is_boss)
 	assert_eq(defs.enemy_by_id["basic"].gimmick_type, SimConst.Gimmick.NONE)
 
 

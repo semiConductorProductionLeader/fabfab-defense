@@ -1,7 +1,7 @@
 {
  "common": {"body_type": "humanoid", "mode": "v3", "view": "low top-down", "outline": "single color black outline", "detail": "medium detail"},
  "suffix": ", cute chibi style, big round head and tiny body, big shiny eyes, bright cheerful colors, thick dark outline, simple clean shapes, cute mobile casual game enemy",
- "size": {"boss_scout": 64, "boss_splitter": 64, "boss_commander": 64, "boss_hacker": 64},
+ "size": {"boss_scout": 64, "boss_splitter": 64, "boss_commander": 64, "boss_hacker": 64, "boss_overlord": 80},
  "enemies": {
   "basic": "little round sky blue spy robot with a black eye mask painted over its two round eyes, a small antenna and stubby metal arms and legs, fully robotic, no cape, no human face",
   "fast": "tiny speedy runner robot with a round orange body, white racing stripe, one big eye and little sneaker feet",
@@ -13,6 +13,7 @@
   "boss_splitter": "big magenta robot made of stacked cube blocks with glowing pink seams, standing and facing straight toward the viewer, symmetrical front view",
   "boss_mini": "tiny magenta cube robot with glowing pink seams, a fragment of a bigger block robot",
   "boss_commander": "big square gold robot commander with a cute face on its green screen showing two big glowing eyes and a confident smile, a tiny crown on its box head, red shoulder lights and stubby metal arms and legs, fully robotic, no cape, no human face",
-  "boss_hacker": "big violet laptop computer creature with a mischievous grinning face on its open screen, tiny metal arms holding a glowing purple keyboard, stubby legs, fully robotic, no hood, no human face, standing and facing straight toward the viewer, symmetrical front view"
+  "boss_hacker": "big violet laptop computer creature with a mischievous grinning face on its open screen, tiny metal arms holding a glowing purple keyboard, stubby legs, fully robotic, no hood, no human face, standing and facing straight toward the viewer, symmetrical front view",
+  "boss_overlord": "huge crimson server tower robot overlord with a cute grumpy face on its big glowing red screen, a small golden crown on top, a little hatch door on its belly where tiny robots come out, stubby metal arms and legs, fully robotic, no cape, no human face, standing and facing straight toward the viewer, symmetrical front view"
  }
 }

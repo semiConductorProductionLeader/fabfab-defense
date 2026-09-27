@@ -30,6 +30,7 @@ const _ENEMY := {
 	"boss_mini": Color(0.95, 0.45, 0.7),
 	"boss_commander": Color(0.95, 0.75, 0.2),
 	"boss_hacker": Color(0.5, 0.25, 0.95),
+	"boss_overlord": Color(0.75, 0.1, 0.15),
 }
 
 ## 등급 색 = 등급 버튼 스킨의 가운데 색 (UiTheme.GRADE_KITS, 107 §2)

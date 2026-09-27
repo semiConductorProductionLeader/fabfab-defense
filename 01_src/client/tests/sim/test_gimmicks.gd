@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 07 §5 적 기믹: 재생, 2페이즈, 오라, 해킹, 분열
+## 구현사항 07 §5 적 기믹: 재생, 2페이즈, 오라, 해킹, 분열, 소환(230)
 
 var sim: Simulation
 
@@ -147,3 +147,40 @@ func test_boss_wave_needs_split_children() -> void:
 	OutcomeSystem.check(sim.state, sim.defs)
 	assert_eq(sim.state.wave.number, n, "미니가 살아 있으면 클리어 아님")
 	assert_false(TestSim.event_types(sim).has(SimConst.Ev.BOSS_CLEARED))
+
+
+## 230 §2 소환: 주기마다 같은 루프·진행도에 자식 count마리, 부모 웨이브 HP 배율, 이벤트
+func test_summon_spawns_children_each_interval() -> void:
+	var boss := TestSim.add_enemy(sim, "boss_overlord", 1, 300)
+	boss.wave_number = 50
+	var d := boss.def
+	var child := sim.defs.enemies[d.g_child_index]
+	_gimmick_ticks(d.g_interval_ticks - 1)
+	assert_eq(sim.state.enemies.size(), 1, "주기 전에는 없음")
+	_gimmick_ticks(1)
+	assert_eq(sim.state.enemies.size(), 1 + d.g_count)
+	var hp_bp := sim.defs.waves[49].hp_bp
+	for i in range(1, sim.state.enemies.size()):
+		var c := sim.state.enemies[i]
+		assert_eq([c.def.id, c.loop_id, c.progress, c.wave_number], [child.id, 1, 300, 50])
+		assert_eq(c.max_hp, SimConst.ceil_div(child.max_hp * hp_bp, SimConst.BP))
+		assert_gt(c.id, boss.id)
+	assert_true(TestSim.event_types(sim).has(SimConst.Ev.ENEMY_SUMMONED))
+	assert_eq(boss.hack_cd, d.g_interval_ticks, "주기 되돌림")
+	_gimmick_ticks(d.g_interval_ticks)
+	assert_eq(sim.state.enemies.size(), 1 + 2 * d.g_count)
+
+
+## 230 §2: 소환된 자식은 보스가 아니라 보스를 다 잡으면 보스 웨이브가 끝난다
+func test_boss_wave_clears_with_summons_alive() -> void:
+	WaveSystem.start_wave(sim.state, sim.defs, 40)
+	sim.state.wave.next = sim.state.wave.schedule.size()
+	var boss := TestSim.add_enemy(sim, "boss_overlord", 0, 0)
+	boss.wave_number = 40
+	boss.hack_cd = 1
+	_gimmick_ticks(1)
+	assert_gt(sim.state.enemies.size(), 1)
+	boss.hp = 0
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
+	OutcomeSystem.check(sim.state, sim.defs)
+	assert_true(TestSim.event_types(sim).has(SimConst.Ev.BOSS_CLEARED))

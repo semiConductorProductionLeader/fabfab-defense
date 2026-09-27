@@ -13,6 +13,7 @@ SPEED_PARTNER,동료가 {n}배속으로 변경,Partner set speed to {n}×,仲間
 CONTROL_TAKEOVER,동료 구역을 이어받았습니다,You took over your partner's zone,仲間のエリアを引き継ぎました
 CONTROL_RETURNED,동료가 돌아왔습니다,Your partner is back,仲間が戻ってきました
 BOSS_WARNING,보스 등장!,Boss incoming!,ボス出現！
+FINAL_BOSS_WARNING,최종 보스 등장!,Final boss incoming!,最終ボス出現！
 RESULT_WIN,승리,Victory,勝利
 RESULT_LOSE,패배,Defeat,敗北
 REASON_COUNTER,카운터 초과,Too many enemies,カウンター超過
@@ -76,6 +77,7 @@ CHIP_DRAW,칩 뽑기 {n},Draw chips {n},チップ抽選 {n}
 CHIP_DRAWN,+{n} 칩!,+{n} chips!,+{n} チップ!
 CHIP_JACKPOT,대박! +{n} 칩,Jackpot! +{n} chips,大当たり! +{n} チップ
 HACKED,해킹!,Hacked!,ハッキング！
+SUMMONED,소환!,Summon!,召喚！
 TIME_SEC,{n}초,{n}s,{n}秒
 FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,速攻撃破 {n}秒
 WAITING_PARTNER,동료 기다리는 중…,Waiting for partner…,仲間を待っています…

@@ -521,6 +521,10 @@ func _on_event(ev: Dictionary) -> void:
 			var huv := unit_layer.view_of(ev["unit_id"])
 			if huv != null:
 				effect_layer.float_text(huv.body_center() - Vector2(0, 60), tr("HACKED"), ViewPalette.HACK, 0.8)
+		E.ENEMY_SUMMONED:
+			var sev := enemy_layer.view_of(ev["enemy_id"])
+			if sev != null:
+				effect_layer.float_text(sev.body_center() - Vector2(0, 80), tr("SUMMONED"), ViewPalette.enemy_color("boss_overlord"), 0.8)
 	_on_overlay_event(ev)
 
 
@@ -925,7 +929,9 @@ func _on_overlay_event(ev: Dictionary) -> void:
 				upgrade_overlay.show_draw(ev["chips"], ev["best"])
 		E.WAVE_STARTED:
 			if ev["boss"]:
-				banner.show_text(tr("BOSS_WARNING"))
+				# 마지막 웨이브는 최종 보스 (230 §5)
+				var last: bool = ev["wave"] == session.sim.defs.rules.wave_count
+				banner.show_text(tr("FINAL_BOSS_WARNING" if last else "BOSS_WARNING"))
 			elif ev["wave"] == 1 and not tutorial:
 				start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (167 §4)
 		E.SPEED_CHANGED:

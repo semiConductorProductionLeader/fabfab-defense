@@ -1454,8 +1454,8 @@
     "hp_bp": 90000,
     "entries": [
       {
-        "enemy": "boss_hacker",
-        "count": 3,
+        "enemy": "boss_overlord",
+        "count": 1,
         "interval_ms": 10000,
         "delay_ms": 2000
       },

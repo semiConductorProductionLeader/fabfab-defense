@@ -6,7 +6,9 @@ extends RefCounted
 ## 스폰할 때 기믹 상태를 채운다.
 static func init_gimmick(e: EnemyState) -> void:
 	e.armor_charges = e.def.g_charges if e.def.gimmick_type == SimConst.Gimmick.ARMOR else 0
-	e.hack_cd = e.def.g_interval_ticks if e.def.gimmick_type == SimConst.Gimmick.HACK else 0
+	# hack_cd = 기믹 주기 카운터 (해킹·소환 공용, 230 §2)
+	var periodic := e.def.gimmick_type == SimConst.Gimmick.HACK or e.def.gimmick_type == SimConst.Gimmick.SUMMON
+	e.hack_cd = e.def.g_interval_ticks if periodic else 0
 
 
 ## 피해 적용. 죽은 적은 무시한다. 보스 배율(151 §4) → 취약 → 장갑 → 대시 순서. 실제로 들어간 피해를 돌려준다.

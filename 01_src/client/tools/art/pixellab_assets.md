@@ -13,6 +13,12 @@
 | `pack_ui_skin.py <원본> <결과> [축소]` | `create_ui_asset` 패널 → 9분할 UI 스킨 (배경 지움·여백 측정·가운데 평탄화, 39 §2-2). 생성 인자는 `ui_skin.json` |
 | `pack_fx_sheet.py <name> <job_id> <n>` | `animate_image` 결과 n장 → `assets/sprites/fx/<name>.png` |
 
+## 10u 최종 보스 오버로드 (2026-09-28, 230 §5, 캔버스 80)
+
+| 적 | character_id |
+|----|--------------|
+| boss_overlord | `ed8c0987-84a4-4d1b-829c-246b860b66b1` (첫 걷기의 남쪽 줄이 다른 로봇처럼 나와 걷기만 지우고 다시 만듦) |
+
 ## 10t 앞모습 바로잡기 (2026-09-28, 228 §2-1, 설명 끝에 "standing and facing straight toward the viewer, symmetrical front view")
 
 남쪽 줄이 비스듬하던 4종을 다시 만듦. 지금 쓰는 시트.

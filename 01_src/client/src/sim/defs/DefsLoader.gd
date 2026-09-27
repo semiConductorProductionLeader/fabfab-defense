@@ -162,3 +162,8 @@ static func _gimmick(e: EnemyDef, defs: Defs) -> void:
 			e.g_interval_ticks = maxi(1, ms_to_ticks(g["interval_ms"]))
 			e.g_ticks = ms_to_ticks(g["duration_ms"])
 			e.g_speed_bp = g["speed_bp"]
+		"summon":  # 230 §2
+			e.gimmick_type = SimConst.Gimmick.SUMMON
+			e.g_child_index = defs.enemy_by_id[g["child"]].index
+			e.g_count = g["count"]
+			e.g_interval_ticks = maxi(1, ms_to_ticks(g["interval_ms"]))

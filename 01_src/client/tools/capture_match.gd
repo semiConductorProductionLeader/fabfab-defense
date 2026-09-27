@@ -269,7 +269,7 @@ func _add_notch() -> void:
 
 func _populate() -> void:
 	var sim := _screen.session.sim
-	var ids := ["basic", "fast", "tank", "elite", "overheat", "carrier", "boss_scout", "boss_splitter", "boss_mini", "boss_commander", "boss_hacker"]
+	var ids := ["basic", "fast", "tank", "elite", "overheat", "carrier", "boss_scout", "boss_splitter", "boss_mini", "boss_commander", "boss_hacker", "boss_overlord"]
 	for i in ids.size():
 		var loop_id := i % sim.defs.map.loop_paths.size()
 		var e := TestSim.add_enemy(sim, ids[i], loop_id, (i / 2) * 3700 + 500)

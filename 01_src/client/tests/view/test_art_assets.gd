@@ -11,7 +11,7 @@ func test_every_enemy_has_walk_sheet() -> void:
 			continue
 		assert_eq(tex.get_height() % EnemyArt.DIRS, 0, id + " 높이")
 		var fs := EnemyArt.frame_size(tex)
-		var want := 64 if d["is_boss"] and id != "boss_mini" else 48
+		var want := 48 if not d["is_boss"] or id == "boss_mini" else (80 if id == "boss_overlord" else 64)  # 230 §5 최종 보스 80
 		assert_eq(fs, want, id + " 프레임 크기")
 		assert_eq(tex.get_width() % fs, 0, id + " 폭")
 		assert_gte(EnemyArt.frame_count(tex), 2, id + " 프레임 수")
