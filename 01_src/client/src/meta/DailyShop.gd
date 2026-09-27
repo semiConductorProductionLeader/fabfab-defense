@@ -17,9 +17,9 @@ static func seconds_left(now: int, offset: int) -> int:
 	return DAY - posmod(now + offset, DAY)
 
 
-## 날짜·칸 → 0 … n−1. 64비트 정수 곱·나머지·시프트뿐 (Java와 같은 값)
-static func pick(day: int, slot: int, n: int) -> int:
-	var h := posmod(day * 7919 + slot * 104729 + 12345, MOD)
+## 날짜·칸(·새로 고친 횟수 r, 221 §2) → 0 … n−1. 64비트 정수 곱·나머지·시프트뿐 (Java와 같은 값). r = 0이면 85와 같다
+static func pick(day: int, slot: int, n: int, r: int = 0) -> int:
+	var h := posmod(day * 7919 + slot * 104729 + 12345 + r * 1000003, MOD)
 	for i in 3:
 		h = (h * 48271) % MOD
 		h = h ^ (h >> 11)
@@ -30,8 +30,8 @@ static func slots(meta: MetaDefs) -> Array:
 	return meta.raw.get("daily_shop", {}).get("slots", [])
 
 
-## 오늘의 칸들: {slot, cost_kind, cost, kind, count, grade?, unit_id?}
-static func offers(meta: MetaDefs, defs: Defs, day: int) -> Array:
+## 오늘의 칸들: {slot, cost_kind, cost, kind, count, grade?, unit_id?}. 골드 칸만 새로 고친 횟수로 바뀐다 (221 §2)
+static func offers(meta: MetaDefs, defs: Defs, day: int, refresh: int = 0) -> Array:
 	var out := []
 	var ss := slots(meta)
 	for i in ss.size():
@@ -40,7 +40,8 @@ static func offers(meta: MetaDefs, defs: Defs, day: int) -> Array:
 		if s["kind"] == "cards":
 			var pool: Array = defs.units_by_grade[s["grade"]]
 			o["grade"] = s["grade"]
-			o["unit_id"] = (pool[pick(day, i, pool.size())] as UnitDef).id
+			var r := refresh if s["cost_kind"] == "gold" else 0
+			o["unit_id"] = (pool[pick(day, i, pool.size(), r)] as UnitDef).id
 		out.append(o)
 	return out
 
@@ -69,17 +70,56 @@ static func buy(p: Profile, meta: MetaDefs, defs: Defs, now: int, offset: int, s
 	var key := Shop.day_key(now, offset)
 	if not can_buy(p, meta, key, slot):
 		return []
-	var o: Dictionary = offers(meta, defs, day_index(now, offset))[slot]
+	var o: Dictionary = offers(meta, defs, day_index(now, offset), refresh_count(p, key))[slot]
 	match o["cost_kind"]:
 		"gold":
 			p.gold -= o["cost"]
 		"diamonds":
 			p.diamonds -= o["cost"]
-	if p.daily.get("day", "") != key:
-		p.daily = {"day": key, "bought": []}
+	_roll_day(p, key)
 	p.daily["bought"].append(slot)
 	if o["kind"] == "cores":
 		p.cores += o["count"]
 		return [{"kind": "cores", "amount": o["count"]}]
 	p.cards[o["unit_id"]] = p.card_count(o["unit_id"]) + o["count"]
 	return [{"kind": "cards", "amount": o["count"], "unit_id": o["unit_id"]}]
+
+
+static func _roll_day(p: Profile, key: String) -> void:
+	if p.daily.get("day", "") != key:
+		p.daily = {"day": key, "bought": [], "refresh": 0}
+
+
+# ---- 새로 고침 (221 §2) ----
+
+## 오늘 새로 고친 횟수 (다른 날이면 0)
+static func refresh_count(p: Profile, day_key: String) -> int:
+	return int(p.daily.get("refresh", 0)) if p.daily.get("day", "") == day_key else 0
+
+
+## k번째(0부터) 새로 고침 다이아 값. 하루 최대를 넘으면 −1
+static func refresh_cost(meta: MetaDefs, k: int) -> int:
+	var costs: Array = meta.raw.get("daily_shop", {}).get("refresh", {}).get("costs", [])
+	return int(costs[k]) if k >= 0 and k < costs.size() else -1
+
+
+static func refresh_max(meta: MetaDefs) -> int:
+	return meta.raw.get("daily_shop", {}).get("refresh", {}).get("costs", []).size()
+
+
+static func can_refresh(p: Profile, meta: MetaDefs, day_key: String) -> bool:
+	var cost := refresh_cost(meta, refresh_count(p, day_key))
+	return cost >= 0 and p.diamonds >= cost
+
+
+## 다이아를 내고 횟수 +1, 골드 칸의 산 표시를 지운다 (무료·코어 칸은 남김). 못 하면 false (안 바뀜)
+static func refresh(p: Profile, meta: MetaDefs, now: int, offset: int) -> bool:
+	var key := Shop.day_key(now, offset)
+	if not can_refresh(p, meta, key):
+		return false
+	p.diamonds -= refresh_cost(meta, refresh_count(p, key))
+	_roll_day(p, key)
+	p.daily["refresh"] = int(p.daily.get("refresh", 0)) + 1
+	var ss := slots(meta)
+	p.daily["bought"] = p.daily["bought"].filter(func(s: int) -> bool: return s < ss.size() and ss[s]["cost_kind"] != "gold")
+	return true

@@ -26,7 +26,7 @@ var starter_pack_bought := false
 ## 튜토리얼 보상을 받았다 (구현사항 93 §4, 계정 값)
 var tutorial_rewarded := false
 ## 일일 상점 오늘 산 칸 (구현사항 85 §3)
-var daily: Dictionary = {"day": "", "bought": []}
+var daily: Dictionary = {"day": "", "bought": [], "refresh": 0}
 ## 웨이퍼 (판 시작 에너지, 구현사항 119 §2). −1 = 가득(쓴 적 없음). wafer_at = 그 값이 맞았던 유닉스 초
 var wafers := -1
 var wafer_at := 0
@@ -141,6 +141,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	if dl is Dictionary:
 		p.daily["day"] = str(dl.get("day", ""))
 		p.daily["bought"] = _int_list(dl.get("bought"))
+		p.daily["refresh"] = maxi(0, _int(dl, "refresh"))
 	p.wafers = maxi(-1, _int(d, "wafers", -1))
 	p.wafer_at = _int(d, "wafer_at")
 	p.difficulty = clampi(_int(d, "difficulty"), 0, MAX_DIFFICULTY)
