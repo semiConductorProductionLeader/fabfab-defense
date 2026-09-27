@@ -130,6 +130,11 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        // 서버가 닫은 연결(1009·보내기 실패)도 Tomcat은 상대 닫기 프레임까지 계속 읽는다.
+        // 그 메시지가 로비에 가면 disconnected 뒤라 연결이 다시 등록돼 남는다 (209 최종 리뷰 I1)
+        if (!session.isOpen()) {
+            return;
+        }
         Client c = (Client) session.getAttributes().get(CLIENT);
         String text;
         try {

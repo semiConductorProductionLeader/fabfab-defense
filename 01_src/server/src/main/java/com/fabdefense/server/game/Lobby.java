@@ -220,6 +220,11 @@ public class Lobby {
     }
 
     /** 연결이 닫힘: 대기·방에서 빼고, 판이면 재접속 대기 (27 §3). */
+    /** 로비가 아는 연결 수 (테스트·운영 확인) */
+    public int clientCount() {
+        return clients.size();
+    }
+
     public void disconnected(Client c) {
         State st;
         // 빼기와 대기 정리를 한 잠금 안에서: 사이에 매칭이 끼면 끊긴 쪽과 peer_left 없는 판이 생긴다 (25 §2)
