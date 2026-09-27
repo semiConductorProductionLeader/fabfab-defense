@@ -1,0 +1,8 @@
+# tools/build_social_auth_ios.sh 가 받는/만드는 것 (결과물은 addons/fab_social_auth_ios/bin/ 에 들어간다)
+godot-cpp/
+build/
+.venv/
+extension_api.json
+.sconsign*.dblite
+src/*.o
+src/*.os

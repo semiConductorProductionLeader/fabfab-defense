@@ -28,6 +28,8 @@ func _lobby(server: bool) -> LobbyScreen:
 	rng.seed = 5
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
 	c.profile.settings["guide_done"] = true
+	# 시작 로그인 판은 test_start_login_flow가 본다 (201 §2): 타이틀 → 로비
+	c.profile.settings["start_login_done"] = true
 	c.social = FakeSocialAuth.new()
 	c.connection_factory = func() -> ServerConnection: return FakeServerConnection.new()
 	app = App.new()

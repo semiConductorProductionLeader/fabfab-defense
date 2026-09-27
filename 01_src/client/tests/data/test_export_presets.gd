@@ -46,6 +46,9 @@ func test_release_preset_matches_debug_identity() -> void:
 	assert_true(_filters(cfg.get_value(_section("Android Release"), "exclude_filter")).has("dev_server.txt"))
 
 
+const IOS_EXT := "addons/fab_social_auth_ios/*"
+
+
 func _filters(v: Variant) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in String(v).split(","):
@@ -118,8 +121,21 @@ func test_ios_preset_matches_android_debug() -> void:
 	var s := _section("iOS")
 	assert_ne(s, "", "iOS 프리셋")
 	assert_eq(cfg.get_value(s, "platform"), "iOS")
-	for k in ["export_filter", "include_filter", "exclude_filter"]:
+	for k in ["export_filter", "include_filter"]:
 		assert_eq(cfg.get_value(s, k), cfg.get_value(_section("Android"), k), k)
+	# 빼는 파일도 같다 — iOS 로그인 확장(201 §4)만 안드로이드에서 뺀다
+	var ios_ex := _filters(cfg.get_value(s, "exclude_filter"))
+	assert_false(ios_ex.has(IOS_EXT), "iOS는 확장을 넣는다")
+	ios_ex.append(IOS_EXT)
+	for n in ["Android", "Android Emulator", "Android Release"]:
+		var ex := _filters(cfg.get_value(_section(n), "exclude_filter"))
+		assert_true(ex.has(IOS_EXT), "%s는 iOS 확장을 뺀다" % n)
+	assert_eq(Array(ios_ex).filter(func(f: String) -> bool: return f != "dev_server.txt"),
+		Array(_filters(cfg.get_value(_section("Android"), "exclude_filter"))))
 	var o := s + ".options"
+	# 애플 로그인 권한 (201 §4)
+	var ent := String(cfg.get_value(o, "entitlements/additional", ""))
+	assert_string_contains(ent, "<key>com.apple.developer.applesignin</key>")
+	assert_string_contains(ent, "<string>Default</string>")
 	assert_eq(cfg.get_value(o, "application/bundle_identifier"), cfg.get_value(_section("Android") + ".options", "package/unique_name"))
 	assert_eq(cfg.get_value(o, "application/app_store_team_id"), "DSA4DYT4R4")

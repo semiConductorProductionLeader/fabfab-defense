@@ -333,3 +333,7 @@ ACCOUNT_SWITCH_CONFIRM,이 계정에 저장된 진행이 있어요. 그 진행�
 ACCOUNT_SWITCH_OK,계정을 바꿨어요,Switched account,アカウントを切り替えました
 PASS_REWARDS,패스 보상,Pass rewards,パス報酬
 REWARD_XP_FIRST,패스 경험치 +{n} (오늘 첫 판 +{b}),Pass XP +{n} (first match today +{b}),パス経験値 +{n}（今日の初回 +{b}）
+LOGIN_GOOGLE,구글로 시작,Continue with Google,Googleで始める
+LOGIN_APPLE,애플로 시작,Continue with Apple,Appleで始める
+LOGIN_GUEST,게스트로 시작,Play as guest,ゲストで始める
+LOGIN_BUSY,로그인 중…,Signing in…,ログイン中…

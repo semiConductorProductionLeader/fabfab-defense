@@ -4,6 +4,9 @@ extends Control
 ## 하늘 → 구름(뒤층) → 마을 → 김·드론·깜빡임(앞층) + 흔들리는 게임 이름 + 숨 쉬는 "터치해서 시작" 버튼. 아무 곳이나 누르면 로비.
 
 signal start_pressed
+## 시작 로그인 판 (201 §2): 제공자 버튼 / 게스트
+signal login_pressed(provider: String)
+signal guest_pressed
 
 ## "터치해서 시작" 버튼 윗변 ~ 화면 아래끝 거리
 const TAP_BOTTOM := 420.0
@@ -38,6 +41,10 @@ const TITLE_BOB_SEC := 3.0
 ## 글자 로고 확대 (145 §2), 엠블럼 아래끝과 겹치는 만큼
 const WORD_SCALE := 3.0
 const WORD_OVERLAP := 30.0
+## 시작 로그인 판 (201 §2): 버튼 크기·간격, 판 아래끝 = "터치해서 시작" 버튼 아래끝
+const LOGIN_BTN := Vector2(720, 130)
+const LOGIN_GAP := 24.0
+const LOGIN_FONT := 46
 
 ## 하늘 층 (층이 없으면 한 장 그림)
 var _bg: TextureRect
@@ -59,6 +66,13 @@ var _content: Control
 var _tap: Label
 ## "터치해서 시작" 주황 버튼 (그림 위에서 눈에 띄게)
 var tap_pill: Panel
+## 시작 로그인 판 (show_login 전에는 숨김)
+var login_panel: Control
+var login_buttons: Array[Button] = []
+var guest_button: Button
+var login_busy_label: Label
+var toast: Toast
+var confirm: ConfirmOverlay
 ## 버튼을 가로지르는 빛줄기
 var shine: ColorRect
 ## 글자 양옆에서 통통 튀는 칩
@@ -130,6 +144,55 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 		logo.add_child(word)
 		title_label.visible = false
 	_build_tap()
+	login_panel = Control.new()
+	login_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	login_panel.visible = false
+	_content.add_child(login_panel)
+	toast = Toast.new(Vector2(140, 1100))
+	add_child(toast)
+	confirm = ConfirmOverlay.new()
+	add_child(confirm)
+
+
+## 시작 로그인 판을 연다 (201 §2): providers 순서대로 위에서부터, 맨 아래 게스트
+func show_login(providers: Array) -> void:
+	for c in login_panel.get_children():
+		c.queue_free()
+	login_buttons.clear()
+	var n := providers.size() + 1
+	var h := n * LOGIN_BTN.y + (n - 1) * LOGIN_GAP
+	login_panel.size = Vector2(LOGIN_BTN.x, h)
+	var x := 0.0
+	for i in providers.size():
+		var p: String = providers[i]
+		var b := UiKit.button(login_panel, Vector2(x, i * (LOGIN_BTN.y + LOGIN_GAP)), LOGIN_BTN, tr("LOGIN_APPLE" if p == "apple" else "LOGIN_GOOGLE"), LOGIN_FONT, "apple_logo" if p == "apple" else "")
+		b.pressed.connect(func() -> void: login_pressed.emit(p))
+		login_buttons.append(b)
+	guest_button = UiKit.button(login_panel, Vector2(x, h - LOGIN_BTN.y), LOGIN_BTN, tr("LOGIN_GUEST"), LOGIN_FONT, "", &"TealButton")
+	guest_button.pressed.connect(func() -> void: guest_pressed.emit())
+	login_busy_label = UiKit.label(login_panel, Vector2(0, -90), Vector2(LOGIN_BTN.x, 80), 40, HORIZONTAL_ALIGNMENT_CENTER)
+	login_busy_label.text = tr("LOGIN_BUSY")
+	login_busy_label.add_theme_color_override("font_color", Color.WHITE)
+	login_busy_label.add_theme_color_override("font_outline_color", UiTheme.INK)
+	login_busy_label.add_theme_constant_override("outline_size", 12)
+	login_busy_label.visible = false
+	_place_login()
+	login_panel.visible = true
+	tap_pill.visible = false
+
+
+## 로그인 중: 버튼을 끄고 "로그인 중…"
+func set_login_busy(busy: bool) -> void:
+	for b in login_buttons + [guest_button]:
+		if b != null:
+			b.disabled = busy
+	if login_busy_label != null:
+		login_busy_label.visible = busy
+
+
+## 판 아래끝을 "터치해서 시작" 버튼 아래끝에 맞춘다 (긴 화면도 아래끝 기준, 43 §3-1)
+func _place_login() -> void:
+	login_panel.position = Vector2((size.x - login_panel.size.x) / 2.0, tap_pill.position.y + TAP_SIZE.y - login_panel.size.y)
 
 
 func _build_tap() -> void:
@@ -188,6 +251,7 @@ func _process(delta: float) -> void:
 ## 배경 층과 게임 이름 흔들림을 진행 (테스트가 직접 부른다)
 func advance(delta: float) -> void:
 	_time += delta
+	toast.advance(delta)
 	ambient_back.advance(delta)
 	ambient.advance(delta)
 	logo.position.y = LOGO_Y + TITLE_BOB * sin(TAU * _time / TITLE_BOB_SEC)
@@ -224,9 +288,13 @@ func fit_height(h: float) -> void:
 	_content.position.y = (h - 1920.0) / 2.0
 	# 배경은 화면을 덮게 늘어나 언덕이 아래끝에 붙는다 → 패널도 아래끝 기준 (43 §3-1)
 	tap_pill.position.y = h - TAP_BOTTOM - _content.position.y
+	_place_login()
 
 
 func tap() -> void:
+	# 로그인 판이 열리면 바탕을 눌러도 시작하지 않는다 (201 §2)
+	if login_panel.visible:
+		return
 	start_pressed.emit()
 
 

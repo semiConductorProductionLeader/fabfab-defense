@@ -1,0 +1,29 @@
+#!/usr/bin/env python
+# iOS 로그인 GDExtension (구현사항 201 §3). tools/build_social_auth_ios.sh 가 부른다.
+# 인자: platform=ios arch=arm64 target=template_debug|template_release custom_api_file=extension_api.json
+env = SConscript("godot-cpp/SConstruct")
+
+# ARC. 시스템 프레임워크 링크는 소스의 .linker_option (LC_LINKER_OPTION) 으로 한다.
+# (godot-cpp 자체 빌드에는 섞이지 않게 이 라이브러리에만 준다)
+env.Append(CPPPATH=["src/"])
+
+if env["platform"] == "ios":
+    # 정적 라이브러리 (빌드 스크립트가 godot-cpp 와 합쳐 xcframework 로 만든다)
+    lib = env.StaticLibrary(
+        "build/libfab_social_auth.ios.{}.a".format(env["target"]),
+        source=["src/fab_social_auth.mm"],
+        CCFLAGS=env["CCFLAGS"] + ["-fobjc-arc"],
+    )
+else:
+    # macOS: 빈 확장 (싱글톤 없음). 편집기·테스트가 오류 없이 읽게 한다.
+    name = "fab_social_auth.macos.{}".format(env["target"])
+    lib = env.SharedLibrary(
+        "../../addons/fab_social_auth_ios/bin/{0}.framework/{0}".format(name),
+        source=[env.SharedObject("src/fab_social_auth.macos.{}.os".format(env["target"]), "src/fab_social_auth.mm",
+                                 CCFLAGS=env["CCFLAGS"] + ["-fobjc-arc"])],
+        SHLIBPREFIX="",
+        SHLIBSUFFIX="",
+        LINKFLAGS=env["LINKFLAGS"] + ["-Wl,-install_name,@rpath/{0}.framework/{0}".format(name)],
+    )
+env.NoCache(lib)
+Default(lib)
