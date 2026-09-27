@@ -5,7 +5,7 @@ extends SocialAuth
 
 ## 구글 클라우드 iOS 클라이언트 ID (비밀이 아니다 — 토큰의 aud). 서버 AUTH_GOOGLE_CLIENT_IDS에도 넣는다.
 ## 비어 있으면 구글 버튼을 뺀다 (콘솔 등록 전에도 애플은 된다)
-const GOOGLE_IOS_CLIENT_ID := ""
+const GOOGLE_IOS_CLIENT_ID := "886303040048-cc777323h7ni9n71q4v9soubpl19v04r.apps.googleusercontent.com"
 
 var _plugin: Object
 var _google_client_id: String

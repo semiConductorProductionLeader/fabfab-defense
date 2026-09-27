@@ -35,6 +35,8 @@ func _cb(ok: bool, value: String) -> void:
 func test_providers_apple_first_and_google_needs_client_id() -> void:
 	assert_eq(IosSocialAuth.new(plugin, CID).providers(), ["apple", "google"], "애플 심사: 애플도, 먼저")
 	assert_eq(IosSocialAuth.new(plugin, "").providers(), ["apple"], "iOS 클라이언트 id 전에는 애플만")
+	assert_eq(IosSocialAuth.new(plugin).providers(), ["apple", "google"], "기본 빌드는 등록한 iOS 클라이언트 id로 구글도")
+	assert_true(IosSocialAuth.GOOGLE_IOS_CLIENT_ID.ends_with(".apps.googleusercontent.com"))
 
 
 func test_apple_passes_raw_nonce() -> void:

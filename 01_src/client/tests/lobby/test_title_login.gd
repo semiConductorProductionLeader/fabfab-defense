@@ -36,13 +36,13 @@ func test_show_login_buttons_in_provider_order_then_guest() -> void:
 	assert_eq(_pressed, ["google", "guest"])
 
 
-func test_apple_button_has_apple_logo() -> void:
+func test_login_buttons_have_brand_logos() -> void:
 	var t := _title()
 	t.show_login(["apple", "google"])
 	var apple: UiButton = t.login_buttons[0]
 	assert_not_null(apple.icon_tex, "애플로 시작에 애플 로고")
 	assert_eq(apple.icon_tex.resource_path, UiKit.ICON_DIR + "apple_logo.png")
-	assert_null((t.login_buttons[1] as UiButton).icon_tex, "구글은 아직 그림 없음")
+	assert_eq((t.login_buttons[1] as UiButton).icon_tex.resource_path, UiKit.ICON_DIR + "google_logo.png", "구글로 시작에 G 로고")
 	var lp := apple.layout_parts()
 	assert_gt((lp["icon"] as Rect2).size.x, 0.0, "로고가 글자와 함께 보인다")
 

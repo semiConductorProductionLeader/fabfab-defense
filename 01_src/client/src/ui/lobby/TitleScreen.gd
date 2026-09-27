@@ -165,7 +165,7 @@ func show_login(providers: Array) -> void:
 	var x := 0.0
 	for i in providers.size():
 		var p: String = providers[i]
-		var b := UiKit.button(login_panel, Vector2(x, i * (LOGIN_BTN.y + LOGIN_GAP)), LOGIN_BTN, tr("LOGIN_APPLE" if p == "apple" else "LOGIN_GOOGLE"), LOGIN_FONT, "apple_logo" if p == "apple" else "")
+		var b := UiKit.button(login_panel, Vector2(x, i * (LOGIN_BTN.y + LOGIN_GAP)), LOGIN_BTN, tr("LOGIN_APPLE" if p == "apple" else "LOGIN_GOOGLE"), LOGIN_FONT, "apple_logo" if p == "apple" else "google_logo")
 		b.pressed.connect(func() -> void: login_pressed.emit(p))
 		login_buttons.append(b)
 	guest_button = UiKit.button(login_panel, Vector2(x, h - LOGIN_BTN.y), LOGIN_BTN, tr("LOGIN_GUEST"), LOGIN_FONT, "", &"TealButton")
