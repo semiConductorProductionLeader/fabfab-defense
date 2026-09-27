@@ -1,6 +1,7 @@
 #!/bin/bash
 # 게임 소개 페이지 + 개인정보처리방침을 GitHub Pages 저장소에 올린다 (구현사항 147 §4).
-#   / → 01_src/store/site_index.html, /privacy/ → privacy_policy.html, /img/ → 아이콘·대표 그래픽·스크린샷
+#   / → 01_src/store/site_index.html, /privacy/ → privacy_policy.html, /terms/ → terms.html, /refund/ → refund_policy.html (223 §3),
+#   /img/ → 아이콘·대표 그래픽·스크린샷
 # 게임 저장소는 올리지 않는다. 페이지 저장소만 따로 clone해서 바꾼다.
 # 사용: tools/publish_site.sh [--dry-run]   (--dry-run: 올리지 않고 만든 폴더만 알려 준다)
 set -euo pipefail
@@ -10,9 +11,11 @@ STORE="$(cd .. && pwd)/store"
 TMP="$(mktemp -d)"
 gh repo clone "$REPO" "$TMP" -- -q
 find "$TMP" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-mkdir -p "$TMP/privacy" "$TMP/img"
+mkdir -p "$TMP/privacy" "$TMP/terms" "$TMP/refund" "$TMP/img"
 cp "$STORE/site_index.html" "$TMP/index.html"
 cp "$STORE/privacy_policy.html" "$TMP/privacy/index.html"
+cp "$STORE/terms.html" "$TMP/terms/index.html"
+cp "$STORE/refund_policy.html" "$TMP/refund/index.html"
 cp "$STORE/icon_512.png" "$STORE"/feature_*.png "$TMP/img/"
 cp -R "$STORE/screens" "$TMP/img/screens"
 if [ "${1:-}" = "--dry-run" ]; then

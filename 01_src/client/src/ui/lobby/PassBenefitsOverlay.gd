@@ -4,8 +4,8 @@ extends Overlay
 ## 30단계 최종 보상 미리보기, 구매 버튼. 숫자는 모두 meta.json에서 센다 (LobbyModel.pass_benefits).
 ## 구매는 전과 같은 lobby.request_purchase("pass_premium") (남은 날이 적으면 확인 창도 그대로).
 
-const PANEL_POS := Vector2(90, 300)
-const PANEL_SIZE := Vector2(900, 1280)
+const PANEL_POS := Vector2(90, 270)
+const PANEL_SIZE := Vector2(900, 1340)  # 223 §4-1: 구매 버튼 아래 청약철회 안내 두 줄 (전 1280)
 const VALUE_Y := 96.0
 const ROW_Y := 256.0
 const ROW_H := 128.0
@@ -19,6 +19,8 @@ var ctx: MetaContext
 var lobby: LobbyScreen
 var value_label: Label
 var buy_button: Button
+## 223 §4-1: 구매 버튼 아래 청약철회 안내
+var purchase_notice: Label
 ## 혜택 줄 [제목, 설명] 라벨
 var rows: Array = []
 ## 열 때 프리미엄이었나 — 없음 → 있음으로 바뀔 때만 닫는다 (보유자가 내용을 다시 보는 중엔 안 닫음)
@@ -49,6 +51,14 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	buy_button = UiKit.button(panel, BUY_POS, BUY, "", 40, "pass_crown", &"PurpleButton")
 	(buy_button as UiButton).icon_px = 64
 	buy_button.pressed.connect(func() -> void: lobby.request_purchase("pass_premium"))
+	var ny := BUY_POS.y + BUY.y + 6
+	purchase_notice = UiKit.label(panel, Vector2(40, ny), Vector2(PANEL_SIZE.x - 80, PANEL_SIZE.y - ny - 12), 22,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	purchase_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	purchase_notice.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	purchase_notice.modulate = Color(1, 1, 1, 0.7)
+	purchase_notice.text = tr("PURCHASE_NOTICE")
+	UiKit.fit_wrap(purchase_notice, 22, purchase_notice.size.y)
 	ctx.profile_changed.connect(_on_profile_changed)
 
 

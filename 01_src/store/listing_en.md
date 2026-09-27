@@ -1,4 +1,5 @@
 # Store listing — English (en-US)
+> 출시 빌드(운영 서버 `wss://` — 온라인 매칭·실제 결제·로그인) 기준 (223 §1). 테스트 빌드 안내 문단은 뺐다. 광고 SDK가 없어 광고 보상은 광고 없이 바로 — AdMob을 붙이면 "■ Play your way"의 광고 줄을 고친다.
 > Play Console → Grow → Store presence → Main store listing → Manage translations → English. Copy only the body under each `##`.
 > Length check: `python3 01_src/client/tools/check_store.py`
 
@@ -9,8 +10,6 @@ FabFab Defense: Co-op TD
 Grow chips with ore buddies! Real-time co-op tower defense for two.
 
 ## 자세한 설명
-[Closed test build] Co-op currently pairs you with a recorded partner; online matchmaking with friends and random players is coming soon. Shop purchases and ad rewards are free test versions — no real payments or ads.
-
 Enemy robots are storming a semiconductor factory where ores and parts come to life!
 Defend it together with a friend — or on your own.
 
@@ -18,6 +17,7 @@ Defend it together with a friend — or on your own.
 • Split a figure-8 map and guard your half together.
 • Enemies from both loops pass through the shared lane in the middle. Grab the best spots and help your partner!
 • Both players get every kill reward — no last-hit racing, just teamwork.
+• Random match with new partners, or share a room code to play with a friend.
 • Send quick emotes like "Help!" and "Nice!"
 
 ■ Spin, combine, grow
@@ -33,11 +33,18 @@ Defend it together with a friend — or on your own.
 • Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
 • One run takes about 12–15 minutes — perfect for a quick session.
 
+■ Play your way
+• Free to play. Some items, such as diamonds, can be bought with in-app purchases.
+• Box drop rates are shown in the game under "Odds".
+• No forced ads. Ad rewards are currently granted right away without watching an ad.
+• Link your Apple or Google account to continue on another device.
+
 Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-Closed test 0.9.0
-• This is a test build. Co-op runs with a recorded partner; online matchmaking opens in the next build.
-• Shop purchases and ad rewards are test-only — no real payments or ads.
-• Please send bugs and feedback through the tester page.
+0.9.0
+• Online co-op matchmaking is live (random match, or room codes for friends).
+• In-app purchases are here. Restore purchases, Terms and Refund Policy are in Settings.
+• Link your Apple or Google account to continue on other devices.
+• Send bugs and feedback to rlaxodn5235@gmail.com.
