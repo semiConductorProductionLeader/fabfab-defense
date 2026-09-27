@@ -92,6 +92,34 @@ func test_guest_has_progress() -> void:
 	assert_true(c.guest_has_progress())
 
 
+## 최종 리뷰 M2: 10g 전 설치는 안내 기록 없이 구매·재화·유닛만 있을 수 있다 → 묻지 않고 바꾸면 잃는다
+func test_guest_has_progress_counts_any_meta_progress() -> void:
+	var cases := {
+		"gold": func(p: Profile) -> void: p.gold += 1,
+		"diamonds": func(p: Profile) -> void: p.diamonds += 5,
+		"cards": func(p: Profile) -> void: p.cards["u1"] = 3,
+		"unit_levels": func(p: Profile) -> void: p.unit_levels["u1"] = 2,
+		"facility_levels": func(p: Profile) -> void: p.facility_levels["f1"] = 1,
+		"ad_free": func(p: Profile) -> void: p.ad_free = true,
+		"starter_pack": func(p: Profile) -> void: p.starter_pack_bought = true,
+		"pass": func(p: Profile) -> void: p.pass_state["xp"] = 10,
+		"first_match": func(p: Profile) -> void: p.first_match_day = "2026-09-27",
+	}
+	for k in cases:
+		var c := _ctx()
+		(cases[k] as Callable).call(c.profile)
+		assert_true(c.guest_has_progress(), k)
+
+
+func test_device_only_changes_are_not_progress() -> void:
+	var c := _ctx()
+	c.profile.settings["lang"] = "en"
+	c.profile.settings["start_login_done"] = true
+	c.profile.rev = 9
+	c.profile.wafer_at = 123
+	assert_false(c.guest_has_progress(), "설정·rev·웨이퍼 시계는 진행이 아니다")
+
+
 func test_new_link_finishes() -> void:
 	var conns := []
 	var c := _server_ctx(conns)
