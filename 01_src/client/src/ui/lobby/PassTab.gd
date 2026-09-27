@@ -62,6 +62,11 @@ const SPARKLE_PERIOD := 1.6
 const FINAL_GAP := 16
 const FINAL_H := 260
 const FINAL_ICON := 96
+## 219 §4: 최종 판 아래 보너스 상자 판
+const BONUS_GAP := 16
+const BONUS_H := 200
+const BONUS_ICON := 96
+const BONUS_COUNT_W := 150
 ## 189 §4-3: 모두 받기 버튼 (목록 창 아래 끝 − CLAIM_ALL_GAP), 배지, 보일 때 목록 아래 여백
 const CLAIM_ALL := Vector2(560, 120)
 const CLAIM_ALL_GAP := 24.0
@@ -92,6 +97,11 @@ var premium_buttons: Array[Button] = []
 var final_panel: Panel
 var final_button: Button
 var final_items: Array = []
+## 보너스 상자 판 (219 §4): 판·제목·설명·받은 수/최대. 보너스가 없는 데이터면 null
+var bonus_panel: Panel
+var bonus_title: Label
+var bonus_desc: Label
+var bonus_count: Label
 ## 칸: {root, glow, panel, frame, crown, sparkle, icon, name, amount, button, lock, check}
 var _cells := {}
 ## 프리미엄 칸 반짝 (185 §4-1)
@@ -194,7 +204,7 @@ func _build_list() -> void:
 	scroll.add_child(list)
 	var w := scroll.size.x
 	var tiers: int = ctx.meta.raw["pass"]["tiers"]
-	list.custom_minimum_size = Vector2(w, LIST_PAD * 2 + tiers * ROW_H + FINAL_GAP + FINAL_H)
+	list.custom_minimum_size = Vector2(w, _list_h(false))
 	# 가운데 진행 줄: 홈(첫 줄 위 끝 ~ 마지막 동그라미) + 채움
 	var cx := w / 2.0
 	var track := _bar(list, Rect2(cx - TRACK_W / 2.0, LIST_PAD, TRACK_W, row_center_y(tiers) - LIST_PAD), TRACK_BG)
@@ -225,7 +235,42 @@ func _build_list() -> void:
 	final_button.add_theme_stylebox_override(&"pressed", StyleBoxEmpty.new())
 	final_button.pressed.connect(func() -> void: lobby.open_pass_benefits())
 	final_panel.add_child(final_button)
+	if not SeasonPass._bonus(ctx.meta).is_empty():
+		_build_bonus(Rect2(CELL_X, fr.end.y + BONUS_GAP, fr.size.x, BONUS_H))
 	_build_claim_all()
+
+
+## 보너스 상자 판 (219 §4): 남색 젤리, 왼쪽 일반 상자, 제목·설명, 오른쪽 받은 수/최대. 누르는 것은 없다
+func _build_bonus(r: Rect2) -> void:
+	var b := SeasonPass._bonus(ctx.meta)
+	bonus_panel = _kit_panel(list, r.position, r.size, "btn_teal")
+	bonus_panel.name = "BonusPanel"
+	var face_h := r.size.y - 20  # 젤리 아래 턱 위 (159 §5)
+	_icon(bonus_panel, Vector2(24, (face_h - BONUS_ICON) / 2.0), BONUS_ICON, LobbyModel.pass_item_icon({"kind": "box", "id": "normal"}))
+	var tx := 24 + BONUS_ICON + 20
+	var tw := r.size.x - tx - BONUS_COUNT_W - 24
+	bonus_title = UiKit.label(bonus_panel, Vector2(tx, 22), Vector2(tw, 56), 36, HORIZONTAL_ALIGNMENT_LEFT)
+	bonus_title.theme_type_variation = &"ButtonLabel"
+	bonus_title.add_theme_color_override("font_color", GOLD)
+	bonus_title.text = tr("PASS_BONUS_TITLE")
+	UiKit.fit(bonus_title, 36)
+	bonus_desc = UiKit.label(bonus_panel, Vector2(tx, 88), Vector2(tw, 48), 26, HORIZONTAL_ALIGNMENT_LEFT)
+	bonus_desc.theme_type_variation = &"ButtonLabel"
+	bonus_desc.text = tr("PASS_BONUS_DESC").format({"n": int(b["xp"])})
+	UiKit.fit(bonus_desc, 26)
+	bonus_count = UiKit.label(bonus_panel, Vector2(r.size.x - BONUS_COUNT_W - 24, 0), Vector2(BONUS_COUNT_W, face_h), 40,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	bonus_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bonus_count.theme_type_variation = &"ButtonLabel"
+
+
+## 목록 높이: 단계 줄 + 최종 판 + 보너스 판(있으면) + 모두 받기 여백(보일 때)
+func _list_h(claim_all_shown: bool) -> float:
+	var tiers: int = ctx.meta.raw["pass"]["tiers"]
+	var h := LIST_PAD * 2 + tiers * ROW_H + FINAL_GAP + FINAL_H
+	if not SeasonPass._bonus(ctx.meta).is_empty():
+		h += BONUS_GAP + BONUS_H
+	return h + (CLAIM_ALL_PAD if claim_all_shown else 0)
 
 
 ## 모두 받기 (189 §4-3): 목록 창 아래 가운데에 뜬 초록 버튼 + 오른쪽 위 빨간 배지 (메시지 함 배지 모양, 179 §4)
@@ -382,11 +427,17 @@ func refresh() -> void:
 	var tiers: int = ctx.meta.raw["pass"]["tiers"]
 	time_label.text = tr("PASS_LEFT").format({"t": LobbyModel.time_left_text(s["seconds_left"])})
 	UiKit.fit(time_label, 30)
-	# 경험치 막대 (183 §3-2): 다음 단계까지, 최대면 가득
+	# 경험치 막대 (183 §3-2): 다음 단계까지, 최대면 가득. 30단계 뒤는 다음 보너스 상자까지 (219 §4)
 	var r: int = s["tier"]
 	var frac := 1.0 if r >= tiers else float(s["xp_in_tier"]) / float(s["xp_per_tier"])
-	xp_clip.size.x = 0.0 if frac <= 0.0 else floorf(UnitsTab.FILL_START + (XP_BAR.x - UnitsTab.FILL_START) * minf(1.0, frac))
+	var bar_frac := frac
 	xp_text.text = tr("UPGRADE_MAX") if r >= tiers else "%d/%d" % [s["xp_in_tier"], s["xp_per_tier"]]
+	if r >= tiers:
+		var bp := SeasonPass.bonus_progress(p, ctx.meta, now)
+		if int(bp["need"]) > 0:
+			bar_frac = float(bp["xp"]) / float(bp["need"])
+			xp_text.text = tr("PASS_BONUS_BAR").format({"a": bp["xp"], "b": bp["need"]})
+	xp_clip.size.x = 0.0 if bar_frac <= 0.0 else floorf(UnitsTab.FILL_START + (XP_BAR.x - UnitsTab.FILL_START) * minf(1.0, bar_frac))
 	var next := mini(tiers, r + 1)
 	xp_node_label.text = str(next)
 	xp_node.texture = load(NODE_ON if r >= tiers else NODE_OFF)
@@ -420,7 +471,10 @@ func refresh() -> void:
 	claim_all_button.disabled = _claim_all_waiting
 	claim_all_label.text = "99+" if n > 99 else str(n)
 	UiKit.fit(claim_all_label, 28)
-	list.custom_minimum_size.y = LIST_PAD * 2 + tiers * ROW_H + FINAL_GAP + FINAL_H + (CLAIM_ALL_PAD if n > 0 else 0)
+	list.custom_minimum_size.y = _list_h(n > 0)
+	if bonus_panel != null:
+		bonus_count.text = "%d/%d" % [int(p.pass_state.get("bonus_claimed", 0)), int(SeasonPass._bonus(ctx.meta)["max"])]
+		UiKit.fit(bonus_count, 40)
 
 
 ## locked_premium: 프리미엄 줄인데 안 삼 → 받기 전 칸에 자물쇠 (도달 전 "잠김" 칸도, 183 §3-6)

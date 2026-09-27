@@ -28,6 +28,8 @@ public final class ProfileDoc {
     public boolean passPremium;
     public List<Long> claimedFree = new ArrayList<>();
     public List<Long> claimedPremium = new ArrayList<>();
+    /** 이번 시즌에 받은 보너스 상자 수 (219 §2) */
+    public long passBonusClaimed;
     public String adsDay = "";
     public Map<String, Long> adCounts = new LinkedHashMap<>();
     public boolean adFree;
@@ -85,6 +87,7 @@ public final class ProfileDoc {
             p.passPremium = bool(ps, "premium");
             p.claimedFree = numList(ps.get("claimed_free"));
             p.claimedPremium = numList(ps.get("claimed_premium"));
+            p.passBonusClaimed = Math.max(0, num(ps, "bonus_claimed", 0));
         }
         JsonNode ad = d.get("ads");
         if (ad != null && ad.isObject()) {
@@ -136,6 +139,7 @@ public final class ProfileDoc {
         pass.put("premium", passPremium);
         pass.put("claimed_free", List.copyOf(claimedFree));
         pass.put("claimed_premium", List.copyOf(claimedPremium));
+        pass.put("bonus_claimed", passBonusClaimed);
         Map<String, Object> ads = new LinkedHashMap<>();
         ads.put("day", adsDay);
         ads.put("counts", new LinkedHashMap<>(adCounts));

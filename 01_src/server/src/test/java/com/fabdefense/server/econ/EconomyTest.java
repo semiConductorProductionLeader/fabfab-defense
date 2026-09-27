@@ -445,6 +445,27 @@ class EconomyTest {
         assertEquals(1, verifier.seen.size());
     }
 
+    /** 219 §2: 단계 칸을 모두 받았고 보너스만 남았을 때 모두 받기는 DENIED가 아니다 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void passClaimAllBonusOnly() {
+        eco.profile("A");
+        var sp = store.profiles.get("A");
+        StringBuilder free = new StringBuilder();
+        for (int t = 1; t <= 30; t++) {
+            free.append(t == 1 ? "" : ",").append(t);
+        }
+        long season = MetaRules.seasonIndex(TestEcon.DATA, now / 1000);
+        String data = sp.data().replaceFirst("\"pass\":\\{[^}]*\\}", "\"pass\":{\"season\":" + season
+                + ",\"xp\":3500,\"premium\":false,\"claimed_free\":[" + free + "],\"claimed_premium\":[],\"bonus_claimed\":0}");
+        store.profiles.put("A", new com.fabdefense.server.game.AccountStore.StoredProfile(sp.rev(), data));
+        Map<String, Object> c = send("A", "{'id':1,'op':'pass_claim_all'}");
+        assertEquals(true, c.get("ok"), String.valueOf(c));
+        assertEquals(2, ((List<Map<String, Object>>) c.get("items")).size());
+        assertEquals(1L, ((Map<?, ?>) data(c).get("pass")).get("bonus_claimed"));
+        assertEquals("DENIED", send("A", "{'id':2,'op':'pass_claim_all'}").get("code"));
+    }
+
     /** 189 §2-1·§4-2: 같은 날 두 번째 판은 보너스 없음, 모두 받기는 한 요청 */
     @Test
     @SuppressWarnings("unchecked")

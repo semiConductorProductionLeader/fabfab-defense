@@ -49,7 +49,7 @@ var attendance_count := 0
 
 
 static func _default_pass() -> Dictionary:
-	return {"season": -1, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []}
+	return {"season": -1, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": [], "bonus_claimed": 0}
 
 
 static func _default_settings() -> Dictionary:
@@ -128,6 +128,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.pass_state["premium"] = ps.get("premium", false) == true
 		p.pass_state["claimed_free"] = _int_list(ps.get("claimed_free"))
 		p.pass_state["claimed_premium"] = _int_list(ps.get("claimed_premium"))
+		p.pass_state["bonus_claimed"] = maxi(0, _int(ps, "bonus_claimed"))
 	var ad: Variant = d.get("ads")
 	if ad is Dictionary:
 		p.ads["day"] = str(ad.get("day", ""))

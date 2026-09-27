@@ -106,6 +106,7 @@ func test_guest_has_progress_counts_any_meta_progress() -> void:
 		"first_match": func(p: Profile) -> void: p.first_match_day = "2026-09-27",
 		"first_win": func(p: Profile) -> void: p.first_win_day = "2026-09-27",
 		"attendance": func(p: Profile) -> void: p.attendance_count = 1,
+		"pass_bonus": func(p: Profile) -> void: p.pass_state["bonus_claimed"] = 1,
 	}
 	for k in cases:
 		var c := _ctx()

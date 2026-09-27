@@ -253,6 +253,9 @@ PASS_BEN_LEGEND_SUB,최종 보상 포함,Incl. the final reward,最終報酬を�
 PASS_BEN_CORES,퀀텀 코어 {n}개,{n} Cores,Qコア{n}個
 PASS_BEN_CORES_SUB,상자 확정분 포함,Incl. guaranteed box cores,ボックス確定分を含む
 PASS_BUY_PRICE,{price} 구매,Buy {price},{price}で購入
+PASS_BONUS_TITLE,보너스 상자,Bonus box,ボーナスボックス
+PASS_BONUS_DESC,최종 보상 뒤 경험치 {n}마다 하나,One per {n} XP after the final reward,最終報酬の後、経験値{n}ごとに1つ
+PASS_BONUS_BAR,보너스 {a}/{b},Bonus {a}/{b},ボーナス {a}/{b}
 PRICE_DIAMONDS,다이아 {n},{n} diamonds,ダイヤ {n}
 QUIT_CONFIRM,게임을 끝낼까요?,Quit the game?,ゲームを終了しますか？
 MENU,메뉴,Menu,メニュー

@@ -153,6 +153,17 @@ class ProfileDocTest {
         assertEquals(0L, bad.attendanceCount, "음수는 0");
     }
 
+    /** 219 §2 */
+    @Test
+    void passBonusClaimedRoundTrip() {
+        ProfileDoc p = ProfileDoc.fromJson(tree("{\"pass\":{\"season\":1,\"xp\":4000,\"bonus_claimed\":2}}"));
+        assertEquals(2L, p.passBonusClaimed);
+        assertEquals(2L, ((Map<?, ?>) p.toMap().get("pass")).get("bonus_claimed"));
+        assertEquals(0L, ProfileDoc.fromJson(tree("{\"pass\":{\"season\":1}}")).passBonusClaimed, "옛 프로필");
+        assertEquals(0L, ProfileDoc.fromJson(tree("{\"pass\":{\"bonus_claimed\":-3}}")).passBonusClaimed, "음수는 0");
+        assertEquals(0L, ProfileDoc.fromJson(tree("{\"pass\":{\"bonus_claimed\":\"x\"}}")).passBonusClaimed, "문자열은 0");
+    }
+
     @Test
     void emotesRoundTrip() {
         // 185 §3-3: 가진 전용 이모트, 문자열만

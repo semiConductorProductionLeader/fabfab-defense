@@ -522,6 +522,68 @@ class MetaRulesTest {
         assertNull(MetaRules.claimPassAll(p, D, now, TestEcon.rng()), "받을 것이 없다");
     }
 
+    /** 219 §2: 30단계(3000) 뒤 500마다 하나, 최대 30. 클라 test_bonus_earned_boundaries와 같은 값 */
+    @Test
+    void passBonusEarnedBoundaries() {
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 2999);
+        assertEquals(0, MetaRules.passBonusEarned(p, D, now), "30단계 전");
+        MetaRules.addXp(p, D, now, 500);
+        assertEquals(0, MetaRules.passBonusEarned(p, D, now), "3499");
+        MetaRules.addXp(p, D, now, 1);
+        assertEquals(1, MetaRules.passBonusEarned(p, D, now), "3500");
+        MetaRules.addXp(p, D, now, 100000);
+        assertEquals(30, MetaRules.passBonusEarned(p, D, now), "최대 30");
+    }
+
+    /** 219 §2: 모두 받기가 단계 칸 다음에 보너스 상자(굴림 rolls번)를 연다. 코어·다이아 없음 */
+    @Test
+    void claimPassAllOpensBonusAfterTiers() {
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 4000);
+        ProfileDoc twin = ProfileDoc.fromJson(TestJson.JSON.valueToTree(p.toMap()));
+        RandomGenerator r1 = TestEcon.rng();
+        List<Map<String, Object>> got = MetaRules.claimPassAll(p, D, now, r1);
+        RandomGenerator r2 = TestEcon.rng();
+        List<Map<String, Object>> seq = new java.util.ArrayList<>();
+        for (long t = 1; t <= 30; t++) {
+            seq.addAll(MetaRules.claimPass(twin, D, now, t, false, r2));
+        }
+        JsonNode b = D.pass().get("bonus");
+        for (int i = 0; i < 2 * b.get("rolls").intValue(); i++) {
+            seq.addAll(MetaRules.grantItem(twin, D, MetaRules.rollItem(b, r2), r2));
+        }
+        assertEquals(seq, got, "단계 칸 먼저, 그다음 보너스");
+        assertEquals(2, p.passBonusClaimed);
+        assertEquals(0, MetaRules.passBonusPending(p, D, now));
+        assertNull(MetaRules.claimPassAll(p, D, now, TestEcon.rng()), "받을 것이 없다");
+        // 받을 것이 보너스만일 때
+        MetaRules.addXp(p, D, now, 500);
+        long c0 = p.cores;
+        long d0 = p.diamonds;
+        List<Map<String, Object>> bonus = MetaRules.claimPassAll(p, D, now, TestEcon.rng());
+        assertNotNull(bonus);
+        assertEquals(2, bonus.size(), "굴림 2번");
+        for (Map<String, Object> it : bonus) {
+            assertTrue(List.of("gold", "cards").contains(it.get("kind")), "코어·다이아 없음");
+        }
+        assertEquals(List.of(c0, d0), List.of(p.cores, p.diamonds));
+        assertEquals(3, p.passBonusClaimed);
+    }
+
+    @Test
+    void passBonusResetsWithSeason() {
+        long now = EPOCH + 100;
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaRules.addXp(p, D, now, 5000);
+        MetaRules.claimPassAll(p, D, now, TestEcon.rng());
+        assertEquals(4, p.passBonusClaimed);
+        assertEquals(0, MetaRules.passBonusPending(p, D, now + SEASON));
+        assertEquals(0, p.passBonusClaimed, "새 시즌");
+    }
+
     @Test
     void claimPassAllFreeOnlyWithoutPremium() {
         long now = EPOCH + 100;

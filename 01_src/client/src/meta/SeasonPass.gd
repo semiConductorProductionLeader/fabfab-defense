@@ -27,7 +27,7 @@ static func seconds_left(meta: MetaDefs, now: int) -> int:
 static func refresh(p: Profile, meta: MetaDefs, now: int) -> void:
 	var s := season_index(meta, now)
 	if s > p.pass_state["season"]:
-		p.pass_state = {"season": s, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []}
+		p.pass_state = {"season": s, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": [], "bonus_claimed": 0}
 
 
 static func add_xp(p: Profile, meta: MetaDefs, now: int, xp: int) -> void:
@@ -83,12 +83,49 @@ static func claim_all(p: Profile, meta: MetaDefs, defs: Defs, now: int, rng: Ran
 	var out := []
 	for c: Array in _claimable(p, meta, now):
 		out.append_array(claim(p, meta, defs, now, c[0], c[1], rng))
+	# 219 §2: 단계 칸 다음에 받을 보너스 상자를 모두
+	var b := _bonus(meta)
+	for i in bonus_pending(p, meta, now):
+		p.pass_state["bonus_claimed"] = int(p.pass_state.get("bonus_claimed", 0)) + 1
+		for r in int(b["rolls"]):
+			out.append_array(BoxOpener.grant_item(p, meta, defs, BoxOpener.roll_item(b, rng), rng))
 	return out
 
 
 ## 지금 받을 수 있는 칸 수 (모두 받기 배지)
 static func claimable_count(p: Profile, meta: MetaDefs, now: int) -> int:
-	return _claimable(p, meta, now).size()
+	return _claimable(p, meta, now).size() + bonus_pending(p, meta, now)
+
+
+## 보너스 상자 설정 (219 §2). 없는 데이터면 {}
+static func _bonus(meta: MetaDefs) -> Dictionary:
+	return _cfg(meta).get("bonus", {})
+
+
+## 30단계 뒤 넘친 경험치로 받은 보너스 수 = min(max, max(0, xp − tiers × xp_per_tier) / bonus.xp)
+static func bonus_earned(p: Profile, meta: MetaDefs, now: int) -> int:
+	refresh(p, meta, now)
+	var b := _bonus(meta)
+	if b.is_empty():
+		return 0
+	var c := _cfg(meta)
+	var over: int = int(p.pass_state["xp"]) - int(c["tiers"]) * int(c["xp_per_tier"])
+	return mini(int(b["max"]), maxi(0, over) / int(b["xp"]))
+
+
+## 받을 수 있는 보너스 상자 수
+static func bonus_pending(p: Profile, meta: MetaDefs, now: int) -> int:
+	return maxi(0, bonus_earned(p, meta, now) - int(p.pass_state.get("bonus_claimed", 0)))
+
+
+## 다음 보너스까지 {xp, need}. 30단계 전이면 {0, bonus.xp}, 최대(또는 보너스 없음)면 {0, 0}
+static func bonus_progress(p: Profile, meta: MetaDefs, now: int) -> Dictionary:
+	var b := _bonus(meta)
+	if b.is_empty() or bonus_earned(p, meta, now) >= int(b["max"]):
+		return {"xp": 0, "need": 0}
+	var c := _cfg(meta)
+	var over: int = maxi(0, int(p.pass_state["xp"]) - int(c["tiers"]) * int(c["xp_per_tier"]))
+	return {"xp": over % int(b["xp"]), "need": int(b["xp"])}
 
 
 static func _claimable(p: Profile, meta: MetaDefs, now: int) -> Array:
