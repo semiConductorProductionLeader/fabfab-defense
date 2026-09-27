@@ -177,10 +177,10 @@
       "effect": "bench",
       "per_level": 1,
       "every": 1,
-      "shards_base": 20,
-      "shards_step": 30,
-      "gold_base": 1000,
-      "gold_step": 1000
+      "shards_base": 5,
+      "shards_step": 10,
+      "gold_base": 500,
+      "gold_step": 500
     },
     {
       "id": "gold_wire",
