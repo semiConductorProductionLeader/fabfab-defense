@@ -84,14 +84,14 @@ func test_no_xp_bonus() -> void:
 		assert_false(f.has("xp_bp_per_level"))
 
 
-## 226 §2: 웨이퍼 이송 로봇 비용 20+30L 부품, 1000+1000L 골드, 5레벨 뒤 없음
+## 226 §2: 웨이퍼 이송 로봇 비용 5+10L 부품, 500+500L 골드, 5레벨 뒤 없음
 func test_wafer_robot_five_levels() -> void:
 	var id := "wafer_cassette"
-	assert_eq(Facility.cost(meta, id, 0), {"shards": 20, "gold": 1000})
-	assert_eq(Facility.cost(meta, id, 4), {"shards": 140, "gold": 5000})
+	assert_eq(Facility.cost(meta, id, 0), {"shards": 5, "gold": 500})
+	assert_eq(Facility.cost(meta, id, 4), {"shards": 45, "gold": 2500})
 	assert_eq(Facility.cost(meta, id, 5), {})
-	p.facility_shards[id] = 400
-	p.gold = 15000
+	p.facility_shards[id] = 125
+	p.gold = 7500
 	for i in 5:
 		assert_true(Facility.level_up(p, meta, id))
 	assert_eq([p.facility_level(id), p.shard_count(id), p.gold], [5, 0, 0])
