@@ -1973,6 +1973,10 @@ func test_upgrade_arrow_bobs() -> void:
 	assert_gt(ys.size(), 2, "흔들림")
 	for y: float in ys:
 		assert_lte(absf(y - UnitsTab.ICON_POS.y), UnitsTab.BOB_PX + 0.01)
+	# 시간은 로비 step이 준다 (auto_process를 끄면 실제 프레임으로 움직이지 않음, 리뷰 3)
+	var y0 := ic.position.y
+	l.step(0.3)
+	assert_ne(ic.position.y, y0, "step이 흔든다")
 	p.cards["silicon"] = 0
 	t.refresh()
 	t.advance(0.2)

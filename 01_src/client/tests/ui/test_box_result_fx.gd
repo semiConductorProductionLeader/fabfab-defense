@@ -194,10 +194,20 @@ func test_open_all_keeps_scroll() -> void:
 		many.append({"kind": "gold", "amount": 100 + i})
 	o.show_items(many, "BOX_RESULT")
 	o.skip_intro()
+	await get_tree().process_frame  # 스크롤 범위가 잡히게 (배치 한 번)
+	await get_tree().process_frame
+	# 먼저 이 환경에서 스크롤이 움직일 수 있음을 확인 (리뷰 2): 한 장씩 마지막 카드를 뒤집으면 따라간다
+	o.flip(many.size() - 1)
+	o.advance(0.1)
+	assert_gt(o.scroll.scroll_vertical, 0, "한 장씩은 따라간다 (스크롤이 움직이는 환경)")
+	o.show_items(many, "BOX_RESULT")
+	o.skip_intro()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	o.scroll.scroll_vertical = 0
 	o.open_all_button.pressed.emit()
 	o.advance(0.1)
-	assert_eq(o.scroll.scroll_vertical, 0)
+	assert_eq(o.scroll.scroll_vertical, 0, "모두 열기는 따라가지 않는다")
 
 
 ## 171 §3: 희귀도 3 이상은 0.35초 더 떨고 나서 뒤집힌다

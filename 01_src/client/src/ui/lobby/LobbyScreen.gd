@@ -720,6 +720,8 @@ func step(delta: float) -> void:
 		_apply_gain()
 	if battle_tab.visible:
 		battle_tab.advance(delta)
+	if units_tab != null and units_tab.is_visible_in_tree():
+		units_tab.advance(delta)  # 강화 화살표 흔들림 (205 §2-3)
 	# 웨이퍼 칸은 1초마다 (충전이 보이게, 149 §6)
 	_wafer_tick += delta
 	if _wafer_tick >= 1.0:

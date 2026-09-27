@@ -370,12 +370,7 @@ func refresh() -> void:
 		draw_buttons[i].disabled = LobbyModel.relic_draw_button(ctx.profile, ctx.meta, DRAW_COUNTS[i])["state"] != LobbyModel.READY
 
 
-func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		advance(delta)
-
-
-## 강화할 수 있는 카드의 막대 화살표를 위아래로 (205 §2-3). 테스트가 직접 부른다
+## 강화할 수 있는 카드의 막대 화살표를 위아래로 (205 §2-3). LobbyScreen.step이 부른다 (테스트는 직접)
 func advance(delta: float) -> void:
 	_bob_t = fmod(_bob_t + delta, BOB_PERIOD)
 	var dy := roundf(sin(_bob_t / BOB_PERIOD * TAU) * BOB_PX)
