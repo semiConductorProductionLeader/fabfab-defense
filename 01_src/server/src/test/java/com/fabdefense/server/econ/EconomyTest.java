@@ -246,6 +246,26 @@ class EconomyTest {
         assertEquals(true, send("A", "{'id':6,'op':'daily_buy','slot':0,'day':20718}").get("ok"));
     }
 
+    /** 221 §3: daily_refresh — 본 날·본 횟수가 서버와 같을 때만. daily_buy도 본 횟수 (없으면 0) */
+    @Test
+    void dailyRefreshAndBuySeen() {
+        Map<String, Object> r = send("A", "{'id':1,'op':'daily_refresh','day':20717,'refresh':0}");
+        assertEquals(true, r.get("ok"), String.valueOf(r));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(1L, ((Map<?, ?>) data(r).get("daily")).get("refresh"));
+        assertEquals("DENIED", send("A", "{'id':2,'op':'daily_refresh','day':20717,'refresh':0}").get("code"), "옛 횟수");
+        assertEquals("DENIED", send("A", "{'id':3,'op':'daily_refresh','day':20716,'refresh':1}").get("code"), "다른 날");
+        assertEquals("DENIED", send("A", "{'id':4,'op':'daily_buy','slot':1,'day':20717}").get("code"), "refresh 없음 = 0 ≠ 1");
+        r = send("A", "{'id':5,'op':'daily_buy','slot':1,'day':20717,'refresh':1}");
+        assertEquals(true, r.get("ok"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) r.get("items");
+        String unit = (String) MetaRules.dailyOffers(TestEcon.DATA, 20717, 1).get(1).get("unit_id");
+        assertEquals(unit, items.get(0).get("unit_id"), "새 품목");
+        setDiamonds("A", 0);
+        assertEquals("DENIED", send("A", "{'id':6,'op':'daily_refresh','day':20717,'refresh':1}").get("code"), "다이아 20 모자람");
+    }
+
     @Test
     void biggestDiamondBundle() {
         Map<String, Object> r = send("A", "{'id':1,'op':'purchase','product':'diamonds_xxl','receipt':'fake:diamonds_xxl:1'}");
@@ -892,6 +912,10 @@ class EconomyTest {
             "{'id':1,'op':'daily_buy','slot':1.5,'day':1}",
             "{'id':1,'op':'daily_buy','slot':0}",
             "{'id':1,'op':'daily_buy','slot':0,'day':'1'}",
+            "{'id':1,'op':'daily_buy','slot':0,'day':1,'refresh':'0'}",
+            "{'id':1,'op':'daily_refresh','day':1}",
+            "{'id':1,'op':'daily_refresh','refresh':0}",
+            "{'id':1,'op':'daily_refresh','day':1,'refresh':1.5}",
             "{'id':1,'op':'ad_reward','kind':'double_reward'}",
             "{'id':1,'op':'purchase','product':'diamonds_s'}",
             "{'id':1,'op':'match_result','match_id':'m','recording':[],'forfeit':false}",
