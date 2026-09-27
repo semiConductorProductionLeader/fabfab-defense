@@ -16,21 +16,25 @@ public final class Report {
 
     public static String relayTable(List<RelayResult> rs) {
         StringBuilder b = new StringBuilder();
-        b.append(String.format("%6s %9s %13s %13s %30s %9s %9s %6s %6s %9s %8s %s%n", "판", "연결 실패", "등록 p50/p99",
-                "매칭 p50/p99", "턴 왕복 p50/p95/p99/최대 ms", "되돌아옴", "동료 턴", "오류", "끊김", "CPU 평균/최대", "RSS 최대", "판정"));
+        b.append(String.format("%6s %9s %13s %13s %30s %9s %9s %6s %6s %9s %8s %11s %s%n", "판", "연결 실패", "등록 p50/p99",
+                "매칭 p50/p99", "턴 왕복 p50/p95/p99/최대 ms", "되돌아옴", "동료 턴", "오류", "끊김", "CPU 평균/최대", "RSS 최대", "봇 지각 p99", "판정"));
         for (RelayResult r : rs) {
             double sent = Math.max(1, r.sentTurns());
-            b.append(String.format("%6d %4d/%-4d %6.0f/%-6.0f %6.0f/%-6.0f %7.1f/%5.1f/%5.1f/%6.1f %8.2f%% %8.2f%% %6d %6d %s %s %s%n",
+            b.append(String.format("%6d %4d/%-4d %6.0f/%-6.0f %6.0f/%-6.0f %7.1f/%5.1f/%5.1f/%6.1f %8.2f%% %8.2f%% %6d %6d %s %s %9.1fms %s%n",
                     r.pairs(), r.connectFailed(), r.pairs() * 2, r.register().p50(), r.register().p99(),
                     r.match().p50(), r.match().p99(), r.turn().p50(), r.turn().p95(), r.turn().p99(), r.turn().max(),
                     r.echoedTurns() / sent * 100, r.partnerTurns() / sent * 100,
                     r.errors().values().stream().mapToInt(Integer::intValue).sum(), r.closedMidway() + r.unfinished(),
                     r.cpuAvg() < 0 ? "        -" : String.format("%4.0f/%-4.0f", r.cpuAvg(), r.cpuMax()),
                     r.rssMaxMb() < 0 ? "-" : String.format("%.0fMB", r.rssMaxMb()),
-                    r.passes() ? "통과" : "넘음"));
+                    r.lag().p99(), r.botLimited() ? "봇 한계" : r.passes() ? "통과" : "넘음"));
             if (!r.errors().isEmpty()) {
                 b.append("       오류: ").append(r.errors()).append('\n');
             }
+        }
+        if (rs.stream().anyMatch(RelayResult::botLimited)) {
+            b.append("!! 봇 한계: 봇 스케줄러가 계획 시각보다 " + (int) RelayResult.LAG_LIMIT_MS
+                    + "ms 넘게 지각 — 실제 부하가 표시보다 작다. 봇을 다른 기계에서 돌린다\n");
         }
         return b.toString();
     }
@@ -95,6 +99,10 @@ public final class Report {
     /** 서버 설정 verify-threads 기준 분당 처리와 따라가는 동시 판 수 (§4 끝) */
     public static String verifySummary(List<VerifyResult> rs, int matchMinutes, int serverThreads) {
         for (VerifyResult r : rs) {
+            if (r.threads() == serverThreads && r.failures() > 0) {
+                return "서버 설정 verify-threads=" + serverThreads + ": 검증 실패 " + r.failures()
+                        + "번 — 처리량을 믿을 수 없다 (Godot 경로·녹화를 확인)";
+            }
             if (r.threads() == serverThreads) {
                 long concurrent = Math.round(r.perMinute() * matchMinutes);
                 return String.format("서버 설정 verify-threads=%d: 분당 %.0f판 검증. 한 판이 평균 %d분이면 동시 판 약 %d개까지 검증이 따라간다",
@@ -128,7 +136,9 @@ public final class Report {
             m.put("closed_midway", r.closedMidway());
             m.put("unfinished", r.unfinished());
             m.put("elapsed_ms", r.elapsedMs());
-            m.put("scheduler_lag_max_ms", r.schedulerLagMaxMs());
+            m.put("bot_lag_p99_ms", r.lag().p99());
+            m.put("bot_lag_max_ms", r.lag().max());
+            m.put("bot_limited", r.botLimited());
             m.put("cpu_avg", r.cpuAvg());
             m.put("cpu_max", r.cpuMax());
             m.put("rss_max_mb", r.rssMaxMb());

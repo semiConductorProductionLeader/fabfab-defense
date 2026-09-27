@@ -47,4 +47,25 @@ class VerifyBenchTest {
         assertEquals(3, r.failures());
         assertNull(r.first());
     }
+
+    @Test
+    void mismatchWithRecordingFinalHashIsFailure() {
+        String rec = "{\"final_turn\": 12600, \"final_hash\": 5}";
+        VerifyResult r = new VerifyBench(sleeping(1), rec).run(1, 2);
+        assertEquals(2, r.failures(), "모두 같아도 녹화의 final_hash와 다르면 서버는 거절한다");
+        VerifyResult ok = new VerifyBench(sleeping(1), "{\"final_turn\": 12600, \"final_hash\": 99}").run(1, 2);
+        assertEquals(0, ok.failures());
+    }
+
+    @Test
+    void failedRunsDoNotCountAsThroughput() {
+        ReplayVerifier v = json -> {
+            throw new java.io.IOException("boom");
+        };
+        VerifyResult r = new VerifyBench(v, "{}").run(2, 4);
+        assertEquals(0.0, r.perMinute(), "실패한 검증은 처리량이 아니다");
+        String s = Report.verifySummary(java.util.List.of(r), 12, 2);
+        assertTrue(s.contains("실패"), s);
+        assertFalse(s.contains("따라간다"), s);
+    }
 }

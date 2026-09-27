@@ -35,6 +35,43 @@ class RelayScenarioTest {
         assertEquals(0, r.closedMidway());
         assertEquals(0, r.unfinished());
         assertTrue(r.passes(), "판정 통과");
+        assertTrue(r.lag().count() > 0, "스케줄러 지각을 계획 시각 기준으로 잰다");
+        assertTrue(r.lag().p99() < RelayResult.LAG_LIMIT_MS);
+    }
+
+    @Test
+    void stageLeavesNoOpenConnection() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                "load-test-it", 20, 100);
+        s.run(1);
+        assertEquals(2, s.lastClients().size());
+        for (BotClient c : s.lastClients()) {
+            assertTrue(c.fullyClosed(), "단계가 끝나면 연결이 남지 않는다");
+        }
+    }
+
+    @Test
+    void connectionAfterStageEndIsAborted() throws Exception {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                "load-test-it", 20, 100);
+        RelayScenario.Level lv = s.new Level(1, "load-test-late");
+        RelayScenario.Bot b = lv.bots.getFirst();
+        lv.ended = true;
+        BotClient c = BotClient.connect(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                m -> fail("끝난 단계의 늦은 연결은 등록하지 않는다: " + m), () -> {
+                }).get();
+        s.adopt(lv, b, c);
+        assertTrue(c.fullyClosed(), "늦게 붙은 연결은 바로 끊는다");
+        assertEquals(0, lv.connected.get());
+        Thread.sleep(300);
+    }
+
+    @Test
+    void eachStageUsesItsOwnMatchQueue() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:1/ws"),
+                "v", 20, 100);
+        assertNotEquals(s.new Level(1, s.stageVersion(100)).version, s.new Level(1, s.stageVersion(100)).version,
+                "앞 단계의 봇과 매칭되지 않게 단계마다 다른 버전 (Lobby 대기 키 = 버전|난이도)");
     }
 
     @Test

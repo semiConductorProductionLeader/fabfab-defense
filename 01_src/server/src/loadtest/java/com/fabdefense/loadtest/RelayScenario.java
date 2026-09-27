@@ -27,6 +27,8 @@ public final class RelayScenario {
     static final long TAIL_MS = 30000;
     /** 마지막 턴을 보낸 뒤 되돌아올 턴을 기다리는 시간 */
     static final long ECHO_WAIT_MS = 5000;
+    /** 단계 끝에 닫기 답을 기다리는 시간. 넘으면 끊는다 (다음 단계에 연결이 남지 않게) */
+    static final long CLOSE_WAIT_MS = 2000;
 
     private final HttpClient http;
     private final URI url;
@@ -42,11 +44,13 @@ public final class RelayScenario {
         this.ramp = Math.max(1, ramp);
     }
 
+    private volatile List<BotClient> lastClients = List.of();
+
     enum Phase { CONNECTING, REGISTERING, WAITING, PLAYING, DONE, FAILED }
 
     /** 한 단계를 돌리고 결과를 돌려준다 */
     public RelayResult run(int pairs) {
-        Level lv = new Level(pairs * 2);
+        Level lv = new Level(pairs * 2, stageVersion(pairs));
         long start = System.currentTimeMillis();
         long connectMs = lv.bots.size() * 1000L / ramp;
         long deadline = start + connectMs + MATCH_WAIT_MS + turns * TICK_MS + TAIL_MS;
@@ -60,11 +64,12 @@ public final class RelayScenario {
                 Bot b = lv.bots.get(i);
                 sched.schedule(() -> connect(lv, b), i * 1000L / ramp, TimeUnit.MILLISECONDS);
             }
-            long[] last = {System.nanoTime()};
+            long t0 = System.nanoTime();
+            long[] k = {0};
             sched.scheduleAtFixedRate(() -> {
                 long now = System.nanoTime();
-                lv.lagMax = Math.max(lv.lagMax, (now - last[0]) / 1e6 - TICK_MS);
-                last[0] = now;
+                // 계획 시각(t0 + k×50ms) 대비 지각 — 밀리면 뒤 차례가 몰려 나오므로 간격이 아니라 누적으로 잰다
+                lv.lag.add(Math.max(0, (now - t0) / 1e6 - ++k[0] * TICK_MS));
                 for (Bot b : lv.bots) {
                     tick(lv, b, now);
                 }
@@ -73,6 +78,7 @@ public final class RelayScenario {
                 sleep(50);
             }
         } finally {
+            lv.ended = true;
             sched.shutdownNow();
         }
         int unfinished = 0;
@@ -80,15 +86,44 @@ public final class RelayScenario {
             if (b.phase != Phase.DONE && b.phase != Phase.FAILED) {
                 unfinished++;
                 b.phase = Phase.FAILED;
-                if (b.client != null) {
-                    b.client.abort();
-                }
             }
         }
         long end = System.currentTimeMillis();
+        closeAll(lv);
         return new RelayResult(pairs, lv.connected.get(), lv.connectFailed.get(), lv.register, lv.match, lv.delay,
                 lv.turn, lv.sent.get(), lv.echoed.get(), lv.partner.get(), new TreeMap<>(lv.errors),
-                lv.closedMidway.get(), unfinished, end - start, Math.max(0, lv.lagMax), start, end, -1, -1, -1);
+                lv.closedMidway.get(), unfinished, end - start, lv.lag, start, end, -1, -1, -1);
+    }
+
+    /** 단계마다 다른 버전: Lobby 대기 키가 버전|난이도라 앞 단계에 남은 봇과 매칭되지 않는다 */
+    String stageVersion(int pairs) {
+        return version + "-" + pairs + "-" + System.nanoTime();
+    }
+
+    /** 단계에서 쓴 연결 (테스트용) */
+    List<BotClient> lastClients() {
+        return lastClients;
+    }
+
+    /** 닫기 답을 잠깐 기다리고, 남은 연결은 끊는다 */
+    private void closeAll(Level lv) {
+        List<BotClient> cs = new ArrayList<>();
+        for (Bot b : lv.bots) {
+            if (b.client != null) {
+                cs.add(b.client);
+                b.client.close();
+            }
+        }
+        long until = System.currentTimeMillis() + CLOSE_WAIT_MS;
+        while (System.currentTimeMillis() < until && !cs.stream().allMatch(BotClient::fullyClosed)) {
+            sleep(20);
+        }
+        for (BotClient c : cs) {
+            if (!c.fullyClosed()) {
+                c.abort();
+            }
+        }
+        lastClients = cs;
     }
 
     private void connect(Level lv, Bot b) {
@@ -98,14 +133,23 @@ public final class RelayScenario {
                 b.phase = Phase.FAILED;
                 return;
             }
-            lv.connected.incrementAndGet();
-            b.client = c;
-            b.phase = Phase.REGISTERING;
-            b.stepAt = System.nanoTime();
-            b.pingAt = b.stepAt;
-            c.send(Map.of("t", "hello", "version", version));
-            c.send(Map.of("t", "register"));
+            adopt(lv, b, c);
         });
+    }
+
+    /** 연결이 붙었다. 단계가 이미 끝났으면 (제한 시간 뒤 늦게 붙음) 바로 끊는다 */
+    void adopt(Level lv, Bot b, BotClient c) {
+        b.client = c; // ended보다 먼저: run()이 ended 뒤에 client를 보므로 둘 중 하나는 반드시 끊는다
+        if (lv.ended) {
+            c.abort();
+            return;
+        }
+        lv.connected.incrementAndGet();
+        b.phase = Phase.REGISTERING;
+        b.stepAt = System.nanoTime();
+        b.pingAt = b.stepAt;
+        c.send(Map.of("t", "hello", "version", lv.version));
+        c.send(Map.of("t", "register"));
     }
 
     private void onMessage(Level lv, Bot b, JsonNode m) {
@@ -194,7 +238,7 @@ public final class RelayScenario {
         }
     }
 
-    private final class Bot {
+    final class Bot {
         volatile Phase phase = Phase.CONNECTING;
         volatile BotClient client;
         volatile long stepAt;
@@ -205,7 +249,7 @@ public final class RelayScenario {
         final AtomicLongArray sentAt = new AtomicLongArray(turns);
     }
 
-    private final class Level {
+    final class Level {
         final List<Bot> bots = new ArrayList<>();
         final AtomicInteger connected = new AtomicInteger();
         final AtomicInteger connectFailed = new AtomicInteger();
@@ -218,9 +262,12 @@ public final class RelayScenario {
         final Stats match = new Stats();
         final Stats delay = new Stats();
         final Stats turn = new Stats();
-        volatile double lagMax;
+        final Stats lag = new Stats();
+        final String version;
+        volatile boolean ended;
 
-        Level(int n) {
+        Level(int n, String version) {
+            this.version = version;
             for (int i = 0; i < n; i++) {
                 bots.add(new Bot());
             }

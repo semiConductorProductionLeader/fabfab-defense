@@ -3,6 +3,7 @@ package com.fabdefense.loadtest;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -30,10 +31,12 @@ final class BotClient implements WebSocket.Listener {
         this.onClosed = onClosed;
     }
 
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+
     /** 연결. 실패하면 예외로 끝나는 future */
     static CompletableFuture<BotClient> connect(HttpClient http, URI url, Consumer<JsonNode> onMessage, Runnable onClosed) {
         BotClient c = new BotClient(onMessage, onClosed);
-        return http.newWebSocketBuilder().buildAsync(url, c).thenApply(ws -> {
+        return http.newWebSocketBuilder().connectTimeout(CONNECT_TIMEOUT).buildAsync(url, c).thenApply(ws -> {
             c.ws = ws;
             return c;
         });
@@ -61,6 +64,11 @@ final class BotClient implements WebSocket.Listener {
         }
         sending.thenCompose(x -> ws.sendClose(WebSocket.NORMAL_CLOSURE, "bye")).exceptionally(e -> null);
         closed = true;
+    }
+
+    /** 보내기·받기 모두 닫혔다 (서버가 닫기에 답했거나 abort) */
+    boolean fullyClosed() {
+        return ws != null && ws.isInputClosed() && ws.isOutputClosed();
     }
 
     /** 바로 끊는다 (제한 시간) */
