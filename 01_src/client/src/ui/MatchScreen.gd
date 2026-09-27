@@ -41,9 +41,9 @@ var map_view: MapView
 ## 판 아래 여백 컨베이어 (43 §4, 그림이 없으면 null)
 var belt: TextureRect
 var belt_offset := 0.0
-## 조작판 장식 (45 §4): 받침 윗변 줄무늬 (텍스처 없으면 null), 램프 줄
+## 조작판 장식 (45 §4): 받침 윗변 줄무늬 (텍스처 없으면 null). 받침 아래 웨이브 진행 줄 (203 §5, 전 램프 줄)
 var dock_stripe: TextureRect
-var lamps: PanelLamps
+var wave_track: WaveTrack
 ## 유닛·적을 한 무리로 발밑 y 정렬하는 부모 (33 §3)
 var actors: Node2D
 var enemy_layer: EnemyLayer
@@ -114,7 +114,10 @@ var _peek_tile := -1
 var _ghost: Sprite2D
 ## 보관함·버튼 줄 뒤 받침 (33 §4-5)
 var dock: Panel
-## 동료 칩 (67 §3): 협동에서만, 이탈 확정 뒤 회색
+## 동료 칩 (67 §3): 협동에서만, 이탈 확정 뒤 회색. 203 §7: 주황 알약
+const PARTNER_PILL := Rect2(40, 146, 210, 64)
+const PARTNER_ICON := 72
+const PARTNER_OUT := 26.0
 var partner_tag: Panel
 var partner_label: Label
 
@@ -161,13 +164,13 @@ func _process(delta: float) -> void:
 		step(delta)
 
 
-## 늘 도는 연출: 컨베이어와 램프 줄 (판 결과·오버레이 중에도)
+## 늘 도는 연출: 컨베이어와 진행 줄 고리 (판 결과·오버레이 중에도)
 func advance_decor(delta: float) -> void:
 	advance_belt(delta)
 	if map_view != null:
 		map_view.advance(delta)
-	if lamps != null:
-		lamps.advance(delta)
+	if wave_track != null:
+		wave_track.advance(delta)
 
 
 ## 컨베이어를 오른쪽으로 흘린다 (43 §4, 연출이라 판 배속과 무관)
@@ -291,8 +294,8 @@ func _ensure_built() -> void:
 	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
 	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
 	dock_stripe = FactoryDeco.hazard_strip(self, dock.position, SCREEN.x)
-	lamps = PanelLamps.new()
-	add_child(lamps)
+	wave_track = WaveTrack.new()
+	add_child(wave_track)
 	hud = Hud.new()
 	add_child(hud)
 	bench_bar = BenchBar.new()
@@ -300,10 +303,9 @@ func _ensure_built() -> void:
 	add_child(bench_bar)
 	action_bar = ActionBar.new()
 	add_child(action_bar)
-	partner_tag = UiKit.panel(self, Vector2(14, 142), Vector2(236, 72), MapView.PARTNER_SIDE)
-	var cy := (8.0 + 72.0 - UiTheme.SKIN_MARGIN_BOTTOM) / 2.0
-	UiKit.icon_rect(partner_tag, Vector2(12, floorf(cy - 24)), Vector2(48, 48), "partner")
-	partner_label = UiKit.label(partner_tag, Vector2(68, floorf(cy - 30)), Vector2(160, 60), 30)
+	partner_tag = MetalPill.make(self, PARTNER_PILL.position, PARTNER_PILL.size, MapView.PARTNER_SIDE, 54.0)
+	MetalPill.icon(partner_tag, "partner", PARTNER_ICON, PARTNER_OUT)
+	partner_label = MetalPill.label(partner_tag, Vector2(54, 0), Vector2(PARTNER_PILL.size.x - 54 - 16, PARTNER_PILL.size.y), 30)
 	partner_tag.visible = false
 	info_bar = UnitInfoBar.new()
 	add_child(info_bar)
@@ -428,6 +430,7 @@ func _refresh() -> void:
 	enemy_layer.sync(session, vt)
 	unit_layer.sync(st, vt, vd)
 	hud.refresh(st, defs)
+	wave_track.refresh(st.wave.number, defs.rules.wave_count, defs.rules.boss_waves)
 	hud.set_reconnect_seconds(session.reconnect_seconds_left(1 - session.local_player))
 	waiting_banner.visible = session.is_waiting()
 	_refresh_partner_tag()
@@ -825,7 +828,7 @@ func _refresh_partner_tag() -> void:
 	if partner_label.text != t:
 		partner_label.text = t
 		UiKit.fit(partner_label, 30)
-	UiKit.set_panel_color(partner_tag, UiTheme.DISABLED if left else MapView.PARTNER_SIDE)
+	MetalPill.set_bg(partner_tag, UiTheme.DISABLED if left else MapView.PARTNER_SIDE)
 
 
 func _refresh_overlays() -> void:

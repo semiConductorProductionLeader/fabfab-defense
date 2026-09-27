@@ -291,15 +291,14 @@ func test_selection_cleared_when_unit_swapped() -> void:
 	assert_eq(screen.selected["kind"], "none")
 
 
-## 45 §4: 받침 윗변 줄무늬, 받침 아래 램프 줄
+## 45 §4: 받침 윗변 줄무늬, 203 §5: 받침 아래 웨이브 진행 줄 (전 램프 줄 자리)
 func test_control_panel_decor() -> void:
 	assert_not_null(screen.dock_stripe)
 	assert_eq(screen.dock_stripe.position, Vector2(0, 1345))
 	assert_eq(screen.dock_stripe.size * screen.dock_stripe.scale, Vector2(1080, 18))
 	assert_eq(screen.dock_stripe.get_index(), screen.dock.get_index() + 1, "받침 바로 위")
-	var l := screen.lamps
+	var l := screen.wave_track
 	assert_not_null(l)
-	# 67 §2: 버튼 아래 얇게
 	assert_eq(l.position, Vector2(30, 1852))
 	assert_eq(l.size, Vector2(1020, 56))
 	assert_gte(l.position.y, screen.action_bar.position.y + 272.0, "버튼 줄 아래")
@@ -310,6 +309,18 @@ func test_control_panel_decor() -> void:
 	screen.advance_decor(0.5)
 	assert_almost_eq(l.time - t0, 0.5, 0.001)
 	assert_almost_eq(screen.belt_offset, fmod(b0 + MapArt.BELT_SPEED * 0.5, MapArt.BELT_PERIOD), 0.001, "컨베이어도 같이")
+
+
+## 203 §5: 진행 줄이 지금 웨이브·보스 웨이브를 따른다
+func test_wave_track_follows_wave() -> void:
+	_steps(1)
+	var st := _state()
+	assert_eq(screen.wave_track.node_count(), screen.defs.rules.wave_count)
+	assert_eq(screen.wave_track.boss_icons.size(), screen.defs.rules.boss_waves.size())
+	assert_eq(screen.wave_track.current, maxi(1, st.wave.number))
+	WaveSystem.start_wave(st, screen.defs, 7)
+	_steps(1)
+	assert_eq(screen.wave_track.current, st.wave.number)
 
 
 ## 67 §3: 혼자 하기에서는 동료 칩을 숨긴다

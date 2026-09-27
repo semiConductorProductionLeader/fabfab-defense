@@ -90,7 +90,8 @@ func test_partner_tag() -> void:
 	assert_true(tag.visible)
 	assert_eq(tag.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(screen.partner_label.text, tr("PARTNER"))
-	assert_eq(tag.get_theme_stylebox("panel").modulate_color, MapView.PARTNER_SIDE)
+	assert_eq(MetalPill.bg_of(tag), MapView.PARTNER_SIDE, "203 §7: 주황 알약")
+	assert_eq(screen.partner_label.theme_type_variation, &"ButtonLabel")
 	var icon_found := false
 	for c in tag.get_children():
 		if c is TextureRect and c.texture == UiKit.icon("partner"):
@@ -100,4 +101,4 @@ func test_partner_tag() -> void:
 	_steps(40)
 	assert_true(screen.session.is_abandoned(1))
 	assert_eq(screen.partner_label.text, tr("PARTNER_OUT"))
-	assert_eq(tag.get_theme_stylebox("panel").modulate_color, UiTheme.DISABLED)
+	assert_eq(MetalPill.bg_of(tag), UiTheme.DISABLED)
