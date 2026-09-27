@@ -304,6 +304,7 @@ public final class MetaRules {
             p.passPremium = false;
             p.claimedFree = new ArrayList<>();
             p.claimedPremium = new ArrayList<>();
+            p.passBonusClaimed = 0;
         }
     }
 
@@ -362,7 +363,32 @@ public final class MetaRules {
                 }
             }
         }
+        // 219 §2: 단계 칸 다음에 받을 보너스 상자를 모두
+        JsonNode b = d.pass().get("bonus");
+        for (long i = passBonusPending(p, d, now); i > 0; i--) {
+            p.passBonusClaimed++;
+            for (int r = 0; r < b.get("rolls").intValue(); r++) {
+                out.addAll(grantItem(p, d, rollItem(b, rng), rng));
+            }
+            any = true;
+        }
         return any ? out : null;
+    }
+
+    /** 30단계 뒤 넘친 경험치로 받은 보너스 수 = min(max, max(0, xp − tiers × xp_per_tier) / bonus.xp) (219 §2). 옛 데이터면 0 */
+    public static long passBonusEarned(ProfileDoc p, MetaData d, long now) {
+        refreshPass(p, d, now);
+        JsonNode c = d.pass();
+        JsonNode b = c.get("bonus");
+        if (b == null || !b.isObject()) {
+            return 0;
+        }
+        long over = p.passXp - c.get("tiers").longValue() * c.get("xp_per_tier").longValue();
+        return Math.min(b.get("max").longValue(), Math.max(0, over) / b.get("xp").longValue());
+    }
+
+    public static long passBonusPending(ProfileDoc p, MetaData d, long now) {
+        return Math.max(0, passBonusEarned(p, d, now) - p.passBonusClaimed);
     }
 
     public static long maxSpeed(ProfileDoc p, MetaData d, long now) {
