@@ -35,6 +35,10 @@ var time_label: Label
 ## 빠른 처치 남은 초 글자 크기 (넘치면 줄임, 105 §2)
 const FAST_FONT := 32
 var fast_label: Label
+## HUD 바탕 (위로 TOP_BLEED만큼 화면 밖·안전 영역 여백까지)
+var bg_panel: Panel
+## 안전 영역 위 여백(노치)을 덮는 높이. 여백보다 넉넉히 (가장 긴 기기 여백 ~150 가상 px)
+const TOP_BLEED := 400.0
 var counter_label: Label
 ## 카운터 위험도 막대: 바탕과 채움
 var counter_gauge: ColorRect
@@ -51,7 +55,8 @@ func _init() -> void:
 	position = Vector2.ZERO
 	size = Vector2(1080, 130)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.panel(self, Vector2.ZERO, size, UiTheme.PANEL)
+	# 바탕은 위로 TOP_BLEED 더 칠한다: 노치·상태 표시줄 여백까지 HUD 민트가 이어진다 (203 §13)
+	bg_panel = UiKit.panel(self, Vector2(0, -TOP_BLEED), size + Vector2(0, TOP_BLEED), UiTheme.PANEL)
 	stripe = FactoryDeco.hazard_strip(self, Vector2(0, size.y), size.x)
 	wave_chip = _chip(0, "wave")
 	wave_label = _chip_label(wave_chip, FONT)

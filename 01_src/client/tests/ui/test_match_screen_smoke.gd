@@ -323,12 +323,6 @@ func test_wave_track_follows_wave() -> void:
 	assert_eq(screen.wave_track.current, st.wave.number)
 
 
-## 67 §3: 혼자 하기에서는 동료 칩을 숨긴다
-func test_partner_tag_hidden_in_solo() -> void:
-	_steps(1)
-	assert_false(screen.partner_tag.visible)
-
-
 ## 8r (121 §3): 스킬 이벤트 → 연쇄 번개가 유닛 몸통에서 적 몸통으로, 이름 글자는 효과 종류 색
 func test_skill_event_spawns_effect_fx() -> void:
 	var sim := screen.session.sim
@@ -429,7 +423,6 @@ func test_partner_unit_first_tap_peeks_range() -> void:
 	assert_true(screen.info_bar.visible, "첫 탭 = 사거리 + 상단 띠 (153 §1)")
 	assert_false(screen.info_bar.sell_button.visible, "동료 유닛은 못 판다")
 	assert_true(screen.info_bar.partner_label.visible)
-	assert_false(screen.partner_tag.visible, "띠가 동료 이름표를 대신한다")
 	screen.debug_tap(screen.vt.tile_center_px(tile))
 	assert_false(screen.info_bar.visible, "한 번 더 = 닫기")
 	assert_eq(screen.map_view.range_tile, -1)

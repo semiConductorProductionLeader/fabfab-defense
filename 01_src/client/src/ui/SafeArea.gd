@@ -30,13 +30,14 @@ static func insets_from(safe: Rect2i, win_pos: Vector2i, win_size: Vector2i) -> 
 	return Vector2(ceilf(top * k), ceilf(bottom * k))
 
 
-## 1080×1920 고정 화면(판)을 안전 영역 안에 놓는다: 남는 높이 가운데, 모자라면 줄여서 가로 가운데 (199 §6-2)
-static func place_fixed(node: Control, screen_h: float, ins: Vector2) -> void:
+## 폭 1080 × 높이 h(기본 1920) 고정 화면(판)을 안전 영역 안에 놓는다: 남는 높이 가운데, 모자라면 줄여서 가로 가운데 (199 §6-2).
+## 판은 먼저 MatchScreen.fit_height로 안전 영역 높이만큼 펴고 그 높이를 h로 준다 → 남는 높이 0, 위 여백에 바로 붙는다 (203 §12)
+static func place_fixed(node: Control, screen_h: float, ins: Vector2, h: float = FIXED.y) -> void:
 	var avail := screen_h - ins.x - ins.y
-	if avail >= FIXED.y:
+	if avail >= h:
 		node.scale = Vector2.ONE
-		node.position = Vector2(0, ins.x + (avail - FIXED.y) / 2.0)
+		node.position = Vector2(0, ins.x + (avail - h) / 2.0)
 	else:
-		var s := maxf(0.1, avail / FIXED.y)
+		var s := maxf(0.1, avail / h)
 		node.scale = Vector2(s, s)
 		node.position = Vector2((FIXED.x - FIXED.x * s) / 2.0, ins.x)

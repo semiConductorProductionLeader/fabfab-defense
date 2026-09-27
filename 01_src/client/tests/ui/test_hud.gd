@@ -180,3 +180,12 @@ func test_time_and_wave_labels_fit_all_locales() -> void:
 			assert_eq(l.size.x, pair[1], "%s: 칸이 늘지 않음" % loc)
 			assert_lte(w, l.size.x, "%s: %s" % [loc, l.text])
 	TranslationServer.set_locale(prev)
+
+
+## 203 최종 리뷰 M6: 적 수 숫자(글자 칸 가운데 ± 숫자 높이 반)가 막대 위에서 끝난다
+func test_counter_digits_above_gauge() -> void:
+	var fs := hud.counter_label.get_theme_font_size("font_size")
+	var font := hud.counter_label.get_theme_font("font")
+	var half := font.get_ascent(fs) * 0.75 / 2.0  # 숫자 높이 ≈ 윗높이 3/4
+	var digits_bottom := hud.counter_label.position.y + hud.counter_label.size.y / 2.0 + half
+	assert_lte(digits_bottom, hud.counter_gauge.position.y)

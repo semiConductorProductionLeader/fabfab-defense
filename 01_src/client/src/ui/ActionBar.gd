@@ -5,6 +5,8 @@ extends Control
 ## 203 §4 (10h): 코인·칩·구역 칩은 남색 금속판 알약(MetalPill), 큰 아이콘 + 흰 굵은 숫자.
 
 ## 59 §2: 이 줄에서 처음 쓰는 아이콘
+## 1920 화면에서 y (긴 화면이면 MatchScreen이 내린다, 203 §12)
+const Y := 1565.0
 const NEW_ICONS: Array[String] = ["emote", "zone"]
 ## 지금 구역 코인 칩 색 (59 §3)
 const ZONE_ACTIVE := Color(0.1147, 0.5412, 0.4706)  # UiTheme.PRIMARY.darkened(0.25)
@@ -57,7 +59,7 @@ var slot_state := HudModel.SLOT_READY
 
 
 func _init() -> void:
-	position = Vector2(0, 1565)
+	position = Vector2(0, Y)
 	size = Vector2(1080, 280)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin_chip = MetalPill.make(self, COIN_PILL.position, COIN_PILL.size, MetalPill.BG, MONEY_LABEL_X)
@@ -70,8 +72,7 @@ func _init() -> void:
 	zone_button.icon_px = ZONE_BTN_ICON
 	for k in ZONE_CHIPS:
 		var chip := MetalPill.make(self, Vector2(ZONE_X0 + k * ZONE_STEP, 0), Vector2(ZONE_W, ROW_H), MetalPill.BG, ZONE_LABEL_X)
-		var ic := MetalPill.icon(chip, "coin", ZONE_ICON, -8.0)  # 알약 안 (8, 16)
-		ic.position.y = floorf((ROW_H - ZONE_ICON) / 2.0)
+		MetalPill.icon(chip, "coin", ZONE_ICON, -8.0)  # 알약 안 (8, 16)
 		zone_labels.append(MetalPill.label(chip, Vector2(ZONE_LABEL_X, 0), Vector2(ZONE_W - ZONE_LABEL_X - 14, ROW_H), 24))
 		chip.visible = false
 		zone_chips.append(chip)

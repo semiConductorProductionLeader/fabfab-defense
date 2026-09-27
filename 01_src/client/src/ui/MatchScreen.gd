@@ -7,7 +7,7 @@ const SCREEN := Vector2(1080, 1920)
 ## 반짝 팹 벽 코랄 (167 §4)
 const START_BANNER_COLOR := Color(0.91, 0.439, 0.376, 0.9)
 ## 67 §5: 이 화면에서 처음 쓰는 아이콘
-const NEW_ICONS: Array[String] = ["partner"]
+const NEW_ICONS: Array[String] = []
 
 ## 결과 화면의 로비로("lobby") / 다시 하기("retry"). standalone이 아닐 때만 낸다 (구현사항 15 §8)
 ## 재접속 (27 §6): 돌아옴("rejoined", rejoin_result를 읽는다) / 돌아갈 수 없음("rejoin_failed")
@@ -114,12 +114,16 @@ var _peek_tile := -1
 var _ghost: Sprite2D
 ## 보관함·버튼 줄 뒤 받침 (33 §4-5)
 var dock: Panel
-## 동료 칩 (67 §3): 협동에서만, 이탈 확정 뒤 회색. 203 §7: 주황 알약
-const PARTNER_PILL := Rect2(40, 146, 210, 64)
-const PARTNER_ICON := 72
-const PARTNER_OUT := 26.0
-var partner_tag: Panel
-var partner_label: Label
+## 긴 화면 (203 §12): 판 화면 높이(안전 영역 안, 1920 이상)와 칸 높이. 판 아래 칸들은 grow()만큼 내려간다
+var screen_h := SCREEN.y
+var tile_h := ViewTransform.TILE_H
+## 판 바탕 (긴 화면이면 screen_h까지)
+var _bg: ColorRect
+## 받침 판 아래로 더 칠하는 높이 (홈 표시줄 여백까지 같은 민트, 203 §13)
+const DOCK_BLEED := 400.0
+## 판 가운데 띠 y (1920 기준, 긴 화면이면 판이 길어진 만큼의 반 내려간다)
+const START_BANNER_Y := 820.0
+const WAITING_BANNER_Y := 860.0
 
 
 func _ready() -> void:
@@ -178,7 +182,7 @@ func advance_belt(delta: float) -> void:
 	if belt == null:
 		return
 	belt_offset = fmod(belt_offset + MapArt.BELT_SPEED * delta, MapArt.BELT_PERIOD)
-	belt.position = Vector2(roundf(belt_offset) - MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y)
+	belt.position = Vector2(roundf(belt_offset) - MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y + grow())
 
 
 ## 새 판. config가 없으면 혼자 하기를 시간 시드로 시작한다.
@@ -223,6 +227,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	# 판마다 맵이 다르다: 혼자 하기 6×6 / 협동 8자 (구현사항 75). Sim이 고른 정의를 따른다.
 	var mdefs := session.sim.defs
 	vt = ViewTransform.for_player(mdefs.map, local_player)
+	vt.set_tile_h(tile_h)
 	mapper = InputMapper.new(session.sim.state, mdefs, local_player)
 	# 보관함 칸 수 = 두 플레이어 중 큰 값 (웨이퍼 이송 로봇, 151 §5)
 	var bench_n := 0
@@ -264,11 +269,11 @@ func _ensure_built() -> void:
 		vd = ViewData.new(raw)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UiTheme.shared()
-	var bg := ColorRect.new()
-	bg.color = MapView.GROUND
-	bg.size = SCREEN
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = MapView.GROUND
+	_bg.size = SCREEN
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
 	map_view = MapView.new()
 	add_child(map_view)
 	var belt_tex := MapArt.bg_texture(MapArt.BELT)
@@ -303,10 +308,6 @@ func _ensure_built() -> void:
 	add_child(bench_bar)
 	action_bar = ActionBar.new()
 	add_child(action_bar)
-	partner_tag = MetalPill.make(self, PARTNER_PILL.position, PARTNER_PILL.size, MapView.PARTNER_SIDE, 54.0)
-	MetalPill.icon(partner_tag, "partner", PARTNER_ICON, PARTNER_OUT)
-	partner_label = MetalPill.label(partner_tag, Vector2(54, 0), Vector2(PARTNER_PILL.size.x - 54 - 16, PARTNER_PILL.size.y), 30)
-	partner_tag.visible = false
 	info_bar = UnitInfoBar.new()
 	add_child(info_bar)
 	info_bar.sell_pressed.connect(_on_bar_sell)
@@ -326,8 +327,54 @@ func _ensure_built() -> void:
 	action_bar.upgrade_pressed.connect(_on_upgrade)
 	action_bar.emote_pressed.connect(_on_emote)
 	_build_overlays()
+	_apply_height()
 
 
+## 긴 화면 (203 §12): 안전 영역 안 높이 avail을 받아 판 화면을 그 높이로 편다. 1920보다 남는 높이는 칸 높이로 (위 HUD·아래 조작 칸은
+## 안전 영역 끝에 붙는다). 1920보다 짧으면 1920 그대로 (SafeArea.place_fixed가 줄인다). App·캡처 도구가 place_fixed 전에 부른다
+func fit_height(avail: float) -> void:
+	_ensure_built()
+	screen_h = maxf(SCREEN.y, floorf(avail))
+	tile_h = ViewTransform.tile_h_for(screen_h - SCREEN.y)
+	_apply_height()
+
+
+## 판이 길어진 만큼 (ViewTransform.grow_for)
+func grow() -> float:
+	return ViewTransform.grow_for(tile_h)
+
+
+## 보관함·버튼 줄·진행 줄이 내려가는 높이: 판이 길어진 만큼 + 칸 높이 상한으로 남은 높이의 반 (받침 안 위아래로 나눠 가운데, 203 §12)
+func controls_shift() -> float:
+	var g := grow()
+	return g + floorf(maxf(0.0, screen_h - SCREEN.y - g) / 2.0)
+
+
+func _apply_height() -> void:
+	var g := grow()
+	var cs := controls_shift()
+	_bg.size = Vector2(SCREEN.x, screen_h)
+	dock.position.y = ViewTransform.MAP_AREA.end.y + g
+	dock.size.y = screen_h - dock.position.y + DOCK_BLEED
+	if dock_stripe != null:
+		dock_stripe.position.y = dock.position.y
+	bench_bar.position.y = BenchBar.Y + cs
+	action_bar.position.y = ActionBar.Y + cs
+	wave_track.position.y = WaveTrack.Y + cs
+	overlay_root.size = Vector2(SCREEN.x, screen_h)
+	guide_view.size.y = screen_h
+	# 판 가운데 띠는 판 가운데를 따라간다
+	start_banner.position.y = START_BANNER_Y + g / 2.0
+	waiting_banner.position.y = WAITING_BANNER_Y + g / 2.0
+	for c in overlay_root.get_children():
+		if c is Overlay and c.visible:
+			(c as Overlay).fit_to_parent()
+	advance_belt(0.0)
+	if vt != null and vt.tile_h != tile_h:
+		vt.set_tile_h(tile_h)
+		map_view.setup(vt.map, vt, map_view.local_player)
+		if session != null:
+			_refresh()
 ## 서버 판: 재접속 정보를 저장하고 판 도중 살아 있음을 고친다 (27 §6)
 func track_resume(info: Dictionary) -> void:
 	_resume_info = info
@@ -433,7 +480,6 @@ func _refresh() -> void:
 	wave_track.refresh(st.wave.number, defs.rules.wave_count, defs.rules.boss_waves)
 	hud.set_reconnect_seconds(session.reconnect_seconds_left(1 - session.local_player))
 	waiting_banner.visible = session.is_waiting()
-	_refresh_partner_tag()
 	bench_bar.refresh(st.players[active_zone], vd)
 	action_bar.refresh(st, defs, active_zone, HudModel.controlled_zones(st, session.local_player))
 	_refresh_overlays()
@@ -496,7 +542,7 @@ func _skill_fx(ev: Dictionary) -> void:
 				if s.id == ev["skill_id"]:
 					coin = s.coin
 	effect_layer.skill_fx(ev, {"unit": suv.body_center(), "enemies": enemies, "allies": allies,
-		"radius": Vector2(r * ViewTransform.TILE_W, r * ViewTransform.TILE_H) / SimConst.TILE,
+		"radius": Vector2(r * ViewTransform.TILE_W, r * vt.tile_h) / SimConst.TILE,
 		"map": vt.map_rect(), "name": vd.name_of("skills", ev["skill_id"]), "coin": coin})
 
 
@@ -612,8 +658,8 @@ func _build_overlays() -> void:
 	guide_view.skip_pressed.connect(_on_guide_skip)
 	toast = Toast.new()
 	banner = Banner.new()
-	start_banner = Toast.new(Vector2(0, 820), Vector2(1080, 180), START_BANNER_COLOR, 72)
-	waiting_banner = Toast.new(Vector2(140, 860), Vector2(800, 100))
+	start_banner = Toast.new(Vector2(0, START_BANNER_Y), Vector2(1080, 180), START_BANNER_COLOR, 72)
+	waiting_banner = Toast.new(Vector2(140, WAITING_BANNER_Y), Vector2(800, 100))
 	waiting_banner.text_label.text = tr("WAITING_PARTNER")
 	desync_banner = Banner.new()
 	for z in SimConst.PLAYER_COUNT:
@@ -818,19 +864,6 @@ func _advance_overlays(delta: float) -> void:
 	slot_overlay.advance(delta)
 
 
-## 동료 칩 (67 §3): 혼자면 숨김, 이탈 확정 뒤 회색 "동료 나감". 글자가 넘치면 줄인다
-func _refresh_partner_tag() -> void:
-	partner_tag.visible = not session.recording.config.solo
-	if not partner_tag.visible:
-		return
-	var left := session.is_abandoned(1 - session.local_player)
-	var t := tr("PARTNER_OUT" if left else "PARTNER")
-	if partner_label.text != t:
-		partner_label.text = t
-		UiKit.fit(partner_label, 30)
-	MetalPill.set_bg(partner_tag, UiTheme.DISABLED if left else MapView.PARTNER_SIDE)
-
-
 func _refresh_overlays() -> void:
 	var st := session.sim.state
 	if recipe_overlay.visible:
@@ -954,17 +987,12 @@ func _refresh_info_bar() -> void:
 		u = _unit_on_tile(_peek_tile)
 		loc = _peek_tile
 	var st := session.sim.state
-	var was := info_bar.visible
 	if u == null:
 		info_bar.hide_bar()
 	elif info_bar.unit != u or info_bar.location != loc:
 		info_bar.show_unit(u, loc, mapper.can_control(u.owner), st, defs, vd)
 	else:
 		info_bar.refresh(st, defs, vd)
-	if info_bar.visible:
-		partner_tag.visible = false
-	elif was:
-		_refresh_partner_tag()
 
 
 func _any_overlay_open() -> bool:
@@ -1188,7 +1216,13 @@ func _guide_target(id: String) -> Rect2:
 		"upgrade":
 			c = action_bar.upgrade_button
 		_:
-			c = hud.counter_chip
+			# 적 수 알약 + 왼쪽으로 튀어나온 적 아이콘 (203 최종 리뷰 M2)
+			var inv := get_global_transform().affine_inverse()
+			var r := inv * hud.counter_chip.get_global_rect()
+			for k in hud.counter_chip.get_children():
+				if k is TextureRect:
+					r = r.merge(inv * (k as Control).get_global_rect())
+			return r
 	return get_global_transform().affine_inverse() * c.get_global_rect()
 
 
@@ -1208,7 +1242,7 @@ func _drag_drop_rect() -> Rect2:
 			best_c = c
 	if best == -1:
 		return Rect2()
-	var half := Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H) / 2.0
+	var half := Vector2(ViewTransform.TILE_W, vt.tile_h) / 2.0
 	return Rect2(best_c - half, half * 2.0)
 
 
@@ -1216,7 +1250,7 @@ func _drag_drop_rect() -> Rect2:
 
 ## 구역 칸들을 감싼 사각형 (이 화면 좌표)
 func _zone_rect(z: int) -> Rect2:
-	var half := Vector2(ViewTransform.TILE_W, ViewTransform.TILE_H) / 2.0
+	var half := Vector2(ViewTransform.TILE_W, vt.tile_h) / 2.0
 	var r := Rect2()
 	var first := true
 	for t in session.sim.defs.map.zone_tiles[z]:

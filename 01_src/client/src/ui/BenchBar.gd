@@ -4,6 +4,8 @@ extends Control
 ## 빈 칸은 짙은 강철 트레이 + 부품 소켓(BenchSocket), 칸 번호 없음 (203 §6, 191 §3-2를 바꿈). 유닛 칸은 아래에 등급 막대.
 ## 칸 수는 두 플레이어 중 큰 보관함 (웨이퍼 이송 로봇, 151 §5). 5칸 넘으면 폭 1080에 맞춰 줄이고, 보관함이 작은 플레이어면 남는 칸을 숨긴다.
 
+## 1920 화면에서 y (긴 화면이면 MatchScreen이 판이 길어진 만큼 내린다, 203 §12)
+const Y := 1365.0
 const SLOT := 170.0
 const GAP := 30.0
 const MARGIN := 55.0
@@ -28,7 +30,7 @@ var _frame: Panel
 
 
 func _init() -> void:
-	position = Vector2(0, 1365)
+	position = Vector2(0, Y)
 	size = Vector2(1080, 190)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 

@@ -86,3 +86,37 @@ func test_solo_tile_round_trip() -> void:
 	assert_eq(vt.tile_center_px(solo.tile_index(0, 0)), Vector2(92, 348))
 	for t in solo.cols * solo.rows:
 		assert_eq(vt.screen_to_tile(vt.tile_center_px(t)), t)
+
+
+## 203 §12: 긴 화면 칸 높이 = 108 + 남는 높이 / 9 (정수), 상한 128
+func test_tile_h_for_extra() -> void:
+	assert_eq(ViewTransform.tile_h_for(0.0), 108.0)
+	assert_eq(ViewTransform.tile_h_for(-50.0), 108.0)
+	assert_eq(ViewTransform.tile_h_for(8.0), 108.0)
+	assert_eq(ViewTransform.tile_h_for(170.0), 126.0)
+	assert_eq(ViewTransform.tile_h_for(180.0), 128.0)
+	assert_eq(ViewTransform.tile_h_for(900.0), 128.0, "정사각까지")
+	assert_eq(ViewTransform.grow_for(126.0), 162.0)
+	assert_eq(ViewTransform.grow_for(108.0), 0.0)
+
+
+func test_taller_tiles_keep_width_and_round_trip() -> void:
+	var vt := ViewTransform.new(map, true, 126.0)
+	assert_eq(vt.map_rect(), Rect2(28, 240, 1024, 9 * 126))
+	assert_eq(vt.grow(), 162.0)
+	assert_almost_eq(vt.unit_foot_px(0) - vt.tile_center_px(0), Vector2(0, 32.0 * 126.0 / 108.0), Vector2(0.001, 0.001))
+	for t in map.cols * map.rows:
+		assert_eq(vt.screen_to_tile(vt.tile_center_px(t)), t)
+	vt.set_tile_h(108.0)
+	assert_eq(vt.map_rect(), Rect2(28, 240, 1024, 972), "되돌리면 전과 같다")
+
+
+## 행이 적은 판(혼자 6×6)도 긴 화면에서 판 자리 가운데
+func test_short_map_centered_when_tall() -> void:
+	var solo := DefsLoader.build(DataFiles.load_raw()).solo_map
+	if solo == null:
+		pass_test("혼자 맵 없음")
+		return
+	var vt := ViewTransform.new(solo, false, 126.0)
+	var r := vt.map_rect()
+	assert_almost_eq(r.get_center().y, 240.0 + 9 * 126.0 / 2.0, 0.01)

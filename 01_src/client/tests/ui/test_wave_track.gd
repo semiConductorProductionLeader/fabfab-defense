@@ -79,3 +79,25 @@ func test_fewer_waves_rebuilds() -> void:
 	assert_eq(t.node_count(), 12)
 	assert_eq(t.boss_icons.size(), 2)
 	assert_almost_eq(t.node_x(12), WaveTrack.TRACK_X1, 0.01)
+
+
+## 203 최종 리뷰 M6: 같은 값이면 보스 얼굴을 다시 만들지 않는다, 총 웨이브를 넘으면 끝 마디
+func test_same_refresh_keeps_icons_and_clamps() -> void:
+	var t := _track()
+	t.refresh(4, 30, BOSS)
+	var first: TextureRect = t.boss_icons[0]
+	t.refresh(4, 30, BOSS)
+	t.refresh(5, 30, BOSS)
+	assert_same(t.boss_icons[0], first, "웨이브만 바뀌면 다시 그리기만")
+	t.refresh(99, 30, BOSS)
+	assert_eq(t.current, 30)
+
+
+## 지금 웨이브가 보스면 얼굴은 흐리지 않는다
+func test_current_boss_face_bright() -> void:
+	var t := _track()
+	t.refresh(10, 30, BOSS)
+	assert_eq(t.node_state(10), WaveTrack.NOW)
+	assert_eq(t.boss_icons[0].modulate, Color.WHITE)
+	t.refresh(11, 30, BOSS)
+	assert_lt(t.boss_icons[0].modulate.a, 1.0)

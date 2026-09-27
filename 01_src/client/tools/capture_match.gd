@@ -186,7 +186,7 @@ func _process(_delta: float) -> bool:
 	return _frame > (135 if _lobby_t.is_empty() else 142 + (_lobby_t.size() - 1) * 3)
 
 
-## 긴 창(1080×1920보다 길면): App처럼 판 화면을 세로 가운데에 두고 뒤를 판 바탕색으로 (169 §5, 17 §5a)
+## 긴 창(1080×1920보다 길면): App처럼 판 화면을 안전 영역 높이로 펴고 뒤를 판 바탕색으로 (169 §5, 17 §5a, 203 §12)
 func _center_tall() -> void:
 	var vis := root.get_visible_rect().size
 	if vis.y <= 1920.5 and _safe == Vector2.ZERO:
@@ -199,7 +199,9 @@ func _center_tall() -> void:
 	root.move_child(g, 0)
 	_screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_screen.size = Vector2(1080, 1920)
-	SafeArea.place_fixed(_screen, vis.y, SafeArea.insets())  # App과 같은 자리 (199 §6-2)
+	var ins := SafeArea.insets()
+	_screen.fit_height(vis.y - ins.x - ins.y)  # App과 같은 자리 (199 §6-2, 203 §12)
+	SafeArea.place_fixed(_screen, vis.y, ins, _screen.screen_h)
 
 
 ## 199 §6-5: 맨 위에 노치 흉내(여백 띠 반투명 검정 + 가운데 검은 섬), 아래 여백이 있으면 흰 홈 표시줄

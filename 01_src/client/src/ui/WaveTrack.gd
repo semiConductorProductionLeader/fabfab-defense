@@ -1,10 +1,12 @@
 class_name WaveTrack
 extends Control
 ## 웨이브 진행 줄 (구현사항 203 §5): 받침 아래(전 장식 램프 줄 45 §4-2 자리). 남색 알약 위에 깃발 → 웨이브 마디 → 보스 적 얼굴.
-## 지난 웨이브 초록, 지금 웨이브 노랑(고리가 퍼짐), 앞 웨이브 흐림. 보스 웨이브는 빨간 동그라미 위 적 얼굴.
+## 지난 웨이브 초록, 지금 웨이브 노랑(고리가 퍼짐), 앞 웨이브 흐림. 보스 웨이브는 먹색 동그라미 + 고리(지난 초록·지금 노랑·앞 빨강) 위 적 얼굴.
 
 enum { PAST, NOW, NEXT }
 
+## 1920 화면에서 y (긴 화면이면 MatchScreen이 내린다, 203 §12)
+const Y := 1852.0
 const TRACK_X0 := 76.0
 const TRACK_X1 := 990.0
 const LINE_H := 6.0
@@ -33,7 +35,7 @@ var _layer: Control
 
 
 func _init() -> void:
-	position = Vector2(30, 1852)
+	position = Vector2(30, Y)
 	size = Vector2(1020, 56)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate = MetalPill.make(self, Vector2.ZERO, size, MetalPill.BG, TRACK_X0 - 20.0)
