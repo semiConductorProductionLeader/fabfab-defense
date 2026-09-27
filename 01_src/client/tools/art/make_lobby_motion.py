@@ -1,6 +1,6 @@
 """전투 대기 화면 움직임 조각 (구현사항 71 §2).
 
-로비 배경: 위 컨베이어 바닥 한 칸·동전·belts.json, 노란 기계 얼굴 감은 눈,
+로비 배경: 위 컨베이어 바닥 한 칸·동전·belts.json (왼쪽 위 노란 기계·파이프는 지우고 벽 구멍에서 벨트가 나옴, 71 §2-3),
   오른쪽 위 초록 기계 얼굴 표정 넷 (구현사항 139 §2).
 무대 그림: 파란 로봇을 지운 바탕, 로봇 조각(뜬 눈·감은 눈), 공장 얼굴·회색 로봇 감은 눈 덮개, 지붕 칩 빛, hero.json.
 굴뚝 연기(구현사항 197)는 make_fab_smoke.py가 맡는다 — main 끝에서 불러 이어서 돌린다 (base.png 연기 지우기·smoke.png·hero.json smoke).
@@ -21,10 +21,10 @@ HERO_OUT = ROOT / "assets/sprites/bg/battle_hero"
 # ---- 로비 (그림 360×640) ----
 BELT_Y = (140, 163)          # 윗면 행 [y0, y1)
 BELT_COLS = list(range(149, 164)) + [155, 156]  # 동전 없는 열 15 + 2 = 한 칸 17 (결 선 x 162)
-BELT_CLIP = [84, 140, 181, 23]
-BELT_PATH = [[70, 148], [280, 148]]
-COIN_BOX = (94, 141, 116, 156)
-LOBBY_EYES = [(25, 132), (47, 132)]
+BELT_CLIP = [50, 140, 215, 23]   # 왼쪽 끝 = 벽 구멍 앞 비스듬한 벨트 끝 (71 §2-3)
+BELT_PATH = [[36, 148], [280, 148]]
+BELT_FADE = [24, 0]              # 구멍에서 나오며 흐려졌다 보임
+COIN_BOX = (128, 141, 150, 156)  # 71 §2-3: 첫 동전(x 94)은 왼쪽 끝을 다시 그려 둘째 동전
 # 초록 기계 얼굴 (139 §2): 상자, 지울 요소 상자들, 행마다 첫 그늘 칸 x (사이는 보간)
 FACE_BOX = (292, 121, 332, 148)
 FACE_FEATURES = [(293, 122, 303, 126), (320, 121, 331, 127), (292, 128, 304, 132), (318, 128, 331, 132),
@@ -85,11 +85,6 @@ def component(cells, seed):
 def cyan_eye(c):
     """로봇 눈: 밝은 청록 (몸통 하늘색은 초록이 낮다)"""
     return c[3] > 0 and c[1] > 200 and c[0] < 190
-
-
-def screen_eye(c):
-    """노란 기계 화면 눈: 밝은 하늘색 흰자 + 파란 눈동자"""
-    return c[3] > 0 and ((c[2] > 190 and c[2] - c[0] > 40) or cyan_eye(c))
 
 
 def close_bright_eyes(img, box, is_eye):
@@ -266,14 +261,6 @@ def lobby():
     for x, y in coin_cells:
         coin.putpixel((x - cb[0], y - cb[1]), px[x, y])
     coin.save(LOBBY_OUT / "coin_0.png")
-    # 감은 눈 덮개
-    ex0 = min(e[0] for e in LOBBY_EYES) - 6
-    ey0 = min(e[1] for e in LOBBY_EYES) - 6
-    ex1 = max(e[0] for e in LOBBY_EYES) + 7
-    ey1 = max(e[1] for e in LOBBY_EYES) + 7
-    patch = src.crop((ex0, ey0, ex1, ey1))
-    n = close_bright_eyes(patch, (0, 0, patch.width, patch.height), screen_eye)
-    patch.save(LOBBY_OUT / "blink_0.png")
     faces, faces_data = lobby_faces(src)
     data = {
         "speed": 8.0, "gap": 34,
@@ -282,13 +269,12 @@ def lobby():
             "name": "top", "clip": BELT_CLIP,
             "floors": [{"tex": "belt_top_floor0", "x": BELT_CLIP[0], "y": BELT_Y[0], "w": BELT_CLIP[2], "h": h,
                         "axis": "x", "dir": 1}],
-            "path": BELT_PATH, "fade": [0, 0], "under": [], "over": []}],
-        "blinks": [{"name": "blink_0", "x": ex0, "y": ey0, "w": patch.width, "h": patch.height}],
+            "path": BELT_PATH, "fade": BELT_FADE, "under": [], "over": []}],
         "faces": faces_data,
     }
     (LOBBY_OUT / "belts.json").write_text(json.dumps(data, indent=1) + "\n")
-    print("lobby coin", cb, "eye px", n, "blink at", (ex0, ey0))
-    return {"floor": floor, "coin": coin, "blink": patch, **faces}
+    print("lobby coin", cb)
+    return {"floor": floor, "coin": coin, **faces}
 
 
 def hero():

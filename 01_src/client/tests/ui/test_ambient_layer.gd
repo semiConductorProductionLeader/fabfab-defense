@@ -465,14 +465,14 @@ func test_belt_json_is_exported() -> void:
 
 func test_lobby_belt_flows_right() -> void:
 	assert_eq(AmbientLayer.LOBBY["belts"], "res://assets/sprites/bg/lobby/belts.json")
-	assert_eq(AmbientLayer.LOBBY["blinks"].size(), 1)
+	assert_false(AmbientLayer.LOBBY.has("blinks"), "71 §2-3: 노란 기계를 지워 깜빡임 없음")
 	var l := _layer(AmbientLayer.LOBBY)
 	assert_eq(l.belt_boxes.size(), 1)
 	assert_eq(l.belt_floors[0].size(), 1)
 	assert_gte(l.belt_chips[0].size(), 6)
-	assert_eq(l.blinks.size(), 1)
+	assert_eq(l.blinks.size(), 0)
 	var box := l.belt_boxes[0]
-	assert_eq(box.position, l.to_screen(Vector2(84, 140)))
+	assert_eq(box.position, l.to_screen(Vector2(50, 140)), "71 §2-3: 벽 구멍 앞에서 시작")
 	var chip: TextureRect = l.belt_chips[0][0]
 	var f: TextureRect = l.belt_floors[0][0]
 	l.advance(1.0)
@@ -490,11 +490,12 @@ func test_lobby_belt_inside_machines_on_tall_screen() -> void:
 	assert_lte(box.position.x + box.size.x, 1080.0)
 
 
-func test_lobby_blink_matches_json() -> void:
+func test_lobby_belt_fades_in_from_wall_hatch() -> void:
+	# 71 §2-3: 동전은 벽 구멍에서 흐려졌다 보이며 나옴, 깜빡임 조각은 json에도 없음
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AmbientLayer.LOBBY["belts"]))
-	var c: Dictionary = AmbientLayer.LOBBY["blinks"][0]
-	assert_eq(float(d["blinks"][0]["x"]), c["x"])
-	assert_eq(float(d["blinks"][0]["y"]), c["y"])
+	assert_false(d.has("blinks"))
+	assert_gt(float(d["lanes"][0]["fade"][0]), 0.0)
+	assert_false(ResourceLoader.exists("res://assets/sprites/bg/lobby/blink_0.png"))
 
 
 ## 139 §2-1: 초록 기계 얼굴 시간표

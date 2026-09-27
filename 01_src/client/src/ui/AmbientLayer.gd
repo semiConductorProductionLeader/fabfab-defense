@@ -64,11 +64,10 @@ const TITLE := {
 	],
 }
 const LOBBY_ROOT := "res://assets/sprites/bg/lobby/"
-## 로비 (45 §3-3, 71 §2-1, 139): 위 컨베이어, 노란 기계 얼굴 깜빡임, 초록 기계 표정
-## (belts.json의 blinks·faces와 같아야 함)
+## 로비 (45 §3-3, 71 §2-1·§2-3, 139): 위 컨베이어(왼쪽 벽 구멍에서 나옴), 초록 기계 표정
+## (belts.json의 faces와 같아야 함). 71 §2-3에서 노란 기계와 그 깜빡임을 지움.
 const LOBBY := {
 	"belts": LOBBY_ROOT + "belts.json",
-	"blinks": [{"tex": LOBBY_ROOT + "blink_0.png", "x": 19.0, "y": 126.0}],
 	"faces": {
 		"x": 292.0, "y": 121.0, "period": 12.0,
 		"frames": ["face_open", "face_talk", "face_wink", "face_wow"],
