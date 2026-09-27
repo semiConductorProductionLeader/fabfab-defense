@@ -50,6 +50,9 @@ const RIBBON_FONT := 40
 const LINE_X := 392.0
 const LINE := Vector2(648, 8)
 const RIBBON_GAP := 14
+## 유닛 목록 한 줄 칸 수·간격 (228 §6): 등급마다 6종 = 3칸 2줄, 가운데 맞춤. 설비 목록은 4칸 그대로
+const UNIT_COLS := 3
+const UNIT_GAP := 60
 
 var ctx: MetaContext
 var sub := 0
@@ -123,6 +126,11 @@ func _scroll() -> ScrollContainer:
 	return s
 
 
+## 유닛 카드 첫 칸 x (228 §6): 한 줄이 1080 가운데
+static func unit_left() -> float:
+	return (1080.0 - UNIT_COLS * CELL.x - (UNIT_COLS - 1) * UNIT_GAP) / 2.0
+
+
 func _build_units() -> void:
 	var content := Control.new()
 	unit_list.add_child(content)
@@ -133,7 +141,7 @@ func _build_units() -> void:
 		var units: Array = ctx.defs.units_by_grade[g]
 		for i in units.size():
 			var u: UnitDef = units[i]
-			var pos := Vector2(40 + (i % 4) * (CELL.x + 10), y + (i / 4) * (CELL.y + 10))
+			var pos := Vector2(unit_left() + (i % UNIT_COLS) * (CELL.x + UNIT_GAP), y + (i / UNIT_COLS) * (CELL.y + 10))
 			var b := UiKit.button(content, pos, CELL, "", 28)
 			UiKit.chip_card(b, u.grade)
 			b.pressed.connect(func() -> void: unit_pressed.emit(u.id))
@@ -156,7 +164,7 @@ func _build_units() -> void:
 			card_texts[u.id] = bar["text"]
 			card_icons[u.id] = bar["icon"]
 			unit_buttons[u.id] = b
-		y += ceili(units.size() / 4.0) * (CELL.y + 10) + 20
+		y += ceili(units.size() / float(UNIT_COLS)) * (CELL.y + 10) + 20
 	content.custom_minimum_size = Vector2(1080, y)
 
 
