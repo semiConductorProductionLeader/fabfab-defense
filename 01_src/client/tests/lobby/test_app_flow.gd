@@ -107,6 +107,27 @@ func test_result_reward_applied_once_and_saved() -> void:
 	assert_true(_match().result_overlay.reward_gold_label.text.contains(str(reward["gold"])))
 
 
+## 213 §6: 결과 창 열기 → 상점과 같은 카드 뒤집기 창에 받은 아이템, 첫 승리면 일반 상자부터
+func test_result_open_items_shows_box_result() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var m := _match()
+	var items := [{"kind": "cards", "amount": 3, "unit_id": "silicon"}]
+	m.reward_model.reward["items"] = items
+	m.reward_model.reward["first_win"] = true
+	m.result_overlay.show_reward(m.reward_model)
+	assert_true(m.result_overlay.open_items_button.visible)
+	m.result_overlay.open_items_button.pressed.emit()
+	assert_not_null(m.items_overlay)
+	assert_true(m.items_overlay.visible)
+	assert_eq(m.items_overlay.shown.size(), 1)
+	assert_true(m.items_overlay.cards_start() > 0.0, "첫 승리 = 상자 여는 연출부터")
+	assert_true(m.items_overlay.get_index() > m.result_overlay.get_index(), "결과 창 위")
+	m.reward_model.reward["first_win"] = false
+	m.result_overlay.open_items_button.pressed.emit()
+	assert_eq(m.items_overlay.cards_start(), 0.0, "판 카드만이면 상자 없이")
+
+
 func test_double_only_once() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	_finish_match()

@@ -61,6 +61,8 @@ var upgrade_overlay: UpgradeOverlay
 var info_bar: UnitInfoBar
 var emote_picker: EmotePicker
 var result_overlay: ResultOverlay
+## 213 §6: 판 보상 아이템 뒤집기 창 (처음 열 때 만든다)
+var items_overlay: BoxResultOverlay
 ## 인게임 메뉴와 나가기 확인 (구현사항 19)
 var menu: MatchMenuOverlay
 var confirm: ConfirmOverlay
@@ -709,6 +711,7 @@ func _build_overlays() -> void:
 		if not _ad_waiting:
 			exit_requested.emit("lobby"))
 	result_overlay.double_pressed.connect(_on_double)
+	result_overlay.open_items_pressed.connect(_open_items)
 
 
 # ── 결과 보상 (구현사항 15 §8) ──────────────────────────────
@@ -735,6 +738,19 @@ func _on_reward_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> voi
 		model.failed = true
 	if model == reward_model and result_overlay.visible:
 		result_overlay.show_reward(model)
+
+
+## 213 §6: 받은 카드·첫 승리 상자 아이템을 상점과 같은 뒤집기 창에. 첫 승리면 일반 상자 여는 연출부터
+func _open_items() -> void:
+	if reward_model == null or ctx == null:
+		return
+	if items_overlay == null:
+		items_overlay = BoxResultOverlay.new()
+		items_overlay.setup(ctx)
+		overlay_root.add_child(items_overlay)
+	var r: Dictionary = reward_model.reward
+	items_overlay.show_items(BoxOpener.merge(r.get("items", []), ctx.defs), "RESULT_ITEMS_TITLE",
+		"normal" if r.get("first_win", false) else "")
 
 
 ## 광고 보고 2배: 판마다 한 번, 추가분은 골드만. 광고 제거 보유자는 광고 없이

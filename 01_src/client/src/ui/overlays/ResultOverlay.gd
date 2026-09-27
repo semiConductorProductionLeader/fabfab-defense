@@ -6,6 +6,8 @@ extends Overlay
 signal retry_pressed
 signal lobby_pressed
 signal double_pressed
+## 213 §6: 받은 카드·상자 아이템 보기
+signal open_items_pressed
 
 ## 줄 칸·보상 칸 색 (스킨에 곱한다, 69 §3)
 const ROW := Color("f0d9b5")
@@ -20,9 +22,16 @@ const BTN_FONT := 32
 const REWARD_ICON_X := 40.0
 ## 32px 그림의 두 배 (픽셀이 고르게)
 const REWARD_ICON := 64.0
-const REWARD_LINE_Y: Array[float] = [6.0, 74.0]
+const REWARD_LINE_Y: Array[float] = [6.0, 74.0, 146.0]
 ## 줄 높이 (글자 38의 최소 높이 69)
 const REWARD_LINE_H := 70.0
+## 보상 칸 높이 (세 줄, 213 §6)
+const REWARD_ROW_H := 240.0
+## 213 §6: 칸이 한 줄(90, 열기 버튼 스킨 최소 높이 82 포함) 늘어난 만큼 아래 버튼을 내린다
+const DOUBLE_Y := 820.0
+const BTN_Y := 980.0
+const OPEN_W := 190.0
+const OPEN_H := 82.0
 
 var team_icon: TextureRect
 var team_label: Label
@@ -38,6 +47,10 @@ var reward_gold_icon: TextureRect
 var reward_gold_label: Label
 var reward_xp_icon: TextureRect
 var reward_xp_label: Label
+## 셋째 줄: 카드 N장 (+ 첫 승리 상자), 열기 (213 §6)
+var reward_cards_icon: TextureRect
+var reward_cards_label: Label
+var open_items_button: Button
 var double_button: Button
 var retry_button: Button
 var lobby_button: Button
@@ -45,7 +58,7 @@ var lobby_button: Button
 
 func _init() -> void:
 	super()
-	build_panel(Vector2(90, 380), Vector2(900, 1160), "")
+	build_panel(Vector2(90, 335), Vector2(900, 1250), "")
 	close_button.visible = false
 	ribbon.position.y = -40
 	set_ribbon(640, 120, 64, "btn_red")
@@ -61,7 +74,7 @@ func _init() -> void:
 		n.text = tr(ROW_KEYS[i])
 		stat_names.append(n)
 		stat_values.append(UiKit.label(r, Vector2(540, 2), Vector2(220, 64), 40, HORIZONTAL_ALIGNMENT_RIGHT))
-	reward_row = _row(Vector2(60, 560), Vector2(780, 150))
+	reward_row = _row(Vector2(60, 560), Vector2(780, REWARD_ROW_H))
 	# 두 줄(골드·경험치)이 칸 높이 안에 들게 38 (1.1배, 105 §2)
 	reward_label = UiKit.label(reward_row, Vector2(20, 4), Vector2(740, 128), 38, HORIZONTAL_ALIGNMENT_CENTER)
 	# 195 §2: 골드·패스 경험치 줄 — 아이콘 64 + 글자, 줄 가운데 맞춤
@@ -76,13 +89,20 @@ func _init() -> void:
 		else:
 			reward_xp_icon = ic
 			reward_xp_label = lb
-	double_button = UiKit.button(panel, Vector2(60, 730), Vector2(780, 130), tr("DOUBLE_AD"), 40, "ad", &"PurpleButton")
+	var cy := REWARD_LINE_Y[2]
+	reward_cards_icon = UiKit.icon_rect(reward_row, Vector2(REWARD_ICON_X, cy + (REWARD_LINE_H - REWARD_ICON) / 2.0), Vector2(REWARD_ICON, REWARD_ICON), "card")
+	var cx := REWARD_ICON_X + REWARD_ICON + 14
+	reward_cards_label = UiKit.label(reward_row, Vector2(cx, cy), Vector2(780 - 20 - OPEN_W - 10 - cx, REWARD_LINE_H), 38)
+	reward_cards_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	open_items_button = UiKit.button(reward_row, Vector2(780 - 20 - OPEN_W, cy + (REWARD_LINE_H - OPEN_H) / 2.0), Vector2(OPEN_W, OPEN_H), tr("OPEN_ITEMS"), 32, "", &"PrimaryButton")
+	open_items_button.pressed.connect(func() -> void: open_items_pressed.emit())
+	double_button = UiKit.button(panel, Vector2(60, DOUBLE_Y), Vector2(780, 130), tr("DOUBLE_AD"), 40, "ad", &"PurpleButton")
 	double_button.pressed.connect(func() -> void: double_pressed.emit())
-	lobby_button = UiKit.button(panel, Vector2(60, 890), Vector2(370, 160), tr("TO_LOBBY"), BTN_FONT, "home", &"", UiButton.ICON_TOP)
+	lobby_button = UiKit.button(panel, Vector2(60, BTN_Y), Vector2(370, 160), tr("TO_LOBBY"), BTN_FONT, "home", &"", UiButton.ICON_TOP)
 	lobby_button.pressed.connect(func() -> void:
 		visible = false
 		lobby_pressed.emit())
-	retry_button = UiKit.button(panel, Vector2(RETRY_X, 890), Vector2(370, 160), tr("RETRY"), BTN_FONT, "retry", &"PrimaryButton", UiButton.ICON_TOP)
+	retry_button = UiKit.button(panel, Vector2(RETRY_X, BTN_Y), Vector2(370, 160), tr("RETRY"), BTN_FONT, "retry", &"PrimaryButton", UiButton.ICON_TOP)
 	# 글자 높이에 밀려 아이콘이 32로 줄지 않게 64로 고정 (195 §1)
 	for b: UiButton in [lobby_button, retry_button]:
 		b.icon_px = BTN_ICON
@@ -143,6 +163,9 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	reward_label.visible = not decided
 	for c: Control in [reward_gold_icon, reward_gold_label, reward_xp_icon, reward_xp_label]:
 		c.visible = decided
+	var items: Array = m.reward.get("items", []) if decided else []
+	for c: Control in [reward_cards_icon, reward_cards_label, open_items_button]:
+		c.visible = not items.is_empty()
 	if m.pending:
 		reward_label.text = tr("REWARD_PENDING")
 	elif m.failed:
@@ -157,9 +180,22 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 		reward_xp_label.text = xp_line
 		UiKit.fit(reward_gold_label, 38)
 		UiKit.fit(reward_xp_label, 38)  # 첫 판 줄이 길면 줄인다 (107 §1)
+		if not items.is_empty():
+			var key := "REWARD_CARDS_FIRST_WIN" if m.reward.get("first_win", false) else "REWARD_CARDS"
+			reward_cards_label.text = tr(key).format({"n": card_total(items)})
+			UiKit.fit(reward_cards_label, 38)
 	UiKit.fit_wrap(reward_label, 38, 128)
 	double_button.disabled = waiting or not m.can_double()
 	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD")
+
+
+## 받은 카드 장수 (213 §6)
+static func card_total(items: Array) -> int:
+	var n := 0
+	for it in items:
+		if it.get("kind") == "cards":
+			n += int(it["amount"])
+	return n
 
 
 ## 결과 화면은 바깥을 눌러도 닫히지 않는다.
