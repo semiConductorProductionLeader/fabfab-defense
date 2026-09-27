@@ -53,23 +53,62 @@ func _color(p: Panel) -> Color:
 	return sb.modulate_color if sb is StyleBoxTexture else sb.bg_color
 
 
-## 61 §3: 재화 칩 — SLOT 색, 아이콘·글자가 칩 안, 누름 무시
+## 199 §2: 재화 알약 — 어두운 금속판, 아이콘 96이 알약 왼쪽·위아래로 튀어나옴, 글자 오른쪽 정렬 (61 §3·191 §2를 바꿈)
 func test_currency_chips() -> void:
 	var l := _lobby()
 	assert_eq(l.currency_chips.size(), LobbyModel.CURRENCIES.size())
 	for i in l.currency_chips.size():
 		var chip := l.currency_chips[i]
-		assert_eq(UiTheme.kit_name(chip.get_theme_stylebox("panel")), "panel_cream", str(i))
+		var sb := chip.get_theme_stylebox("panel")
+		assert_true(sb is StyleBoxFlat, "코드로 그린 알약 %d" % i)
+		assert_lt((sb as StyleBoxFlat).bg_color.get_luminance(), 0.3, "어두운 바탕 %d" % i)
 		assert_eq(chip.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-		assert_eq(chip.size, Vector2(218, 100))
-		assert_eq(l.currency_icons[i].get_parent(), chip)
-		assert_eq(l.currency_labels[i].get_parent(), chip)
-		assert_not_null(l.currency_icons[i].texture, "재화 아이콘 %d" % i)
-		var chip_rect := Rect2(Vector2.ZERO, chip.size)
-		assert_true(chip_rect.encloses(l.currency_icons[i].get_rect()), "아이콘 칩 안 %d" % i)
-		assert_true(chip_rect.encloses(l.currency_labels[i].get_rect()), "글자 칩 안 %d" % i)
-		assert_true(l.currency_labels[i].position.x >= l.currency_icons[i].get_rect().end.x, "글자는 아이콘 오른쪽")
-		assert_eq(l.currency_icons[i].size, Vector2(64, 64), "191 §2: 아이콘 64")
+		assert_eq(chip.size, Vector2(LobbyScreen.GROUP_W[i] - LobbyScreen.PILL_X, LobbyScreen.PILL_H))
+		var ic := l.currency_icons[i]
+		assert_eq(ic.get_parent(), chip)
+		assert_not_null(ic.texture, "재화 아이콘 %d" % i)
+		assert_eq(ic.size, Vector2(96, 96), "199 §2-1: 아이콘 96 (32의 3배)")
+		assert_lt(ic.position.x, 0.0, "왼쪽으로 튀어나옴")
+		assert_lt(ic.position.y, 0.0, "위로 튀어나옴")
+		assert_gt(ic.get_rect().end.y, chip.size.y, "아래로 튀어나옴")
+		var lb := l.currency_labels[i]
+		assert_eq(lb.get_parent(), chip)
+		assert_true(Rect2(Vector2.ZERO, chip.size).encloses(lb.get_rect()), "글자 알약 안 %d" % i)
+		assert_true(lb.position.x >= ic.get_rect().end.x, "글자는 아이콘 오른쪽")
+		assert_eq(lb.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT, "오른쪽 정렬")
+		assert_eq(lb.theme_type_variation, &"ButtonLabel", "흰 글자 + 굵은 외곽선 (159 §4)")
+
+
+## 199 §2: 위 줄 뒤 가로 띠가 없다 — 알약·톱니가 따로 떠 있다
+func test_top_bar_has_no_band() -> void:
+	var l := _lobby()
+	for n in l.top_bar.get_children():
+		assert_false(n is Panel and (n as Panel).size.x >= 1000.0, "띠 없음: %s" % n)
+	for n in l.get_children():
+		if n is Panel and n != l.tab_card and n != l._tab_bar_panel:
+			assert_false((n as Panel).position.y < 140.0 and (n as Panel).size.x >= 1000.0, "로비 위 띠 없음: %s" % n)
+
+
+## 61 §3·199 §2-1: 묶음·설정 버튼이 겹치지 않고 1080×140 안, 설정은 톱니 아이콘 버튼
+func test_top_bar_layout_and_settings_icon() -> void:
+	var l := _lobby()
+	var rects: Array[Rect2] = []
+	for i in l.currency_chips.size():
+		var c := l.currency_chips[i]
+		var ic := l.currency_icons[i]
+		rects.append(c.get_rect().merge(Rect2(c.position + ic.position, ic.size)))
+	rects.append(l.settings_button.get_rect())
+	for a in rects.size():
+		assert_true(Rect2(0, 0, 1080, 140).encloses(rects[a]), "%d %s" % [a, rects[a]])
+		for b in range(a + 1, rects.size()):
+			assert_false(rects[a].intersects(rects[b]), "%d-%d" % [a, b])
+	var s := l.settings_button as UiButton
+	assert_not_null(s)
+	assert_eq(s.get_parent(), l.top_bar)
+	assert_eq(s.icon_tex, UiKit.icon("gear"))
+	assert_eq(s.icon_layout, UiButton.ICON_ONLY)
+	assert_eq(s.text, "")
+	assert_eq(s.tooltip_text, tr("SETTINGS_SHORT"))
 
 
 ## 61 §3: 아이콘이 있으면 숫자만
@@ -83,28 +122,35 @@ func test_currency_labels_amount_only() -> void:
 			assert_eq(l.currency_labels[i].text, LobbyModel.short_amount(cur[i]["amount"]), "191 §2-1")
 
 
-## 191 §2-2: 다이아 칩을 누르면 상점 탭 다이아 칸, 칩 오른쪽 아래 "+" 표
+func _group_rect(l: LobbyScreen, i: int) -> Rect2:
+	var c := l.currency_chips[i]
+	return Rect2(c.position.x - LobbyScreen.PILL_X, LobbyScreen.GROUP_Y, LobbyScreen.GROUP_W[i], LobbyScreen.GROUP_H)
+
+
+## 191 §2-2·199 §2-3: 다이아 묶음을 누르면 상점 탭 다이아 칸, 알약 오른쪽 아래 젤리 "+"
 func test_diamond_chip_opens_shop_diamonds() -> void:
 	var l := _lobby()
 	var i := LobbyModel.CURRENCIES.find("diamonds")
 	var chip := l.currency_chips[i]
 	var b: Button = l.diamond_chip_button
 	assert_not_null(b)
-	assert_eq(b.position, chip.position)
-	assert_eq(b.size, chip.size)
+	assert_eq(b.get_rect(), _group_rect(l, i), "묶음 전체")
 	var plus: Control = l.diamond_plus
 	assert_not_null(plus)
+	assert_eq(plus, l.plus_badges["diamonds"])
 	assert_eq(plus.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	var pr := Rect2(plus.global_position - l.global_position, plus.size)
+	var pr := Rect2(plus.global_position - l.top_bar.global_position, plus.size)
 	assert_gt(pr.get_center().x, chip.get_rect().get_center().x, "+ 는 오른쪽")
 	assert_gt(pr.get_center().y, chip.get_rect().get_center().y, "+ 는 아래쪽")
-	assert_lte(pr.end.x, chip.get_rect().end.x + 8, "칩 틈 안")
-	assert_false(pr.intersects(l.currency_chips[i + 1].get_rect()), "다음 칩과 겹치지 않음")
+	assert_lte(pr.end.x, chip.get_rect().end.x + LobbyScreen.GROUP_GAP, "묶음 틈 안")
+	var next := l.currency_chips[i + 1]
+	assert_false(pr.intersects(Rect2(next.position + l.currency_icons[i + 1].position, l.currency_icons[i + 1].size)), "다음 아이콘과 겹치지 않음")
 	# "+"는 글자가 아니라 막대 두 개, 동그라미 한가운데 (글꼴 높이로 치우치지 않게)
 	assert_eq(l.diamond_plus_bars.size(), 2)
 	for bar: Control in l.diamond_plus_bars:
-		assert_eq(bar.get_parent(), plus)
-		assert_almost_eq(bar.position + bar.size / 2.0, plus.size / 2.0, Vector2(0.01, 0.01), "막대가 원 가운데")
+		assert_true(plus.is_ancestor_of(bar))
+		var c: Vector2 = bar.global_position - plus.global_position + bar.size / 2.0
+		assert_almost_eq(c, plus.size / 2.0, Vector2(0.01, 0.01), "막대가 원 가운데")
 	await wait_process_frames(2)
 	b.pressed.emit()
 	await wait_process_frames(2)
@@ -114,6 +160,38 @@ func test_diamond_chip_opens_shop_diamonds() -> void:
 	assert_gte(y, 0.0, "다이아 리본이 보인다")
 	assert_lte(y + ribbon.size.y, l.shop_tab.scroll.size.y)
 	assert_gt(l.shop_tab.scroll.scroll_vertical, 0, "아래로 옮겼다")
+
+
+## 199 §2-3·§2-4: "+"는 다이아·웨이퍼만, 웨이퍼 묶음 → 웨이퍼 창
+func test_wafer_plus_opens_wafer_overlay() -> void:
+	var l := _lobby()
+	assert_eq(l.plus_badges.keys().size(), 2)
+	assert_true(l.plus_badges.has("diamonds"))
+	assert_true(l.plus_badges.has("wafers"))
+	assert_eq(l.wafer_plus, l.plus_badges["wafers"])
+	var i := LobbyModel.CURRENCIES.find("wafers")
+	assert_eq(l.wafer_chip_button.get_rect(), _group_rect(l, i))
+	var chip := l.currency_chips[i]
+	var pr := Rect2(l.wafer_plus.global_position - l.top_bar.global_position, l.wafer_plus.size)
+	assert_gt(pr.get_center().x, chip.get_rect().get_center().x)
+	assert_false(pr.intersects(l.settings_button.get_rect()), "톱니와 겹치지 않음")
+	# "+" 있는 알약은 글자 오른쪽 여백이 넓다 (199 §2-1)
+	var lb := l.currency_labels[i]
+	assert_lte(lb.position.x + lb.size.x, chip.size.x - LobbyScreen.PLUS_PAD + 0.01)
+	l.wafer_chip_button.pressed.emit()
+	assert_true(l.wafer_overlay.visible)
+
+
+## 199 §2-4: 누르는 동안 알약이 0.94배, 떼면 1
+func test_currency_press_squish() -> void:
+	var l := _lobby()
+	var i := LobbyModel.CURRENCIES.find("diamonds")
+	var chip := l.currency_chips[i]
+	l.diamond_chip_button.button_down.emit()
+	assert_almost_eq(chip.scale.x, LobbyScreen.PRESS_SCALE, 0.001)
+	assert_eq(chip.pivot_offset, chip.size / 2.0, "가운데 기준")
+	l.diamond_chip_button.button_up.emit()
+	assert_almost_eq(chip.scale.x, 1.0, 0.001)
 
 
 ## 61 §3: 9,999,999가 세 언어 모두 칸 안
@@ -150,25 +228,6 @@ func test_currency_label_without_icon_keeps_name() -> void:
 			assert_lte(t.get_minimum_size().x, t.size.x, "%s: %s" % [loc, t.text])
 			assert_true(Rect2(Vector2.ZERO, l.currency_chips[i].size).encloses(t.get_rect()), "%s: %s 칩 %s fs %d min %s" % [loc, t.get_rect(), l.currency_chips[i].size, t.get_theme_font_size("font_size"), t.get_minimum_size()])
 	TranslationServer.set_locale(prev)
-
-
-## 61 §3: 칩·설정 버튼이 겹치지 않고 1080 안, 설정은 톱니 아이콘 버튼
-func test_top_bar_layout_and_settings_icon() -> void:
-	var l := _lobby()
-	var rects: Array[Rect2] = []
-	for c in l.currency_chips:
-		rects.append(c.get_rect())
-	rects.append(l.settings_button.get_rect())
-	for a in rects.size():
-		assert_true(Rect2(0, 0, 1080, 140).encloses(rects[a]), str(a))
-		for b in range(a + 1, rects.size()):
-			assert_false(rects[a].intersects(rects[b]), "%d-%d" % [a, b])
-	var s := l.settings_button as UiButton
-	assert_not_null(s)
-	assert_eq(s.icon_tex, UiKit.icon("gear"))
-	assert_eq(s.icon_layout, UiButton.ICON_ONLY)
-	assert_eq(s.text, "")
-	assert_eq(s.tooltip_text, tr("SETTINGS_SHORT"))
 
 
 ## 157 §2-2: 탭은 글자 없이 아이콘만 (61 §4를 바꿈). 이름은 tooltip_text
@@ -1968,7 +2027,7 @@ func test_top_bar_wafer_chip() -> void:
 	app.ctx.save()
 	assert_eq(l.currency_labels[i].text, "25/30")
 	var b := l.wafer_chip_button
-	assert_eq(b.get_global_rect(), l.currency_chips[i].get_global_rect(), "칩 전체가 누르는 곳")
+	assert_true(b.get_global_rect().encloses(l.currency_chips[i].get_global_rect()), "알약 전체가 누르는 곳 (199: 아이콘까지 묶음)")
 	b.pressed.emit()
 	assert_true(l.wafer_overlay.visible)
 	assert_false("wafer_button" in l.battle_tab, "전투 탭 알약 없앰")

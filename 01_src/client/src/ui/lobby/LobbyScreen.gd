@@ -25,16 +25,39 @@ const TAB_ICON_LIFT := 24
 const TAB_BOUNCE_FROM := 0.8
 const TAB_BOUNCE_TIME := 0.22
 ## 7n에서 새로 만든 아이콘 (61 §2)
-## 위 재화 칩 (191 §2): 아이콘 64, 글자 x·폭·크기, 다이아 칩 "+" 표
-const CUR_ICON := 64
-const CUR_LABEL_X := 78.0
-const CUR_LABEL_W := 130.0
-const CUR_FONT := 34
-const PLUS_SIZE := 36.0
-## "+" 막대: 길이·굵기
+## 위 재화 줄 (199 §2): 띠 없이 떠 있는 묶음(아이콘 + 알약) 넷 + 톱니. 자리는 top_bar 안
+const GROUP_W := [240, 236, 200, 252]
+const GROUP_X0 := 8.0
+const GROUP_GAP := 8.0
+## 묶음(누름 버튼) 위 끝·높이
+const GROUP_Y := 20.0
+const GROUP_H := 100.0
+## 알약: 묶음 왼쪽에서 PILL_X부터, 위 PILL_Y, 높이 PILL_H
+const PILL_X := 44.0
+const PILL_Y := 36.0
+const PILL_H := 68.0
+const PILL_BG := Color("1c2541", 0.88)
+const PILL_EDGE := Color("0b0e1c")
+const PILL_SHADOW := Color(0, 0, 0, 0.35)
+## 아이콘 96 (32의 3배), 알약 안 (−PILL_X, −14) → 왼쪽·위아래로 튀어나옴
+const CUR_ICON := 96
+## 글자: 알약 안 x, 오른쪽 여백 (+ 있으면 PLUS_PAD), 크기
+const CUR_LABEL_X := 54.0
+const CUR_PAD := 18.0
+const PLUS_PAD := 36.0
+const CUR_FONT := 32
+## 누르는 동안 알약 크기 (젤리 눌림 느낌)
+const PRESS_SCALE := 0.94
+const SETTINGS_POS := Vector2(968, 20)
+const SETTINGS_SIZE := Vector2(104, 100)
+## "+" 젤리 초록 (159 §2-2 면 색), 턱, 크기, 막대
+const PLUS_SIZE := 40.0
 const PLUS_BAR_LEN := 18.0
 const PLUS_BAR_W := 6.0
-const PLUS_COLOR := Color("5fc13a")
+const PLUS_COLOR := Color("8fd91d")
+const PLUS_LIP := Color("4f7d0e")
+## "+"가 붙는 재화 → 누르면 가는 곳 (다이아 = 상점 다이아 칸, 웨이퍼 = 웨이퍼 창)
+const PLUS_KINDS := ["diamonds", "wafers"]
 const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
 var ctx: MetaContext
@@ -42,16 +65,24 @@ var auto_process := true
 var tab := TAB_BATTLE
 var currency_labels: Array[Label] = []
 var currency_icons: Array[TextureRect] = []
-## 재화 칩 (61 §3)
+## 위 줄 (199 §2): 안전 영역 위 여백만큼 내려간다 (§6)
+var top_bar: Control
+## 재화 알약 (199 §2-1)
 var currency_chips: Array[Panel] = []
 ## 웨이퍼 칩을 덮는 투명 버튼: 누르면 웨이퍼 창 (149 §6)
 var wafer_chip_button: Button
 ## 다이아 칩 → 상점 다이아 칸, 칩 오른쪽 아래 "+" 표 (191 §2-2)
 var diamond_chip_button: Button
 var diamond_plus: Panel
+var wafer_plus: Panel
+## 재화 → "+" 표 (199 §2-3)
+var plus_badges: Dictionary = {}
 ## "+" 막대 두 개 (가로·세로, 원 가운데)
 var diamond_plus_bars: Array[ColorRect] = []
 var _wafer_tick := 0.0
+## 안전 영역 여백 (199 §6)
+var _safe_top := 0.0
+var _safe_bottom := 0.0
 var settings_button: Button
 var tab_buttons: Array[Button] = []
 ## 탭 버튼 자식 아이콘 (157 §2-2): 고른 탭은 크게, 버튼 위로 나옴
@@ -191,69 +222,135 @@ func _link_account(provider: String) -> void:
 
 
 func _build_top_bar() -> void:
-	UiKit.panel(self, Vector2.ZERO, Vector2(1080, 140), UiTheme.PANEL)
-	# 칩 가운데 높이: 버튼 내용 칸 가운데와 같은 식 (57 §3)
-	var cy := (8.0 + 100.0 - 21.0) / 2.0
+	top_bar = Control.new()
+	top_bar.size = Vector2(SCREEN.x, 140)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_bar)
+	var x := GROUP_X0
 	for i in LobbyModel.CURRENCIES.size():
-		var chip := UiKit.panel(self, Vector2(14 + i * 226, 20), Vector2(218, 100), UiTheme.SLOT)
+		var kind: String = LobbyModel.CURRENCIES[i]
+		var w: float = GROUP_W[i]
+		var chip := _pill(Vector2(x + PILL_X, PILL_Y), Vector2(w - PILL_X, PILL_H))
 		currency_chips.append(chip)
 		var icon := TextureRect.new()
-		var path := LobbyModel.currency_icon(LobbyModel.CURRENCIES[i])
+		var path := LobbyModel.currency_icon(kind)
 		icon.texture = load(path) if ResourceLoader.exists(path) else null
-		# 191 §2: 칩 높이에 맞게 크게 (전 48)
-		icon.position = Vector2(8, floorf(cy - CUR_ICON / 2.0))
+		icon.position = Vector2(-PILL_X, floorf((PILL_H - CUR_ICON) / 2.0))
 		icon.size = Vector2(CUR_ICON, CUR_ICON)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(icon)
 		currency_icons.append(icon)
-		currency_labels.append(UiKit.label(chip, Vector2(CUR_LABEL_X, floorf(cy - 40)), Vector2(CUR_LABEL_W, 80), CUR_FONT))
-		if LobbyModel.CURRENCIES[i] == "wafers":
-			wafer_chip_button = _chip_button(chip)
-		elif LobbyModel.CURRENCIES[i] == "diamonds":
-			diamond_chip_button = _chip_button(chip)
-			diamond_plus = _plus_badge(chip)
-	settings_button = UiKit.icon_button(self, Vector2(930, 20), Vector2(130, 100), "gear")
+		var lb := UiKit.label(chip, Vector2(CUR_LABEL_X, 0), Vector2(_label_w(i), PILL_H), CUR_FONT, HORIZONTAL_ALIGNMENT_RIGHT)
+		lb.theme = UiTheme.shared()
+		lb.theme_type_variation = &"ButtonLabel"  # 흰 글자 + 굵은 외곽선 + 그림자 (159 §4)
+		currency_labels.append(lb)
+		if kind in PLUS_KINDS:
+			var b := _chip_button(Rect2(x, GROUP_Y, w, GROUP_H), chip)
+			var badge := _plus_badge(chip)
+			plus_badges[kind] = badge
+			if kind == "wafers":
+				wafer_chip_button = b
+				wafer_plus = badge
+			else:
+				diamond_chip_button = b
+				diamond_plus = badge
+		x += w + GROUP_GAP
+	settings_button = UiKit.icon_button(top_bar, SETTINGS_POS, SETTINGS_SIZE, "gear")
 	settings_button.tooltip_text = tr("SETTINGS_SHORT")
 
 
-## 칩 위 투명 버튼 (웨이퍼 149, 다이아 191 §2-2)
-func _chip_button(chip: Panel) -> Button:
+## 글자 칸 폭: 알약 폭 − 글자 x − 오른쪽 여백 ("+" 있으면 넓게, 199 §2-1)
+func _label_w(i: int) -> float:
+	var pad := PLUS_PAD if LobbyModel.CURRENCIES[i] in PLUS_KINDS else CUR_PAD
+	return GROUP_W[i] - PILL_X - CUR_LABEL_X - pad
+
+
+## 짙은 남색 금속판 알약 + 위 광택 줄 (199 §2-2)
+func _pill(pos: Vector2, sz: Vector2) -> Panel:
+	var p := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PILL_BG
+	sb.border_color = PILL_EDGE
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(roundi(sz.y / 2.0))
+	sb.shadow_color = PILL_SHADOW
+	sb.shadow_offset = Vector2(0, 6)
+	sb.shadow_size = 1
+	p.add_theme_stylebox_override("panel", sb)
+	p.position = pos
+	p.size = sz
+	p.pivot_offset = sz / 2.0
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(p)
+	var gloss := Panel.new()
+	var gs := StyleBoxFlat.new()
+	gs.bg_color = Color(1, 1, 1, 0.14)
+	gs.set_corner_radius_all(6)
+	gloss.add_theme_stylebox_override("panel", gs)
+	gloss.position = Vector2(46, 7)
+	gloss.size = Vector2(sz.x - 64, 12)
+	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(gloss)
+	return p
+
+
+## 묶음 위 투명 버튼 (웨이퍼 149, 다이아 191 §2-2). 누르는 동안 알약이 줄어든다 (199 §2-4)
+func _chip_button(r: Rect2, chip: Panel) -> Button:
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	for st in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-	b.position = chip.position
-	b.size = chip.size
-	add_child(b)
+	b.position = r.position
+	b.size = r.size
+	b.button_down.connect(func() -> void: chip.scale = Vector2(PRESS_SCALE, PRESS_SCALE))
+	b.button_up.connect(func() -> void: chip.scale = Vector2.ONE)
+	top_bar.add_child(b)
 	return b
 
 
-## 칩 오른쪽 아래 초록 "+" 표 (191 §2-2). 칩 틈(8) 안으로만 나간다. 누름은 칩 버튼이 받는다
+## 알약 오른쪽 아래 젤리 초록 "+" (199 §2-3). 알약의 자식이라 눌림 때 같이 줄어든다. 누름은 묶음 버튼이 받는다
 func _plus_badge(chip: Panel) -> Panel:
 	var p := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = PLUS_COLOR
-	sb.border_color = UiTheme.OUTLINE
-	sb.set_border_width_all(4)
+	sb.border_color = PILL_EDGE
+	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(roundi(PLUS_SIZE / 2.0))
+	sb.shadow_color = PLUS_LIP
+	sb.shadow_offset = Vector2(0, 4)
+	sb.shadow_size = 1
 	p.add_theme_stylebox_override("panel", sb)
 	p.size = Vector2(PLUS_SIZE, PLUS_SIZE)
-	p.position = chip.position + chip.size - Vector2(PLUS_SIZE - 6, PLUS_SIZE - 2)
+	p.position = chip.size - Vector2(14, 6) - p.size / 2.0
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# "+"는 글자 대신 흰 막대 두 개로 그린다: 글꼴 높이 때문에 원 가운데에서 어긋나지 않게
-	diamond_plus_bars.clear()
-	for sz: Vector2 in [Vector2(PLUS_BAR_LEN, PLUS_BAR_W), Vector2(PLUS_BAR_W, PLUS_BAR_LEN)]:
-		var bar := ColorRect.new()
-		bar.color = Color.WHITE
-		bar.size = sz
-		bar.position = (p.size - sz) / 2.0
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.add_child(bar)
-		diamond_plus_bars.append(bar)
-	add_child(p)
+	var shine := Panel.new()
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = Color(1, 1, 1, 0.7)
+	ss.set_corner_radius_all(5)
+	shine.add_theme_stylebox_override("panel", ss)
+	shine.position = Vector2(7, 6)
+	shine.size = Vector2(10, 10)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(shine)
+	# "+"는 글자 대신 막대 두 개 (글꼴 높이로 원 가운데에서 어긋나지 않게, 191 §2-2). 뒤에 먹색 막대를 깔아 외곽선
+	var bars: Array[ColorRect] = []
+	for pass_i in 2:
+		for sz: Vector2 in [Vector2(PLUS_BAR_LEN, PLUS_BAR_W), Vector2(PLUS_BAR_W, PLUS_BAR_LEN)]:
+			var bar := ColorRect.new()
+			var s2 := sz + (Vector2(4, 4) if pass_i == 0 else Vector2.ZERO)
+			bar.color = PILL_EDGE if pass_i == 0 else Color.WHITE
+			bar.size = s2
+			bar.position = (p.size - s2) / 2.0
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_child(bar)
+			if pass_i == 1:
+				bars.append(bar)
+	if chip == currency_chips[LobbyModel.CURRENCIES.find("diamonds")]:
+		diamond_plus_bars = bars
+	chip.add_child(p)
 	return p
 
 
@@ -331,17 +428,25 @@ func _place_tab_icon(i: int, selected: bool, held := false) -> void:
 
 
 ## 긴 화면 (구현사항 17 §5a): 탭 줄은 맨 아래, 탭 내용이 늘어난다
-func fit_height(h: float) -> void:
+## 안전 영역 (199 §6-3): 위 줄·탭 내용은 top만큼 내려가고, 탭 줄은 bottom만큼 올라간다 (판은 아래 끝까지). 배경은 화면 전체
+func fit_height(h: float, top: float = 0.0, bottom: float = 0.0) -> void:
 	h = maxf(h, SCREEN.y)
+	_safe_top = top
+	_safe_bottom = bottom
 	size = Vector2(SCREEN.x, h)
 	_bg.size = size
 	ambient.fit(size)
-	_tab_bar_panel.position.y = h - 200
+	top_bar.position.y = top
+	_tab_bar_panel.position.y = h - 200 - bottom
+	_tab_bar_panel.size.y = 200 + bottom
 	for b in tab_buttons:
-		b.position.y = h - 190
-	tab_card.size.y = h - 340
+		b.position.y = h - 190 - bottom
+	var th := h - 340 - top - bottom
+	tab_card.position.y = 140 + top
+	tab_card.size.y = th
 	for t in tabs:
-		t.size = Vector2(SCREEN.x, h - 340)
+		t.position.y = 140 + top
+		t.size = Vector2(SCREEN.x, th)
 	overlay_root.size = size
 	guide_view.size = size
 	for n in overlay_root.get_children():
@@ -591,12 +696,14 @@ func _set_currency(i: int, cur_name: String, amount: int, text: String = "") -> 
 	var shown := LobbyModel.short_amount(amount) if text == "" else text
 	if currency_icons[i].texture:
 		lb.text = shown
-		lb.position = Vector2(CUR_LABEL_X, 3)
-		lb.size = Vector2(CUR_LABEL_W, 80)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		lb.position = Vector2(CUR_LABEL_X, 0)
+		lb.size = Vector2(_label_w(i), PILL_H)
 		UiKit.fit(lb, CUR_FONT)  # 큰 수는 줄여서 칸 안 (105 §2)
 	else:
 		# 크기를 먼저: 큰 글자로 두 줄을 넣으면 Label이 칸보다 커진 채 남는다 (105 §2)
-		lb.add_theme_font_size_override("font_size", UiTheme.fs(24))
+		lb.add_theme_font_size_override("font_size", UiTheme.fs(16))
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lb.text = "%s\n%s" % [cur_name, shown]
-		lb.position = Vector2(12, 0)
-		lb.size = Vector2(196, 100)
+		lb.position = Vector2(14, 2)
+		lb.size = Vector2(currency_chips[i].size.x - 28, PILL_H - 4)

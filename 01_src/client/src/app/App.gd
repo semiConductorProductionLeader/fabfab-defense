@@ -132,7 +132,7 @@ func _ensure_bg() -> void:
 		move_child(ground, 1)
 
 
-## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a)
+## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a). 안전 영역도 여기서 다시 읽는다 (199 §6)
 func fit_screen(s: Vector2) -> void:
 	screen = Vector2(1080, maxf(1920.0, s.y * 1080.0 / maxf(1.0, s.x)))
 	size = screen
@@ -147,9 +147,11 @@ func _layout(node: Control) -> void:
 		return
 	if ground:
 		ground.visible = node is MatchScreen
+	# 안전 영역 (199 §6): 로비는 위 줄·탭 줄만 비키고 배경은 화면 전체, 판은 안전 영역 안에 통째로
+	var ins := SafeArea.insets()
 	if node is LobbyScreen:
 		node.position = Vector2.ZERO
-		(node as LobbyScreen).fit_height(screen.y)
+		(node as LobbyScreen).fit_height(screen.y, ins.x, ins.y)
 	elif node is TitleScreen:
 		node.position = Vector2.ZERO
 		(node as TitleScreen).fit_height(screen.y)
@@ -157,7 +159,7 @@ func _layout(node: Control) -> void:
 		node.position = Vector2.ZERO
 		(node as SplashScreen).fit_height(screen.y)
 	else:
-		node.position = Vector2(0, (screen.y - 1920.0) / 2.0)
+		SafeArea.place_fixed(node, screen.y, ins)
 
 
 func _swap(node: Control) -> void:

@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 세로 가운데에 둔다 (169 §5). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 노치 흉내(199 §6-5)는 `--safe-top=110 --safe-bottom=60`(가상 px, 로비·판 모두 SafeArea 여백 + 맨 위 검은 섬), 로비 재화를 큰 수로는 `--rich`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선.
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -42,6 +42,9 @@ var _pass_benefits := false
 var _emotes: Array = []
 ## 스크롤 캡처 전 스크롤 자리 (끝나면 되돌림)
 var _scroll0 := 0
+## 199 §6-5: 노치 흉내 (가상 px 위·아래 여백) / 큰 수 프로필
+var _safe := Vector2.ZERO
+var _rich := false
 
 
 func _initialize() -> void:
@@ -88,6 +91,12 @@ func _initialize() -> void:
 			_relic = a.substr(8)
 		if a.begins_with("--emote="):
 			_emote = int(a.substr(8))
+		if a.begins_with("--safe-top="):
+			_safe.x = float(a.substr(11))
+		if a.begins_with("--safe-bottom="):
+			_safe.y = float(a.substr(14))
+		if a == "--rich":
+			_rich = true
 		if a.begins_with("--units="):
 			_units = []
 			for u in a.substr(8).split(",", false):
@@ -100,6 +109,8 @@ func _initialize() -> void:
 	# 판 화면도 이 언어로 (판을 만들기 전에 정한다)
 	if _locale != "":
 		TranslationServer.set_locale(_locale)
+	if _safe != Vector2.ZERO:
+		SafeArea.override_insets = _safe
 	_screen = load("res://scenes/Match.tscn").instantiate()
 	root.add_child(_screen)
 
@@ -109,6 +120,8 @@ func _process(_delta: float) -> bool:
 	if _frame == 5:
 		_populate()
 		_center_tall()
+		if _safe != Vector2.ZERO:
+			_add_notch()  # 창 크기가 정해진 뒤 (첫 프레임 전에는 1920)
 	if _frame == 80 and _select:
 		var zt: Array = _screen.defs.map.zone_tiles[_screen.session.local_player]
 		_screen.debug_tap(_screen.vt.tile_center_px(zt[1]))
@@ -166,7 +179,7 @@ func _process(_delta: float) -> bool:
 ## 긴 창(1080×1920보다 길면): App처럼 판 화면을 세로 가운데에 두고 뒤를 판 바탕색으로 (169 §5, 17 §5a)
 func _center_tall() -> void:
 	var vis := root.get_visible_rect().size
-	if vis.y <= 1920.5:
+	if vis.y <= 1920.5 and _safe == Vector2.ZERO:
 		return
 	var g := ColorRect.new()
 	g.color = MapView.GROUND
@@ -176,7 +189,40 @@ func _center_tall() -> void:
 	root.move_child(g, 0)
 	_screen.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_screen.size = Vector2(1080, 1920)
-	_screen.position = Vector2(0, (vis.y - 1920.0) / 2.0)
+	SafeArea.place_fixed(_screen, vis.y, SafeArea.insets())  # App과 같은 자리 (199 §6-2)
+
+
+## 199 §6-5: 맨 위에 노치 흉내(여백 띠 반투명 검정 + 가운데 검은 섬), 아래 여백이 있으면 흰 홈 표시줄
+func _add_notch() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	var vis := root.get_visible_rect().size
+	var band := ColorRect.new()
+	band.color = Color(0, 0, 0, 0.35)
+	band.size = Vector2(vis.x, _safe.x)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(band)
+	var notch := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color.BLACK
+	sb.corner_radius_bottom_left = 40
+	sb.corner_radius_bottom_right = 40
+	notch.add_theme_stylebox_override("panel", sb)
+	notch.size = Vector2(300, _safe.x * 0.8)
+	notch.position = Vector2((vis.x - 300) / 2.0, 0)
+	notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(notch)
+	if _safe.y > 0:
+		var home := Panel.new()
+		var hs := StyleBoxFlat.new()
+		hs.bg_color = Color.WHITE
+		hs.set_corner_radius_all(5)
+		home.add_theme_stylebox_override("panel", hs)
+		home.size = Vector2(280, 10)
+		home.position = Vector2((vis.x - 280) / 2.0, vis.y - _safe.y / 2.0 - 5)
+		home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(home)
 
 
 func _populate() -> void:
@@ -224,6 +270,10 @@ func _show_lobby() -> void:
 		_apply_pass_demo(c)
 	if not _emotes.is_empty():
 		c.profile.emotes = _emotes.duplicate()
+	if _rich:
+		c.profile.gold = 1234567
+		c.profile.diamonds = 99999
+		c.profile.cores = 999
 	if _locale != "":
 		TranslationServer.set_locale(_locale)
 	var l := app.show_lobby()
