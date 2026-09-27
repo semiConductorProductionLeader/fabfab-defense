@@ -7,3 +7,4 @@ __pycache__/
 01_src/signing/
 01_src/client/android_plugins/**/.gradle/
 01_src/client/android_plugins/**/local.properties
+01_src/client/dev_server.txt

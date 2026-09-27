@@ -1,6 +1,7 @@
 #!/bin/bash
 # arm64 디버그 APK를 만든다 (구현사항 17 §4).
-# 사용: tools/build_android.sh [device|emulator]
+# 사용: [SERVER_URL=ws://192.168.x.x:8080/ws] tools/build_android.sh [device|emulator]
+#   SERVER_URL이 있으면 그 서버에 붙는 APK (dev_server.txt에 잠깐 써서 넣고 지운다, 구현사항 25 §6)
 #   device (기본)  → build/android/fabdefense-debug.apk    (Vulkan Mobile 렌더러)
 #   emulator       → build/android/fabdefense-emulator.apk (기능 태그 emulator = OpenGL Compatibility,
 #                    창 없는 에뮬레이터에서 Vulkan 화면 표시가 실패하므로 확인용)
@@ -16,5 +17,11 @@ fi
 mkdir -p build/android
 touch build/.gdignore  # 캡처 PNG 등을 Godot가 가져오지 않게
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+rm -f dev_server.txt
+if [ -n "${SERVER_URL:-}" ]; then
+	trap 'rm -f dev_server.txt' EXIT
+	printf '%s\n' "$SERVER_URL" > dev_server.txt
+	echo "서버 주소: $SERVER_URL"
+fi
 "$GODOT" --headless --path . --export-debug "$PRESET" "$OUT"
 ls -la "$OUT"

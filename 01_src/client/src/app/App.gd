@@ -65,11 +65,19 @@ func _process(delta: float) -> void:
 		ctx.advance(delta)
 
 
-## 서버 주소: 실행 인자 --server=… 가 프로젝트 설정 fabdefense/network/server_url보다 먼저 (구현사항 25 §6)
-static func server_url(args: PackedStringArray) -> String:
+## 개발 주소 파일: tools/build_android.sh가 SERVER_URL 환경변수로 만들고 내보낸 뒤 지운다 (커밋하지 않음, 25 §6)
+const DEV_SERVER_FILE := "res://dev_server.txt"
+
+
+## 서버 주소 (구현사항 25 §6): 실행 인자 --server=… > 개발 주소 파일(디버그 빌드만) > 프로젝트 설정 fabdefense/network/server_url
+static func server_url(args: PackedStringArray, dev_file: String = DEV_SERVER_FILE) -> String:
 	for a in args:
 		if a.begins_with("--server="):
 			return a.trim_prefix("--server=")
+	if OS.is_debug_build() and FileAccess.file_exists(dev_file):
+		var dev := FileAccess.get_file_as_string(dev_file).strip_edges()
+		if dev != "":
+			return dev
 	return str(ProjectSettings.get_setting("fabdefense/network/server_url", ""))
 
 

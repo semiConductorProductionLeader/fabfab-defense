@@ -36,9 +36,31 @@ func test_release_preset_matches_debug_identity() -> void:
 	for k in ["package/unique_name", "package/name", "permissions/internet", "launcher_icons/main_192x192", "launcher_icons/adaptive_foreground_432x432", "launcher_icons/adaptive_background_432x432"]:
 		assert_eq(cfg.get_value(r, k), cfg.get_value(d, k), k)
 	# 넣는 파일(JSON 데이터)·빼는 파일이 세 프리셋 모두 같다 — 한쪽에만 넣으면 출시 AAB에서 데이터가 빠진다
+	# 다른 점은 개발 주소 파일 dev_server.txt 하나: 디버그 둘은 넣고 출시는 뺀다 (25 §6)
 	for n in ["Android Emulator", "Android Release"]:
 		for k in ["export_filter", "include_filter", "exclude_filter"]:
-			assert_eq(cfg.get_value(_section(n), k), cfg.get_value(_section("Android"), k), "%s %s" % [n, k])
+			assert_eq(_without_dev(cfg.get_value(_section(n), k)), _without_dev(cfg.get_value(_section("Android"), k)), "%s %s" % [n, k])
+	for n in ["Android", "Android Emulator"]:
+		assert_true(_filters(cfg.get_value(_section(n), "include_filter")).has("dev_server.txt"), n)
+	assert_false(_filters(cfg.get_value(_section("Android Release"), "include_filter")).has("dev_server.txt"))
+	assert_true(_filters(cfg.get_value(_section("Android Release"), "exclude_filter")).has("dev_server.txt"))
+
+
+func _filters(v: Variant) -> PackedStringArray:
+	var out := PackedStringArray()
+	for f in String(v).split(","):
+		out.append(f.strip_edges())
+	return out
+
+
+func _without_dev(v: Variant) -> Variant:
+	if not (v is String):
+		return v
+	var fs := _filters(v)
+	var i := fs.find("dev_server.txt")
+	if i >= 0:
+		fs.remove_at(i)
+	return ", ".join(fs)
 
 
 ## 147 §2: 키 경로·비밀번호는 저장소에 없다. Godot 4는 키 칸을 .godot/export_credentials.cfg에 두므로 .godot/와 키 폴더가 git에서 빠져야 한다
