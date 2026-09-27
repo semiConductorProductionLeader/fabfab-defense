@@ -31,6 +31,9 @@ const CUR_LABEL_X := 78.0
 const CUR_LABEL_W := 130.0
 const CUR_FONT := 34
 const PLUS_SIZE := 36.0
+## "+" 막대: 길이·굵기
+const PLUS_BAR_LEN := 18.0
+const PLUS_BAR_W := 6.0
 const PLUS_COLOR := Color("5fc13a")
 const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
@@ -46,6 +49,8 @@ var wafer_chip_button: Button
 ## 다이아 칩 → 상점 다이아 칸, 칩 오른쪽 아래 "+" 표 (191 §2-2)
 var diamond_chip_button: Button
 var diamond_plus: Panel
+## "+" 막대 두 개 (가로·세로, 원 가운데)
+var diamond_plus_bars: Array[ColorRect] = []
 var _wafer_tick := 0.0
 var settings_button: Button
 var tab_buttons: Array[Button] = []
@@ -238,10 +243,16 @@ func _plus_badge(chip: Panel) -> Panel:
 	p.size = Vector2(PLUS_SIZE, PLUS_SIZE)
 	p.position = chip.position + chip.size - Vector2(PLUS_SIZE - 6, PLUS_SIZE - 2)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := UiKit.label(p, Vector2.ZERO, p.size, 30, HORIZONTAL_ALIGNMENT_CENTER)
-	t.text = "+"
-	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	t.position.y = -2
+	# "+"는 글자 대신 흰 막대 두 개로 그린다: 글꼴 높이 때문에 원 가운데에서 어긋나지 않게
+	diamond_plus_bars.clear()
+	for sz: Vector2 in [Vector2(PLUS_BAR_LEN, PLUS_BAR_W), Vector2(PLUS_BAR_W, PLUS_BAR_LEN)]:
+		var bar := ColorRect.new()
+		bar.color = Color.WHITE
+		bar.size = sz
+		bar.position = (p.size - sz) / 2.0
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(bar)
+		diamond_plus_bars.append(bar)
 	add_child(p)
 	return p
 

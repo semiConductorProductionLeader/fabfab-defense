@@ -100,6 +100,11 @@ func test_diamond_chip_opens_shop_diamonds() -> void:
 	assert_gt(pr.get_center().y, chip.get_rect().get_center().y, "+ 는 아래쪽")
 	assert_lte(pr.end.x, chip.get_rect().end.x + 8, "칩 틈 안")
 	assert_false(pr.intersects(l.currency_chips[i + 1].get_rect()), "다음 칩과 겹치지 않음")
+	# "+"는 글자가 아니라 막대 두 개, 동그라미 한가운데 (글꼴 높이로 치우치지 않게)
+	assert_eq(l.diamond_plus_bars.size(), 2)
+	for bar: Control in l.diamond_plus_bars:
+		assert_eq(bar.get_parent(), plus)
+		assert_almost_eq(bar.position + bar.size / 2.0, plus.size / 2.0, Vector2(0.01, 0.01), "막대가 원 가운데")
 	await wait_process_frames(2)
 	b.pressed.emit()
 	await wait_process_frames(2)
