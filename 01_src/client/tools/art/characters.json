@@ -1,13 +1,13 @@
 {
- "basic": "fe7126e9-9e98-4c66-b485-a1ddf2426237",
+ "basic": "df470ac9-fe61-48de-b15a-b4718b61eb72",
  "fast": "b649e5ee-9058-4aa4-bd6d-6588223cdb53",
  "tank": "f2439561-16fa-4097-aa64-e1477fce6bf7",
- "elite": "4a82a9de-13ca-49dd-aeca-e801413c55be",
+ "elite": "5bd9d7c1-ba96-4e0a-a1f6-5c68f0f04f98",
  "overheat": "664083f6-fec5-4a05-9710-0a180583141d",
  "carrier": "fb1aeea5-73c8-4b6d-85e0-1c262501c19b",
  "boss_scout": "a3275f60-32f2-4365-84e9-0cfc1e68bb2f",
  "boss_splitter": "22cb536c-53ff-4e7c-94b6-093b9b207caf",
  "boss_mini": "f60b4e23-eff5-4395-995c-dab7b4fbc274",
- "boss_commander": "82472b98-e36b-4975-95ad-044a44609b9d",
- "boss_hacker": "3d70cffa-665b-4a43-af5d-74582d9f61fc"
+ "boss_commander": "376ddf21-7ce8-482b-82dd-2bc1789e2477",
+ "boss_hacker": "6edf3b68-fe26-432a-b5de-4358dd3b1337"
 }

@@ -13,9 +13,20 @@
 | `pack_ui_skin.py <원본> <결과> [축소]` | `create_ui_asset` 패널 → 9분할 UI 스킨 (배경 지움·여백 측정·가운데 평탄화, 39 §2-2). 생성 인자는 `ui_skin.json` |
 | `pack_fx_sheet.py <name> <job_id> <n>` | `animate_image` 결과 n장 → `assets/sprites/fx/<name>.png` |
 
+## 10t 적 4종 다시 만듦 (2026-09-28, 228 §2, 사람 얼굴 없는 로봇 사물, 같은 생성 방식)
+
+지금 쓰는 시트 (나머지 7종은 아래 7c 그대로). `characters.json`과 같다.
+
+| 적 | character_id |
+|----|--------------|
+| basic | `df470ac9-fe61-48de-b15a-b4718b61eb72` |
+| elite | `5bd9d7c1-ba96-4e0a-a1f6-5c68f0f04f98` |
+| boss_commander | `376ddf21-7ce8-482b-82dd-2bc1789e2477` (앞 화면 얼굴은 `commander_face.py`로 찍음. 첫 생성 `d4566367-9e7f-4150-8ffa-aed20b7144ff`은 표정 없어 버림) |
+| boss_hacker | `6edf3b68-fe26-432a-b5de-4358dd3b1337` |
+
 ## 7c 귀여운 적 (2026-09-25, v3 치비, 설명 = `enemy_chars.json`, 걷기 = 템플릿 walk 6프레임)
 
-지금 쓰는 시트. `characters.json`과 같다.
+basic·elite·boss_commander·boss_hacker는 10t에서 바뀜 (위). 나머지 7종은 지금도 쓰는 시트.
 
 | 적 | character_id |
 |----|--------------|
