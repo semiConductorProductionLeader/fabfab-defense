@@ -61,6 +61,8 @@ var daily_timer: Label
 ## 221 §4: 새로 고침 버튼·남은 횟수 글자, 응답 기다리는 중, 채울 때의 오늘 횟수
 var daily_refresh_button: Button
 var daily_refresh_label: Label
+## 221 바뀜 (광고 전용): 광고·서버 응답을 기다리는 동안 버튼 가운데 도는 그림 (224 §8)
+var daily_refresh_spinner: BusySpinner
 var _refresh_waiting := false
 var _daily_seen := 0
 ## 지금 카드에 채운 날짜 번호 (바뀌면 다시 채운다)
@@ -244,8 +246,13 @@ func _daily_section(y: float) -> float:
 			HORIZONTAL_ALIGNMENT_LEFT)
 	daily_refresh_label = UiKit.label(content, Vector2(X0 + W - bw - GAP - REFRESH_LABEL_W, y + 14),
 			Vector2(REFRESH_LABEL_W, 50), 28, HORIZONTAL_ALIGNMENT_RIGHT)
-	daily_refresh_button = UiKit.button(content, Vector2(X0 + W - bw, y), REFRESH_BUTTON, "", 34, "retry")
+	# 221 바뀜: 새로 고침은 보상형 광고로만 — 다른 광고 버튼과 같은 보라·광고 아이콘
+	daily_refresh_button = UiKit.button(content, Vector2(X0 + W - bw, y), REFRESH_BUTTON, "", 34, "ad", &"PurpleButton")
 	daily_refresh_button.pressed.connect(_refresh_daily_shop)
+	daily_refresh_spinner = BusySpinner.new(BusySpinner.SMALL)
+	daily_refresh_spinner.position = (REFRESH_BUTTON - Vector2(BusySpinner.SMALL, BusySpinner.SMALL)) / 2.0
+	daily_refresh_spinner.visible = false
+	daily_refresh_button.add_child(daily_refresh_spinner)
 	y += REFRESH_BUTTON.y + GAP
 	var n := DailyShop.slots(ctx.meta).size()
 	for i in n:
@@ -336,24 +343,29 @@ func _buy_daily(slot: int) -> void:
 	ctx.buy_daily(slot, _daily_day, _on_daily_bought, _daily_seen)
 
 
-## 새로 고침 버튼 (221 §4): 다음 값(무료·다이아), 다 쓰면 "내일", 모자라거나 기다리는 중이면 잠김
+## 새로 고침 버튼 (221 §4, 바뀜: 광고 전용): 광고 아이콘 + "광고 보기" (광고 건너뛰기면 새로 고침 아이콘 + "새로 고침"),
+## 다 쓰면 "내일"·잠김. 기다리는 중이면 글자 대신 도는 그림, 다른 광고를 기다리는 중이면 잠김
 func _refresh_refresh_button() -> void:
 	var p := ctx.profile
 	var key := ctx.day()
 	var n := DailyShop.refresh_count(p, key)
 	var most := DailyShop.refresh_max(ctx.meta)
 	var b := daily_refresh_button as UiButton
-	var cost := DailyShop.refresh_cost(ctx.meta, n)
-	if cost < 0:
+	var can := DailyShop.can_refresh(p, ctx.meta, key)
+	daily_refresh_spinner.visible = _refresh_waiting
+	if _refresh_waiting:
+		b.text = ""
+		b.icon_tex = null
+	elif not can:
 		b.text = tr("DAILY_REFRESH_DONE")
-		b.icon_tex = UiKit.icon("retry")
-	elif cost == 0:
-		b.text = tr("DAILY_FREE")
+		b.icon_tex = null
+	elif p.ad_free:
+		b.text = tr("DAILY_REFRESH")
 		b.icon_tex = UiKit.icon("retry")
 	else:
-		b.text = str(cost)
-		b.icon_tex = UiKit.icon("cur_diamonds")
-	b.disabled = _refresh_waiting or not DailyShop.can_refresh(p, ctx.meta, key)
+		b.text = tr("AD_WATCH_SHORT")
+		b.icon_tex = UiKit.icon("ad")
+	b.disabled = _refresh_waiting or not can or ctx.ad_pending != ""
 	daily_refresh_label.text = tr("DAILY_REFRESH_LEFT").format({"n": maxi(0, most - n), "max": most})
 	UiKit.fit(daily_refresh_label, 28)
 
@@ -529,7 +541,8 @@ func _on_ad(kind: String) -> void:
 
 
 func _on_ad_finished(kind: String, rewarded: bool, items: Array) -> void:
-	if kind == "double_reward":
+	# 새로 고침 결과는 _on_daily_refreshed가 본다 (끝까지 안 봤으면 아래 안내만)
+	if kind == "double_reward" or (kind == DailyShop.AD_KIND and rewarded):
 		return
 	if not rewarded:
 		lobby.toast.show_text(tr("AD_NOT_FINISHED"))

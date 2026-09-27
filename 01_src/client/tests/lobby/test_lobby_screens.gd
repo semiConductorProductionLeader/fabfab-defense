@@ -1427,58 +1427,104 @@ func test_shop_daily_buy_and_new_day() -> void:
 	assert_ne(s.daily_timer.text, old_timer)
 
 
-## 221 §4: 새로 고침 버튼 — 무료 → 다이아 20 → 40 → 내일, 남은 횟수 글자, 골드 칸 새 품목·다시 살 수 있음
+## 221 §4 (바뀜: 광고 전용): 새로 고침 버튼 — 광고 보기 ×3 → 내일, 다이아는 그대로, 남은 횟수 글자,
+## 골드 칸 새 품목·다시 살 수 있음
 func test_shop_daily_refresh_button() -> void:
 	var s := _shop()
 	var c := app.ctx
 	c.profile.gold = 5000
-	c.profile.diamonds = 60
+	c.profile.diamonds = 0
 	s.refresh()
 	var b := s.daily_refresh_button as UiButton
-	assert_eq(b.text, tr("DAILY_FREE"))
-	assert_eq(b.icon_tex, UiKit.icon("retry"))
-	assert_false(b.disabled)
+	var calls := [0]
+	c.ads.finished.connect(func(_k: String, _ok: bool) -> void: calls[0] += 1)
+	assert_eq(b.text, tr("AD_WATCH_SHORT"))
+	assert_eq(b.icon_tex, UiKit.icon("ad"))
+	assert_eq(b.theme_type_variation, &"PurpleButton", "다른 광고 버튼과 같은 보라")
+	assert_false(b.disabled, "다이아 0이어도 누를 수 있다")
 	assert_eq(s.daily_refresh_label.text, tr("DAILY_REFRESH_LEFT").format({"n": 3, "max": 3}))
 	s.daily_buttons[1].pressed.emit()
 	assert_eq(s.daily_buttons[1].text, tr("OWNED"))
 	var day := DailyShop.day_index(c.now(), c.utc_offset_sec)
 	var r1: Array = DailyShop.offers(c.meta, c.defs, day, 1)
 	b.pressed.emit()
+	assert_eq(calls[0], 1, "광고를 본다")
 	assert_eq(c.profile.daily["refresh"], 1)
 	assert_eq(_saved().daily["refresh"], 1, "저장")
 	for i in 5:
 		assert_eq(s.daily_names[i].text, c.vd.name_of("units", r1[i]["unit_id"]), "새 품목 %d" % i)
 	assert_false(s.daily_buttons[1].disabled, "산 골드 칸을 다시 살 수 있다")
 	assert_eq(s.daily_buttons[1].text, "250")
-	assert_eq(b.text, "20")
-	assert_eq(b.icon_tex, UiKit.icon("cur_diamonds"))
+	assert_eq(b.text, tr("AD_WATCH_SHORT"))
 	assert_eq(s.daily_refresh_label.text, tr("DAILY_REFRESH_LEFT").format({"n": 2, "max": 3}))
 	# 새로 고친 뒤 산 품목이 화면에 보인 품목
 	var before := c.profile.card_count(r1[1]["unit_id"])
 	s.daily_buttons[1].pressed.emit()
 	assert_eq(c.profile.card_count(r1[1]["unit_id"]), before + int(r1[1]["count"]))
 	b.pressed.emit()
-	assert_eq([c.profile.diamonds, b.text], [40, "40"])
 	b.pressed.emit()
-	assert_eq(c.profile.diamonds, 0)
+	assert_eq([c.profile.daily["refresh"], c.profile.diamonds, calls[0]], [3, 0, 3], "다이아를 쓰지 않는다")
 	assert_true(b.disabled, "하루 최대")
 	assert_eq(b.text, tr("DAILY_REFRESH_DONE"))
+	assert_null(b.icon_tex)
 	assert_eq(s.daily_refresh_label.text, tr("DAILY_REFRESH_LEFT").format({"n": 0, "max": 3}))
-	# 날이 바뀌면 다시 무료
+	# 날이 바뀌면 다시
 	_now += 86400 + 7
 	s.tick()
 	assert_false(b.disabled)
-	assert_eq(b.text, tr("DAILY_FREE"))
+	assert_eq(b.text, tr("AD_WATCH_SHORT"))
 
 
-func test_shop_daily_refresh_needs_diamonds() -> void:
+## 광고를 끝까지 안 보면 그대로 + 안내. 광고 보는 중엔 잠기고 도는 그림, 다른 광고 버튼도 잠김
+func test_shop_daily_refresh_ad_flow() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var c := app.ctx
+	var ads := c.ads as FakeAds
+	var b := s.daily_refresh_button as UiButton
+	ads.fail_next = true
+	b.pressed.emit()
+	assert_eq(DailyShop.refresh_count(c.profile, c.day()), 0, "안 봤으면 안 바뀜")
+	assert_eq(l.toast.text_label.text, tr("AD_NOT_FINISHED"))
+	assert_false(b.disabled)
+	assert_false(s.daily_refresh_spinner.visible)
+	ads.hold = true
+	b.pressed.emit()
+	assert_true(b.disabled, "광고 보는 중 잠금")
+	assert_true(s.daily_refresh_spinner.visible, "도는 그림")
+	assert_eq(b.text, "")
+	assert_true(s.ad_buttons["gold"].disabled, "다른 광고도 기다림")
+	b.pressed.emit()
+	ads.resolve(true)
+	assert_eq(DailyShop.refresh_count(c.profile, c.day()), 1, "한 번만")
+	assert_false(s.daily_refresh_spinner.visible)
+	assert_false(b.disabled)
+	assert_false(s.ad_buttons["gold"].disabled)
+	# 다른 광고를 보는 중이면 새로 고침이 잠긴다
+	s.ad_buttons["gold"].pressed.emit()
+	assert_true(b.disabled, "골드 광고 보는 중")
+	ads.resolve(true)
+	assert_false(b.disabled)
+
+
+## 광고 건너뛰기: 광고 없이 바로, 새로 고침 아이콘·"새로 고침", 하루 횟수는 같다
+func test_shop_daily_refresh_ad_free() -> void:
 	var s := _shop()
 	var c := app.ctx
-	c.profile.diamonds = 19
+	var calls := [0]
+	c.ads.finished.connect(func(_k: String, _ok: bool) -> void: calls[0] += 1)
+	c.profile.ad_free = true
 	s.refresh()
-	s.daily_refresh_button.pressed.emit()
-	assert_eq(s.daily_refresh_button.text, "20")
-	assert_true(s.daily_refresh_button.disabled, "다이아 모자람 → 값 그대로 잠김")
+	var b := s.daily_refresh_button as UiButton
+	assert_eq(b.text, tr("DAILY_REFRESH"))
+	assert_eq(b.icon_tex, UiKit.icon("retry"))
+	(c.ads as FakeAds).fail_next = true
+	for k in 3:
+		b.pressed.emit()
+	assert_eq(calls[0], 0, "광고를 부르지 않음")
+	assert_eq(c.profile.daily["refresh"], 3)
+	assert_true(b.disabled, "같은 하루 횟수")
+	assert_eq(b.text, tr("DAILY_REFRESH_DONE"))
 
 
 ## 221 §4: 리본 아래 줄 — 타이머·남은 횟수·버튼이 겹치지 않고 글자가 칸 안 (세 언어)

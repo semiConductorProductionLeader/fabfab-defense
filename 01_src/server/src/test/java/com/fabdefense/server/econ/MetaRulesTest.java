@@ -654,39 +654,50 @@ class MetaRulesTest {
         }
     }
 
-    /** 221 §2: 무료 → 20 → 40, 하루 최대, 모자람, 골드 칸 산 표시만 지움, 날 바뀌면 0 */
+    /** 221 §2 (바뀜: 광고 전용): 값 없음, 하루 최대 = ads.daily.shop_refresh, 골드 칸 산 표시만 지움, 날 바뀌면 0 */
     @Test
     void dailyRefreshRules() {
         ProfileDoc p = ProfileDoc.start(D);
         long now = D0 - KST + 100;
         p.gold = 5000;
-        p.diamonds = 160;
+        p.diamonds = 100;
+        assertEquals(3, MetaRules.dailyRefreshMax(D));
         for (int s : new int[] {0, 1, 2, 5}) {
             assertNotNull(MetaRules.dailyBuy(p, D, now, KST, s));
         }
-        assertTrue(MetaRules.dailyRefresh(p, D, now, KST));
-        assertEquals(60, p.diamonds, "첫 번째 무료");
+        p.diamonds = 0;
+        assertTrue(MetaRules.dailyRefresh(p, D, now, KST), "다이아 0이어도");
+        assertEquals(0, p.diamonds, "값 없음");
         assertEquals(1, p.dailyRefresh);
         assertEquals(List.of(0L, 5L), p.dailyBought, "골드 칸만 지움");
         assertNull(MetaRules.dailyBuy(p, D, now, KST, 0), "무료 칸 다시 못 받음");
         assertEquals(List.of(Map.of("kind", "cards", "amount", 10L, "unit_id", "indium")),
                 MetaRules.dailyBuy(p, D, now, KST, 1), "새 품목");
         assertTrue(MetaRules.dailyRefresh(p, D, now, KST));
-        assertEquals(40, p.diamonds);
         assertTrue(MetaRules.dailyRefresh(p, D, now, KST));
-        assertEquals(0, p.diamonds);
+        assertEquals(3, p.dailyRefresh);
         String before = json(p);
         assertFalse(MetaRules.dailyRefresh(p, D, now, KST), "하루 최대");
         assertEquals(before, json(p));
         assertEquals(0, MetaRules.dailyRefreshCount(p, MetaRules.dayKey(now + 86400, KST)), "날 바뀌면 0");
-        assertTrue(MetaRules.dailyRefresh(p, D, now + 86400, KST), "다음 날 무료");
+        assertTrue(MetaRules.dailyRefresh(p, D, now + 86400, KST), "다음 날 다시");
         assertEquals(1, p.dailyRefresh);
         assertEquals(List.of(), p.dailyBought);
-        p.dailyRefresh = 1;
-        p.diamonds = 19;
-        before = json(p);
-        assertFalse(MetaRules.dailyRefresh(p, D, now + 86400, KST), "다이아 모자람");
+    }
+
+    /** 새로 고침 광고: adAvailable은 daily.refresh를 보고, ad_reward(grantAd)로는 새로 고치지 않는다 (횟수 안 셈) */
+    @Test
+    void shopRefreshAdKind() {
+        ProfileDoc p = ProfileDoc.start(D);
+        String day = MetaRules.dayKey(D0 - KST + 100, KST);
+        assertTrue(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, day));
+        String before = json(p);
+        assertNull(MetaRules.grantAd(p, D, MetaRules.SHOP_REFRESH_AD, day, TestEcon.rng()));
         assertEquals(before, json(p));
+        p.dailyDay = day;
+        p.dailyRefresh = 3;
+        assertFalse(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, day));
+        assertTrue(MetaRules.adAvailable(p, D, MetaRules.SHOP_REFRESH_AD, "2099-01-01"), "다른 날");
     }
 
     @Test

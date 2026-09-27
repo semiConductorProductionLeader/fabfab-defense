@@ -673,22 +673,24 @@ public final class MetaRules {
         return p.dailyDay.equals(dayKey) ? p.dailyRefresh : 0;
     }
 
-    /** k번째(0부터) 새로 고침 다이아 값. 하루 최대를 넘으면 −1 */
-    public static long dailyRefreshCost(MetaData d, long k) {
-        JsonNode ds = d.meta().get("daily_shop");
-        JsonNode rf = ds == null ? null : ds.get("refresh");
-        JsonNode costs = rf == null ? null : rf.get("costs");
-        return costs == null || k < 0 || k >= costs.size() ? -1 : costs.get((int) k).longValue();
+    /** 새로 고침 광고 종류 (`ads.daily` 키, 221 바뀜: 광고 전용) */
+    public static final String SHOP_REFRESH_AD = "shop_refresh";
+
+    /** 하루 최대 새로 고침 = 광고 하루 횟수 `ads.daily.shop_refresh` (없으면 0) */
+    public static long dailyRefreshMax(MetaData d) {
+        JsonNode n = d.ads().get("daily").get(SHOP_REFRESH_AD);
+        return n == null ? 0 : Math.max(0, n.longValue());
     }
 
-    /** 다이아를 내고 횟수 +1, 골드 칸 산 표시를 지운다 (무료·코어 칸은 남김). 못 하면 false (안 바뀜) */
+    /**
+     * 광고를 본 뒤 (또는 광고 건너뛰기): 횟수 +1, 골드 칸 산 표시를 지운다 (무료·코어 칸은 남김). 값은 없다.
+     * 오늘 최대면 false (안 바뀜). 다른 광고 보상처럼 서버는 하루 횟수만 센다 (광고 시청 자체는 확인하지 않는다)
+     */
     public static boolean dailyRefresh(ProfileDoc p, MetaData d, long now, long offsetSec) {
         String key = dayKey(now, offsetSec);
-        long cost = dailyRefreshCost(d, dailyRefreshCount(p, key));
-        if (cost < 0 || p.diamonds < cost) {
+        if (dailyRefreshCount(p, key) >= dailyRefreshMax(d)) {
             return false;
         }
-        p.diamonds -= cost;
         dailyRollDay(p, key);
         p.dailyRefresh++;
         JsonNode ss = dailySlots(d);
@@ -714,6 +716,10 @@ public final class MetaRules {
         if (!daily.has(kind)) {
             return false;
         }
+        // 새로 고침 횟수는 일일 상점이 센다 (daily.refresh — 품목 식에 들어감, 221 바뀜)
+        if (kind.equals(SHOP_REFRESH_AD)) {
+            return dailyRefreshCount(p, day) < dailyRefreshMax(d);
+        }
         long limit = daily.get(kind).longValue();
         if (limit < 0) {
             return true;
@@ -730,7 +736,8 @@ public final class MetaRules {
     /** 횟수를 올리고 보상을 준다. 거절이면 null. double_reward는 횟수만 (지급은 applyReward). now는 웨이퍼 충전 시계 */
     public static List<Map<String, Object>> grantAd(ProfileDoc p, MetaData d, String kind, String day,
             RandomGenerator rng, long now) {
-        if (!adAvailable(p, d, kind, day)) {
+        // 새로 고침은 daily_refresh로만 (화면이 본 날·횟수가 필요): ad_reward로는 거절
+        if (kind.equals(SHOP_REFRESH_AD) || !adAvailable(p, d, kind, day)) {
             return null;
         }
         rollDay(p, day);

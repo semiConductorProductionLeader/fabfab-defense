@@ -358,6 +358,8 @@ static func ad_left(p: Profile, meta: MetaDefs, kind: String, day: String) -> in
 	var daily: Dictionary = meta.raw["ads"]["daily"]
 	if not daily.has(kind):
 		return 0
+	if kind == DailyShop.AD_KIND:
+		return maxi(0, DailyShop.refresh_max(meta) - DailyShop.refresh_count(p, day))
 	var limit: int = daily[kind]
 	if limit < 0:
 		return -1

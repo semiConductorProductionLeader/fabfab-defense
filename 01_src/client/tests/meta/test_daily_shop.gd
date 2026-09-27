@@ -131,35 +131,42 @@ func test_pick_with_refresh() -> void:
 	assert_eq(r2, REFRESH_2, "확인 표 r=2")
 
 
-func test_refresh_costs_and_limit() -> void:
+## 221 바뀜 (광고 전용): 값 없음(다이아 그대로), 하루 최대 = ads.daily.shop_refresh (3)
+func test_refresh_limit_no_cost() -> void:
 	var key := "2026-09-25"
 	p.diamonds = 60
-	assert_eq(DailyShop.refresh_cost(meta, 0), 0)
-	assert_eq(DailyShop.refresh_cost(meta, 1), 20)
-	assert_eq(DailyShop.refresh_cost(meta, 2), 40)
-	assert_eq(DailyShop.refresh_cost(meta, 3), -1, "최대 뒤")
-	assert_true(DailyShop.refresh(p, meta, D0, 0))
-	assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [60, 1], "첫 번째 무료")
-	assert_true(DailyShop.refresh(p, meta, D0, 0))
-	assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [40, 2])
-	assert_true(DailyShop.refresh(p, meta, D0, 0))
-	assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [0, 3])
+	assert_eq(DailyShop.refresh_max(meta), 3)
+	for k in 3:
+		assert_true(DailyShop.can_refresh(p, meta, key))
+		assert_true(DailyShop.refresh(p, meta, D0, 0))
+		assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [60, k + 1], "다이아를 쓰지 않는다")
 	var before := p.to_dict()
 	assert_false(DailyShop.can_refresh(p, meta, key))
 	assert_false(DailyShop.refresh(p, meta, D0, 0), "하루 최대")
 	assert_eq(p.to_dict(), before)
 	assert_eq(DailyShop.refresh_count(p, "2026-09-26"), 0, "날 바뀌면 0")
-	assert_true(DailyShop.refresh(p, meta, D0 + 86400, 0), "다음 날 다시 (무료)")
+	assert_true(DailyShop.refresh(p, meta, D0 + 86400, 0), "다음 날 다시")
 	assert_eq(p.daily, {"day": "2026-09-26", "bought": [], "refresh": 1})
 
 
-func test_refresh_not_enough_diamonds() -> void:
-	p.diamonds = 19
+## 다이아가 0이어도 새로 고친다. 광고 쪽 규칙: Shop.ad_available·LobbyModel.ad_left가 같은 횟수를 본다
+func test_refresh_zero_diamonds_and_ad_rules() -> void:
+	var key := "2026-09-25"
+	p.diamonds = 0
+	assert_true(Shop.ad_available(p, meta, DailyShop.AD_KIND, key))
+	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 3)
 	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 2)
+	p.daily["refresh"] = 3
+	assert_false(Shop.ad_available(p, meta, DailyShop.AD_KIND, key))
+	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 0)
 	var before := p.to_dict()
-	assert_false(DailyShop.can_refresh(p, meta, "2026-09-25"))
-	assert_false(DailyShop.refresh(p, meta, D0, 0))
-	assert_eq(p.to_dict(), before)
+	var rng := RandomNumberGenerator.new()
+	assert_eq(Shop.grant_ad(p, meta, defs, DailyShop.AD_KIND, key, rng), [], "grant_ad로는 새로 고치지 않는다")
+	p.daily["refresh"] = 0
+	assert_eq(Shop.grant_ad(p, meta, defs, DailyShop.AD_KIND, key, rng), [])
+	p.daily["refresh"] = 3
+	assert_eq(p.to_dict(), before, "광고 횟수 표(ads.counts)에도 안 남는다")
 
 
 ## 골드 칸 산 표시만 지운다 — 무료·코어 칸은 하루 한 번 그대로. 새로 고친 뒤 사면 새 품목

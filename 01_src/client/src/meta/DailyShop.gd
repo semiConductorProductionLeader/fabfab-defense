@@ -5,6 +5,8 @@ extends RefCounted
 
 const DAY := 86400
 const MOD := 2147483647
+## 새로 고침 광고 종류 (`ads.daily`의 키, 221 바뀜: 광고 전용)
+const AD_KIND := "shop_refresh"
 
 
 ## 내림 나눗셈 (1970년 전 시각도 Java Math.floorDiv와 같게)
@@ -97,27 +99,21 @@ static func refresh_count(p: Profile, day_key: String) -> int:
 	return int(p.daily.get("refresh", 0)) if p.daily.get("day", "") == day_key else 0
 
 
-## k번째(0부터) 새로 고침 다이아 값. 하루 최대를 넘으면 −1
-static func refresh_cost(meta: MetaDefs, k: int) -> int:
-	var costs: Array = meta.raw.get("daily_shop", {}).get("refresh", {}).get("costs", [])
-	return int(costs[k]) if k >= 0 and k < costs.size() else -1
-
-
+## 하루 최대 횟수 = 광고 하루 횟수 `ads.daily.shop_refresh` (221 바뀜: 광고 전용). 없으면 0
 static func refresh_max(meta: MetaDefs) -> int:
-	return meta.raw.get("daily_shop", {}).get("refresh", {}).get("costs", []).size()
+	return maxi(0, int(meta.raw.get("ads", {}).get("daily", {}).get("shop_refresh", 0)))
 
 
 static func can_refresh(p: Profile, meta: MetaDefs, day_key: String) -> bool:
-	var cost := refresh_cost(meta, refresh_count(p, day_key))
-	return cost >= 0 and p.diamonds >= cost
+	return refresh_count(p, day_key) < refresh_max(meta)
 
 
-## 다이아를 내고 횟수 +1, 골드 칸의 산 표시를 지운다 (무료·코어 칸은 남김). 못 하면 false (안 바뀜)
+## 광고를 본 뒤 (또는 광고 건너뛰기): 횟수 +1, 골드 칸의 산 표시를 지운다 (무료·코어 칸은 남김). 값은 없다.
+## 오늘 최대면 false (안 바뀜)
 static func refresh(p: Profile, meta: MetaDefs, now: int, offset: int) -> bool:
 	var key := Shop.day_key(now, offset)
 	if not can_refresh(p, meta, key):
 		return false
-	p.diamonds -= refresh_cost(meta, refresh_count(p, key))
 	_roll_day(p, key)
 	p.daily["refresh"] = int(p.daily.get("refresh", 0)) + 1
 	var ss := slots(meta)

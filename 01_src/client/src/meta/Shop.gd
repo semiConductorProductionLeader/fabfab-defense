@@ -19,6 +19,9 @@ static func ad_available(p: Profile, meta: MetaDefs, kind: String, day: String) 
 	var daily: Dictionary = meta.raw["ads"]["daily"]
 	if not daily.has(kind):
 		return false
+	# 일일 상점 새로 고침은 횟수를 일일 상점이 센다 (daily.refresh — 품목 식에 들어감, 221 바뀜)
+	if kind == DailyShop.AD_KIND:
+		return DailyShop.can_refresh(p, meta, day)
 	var limit: int = daily[kind]
 	if limit < 0:
 		return true
@@ -30,7 +33,8 @@ static func ad_available(p: Profile, meta: MetaDefs, kind: String, day: String) 
 ## double_reward는 횟수만 확인하고 보상은 MatchRewards.apply(doubled = true)가 한다
 ## now: 웨이퍼 광고의 충전 시계 (119 §2)
 static func grant_ad(p: Profile, meta: MetaDefs, defs: Defs, kind: String, day: String, rng: RandomNumberGenerator, now: int = 0) -> Array:
-	if not ad_available(p, meta, kind, day):
+	# 새로 고침은 DailyShop.refresh가 한다 (화면이 본 날·횟수가 필요, MetaContext.refresh_daily)
+	if kind == DailyShop.AD_KIND or not ad_available(p, meta, kind, day):
 		return []
 	_roll_day(p, day)
 	p.ads["counts"][kind] = int(p.ads["counts"].get(kind, 0)) + 1

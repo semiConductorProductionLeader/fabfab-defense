@@ -66,6 +66,8 @@ var _used_told := false # 찾은 거래의 "다른 계정" 알림을 이미 했�
 var _lobby_ready := false
 ## 결과를 기다리는 광고 종류 ("" = 없음) (4b 최종 리뷰 I2)
 var ad_pending := ""
+## 기다리는 일일 상점 새로 고침 {day, seen, cb} (221 바뀜: 광고 전용). 없으면 {}
+var _refresh_req := {}
 ## 보이는 우편 (179 §4). refresh_mail로 채운다
 var mails: Array = []
 ## 기기 로그인 창 (181 §5)
@@ -246,13 +248,46 @@ func buy_daily(slot: int, day: int, cb: Callable, seen: int = 0) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
-## 일일 상점 새로 고침 (221 §2·§3). day·seen = 화면이 본 날짜 번호·오늘 횟수
+## 일일 상점 새로 고침 (221 §2·§3, 바뀜: 광고 전용). day·seen = 화면이 본 날짜 번호·오늘 횟수.
+## 보상형 광고를 끝까지 보면 (광고 건너뛰기면 바로) 새로 고친다 — 서버면 `daily_refresh`.
+## 본 날·횟수가 지금과 다르거나, 광고를 못 띄우거나 (다른 광고 기다림·오늘 끝), 끝까지 안 보면 cb(false)
 func refresh_daily(day: int, seen: int, cb: Callable) -> void:
-	if server != null:
-		_request("daily_refresh", {"day": day, "refresh": seen}, cb)
+	if not _refresh_req.is_empty() or day != DailyShop.day_index(now(), utc_offset_sec) \
+			or seen != DailyShop.refresh_count(profile, self.day()):
+		_reply(cb, false, {"code": "DENIED"})
 		return
-	var ok := day == DailyShop.day_index(now(), utc_offset_sec) and seen == DailyShop.refresh_count(profile, self.day()) \
+	_refresh_req = {"day": day, "seen": seen, "cb": cb}
+	if not show_ad(DailyShop.AD_KIND):
+		_refresh_req = {}
+		_reply(cb, false, {"code": "DENIED"})
+
+
+## 새로 고침 광고가 끝남: 봤으면 새로 고치고, ad_pending은 결과까지 둔다 (두 번 누름 막기)
+func _finish_refresh(rewarded: bool) -> void:
+	var req := _refresh_req
+	_refresh_req = {}
+	var cb: Callable = req.get("cb", Callable())
+	var kind := DailyShop.AD_KIND
+	if not rewarded or req.is_empty():
+		ad_pending = ""
+		profile_changed.emit()
+		ad_finished.emit(kind, false, [])
+		_reply(cb, false, {"code": "AD_NOT_FINISHED"})
+		return
+	if server != null:
+		_request("daily_refresh", {"day": req["day"], "refresh": req["seen"]}, func(ok: bool, res: Dictionary) -> void:
+			ad_pending = ""
+			profile_changed.emit()
+			ad_finished.emit(kind, true, [])
+			_reply(cb, ok, res))
+		return
+	ad_pending = ""
+	var ok: bool = req["day"] == DailyShop.day_index(now(), utc_offset_sec) \
+			and req["seen"] == DailyShop.refresh_count(profile, self.day()) \
 			and DailyShop.refresh(profile, meta, now(), utc_offset_sec)
+	if not ok:
+		profile_changed.emit()
+	ad_finished.emit(kind, true, [])
 	_local_done(ok, {}, cb)
 
 
@@ -779,6 +814,9 @@ func show_ad(kind: String) -> bool:
 
 func _on_ad_finished(kind: String, rewarded: bool) -> void:
 	if kind != ad_pending:
+		return
+	if kind == DailyShop.AD_KIND:
+		_finish_refresh(rewarded)
 		return
 	if rewarded and kind != "double_reward" and server != null:
 		# 서버가 하루 횟수를 보고 지급한다. 응답까지 ad_pending을 둔다 (두 번 요청 막기)
