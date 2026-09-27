@@ -27,6 +27,7 @@
 - 설명 전문·인자는 `tools/art/images.json`, job id는 `pixellab_assets.md`.
 
 ## 3. 배치 (`Hud`, 1080×130)
+> **203에서 바뀜 (10h):** 칩이 남색 금속판 알약(`MetalPill`)·아이콘 72(왼쪽으로 튀어나옴)·흰 굵은 글자로 바뀌고 자리·폭이 바뀌었다. 배속·메뉴 버튼은 폭만 — `203` §3.
 칩과 버튼은 모두 y 10, 높이 96. 칩 = `UiKit.panel(색 UiTheme.SLOT)`.
 
 | 요소 | x | 폭 | 내용 |
@@ -43,6 +44,7 @@
 - 모든 칩·버튼은 서로 겹치지 않고 HUD 폭(1080) 안.
 
 ## 4. 값과 색 (`refresh`)
+> **203에서 바뀜 (10h):** 보통 칩 색은 `MetalPill.BG`, 보스 시간 알약 `BOSS_CHIP` 그대로. 카운터 글자는 어두운 바탕이라 흰색·`WARN`·`DANGER` (63 §4-4의 크림 위 진한 색을 쓰지 않음) — `203` §3-1.
 - `wave_label` = `"%d/%d" % [max(1, 웨이브), 전체]`.
 - `time_label` = `TIME_SEC` (그대로). **보스 웨이브:** `time_chip` 색 = `BOSS_CHIP` (`ViewPalette.DANGER.darkened(0.35)`), 글자는 흰색 (빨간 칩 위 빨간 글자는 안 보임 — 09 §6의 "빨간 글자"를 빨간 칩으로 바꿈). 보통 웨이브: `UiTheme.SLOT`, 흰 글자.
 - `fast_chip.visible` = 빠른 처치 남은 시간 ≥ 0. `fast_label` = `TIME_SEC` 그 초.
