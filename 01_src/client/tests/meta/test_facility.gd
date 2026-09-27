@@ -15,11 +15,12 @@ func before_each() -> void:
 	p = Profile.new_from(meta)
 
 
+## 226: 웨이퍼 이송 로봇만 최대 5 (레벨마다 보관함 +1칸)
 func test_seven_relics_max_50() -> void:
 	var ids := []
 	for f in meta.raw["facilities"]:
 		ids.append(f["id"])
-		assert_eq(f["max_level"], 50, f["id"])
+		assert_eq(f["max_level"], 5 if f["id"] == "wafer_cassette" else 50, f["id"])
 	assert_eq(ids, ["cleanroom_filter", "chiller", "probe_card", "ion_implanter", "etch_chamber", "wafer_cassette", "gold_wire"])
 
 
@@ -81,3 +82,17 @@ func test_no_xp_bonus() -> void:
 	for f in meta.raw["facilities"]:
 		assert_ne(f["effect"], "xp_bp", "패스 경험치 유물은 없앴다 (151)")
 		assert_false(f.has("xp_bp_per_level"))
+
+
+## 226 §2: 웨이퍼 이송 로봇 비용 20+30L 부품, 1000+1000L 골드, 5레벨 뒤 없음
+func test_wafer_robot_five_levels() -> void:
+	var id := "wafer_cassette"
+	assert_eq(Facility.cost(meta, id, 0), {"shards": 20, "gold": 1000})
+	assert_eq(Facility.cost(meta, id, 4), {"shards": 140, "gold": 5000})
+	assert_eq(Facility.cost(meta, id, 5), {})
+	p.facility_shards[id] = 400
+	p.gold = 15000
+	for i in 5:
+		assert_true(Facility.level_up(p, meta, id))
+	assert_eq([p.facility_level(id), p.shard_count(id), p.gold], [5, 0, 0])
+	assert_false(Facility.level_up(p, meta, id))

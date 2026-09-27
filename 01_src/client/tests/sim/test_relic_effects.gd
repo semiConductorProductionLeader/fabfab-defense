@@ -93,20 +93,22 @@ func test_etch_chamber_solo_uses_slot_zero() -> void:
 
 func test_wafer_cassette_bench() -> void:
 	var r := TestSim.defs().rules
-	var sim := _sim({"wafer_cassette": 26}, {"wafer_cassette": 1})
-	assert_eq(sim.state.players[0].bench.size(), r.bench_size + 2)
+	var sim := _sim({"wafer_cassette": 3}, {"wafer_cassette": 1})
+	assert_eq(sim.state.players[0].bench.size(), r.bench_size + 3, "226: 레벨마다 +1칸")
 	assert_eq(sim.state.players[1].bench.size(), r.bench_size + 1)
+	assert_eq(_sim({"wafer_cassette": 5}).state.players[0].bench.size(), r.bench_size + 5, "만렙 5 → 10칸")
+	assert_eq(_sim({"wafer_cassette": 9}).state.players[0].bench.size(), r.bench_size + 5, "옛 저장 레벨은 5로 자름")
 	var solo := _sim({"wafer_cassette": 1}, {}, true)
 	assert_eq(solo.state.players[0].bench.size(), r.bench_size + 1)
 
 
 func test_bigger_bench_can_hold_more_spins() -> void:
-	var sim := _sim({"wafer_cassette": 26})
+	var sim := _sim({"wafer_cassette": 5})
 	var p := sim.state.players[0]
 	for i in p.bench.size():
 		TestSim.give(sim, 0, "silicon")
 	assert_eq(p.first_empty_bench(), -1)
-	assert_eq(p.bench.filter(func(u: Variant) -> bool: return u != null).size(), 7)
+	assert_eq(p.bench.filter(func(u: Variant) -> bool: return u != null).size(), 10)
 
 
 func test_hash_depends_on_relics() -> void:

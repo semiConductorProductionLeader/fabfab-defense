@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 151 §5: 보관함 막대 — 웨이퍼 이송 로봇으로 칸이 늘면 폭 1080 안에, 칸이 적은 플레이어면 남는 칸을 숨긴다
+## 구현사항 151 §5, 226 §3: 보관함 막대 — 웨이퍼 이송 로봇으로 칸이 늘면 칸 크기 그대로 가로 스크롤, 칸이 적은 플레이어면 남는 칸을 숨긴다
 
 
 func _bar(n: int) -> BenchBar:
@@ -20,24 +20,55 @@ func test_five_slots_keep_layout() -> void:
 	assert_eq(b.slot_rect(4).position.x, 55.0 + 4 * 200.0)
 
 
-func test_seven_slots_fit_width() -> void:
-	var b := _bar(7)
-	var prev_end := 0.0
-	for i in 7:
-		var r := b.slot_rect(i)
-		assert_gte(r.position.x, 16.0, "왼쪽 여백 %d" % i)
-		assert_lte(r.end.x, 1080.0 - 16.0, "오른쪽 여백 %d" % i)
-		assert_gt(r.position.x, prev_end, "겹치지 않음 %d" % i)
-		assert_eq(r.size.x, r.size.y)
-		assert_gte(r.size.x, 120.0, "누를 만한 크기")
-		prev_end = r.end.x
+## 226 §3: 5칸을 넘어도 칸 크기 그대로, 막대 폭 밖은 가로 스크롤
+func test_ten_slots_scroll_sideways() -> void:
+	var b := _bar(10)
+	for i in 10:
+		assert_eq(b.slot_rect(i).size, Vector2(170, 170), "칸 크기 %d" % i)
+		assert_eq(b.slot_rect(i).position.x, 55.0 + i * 200.0)
+	assert_true(b.clip_contents, "막대 밖은 잘라 그림")
+	assert_eq(b.max_scroll(), 55.0 * 2 + 10 * 170 + 9 * 30 - 1080.0)
+	assert_eq(b.slot_at(b.slot_center(9)), -1, "막대 밖")
+	assert_eq(b.slot_at(Vector2(1070, b.slot_center(5).y)), 5, "오른쪽 끝에 앞머리가 보이는 칸")
+	b.scroll_to(99999.0)
+	assert_eq(b.scroll_x, b.max_scroll(), "끝에서 멈춤")
+	assert_eq(b.slot_at(b.slot_center(9)), 9)
+	assert_lte(b.slot_rect(9).end.x, 1080.0 - 55.0 + 0.01, "끝 칸 뒤 여백")
+	assert_eq(b.slot_at(b.slot_center(0)), -1, "왼쪽으로 밀려 남")
+	b.scroll_by(-100000.0)
+	assert_eq(b.scroll_x, 0.0)
+
+
+func test_scroll_track_only_when_scrollable() -> void:
+	assert_false(_bar(5).can_scroll(), "5칸은 스크롤 없음")
+	assert_false(_bar(5)._track.visible)
+	var b := _bar(10)
+	assert_true(b._track.visible)
+	b.scroll_to(b.max_scroll())
+	assert_almost_eq(b._thumb.position.x + b._thumb.size.x, b._track.size.x, 0.5, "끝이면 막대도 끝")
+
+
+## 숨긴 칸(보관함이 작은 플레이어)은 스크롤 범위에서 뺀다
+func test_hidden_slots_shrink_scroll() -> void:
+	var b := _bar(10)
+	add_child(b)
+	var vd := ViewData.new(DataFiles.load_raw())
+	b.scroll_to(99999.0)
+	b.refresh(_player(5), vd)
+	assert_false(b.can_scroll())
+	assert_eq(b.scroll_x, 0.0, "범위 안으로 자름")
+	b.refresh(_player(7), vd)
+	assert_eq(b.max_scroll(), 55.0 * 2 + 7 * 170 + 6 * 30 - 1080.0)
+	remove_child(b)
 
 
 func test_rebuild_replaces_slots() -> void:
 	var b := _bar(5)
-	b.build(7)
-	assert_eq(b.slot_count(), 7)
+	b.build(10)
+	b.scroll_to(300.0)
+	assert_eq(b.slot_count(), 10)
 	b.build(5)
+	assert_eq(b.scroll_x, 0.0, "새로 만들면 스크롤 0")
 	assert_eq(b.slot_count(), 5)
 	assert_eq(b.slot_rect(0).size, Vector2(170, 170))
 
@@ -53,6 +84,7 @@ func test_hides_slots_beyond_player_bench() -> void:
 	assert_eq(b.slot_at(b.slot_center(6)), -1, "숨긴 칸은 누를 수 없다")
 	b.refresh(_player(7), vd)
 	assert_true(b.slot_visible(6))
+	b.scroll_to(b.max_scroll())  # 226 §3: 막대 밖 칸은 밀어서 본다
 	assert_eq(b.slot_at(b.slot_center(6)), 6)
 	remove_child(b)
 

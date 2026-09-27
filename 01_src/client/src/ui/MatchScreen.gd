@@ -105,6 +105,9 @@ var _built := false
 var _press_pos := Vector2.ZERO
 var _press_from := {"kind": "none"}
 var _dragging := false
+## 보관함 가로 스크롤 중 (226 §3): 누른 때의 스크롤 위치
+var _bench_scrolling := false
+var _bench_scroll_from := 0.0
 ## 튜토리얼 안내가 끝난 웨이브 번호. 이 웨이브가 끝나면 완료 (-1 = 아직, 101 §4)
 var _tutorial_wave := -1
 ## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
@@ -590,9 +593,20 @@ func _press(pos: Vector2) -> void:
 	_press_pos = pos
 	_press_from = locate(pos)
 	_dragging = false
+	_bench_scrolling = false
 
 
 func _motion(pos: Vector2) -> void:
+	if _bench_scrolling:
+		bench_bar.scroll_to(_bench_scroll_from - (pos.x - _press_pos.x))
+		return
+	# 보관함에서 가로로 밀면 스크롤, 아니면 유닛 끌기 (226 §3). 빈 칸에서 시작해도 스크롤
+	if not _dragging and _press_from.get("kind") == "bench" and bench_bar.can_scroll() \
+			and not mapper.is_tap(_press_pos, pos) and absf(pos.x - _press_pos.x) > absf(pos.y - _press_pos.y):
+		_bench_scrolling = true
+		_bench_scroll_from = bench_bar.scroll_x
+		bench_bar.scroll_to(_bench_scroll_from - (pos.x - _press_pos.x))
+		return
 	var u := _unit_at(_press_from)
 	if u == null:
 		return
@@ -611,6 +625,9 @@ func _motion(pos: Vector2) -> void:
 
 
 func _release(pos: Vector2) -> void:
+	if _bench_scrolling:
+		_bench_scrolling = false  # 스크롤한 누름은 탭·놓기가 아니다
+		return
 	var to := locate(pos)
 	var was_drag := _dragging
 	_dragging = false
