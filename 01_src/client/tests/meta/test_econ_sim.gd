@@ -47,3 +47,13 @@ func test_premium_pass_gives_more() -> void:
 	var free: Dictionary = _run({"days": 30, "premium": false})[-1]
 	var paid: Dictionary = _run({"days": 30, "premium": true})[-1]
 	assert_gt(paid["diamonds"], free["diamonds"])
+
+
+## 219 §5: 하루 10판은 30단계 뒤 보너스 상자를 받는다 (카드·골드가 는다, 다이아·코어는 그대로)
+func test_pass_bonus_counted() -> void:
+	var on: Dictionary = _run({"days": 30, "matches": 10})[-1]
+	var off: Dictionary = _run({"days": 30, "matches": 10, "pass_bonus": false})[-1]
+	assert_gt(on["pass_bonus"], 0)
+	assert_eq(off["pass_bonus"], 0)
+	assert_gt(on["cards_total"], off["cards_total"])
+	assert_eq(on["diamonds"], off["diamonds"], "보너스에 다이아 없음")

@@ -10,7 +10,7 @@ const WIN_WAVE := 50
 
 static func defaults() -> Dictionary:
 	return {"days": 90, "matches": 10, "loss_wave": 20, "win_bp": 2000, "coop": true, "premium": false, "ads": true,
-			"attendance": true, "seed": 1}
+			"attendance": true, "pass_bonus": true, "seed": 1}
 
 
 ## 덱 (217 §6): 커먼 2 · 언커먼 2 · 레어 1 · 유니크 1 (등급마다 앞 유닛)
@@ -24,6 +24,11 @@ static func deck(defs: Defs) -> Array:
 
 ## 보고 날(1·7·14·30·60·90, 날 수 안)과 마지막 날의 상태 줄들
 static func run(meta: MetaDefs, defs: Defs, opts: Dictionary) -> Array:
+	if not opts.get("pass_bonus", true):
+		# 219 §5 비교: 30단계 뒤 보너스 상자 없는 데이터
+		var raw: Dictionary = meta.raw.duplicate(true)
+		raw["pass"].erase("bonus")
+		meta = MetaDefs.new(raw)
 	var p := Profile.new_from(meta)
 	var rngs := {}
 	for k in ["attendance", "ads", "match", "pass"]:
@@ -110,4 +115,5 @@ static func _row(p: Profile, meta: MetaDefs, now: int, day: int, used: Array, le
 	return {"day": day, "gold": p.gold, "diamonds": p.diamonds, "cores": p.cores,
 			"deck_avg": snappedf(float(sum) / levels.size(), 0.1), "deck_min": levels.min(), "deck_max": levels.max(),
 			"legend": p.unit_level(legend.id), "pass_tier": SeasonPass.tier(p, meta, now), "attendance": p.attendance_count,
+			"pass_bonus": int(p.pass_state.get("bonus_claimed", 0)),
 			"matches": st["matches"], "wins": st["wins"], "cards_total": st["cards_total"], "gold_total": st["gold_total"]}
