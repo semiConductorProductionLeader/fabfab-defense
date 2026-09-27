@@ -99,16 +99,36 @@ static func refresh_count(p: Profile, day_key: String) -> int:
 	return int(p.daily.get("refresh", 0)) if p.daily.get("day", "") == day_key else 0
 
 
-## 하루 최대 횟수 = 광고 하루 횟수 `ads.daily.shop_refresh` (221 바뀜: 광고 전용). 없으면 0
-static func refresh_max(meta: MetaDefs) -> int:
+## 하루 무료 새로 고침 수 `daily_shop.refresh.free` (앞에서부터, 광고 없음 — 221 바뀜 2). 없으면 0
+static func refresh_free(meta: MetaDefs) -> int:
+	return maxi(0, int(meta.raw.get("daily_shop", {}).get("refresh", {}).get("free", 0)))
+
+
+## 무료 뒤 광고 새로 고침 수 `ads.daily.shop_refresh`. 없으면 0
+static func refresh_ads(meta: MetaDefs) -> int:
 	return maxi(0, int(meta.raw.get("ads", {}).get("daily", {}).get("shop_refresh", 0)))
+
+
+## 하루 최대 = 무료 + 광고 (초기값 1 + 2 = 3)
+static func refresh_max(meta: MetaDefs) -> int:
+	return refresh_free(meta) + refresh_ads(meta)
+
+
+## 다음 새로 고침이 무료(광고 없음)인가 — 오늘 횟수 < 무료 수
+static func next_refresh_free(p: Profile, meta: MetaDefs, day_key: String) -> bool:
+	return refresh_count(p, day_key) < refresh_free(meta)
+
+
+## 다음 새로 고침을 광고로 할 수 있는가 (무료를 다 쓰고, 최대 전)
+static func can_refresh_ad(p: Profile, meta: MetaDefs, day_key: String) -> bool:
+	return can_refresh(p, meta, day_key) and not next_refresh_free(p, meta, day_key)
 
 
 static func can_refresh(p: Profile, meta: MetaDefs, day_key: String) -> bool:
 	return refresh_count(p, day_key) < refresh_max(meta)
 
 
-## 광고를 본 뒤 (또는 광고 건너뛰기): 횟수 +1, 골드 칸의 산 표시를 지운다 (무료·코어 칸은 남김). 값은 없다.
+## 무료 차례거나 광고를 본 뒤 (또는 광고 건너뛰기): 횟수 +1, 골드 칸의 산 표시를 지운다 (무료·코어 칸은 남김). 값은 없다.
 ## 오늘 최대면 false (안 바뀜)
 static func refresh(p: Profile, meta: MetaDefs, now: int, offset: int) -> bool:
 	var key := Shop.day_key(now, offset)

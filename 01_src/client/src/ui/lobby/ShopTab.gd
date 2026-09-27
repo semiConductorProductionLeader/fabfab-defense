@@ -343,8 +343,9 @@ func _buy_daily(slot: int) -> void:
 	ctx.buy_daily(slot, _daily_day, _on_daily_bought, _daily_seen)
 
 
-## 새로 고침 버튼 (221 §4, 바뀜: 광고 전용): 광고 아이콘 + "광고 보기" (광고 건너뛰기면 새로 고침 아이콘 + "새로 고침"),
-## 다 쓰면 "내일"·잠김. 기다리는 중이면 글자 대신 도는 그림, 다른 광고를 기다리는 중이면 잠김
+## 새로 고침 버튼 (221 §4, 바뀜 2): 무료 차례는 파랑 "↻ 무료", 그 뒤는 보라 광고 아이콘 + "광고 보기"
+## (광고 건너뛰기면 새로 고침 아이콘 + "새로 고침"), 다 쓰면 "내일"·잠김. 기다리는 중이면 글자 대신 도는 그림,
+## 광고 차례에 다른 광고를 기다리는 중이면 잠김
 func _refresh_refresh_button() -> void:
 	var p := ctx.profile
 	var key := ctx.day()
@@ -352,6 +353,8 @@ func _refresh_refresh_button() -> void:
 	var most := DailyShop.refresh_max(ctx.meta)
 	var b := daily_refresh_button as UiButton
 	var can := DailyShop.can_refresh(p, ctx.meta, key)
+	var free := DailyShop.next_refresh_free(p, ctx.meta, key)
+	b.theme_type_variation = &"" if free and can else &"PurpleButton"
 	daily_refresh_spinner.visible = _refresh_waiting
 	if _refresh_waiting:
 		b.text = ""
@@ -359,13 +362,16 @@ func _refresh_refresh_button() -> void:
 	elif not can:
 		b.text = tr("DAILY_REFRESH_DONE")
 		b.icon_tex = null
+	elif free:
+		b.text = tr("DAILY_FREE")
+		b.icon_tex = UiKit.icon("retry")
 	elif p.ad_free:
 		b.text = tr("DAILY_REFRESH")
 		b.icon_tex = UiKit.icon("retry")
 	else:
 		b.text = tr("AD_WATCH_SHORT")
 		b.icon_tex = UiKit.icon("ad")
-	b.disabled = _refresh_waiting or not can or ctx.ad_pending != ""
+	b.disabled = _refresh_waiting or not can or (not free and ctx.ad_pending != "")
 	daily_refresh_label.text = tr("DAILY_REFRESH_LEFT").format({"n": maxi(0, most - n), "max": most})
 	UiKit.fit(daily_refresh_label, 28)
 

@@ -131,11 +131,11 @@ func test_pick_with_refresh() -> void:
 	assert_eq(r2, REFRESH_2, "확인 표 r=2")
 
 
-## 221 바뀜 (광고 전용): 값 없음(다이아 그대로), 하루 최대 = ads.daily.shop_refresh (3)
+## 221 바뀜 2: 값 없음(다이아 그대로), 하루 최대 = 무료 1 + 광고 ads.daily.shop_refresh 2 = 3
 func test_refresh_limit_no_cost() -> void:
 	var key := "2026-09-25"
 	p.diamonds = 60
-	assert_eq(DailyShop.refresh_max(meta), 3)
+	assert_eq([DailyShop.refresh_free(meta), DailyShop.refresh_ads(meta), DailyShop.refresh_max(meta)], [1, 2, 3])
 	for k in 3:
 		assert_true(DailyShop.can_refresh(p, meta, key))
 		assert_true(DailyShop.refresh(p, meta, D0, 0))
@@ -149,14 +149,21 @@ func test_refresh_limit_no_cost() -> void:
 	assert_eq(p.daily, {"day": "2026-09-26", "bought": [], "refresh": 1})
 
 
-## 다이아가 0이어도 새로 고친다. 광고 쪽 규칙: Shop.ad_available·LobbyModel.ad_left가 같은 횟수를 본다
+## 다이아가 0이어도 새로 고친다. 첫 번째는 무료 차례(광고 아님), 그 뒤 광고 차례.
+## 광고 쪽 규칙: Shop.ad_available·LobbyModel.ad_left가 같은 횟수를 본다
 func test_refresh_zero_diamonds_and_ad_rules() -> void:
 	var key := "2026-09-25"
 	p.diamonds = 0
-	assert_true(Shop.ad_available(p, meta, DailyShop.AD_KIND, key))
-	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 3)
-	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_true(DailyShop.next_refresh_free(p, meta, key))
+	assert_false(DailyShop.can_refresh_ad(p, meta, key))
+	assert_false(Shop.ad_available(p, meta, DailyShop.AD_KIND, key), "무료 차례엔 광고 없음")
 	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 2)
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_false(DailyShop.next_refresh_free(p, meta, key))
+	assert_true(Shop.ad_available(p, meta, DailyShop.AD_KIND, key))
+	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 2)
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 1)
 	p.daily["refresh"] = 3
 	assert_false(Shop.ad_available(p, meta, DailyShop.AD_KIND, key))
 	assert_eq(LobbyModel.ad_left(p, meta, DailyShop.AD_KIND, key), 0)

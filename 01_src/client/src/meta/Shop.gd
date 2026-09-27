@@ -21,7 +21,7 @@ static func ad_available(p: Profile, meta: MetaDefs, kind: String, day: String) 
 		return false
 	# 일일 상점 새로 고침은 횟수를 일일 상점이 센다 (daily.refresh — 품목 식에 들어감, 221 바뀜)
 	if kind == DailyShop.AD_KIND:
-		return DailyShop.can_refresh(p, meta, day)
+		return DailyShop.can_refresh_ad(p, meta, day)
 	var limit: int = daily[kind]
 	if limit < 0:
 		return true

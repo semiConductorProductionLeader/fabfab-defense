@@ -359,7 +359,8 @@ static func ad_left(p: Profile, meta: MetaDefs, kind: String, day: String) -> in
 	if not daily.has(kind):
 		return 0
 	if kind == DailyShop.AD_KIND:
-		return maxi(0, DailyShop.refresh_max(meta) - DailyShop.refresh_count(p, day))
+		# 광고 새로 고침 남은 수 (무료 차례는 세지 않는다)
+		return maxi(0, DailyShop.refresh_max(meta) - maxi(DailyShop.refresh_count(p, day), DailyShop.refresh_free(meta)))
 	var limit: int = daily[kind]
 	if limit < 0:
 		return -1

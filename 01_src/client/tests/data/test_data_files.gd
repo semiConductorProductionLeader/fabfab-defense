@@ -254,9 +254,9 @@ func test_daily_shop_slots() -> void:
 		assert_eq(s["cost"] == 0, s["cost_kind"] == "free", str(s))
 		if s["kind"] == "cards":
 			assert_between(s["grade"], 0, 3, "카드는 커먼~유니크")
-	# 221 바뀜 (광고 전용): 새로 고침은 광고 하루 횟수만, 다이아 값 없음
-	assert_false(raw["meta"]["daily_shop"].has("refresh"), "다이아 값 목록은 없앴다")
-	assert_eq(int(raw["meta"]["ads"]["daily"]["shop_refresh"]), 3)
+	# 221 바뀜 2: 새로 고침 = 무료 1번 + 광고 2번, 다이아 값 없음
+	assert_eq(raw["meta"]["daily_shop"]["refresh"], {"free": 1}, "다이아 값 목록은 없앴다")
+	assert_eq(int(raw["meta"]["ads"]["daily"]["shop_refresh"]), 2)
 
 
 ## 215 §2: 스토어 상품표 — meta.json 상품마다 하나, 두 스토어 id 규칙, 종류

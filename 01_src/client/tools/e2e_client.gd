@@ -247,7 +247,7 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 	var daily2 := _meta(sm, "daily_buy", {"slot": 0, "day": today})
 	if daily2.get("ok") != false or daily2.get("code") != "DENIED":
 		return _result(1, "daily_buy twice: %s" % daily2)
-	# 221 (바뀜: 광고 전용): 새로 고침 → refresh 1·다이아 그대로, 같은 본 횟수로 다시 → DENIED
+	# 221 (바뀜 2): 첫 새로 고침(무료 차례) → refresh 1·다이아 그대로, 같은 본 횟수로 다시 → DENIED
 	var rf := _meta(sm, "daily_refresh", {"day": today, "refresh": 0})
 	if rf.get("ok") != true or int(rf["data"]["daily"]["refresh"]) != 1 \
 			or int(rf["data"]["diamonds"]) != int(daily["data"]["diamonds"]):
@@ -255,6 +255,14 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 	var rf2 := _meta(sm, "daily_refresh", {"day": today, "refresh": 0})
 	if rf2.get("ok") != false or rf2.get("code") != "DENIED":
 		return _result(1, "daily_refresh stale: %s" % rf2)
+	# 광고 차례 둘(2·3번째) → 성공, 4번째 → DENIED (하루 무료 1 + 광고 2)
+	for k in [1, 2]:
+		var rfa := _meta(sm, "daily_refresh", {"day": today, "refresh": k})
+		if rfa.get("ok") != true or int(rfa["data"]["daily"]["refresh"]) != k + 1:
+			return _result(1, "daily_refresh ad %d: %s" % [k, rfa])
+	var rf4 := _meta(sm, "daily_refresh", {"day": today, "refresh": 3})
+	if rf4.get("ok") != false or rf4.get("code") != "DENIED":
+		return _result(1, "daily_refresh max: %s" % rf4)
 	# 첫 판 슬롯 (91 §3): 켠 판을 서버가 같은 규칙으로 재생 검증하는지
 	var solo := _meta(sm, "solo_start", {"difficulty": 0, "tutorial": true})
 	if solo.get("ok") != true:
