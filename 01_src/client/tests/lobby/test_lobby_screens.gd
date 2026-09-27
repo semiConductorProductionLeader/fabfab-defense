@@ -872,6 +872,39 @@ func test_pass_xp_bar_max() -> void:
 	assert_eq(t.xp_node.texture.resource_path, PassTab.NODE_ON)
 
 
+## 219 §4: 30단계 뒤 막대는 다음 보너스 상자까지 (보너스도 최대면 MAX)
+func test_pass_xp_bar_bonus_after_tier30() -> void:
+	var t := _pass_tab(3320)
+	assert_eq(t.xp_text.text, tr("PASS_BONUS_BAR").format({"a": 320, "b": 500}))
+	assert_almost_eq(t.xp_clip.size.x / PassTab.XP_BAR.x, 0.64, 0.03, "320/500")
+	assert_eq(t.xp_node_label.text, "30")
+	assert_eq(t.xp_node.texture.resource_path, PassTab.NODE_ON)
+
+
+## 219 §4: 보너스 상자 판 — 최종 판 아래 (간격·높이), 받은 수/최대, 모두 받기 뒤 갱신
+func test_pass_bonus_panel() -> void:
+	var t := _pass_tab(4000)
+	await wait_process_frames(3)
+	var bp := t.bonus_panel
+	assert_almost_eq(bp.position.y, t.final_panel.position.y + PassTab.FINAL_H + PassTab.BONUS_GAP, 0.5, "최종 판 아래")
+	assert_eq(bp.size.y, float(PassTab.BONUS_H))
+	assert_lte(bp.position.y + bp.size.y, t.list.custom_minimum_size.y, "목록 안")
+	assert_eq(t.bonus_title.text, tr("PASS_BONUS_TITLE"))
+	assert_eq(t.bonus_desc.text, tr("PASS_BONUS_DESC").format({"n": 500}))
+	assert_eq(t.bonus_count.text, "0/30")
+	assert_eq(t.claim_all_label.text, "32", "무료 30 + 보너스 2")
+	t.claim_all_button.pressed.emit()
+	assert_eq(t.bonus_count.text, "2/30")
+	assert_false(t.claim_all_button.visible, "다 받으면 숨김")
+
+
+## 219 §2: 단계 칸을 다 받았고 보너스만 남아도 모두 받기가 보인다
+func test_pass_claim_all_bonus_only() -> void:
+	var t := _pass_tab(3500, false, range(1, 31))
+	assert_true(t.claim_all_button.visible)
+	assert_eq(t.claim_all_label.text, "1")
+
+
 ## 183 §1·§3-4: 스크롤은 목록 창 테두리 안, 창은 크림 카드 틀 안 (긴 화면에서도). 머리와 창 사이는 띄운다
 func test_pass_scroll_inside_window() -> void:
 	var l := _lobby()
@@ -2328,6 +2361,7 @@ func test_pass_benefits_text_fits_all_locales() -> void:
 		await wait_process_frames(2)
 		_check_labels_fit(l.pass_benefits.panel, loc)
 		_check_labels_fit(l.pass_tab.final_panel, loc + " 최종 판")
+		_check_labels_fit(l.pass_tab.bonus_panel, loc + " 보너스 판")
 		var bb := l.pass_benefits.buy_button as UiButton
 		assert_false(bb.layout_parts().has("text_scale_x"), "%s: %s" % [loc, bb.text])
 		assert_true(Rect2(Vector2.ZERO, l.pass_benefits.panel.size).encloses(Rect2(bb.position, bb.size)), loc)
@@ -2410,7 +2444,7 @@ func test_pass_claim_final_bundle_merged() -> void:
 
 # ---- 189 §4-3: 패스 모두 받기 ----
 func _base_list_h(t: PassTab) -> float:
-	return PassTab.LIST_PAD * 2 + 30 * PassTab.ROW_H + PassTab.FINAL_GAP + PassTab.FINAL_H
+	return PassTab.LIST_PAD * 2 + 30 * PassTab.ROW_H + PassTab.FINAL_GAP + PassTab.FINAL_H + PassTab.BONUS_GAP + PassTab.BONUS_H  # 219 §4 보너스 판
 
 
 func test_pass_claim_all_hidden_when_nothing() -> void:
@@ -2476,7 +2510,7 @@ func test_pass_claim_all_inside_window_and_list_end_clear() -> void:
 		assert_true(t.claim_all_badge.get_global_rect().intersects(b), "배지는 버튼 오른쪽 위")
 		t.scroll.scroll_vertical = int(t.list.custom_minimum_size.y)
 		await wait_process_frames(2)
-		assert_lte(t.final_panel.get_global_rect().end.y, b.position.y, "스크롤 끝에서 최종 판이 버튼 위 (h %d)" % h)
+		assert_lte(t.bonus_panel.get_global_rect().end.y, b.position.y, "스크롤 끝에서 보너스 판(목록 끝)이 버튼 위 (h %d)" % h)
 
 
 func test_pass_claim_all_text_fits_all_locales() -> void:
