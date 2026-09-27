@@ -35,7 +35,13 @@ class GameSocketIntegrationTest {
 
     static class Conn extends TextWebSocketHandler {
         final BlockingQueue<JsonNode> in = new LinkedBlockingQueue<>();
+        final java.util.concurrent.CompletableFuture<CloseStatus> closed = new java.util.concurrent.CompletableFuture<>();
         WebSocketSession session;
+
+        @Override
+        public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+            closed.complete(status);
+        }
 
         @Override
         protected void handleTextMessage(WebSocketSession s, TextMessage m) throws Exception {
@@ -166,6 +172,59 @@ class GameSocketIntegrationTest {
         Conn a = connect();
         a.send("not json");
         assertEquals("BAD_REQUEST", a.next("error").get("code").asString());
+        a.send("{'t':'ping'}");
+        a.next("pong");
+    }
+
+    @Autowired
+    org.springframework.web.context.WebApplicationContext web;
+
+    /** 209 §2: 받기 버퍼는 64KB (연결마다 미리 잡힌다 — 1MB면 연결당 2MB) */
+    @Test
+    void receiveBufferIs64k() {
+        jakarta.websocket.server.ServerContainer sc = (jakarta.websocket.server.ServerContainer) web.getServletContext()
+                .getAttribute("jakarta.websocket.server.ServerContainer");
+        assertEquals(64 * 1024, sc.getDefaultMaxTextMessageBufferSize());
+        assertEquals(64 * 1024, WsConfig.RECEIVE_BUFFER_BYTES);
+    }
+
+    /** 209 §2: 모은 메시지가 1MB를 넘으면 1009로 닫는다 */
+    @Test
+    void overMaxMessageClosesTooBig() throws Exception {
+        Conn a = connect();
+        try {
+            a.session.sendMessage(new TextMessage("{\"t\":\"ping\",\"pad\":\"" + "x".repeat(WsConfig.MAX_MESSAGE_BYTES) + "\"}"));
+        } catch (Exception e) {
+            // 서버가 보내는 도중에 닫을 수 있다
+        }
+        assertEquals(CloseStatus.TOO_BIG_TO_PROCESS.getCode(), a.closed.get(5, TimeUnit.SECONDS).getCode());
+    }
+
+    /** 209 최종 리뷰 I1: 서버가 닫은 연결에 뒤이어 온 메시지는 로비로 가지 않는다 (죽은 연결이 다시 등록·매칭되지 않게) */
+    @Test
+    void messagesAfterServerCloseAreIgnored() throws Exception {
+        Thread.sleep(300);
+        int before = lobby.clientCount();
+        Conn a = connect();
+        try {
+            a.session.sendMessage(new TextMessage("{\"t\":\"ping\",\"pad\":\"" + "x".repeat(WsConfig.MAX_MESSAGE_BYTES) + "\"}"));
+            for (int i = 0; i < 20; i++) {
+                a.send("{'t':'hello','version':'it-1'}");
+            }
+        } catch (Exception e) {
+            // 서버가 닫은 뒤 보내기는 실패할 수 있다
+        }
+        a.closed.get(5, TimeUnit.SECONDS);
+        Thread.sleep(500);
+        assertEquals(before, lobby.clientCount(), "닫힌 연결이 로비에 다시 들어가면 안 된다");
+    }
+
+    /** 209 §2: 받기 버퍼(64KB)를 조금 넘는 한글 메시지도 한 메시지로 처리된다 */
+    @Test
+    void messageJustOverBufferIsHandled() throws Exception {
+        Conn a = connect();
+        a.send("{'t':'hello','version':'it-1','pad':'" + "가".repeat(70 * 1024) + "'}");
+        a.next("welcome");
         a.send("{'t':'ping'}");
         a.next("pong");
     }

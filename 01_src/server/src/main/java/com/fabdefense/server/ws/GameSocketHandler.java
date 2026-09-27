@@ -25,6 +25,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class GameSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(GameSocketHandler.class);
     private static final String CLIENT = "client";
+    private static final String PARTS = "parts";
     /** 느린 상대에게 보내기가 쌓일 수 있는 한도 */
     private static final int SEND_TIME_LIMIT_MS = 5000;
     /** 스냅샷(최대 1MB) + 모아 둔 릴레이가 한 번에 쌓일 수 있다 (27 §3) */
@@ -103,10 +104,17 @@ public class GameSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /** 받기 버퍼(64KB)보다 큰 메시지는 조각으로 받아 잇는다 (209 §2) */
+    @Override
+    public boolean supportsPartialMessages() {
+        return true;
+    }
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         SocketClient c = new SocketClient(session);
         session.getAttributes().put(CLIENT, c);
+        session.getAttributes().put(PARTS, new MessageAssembler(WsConfig.MAX_MESSAGE_BYTES));
         c.pingLoop();
     }
 
@@ -122,15 +130,38 @@ public class GameSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        // 서버가 닫은 연결(1009·보내기 실패)도 Tomcat은 상대 닫기 프레임까지 계속 읽는다.
+        // 그 메시지가 로비에 가면 disconnected 뒤라 연결이 다시 등록돼 남는다 (209 최종 리뷰 I1)
+        if (!session.isOpen()) {
+            return;
+        }
         Client c = (Client) session.getAttributes().get(CLIENT);
+        String text;
+        try {
+            text = ((MessageAssembler) session.getAttributes().get(PARTS)).add(message.getPayload(), message.isLast());
+        } catch (MessageAssembler.TooBig e) {
+            closeTooBig(session);
+            return;
+        }
+        if (text == null) {
+            return;
+        }
         JsonNode m;
         try {
-            m = json.readTree(message.getPayload());
+            m = json.readTree(text);
         } catch (JacksonException e) {
             c.send(Messages.error("BAD_REQUEST"));
             return;
         }
         lobby.handle(c, m);
+    }
+
+    private static void closeTooBig(WebSocketSession session) {
+        try {
+            session.close(CloseStatus.TOO_BIG_TO_PROCESS);
+        } catch (IOException | RuntimeException e) {
+            log.debug("close failed: {}", e.toString());
+        }
     }
 
     @Override

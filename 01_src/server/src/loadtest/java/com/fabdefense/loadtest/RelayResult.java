@@ -10,8 +10,11 @@ public record RelayResult(int pairs, int connected, int connectFailed, Stats reg
 
     /** 입력 지연 최소 3턴 = 150ms 안에 동료에게 닿아야 화면이 기다리지 않는다 (29 §3) */
     public static final double P99_LIMIT_MS = 150;
-    /** 봇 스케줄러가 계획 시각보다 이만큼 늦으면 서버가 아니라 봇이 한계 — 부하가 표시보다 작다 */
-    public static final double LAG_LIMIT_MS = 50;
+    /**
+     * 봇 스케줄러가 계획 시각보다 이만큼(5틱) 늦으면 서버가 아니라 봇이 한계 — 부하가 표시보다 작다.
+     * 늦은 턴은 다음 틱에 몰아 보내 총량은 같으므로 한두 틱 지각은 괜찮다 (210 과제 3)
+     */
+    public static final double LAG_LIMIT_MS = 250;
 
     public boolean botLimited() {
         return lag.count() > 0 && lag.p99() > LAG_LIMIT_MS;

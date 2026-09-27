@@ -34,7 +34,7 @@ public final class Report {
         }
         if (rs.stream().anyMatch(RelayResult::botLimited)) {
             b.append("!! 봇 한계: 봇 스케줄러가 계획 시각보다 " + (int) RelayResult.LAG_LIMIT_MS
-                    + "ms 넘게 지각 — 실제 부하가 표시보다 작다. 봇을 다른 기계에서 돌린다\n");
+                    + "ms 넘게 지각(p99) — 실제 부하가 표시보다 작다. 봇을 다른 기계에서 돌린다\n");
         }
         return b.toString();
     }
@@ -48,6 +48,10 @@ public final class Report {
             if (r.passes()) {
                 best = Math.max(best, r.pairs());
             }
+        }
+        if (best < 0 && rs.stream().anyMatch(RelayResult::botLimited)) {
+            return "판정: 봇 한계로 서버를 판정하지 못했다 (봇 스케줄러 지각 p99 > " + (int) RelayResult.LAG_LIMIT_MS
+                    + "ms) — 봇을 다른 기계에서 돌린다";
         }
         if (best < 0) {
             return "판정: 모든 단계가 기준(턴 왕복 p99 ≤ " + (int) RelayResult.P99_LIMIT_MS + "ms, 오류·끊김 0)을 넘었다";
