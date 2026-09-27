@@ -1,0 +1,156 @@
+package com.fabdefense.loadtest;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 보고서 (207 §3·§4): 사람이 읽는 표, 판정, JSON */
+public final class Report {
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
+
+    private Report() {
+    }
+
+    public static String relayTable(List<RelayResult> rs) {
+        StringBuilder b = new StringBuilder();
+        b.append(String.format("%6s %9s %13s %13s %30s %9s %9s %6s %6s %9s %12s%n", "판", "연결 실패", "등록 p50/p99",
+                "매칭 p50/p99", "턴 왕복 p50/p95/p99/최대 ms", "되돌아옴", "동료 턴", "오류", "끊김", "CPU 평균/최대", "RSS 최대"));
+        for (RelayResult r : rs) {
+            double sent = Math.max(1, r.sentTurns());
+            b.append(String.format("%6d %4d/%-4d %6.0f/%-6.0f %6.0f/%-6.0f %7.1f/%5.1f/%5.1f/%6.1f %8.2f%% %8.2f%% %6d %6d %s %s %s%n",
+                    r.pairs(), r.connectFailed(), r.pairs() * 2, r.register().p50(), r.register().p99(),
+                    r.match().p50(), r.match().p99(), r.turn().p50(), r.turn().p95(), r.turn().p99(), r.turn().max(),
+                    r.echoedTurns() / sent * 100, r.partnerTurns() / sent * 100,
+                    r.errors().values().stream().mapToInt(Integer::intValue).sum(), r.closedMidway() + r.unfinished(),
+                    r.cpuAvg() < 0 ? "        -" : String.format("%4.0f/%-4.0f", r.cpuAvg(), r.cpuMax()),
+                    r.rssMaxMb() < 0 ? "-" : String.format("%.0fMB", r.rssMaxMb()),
+                    r.passes() ? "통과" : "넘음"));
+            if (!r.errors().isEmpty()) {
+                b.append("       오류: ").append(r.errors()).append('\n');
+            }
+        }
+        return b.toString();
+    }
+
+    /** 판 p99 ≤ 150ms·되돌아옴 99.9%·오류 0인 가장 큰 단계 (§3 끝) */
+    public static String relayVerdict(List<RelayResult> rs) {
+        int best = -1;
+        int max = 0;
+        for (RelayResult r : rs) {
+            max = Math.max(max, r.pairs());
+            if (r.passes()) {
+                best = Math.max(best, r.pairs());
+            }
+        }
+        if (best < 0) {
+            return "판정: 모든 단계가 기준(턴 왕복 p99 ≤ " + (int) RelayResult.P99_LIMIT_MS + "ms, 오류·끊김 0)을 넘었다";
+        }
+        if (best == max && rs.stream().allMatch(RelayResult::passes)) {
+            return "판정: 마지막 단계 동시 판 " + max + "개까지 통과 (한계는 더 위)";
+        }
+        return "판정: 이 환경에서 버틴 동시 판 = " + best + "개 (턴 왕복 p99 ≤ " + (int) RelayResult.P99_LIMIT_MS + "ms)";
+    }
+
+    /** 스크립트가 적은 서버 자원 표본 [유닉스ms, cpu%, rssKB]을 단계 시간 구간으로 잘라 붙인다 */
+    public static List<RelayResult> withServerStats(List<RelayResult> rs, List<double[]> samples) {
+        List<RelayResult> out = new ArrayList<>();
+        for (RelayResult r : rs) {
+            double sum = 0;
+            double max = -1;
+            double rss = -1;
+            int n = 0;
+            for (double[] s : samples) {
+                if (s[0] >= r.startMs() && s[0] <= r.endMs()) {
+                    sum += s[1];
+                    max = Math.max(max, s[1]);
+                    rss = Math.max(rss, s[2] / 1024.0);
+                    n++;
+                }
+            }
+            out.add(n == 0 ? r : r.withServer(sum / n, max, rss));
+        }
+        return out;
+    }
+
+    public static String verifyTable(List<VerifyResult> rs) {
+        StringBuilder b = new StringBuilder();
+        b.append(String.format("%6s %6s %28s %14s %6s%n", "동시", "횟수", "한 번 p50/p95/최대 초", "분당 처리 판", "실패"));
+        for (VerifyResult r : rs) {
+            b.append(String.format("%6d %6d %10.1f/%6.1f/%8.1f %14.1f %6d%n", r.threads(), r.count(),
+                    r.each().p50() / 1000, r.each().p95() / 1000, r.each().max() / 1000, r.perMinute(), r.failures()));
+        }
+        VerifyResult any = rs.stream().filter(r -> r.first() != null).findFirst().orElse(null);
+        if (any != null) {
+            b.append(String.format("녹화: %d턴, 웨이브 %d, 결과 %d%n", any.first().turns(), any.first().wave(), any.first().outcome()));
+        }
+        if (rs.stream().anyMatch(r -> r.failures() > 0)) {
+            b.append("!! 실패가 있다 — 검증 오류이거나 같은 녹화의 결과가 달라졌다 (결정론 깨짐)\n");
+        }
+        return b.toString();
+    }
+
+    /** 서버 설정 verify-threads 기준 분당 처리와 따라가는 동시 판 수 (§4 끝) */
+    public static String verifySummary(List<VerifyResult> rs, int matchMinutes, int serverThreads) {
+        for (VerifyResult r : rs) {
+            if (r.threads() == serverThreads) {
+                long concurrent = Math.round(r.perMinute() * matchMinutes);
+                return String.format("서버 설정 verify-threads=%d: 분당 %.0f판 검증. 한 판이 평균 %d분이면 동시 판 약 %d개까지 검증이 따라간다",
+                        serverThreads, r.perMinute(), matchMinutes, concurrent);
+            }
+        }
+        return "서버 설정 verify-threads=" + serverThreads + " 단계를 재지 않았다 (--threads에 넣으면 요약이 나온다)";
+    }
+
+    public static String relayJson(List<RelayResult> rs) {
+        List<Map<String, Object>> levels = new ArrayList<>();
+        for (RelayResult r : rs) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("pairs", r.pairs());
+            m.put("connected", r.connected());
+            m.put("connect_failed", r.connectFailed());
+            m.put("register_p50_ms", r.register().p50());
+            m.put("register_p99_ms", r.register().p99());
+            m.put("matched", r.match().count());
+            m.put("match_p50_ms", r.match().p50());
+            m.put("match_p99_ms", r.match().p99());
+            m.put("delay_p50_turns", r.delay().p50());
+            m.put("turn_p50_ms", r.turn().p50());
+            m.put("turn_p95_ms", r.turn().p95());
+            m.put("turn_p99_ms", r.turn().p99());
+            m.put("turn_max_ms", r.turn().max());
+            m.put("sent_turns", r.sentTurns());
+            m.put("echoed_turns", r.echoedTurns());
+            m.put("partner_turns", r.partnerTurns());
+            m.put("errors", r.errors());
+            m.put("closed_midway", r.closedMidway());
+            m.put("unfinished", r.unfinished());
+            m.put("elapsed_ms", r.elapsedMs());
+            m.put("scheduler_lag_max_ms", r.schedulerLagMaxMs());
+            m.put("cpu_avg", r.cpuAvg());
+            m.put("cpu_max", r.cpuMax());
+            m.put("rss_max_mb", r.rssMaxMb());
+            m.put("passes", r.passes());
+            levels.add(m);
+        }
+        return JSON.writeValueAsString(Map.of("command", "relay", "levels", levels, "verdict", relayVerdict(rs)));
+    }
+
+    public static String verifyJson(List<VerifyResult> rs, String summary) {
+        List<Map<String, Object>> levels = new ArrayList<>();
+        for (VerifyResult r : rs) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("threads", r.threads());
+            m.put("count", r.count());
+            m.put("each_p50_ms", r.each().p50());
+            m.put("each_p95_ms", r.each().p95());
+            m.put("each_max_ms", r.each().max());
+            m.put("per_minute", r.perMinute());
+            m.put("failures", r.failures());
+            levels.add(m);
+        }
+        return JSON.writeValueAsString(Map.of("command", "verify", "levels", levels, "summary", summary));
+    }
+}

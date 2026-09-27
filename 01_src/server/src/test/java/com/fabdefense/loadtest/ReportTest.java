@@ -1,0 +1,76 @@
+package com.fabdefense.loadtest;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fabdefense.server.econ.ReplayVerifier;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 207 §3 판정·§4 요약·서버 자원 자르기·JSON */
+class ReportTest {
+    static Stats of(double... v) {
+        Stats s = new Stats();
+        for (double x : v) {
+            s.add(x);
+        }
+        return s;
+    }
+
+    static RelayResult level(int pairs, double p99, long start, long end) {
+        Stats match = new Stats();
+        for (int i = 0; i < pairs * 2; i++) {
+            match.add(10);
+        }
+        return new RelayResult(pairs, pairs * 2, 0, of(5), match, of(3), of(p99), 100, 100, 100, Map.of(),
+                0, 0, end - start, 1, start, end, -1, -1, -1);
+    }
+
+    @Test
+    void verdictLargestPassing() {
+        String v = Report.relayVerdict(List.of(level(10, 20, 0, 1), level(50, 60, 0, 1), level(100, 400, 0, 1)));
+        assertTrue(v.contains("50"), v);
+        assertTrue(v.contains("동시 판"), v);
+    }
+
+    @Test
+    void verdictAllPassAndAllFail() {
+        assertTrue(Report.relayVerdict(List.of(level(10, 20, 0, 1), level(50, 30, 0, 1))).contains("한계는 더 위"));
+        assertTrue(Report.relayVerdict(List.of(level(10, 400, 0, 1))).contains("모든 단계"));
+    }
+
+    @Test
+    void serverStatsSlicedByLevelTime() {
+        List<double[]> samples = List.of(
+                new double[] {1000, 10, 100_000}, new double[] {1500, 30, 200_000},
+                new double[] {3000, 90, 900_000});
+        List<RelayResult> r = Report.withServerStats(List.of(level(10, 20, 900, 2000), level(50, 20, 2500, 3500)), samples);
+        assertEquals(20, r.get(0).cpuAvg(), 1e-9);
+        assertEquals(30, r.get(0).cpuMax(), 1e-9);
+        assertEquals(200_000 / 1024.0, r.get(0).rssMaxMb(), 1e-9);
+        assertEquals(90, r.get(1).cpuMax(), 1e-9);
+    }
+
+    @Test
+    void verifySummaryUsesServerThreads() {
+        ReplayVerifier.Result first = new ReplayVerifier.Result(3, 20, 1, 7, 99, 12600);
+        List<VerifyResult> rs = List.of(new VerifyResult(1, 3, of(5000), 15000, 12, 0, first),
+                new VerifyResult(2, 6, of(5000), 15000, 24, 0, first));
+        String s = Report.verifySummary(rs, 12, 2);
+        assertTrue(s.contains("24"), s);
+        assertTrue(s.contains("288"), "분당 24 × 12분 = 동시 판 288: " + s);
+        assertTrue(Report.verifySummary(rs.subList(0, 1), 12, 2).contains("재지 않았"));
+    }
+
+    @Test
+    void jsonShape() {
+        JsonNode j = JsonMapper.builder().build().readTree(Report.relayJson(List.of(level(10, 20, 0, 1))));
+        assertEquals("relay", j.get("command").asString());
+        JsonNode l = j.get("levels").get(0);
+        assertEquals(10, l.get("pairs").asInt());
+        assertEquals(20, l.get("turn_p99_ms").asDouble());
+        assertTrue(l.get("passes").asBoolean());
+    }
+}
