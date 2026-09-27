@@ -312,8 +312,9 @@ public final class Economy {
         Map<String, Object> reply = null;
         MetaRules.Reward granted = null;
         try {
-            Object result = verdict(op, e);
-            if (result instanceof MetaRules.Reward reward) {
+            Object result = verdict(op, e, e.seatOf(account));
+            if (result instanceof Granting g) {
+                MetaRules.Reward reward = g.reward();
                 // 유물 보너스는 계정 잠금 안에서 지급 전에 붙이고, 그 값을 답·2배 기준(seat.reward)으로 쓴다 (149 §3)
                 MetaRules.Reward[] boosted = new MetaRules.Reward[1];
                 reply = locked(account, op.id(), p -> {
@@ -321,6 +322,12 @@ public final class Economy {
                     long t = nowSec();
                     boosted[0] = MetaRules.firstMatchBonus(p, data, day(t), boosted[0]); // 189 §2-1
                     MetaRules.applyReward(p, data, t, boosted[0], false);
+                    // 213: 판 카드 + 하루 첫 승리 상자. 같은 잠금 안에서 지급하고 seat.reward에 남겨 다시 물으면 같은 답
+                    List<Map<String, Object>> items = new ArrayList<>(MetaRules.pickCards(data, g.cards(), g.used(), rng));
+                    MetaRules.grantCards(p, items);
+                    List<Map<String, Object>> box = MetaRules.firstWinItems(p, data, g.win(), day(t), rng);
+                    items.addAll(box);
+                    boosted[0] = boosted[0].withItems(items, !box.isEmpty());
                     return Outcome.ok(Map.of("reward", boosted[0].toMap()));
                 });
                 granted = boosted[0];
@@ -358,8 +365,12 @@ public final class Economy {
         }
     }
 
-    /** 보상(MetaRules.Reward) 또는 거절 code(String) */
-    private Object verdict(MetaOp op, MatchBook.Entry e) {
+    /** 지급할 것: 골드·경험치, 판 카드 수·쓴 유닛 (213 §2·§3), 이긴 판인가 (첫 승리 상자) */
+    record Granting(MetaRules.Reward reward, long cards, List<String> used, boolean win) {
+    }
+
+    /** 지급할 것(Granting) 또는 거절 code(String). seat = 요청한 계정의 자리 (쓴 유닛) */
+    private Object verdict(MetaOp op, MatchBook.Entry e, int seat) {
         RecordingCheck.Checked ch = RecordingCheck.check(op.recording(), e, nowMs.getAsLong(), props.minTurnMs());
         if (ch.error() != null) {
             log.warn("match {} recording rejected: {}", e.id, ch.error());
@@ -387,14 +398,18 @@ public final class Economy {
                 && r.turns() == ch.finalTurn()) {
             log.warn("match {} final_hash differs: device {}, replay {}", e.id, deviceHash.longValue(), r.finalHash());
         }
+        boolean coop = !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")); // 213 §2: 협동 보너스
+        List<String> used = r.unitsOf(seat);
         if (r.outcome() != MetaRules.OUTCOME_NONE) {
-            return MetaRules.computeReward(data, r.outcome(), r.wave(), r.fastBossKills(), e.difficulty);
+            return new Granting(MetaRules.computeReward(data, r.outcome(), r.wave(), r.fastBossKills(), e.difficulty),
+                    MetaRules.cardCount(data, r.outcome(), r.wave(), coop), used, r.outcome() == MetaRules.OUTCOME_WIN);
         }
         if (e.solo && op.flag()) { // 혼자 하기 포기 (19 §4)
             long cleared = Math.max(0, r.wave() - 1);
             return cleared >= FORFEIT_MIN_CLEARED
-                    ? MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, r.fastBossKills(), e.difficulty)
-                    : new MetaRules.Reward(0, 0);
+                    ? new Granting(MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, r.fastBossKills(), e.difficulty),
+                            MetaRules.cardCount(data, MetaRules.OUTCOME_NONE, cleared, coop), used, false)
+                    : new Granting(new MetaRules.Reward(0, 0), 0, used, false);
         }
         return "NOT_FINISHED";
     }

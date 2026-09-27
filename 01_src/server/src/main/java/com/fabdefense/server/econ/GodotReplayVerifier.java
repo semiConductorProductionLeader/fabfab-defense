@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -100,6 +101,26 @@ public final class GodotReplayVerifier implements ReplayVerifier {
         }
     }
 
+    /** [[id…], …] → 자리별 목록. 없거나 모양이 다르면 빈 목록 (213 §3: 쓴 유닛 없이) */
+    static List<List<String>> units(JsonNode u) {
+        List<List<String>> out = new ArrayList<>();
+        if (u == null || !u.isArray()) {
+            return out;
+        }
+        for (JsonNode seat : u) {
+            List<String> ids = new ArrayList<>();
+            if (seat.isArray()) {
+                for (JsonNode id : seat) {
+                    if (id.isString()) {
+                        ids.add(id.asString());
+                    }
+                }
+            }
+            out.add(ids);
+        }
+        return out;
+    }
+
     /** 출력에서 VERIFY_RESULT 줄을 찾는다. VERIFY_ERROR·없음은 예외 */
     static Result parse(String output) throws IOException {
         for (String line : output.split("\\R")) {
@@ -107,7 +128,7 @@ public final class GodotReplayVerifier implements ReplayVerifier {
                 JsonNode r = JSON.readTree(line.substring(RESULT.length()));
                 return new Result(r.get("outcome").intValue(), r.get("wave").longValue(),
                         r.get("fast_boss_kills").longValue(), r.get("data_hash").longValue(),
-                        r.get("final_hash").longValue(), r.get("turns").longValue());
+                        r.get("final_hash").longValue(), r.get("turns").longValue(), units(r.get("units")));
             }
             if (line.startsWith(ERROR)) {
                 throw new IOException("replay error: " + line.substring(ERROR.length()));

@@ -81,6 +81,38 @@ class EconomyTest {
         return (Long) data(m).get("gold");
     }
 
+    /** 답의 reward에서 골드·경험치 키만 (213 카드 키는 따로 본다) */
+    static Map<String, Object> gx(Object reward) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>((Map<String, Object>) reward);
+        m.remove("items");
+        m.remove("first_win");
+        return m;
+    }
+
+    /** 이 판 답의 하루 첫 승리 상자 골드 (213 §4) */
+    @SuppressWarnings("unchecked")
+    static long boxGold(Map<String, Object> m) {
+        Object items = ((Map<String, Object>) m.get("reward")).get("items");
+        long g = 0;
+        for (Map<String, Object> it : items == null ? List.<Map<String, Object>>of() : (List<Map<String, Object>>) items) {
+            if ("gold".equals(it.get("kind"))) {
+                g += (Long) it.get("amount");
+            }
+        }
+        return g;
+    }
+
+    @SuppressWarnings("unchecked")
+    static long cardsIn(Map<String, Object> m) {
+        long n = 0;
+        for (Map<String, Object> it : (List<Map<String, Object>>) ((Map<String, Object>) m.get("reward")).get("items")) {
+            if ("cards".equals(it.get("kind"))) {
+                n += (Long) it.get("amount");
+            }
+        }
+        return n;
+    }
+
     long storedRev(String account) {
         return store.profiles.get(account).rev();
     }
@@ -352,14 +384,14 @@ class EconomyTest {
         Map<String, Object> r = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, r.get("ok"));
         // 어려움(1.5배) 승리 웨이브 30: (300 + 300) × 1.5 = 900, 경험치 90 + 10 + 오늘 첫 판 50 (189 §2)
-        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), r.get("reward"));
-        assertEquals(1400L, gold(r));
+        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), gx(r.get("reward")));
+        assertEquals(1400L, gold(r) - boxGold(r));
         assertEquals(150L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
         long rev = (Long) r.get("rev");
         Map<String, Object> again = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, again.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), again.get("reward"));
-        assertEquals(1400L, gold(again));
+        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), gx(again.get("reward")));
+        assertEquals(1400L, gold(again) - boxGold(again));
         assertEquals(rev, again.get("rev"));
         assertEquals(1, verifier.seen.size());
     }
@@ -375,7 +407,7 @@ class EconomyTest {
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
         Map<String, Object> r2 = result("A", id2, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
-        assertEquals(Map.of("gold", 900L, "xp", 100L, "bonus_xp", 0L), r2.get("reward"), "같은 날 두 번째");
+        assertEquals(Map.of("gold", 900L, "xp", 100L, "bonus_xp", 0L), gx(r2.get("reward")), "같은 날 두 번째");
         assertEquals(250L, ((Map<?, ?>) data(r2).get("pass")).get("xp"));
         Map<String, Object> c = send("A", "{'id':2,'op':'pass_claim_all'}");
         assertEquals(true, c.get("ok"));
@@ -405,13 +437,13 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 5, 0, HASH);
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(Map.of("gold", 0L, "xp", 0L, "bonus_xp", 0L), result("A", id, rec(3000, "[]"), true).get("reward"),
+        assertEquals(Map.of("gold", 0L, "xp", 0L, "bonus_xp", 0L), gx(result("A", id, rec(3000, "[]"), true).get("reward")),
                 "보상 없는 판은 첫 판 보너스를 쓰지 않는다");
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 1, HASH);
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
         // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 21 + 오늘 첫 판 50
-        assertEquals(Map.of("gold", 255L, "xp", 71L, "bonus_xp", 50L), result("A", id2, rec(3000, "[]"), true).get("reward"));
+        assertEquals(Map.of("gold", 255L, "xp", 71L, "bonus_xp", 50L), gx(result("A", id2, rec(3000, "[]"), true).get("reward")));
     }
 
     @Test
@@ -422,7 +454,7 @@ class EconomyTest {
         Map<String, Object> r = result("A", id, rec(3000, "[]"), false);
         assertEquals("NOT_FINISHED", r.get("code"));
         verifier.next = FakeReplayVerifier.result(2, 9, 0, HASH);
-        assertEquals(Map.of("gold", 135L, "xp", 77L, "bonus_xp", 50L), result("A", id, rec(4000, "[]"), false).get("reward"));
+        assertEquals(Map.of("gold", 135L, "xp", 77L, "bonus_xp", 50L), gx(result("A", id, rec(4000, "[]"), false).get("reward")));
     }
 
     @Test
@@ -471,7 +503,7 @@ class EconomyTest {
         assertEquals(20L, a.get("id"));
         assertEquals(21L, b.get("id"));
         assertEquals(a.get("reward"), b.get("reward"));
-        assertEquals(1400L, gold(b));
+        assertEquals(1400L, gold(b) - boxGold(b));
         assertEquals(1, verifier.seen.size());
     }
 
@@ -648,15 +680,15 @@ class EconomyTest {
         assertEquals("UNKNOWN_MATCH",
                 send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'x'}").get("code"));
         now += HOUR;
-        result("A", id, rec(10, "[]"), false);
+        long boxGold0 = boxGold(result("A", id, rec(10, "[]"), false));
         Map<String, Object> r = send("A", dbl);
         assertEquals(true, r.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), r.get("reward"));
-        assertEquals(2300L, gold(r));
+        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), gx(r.get("reward")));
+        assertEquals(2300L, gold(r) - boxGold0);
         Map<String, Object> again = send("A", dbl);
         assertEquals(true, again.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), again.get("reward"));
-        assertEquals(2300L, gold(again));
+        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), gx(again.get("reward")));
+        assertEquals(2300L, gold(again) - boxGold0);
         assertEquals(r.get("rev"), again.get("rev"));
     }
 
@@ -668,13 +700,79 @@ class EconomyTest {
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(10, "[]"), false);
         // 151: 금 도금 와이어 3레벨 = +1.2% → 900 × 1.012 = 910, 경험치는 그대로 100 (+ 오늘 첫 판 50)
-        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), r.get("reward"));
-        assertEquals(1410L, gold(r));
+        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), gx(r.get("reward")));
+        assertEquals(1410L, gold(r) - boxGold(r));
         assertEquals(150L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
-        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), result("A", id, rec(10, "[]"), false).get("reward"));
+        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), gx(result("A", id, rec(10, "[]"), false).get("reward")));
         Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
-        assertEquals(Map.of("gold", 910L, "xp", 0L, "bonus_xp", 0L), d.get("reward"));
-        assertEquals(2320L, gold(d));
+        assertEquals(Map.of("gold", 910L, "xp", 0L, "bonus_xp", 0L), gx(d.get("reward")));
+        assertEquals(2320L, gold(d) - boxGold(r));
+    }
+
+    /** 213 §2~§5: 판 카드·하루 첫 승리 상자를 지급하고 답에 items·first_win, 다시 물으면 같은 답 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void matchRewardGrantsCardsAndFirstWinBox() {
+        verifier.next = new ReplayVerifier.Result(MetaRules.OUTCOME_WIN, 30, 0, HASH, 0, 0,
+                List.of(List.of("transistor", "gaming_pc"), List.of()));
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(10, "[]"), false);
+        Map<String, Object> reward = (Map<String, Object>) r.get("reward");
+        assertEquals(true, reward.get("first_win"));
+        assertEquals(data(r).get("first_match_day"), data(r).get("first_win_day"), "오늘 (첫 판과 같은 날 기준)");
+        long cards = cardsIn(r);
+        assertTrue(cards >= 17, "혼자 승리 30웨이브: 12 + 5 = 17장 + 상자 카드");
+        long owned = 0;
+        for (Object v : ((Map<String, Object>) data(r).get("cards")).values()) {
+            owned += (Long) v;
+        }
+        assertEquals(cards, owned, "받은 카드가 프로필에");
+        for (Map<String, Object> it : (List<Map<String, Object>>) reward.get("items")) {
+            if ("cards".equals(it.get("kind"))) {
+                assertTrue(TestEcon.DATA.unit((String) it.get("unit_id")).grade() < MetaRules.LEGENDARY, "전설 없음");
+            }
+        }
+        Map<String, Object> again = result("A", id, rec(10, "[]"), false);
+        assertEquals(reward, again.get("reward"), "다시 물으면 같은 답");
+        assertEquals(r.get("rev"), again.get("rev"));
+        String id2 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r2 = result("A", id2, rec(10, "[]"), false);
+        assertEquals(false, ((Map<String, Object>) r2.get("reward")).get("first_win"), "같은 날 두 번째 승리");
+        assertEquals(17L, cardsIn(r2));
+    }
+
+    /** 213 §2·§3: 협동 +20%, 요청한 계정 자리의 쓴 유닛 */
+    @Test
+    void coopCardsUseRequestersSeat() {
+        verifier.next = new ReplayVerifier.Result(2, 20, 0, HASH, 0, 0,
+                List.of(List.of("silicon"), List.of("transistor")));
+        coop("M");
+        Map<String, Object> b = result("B", "M", rec(10, "[]"), false);
+        assertEquals(9L, cardsIn(b), "패배 20웨이브 8장 × 1.2 = 9");
+        assertEquals(false, ((Map<?, ?>) b.get("reward")).get("first_win"), "진 판");
+        long mine = cardOf(b, "transistor");
+        assertTrue(mine >= 4, "자리 1(B)의 쓴 유닛 우선: " + mine);
+    }
+
+    /** 213 §2: 옛 검증 결과(units 없음)·튜토리얼은 협동 보너스 없이 */
+    @Test
+    void oldResultWithoutUnitsAndTutorial() {
+        verifier.next = FakeReplayVerifier.result(2, 20, 0, HASH);
+        Map<String, Object> t = send("A", "{'id':1,'op':'solo_start','difficulty':0,'tutorial':true}");
+        now += HOUR;
+        assertEquals(8L, cardsIn(result("A", (String) t.get("match_id"), rec(10, "[]"), false)));
+    }
+
+    @SuppressWarnings("unchecked")
+    static long cardOf(Map<String, Object> m, String unit) {
+        for (Map<String, Object> it : (List<Map<String, Object>>) ((Map<String, Object>) m.get("reward")).get("items")) {
+            if (unit.equals(it.get("unit_id"))) {
+                return (Long) it.get("amount");
+            }
+        }
+        return 0;
     }
 
     @Test
