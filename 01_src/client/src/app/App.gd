@@ -31,6 +31,10 @@ var screen := Vector2(1080, 1920)
 var _bg: TextureRect
 ## 판 화면일 때 위아래 띠 색 = 판 바닥색 (33 §4-5, 17 §5a)
 var ground: ColorRect
+## 안전 영역 (199 §6-2): 마지막으로 쓴 여백. 안드로이드는 첫 프레임에 비어 있다가 늦게 들어올 수 있어 시작 뒤 몇 초·앱 복귀 때 다시 본다 (최종 리뷰 I2)
+var _insets := Vector2.ZERO
+var _inset_poll := 0.0
+const INSET_POLL_SEC := 3.0
 
 
 func _ready() -> void:
@@ -63,6 +67,15 @@ func boot(args: PackedStringArray) -> void:
 func _process(delta: float) -> void:
 	if auto_process and ctx != null:
 		ctx.advance(delta)
+	if _inset_poll < INSET_POLL_SEC:
+		_inset_poll += delta
+		recheck_insets()
+
+
+## 안전 영역이 바뀌었으면 다시 배치한다
+func recheck_insets() -> void:
+	if SafeArea.insets() != _insets:
+		_layout(current)
 
 
 ## 개발 주소 파일: tools/build_android.sh가 SERVER_URL 환경변수로 만들고 내보낸 뒤 지운다 (커밋하지 않음, 25 §6)
@@ -103,6 +116,8 @@ func _notification(what: int) -> void:
 			_last_back_ms = t
 			if fresh:
 				back()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_inset_poll = 0.0  # 복귀 뒤 몇 초 다시 본다 (몰입 모드가 다시 걸리며 여백이 바뀜)
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
@@ -132,7 +147,7 @@ func _ensure_bg() -> void:
 		move_child(ground, 1)
 
 
-## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a)
+## 긴 화면: 로비·타이틀은 높이를 채우고, 판은 1080×1920을 세로 가운데에 둔다 (구현사항 17 §5a). 안전 영역도 여기서 다시 읽는다 (199 §6)
 func fit_screen(s: Vector2) -> void:
 	screen = Vector2(1080, maxf(1920.0, s.y * 1080.0 / maxf(1.0, s.x)))
 	size = screen
@@ -147,9 +162,12 @@ func _layout(node: Control) -> void:
 		return
 	if ground:
 		ground.visible = node is MatchScreen
+	# 안전 영역 (199 §6): 로비는 위 줄·탭 줄만 비키고 배경은 화면 전체, 판은 안전 영역 안에 통째로
+	var ins := SafeArea.insets()
+	_insets = ins
 	if node is LobbyScreen:
 		node.position = Vector2.ZERO
-		(node as LobbyScreen).fit_height(screen.y)
+		(node as LobbyScreen).fit_height(screen.y, ins.x, ins.y)
 	elif node is TitleScreen:
 		node.position = Vector2.ZERO
 		(node as TitleScreen).fit_height(screen.y)
@@ -157,7 +175,7 @@ func _layout(node: Control) -> void:
 		node.position = Vector2.ZERO
 		(node as SplashScreen).fit_height(screen.y)
 	else:
-		node.position = Vector2(0, (screen.y - 1920.0) / 2.0)
+		SafeArea.place_fixed(node, screen.y, ins)
 
 
 func _swap(node: Control) -> void:
