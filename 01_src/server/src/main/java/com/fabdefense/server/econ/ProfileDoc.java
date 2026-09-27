@@ -39,6 +39,8 @@ public final class ProfileDoc {
     /** 일일 상점 (85 §4): 날짜 키와 그날 산 칸 */
     public String dailyDay = "";
     public List<Long> dailyBought = new ArrayList<>();
+    /** 오늘 일일 상점을 새로 고친 횟수 (221 §2) */
+    public long dailyRefresh;
     /** 웨이퍼 (119 §2): −1 = 가득 (아직 쓴 적 없음), waferAt = wafers가 맞았던 유닉스 초 */
     public long wafers = -1;
     public long waferAt;
@@ -103,6 +105,7 @@ public final class ProfileDoc {
             JsonNode day = dl.get("day");
             p.dailyDay = day != null && day.isString() ? day.asString() : "";
             p.dailyBought = numList(dl.get("bought"));
+            p.dailyRefresh = Math.max(0, num(dl, "refresh", 0));
         }
         p.wafers = Math.max(-1, num(d, "wafers", -1));
         p.waferAt = num(d, "wafer_at", 0);
@@ -160,6 +163,7 @@ public final class ProfileDoc {
         Map<String, Object> daily = new LinkedHashMap<>();
         daily.put("day", dailyDay);
         daily.put("bought", List.copyOf(dailyBought));
+        daily.put("refresh", dailyRefresh);
         m.put("daily", daily);
         m.put("wafers", wafers);
         m.put("wafer_at", waferAt);

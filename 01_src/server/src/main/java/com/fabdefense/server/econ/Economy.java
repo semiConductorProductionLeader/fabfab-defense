@@ -192,9 +192,12 @@ public final class Economy {
             case "wafer_refill" -> locked(account, op.id(),
                     p -> MetaRules.waferRefill(p, data, now) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
             case "tutorial_reward" -> locked(account, op.id(), p -> items(MetaRules.grantTutorial(p, data, rng)));
-            case "daily_buy" -> locked(account, op.id(), p -> op.day() != MetaRules.dailyIndex(now, dayOffset())
+            // 221 §3: 본 새로 고침 횟수가 서버와 다르면 (다른 기기에서 새로 고침 등) 다른 품목이라 거절
+            case "daily_buy" -> locked(account, op.id(), p -> !dailySeen(p, op, now)
                     ? Outcome.fail("DENIED")
                     : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
+            case "daily_refresh" -> locked(account, op.id(), p -> dailySeen(p, op, now)
+                    && MetaRules.dailyRefresh(p, data, now, dayOffset()) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
             case "mail_list" -> locked(account, op.id(),
                     p -> Outcome.same(Map.of("mails", Mailbox.visible(p, mails(account, now), now))));
             case "mail_claim" -> locked(account, op.id(),
@@ -529,6 +532,12 @@ public final class Economy {
 
     private String day(long now) {
         return MetaRules.dayKey(now, dayOffset());
+    }
+
+    /** 화면이 본 날짜 번호·새로 고침 횟수가 서버의 지금과 같은가 (85 리뷰 I-1, 221 §3) */
+    private boolean dailySeen(ProfileDoc p, MetaOp op, long now) {
+        return op.day() == MetaRules.dailyIndex(now, dayOffset())
+                && op.refresh() == MetaRules.dailyRefreshCount(p, day(now));
     }
 
     private long dayOffset() {

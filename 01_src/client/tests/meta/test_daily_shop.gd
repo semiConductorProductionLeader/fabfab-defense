@@ -8,6 +8,9 @@ const KST := 32400
 var meta: MetaDefs
 var defs: Defs
 var p: Profile
+## 221 §2 확인 표 (날짜 20721, 칸 0~5 — 코어 칸 ""). 서버 MetaRulesTest와 같은 값
+const REFRESH_1 := ["gold", "indium", "silicon_wafer", "ic", "mainboard", ""]
+const REFRESH_2 := ["gold", "gold", "doping", "ic", "ssd", ""]
 
 
 func before_all() -> void:
@@ -66,12 +69,12 @@ func test_free_slot_once_a_day() -> void:
 	assert_eq(items, [{"kind": "cards", "amount": 5, "unit_id": "gold"}])
 	assert_eq(p.card_count("gold"), 5)
 	assert_eq(p.gold, 500, "무료")
-	assert_eq(p.daily, {"day": "2026-09-25", "bought": [0]})
+	assert_eq(p.daily, {"day": "2026-09-25", "bought": [0], "refresh": 0})
 	assert_eq(DailyShop.buy(p, meta, defs, D0 + 100, 0, 0), [], "같은 날 두 번")
 	assert_eq(p.card_count("gold"), 5)
 	var next := DailyShop.buy(p, meta, defs, D0 + 86400, 0, 0)
 	assert_eq(next, [{"kind": "cards", "amount": 5, "unit_id": "indium"}], "다음 날 새 품목")
-	assert_eq(p.daily, {"day": "2026-09-26", "bought": [0]}, "날 바뀌면 산 칸 비움")
+	assert_eq(p.daily, {"day": "2026-09-26", "bought": [0], "refresh": 0}, "날 바뀌면 산 칸 비움")
 
 
 func test_gold_and_diamond_slots() -> void:
@@ -103,6 +106,71 @@ func test_bad_slot_denied() -> void:
 
 
 func test_bought_on_other_day_does_not_block() -> void:
-	p.daily = {"day": "2026-09-24", "bought": [0, 1]}
+	p.daily = {"day": "2026-09-24", "bought": [0, 1], "refresh": 0}
 	assert_true(DailyShop.can_buy(p, meta, "2026-09-25", 0))
 	assert_false(DailyShop.can_buy(p, meta, "2026-09-24", 0))
+
+
+# ---- 221: 새로 고침 ----
+
+func _cards(os: Array) -> Array:
+	return os.map(func(o: Dictionary) -> String: return o.get("unit_id", ""))
+
+
+## r = 0은 85 확인 표 그대로, r 확인 표 — 서버 MetaRulesTest와 같은 값
+func test_pick_with_refresh() -> void:
+	assert_eq(DailyShop.pick(20721, 1, 6, 0), DailyShop.pick(20721, 1, 6))
+	assert_eq(DailyShop.offers(meta, defs, 20721, 0), DailyShop.offers(meta, defs, 20721))
+	var r0 := _cards(DailyShop.offers(meta, defs, 20721, 0))
+	var r1 := _cards(DailyShop.offers(meta, defs, 20721, 1))
+	var r2 := _cards(DailyShop.offers(meta, defs, 20721, 2))
+	assert_eq(r1[0], r0[0], "무료 칸은 그대로")
+	assert_eq(r1[5], "", "코어 칸")
+	assert_ne(r1.slice(1, 5), r0.slice(1, 5), "골드 칸이 바뀐다")
+	assert_eq(r1, REFRESH_1, "확인 표 r=1")
+	assert_eq(r2, REFRESH_2, "확인 표 r=2")
+
+
+func test_refresh_costs_and_limit() -> void:
+	var key := "2026-09-25"
+	p.diamonds = 60
+	assert_eq(DailyShop.refresh_cost(meta, 0), 0)
+	assert_eq(DailyShop.refresh_cost(meta, 1), 20)
+	assert_eq(DailyShop.refresh_cost(meta, 2), 40)
+	assert_eq(DailyShop.refresh_cost(meta, 3), -1, "최대 뒤")
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [60, 1], "첫 번째 무료")
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [40, 2])
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq([p.diamonds, DailyShop.refresh_count(p, key)], [0, 3])
+	var before := p.to_dict()
+	assert_false(DailyShop.can_refresh(p, meta, key))
+	assert_false(DailyShop.refresh(p, meta, D0, 0), "하루 최대")
+	assert_eq(p.to_dict(), before)
+	assert_eq(DailyShop.refresh_count(p, "2026-09-26"), 0, "날 바뀌면 0")
+	assert_true(DailyShop.refresh(p, meta, D0 + 86400, 0), "다음 날 다시 (무료)")
+	assert_eq(p.daily, {"day": "2026-09-26", "bought": [], "refresh": 1})
+
+
+func test_refresh_not_enough_diamonds() -> void:
+	p.diamonds = 19
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	var before := p.to_dict()
+	assert_false(DailyShop.can_refresh(p, meta, "2026-09-25"))
+	assert_false(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq(p.to_dict(), before)
+
+
+## 골드 칸 산 표시만 지운다 — 무료·코어 칸은 하루 한 번 그대로. 새로 고친 뒤 사면 새 품목
+func test_refresh_clears_gold_slots_only() -> void:
+	p.gold = 5000
+	p.diamonds = 200
+	for s in [0, 1, 2, 5]:
+		assert_false(DailyShop.buy(p, meta, defs, D0, 0, s).is_empty())
+	assert_true(DailyShop.refresh(p, meta, D0, 0))
+	assert_eq(p.daily["bought"], [0, 5])
+	assert_false(DailyShop.can_buy(p, meta, "2026-09-25", 0), "무료 칸 다시 못 받음")
+	assert_false(DailyShop.can_buy(p, meta, "2026-09-25", 5), "코어 칸 다시 못 삼")
+	var got := DailyShop.buy(p, meta, defs, D0, 0, 1)
+	assert_eq(got[0]["unit_id"], REFRESH_1[1], "새 품목")

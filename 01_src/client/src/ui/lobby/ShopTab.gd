@@ -12,6 +12,9 @@ const BOX_PLATE := {"normal": Color("bfe3ff"), "rare": Color("e2c8ff"), "legenda
 const X0 := 40.0
 const W := 1000.0
 const GAP := 20.0
+## 221 §4: 일일 상점 새로 고침 버튼·남은 횟수 글자 폭
+const REFRESH_BUTTON := Vector2(300, 80)
+const REFRESH_LABEL_W := 260.0
 const SECTION_GAP := 30.0
 const RIBBON := Vector2(560, 84)
 ## 다이아 카드 줄 간격: 최고 가치 표가 카드 윗변 위로 30 올라오므로 사이 40 (87 §4)
@@ -55,6 +58,11 @@ var daily_names := {}
 var daily_counts := {}
 var daily_plates := {}
 var daily_timer: Label
+## 221 §4: 새로 고침 버튼·남은 횟수 글자, 응답 기다리는 중, 채울 때의 오늘 횟수
+var daily_refresh_button: Button
+var daily_refresh_label: Label
+var _refresh_waiting := false
+var _daily_seen := 0
 ## 지금 카드에 채운 날짜 번호 (바뀌면 다시 채운다)
 var _daily_day := -1
 var _daily_offers: Array = []
@@ -230,8 +238,15 @@ func _featured(id: String, y: float) -> float:
 ## 85 §5: 일일 상점 — 리본, 남은 시간, 카드 6개 (3열 × 2줄). 내용은 _fill_daily가 채운다
 func _daily_section(y: float) -> float:
 	y = _ribbon("SHOP_DAILY", y) - GAP
-	daily_timer = UiKit.label(content, Vector2(X0, y + 4), Vector2(W, 50), 30, HORIZONTAL_ALIGNMENT_CENTER)
-	y += 64
+	# 221 §4: 왼쪽 남은 시간, 오른쪽 남은 새로 고침 글자 + 새로 고침 버튼
+	var bw := REFRESH_BUTTON.x
+	daily_timer = UiKit.label(content, Vector2(X0, y + 14), Vector2(W - bw - REFRESH_LABEL_W - GAP * 2, 50), 30,
+			HORIZONTAL_ALIGNMENT_LEFT)
+	daily_refresh_label = UiKit.label(content, Vector2(X0 + W - bw - GAP - REFRESH_LABEL_W, y + 14),
+			Vector2(REFRESH_LABEL_W, 50), 28, HORIZONTAL_ALIGNMENT_RIGHT)
+	daily_refresh_button = UiKit.button(content, Vector2(X0 + W - bw, y), REFRESH_BUTTON, "", 34, "retry")
+	daily_refresh_button.pressed.connect(_refresh_daily_shop)
+	y += REFRESH_BUTTON.y + GAP
 	var n := DailyShop.slots(ctx.meta).size()
 	for i in n:
 		var pos := Vector2(X0 + (i % 3) * (320 + GAP), y + (i / 3) * (440 + GAP))
@@ -251,7 +266,8 @@ func _daily_section(y: float) -> float:
 ## 오늘의 품목으로 카드 내용(받침 색·그림·이름·수량)을 채운다. 노드는 다시 만들지 않는다
 func _fill_daily() -> void:
 	_daily_day = DailyShop.day_index(ctx.now(), ctx.utc_offset_sec)
-	_daily_offers = DailyShop.offers(ctx.meta, ctx.defs, _daily_day)
+	_daily_seen = DailyShop.refresh_count(ctx.profile, ctx.day())
+	_daily_offers = DailyShop.offers(ctx.meta, ctx.defs, _daily_day, _daily_seen)
 	for o: Dictionary in _daily_offers:
 		var i: int = o["slot"]
 		var art: TextureRect = card_art["daily_%d" % i]
@@ -279,6 +295,7 @@ func tick() -> void:
 		_refresh_daily()
 	var left := DailyShop.seconds_left(ctx.now(), ctx.utc_offset_sec)
 	daily_timer.text = tr("DAILY_REFRESH_IN").format({"t": "%02d:%02d:%02d" % [left / 3600, left / 60 % 60, left % 60]})
+	UiKit.fit(daily_timer, 30)
 
 
 func _process(delta: float) -> void:
@@ -291,6 +308,10 @@ func _process(delta: float) -> void:
 func _refresh_daily() -> void:
 	var p := ctx.profile
 	var key := ctx.day()
+	# 새로 고침 횟수가 바뀌었으면 (여기서·서버 응답·다른 기기) 품목부터 다시 (221 §4)
+	if DailyShop.refresh_count(p, key) != _daily_seen:
+		_fill_daily()
+	_refresh_refresh_button()
 	for o: Dictionary in _daily_offers:
 		var i: int = o["slot"]
 		var b: UiButton = daily_buttons[i]
@@ -312,7 +333,45 @@ func _refresh_daily() -> void:
 
 
 func _buy_daily(slot: int) -> void:
-	ctx.buy_daily(slot, _daily_day, _on_daily_bought)
+	ctx.buy_daily(slot, _daily_day, _on_daily_bought, _daily_seen)
+
+
+## 새로 고침 버튼 (221 §4): 다음 값(무료·다이아), 다 쓰면 "내일", 모자라거나 기다리는 중이면 잠김
+func _refresh_refresh_button() -> void:
+	var p := ctx.profile
+	var key := ctx.day()
+	var n := DailyShop.refresh_count(p, key)
+	var most := DailyShop.refresh_max(ctx.meta)
+	var b := daily_refresh_button as UiButton
+	var cost := DailyShop.refresh_cost(ctx.meta, n)
+	if cost < 0:
+		b.text = tr("DAILY_REFRESH_DONE")
+		b.icon_tex = UiKit.icon("retry")
+	elif cost == 0:
+		b.text = tr("DAILY_FREE")
+		b.icon_tex = UiKit.icon("retry")
+	else:
+		b.text = str(cost)
+		b.icon_tex = UiKit.icon("cur_diamonds")
+	b.disabled = _refresh_waiting or not DailyShop.can_refresh(p, ctx.meta, key)
+	daily_refresh_label.text = tr("DAILY_REFRESH_LEFT").format({"n": maxi(0, most - n), "max": most})
+	UiKit.fit(daily_refresh_label, 28)
+
+
+func _refresh_daily_shop() -> void:
+	if _refresh_waiting:
+		return
+	_refresh_waiting = true
+	_refresh_refresh_button()
+	ctx.refresh_daily(_daily_day, _daily_seen, _on_daily_refreshed)
+
+
+## 성공이든 거절이든 지금 상태(날·횟수)로 다시 채운다
+func _on_daily_refreshed(_ok: bool, _res: Dictionary) -> void:
+	_refresh_waiting = false
+	tick()
+	_fill_daily()
+	_refresh_daily()
 
 
 ## 거절되면 (날이 바뀌었거나 이미 샀음) 지금 날로 다시 채운다 (리뷰 I-1)

@@ -254,6 +254,11 @@ func test_daily_shop_slots() -> void:
 		assert_eq(s["cost"] == 0, s["cost_kind"] == "free", str(s))
 		if s["kind"] == "cards":
 			assert_between(s["grade"], 0, 3, "카드는 커먼~유니크")
+	# 221 §2: 새로 고침 다이아 값 (0 이상, 커지기만)
+	var costs: Array = raw["meta"]["daily_shop"]["refresh"]["costs"]
+	assert_gt(costs.size(), 0)
+	for k in costs.size():
+		assert_gte(int(costs[k]), 0 if k == 0 else int(costs[k - 1]))
 
 
 ## 215 §2: 스토어 상품표 — meta.json 상품마다 하나, 두 스토어 id 규칙, 종류
