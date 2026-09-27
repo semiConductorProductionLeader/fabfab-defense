@@ -32,8 +32,10 @@ import org.springframework.web.socket.server.standard.ServletServerContainerFact
 @Configuration
 @EnableWebSocket
 public class WsConfig implements WebSocketConfigurer {
-    /** 재접속 스냅샷(녹화 전체)이 가장 크다 (27 §3) */
+    /** 재접속 스냅샷(녹화 전체)이 가장 크다 (27 §3). 받기 버퍼보다 크면 조각으로 받아 잇는다 (209) */
     public static final int MAX_MESSAGE_BYTES = 1024 * 1024;
+    /** 받기 버퍼 — Tomcat이 연결마다 미리 잡는다 (글자 수, char라 ×2바이트). 평소 메시지·녹화 대부분이 한 번에 들어가는 크기 (209 §2) */
+    public static final int RECEIVE_BUFFER_BYTES = 64 * 1024;
 
     private final GameProperties props;
     private final EconProperties econ;
@@ -84,7 +86,7 @@ public class WsConfig implements WebSocketConfigurer {
     public Economy economy() {
         return new Economy(accountStore(), metaData(), new SecureRandom(),
                 System::currentTimeMillis,
-                new GodotReplayVerifier(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
+                GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
                 new FakeReceiptVerifier(econ.fakeReceipts()), verifyExecutor(), econ);
     }
 
@@ -108,7 +110,7 @@ public class WsConfig implements WebSocketConfigurer {
     @Bean
     public ServletServerContainerFactoryBean createWebSocketContainer() {
         ServletServerContainerFactoryBean c = new ServletServerContainerFactoryBean();
-        c.setMaxTextMessageBufferSize(MAX_MESSAGE_BYTES);
+        c.setMaxTextMessageBufferSize(RECEIVE_BUFFER_BYTES);
         c.setMaxSessionIdleTimeout(props.idleTimeoutMs());
         return c;
     }
