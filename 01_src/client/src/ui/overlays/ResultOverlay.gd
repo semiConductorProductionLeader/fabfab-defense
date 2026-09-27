@@ -76,7 +76,7 @@ func _init() -> void:
 		stat_values.append(UiKit.label(r, Vector2(540, 2), Vector2(220, 64), 40, HORIZONTAL_ALIGNMENT_RIGHT))
 	reward_row = _row(Vector2(60, 560), Vector2(780, REWARD_ROW_H))
 	# 두 줄(골드·경험치)이 칸 높이 안에 들게 38 (1.1배, 105 §2)
-	reward_label = UiKit.label(reward_row, Vector2(20, 4), Vector2(740, 128), 38, HORIZONTAL_ALIGNMENT_CENTER)
+	reward_label = UiKit.label(reward_row, Vector2(20, (REWARD_ROW_H - 128) / 2.0), Vector2(740, 128), 38, HORIZONTAL_ALIGNMENT_CENTER)
 	# 195 §2: 골드·패스 경험치 줄 — 아이콘 64 + 글자, 줄 가운데 맞춤
 	for i in 2:
 		var y := REWARD_LINE_Y[i]

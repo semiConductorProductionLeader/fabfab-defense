@@ -295,6 +295,22 @@ func test_back_clears_selection_first() -> void:
 	assert_true(s.menu.visible)
 
 
+## 213 최종 리뷰 I2: 결과 창 위 카드 뒤집기 창이 열려 있으면 뒤로 가기는 그 창만 닫는다
+func test_back_closes_items_overlay_first() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	_finish_match()
+	var m := _match()
+	m.reward_model.reward["items"] = [{"kind": "cards", "amount": 3, "unit_id": "silicon"}]
+	m.result_overlay.show_reward(m.reward_model)
+	m.result_overlay.open_items_button.pressed.emit()
+	app.back()
+	assert_true(app.current is MatchScreen, "로비로 가지 않는다")
+	assert_false(m.items_overlay.visible)
+	assert_true(m.result_overlay.visible)
+	app.back()
+	assert_true(app.current is LobbyScreen)
+
+
 func test_back_on_result_goes_lobby() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	_finish_match()

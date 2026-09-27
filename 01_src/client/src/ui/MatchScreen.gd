@@ -802,6 +802,9 @@ func back() -> void:
 		if not tutorial_done.go_button.disabled:  # 받는 중엔 막음 (최종 리뷰 M2)
 			exit_requested.emit("tutorial_done")
 		return
+	if items_overlay != null and items_overlay.visible:  # 213: 결과 창 위 카드 뒤집기 창부터
+		items_overlay.close()
+		return
 	if result_overlay != null and result_overlay.visible:
 		if not standalone and not _ad_waiting:
 			exit_requested.emit("lobby")

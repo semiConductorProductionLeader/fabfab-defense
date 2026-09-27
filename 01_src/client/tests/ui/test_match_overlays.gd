@@ -314,6 +314,7 @@ func test_result_reward_pending_and_failed() -> void:
 	o.show_reward(m)
 	assert_eq(o.reward_label.text, tr("REWARD_PENDING"))
 	assert_true(o.reward_label.visible)
+	assert_almost_eq(o.reward_label.position.y + o.reward_label.size.y / 2.0, o.reward_row.size.y / 2.0, 1.0, "213 최종 리뷰: 세 줄 칸 가운데")
 	assert_false(o.reward_gold_label.visible or o.reward_xp_label.visible, "기다리는 동안은 글자 한 줄만 (195 §2)")
 	assert_true(o.double_button.disabled, "응답 전 2배 막힘")
 	assert_false(o.lobby_button.disabled)
