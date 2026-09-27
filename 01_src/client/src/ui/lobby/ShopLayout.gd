@@ -15,10 +15,10 @@ static func featured(p: Profile, meta: MetaDefs, now: int) -> String:
 	return FEATURED if LobbyModel.product_button(p, meta, FEATURED, now)["state"] == LobbyModel.READY else ""
 
 
-## 다이아만 주는 상품의 다이아 수, 아니면 0
+## 다이아 묶음(diamonds_*)의 다이아 수, 아니면 0. 광고 건너뛰기도 다이아 300만 주지만 묶음이 아니다 (215 §2-3)
 static func diamond_amount(meta: MetaDefs, id: String) -> int:
 	var g: Array = meta.product(id).get("grants", [])
-	if g.size() != 1 or g[0]["kind"] != "diamonds":
+	if not id.begins_with("diamonds_") or g.size() != 1 or g[0]["kind"] != "diamonds":
 		return 0
 	return g[0]["min"]
 

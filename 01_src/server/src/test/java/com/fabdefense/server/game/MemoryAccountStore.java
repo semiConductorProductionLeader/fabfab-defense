@@ -12,6 +12,8 @@ public final class MemoryAccountStore implements AccountStore {
     public final Map<String, List<Long>> leaves = new HashMap<>();
     /** 거래 id → 계정 */
     public final Map<String, String> purchases = new HashMap<>();
+    /** 시험: 거래 조회가 늘 없음 (확인과 저장 사이에 다른 계정이 넣은 경우를 흉내, 215 §6-5) */
+    public boolean hidePurchases;
 
     @Override
     public synchronized boolean createAccount(String id, String secretHash, long now) {
@@ -63,7 +65,22 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized String purchaseAccount(String receipt) {
-        return purchases.get(receipt);
+        return hidePurchases ? null : purchases.get(receipt);
+    }
+
+    @Override
+    public synchronized boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey,
+            String product) {
+        if (purchases.containsKey(txKey)) {
+            return false;
+        }
+        StoredProfile old = profiles.get(id);
+        if (old != null && old.rev() >= rev) {
+            throw new IllegalStateException("profile rev conflict");
+        }
+        purchases.put(txKey, id);
+        profiles.put(id, new StoredProfile(rev, data));
+        return true;
     }
 
     public final List<StoredMail> mails = new ArrayList<>();

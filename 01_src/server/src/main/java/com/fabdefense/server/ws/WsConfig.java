@@ -5,7 +5,13 @@ import com.fabdefense.server.auth.OidcVerifier;
 import com.fabdefense.server.auth.SocialLogin;
 import com.fabdefense.server.econ.EconProperties;
 import com.fabdefense.server.econ.Economy;
+import com.fabdefense.server.econ.AppleReceiptVerifier;
 import com.fabdefense.server.econ.FakeReceiptVerifier;
+import com.fabdefense.server.econ.GoogleReceiptVerifier;
+import com.fabdefense.server.econ.IapProperties;
+import com.fabdefense.server.econ.ReceiptVerifier;
+import com.fabdefense.server.econ.StoreCatalog;
+import com.fabdefense.server.econ.StoreReceiptVerifier;
 import com.fabdefense.server.econ.GodotReplayVerifier;
 import com.fabdefense.server.econ.MetaData;
 import com.fabdefense.server.game.AccountStore;
@@ -23,6 +29,10 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
@@ -37,16 +47,23 @@ public class WsConfig implements WebSocketConfigurer {
     /** 받기 버퍼 — Tomcat이 연결마다 미리 잡는다 (글자 수, char라 ×2바이트). 평소 메시지·녹화 대부분이 한 번에 들어가는 크기 (209 §2) */
     public static final int RECEIVE_BUFFER_BYTES = 64 * 1024;
 
+    private static final Logger log = LoggerFactory.getLogger(WsConfig.class);
+
     private final GameProperties props;
     private final EconProperties econ;
     private final DataSource dataSource;
     private final AuthProperties auth;
+    private final IapProperties iap;
+    private final Environment env;
 
-    public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource, AuthProperties auth) {
+    public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource, AuthProperties auth,
+            IapProperties iap, Environment env) {
         this.props = props;
         this.econ = econ;
         this.dataSource = dataSource;
         this.auth = auth;
+        this.iap = iap;
+        this.env = env;
     }
 
     @Bean(destroyMethod = "close")
@@ -87,7 +104,29 @@ public class WsConfig implements WebSocketConfigurer {
         return new Economy(accountStore(), metaData(), new SecureRandom(),
                 System::currentTimeMillis,
                 GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
-                new FakeReceiptVerifier(econ.fakeReceipts()), verifyExecutor(), econ);
+                receiptVerifier(), verifyExecutor(), econ);
+    }
+
+    /**
+     * 결제 영수증 검증 (215 §6): 가짜(개발만)·애플 JWS·구글 Publisher API를 앞머리로 나눈다.
+     * 운영(prod) 설정에서 가짜 영수증이 켜져 있으면 시작하지 않는다 (§6-6).
+     */
+    @Bean
+    public ReceiptVerifier receiptVerifier() {
+        checkFakeReceipts(env.acceptsProfiles(Profiles.of("prod")), econ.fakeReceipts());
+        StoreCatalog catalog = StoreCatalog.load(Path.of(econ.dataDir()));
+        GoogleReceiptVerifier google = GoogleReceiptVerifier.fromProperties(iap, catalog);
+        log.info("결제 검증: 가짜 영수증 {}, 애플 번들 {} 환경 {}, 구글 {} ({})", econ.fakeReceipts() ? "켬" : "끔",
+                iap.appleBundleId(), iap.appleEnvironments(), iap.googlePackage(), google.ready() ? "준비됨" : "키 없음");
+        return new StoreReceiptVerifier(new FakeReceiptVerifier(econ.fakeReceipts()),
+                AppleReceiptVerifier.fromProperties(iap, catalog), google, catalog);
+    }
+
+    /** 운영에서 가짜 영수증 금지 (215 §6-6) */
+    public static void checkFakeReceipts(boolean prod, boolean fakeReceipts) {
+        if (prod && fakeReceipts) {
+            throw new IllegalStateException("prod 설정에서 econ.fake-receipts=true 는 쓸 수 없다 (가짜 결제로 다이아를 받게 된다)");
+        }
     }
 
     /** 구글·애플 로그인 연결 (181) */

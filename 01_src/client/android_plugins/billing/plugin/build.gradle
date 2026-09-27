@@ -1,0 +1,29 @@
+plugins {
+    id "com.android.library"
+    id "org.jetbrains.kotlin.android"
+}
+
+// 앱이 받아야 하는 의존성. addons/fab_billing/export_plugin.gd의 DEPENDENCIES와 같게 둔다
+ext.billingVersion = "9.1.0"
+
+android {
+    namespace "com.factoryjam.fabbilling"
+    compileSdk 36
+    defaultConfig {
+        minSdk 24
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    // 앱에는 Godot 템플릿이 이미 들어 있다
+    compileOnly "org.godotengine:godot:4.7.2.stable"
+    // BILLING 권한은 이 라이브러리의 매니페스트가 앱 매니페스트에 합쳐 넣는다
+    implementation "com.android.billingclient:billing:$billingVersion"
+}

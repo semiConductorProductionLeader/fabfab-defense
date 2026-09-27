@@ -225,12 +225,14 @@ func test_diamond_bundles_step_up_to_50k() -> void:
 	var dias := []
 	for p in raw["meta"]["products"]:
 		var g: Array = p["grants"]
-		if g.size() == 1 and g[0]["kind"] == "diamonds":
+		if String(p["id"]).begins_with("diamonds_") and g.size() == 1 and g[0]["kind"] == "diamonds":
 			dias.append(p)
 	assert_eq(dias.size(), 5)
 	for i in range(1, dias.size()):
-		assert_gt(dias[i]["price_krw"], dias[i - 1]["price_krw"], "가격 순서")
-		assert_gt(float(dias[i]["grants"][0]["min"]) / dias[i]["price_krw"], float(dias[i - 1]["grants"][0]["min"]) / dias[i - 1]["price_krw"], "원당 다이아 계단")
+		# 세 통화 모두 (215 §2-2: 기준 달러, 한국·일본은 따로 정한 값)
+		for cur in ["price_krw", "price_usd_cents", "price_jpy"]:
+			assert_gt(dias[i][cur], dias[i - 1][cur], "가격 순서 " + cur)
+			assert_gt(float(dias[i]["grants"][0]["min"]) / dias[i][cur], float(dias[i - 1]["grants"][0]["min"]) / dias[i - 1][cur], "가격당 다이아 계단 " + cur)
 	var top: int = dias[-1]["price_krw"]
 	assert_true(top >= 50000 and top < 60000, "5만 원대")
 
@@ -252,3 +254,44 @@ func test_daily_shop_slots() -> void:
 		assert_eq(s["cost"] == 0, s["cost_kind"] == "free", str(s))
 		if s["kind"] == "cards":
 			assert_between(s["grade"], 0, 3, "카드는 커먼~유니크")
+
+
+## 215 §2: 스토어 상품표 — meta.json 상품마다 하나, 두 스토어 id 규칙, 종류
+func test_store_products_match_meta() -> void:
+	var f := FileAccess.open("res://data/store_products.json", FileAccess.READ)
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	var bundle: String = d["bundle_id"]
+	assert_eq(bundle, "com.factoryjam.fabfabdefense")
+	var meta_ids := []
+	for p in raw["meta"]["products"]:
+		meta_ids.append(p["id"])
+		# 대체 가격 세 통화 (215 §3-4)
+		assert_gt(int(p["price_usd_cents"]), 0, p["id"])
+		assert_gt(int(p["price_krw"]), 0, p["id"])
+		assert_gt(int(p["price_jpy"]), 0, p["id"])
+	var seen := {}
+	var re := RegEx.create_from_string("^[a-z0-9][a-z0-9_.]*$")
+	var store_seen := {}
+	for sp in d["products"]:
+		var id: String = sp["id"]
+		var sid: String = sp["store_id"]
+		assert_false(store_seen.has(sid), "스토어 id 중복 " + sid)
+		store_seen[sid] = true
+		assert_has(meta_ids, id)
+		assert_has(["consumable", "non_consumable", "non_renewing"], sp["type"], sid)
+		assert_not_null(re.search(sid), "애플·구글 id 글자 " + sid)
+		# 한 게임 상품에 스토어 상품이 여럿일 수 있다 (215 §2-1). 지금은 하나씩, 번들 + "." + id
+		assert_false(seen.has(id), "지금은 게임 상품마다 스토어 상품 하나 " + id)
+		seen[id] = true
+		assert_eq(sid, bundle + "." + id)
+		# 앱스토어 커넥트에 등록한 유형 (215 §2-2): 광고 건너뛰기만 비소모성, 패스도 소모성
+		assert_eq(sp["type"], "non_consumable" if id == "ad_free" else "consumable", id)
+	assert_eq(seen.size(), meta_ids.size(), "meta.json 상품마다 하나 이상")
+	assert_false(DataFiles.FILES.values().has("store_products.json"), "판 데이터 해시에 넣지 않는다")
+
+
+## 215 §2-3: 광고 건너뛰기 = 다이아 300 한 번 + 웨이퍼 상한 +10
+func test_ad_free_benefits() -> void:
+	var g: Array = MetaDefs.new(raw["meta"]).product("ad_free")["grants"]
+	assert_eq(g, [{"kind": "diamonds", "min": 300, "max": 300}])
+	assert_eq(raw["meta"]["wafers"]["ad_free_max_bonus"], 10)

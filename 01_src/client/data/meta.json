@@ -630,12 +630,16 @@
     {
       "id": "ad_free",
       "price_krw": 5900,
+      "price_usd_cents": 499,
+      "price_jpy": 800,
       "once": 1,
-      "grants": []
+      "grants": [{"kind": "diamonds", "min": 300, "max": 300}]
     },
     {
       "id": "starter_pack",
       "price_krw": 4900,
+      "price_usd_cents": 399,
+      "price_jpy": 500,
       "once": 1,
       "grants": [
         {
@@ -658,6 +662,8 @@
     {
       "id": "diamonds_s",
       "price_krw": 1200,
+      "price_usd_cents": 99,
+      "price_jpy": 160,
       "once": 0,
       "grants": [
         {
@@ -670,6 +676,8 @@
     {
       "id": "diamonds_m",
       "price_krw": 5900,
+      "price_usd_cents": 499,
+      "price_jpy": 800,
       "once": 0,
       "grants": [
         {
@@ -682,6 +690,8 @@
     {
       "id": "diamonds_l",
       "price_krw": 11900,
+      "price_usd_cents": 999,
+      "price_jpy": 1600,
       "once": 0,
       "grants": [
         {
@@ -694,6 +704,8 @@
     {
       "id": "diamonds_xl",
       "price_krw": 29000,
+      "price_usd_cents": 2499,
+      "price_jpy": 3900,
       "once": 0,
       "grants": [
         {
@@ -706,6 +718,8 @@
     {
       "id": "diamonds_xxl",
       "price_krw": 59000,
+      "price_usd_cents": 4999,
+      "price_jpy": 7800,
       "once": 0,
       "grants": [
         {
@@ -718,11 +732,13 @@
     {
       "id": "pass_premium",
       "price_krw": 9900,
+      "price_usd_cents": 799,
+      "price_jpy": 1200,
       "once": 0,
       "grants": []
     }
   ],
-  "wafers": {"max": 30, "cost": 5, "regen_sec": 360, "ad_amount": 5, "refill_diamonds": 50, "refill_amount": 30, "cap": 999},
+  "wafers": {"max": 30, "cost": 5, "regen_sec": 360, "ad_amount": 5, "refill_diamonds": 50, "refill_amount": 30, "cap": 999, "ad_free_max_bonus": 10},
   "daily_shop": {"slots": [
     {"cost_kind": "free", "cost": 0, "kind": "cards", "grade": 0, "count": 5},
     {"cost_kind": "gold", "cost": 250, "kind": "cards", "grade": 0, "count": 10},

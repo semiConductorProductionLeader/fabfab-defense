@@ -36,6 +36,12 @@ public interface AccountStore {
     /** 거래 id를 기록한 계정. 없으면 null */
     String purchaseAccount(String receipt);
 
+    /**
+     * 결제 지급 (215 §6-5): 거래 기록과 프로필 저장을 한 트랜잭션으로. 거래 키가 이미 있으면 둘 다 하지 않고 false.
+     * 프로필 rev가 맞지 않으면(저장된 rev ≥ rev) 둘 다 되돌리고 IllegalStateException.
+     */
+    boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product);
+
     /** 운영자 우편 (179 §3). target null = 모두. title·body·items는 JSON 글자. expires 0 = 기한 없음 (유닉스 초) */
     record StoredMail(long id, String target, String title, String body, String items, long at, long expires) {
     }

@@ -108,7 +108,7 @@ class MessageValidationTest {
         bad("{'t':'meta','id':1,'op':'daily_buy'}");
         bad("{'t':'meta','id':1,'op':'daily_buy','slot':'2','day':1}");
         bad("{'t':'meta','id':1,'op':'daily_buy','slot':2}");
-        bad("{'t':'meta','id':1,'op':'purchase','product':'p','receipt':'" + "r".repeat(201) + "'}");
+        bad("{'t':'meta','id':1,'op':'purchase','product':'p','receipt':'" + "r".repeat(16385) + "'}");
         bad("{'t':'meta','id':1,'op':'ad_reward','kind':'double_reward'}");
         bad("{'t':'meta','id':1,'op':'match_result','match_id':'m','recording':'x','forfeit':false}");
     }
