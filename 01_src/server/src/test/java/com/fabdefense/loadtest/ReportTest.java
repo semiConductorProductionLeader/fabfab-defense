@@ -78,12 +78,29 @@ class ReportTest {
     void botLimitedStageIsNotAPass() {
         RelayResult ok = level(10, 20, 0, 1);
         RelayResult late = new RelayResult(50, 100, 0, of(5), ok.match(), of(3), of(20), 100, 100, 100, Map.of(),
-                0, 0, 1, of(80), 0, 1, -1, -1, -1);
+                0, 0, 1, of(300), 0, 1, -1, -1, -1);
         assertTrue(late.botLimited());
         assertFalse(late.passes(), "봇이 계획대로 못 보냈으면 서버 통과로 치지 않는다");
         String t = Report.relayTable(List.of(ok, late));
         assertTrue(t.contains("봇 한계"), t);
         assertTrue(t.contains("지각"), t);
         assertTrue(Report.relayVerdict(List.of(ok, late)).contains("10"));
+    }
+
+    @Test
+    void oneTickLagIsNotBotLimited() {
+        RelayResult r = new RelayResult(10, 20, 0, of(5), level(10, 20, 0, 1).match(), of(3), of(20), 100, 100, 100,
+                Map.of(), 0, 0, 1, of(60), 0, 1, -1, -1, -1);
+        assertFalse(r.botLimited(), "늦은 턴은 다음 틱에 몰아 보내 부하 총량은 같다 — 한두 틱 지각은 봇 한계가 아니다");
+        assertTrue(r.passes());
+    }
+
+    @Test
+    void verdictSaysBotLimitNotServer() {
+        RelayResult late = new RelayResult(50, 100, 0, of(5), level(50, 20, 0, 1).match(), of(3), of(20), 100, 100, 100,
+                Map.of(), 0, 0, 1, of(300), 0, 1, -1, -1, -1);
+        String v = Report.relayVerdict(List.of(late));
+        assertTrue(v.contains("봇"), v);
+        assertFalse(v.contains("모든 단계가 기준"), v);
     }
 }
