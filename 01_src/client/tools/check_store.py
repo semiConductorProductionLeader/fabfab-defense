@@ -6,9 +6,11 @@
 - listing_<lang>.md: 앱 이름 ≤30자, 짧은 설명 ≤80자, 자세한 설명 ≤4000자, 출시 노트 ≤500자 (비어 있으면 안 됨)
 - icon_512.png 512×512, feature_<lang>.png 1024×500
 - screens/<lang>/: 2~8장, 모두 1080×1920 (Play 폰 비율 제한 2:1 이하)
-- privacy_policy.html: 세 언어 절이 있다 (CONTACT_EMAIL은 올리기 전에 개발자가 채우므로 경고만)
+- privacy_policy.html·terms.html·refund_policy.html: 세 언어 절이 있다 (CONTACT_EMAIL·[[자리표시]]는 경고만, 223 §3)
+- 세 쪽 맨 아래 사업자 정보(id="biz")의 사업자 줄이 모두 같다 (주소를 바꿀 때 한 쪽만 고치지 않게)
 문제가 있으면 모두 적고 종료 코드 1.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +19,8 @@ from PIL import Image
 LANGS = ["ko", "en", "ja"]
 LIMITS = {"앱 이름": 30, "짧은 설명": 80, "자세한 설명": 4000, "출시 노트": 500}
 SCREEN = (1080, 1920)
+## 사이트에 올리는 법적 고지 쪽 (publish_site.sh: /privacy/ /terms/ /refund/)
+PAGES = ["privacy_policy.html", "terms.html", "refund_policy.html"]
 
 
 def sections(text):
@@ -63,16 +67,27 @@ def check(store):
         for s in shots:
             size_is(s, SCREEN)
     size_is(store / "icon_512.png", (512, 512))
-    pp = store / "privacy_policy.html"
-    if not pp.exists():
-        errs.append("privacy_policy.html 없음")
-    else:
+    biz = {}
+    for name in PAGES:
+        pp = store / name
+        if not pp.exists():
+            errs.append("%s 없음" % name)
+            continue
         html = pp.read_text(encoding="utf-8")
         for lang in LANGS:
             if 'id="%s"' % lang not in html:
-                errs.append("privacy_policy.html: %s 절 없음" % lang)
+                errs.append("%s: %s 절 없음" % (name, lang))
         if "CONTACT_EMAIL" in html:
-            warns.append("privacy_policy.html: CONTACT_EMAIL을 연락처 이메일로 바꿔야 올릴 수 있음")
+            warns.append("%s: CONTACT_EMAIL을 연락처 이메일로 바꿔야 올릴 수 있음" % name)
+        if "[[" in html:
+            warns.append("%s: 채우지 않은 자리표시 [[…]]가 있음" % name)
+        m = re.search(r'<p class="biz" id="biz">(.*?)<a href="mailto:', html, re.S)
+        if m is None:
+            errs.append("%s: 사업자 정보(id=\"biz\") 없음" % name)
+        else:
+            biz[name] = m.group(1).strip()
+    if len(set(biz.values())) > 1:
+        errs.append("사업자 정보가 쪽마다 다름: %s" % ", ".join(sorted(biz)))
     return errs, warns
 
 

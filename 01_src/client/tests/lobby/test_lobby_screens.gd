@@ -778,6 +778,67 @@ func test_settings_restore_button() -> void:
 	assert_eq(l.toast.text_label.text, tr("RESTORE_STARTED"))
 
 
+## 223 §4-2: 설정의 약관 줄 — 이용약관·개인정보처리방침·환불 정책, 한 줄, 라이선스와 안 겹침, 누르면 언어 절 주소
+func test_settings_legal_links() -> void:
+	var l := _lobby()
+	var s := l.settings
+	var opened: Array[String] = []
+	s.open_url = func(url: String) -> void: opened.append(url)
+	var keys := ["TERMS", "PRIVACY_POLICY", "REFUND_POLICY"]
+	var y: float = s.legal_buttons["TERMS"].position.y
+	for k: String in keys:
+		var b: Button = s.legal_buttons[k]
+		assert_eq(b.text, tr(k))
+		assert_eq(b.position.y, y, "한 줄")
+		assert_false(b.get_rect().intersects(s.license_button.get_rect()), "라이선스와 겹치지 않음")
+		assert_false(b.get_rect().intersects(s.patch_notes_button.get_rect()), "패치노트와 겹치지 않음")
+		assert_true(Rect2(Vector2.ZERO, s.panel.size).encloses(b.get_rect()), "창 안")
+		b.pressed.emit()
+	assert_true(Rect2(Vector2.ZERO, s.panel.size).encloses(s.license_button.get_rect()), "라이선스 창 안")
+	var loc := TranslationServer.get_locale().substr(0, 2)
+	assert_eq(opened, [SettingsOverlay.SITE_URL + "terms/#" + loc, SettingsOverlay.SITE_URL + "privacy/#" + loc,
+			SettingsOverlay.SITE_URL + "refund/#" + loc])
+	assert_true(Rect2(0, 0, 1080, 1920).encloses(Rect2(s.panel.position, s.panel.size)), "화면 안")
+
+
+func test_settings_legal_url_locales() -> void:
+	var base := SettingsOverlay.SITE_URL
+	assert_eq(SettingsOverlay.legal_url("TERMS", "ko"), base + "terms/#ko")
+	assert_eq(SettingsOverlay.legal_url("PRIVACY_POLICY", "ja_JP"), base + "privacy/#ja")
+	assert_eq(SettingsOverlay.legal_url("REFUND_POLICY", "en_US"), base + "refund/#en")
+	assert_eq(SettingsOverlay.legal_url("TERMS", "fr"), base + "terms/#en", "모르는 언어는 영어")
+	assert_true(base.begins_with("https://"))
+
+
+## 223 §4-1: 상점 맨 아래 청약철회 안내 (결제 상품 뒤, 스크롤 안)
+func test_shop_purchase_notice() -> void:
+	var s := _shop()
+	var n := s.purchase_notice
+	assert_not_null(n)
+	assert_eq(n.text, tr("PURCHASE_NOTICE"))
+	for id: String in ["ad_free", "pass_premium", "diamonds_xxl"]:
+		var c: Control = s.cards[id]
+		assert_gte(n.position.y, c.position.y + c.size.y, "%s 카드 아래" % id)
+	assert_lte(n.position.y + n.size.y, s.content.custom_minimum_size.y, "스크롤 안")
+	assert_lte(n.get_minimum_size().y, n.size.y + 1.0, "두 줄 안")
+
+
+## 223 §4-1: 세 언어 모두 안내가 칸 안 (상점·패스 혜택 창)
+func test_purchase_notice_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var s := _shop()
+		assert_lte(s.purchase_notice.get_minimum_size().y, s.purchase_notice.size.y + 1.0, loc)
+		var l := _lobby_now()
+		var pn := l.pass_benefits.purchase_notice
+		assert_eq(pn.text, tr("PURCHASE_NOTICE"))
+		assert_lte(pn.get_minimum_size().y, pn.size.y + 1.0, loc + " 혜택 창")
+		assert_true(Rect2(Vector2.ZERO, l.pass_benefits.panel.size).encloses(Rect2(pn.position, pn.size)), loc)
+		assert_false(pn.get_rect().intersects(l.pass_benefits.buy_button.get_rect()), loc + " 구매 버튼과 안 겹침")
+	TranslationServer.set_locale(prev)
+
+
 ## 215 §2-3·§2-4: 광고 건너뛰기 카드 = 이름 + 세 가지 혜택
 func test_ad_free_card_text() -> void:
 	var s := _shop()
@@ -1215,7 +1276,7 @@ func test_lobby_fits_tall_screen() -> void:
 	assert_eq(l.tab_card.size.y, 2424.0 - 340.0, "카드도 늘어난다 (탭 내용과 같이)")
 	l.settings_button.pressed.emit()
 	assert_eq(l.settings.size.y, 2424.0, "어둡게 덮기도 전체")
-	assert_eq(l.settings.panel.position.y, 400.0 + 252.0, "패널은 세로 가운데")
+	assert_eq(l.settings.panel.position.y, 345.0 + 252.0, "패널은 세로 가운데 (223: 약관 줄로 55 올림)")
 
 
 ## 83 §3: 모든 상점 버튼은 자기 카드 안, 같은 카드의 버튼끼리 겹치지 않고, 글자는 버튼 안 (세 언어)

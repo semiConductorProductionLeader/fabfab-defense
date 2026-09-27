@@ -356,3 +356,7 @@ LOGIN_GOOGLE,구글로 시작,Continue with Google,Googleで始める
 LOGIN_APPLE,애플로 시작,Continue with Apple,Appleで始める
 LOGIN_GUEST,게스트로 시작,Play as guest,ゲストで始める
 LOGIN_BUSY,로그인 중…,Signing in…,ログイン中…
+PURCHASE_NOTICE,"구매 후 7일 안에 쓰지 않은 상품은 청약철회할 수 있어요. 쓴 상품, 일부를 쓴 묶음은 철회할 수 없어요.",Unused items can be cancelled within 7 days of purchase. Used items or partly used bundles can't be cancelled.,購入後7日以内の未使用の商品はキャンセルできます。使用済み・一部使用済みのセットはキャンセルできません。
+TERMS,이용약관,Terms,利用規約
+PRIVACY_POLICY,개인정보처리방침,Privacy,プライバシー
+REFUND_POLICY,환불 정책,Refunds,返金ポリシー

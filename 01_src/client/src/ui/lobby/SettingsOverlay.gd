@@ -3,6 +3,7 @@ extends Overlay
 ## 설정 (구현사항 15 §5): 언어(자동/한국어/English/日本語), 사운드, 진동. 값은 프로필에 저장.
 ## 라이선스 버튼 (구현사항 41 §4a), 패치노트 버튼 (179 §4)
 ## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
+## 약관 줄 (223 §4-2): 이용약관·개인정보처리방침·환불 정책 — 사이트 쪽을 브라우저로 연다
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -18,6 +19,11 @@ signal link_requested(provider: String)
 ## 계정 줄이 있을 때 더하는 높이
 const ACCOUNT_ROW := 120
 
+## 스토어 등록 사이트 (publish_site.sh가 올리는 GitHub Pages, play_console_guide.md §0과 같은 주소)
+const SITE_URL := "https://semiconductorproductionleader.github.io/fabfab-privacy/"
+## 약관 줄 버튼 → 사이트 안 경로 (순서대로 한 줄)
+const LEGAL_PAGES := {"TERMS": "terms/", "PRIVACY_POLICY": "privacy/", "REFUND_POLICY": "refund/"}
+
 const LOCALE_NAMES := {"": "LANG_AUTO", "ko": "한국어", "en": "English", "ja": "日本語"}
 
 var ctx: MetaContext
@@ -31,13 +37,17 @@ var patch_notes_button: Button
 var restore_button: Button
 ## "google" | "apple" → Button (계정 줄이 없으면 비어 있다)
 var account_buttons := {}
+## 약관 줄: LEGAL_PAGES 키 → Button
+var legal_buttons := {}
+## 주소 열기 (테스트가 바꾼다)
+var open_url: Callable = func(url: String) -> void: OS.shell_open(url)
 
 
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	var providers: Array = ctx.social.providers() if ctx.can_link() else []
 	var extra := 0 if providers.is_empty() else ACCOUNT_ROW
-	build_panel(Vector2(90, 400 - extra / 2), Vector2(900, 1070 + extra), tr("SETTINGS"))
+	build_panel(Vector2(90, 345 - extra / 2), Vector2(900, 1180 + extra), tr("SETTINGS"))
 	var l := UiKit.label(panel, Vector2(30, 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
 	var i := 0
@@ -67,7 +77,13 @@ func setup(p_ctx: MetaContext) -> void:
 	if restorable:
 		restore_button = UiKit.button(panel, Vector2(460, 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
 		restore_button.pressed.connect(func() -> void: restore_requested.emit())
-	license_button = UiKit.button(panel, Vector2(30, 950 + extra), Vector2(840, 90), tr("LICENSES"), 34)
+	var li := 0
+	for k: String in LEGAL_PAGES:
+		var b := UiKit.button(panel, Vector2(30 + li * 285, 950 + extra), Vector2(270, 90), tr(k), 30)
+		b.pressed.connect(func() -> void: open_url.call(legal_url(k, TranslationServer.get_locale())))
+		legal_buttons[k] = b
+		li += 1
+	license_button = UiKit.button(panel, Vector2(30, 1060 + extra), Vector2(840, 90), tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
 	refresh()
 
@@ -82,6 +98,14 @@ func refresh() -> void:
 		var linked := ctx.linked.has(p)
 		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())
 		account_buttons[p].disabled = linked
+
+
+## 약관 쪽 주소: 사이트 경로 + 쪽 안의 언어 절 (#ko·#en·#ja, 모르는 언어는 영어)
+static func legal_url(key: String, locale: String) -> String:
+	var lang := locale.substr(0, 2)
+	if not lang in ["ko", "en", "ja"]:
+		lang = "en"
+	return SITE_URL + LEGAL_PAGES[key] + "#" + lang
 
 
 ## 열 때 연결 상태를 새로 받는다 (181 §5)

@@ -45,6 +45,8 @@ var featured_card: Panel
 var featured_odds_button: Button
 const ODDS_SIZE := Vector2(114, 64)
 var best_badge: Panel
+## 223 §4-1: 결제 상품 아래 청약철회 안내 한 줄
+var purchase_notice: Label
 var ad_badges := {}
 var ad_badge_labels := {}
 ## 일일 상점 (85 §5): 칸 번호 → 버튼·이름·수량 글자·받침
@@ -98,7 +100,19 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 		for i in specials.size():
 			_special_card(specials[i], Vector2(X0 + (i % 2) * (490 + GAP), y + (i / 2) * (420 + GAP)))
 		y += ceilf(specials.size() / 2.0) * (420 + GAP) - GAP + SECTION_GAP
+	y = _purchase_notice(y)
 	content.custom_minimum_size = Vector2(1080, y + 10)
+
+
+## 223 §4-1: 청약철회 안내 (작게, 흐리게, 두 줄까지)
+func _purchase_notice(y: float) -> float:
+	purchase_notice = UiKit.label(content, Vector2(40, y - 10), Vector2(1000, 76), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	purchase_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	purchase_notice.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	purchase_notice.modulate = Color(1, 1, 1, 0.7)
+	purchase_notice.text = tr("PURCHASE_NOTICE")
+	UiKit.fit_wrap(purchase_notice, 24, 76)
+	return y - 10 + 76 + SECTION_GAP
 
 
 ## 3열 격자 자리. row = 줄 간격 (87 §4 — 83 M-2의 600 고정을 고침)
