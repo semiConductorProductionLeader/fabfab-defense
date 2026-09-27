@@ -314,6 +314,7 @@ func test_result_reward_pending_and_failed() -> void:
 	o.show_reward(m)
 	assert_eq(o.reward_label.text, tr("REWARD_PENDING"))
 	assert_true(o.reward_label.visible)
+	assert_almost_eq(o.reward_label.position.y + o.reward_label.size.y / 2.0, o.reward_row.size.y / 2.0, 1.0, "213 최종 리뷰: 세 줄 칸 가운데")
 	assert_false(o.reward_gold_label.visible or o.reward_xp_label.visible, "기다리는 동안은 글자 한 줄만 (195 §2)")
 	assert_true(o.double_button.disabled, "응답 전 2배 막힘")
 	assert_false(o.lobby_button.disabled)
@@ -417,9 +418,10 @@ func test_result_buttons_and_reward_row() -> void:
 	assert_eq((o.lobby_button as UiButton).icon_layout, UiButton.ICON_TOP)
 	assert_eq(o.retry_button.theme_type_variation, &"PrimaryButton")
 	assert_eq((o.retry_button as UiButton).icon_tex, UiKit.icon("retry"))
-	assert_eq(o.retry_button.position, Vector2(470, 890))
-	assert_eq(o.lobby_button.position, Vector2(60, 890))
-	assert_eq(o.double_button.get_rect(), Rect2(60, 730, 780, 130))
+	assert_eq(o.retry_button.position, Vector2(470, 980), "213 §6: 보상 칸 한 줄만큼 내림")
+	assert_eq(o.lobby_button.position, Vector2(60, 980))
+	assert_eq(o.double_button.get_rect(), Rect2(60, 820, 780, 130))
+	assert_lte(o.lobby_button.position.y + o.lobby_button.size.y, o.panel.size.y - 40, "창 안")
 	o.show_reward(null)
 	assert_false(o.reward_row.visible)
 	assert_eq(o.retry_button.position.x, 265.0, "보상 없으면 다시 하기 가운데")
@@ -440,6 +442,39 @@ func test_result_reward_lines_inside_row() -> void:
 		assert_lte(ic.position.x + ic.size.x, lb.position.x, "아이콘이 글자 왼쪽")
 		assert_almost_eq(ic.position.y + ic.size.y / 2.0, lb.position.y + lb.size.y / 2.0, 1.0, "같은 줄 가운데")
 	assert_lt(o.reward_gold_label.position.y, o.reward_xp_label.position.y, "골드 줄이 위")
+
+
+## 213 §6: 셋째 줄 카드 N장 (+ 첫 승리 상자), 열기 버튼. 받은 아이템이 없으면 숨김
+func test_result_reward_cards_line() -> void:
+	var o := _result(SimConst.Outcome.WIN, false)
+	o.show_reward(ResultRewardModel.new({"gold": 120, "xp": 13}))
+	assert_false(o.reward_cards_label.visible or o.open_items_button.visible, "옛 답(items 없음)이면 숨김")
+	var items := [{"kind": "cards", "amount": 3, "unit_id": "silicon"}, {"kind": "cards", "amount": 2, "unit_id": "alloy"}]
+	o.show_reward(ResultRewardModel.new({"gold": 120, "xp": 13, "items": items, "first_win": false}))
+	assert_true(o.reward_cards_label.visible and o.open_items_button.visible and o.reward_cards_icon.visible)
+	assert_eq(o.reward_cards_label.text, tr("REWARD_CARDS").format({"n": 5}))
+	assert_eq(o.reward_cards_icon.texture, UiKit.icon("card"))
+	var box := Rect2(Vector2.ZERO, o.reward_row.size)
+	for c: Control in [o.reward_cards_icon, o.reward_cards_label, o.open_items_button]:
+		assert_eq(c.get_parent(), o.reward_row)
+		var r := c.get_rect()
+		r.size = r.size.max(c.get_combined_minimum_size())  # 스킨 최소 높이로 커져도 칸 안
+		assert_true(box.encloses(r), "보상 칸 안")
+	assert_lt(o.reward_xp_label.position.y, o.reward_cards_label.position.y, "경험치 줄 아래")
+	assert_lte(o.reward_cards_label.position.x + o.reward_cards_label.size.x, o.open_items_button.position.x, "열기는 오른쪽")
+	var box_items := items + [{"kind": "gold", "amount": 300}]
+	o.show_reward(ResultRewardModel.new({"gold": 120, "xp": 13, "items": box_items, "first_win": true}))
+	assert_eq(o.reward_cards_label.text, tr("REWARD_CARDS_FIRST_WIN").format({"n": 5}))
+	var got := []
+	o.open_items_pressed.connect(func() -> void: got.append(1))
+	o.open_items_button.pressed.emit()
+	assert_eq(got, [1])
+	o.show_reward(ResultRewardModel.new({"gold": 0, "xp": 0, "items": [], "first_win": false}))
+	assert_false(o.reward_cards_label.visible or o.open_items_button.visible, "받은 것이 없으면 숨김")
+	var m := ResultRewardModel.new({"gold": 0, "xp": 0})
+	m.pending = true
+	o.show_reward(m)
+	assert_false(o.open_items_button.visible, "기다리는 동안 숨김")
 
 
 ## 195 §1: 로비로·다시 하기 아이콘은 64 (글자 높이에 밀려 32로 줄지 않게), 아이콘·글자가 버튼 안 — 세 언어

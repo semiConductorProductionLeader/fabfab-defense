@@ -41,6 +41,8 @@ var mail_claimed: Array = []
 var emotes: Array = []
 ## 하루 첫 판 보너스를 마지막으로 받은 날 (구현사항 189 §2-1, Shop.day_key 모양). 처음 ""
 var first_match_day := ""
+## 하루 첫 승리 상자를 받은 날 (213 §4, day_key)
+var first_win_day := ""
 
 
 static func _default_pass() -> Dictionary:
@@ -95,6 +97,7 @@ func to_dict() -> Dictionary:
 		"mail_claimed": mail_claimed.duplicate(),
 		"emotes": emotes.duplicate(),
 		"first_match_day": first_match_day,
+		"first_win_day": first_win_day,
 	}
 
 
@@ -147,6 +150,8 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 				p.emotes.append(x)
 	var fd: Variant = d.get("first_match_day")
 	p.first_match_day = fd if fd is String else ""
+	var fw: Variant = d.get("first_win_day")
+	p.first_win_day = fw if fw is String else ""
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

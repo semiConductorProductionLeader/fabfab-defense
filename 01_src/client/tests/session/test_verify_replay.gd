@@ -22,6 +22,8 @@ func test_replay_matches_live_game() -> void:
 	assert_eq(out["fast_boss_kills"], sim.state.fast_boss_kills)
 	assert_eq(out["turns"], 400)
 	assert_eq(out["final_hash"], sim.compute_hash())
+	assert_eq(out["units"], MatchRewards.used_units(sim.state), "213 §3: 자리별 쓴 유닛")
+	assert_gt(out["units"][0].size() + out["units"][1].size(), 0, "봇이 유닛을 뽑았다")
 
 
 func test_stops_at_outcome() -> void:

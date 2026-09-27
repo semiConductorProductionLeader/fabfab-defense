@@ -461,7 +461,7 @@ class MetaRulesTest {
         assertEquals(new MetaRules.Reward(100, 60, 0), MetaRules.firstMatchBonus(p, D, "2026-09-27", r), "같은 날 두 번째");
         assertEquals(50, MetaRules.firstMatchBonus(p, D, "2026-09-28", r).bonusXp(), "날이 바뀜");
         Map<String, Object> m = new MetaRules.Reward(1, 2, 3).toMap();
-        assertEquals(Map.of("gold", 1L, "xp", 2L, "bonus_xp", 3L), m);
+        assertEquals(Map.of("gold", 1L, "xp", 2L, "bonus_xp", 3L, "items", List.of(), "first_win", false), m);
         assertEquals(new MetaRules.Reward(200, 110, 50),
                 MetaRules.applyReward(p, D, EPOCH, new MetaRules.Reward(100, 110, 50), true), "지급해도 보너스 표시는 남는다");
     }
@@ -694,5 +694,69 @@ class MetaRulesTest {
             String want = t % 10 == 0 ? "cores" : kinds[(t - 1) % 5];
             assertEquals(want, MetaRules.passReward(D, t, false).get("kind").asString(), "무료 " + t);
         }
+    }
+
+    // ---- 판 보상 카드 (213) ----
+
+    @Test
+    void cardCount() {
+        assertEquals(20, MetaRules.cardCount(D, MetaRules.OUTCOME_WIN, 30, true), "(12 + 5) × 1.2");
+        assertEquals(8, MetaRules.cardCount(D, 2, 20, false));
+        assertEquals(0, MetaRules.cardCount(D, 2, 0, true));
+        assertEquals(4, MetaRules.cardCount(D, MetaRules.OUTCOME_NONE, 10, false), "포기: 깬 웨이브를 넘긴다");
+    }
+
+    private static long total(List<Map<String, Object>> items) {
+        return items.stream().mapToLong(it -> (Long) it.get("amount")).sum();
+    }
+
+    @Test
+    void pickCardsMergedNoLegend() {
+        RandomGenerator rng = new java.util.SplittableRandom(7);
+        List<Map<String, Object>> items = MetaRules.pickCards(D, 300, List.of("gaming_pc"), rng);
+        assertEquals(300, total(items));
+        java.util.Set<Object> seen = new java.util.HashSet<>();
+        for (Map<String, Object> it : items) {
+            assertEquals("cards", it.get("kind"));
+            assertTrue(seen.add(it.get("unit_id")), "같은 유닛은 합친다");
+            assertTrue(D.unit((String) it.get("unit_id")).grade() < MetaRules.LEGENDARY, "전설 없음 (쓴 유닛이 전설이어도)");
+        }
+        assertEquals(List.of(), MetaRules.pickCards(D, 0, List.of(), rng));
+        long mine = MetaRules.pickCards(D, 1000, List.of("transistor", "nope"), new java.util.SplittableRandom(11)).stream()
+                .filter(it -> "transistor".equals(it.get("unit_id"))).mapToLong(it -> (Long) it.get("amount")).sum();
+        assertTrue(mine >= 550 && mine <= 700, "60% + 우연히: " + mine);
+    }
+
+    @Test
+    void firstWinItemsOncePerDay() {
+        ProfileDoc p = ProfileDoc.start(D);
+        RandomGenerator rng = new java.util.SplittableRandom(3);
+        assertEquals(List.of(), MetaRules.firstWinItems(p, D, false, "2026-09-27", rng), "진 판");
+        assertEquals("", p.firstWinDay);
+        long g0 = p.gold;
+        List<Map<String, Object>> items = MetaRules.firstWinItems(p, D, true, "2026-09-27", rng);
+        assertFalse(items.isEmpty());
+        assertEquals("2026-09-27", p.firstWinDay);
+        long cards = 0;
+        for (Map<String, Object> it : items) {
+            assertTrue(List.of("gold", "cards").contains(it.get("kind")), "전설·코어 없음");
+            if ("cards".equals(it.get("kind"))) {
+                cards += (Long) it.get("amount");
+                assertTrue(D.unit((String) it.get("unit_id")).grade() <= 2);
+            }
+        }
+        assertTrue(p.gold > g0 || cards > 0);
+        assertEquals(List.of(), MetaRules.firstWinItems(p, D, true, "2026-09-27", rng), "같은 날");
+        assertFalse(MetaRules.firstWinItems(p, D, true, "2026-09-28", rng).isEmpty(), "다음 날");
+    }
+
+    @Test
+    void rewardMapHasItemsAndFirstWin() {
+        MetaRules.Reward r = new MetaRules.Reward(1, 2, 3).withItems(List.of(Map.of("kind", "cards", "amount", 1L, "unit_id", "silicon")), true);
+        Map<String, Object> m = r.toMap();
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 1L, "unit_id", "silicon")), m.get("items"));
+        assertEquals(true, m.get("first_win"));
+        assertEquals(r.items(), MetaRules.boostReward(ProfileDoc.start(D), D, r).items(), "유물 보너스가 카드를 지우지 않는다");
+        assertEquals(true, MetaRules.firstMatchBonus(ProfileDoc.start(D), D, "d", r).firstWin());
     }
 }

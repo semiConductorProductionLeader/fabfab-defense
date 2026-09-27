@@ -31,7 +31,9 @@ func test_result_from_state() -> void:
 	sim.state.wave.number = 7
 	sim.state.fast_boss_kills = 1
 	sim.state.outcome = SimConst.Outcome.LOSE_COUNTER
-	assert_eq(MatchRewards.result_from_state(sim.state), _res(SimConst.Outcome.LOSE_COUNTER, 7, 1, 0))
+	var want := _res(SimConst.Outcome.LOSE_COUNTER, 7, 1, 0)
+	want["units"] = [[], []]
+	assert_eq(MatchRewards.result_from_state(sim.state), want)
 
 
 func test_apply_doubles_gold_only() -> void:
@@ -73,3 +75,94 @@ func test_first_match_bonus_skips_empty_reward() -> void:
 	var z := MatchRewards.first_match_bonus(p, meta, "2026-09-27", {"gold": 0, "xp": 0})
 	assert_eq(z, {"gold": 0, "xp": 0, "bonus_xp": 0}, "보상 없는 판(이른 포기·협동 나가기)은 안 센다")
 	assert_eq(p.first_match_day, "", "날도 쓰지 않는다")
+
+
+# ── 213 판 보상 카드 ──────────────────────────────
+
+func test_card_count() -> void:
+	assert_eq(MatchRewards.card_count(meta, _res(SimConst.Outcome.WIN, 30), true), 20, "213 §2: (12 + 5) × 1.2")
+	assert_eq(MatchRewards.card_count(meta, _res(SimConst.Outcome.LOSE_COUNTER, 20), false), 8, "패배 혼자: 0.4 × 20")
+	assert_eq(MatchRewards.card_count(meta, _res(SimConst.Outcome.LOSE_COUNTER, 0), true), 0)
+	assert_eq(MatchRewards.card_count(meta, _res(SimConst.Outcome.WIN, 30, 0, 1), false), 17, "난이도 배율은 카드에 없다")
+
+
+func test_card_count_forfeit_uses_cleared_waves() -> void:
+	assert_eq(MatchRewards.card_count(meta, _res(SimConst.Outcome.NONE, 11), false, true), 4, "포기: 깬 10웨이브 × 0.4")
+	assert_eq(MatchRewards.card_count(meta, _res(SimConst.Outcome.NONE, 5), false, true), 0, "깬 웨이브 5 미만이면 없음 (19 §4)")
+
+
+func _total(items: Array) -> int:
+	var n := 0
+	for it in items:
+		n += it["amount"]
+	return n
+
+
+func test_pick_cards_merged_no_legend() -> void:
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var legend: String = defs.units_by_grade[4][0].id
+	var items: Array = MatchRewards.pick_cards(meta, defs, 300, [legend], rng)
+	assert_eq(_total(items), 300)
+	var seen := {}
+	for it in items:
+		assert_eq(it["kind"], "cards")
+		assert_false(seen.has(it["unit_id"]), "같은 유닛은 합친다")
+		seen[it["unit_id"]] = true
+		assert_true(defs.unit_by_id[it["unit_id"]].grade < 4, "전설 카드는 나오지 않는다 (쓴 유닛이 전설이어도)")
+	assert_eq(MatchRewards.pick_cards(meta, defs, 0, [], rng), [])
+
+
+func test_pick_cards_prefers_used_units() -> void:
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var used: String = defs.units_by_grade[2][0].id
+	var items: Array = MatchRewards.pick_cards(meta, defs, 1000, [used], rng)
+	var mine := 0
+	for it in items:
+		if it["unit_id"] == used:
+			mine = it["amount"]
+	assert_between(mine, 550, 700, "60% + 나머지에서 우연히")
+
+
+func test_first_win_items_once_a_day() -> void:
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	assert_eq(MatchRewards.first_win_items(p, meta, defs, false, "2026-09-27", rng), [], "진 판은 없다")
+	assert_eq(p.first_win_day, "")
+	var g0 := p.gold
+	var items: Array = MatchRewards.first_win_items(p, meta, defs, true, "2026-09-27", rng)
+	assert_gt(items.size(), 0)
+	assert_eq(p.first_win_day, "2026-09-27")
+	var cards := 0
+	for it in items:
+		assert_true(it["kind"] in ["gold", "cards"], "전설·코어 없음")
+		if it["kind"] == "cards":
+			cards += it["amount"]
+			assert_true(defs.unit_by_id[it["unit_id"]].grade <= 2)
+	assert_true(p.gold > g0 or cards > 0, "프로필에 지급")
+	assert_eq(MatchRewards.first_win_items(p, meta, defs, true, "2026-09-27", rng), [], "같은 날 두 번째 승리는 없다")
+	assert_gt(MatchRewards.first_win_items(p, meta, defs, true, "2026-09-28", rng).size(), 0, "다음 날 다시")
+
+
+func test_result_from_state_has_used_units() -> void:
+	var sim := TestSim.make(3, true)
+	var defs := sim.defs
+	var legend: UnitDef = defs.units_by_grade[4][0]
+	var a: UnitDef = defs.units_by_grade[0][0]
+	var b: UnitDef = defs.units_by_grade[2][0]
+	var p0 := sim.state.players[0]
+	p0.bench[0] = sim.state.new_unit(a, 0)
+	p0.bench[1] = sim.state.new_unit(a, 0)
+	p0.tiles[Vector2i(90, 0)] = sim.state.new_unit(b, 0)
+	p0.tiles[Vector2i(91, 0)] = sim.state.new_unit(legend, 0)
+	var units: Array = MatchRewards.result_from_state(sim.state)["units"]
+	assert_eq(units.size(), SimConst.PLAYER_COUNT)
+	var mine: Array = units[0]
+	mine.sort()
+	var want := [a.id, b.id]
+	want.sort()
+	assert_eq(mine, want, "배치 + 보관함, 겹치면 하나, 전설 제외")

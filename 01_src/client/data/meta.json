@@ -564,7 +564,26 @@
     ],
     "xp_per_wave": 3,
     "win_xp": 10,
-    "first_match_xp": 50
+    "first_match_xp": 50,
+    "cards_per_wave_bp": 4000,
+    "win_cards": 5,
+    "coop_cards_bp": 2000,
+    "used_unit_bp": 6000,
+    "card_grade_bp": [
+      6000,
+      2500,
+      1100,
+      400
+    ],
+    "first_win": {
+      "rolls": 3,
+      "table": [
+        {"item": {"kind": "gold", "min": 200, "max": 500}, "bp": 4000},
+        {"item": {"kind": "cards", "grade": 0, "count": 4}, "bp": 3000},
+        {"item": {"kind": "cards", "grade": 1, "count": 3}, "bp": 2000},
+        {"item": {"kind": "cards", "grade": 2, "count": 2}, "bp": 1000}
+      ]
+    }
   },
   "tutorial": {
     "grants": [
