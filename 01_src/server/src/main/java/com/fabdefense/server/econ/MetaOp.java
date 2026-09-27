@@ -16,8 +16,8 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
             "ad_reward", "purchase", "solo_start", "match_result", "daily_buy", "tutorial_reward",
             "wafer_refill", "relic_draw", "mail_list", "mail_claim", "pass_claim_all");
     public static final int MAX_STRING = 64;
-    /** 영수증은 스토어마다 길다 (purchases.receipt 열 크기) */
-    public static final int MAX_RECEIPT = 200;
+    /** 영수증은 스토어마다 길다: 애플 JWS는 인증서 3장을 실어 4~6KB (215 §6-1). purchases 표에는 짧은 거래 키만 넣는다 */
+    public static final int MAX_RECEIPT = 16384;
 
     public static MetaOp parse(JsonNode m) throws BadRequest {
         JsonNode idNode = m.get("id");

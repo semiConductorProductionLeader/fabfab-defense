@@ -66,6 +66,21 @@ public final class MemoryAccountStore implements AccountStore {
         return purchases.get(receipt);
     }
 
+    @Override
+    public synchronized boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey,
+            String product) {
+        if (purchases.containsKey(txKey)) {
+            return false;
+        }
+        StoredProfile old = profiles.get(id);
+        if (old != null && old.rev() >= rev) {
+            throw new IllegalStateException("profile rev conflict");
+        }
+        purchases.put(txKey, id);
+        profiles.put(id, new StoredProfile(rev, data));
+        return true;
+    }
+
     public final List<StoredMail> mails = new ArrayList<>();
 
     @Override

@@ -67,7 +67,15 @@ public final class Economy {
     }
 
     /** 응답 한 가지: code가 null이면 ok. changed면 저장하고 rev +1 */
-    private record Outcome(String code, boolean changed, Map<String, Object> extra) {
+    /** 저장과 한 트랜잭션으로 넣을 결제 거래 (215 §6-5) */
+    private record Purchase(String txKey, String product) {
+    }
+
+    private record Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase) {
+        Outcome(String code, boolean changed, Map<String, Object> extra) {
+            this(code, changed, extra, null);
+        }
+
         static Outcome ok(Map<String, Object> extra) {
             return new Outcome(null, true, extra);
         }
@@ -173,7 +181,11 @@ public final class Economy {
             case "pass_claim_all" -> locked(account, op.id(), p -> items(MetaRules.claimPassAll(p, data, now, rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
                     : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng, now)));
-            case "purchase" -> locked(account, op.id(), p -> purchase(account, p, op.name(), op.receipt(), now));
+            case "purchase" -> {
+                // 스토어 확인(구글은 네트워크)은 계정 잠금 밖에서 (215 §6-5)
+                ReceiptVerifier.Verdict v = receipts.verify(op.name(), op.receipt());
+                yield locked(account, op.id(), p -> purchase(account, p, op.name(), v, now));
+            }
             case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), op.flag(), now));
             // 화면이 본 날과 서버의 날이 다르면 (자정 무렵·기기 시계) 다른 품목에 값을 받지 않는다 (리뷰 I-1)
             case "wafer_refill" -> locked(account, op.id(),
@@ -210,23 +222,29 @@ public final class Economy {
         return got == null ? Outcome.fail("DENIED") : Outcome.ok(Map.of("items", got));
     }
 
-    /** 결제 (37 §3): 영수증 확인 → 같은 거래면 지급 없이 ok (같은 계정) → 살 수 있으면 기록·지급 */
-    private Outcome purchase(String account, ProfileDoc p, String product, String receipt, long now) {
-        String tx = receipts.verify(product, receipt);
-        if (tx == null) {
+    /**
+     * 결제 (37 §3, 215 §6-5): 확인 실패 → RECEIPT_INVALID / VERIFY_UNAVAILABLE. 같은 거래: 같은 계정이면 지급 없이 ok·dup,
+     * 다른 계정이면 RECEIPT_USED. 살 수 없으면 DENIED(기록 없음). 아니면 지급하고 거래 기록과 프로필 저장을 한 트랜잭션으로 (locked).
+     */
+    private Outcome purchase(String account, ProfileDoc p, String product, ReceiptVerifier.Verdict v, long now) {
+        if (v.status() == ReceiptVerifier.Status.UNAVAILABLE) {
+            return Outcome.fail("VERIFY_UNAVAILABLE");
+        }
+        if (v.status() != ReceiptVerifier.Status.OK) {
             return Outcome.fail("RECEIPT_INVALID");
         }
+        String tx = v.txKey();
         String owner = store.purchaseAccount(tx);
         if (owner != null) {
-            return owner.equals(account) ? Outcome.same(Map.of("items", List.of())) : Outcome.fail("RECEIPT_INVALID");
+            return owner.equals(account) ? Outcome.same(Map.of("items", List.of(), "dup", true))
+                    : Outcome.fail("RECEIPT_USED");
         }
         if (!MetaRules.canBuy(p, data, product, now)) {
             return Outcome.fail("DENIED");
         }
-        if (!store.addPurchase(tx, account, product, nowMs.getAsLong())) {
-            return Outcome.fail("RECEIPT_INVALID"); // 다른 계정이 막 같은 거래를 넣었다
-        }
-        return Outcome.ok(Map.of("items", MetaRules.grantProductItems(p, data, product, now, rng)));
+        List<Map<String, Object>> items = MetaRules.grantProductItems(p, data, product, now, rng);
+        log.info("purchase ok {} {} {}", account, product, tx.length() > 80 ? tx.substring(0, 80) : tx);
+        return new Outcome(null, true, Map.of("items", items), new Purchase(tx, product));
     }
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
@@ -458,7 +476,17 @@ public final class Economy {
             Outcome o = fn.apply(l.doc());
             long rev = l.rev();
             ProfileDoc shown = l.doc();
-            if (o.code() == null && o.changed()) {
+            if (o.code() == null && o.changed() && o.purchase() != null) {
+                // 거래 기록 + 프로필 저장 한 트랜잭션 (215 §6-5). 거래가 겹치면 둘 다 안 됨 → RECEIPT_USED
+                String json = JSON.writeValueAsString(shown.toMap());
+                if (store.putProfileWithPurchase(account, rev + 1, json, nowMs.getAsLong(), o.purchase().txKey(),
+                        o.purchase().product())) {
+                    rev++;
+                } else {
+                    o = Outcome.fail("RECEIPT_USED");
+                    shown = ProfileDoc.fromJson(JSON.readTree(l.json()));
+                }
+            } else if (o.code() == null && o.changed()) {
                 rev++;
                 save(account, rev, shown);
             } else {

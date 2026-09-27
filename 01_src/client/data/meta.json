@@ -614,7 +614,7 @@
       "id": "ad_free",
       "price_krw": 5900,
       "once": 1,
-      "grants": []
+      "grants": [{"kind": "diamonds", "min": 300, "max": 300}]
     },
     {
       "id": "starter_pack",
@@ -705,7 +705,7 @@
       "grants": []
     }
   ],
-  "wafers": {"max": 30, "cost": 5, "regen_sec": 360, "ad_amount": 5, "refill_diamonds": 50, "refill_amount": 30, "cap": 999},
+  "wafers": {"max": 30, "cost": 5, "regen_sec": 360, "ad_amount": 5, "refill_diamonds": 50, "refill_amount": 30, "cap": 999, "ad_free_max_bonus": 10},
   "daily_shop": {"slots": [
     {"cost_kind": "free", "cost": 0, "kind": "cards", "grade": 0, "count": 5},
     {"cost_kind": "gold", "cost": 250, "kind": "cards", "grade": 0, "count": 10},

@@ -8,13 +8,17 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** AccountStore의 DB 구현 (구현사항 29 §3). SQL은 H2·PostgreSQL 공통 문법만. */
 public final class JdbcAccountStore implements AccountStore {
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate tx;
 
     public JdbcAccountStore(DataSource ds) {
         this.jdbc = new JdbcTemplate(ds);
+        this.tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         jdbc.execute("CREATE TABLE IF NOT EXISTS accounts ("
                 + "id VARCHAR(16) PRIMARY KEY, secret_hash VARCHAR(64) NOT NULL, created_at BIGINT NOT NULL)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS profiles ("
@@ -114,6 +118,33 @@ public final class JdbcAccountStore implements AccountStore {
         List<String> rows = jdbc.queryForList("SELECT account_id FROM purchases WHERE receipt = ?", String.class,
                 receipt);
         return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
+    public boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product) {
+        // 거래 넣기 → 프로필 조건부 저장. 거래가 겹치면 되돌리고 false, rev가 안 맞으면 되돌리고 예외 (215 §6-5)
+        Boolean done = tx.execute(status -> {
+            try {
+                jdbc.update("INSERT INTO purchases (receipt, account_id, product, at) VALUES (?, ?, ?, ?)",
+                        txKey, id, product, now);
+            } catch (DuplicateKeyException e) {
+                status.setRollbackOnly();
+                return false;
+            }
+            // 트랜잭션 안: 예외를 잡고 다시 시도하는 putProfile은 PostgreSQL에서 트랜잭션을 깨므로 쓰지 않는다
+            if (update(id, rev, data, now)) {
+                return true;
+            }
+            Integer rows = jdbc.queryForObject("SELECT COUNT(*) FROM profiles WHERE account_id = ?", Integer.class, id);
+            if (rows != null && rows > 0) {
+                throw new IllegalStateException("profile rev conflict: " + id + " " + rev);
+            }
+            // 계정 잠금(Economy) 안이라 같은 계정의 동시 첫 저장은 없다. 있으면 예외 → 되돌림
+            jdbc.update("INSERT INTO profiles (account_id, rev, data, updated_at) VALUES (?, ?, ?, ?)", id, rev, data,
+                    now);
+            return true;
+        });
+        return Boolean.TRUE.equals(done);
     }
 
     private static final String MAIL_COLS = "SELECT id, target, title, body, items, at, expires FROM mails ";

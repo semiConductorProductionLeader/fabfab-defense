@@ -105,6 +105,26 @@ class JdbcAccountStoreTest {
         assertEquals("A", store.purchaseAccount("fake:diamonds_s:1"));
     }
 
+    /** 215 §6-5: 거래 기록과 프로필 저장은 한 트랜잭션 — 둘 다 되거나 둘 다 안 된다 */
+    @Test
+    void purchaseAndProfileSavedTogether() {
+        assertTrue(store.putProfile("A", 1, "{\"d\":0}", 1));
+        assertTrue(store.putProfileWithPurchase("A", 2, "{\"d\":120}", 2, "apple:1", "diamonds_s"));
+        assertEquals(new StoredProfile(2, "{\"d\":120}"), store.loadProfile("A"));
+        assertEquals("A", store.purchaseAccount("apple:1"));
+        // 같은 거래: 프로필도 그대로
+        assertFalse(store.putProfileWithPurchase("A", 3, "{\"d\":240}", 3, "apple:1", "diamonds_s"));
+        assertEquals(new StoredProfile(2, "{\"d\":120}"), store.loadProfile("A"));
+        // rev가 겹치면 거래도 남지 않는다
+        assertThrows(IllegalStateException.class,
+                () -> store.putProfileWithPurchase("A", 2, "{\"d\":999}", 4, "apple:2", "diamonds_s"));
+        assertNull(store.purchaseAccount("apple:2"));
+        assertEquals(new StoredProfile(2, "{\"d\":120}"), store.loadProfile("A"));
+        // 처음 저장(프로필 없음)도 된다
+        assertTrue(store.putProfileWithPurchase("B", 1, "{\"d\":1}", 5, "google:x", "ad_free"));
+        assertEquals("B", store.purchaseAccount("google:x"));
+    }
+
     /** 179 §3: 우편 표 — 모두·계정 앞, 기한, 지우기, 최근 목록 */
     @Test
     void mailsAreStoredPerTargetAndExpire() {

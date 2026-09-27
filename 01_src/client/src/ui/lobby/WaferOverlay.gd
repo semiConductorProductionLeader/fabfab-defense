@@ -44,13 +44,13 @@ func refresh() -> void:
 	ad_button.text = tr("WAFER_AD").format({"n": w["ad_amount"], "left": ads_left}) if ads_left > 0 else tr("AD_DONE_TODAY")
 	var enough: bool = ctx.profile.diamonds >= int(w["refill_diamonds"])
 	refill_button.disabled = not enough
-	refill_button.text = tr("WAFER_REFILL").format({"d": w["refill_diamonds"], "n": w["refill_amount"]}) if enough \
+	refill_button.text = tr("WAFER_REFILL").format({"d": w["refill_diamonds"], "n": Wafers.refill_amount(ctx.profile, ctx.meta)}) if enough \
 			else tr("NOT_ENOUGH_DIAMONDS")
 
 
 ## "n/30"
 static func count_text(c: MetaContext) -> String:
-	return TranslationServer.translate("WAFER_COUNT").format({"n": c.wafer_count(), "max": c.meta.raw["wafers"]["max"]})
+	return TranslationServer.translate("WAFER_COUNT").format({"n": c.wafer_count(), "max": Wafers.max_of(c.profile, c.meta)})
 
 
 ## 초 → "m:ss"

@@ -277,8 +277,8 @@ class EconomyTest {
         assertEquals(220L, data(r).get("diamonds"));
         assertEquals(List.of(), r.get("items"));
         assertEquals(2L, r.get("rev"));
-        // 다른 계정 영수증
-        assertEquals("RECEIPT_INVALID",
+        // 다른 계정 영수증 (215 §6-5: RECEIPT_USED — 기기는 거래를 끝낸다)
+        assertEquals("RECEIPT_USED",
                 send("B", "{'id':3,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}").get("code"));
         // 상품 다름
         assertEquals("RECEIPT_INVALID",

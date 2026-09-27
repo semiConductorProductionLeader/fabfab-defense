@@ -1,26 +1,30 @@
 #!/usr/bin/env python
-# iOS 로그인 GDExtension (구현사항 201 §3). tools/build_social_auth_ios.sh 가 부른다.
+# iOS 로그인·결제 GDExtension (구현사항 201 §3, 215 §4). tools/build_social_auth_ios.sh 가 부른다.
 # 인자: platform=ios arch=arm64 target=template_debug|template_release custom_api_file=extension_api.json
+# iOS 는 FabStoreKit.swift 를 빌드 스크립트가 swiftc 로 먼저 만든다 (build/swift/: 정적 라이브러리 + ObjC 헤더).
 env = SConscript("godot-cpp/SConstruct")
 
 # ARC. 시스템 프레임워크 링크는 소스의 .linker_option (LC_LINKER_OPTION) 으로 한다.
 # (godot-cpp 자체 빌드에는 섞이지 않게 이 라이브러리에만 준다)
 env.Append(CPPPATH=["src/"])
+SOURCES = ["src/fab_social_auth.mm", "src/fab_billing.mm"]
 
 if env["platform"] == "ios":
-    # 정적 라이브러리 (빌드 스크립트가 godot-cpp 와 합쳐 xcframework 로 만든다)
+    # 정적 라이브러리 (빌드 스크립트가 Swift·godot-cpp 와 합쳐 xcframework 로 만든다)
+    # fab_billing.mm 이 swiftc 가 만든 FabStoreKit-Swift.h 를 읽는다
     lib = env.StaticLibrary(
         "build/libfab_social_auth.ios.{}.a".format(env["target"]),
-        source=["src/fab_social_auth.mm"],
-        CCFLAGS=env["CCFLAGS"] + ["-fobjc-arc"],
+        source=[env.Object("src/{}.ios.{}.o".format(s[4:-3], env["target"]), s,
+                           CCFLAGS=env["CCFLAGS"] + ["-fobjc-arc"],
+                           CPPPATH=env["CPPPATH"] + ["build/swift/"]) for s in SOURCES],
     )
 else:
     # macOS: 빈 확장 (싱글톤 없음). 편집기·테스트가 오류 없이 읽게 한다.
     name = "fab_social_auth.macos.{}".format(env["target"])
     lib = env.SharedLibrary(
         "../../addons/fab_social_auth_ios/bin/{0}.framework/{0}".format(name),
-        source=[env.SharedObject("src/fab_social_auth.macos.{}.os".format(env["target"]), "src/fab_social_auth.mm",
-                                 CCFLAGS=env["CCFLAGS"] + ["-fobjc-arc"])],
+        source=[env.SharedObject("src/{}.macos.{}.os".format(s[4:-3], env["target"]), s,
+                                 CCFLAGS=env["CCFLAGS"] + ["-fobjc-arc"]) for s in SOURCES],
         SHLIBPREFIX="",
         SHLIBSUFFIX="",
         LINKFLAGS=env["LINKFLAGS"] + ["-Wl,-install_name,@rpath/{0}.framework/{0}".format(name)],
