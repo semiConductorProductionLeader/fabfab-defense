@@ -267,6 +267,15 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 	var err := _check_reward(sm, defs, solo["match_id"], d, gold0, false)
 	if err != "":
 		return _result(1, err)
+	# 217 §8: 새 계정 출석 → 1일째 골드 500, 같은 날 다시 → DENIED
+	var att := _meta(sm, "attendance_claim", {})
+	var att_items: Array = att.get("items", [])
+	if att.get("ok") != true or att_items.size() != 1 or att_items[0].get("kind") != "gold" or int(att_items[0]["amount"]) != 500 \
+			or int(att["data"]["attendance_count"]) != 1:
+		return _result(1, "attendance_claim: %s" % att)
+	var att2 := _meta(sm, "attendance_claim", {})
+	if att2.get("ok") != false or att2.get("code") != "DENIED":
+		return _result(1, "attendance_claim twice: %s" % att2)
 	return _result(0, "solo turn %d wave %d outcome %d reward ok" % [d.turn, d.sim.state.wave.number, d.sim.state.outcome])
 
 
