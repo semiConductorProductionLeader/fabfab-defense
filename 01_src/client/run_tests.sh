@@ -4,6 +4,12 @@
 set -uo pipefail
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 cd "$(dirname "$0")"
+# 기기 연동용 dev_server.txt(gitignore)가 있으면 테스트가 켜 둔 서버에 실제로 붙는다 — 도는 동안 치워 둔다
+if [ -f dev_server.txt ]; then
+  held=$(mktemp)
+  mv dev_server.txt "$held"
+  trap 'mv "$held" dev_server.txt' EXIT
+fi
 "$GODOT" --headless --path . --import >/dev/null 2>&1
 log=$(mktemp)
 "$GODOT" --headless --path . -s addons/gut/gut_cmdln.gd "$@" 2>&1 | tee "$log"
