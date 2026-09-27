@@ -86,7 +86,7 @@ public class WsConfig implements WebSocketConfigurer {
     public Economy economy() {
         return new Economy(accountStore(), metaData(), new SecureRandom(),
                 System::currentTimeMillis,
-                new GodotReplayVerifier(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
+                GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
                 new FakeReceiptVerifier(econ.fakeReceipts()), verifyExecutor(), econ);
     }
 
