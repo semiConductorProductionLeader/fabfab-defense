@@ -254,6 +254,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	_swap(l)
 	ctx.refresh_profile()
 	ctx.refresh_mail()
+	ctx.lobby_ready() # 시작 때 찾은 끝나지 않은 결제를 서버로 (215 §3-2)
 	l.offer_resume()
 	l.retry_tutorial_claim()
 	if offers:

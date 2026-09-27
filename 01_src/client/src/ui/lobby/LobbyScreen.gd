@@ -206,6 +206,9 @@ func _init(p_ctx: MetaContext) -> void:
 	diamond_chip_button.pressed.connect(open_diamond_shop)
 	settings.license_requested.connect(licenses.open)
 	settings.patch_notes_requested.connect(patch_notes.open)
+	settings.restore_requested.connect(func() -> void:
+		if ctx.restore_purchases():
+			toast.show_text(tr("RESTORE_STARTED")))
 	settings.link_requested.connect(_link_account)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
@@ -592,8 +595,10 @@ func _on_request_failed(_code: String) -> void:
 
 ## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만.
 ## 받은 것이 모두 다이아면 결과 창 없이 위 줄 다이아 알약으로 보인다 (205 §5)
-func _on_purchase_finished(_id: String, granted: bool, items: Array) -> void:
-	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
+func _on_purchase_finished(_id: String, granted: bool, items: Array, code: String) -> void:
+	var msg := purchase_message(granted, code)
+	if msg != "":
+		toast.show_text(tr(msg))
 	if not granted or items.is_empty():
 		return
 	var dia := LobbyModel.diamonds_only(items)
@@ -601,6 +606,26 @@ func _on_purchase_finished(_id: String, granted: bool, items: Array) -> void:
 		diamond_gain(dia)
 	else:
 		box_result.show_items(BoxOpener.merge(items, ctx.defs), "PURCHASE_DONE")
+
+
+## 결제 결과 알림 글자 키 (215 §3-3). "" = 알리지 않음 (스스로 닫음)
+static func purchase_message(granted: bool, code: String) -> String:
+	if granted:
+		return "PURCHASE_DONE"
+	match code:
+		"CANCELLED":
+			return ""
+		"PENDING":
+			return "PURCHASE_PENDING"
+		"UNAVAILABLE":
+			return "PURCHASE_UNAVAILABLE"
+		"ALREADY_OWNED":
+			return "PURCHASE_PENDING_GRANT"
+		"VERIFY_UNAVAILABLE":
+			return "PURCHASE_LATER"
+		"RECEIPT_USED":
+			return "PURCHASE_USED"
+	return "PURCHASE_FAILED"
 
 
 ## Android 뒤로 가기 (구현사항 17 §5): 맨 위 오버레이를 닫고, 없으면 끝내기 확인

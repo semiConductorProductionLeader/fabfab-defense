@@ -23,5 +23,8 @@ if [ -n "${SERVER_URL:-}" ]; then
 	printf '%s\n' "$SERVER_URL" > dev_server.txt
 	echo "서버 주소: $SERVER_URL"
 fi
-"$GODOT" --headless --path . --export-debug "$PRESET" "$OUT"
+# Gradle 빌드 프리셋(Android)은 res://android/ 빌드 템플릿이 있어야 한다 (새 체크아웃이면 설치, build_release.sh와 같게)
+INSTALL=()
+[ -d android/build ] || INSTALL=(--install-android-build-template)
+"$GODOT" --headless --path . ${INSTALL[@]+"${INSTALL[@]}"} --export-debug "$PRESET" "$OUT"
 ls -la "$OUT"

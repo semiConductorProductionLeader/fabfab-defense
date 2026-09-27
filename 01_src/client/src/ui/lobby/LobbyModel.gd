@@ -652,11 +652,51 @@ static func bonus_text(line: Dictionary) -> String:
 	})
 
 
-## 표시용 원화 가격 "₩5,900"
-static func krw_text(n: int) -> String:
+## 상품 가격 글자 (215 §3-4): 스토어 현지 가격이 먼저. 모르면(가짜 결제·가격을 아직 못 받음) 게임 언어로 —
+## 한국어 price_krw(₩5,900), 일본어 price_jpy(¥800), 그 밖 price_usd_cents($4.99, 기준 가격)
+static func price_text(ctx: MetaContext, id: String) -> String:
+	var s := ctx.iap.price_text(id)
+	if s != "":
+		return s
+	var pr := ctx.meta.product(id)
+	match currency_of(TranslationServer.get_locale()):
+		"KRW":
+			return krw_text(int(pr.get("price_krw", 0)))
+		"JPY":
+			return jpy_text(int(pr.get("price_jpy", 0)))
+	return usd_text(int(pr.get("price_usd_cents", 0)))
+
+
+## 게임 언어 → 대체 가격 통화: "ko"·"ko_KR" → KRW, "ja" → JPY, 그 밖 → USD
+static func currency_of(locale: String) -> String:
+	match locale.replace("-", "_").split("_")[0].to_lower():
+		"ko":
+			return "KRW"
+		"ja":
+			return "JPY"
+	return "USD"
+
+
+## 천 단위 쉼표 "59,000"
+static func thousands(n: int) -> String:
 	var s := str(n)
 	var out := ""
 	while s.length() > 3:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
-	return "₩" + s + out
+	return s + out
+
+
+## 표시용 달러 가격 "$4.99" (센트에서, 소수 둘째 자리까지)
+static func usd_text(cents: int) -> String:
+	return "$%s.%02d" % [thousands(cents / 100), cents % 100]
+
+
+## 표시용 엔 가격 "¥1,600"
+static func jpy_text(n: int) -> String:
+	return "¥" + thousands(n)
+
+
+## 표시용 원화 가격 "₩5,900"
+static func krw_text(n: int) -> String:
+	return "₩" + thousands(n)

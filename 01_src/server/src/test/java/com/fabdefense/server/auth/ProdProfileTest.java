@@ -7,6 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -31,5 +32,20 @@ class ProdProfileTest {
         assertEquals(List.of("web-1.apps.googleusercontent.com", "web-2.apps.googleusercontent.com"),
                 auth.googleClientIds().stream().map(String::trim).toList());
         assertTrue(auth.appleClientIds().stream().allMatch(String::isBlank));
+    }
+
+    /** 215 §6-6: 운영 설정에서 가짜 영수증을 켜면 서버가 뜨지 않는다 */
+    @Test
+    void prodRefusesFakeReceipts() {
+        Exception e = assertThrows(Exception.class, () -> new SpringApplicationBuilder(com.fabdefense.server.ServerApplication.class)
+                .profiles("prod")
+                .run("--DB_URL=jdbc:h2:mem:prod_fake;DB_CLOSE_DELAY=-1", "--DB_USER=sa", "--DB_PASSWORD=", "--server.port=0",
+                        "--econ.fake-receipts=true")
+                .close());
+        Throwable t = e;
+        while (t.getCause() != null && !(t instanceof IllegalStateException && t.getMessage().contains("fake-receipts"))) {
+            t = t.getCause();
+        }
+        assertTrue(t.getMessage().contains("fake-receipts"), e.toString());
     }
 }

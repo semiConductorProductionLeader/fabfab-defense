@@ -81,7 +81,7 @@ func refresh() -> void:
 	var owned := SeasonPass.has_premium(ctx.profile, ctx.meta, ctx.now())
 	buy_button.disabled = owned or ctx.purchase_pending != ""
 	buy_button.text = tr("PREMIUM_OWNED") if owned else tr("PASS_BUY_PRICE").format(
-			{"price": LobbyModel.krw_text(ctx.meta.product("pass_premium")["price_krw"])})
+			{"price": LobbyModel.price_text(ctx, "pass_premium")})
 
 
 ## 결제가 끝나 프리미엄이 되면 닫는다 (185 §4-4)

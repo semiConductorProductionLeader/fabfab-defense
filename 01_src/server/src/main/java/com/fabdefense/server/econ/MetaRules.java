@@ -687,9 +687,20 @@ public final class MetaRules {
         return d.meta().get("wafers").get(key).longValue();
     }
 
+    /** 이 계정의 자연 충전 상한: max + 광고 제거면 ad_free_max_bonus (215 §2-4, 클라 Wafers.max_of) */
+    public static long waferMax(ProfileDoc p, MetaData d) {
+        JsonNode bonus = d.meta().get("wafers").get("ad_free_max_bonus");
+        return wafer(d, "max") + (p.adFree && bonus != null ? bonus.longValue() : 0);
+    }
+
+    /** 다이아 충전량: refill_amount + 광고 제거 보너스 (새 상한만큼 채운다, 215 §2-4) */
+    public static long waferRefillAmount(ProfileDoc p, MetaData d) {
+        return wafer(d, "refill_amount") + waferMax(p, d) - wafer(d, "max");
+    }
+
     /** 저장 값을 지금으로 맞춘다 */
     public static void waferSync(ProfileDoc p, MetaData d, long now) {
-        long max = wafer(d, "max");
+        long max = waferMax(p, d);
         if (p.wafers < 0) {
             p.wafers = max;
             p.waferAt = now;
@@ -746,7 +757,7 @@ public final class MetaRules {
             return false;
         }
         p.diamonds -= price;
-        waferAdd(p, d, now, wafer(d, "refill_amount"));
+        waferAdd(p, d, now, waferRefillAmount(p, d));
         return true;
     }
 
@@ -785,7 +796,10 @@ public final class MetaRules {
             return null;
         }
         switch (id) {
-            case "ad_free" -> p.adFree = true;
+            case "ad_free" -> {
+                waferSync(p, d, now); // 늘어난 상한으로 지금부터 회복 (215 §2-3)
+                p.adFree = true;
+            }
             case "starter_pack" -> p.starterPackBought = true;
             case "pass_premium" -> {
                 refreshPass(p, d, now);

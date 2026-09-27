@@ -32,6 +32,16 @@ econ:
   verify-queue: 32
   max-verify-per-account: 2
   max-open-solo: 3
+iap:
+  # 실제 결제 검증 (215 §6-6). 비밀값은 구글 서비스 계정 키 파일 하나 — 경로만 환경 변수로 (저장소에 넣지 않는다)
+  apple-bundle-id: ${IAP_APPLE_BUNDLE_ID:com.factoryjam.fabfabdefense}
+  # 앱 심사는 운영 앱으로 샌드박스 결제를 한다 → 운영 서버도 Sandbox를 받는다
+  apple-environments: ${IAP_APPLE_ENVIRONMENTS:Production,Sandbox}
+  google-package: ${IAP_GOOGLE_PACKAGE:com.factoryjam.fabfabdefense}
+  # 비면 구글 결제는 VERIFY_UNAVAILABLE (기기가 거래를 끝내지 않고 다음에 다시)
+  google-service-account-file: ${IAP_GOOGLE_SERVICE_ACCOUNT_FILE:}
+  # 라이선스 테스터 구매(purchaseType 0)를 받나. 출시 뒤 false로 막을 수 있다
+  google-test-purchases: ${IAP_GOOGLE_TEST_PURCHASES:true}
 admin:
   # 운영자 우편 (179 §3). 환경 변수 ADMIN_TOKEN으로만 준다. 비면 /admin/** 은 모두 404
   token: ${ADMIN_TOKEN:}

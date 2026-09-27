@@ -35,6 +35,37 @@ class MetaRulesTest {
         return p.toMap().toString();
     }
 
+    // ---- 광고 제거 (215 §2-3) ----
+
+    @Test
+    void adFreeGrantsDiamondsOnceAndRaisesWaferMax() {
+        ProfileDoc p = ProfileDoc.start(D);
+        long t = EPOCH;
+        MetaRules.waferSync(p, D, t);
+        assertEquals(30, p.wafers);
+        assertEquals(30, MetaRules.waferMax(p, D));
+        assertEquals(30, MetaRules.waferRefillAmount(p, D));
+        long d0 = p.diamonds;
+        List<Map<String, Object>> got = MetaRules.grantProductItems(p, D, "ad_free", t, TestEcon.rng());
+        assertEquals(List.of(Map.of("kind", "diamonds", "amount", 300L)), got);
+        assertEquals(d0 + 300, p.diamonds);
+        assertTrue(p.adFree);
+        assertEquals(40, MetaRules.waferMax(p, D));
+        assertEquals(40, MetaRules.waferRefillAmount(p, D));
+        // 가득(30)이던 시계는 산 때부터: 6분마다 1개, 40에서 멈춘다
+        assertEquals(30, MetaRules.waferCount(p, D, t + 359));
+        assertEquals(31, MetaRules.waferCount(p, D, t + 360));
+        assertEquals(40, MetaRules.waferCount(p, D, t + 360L * 100));
+        // 두 번은 못 산다 (다이아 300도 한 번)
+        assertNull(MetaRules.grantProductItems(p, D, "ad_free", t, TestEcon.rng()));
+        assertEquals(d0 + 300, p.diamonds);
+        // 충전 = 늘어난 상한만큼
+        p.wafers = 0;
+        p.waferAt = t;
+        assertTrue(MetaRules.waferRefill(p, D, t));
+        assertEquals(40, p.wafers);
+    }
+
     // ---- 유닛 강화 ----
 
     @Test
@@ -611,7 +642,7 @@ class MetaRulesTest {
         assertFalse(MetaRules.canBuy(p, D, "ad_free", EPOCH));
         assertFalse(MetaRules.grantProduct(p, D, "ad_free", EPOCH, TestEcon.rng()));
         assertTrue(MetaRules.grantProduct(p, D, "starter_pack", EPOCH, TestEcon.rng()));
-        assertEquals(400, p.diamonds);
+        assertEquals(700, p.diamonds); // 광고 제거 300 (215 §2-3) + 스타터 400
         assertEquals(3500, p.gold);
         assertEquals(10, p.facilityShards.values().stream().mapToLong(Long::longValue).sum());
         String before = json(p);
@@ -622,7 +653,7 @@ class MetaRulesTest {
         assertTrue(MetaRules.canBuy(p, D, "pass_premium", EPOCH + SEASON));
         assertTrue(MetaRules.grantProduct(p, D, "diamonds_s", EPOCH, TestEcon.rng()));
         assertTrue(MetaRules.grantProduct(p, D, "diamonds_s", EPOCH, TestEcon.rng()));
-        assertEquals(640, p.diamonds);
+        assertEquals(940, p.diamonds);
         assertFalse(MetaRules.canBuy(p, D, "nope", EPOCH));
     }
 

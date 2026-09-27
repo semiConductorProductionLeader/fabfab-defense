@@ -113,3 +113,27 @@ func test_save_round_trip_and_old_save_full() -> void:
 	var old := Profile.from_dict(d, meta)
 	assert_eq(old.wafers, -1)
 	assert_eq(Wafers.count(old, meta, T0), 30)
+
+
+## 215 §2-3: 광고 건너뛰기를 사면 자연 회복 상한 +10, 충전도 늘어난 상한만큼 (서버 MetaRules와 같은 식)
+func test_ad_free_raises_max() -> void:
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	assert_eq(Wafers.max_of(p, meta), 30)
+	assert_eq(Wafers.refill_amount(p, meta), 30)
+	Wafers.sync(p, meta, T0)
+	var items := []
+	assert_true(Shop.grant_product(p, meta, defs, "ad_free", T0, RandomNumberGenerator.new(), items))
+	assert_eq(items, [{"kind": "diamonds", "amount": 300}])
+	assert_eq(Wafers.max_of(p, meta), 40)
+	assert_eq(Wafers.refill_amount(p, meta), 40)
+	# 가득(30)이던 시계는 산 때부터: 6분마다 1개, 40에서 멈춘다
+	assert_eq(Wafers.count(p, meta, T0 + 359), 30)
+	assert_eq(Wafers.count(p, meta, T0 + 360), 31)
+	assert_gt(Wafers.next_in(p, meta, T0 + 360), 0, "40 전에는 다음 개수까지 남은 시간")
+	assert_eq(Wafers.count(p, meta, T0 + 360 * 100), 40)
+	assert_eq(Wafers.next_in(p, meta, T0 + 360 * 100), 0)
+	p.wafers = 0
+	p.wafer_at = T0
+	p.diamonds = 1000
+	assert_true(Wafers.refill(p, meta, T0))
+	assert_eq(p.wafers, 40)

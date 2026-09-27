@@ -10,6 +10,8 @@ signal locale_changed
 signal license_requested
 ## 패치노트를 열어 달라 (179 §4)
 signal patch_notes_requested
+## 구매 복원을 눌렀다 (215 §3-5)
+signal restore_requested
 ## 이 제공자로 로그인 연결을 해 달라 (181 §5)
 signal link_requested(provider: String)
 
@@ -25,6 +27,8 @@ var sound_button: Button
 var vibration_button: Button
 var license_button: Button
 var patch_notes_button: Button
+## 구매 복원 (스토어 결제일 때만, 없으면 null). 패치노트와 한 줄을 반씩 (215 §3-5)
+var restore_button: Button
 ## "google" | "apple" → Button (계정 줄이 없으면 비어 있다)
 var account_buttons := {}
 
@@ -56,8 +60,13 @@ func setup(p_ctx: MetaContext) -> void:
 		account_buttons[p] = b
 	if n > 0:
 		ctx.account_changed.connect(refresh)
-	patch_notes_button = UiKit.button(panel, Vector2(30, 840 + extra), Vector2(840, 90), tr("PATCH_NOTES"), 34)
+	var restorable := ctx.iap.can_restore()
+	patch_notes_button = UiKit.button(panel, Vector2(30, 840 + extra), Vector2(410 if restorable else 840, 90),
+			tr("PATCH_NOTES"), 34)
 	patch_notes_button.pressed.connect(func() -> void: patch_notes_requested.emit())
+	if restorable:
+		restore_button = UiKit.button(panel, Vector2(460, 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
+		restore_button.pressed.connect(func() -> void: restore_requested.emit())
 	license_button = UiKit.button(panel, Vector2(30, 950 + extra), Vector2(840, 90), tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
 	refresh()

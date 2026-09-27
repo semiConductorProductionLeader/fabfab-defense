@@ -123,9 +123,11 @@ func test_ios_preset_matches_android_debug() -> void:
 	assert_eq(cfg.get_value(s, "platform"), "iOS")
 	for k in ["export_filter", "include_filter"]:
 		assert_eq(cfg.get_value(s, k), cfg.get_value(_section("Android"), k), k)
-	# 빼는 파일도 같다 — iOS 로그인 확장(201 §4)만 안드로이드에서 뺀다
+	# 빼는 파일도 같다 — iOS 로그인 확장(201 §4)만 안드로이드에서 빼고, 안드로이드 결제 플러그인(215 §5)만 iOS에서 뺀다
 	var ios_ex := _filters(cfg.get_value(s, "exclude_filter"))
 	assert_false(ios_ex.has(IOS_EXT), "iOS는 확장을 넣는다")
+	assert_true(ios_ex.has("addons/fab_billing/*"), "iOS는 안드로이드 결제 플러그인을 뺀다")
+	ios_ex.remove_at(ios_ex.find("addons/fab_billing/*"))
 	ios_ex.append(IOS_EXT)
 	for n in ["Android", "Android Emulator", "Android Release"]:
 		var ex := _filters(cfg.get_value(_section(n), "exclude_filter"))

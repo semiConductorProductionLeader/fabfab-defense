@@ -70,6 +70,7 @@ static func grant_product(p: Profile, meta: MetaDefs, defs: Defs, id: String, no
 		return false
 	match id:
 		"ad_free":
+			Wafers.sync(p, meta, now) # 늘어난 상한으로 지금부터 회복 (215 §2-3)
 			p.ad_free = true
 		"starter_pack":
 			p.starter_pack_bought = true

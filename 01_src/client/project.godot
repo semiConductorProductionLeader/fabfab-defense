@@ -49,7 +49,7 @@ renderer/rendering_method.emulator="gl_compatibility"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/fab_social_auth/plugin.cfg")
+enabled=PackedStringArray("res://addons/fab_billing/plugin.cfg", "res://addons/fab_social_auth/plugin.cfg")
 
 [fabdefense]
 
