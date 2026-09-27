@@ -16,7 +16,7 @@ public record IapProperties(
         @DefaultValue("") String googleServiceAccountFile,
         @DefaultValue("true") boolean googleTestPurchases,
         @DefaultValue("https://androidpublisher.googleapis.com") String googleApiBase,
-        @DefaultValue("10000") long googleTimeoutMs) {
+        @DefaultValue("5000") long googleTimeoutMs) {
 
     public static IapProperties defaults() {
         return new IapProperties("com.factoryjam.fabfabdefense", List.of("Production", "Sandbox"),

@@ -159,6 +159,23 @@ class FabBillingPlugin(godot: Godot) : GodotPlugin(godot) {
         }
     }
 
+    /**
+     * 앱으로 돌아올 때 끝나지 않은 거래를 다시 찾는다 (최종 리뷰 M5): 켤 때 연결이 안 됐거나 서버 확인이 안 된(VERIFY_UNAVAILABLE)
+     * 거래를 다음 콜드 스타트까지 두면, 구글이 3일 뒤 자동 환불할 수 있다. 결제 창이 떠 있는 동안(pendingId)은 건너뛴다 —
+     * 결과는 onPurchasesUpdated가 준다. 같은 영수증 중복은 게임(MetaContext)과 서버(dup)가 막는다.
+     */
+    override fun onMainResume() {
+        super.onMainResume()
+        onMain("resume") {
+            if (client == null || storeIds.isEmpty() || pendingId != null) return@onMain
+            if (details.isEmpty()) {
+                loadProducts { queryPurchases(restore = false, again = true) }
+            } else {
+                queryPurchases(restore = false, again = true)
+            }
+        }
+    }
+
     override fun onMainDestroy() {
         try {
             client?.endConnection()
@@ -252,8 +269,9 @@ class FabBillingPlugin(godot: Godot) : GodotPlugin(godot) {
      * 끝내지 않은 거래 찾기.
      * 시작(restore = false): 소모성은 PURCHASED 모두(소비 전), 비소모성은 PURCHASED이고 아직 인정 안 된 것.
      * 복원(restore = true): PURCHASED 모두, 이미 알린 것도 다시.
+     * 다시 찾기(again = true, 앱으로 돌아옴): 시작과 같은 것을, 이미 알린 것도 다시.
      */
-    private fun queryPurchases(restore: Boolean) {
+    private fun queryPurchases(restore: Boolean, again: Boolean = false) {
         val c = client ?: return
         val params = QueryPurchasesParams.newBuilder().setProductType(ProductType.INAPP).build()
         try {
@@ -266,7 +284,7 @@ class FabBillingPlugin(godot: Godot) : GodotPlugin(godot) {
                         seen[p.purchaseToken] = p
                         for (id in p.products) {
                             val report = restore || (id in storeIds && (id in consumables || !p.isAcknowledged))
-                            if (report) unfinished(id, p, force = restore)
+                            if (report) unfinished(id, p, force = restore || again)
                         }
                     }
                 }

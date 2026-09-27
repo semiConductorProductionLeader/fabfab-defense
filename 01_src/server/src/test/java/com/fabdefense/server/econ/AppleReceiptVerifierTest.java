@@ -92,11 +92,37 @@ class AppleReceiptVerifierTest {
     void productTypesFollowCatalog() throws Exception {
         assertEquals(ReceiptVerifier.Status.OK,
                 check("ad_free", good(payload("ad_free", "Non-Consumable"))).status());
-        // 패스는 애플에서 비갱신 구독 (215 §2)
-        assertEquals(ReceiptVerifier.Status.OK,
-                check("pass_premium", good(payload("pass_premium", "Non-Renewing Subscription"))).status());
-        assertEquals(ReceiptVerifier.Verdict.INVALID, check("pass_premium", good(payload("pass_premium", "Consumable"))));
+        // 패스는 애플에서도 소모성 (215 §2-3)
+        assertEquals(ReceiptVerifier.Status.OK, check("pass_premium", good(payload("pass_premium", "Consumable"))).status());
+        assertEquals(ReceiptVerifier.Verdict.INVALID,
+                check("pass_premium", good(payload("pass_premium", "Non-Renewing Subscription"))));
         assertEquals(ReceiptVerifier.Verdict.INVALID, check("diamonds_s", good(payload("diamonds_s", "Non-Consumable"))));
+    }
+
+    /** 215 §2-1: 한 게임 상품에 스토어 상품 여럿 — 어느 것으로 샀든 받고, 유형은 그 줄의 것 */
+    @Test
+    void severalStoreIdsPerProduct() throws Exception {
+        StoreCatalog c = new StoreCatalog(BUNDLE, List.of(
+                new StoreCatalog.Entry("pass_premium", BUNDLE + ".pass_premium2", "non_renewing"),
+                new StoreCatalog.Entry("pass_premium", BUNDLE + ".pass_premium", "consumable")));
+        AppleReceiptVerifier v = new AppleReceiptVerifier(cert("root.der"), BUNDLE, List.of("Sandbox"), c);
+        assertEquals(ReceiptVerifier.Status.OK,
+                v.verify("pass_premium", good(payload("pass_premium2", "Non-Renewing Subscription"))).status());
+        assertEquals(ReceiptVerifier.Status.OK, v.verify("pass_premium", good(payload("pass_premium", "Consumable"))).status());
+        assertEquals(ReceiptVerifier.Verdict.INVALID,
+                v.verify("pass_premium", good(payload("pass_premium2", "Consumable"))), "유형은 그 스토어 상품의 것");
+        assertEquals(ReceiptVerifier.Verdict.INVALID, v.verify("pass_premium", good(payload("diamonds_s", "Consumable"))));
+    }
+
+    /** 최종 리뷰 M3: 비소모성은 처음 거래 id가 키 — 새 거래 id로 다시 와도 같은 키 */
+    @Test
+    void nonConsumableKeyedByOriginalTransaction() throws Exception {
+        Map<String, Object> p = payload("ad_free", "Non-Consumable");
+        p.put("transactionId", "2000000999999999");
+        assertEquals("apple:2000000123456789", check("ad_free", good(p)).txKey());
+        p = payload("diamonds_s", "Consumable");
+        p.put("transactionId", "2000000999999999");
+        assertEquals("apple:2000000999999999", check("diamonds_s", good(p)).txKey(), "소모성은 거래마다");
     }
 
     @Test

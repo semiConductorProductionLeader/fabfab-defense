@@ -271,16 +271,22 @@ func test_store_products_match_meta() -> void:
 		assert_gt(int(p["price_jpy"]), 0, p["id"])
 	var seen := {}
 	var re := RegEx.create_from_string("^[a-z0-9][a-z0-9_.]*$")
+	var store_seen := {}
 	for sp in d["products"]:
 		var id: String = sp["id"]
-		assert_false(seen.has(id), "중복 " + id)
-		seen[id] = true
+		var sid: String = sp["store_id"]
+		assert_false(store_seen.has(sid), "스토어 id 중복 " + sid)
+		store_seen[sid] = true
 		assert_has(meta_ids, id)
-		assert_eq(sp["store_id"], bundle + "." + id)
-		assert_not_null(re.search(sp["store_id"]), "애플·구글 id 글자 " + sp["store_id"])
-		var want := "non_consumable" if id == "ad_free" else ("non_renewing" if id == "pass_premium" else "consumable")
-		assert_eq(sp["type"], want, id)
-	assert_eq(seen.size(), meta_ids.size(), "meta.json 상품마다 하나")
+		assert_has(["consumable", "non_consumable", "non_renewing"], sp["type"], sid)
+		assert_not_null(re.search(sid), "애플·구글 id 글자 " + sid)
+		# 한 게임 상품에 스토어 상품이 여럿일 수 있다 (215 §2-1). 지금은 하나씩, 번들 + "." + id
+		assert_false(seen.has(id), "지금은 게임 상품마다 스토어 상품 하나 " + id)
+		seen[id] = true
+		assert_eq(sid, bundle + "." + id)
+		# 앱스토어 커넥트에 등록한 유형 (215 §2-2): 광고 건너뛰기만 비소모성, 패스도 소모성
+		assert_eq(sp["type"], "non_consumable" if id == "ad_free" else "consumable", id)
+	assert_eq(seen.size(), meta_ids.size(), "meta.json 상품마다 하나 이상")
 	assert_false(DataFiles.FILES.values().has("store_products.json"), "판 데이터 해시에 넣지 않는다")
 
 

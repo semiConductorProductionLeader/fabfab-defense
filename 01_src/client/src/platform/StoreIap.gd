@@ -9,6 +9,7 @@ extends IapService
 var plugin: Object
 var catalog: StoreCatalog
 var _prices := {} # 게임 id → 현지 가격 글자
+var _store_of_receipt := {} # 영수증 → 그 거래의 스토어 id (한 게임 상품에 스토어 상품이 여럿일 때 finish가 쓴다, 215 §2-1)
 
 
 func _init(p_plugin: Object, p_catalog: StoreCatalog) -> void:
@@ -32,9 +33,12 @@ func purchase(product_id: String) -> void:
 
 
 func finish(product_id: String, receipt: String) -> void:
-	var sid := catalog.store_id(product_id)
+	var sid: String = _store_of_receipt.get(receipt, "")
+	if catalog.game_id(sid) != product_id:
+		sid = catalog.store_id(product_id)
 	if sid != "" and receipt != "":
-		plugin.call("finish", sid, receipt, catalog.is_consumable(product_id))
+		_store_of_receipt.erase(receipt)
+		plugin.call("finish", sid, receipt, catalog.is_consumable_store(sid))
 
 
 func price_text(product_id: String) -> String:
@@ -58,9 +62,10 @@ func _on_products_loaded(json: String) -> void:
 		return
 	for e in list:
 		if e is Dictionary:
-			var id := catalog.game_id(str(e.get("id", "")))
+			var sid := str(e.get("id", ""))
+			var id := catalog.game_id(sid)
 			var price := str(e.get("price", ""))
-			if id != "" and price != "":
+			if id != "" and price != "" and catalog.is_sold(sid):
 				_prices[id] = price
 	products_changed.emit()
 
@@ -70,10 +75,13 @@ func _on_purchase_done(store_id: String, ok: bool, receipt: String, code: String
 	if id == "":
 		return
 	ok = ok and receipt != ""
+	if ok:
+		_store_of_receipt[receipt] = store_id
 	purchased.emit(id, ok, receipt if ok else "", "" if ok else (code if code != "" else "FAILED"))
 
 
 func _on_unfinished_found(store_id: String, receipt: String) -> void:
 	var id := catalog.game_id(store_id)
 	if id != "" and receipt != "":
+		_store_of_receipt[receipt] = store_id
 		unfinished.emit(id, receipt)

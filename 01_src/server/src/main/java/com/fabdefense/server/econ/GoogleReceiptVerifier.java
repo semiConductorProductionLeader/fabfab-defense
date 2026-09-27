@@ -21,6 +21,7 @@ import java.security.PrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Duration;
 import java.util.Date;
+import java.util.List;
 import java.util.HexFormat;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
@@ -116,13 +117,24 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
             return Verdict.INVALID;
         }
         String token = receipt.substring(PREFIX.length());
-        String storeId = catalog.storeId(product);
-        if (storeId == null || !TOKEN.matcher(token).matches()) {
+        List<StoreCatalog.Entry> entries = catalog.entries(product);
+        if (entries.isEmpty() || !TOKEN.matcher(token).matches()) {
             return Verdict.INVALID;
         }
         if (credentials == null) {
             return Verdict.UNAVAILABLE;
         }
+        // 영수증(구매 토큰)에는 스토어 상품 id가 없다: 이 게임 상품의 스토어 상품을 차례로 묻는다 (보통 하나, 215 §2-1)
+        for (StoreCatalog.Entry e : entries) {
+            Verdict v = verifyOne(e.storeId(), token);
+            if (v != Verdict.INVALID) {
+                return v;
+            }
+        }
+        return Verdict.INVALID;
+    }
+
+    private Verdict verifyOne(String storeId, String token) {
         try {
             String bearer = accessToken();
             if (bearer == null) {
@@ -134,7 +146,7 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
                     .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofString());
             int s = res.statusCode();
             if (s == 200) {
-                return judge(JSON.readTree(res.body()), token);
+                return judge(JSON.readTree(res.body()), token, storeId);
             }
             if (s == 401) {
                 forgetToken();
@@ -158,7 +170,17 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
     }
 
     /** ProductPurchase 응답 판정 */
-    private Verdict judge(JsonNode p, String token) {
+    private Verdict judge(JsonNode p, String token, String storeId) {
+        // 상품은 주소가 정하지만, 응답에 다른 상품·여러 개가 오면 받지 않는다 (최종 리뷰 M1 — 여러 개 사도 한 번만 주게 되므로)
+        JsonNode pid = p.get("productId");
+        if (pid != null && pid.isString() && !pid.asString().equals(storeId)) {
+            log.info("google receipt invalid: productId {}", pid.asString());
+            return Verdict.INVALID;
+        }
+        if (intField(p, "quantity", 1) > 1) {
+            log.info("google receipt invalid: quantity {}", intField(p, "quantity", 1));
+            return Verdict.INVALID;
+        }
         int state = intField(p, "purchaseState", -1);
         if (state != 0) {
             log.info("google receipt invalid: purchaseState {}", state); // 1 취소, 2 대기

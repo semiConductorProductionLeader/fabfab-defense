@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
  * StoreKit 2 서명된 거래(JWS) 확인 (구현사항 215 §6-3). 온라인 호출 없이 애플 공식 라이브러리의 SignedDataVerifier와 같은 순서:
  * ES256 + x5c 3장 → 뿌리 = 번들한 Apple Root CA G3 (바이트 같음) → PKIX 경로(기준 시각 signedDate, 폐지 확인 끔) →
  * 잎·중간 OID → 서명 → 내용(bundleId·productId·type·environment·revocationDate).
- * 영수증 = "apple:" 뒤의 JWS. 거래 키 = "apple:" + transactionId.
+ * 영수증 = "apple:" 뒤의 JWS. 거래 키 = "apple:" + transactionId (비소모성은 originalTransactionId).
  */
 public final class AppleReceiptVerifier implements ReceiptVerifier {
     private static final Logger log = LoggerFactory.getLogger(AppleReceiptVerifier.class);
@@ -73,12 +73,12 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         if (!receipt.startsWith(PREFIX)) {
             return Verdict.INVALID;
         }
-        StoreCatalog.Entry entry = catalog.entry(product);
-        if (entry == null) {
+        List<StoreCatalog.Entry> entries = catalog.entries(product);
+        if (entries.isEmpty()) {
             return Verdict.INVALID;
         }
         try {
-            String tx = check(entry, receipt.substring(PREFIX.length()));
+            String tx = check(entries, receipt.substring(PREFIX.length()));
             return tx == null ? Verdict.INVALID : Verdict.ok(PREFIX + tx);
         } catch (Exception e) {
             // 깨진 글자·인증서·서명: 모두 틀린 영수증
@@ -88,8 +88,7 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
     }
 
     /** 맞으면 transactionId, 아니면 null (까닭은 로그) */
-    private String check(StoreCatalog.Entry entry, String jws) throws Exception {
-        String storeId = entry.storeId();
+    private String check(List<StoreCatalog.Entry> entries, String jws) throws Exception {
         JWSObject obj = JWSObject.parse(jws);
         if (!JWSAlgorithm.ES256.equals(obj.getHeader().getAlgorithm())) {
             return reject("alg " + obj.getHeader().getAlgorithm());
@@ -127,10 +126,17 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         if (!bundleId.equals(payload.get("bundleId"))) {
             return reject("bundleId " + payload.get("bundleId"));
         }
-        if (!storeId.equals(payload.get("productId"))) {
-            return reject("productId " + payload.get("productId") + " != " + storeId);
+        // 이 게임 상품의 스토어 상품 중 하나여야 한다 (여럿일 수 있다, 215 §2-1)
+        StoreCatalog.Entry entry = null;
+        for (StoreCatalog.Entry e : entries) {
+            if (e.storeId().equals(payload.get("productId"))) {
+                entry = e;
+            }
         }
-        // 상품 종류 (pass_premium = Non-Renewing Subscription, 215 §2)
+        if (entry == null) {
+            return reject("productId " + payload.get("productId") + " not for " + entries.get(0).id());
+        }
+        // 상품 종류 (앱스토어 커넥트에 등록한 유형 = 표의 type, 215 §2-2)
         if (!entry.appleType().equals(payload.get("type"))) {
             return reject("type " + payload.get("type") + " != " + entry.appleType());
         }
@@ -141,9 +147,14 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         if (payload.get("revocationDate") != null) {
             return reject("revoked");
         }
-        Object tx = payload.get("transactionId");
+        // 비소모성은 처음 거래 id로 묶는다: 같은 광고 건너뛰기가 새 거래 id로 다시 와도 한 번만 (최종 리뷰 M3)
+        String txField = entry.consumable() ? "transactionId" : "originalTransactionId";
+        Object tx = payload.get(txField);
+        if (tx == null && !entry.consumable()) {
+            tx = payload.get("transactionId");
+        }
         if (!(tx instanceof String id) || id.isEmpty() || id.length() > 64) {
-            return reject("transactionId " + tx);
+            return reject(txField + " " + tx);
         }
         return id;
     }

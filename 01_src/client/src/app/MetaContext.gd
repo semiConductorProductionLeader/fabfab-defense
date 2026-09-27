@@ -48,7 +48,8 @@ var purchase_pending := ""
 ## 끝내지 않은 거래 줄 (215 §3-2의 4.): 로비가 뜨기 전에 찾은 것 [{id, receipt}]
 var _unfinished: Array = []
 ## 서버에 보내는 중인 영수증 (같은 것을 두 번 보내지 않는다)
-var _submitting := {}
+var _submitting := {} # 영수증 → {"button": 결제 버튼에서 왔나}
+var _used_told := false # 찾은 거래의 "다른 계정" 알림을 이미 했나 (복원 때 비운다)
 var _lobby_ready := false
 ## 결과를 기다리는 광고 종류 ("" = 없음) (4b 최종 리뷰 I2)
 var ad_pending := ""
@@ -626,13 +627,17 @@ func _on_purchased(id: String, ok: bool, receipt: String, code: String) -> void:
 
 
 ## 서버가 영수증을 확인하고 지급한다 (retry: 다시 보내도 한 번만 준다). 답이 와야 거래를 끝낸다 (215 §3-2의 3.)
+## 같은 영수증이 이미 가는 중이면 다시 보내지 않고 "버튼에서 왔음"만 더한다 — iOS는 시작 때의 끝나지 않은 거래 목록이
+## 방금 산 거래를 결제 창 결과보다 먼저 알릴 수 있다 (최종 리뷰 I1: 버튼 대기가 풀리지 않던 것)
 func _submit(id: String, receipt: String, from_button: bool) -> void:
 	if _submitting.has(receipt):
+		_submitting[receipt]["button"] = _submitting[receipt]["button"] or from_button
 		return
-	_submitting[receipt] = true
+	var state := {"button": from_button}
+	_submitting[receipt] = state
 	server.request("purchase", {"product": id, "receipt": receipt}, func(granted: bool, m: Dictionary) -> void:
 		_submitting.erase(receipt)
-		_on_purchase_reply(id, receipt, from_button, granted, m), true)
+		_on_purchase_reply(id, receipt, state["button"], granted, m), true)
 
 
 func _on_purchase_reply(id: String, receipt: String, from_button: bool, granted: bool, m: Dictionary) -> void:
@@ -644,8 +649,12 @@ func _on_purchase_reply(id: String, receipt: String, from_button: bool, granted:
 		purchase_pending = ""
 	profile_changed.emit()
 	var dup: bool = granted and m.get("dup") == true
-	# 시작·복원 때 찾은 것: 새로 받았거나 다른 계정 것일 때만 알린다 (이미 받은 것·다음에 다시 할 것은 조용히)
-	if from_button or (granted and not dup) or code == "RECEIPT_USED":
+	# 시작·복원 때 찾은 것: 새로 받았거나 다른 계정 것일 때만 알린다 (이미 받은 것·다음에 다시 할 것은 조용히).
+	# 다른 계정 것은 한 번만 — iOS 복원은 지난 시즌 패스까지 모두 다시 준다 (최종 리뷰 M6)
+	var used_quiet := not from_button and code == "RECEIPT_USED" and _used_told
+	if code == "RECEIPT_USED" and not from_button:
+		_used_told = true
+	if (from_button or (granted and not dup) or code == "RECEIPT_USED") and not used_quiet:
 		purchase_finished.emit(id, granted, ServerProtocol.ints(m.get("items", [])) if granted else [], code)
 
 
@@ -675,6 +684,7 @@ func lobby_ready() -> void:
 func restore_purchases() -> bool:
 	if not iap.can_restore():
 		return false
+	_used_told = false
 	iap.restore()
 	return true
 

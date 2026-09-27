@@ -45,8 +45,8 @@ func test_catalog_maps_ids() -> void:
 	assert_eq(c.game_id("com.other.x"), "")
 	assert_eq(c.store_id("nope"), "")
 	assert_false(c.is_consumable("ad_free"), "광고 건너뛰기만 비소모성")
-	assert_true(c.is_consumable("pass_premium"), "구글에서는 소비 (애플 비갱신 구독)")
-	assert_eq(c.type_of("pass_premium"), "non_renewing")
+	assert_true(c.is_consumable("pass_premium"), "패스는 두 스토어 모두 소모성 (215 §2-3)")
+	assert_eq(c.type_of("pass_premium"), "consumable")
 	assert_true(c.is_consumable("diamonds_xxl"))
 
 
@@ -105,6 +105,33 @@ func test_unfinished_and_restore() -> void:
 	plugin.unfinished_found.emit("com.other.x", "apple:y")
 	plugin.unfinished_found.emit(P + "ad_free", "")
 	assert_eq(got, [["unfinished", "ad_free", "apple:x"]])
+
+
+## 215 §2-1: 한 게임 상품에 스토어 상품 여럿 — 맨 앞을 팔고, 받은 거래는 그 스토어 id·type으로 끝낸다
+func test_several_store_ids_per_product() -> void:
+	var c := StoreCatalog.from_dict({"bundle_id": "b", "products": [
+		{"id": "pass_premium", "store_id": "b.pass_premium2", "type": "non_renewing"},
+		{"id": "pass_premium", "store_id": "b.pass_premium", "type": "consumable"},
+		{"id": "ad_free", "store_id": "b.ad_free", "type": "non_consumable"},
+		{"id": "diamonds_s", "store_id": "b.ad_free", "type": "consumable"}]})
+	assert_eq(c.store_id("pass_premium"), "b.pass_premium2")
+	assert_eq(c.game_id("b.pass_premium"), "pass_premium")
+	assert_eq(c.game_id("b.ad_free"), "ad_free", "겹친 스토어 id는 앞 줄만")
+	assert_eq(c.store_id("diamonds_s"), "")
+	assert_eq(Array(c.store_ids()), ["b.pass_premium2", "b.pass_premium", "b.ad_free"])
+	assert_true(c.is_sold("b.pass_premium2"))
+	assert_false(c.is_sold("b.pass_premium"))
+	var p := FakePlugin.new()
+	var s := StoreIap.new(p, c)
+	p.products_loaded.emit(JSON.stringify([{"id": "b.pass_premium", "price": "$1"}, {"id": "b.pass_premium2", "price": "$2"}]))
+	assert_eq(s.price_text("pass_premium"), "$2", "파는 줄의 가격만")
+	var seen := []
+	s.unfinished.connect(func(id: String, r: String) -> void: seen.append([id, r]))
+	p.unfinished_found.emit("b.pass_premium", "google:old")
+	assert_eq(seen, [["pass_premium", "google:old"]])
+	s.finish("pass_premium", "google:old")
+	s.finish("pass_premium", "google:new")
+	assert_eq(p.calls, [["finish", "b.pass_premium", "google:old", true], ["finish", "b.pass_premium2", "google:new", true]])
 
 
 ## 215 §3-4: 가격 글자 — 스토어가 먼저, 모르면 게임 언어로 (한국어 ₩, 일본어 ¥, 그 밖 $)

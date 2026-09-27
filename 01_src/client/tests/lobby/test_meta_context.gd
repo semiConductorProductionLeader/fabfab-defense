@@ -644,6 +644,42 @@ func test_unfinished_sent_after_lobby_ready_once() -> void:
 	assert_eq(iap.finished.back(), "fake:ad_free:10")
 
 
+## 최종 리뷰 I1: iOS가 방금 산 거래를 끝나지 않은 거래로 먼저 알려도 버튼 대기가 풀리고 한 번만 보낸다
+func test_unfinished_before_button_result_clears_pending() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.lobby_ready()
+	var fin := _fin(c)
+	var iap := c.iap as FakeIap
+	iap.hold = true
+	assert_true(c.purchase("diamonds_s"))
+	iap.unfinished.emit("diamonds_s", "fake:diamonds_s:5")
+	iap.purchased.emit("diamonds_s", true, "fake:diamonds_s:5", "")
+	c.advance(0.016)
+	assert_eq(_purchases(conns).size(), 1, "같은 영수증은 한 번만")
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"items": [{"kind": "diamonds", "amount": 120}]})
+	assert_eq(c.purchase_pending, "", "버튼 대기가 풀린다")
+	assert_eq(fin, [["diamonds_s", true, ""]])
+	assert_eq(iap.finished, ["fake:diamonds_s:5"])
+
+
+## 최종 리뷰 M6: 찾은 거래의 "다른 계정" 알림은 한 번만 (iOS 복원은 지난 시즌 패스까지 준다)
+func test_receipt_used_from_unfinished_told_once() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.lobby_ready()
+	var fin := _fin(c)
+	var iap := c.iap as FakeIap
+	for r in ["fake:pass_premium:1", "fake:pass_premium:2"]:
+		iap.unfinished.emit("pass_premium", r)
+		c.advance(0.016)
+		_answer(c, conns, false, Profile.new_from(c.meta), 2, {"code": "RECEIPT_USED"})
+	assert_eq(fin, [["pass_premium", false, "RECEIPT_USED"]])
+	assert_eq(iap.finished, ["fake:pass_premium:1", "fake:pass_premium:2"], "둘 다 끝낸다")
+
+
 ## 215 §3-2의 2.: 기다리는 상품이 아닌데 온 성공(늦게 온 결과)도 버리지 않고 보낸다
 func test_late_success_is_submitted() -> void:
 	var conns := []

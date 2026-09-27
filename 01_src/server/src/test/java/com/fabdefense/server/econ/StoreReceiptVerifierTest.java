@@ -40,6 +40,10 @@ class StoreReceiptVerifierTest {
         Recording google = new Recording(ReceiptVerifier.Verdict.UNAVAILABLE);
         StoreReceiptVerifier v = new StoreReceiptVerifier(fake, apple, google, CATALOG);
         assertEquals("f", v.verify("diamonds_s", "fake:diamonds_s:1").txKey());
+        // 최종 리뷰 M4: 가짜 영수증은 거래 키 열(200자)에 들어가는 길이만
+        FakeReceiptVerifier real = new FakeReceiptVerifier(true);
+        assertEquals(ReceiptVerifier.Status.OK, real.verify("diamonds_s", "fake:diamonds_s:" + "x".repeat(184)).status());
+        assertEquals(ReceiptVerifier.Verdict.INVALID, real.verify("diamonds_s", "fake:diamonds_s:" + "x".repeat(185)));
         assertEquals("a", v.verify("ad_free", "apple:jws").txKey());
         assertEquals(ReceiptVerifier.Verdict.UNAVAILABLE, v.verify("pass_premium", "google:tok"));
         assertEquals(ReceiptVerifier.Verdict.INVALID, v.verify("diamonds_s", "amazon:x"));
@@ -65,9 +69,25 @@ class StoreReceiptVerifierTest {
         assertEquals("com.factoryjam.fabfabdefense", CATALOG.bundleId());
         assertEquals("Non-Consumable", CATALOG.entry("ad_free").appleType());
         assertFalse(CATALOG.entry("ad_free").consumable());
-        assertEquals("Non-Renewing Subscription", CATALOG.entry("pass_premium").appleType());
-        assertTrue(CATALOG.entry("pass_premium").consumable(), "구글에서는 일회성 상품이라 지급 뒤 소비");
+        // 패스는 애플에서도 소모성으로 등록했다 (시즌 권리는 서버 계정, 215 §2-3)
+        assertEquals("Consumable", CATALOG.entry("pass_premium").appleType());
+        assertTrue(CATALOG.entry("pass_premium").consumable());
+        for (String id : meta) {
+            assertEquals(1, CATALOG.entries(id).size(), "지금은 게임 상품마다 스토어 상품 하나 " + id);
+        }
         assertEquals("Consumable", CATALOG.entry("diamonds_xxl").appleType());
+    }
+
+    /** 215 §2-1: 한 게임 상품에 스토어 상품 여럿 — 맨 앞을 팔고, 스토어 id가 겹치면 안 된다 */
+    @Test
+    void severalStoreIdsPerProduct() {
+        StoreCatalog c = new StoreCatalog("b", List.of(new StoreCatalog.Entry("pass_premium", "b.pass_premium2", "non_renewing"),
+                new StoreCatalog.Entry("pass_premium", "b.pass_premium", "consumable")));
+        assertEquals("b.pass_premium2", c.storeId("pass_premium"));
+        assertEquals(2, c.entries("pass_premium").size());
+        assertEquals(List.of(), c.entries("nope"));
+        assertThrows(IllegalStateException.class, () -> new StoreCatalog("b",
+                List.of(new StoreCatalog.Entry("a", "b.x", "consumable"), new StoreCatalog.Entry("c", "b.x", "consumable"))));
     }
 
     @Test

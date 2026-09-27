@@ -39,7 +39,7 @@
     {
       "id": "pass_premium",
       "store_id": "com.factoryjam.fabfabdefense.pass_premium",
-      "type": "non_renewing"
+      "type": "consumable"
     }
   ]
 }

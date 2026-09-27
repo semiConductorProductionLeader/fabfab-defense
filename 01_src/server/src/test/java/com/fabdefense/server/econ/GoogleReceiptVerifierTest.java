@@ -37,6 +37,8 @@ class GoogleReceiptVerifierTest {
     HttpServer server;
     String base;
     int purchaseStatus = 200;
+    /** 주소에 이것이 들어 있으면 404 (스토어 상품 여럿 시험) */
+    String notFoundIn;
     String purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0}";
     int tokenStatus = 200;
     final AtomicInteger tokenCalls = new AtomicInteger();
@@ -66,7 +68,9 @@ class GoogleReceiptVerifierTest {
         server.createContext("/androidpublisher", ex -> {
             paths.add(ex.getRequestURI().getRawPath());
             auths.add(ex.getRequestHeaders().getFirst("Authorization"));
-            reply(ex, purchaseStatus, purchaseBody);
+            String path = ex.getRequestURI().getRawPath();
+            boolean missing = notFoundIn != null && path.contains(notFoundIn);
+            reply(ex, missing ? 404 : purchaseStatus, missing ? "{}" : purchaseBody);
         });
         server.start();
         base = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -90,6 +94,23 @@ class GoogleReceiptVerifierTest {
                 keys.getPrivate(), "kid1", base + "/token");
         return new GoogleReceiptVerifier(c, PKG, base + "/", allowTest, 3000, CATALOG, HttpClient.newHttpClient(),
                 now::get);
+    }
+
+    /** 215 §2-1: 토큰에는 상품 id가 없어 이 게임 상품의 스토어 상품을 차례로 묻는다 */
+    @Test
+    void severalStoreIdsTriedInOrder() {
+        StoreCatalog c = new StoreCatalog(PKG, List.of(new StoreCatalog.Entry("pass_premium", PKG + ".pass_premium2", "consumable"),
+                new StoreCatalog.Entry("pass_premium", PKG + ".pass_premium", "consumable")));
+        GoogleReceiptVerifier.Credentials cr = new GoogleReceiptVerifier.Credentials("svc@test.iam.gserviceaccount.com",
+                keys.getPrivate(), "kid1", base + "/token");
+        GoogleReceiptVerifier v = new GoogleReceiptVerifier(cr, PKG, base + "/", true, 3000, c, HttpClient.newHttpClient(),
+                now::get);
+        notFoundIn = "pass_premium2/";
+        assertEquals(ReceiptVerifier.Status.OK, v.verify("pass_premium", "google:t").status());
+        assertEquals(2, paths.size());
+        assertTrue(paths.get(1).contains("/products/" + PKG + ".pass_premium/"));
+        notFoundIn = "pass_premium";
+        assertEquals(ReceiptVerifier.Verdict.INVALID, v.verify("pass_premium", "google:t"));
     }
 
     @Test
@@ -142,6 +163,13 @@ class GoogleReceiptVerifierTest {
         assertEquals(ReceiptVerifier.Verdict.INVALID, verifier(false).verify("diamonds_s", "google:t"));
         purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0,\"purchaseType\":1}"; // 프로모션
         assertEquals(ReceiptVerifier.Status.OK, verifier(false).verify("diamonds_s", "google:t").status());
+        // 최종 리뷰 M1: 응답의 상품이 다르거나 여러 개면 받지 않는다
+        purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0,\"productId\":\"com.factoryjam.fabfabdefense.diamonds_xxl\"}";
+        assertEquals(ReceiptVerifier.Verdict.INVALID, v.verify("diamonds_s", "google:t"));
+        purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0,\"productId\":\"com.factoryjam.fabfabdefense.diamonds_s\",\"quantity\":1}";
+        assertEquals(ReceiptVerifier.Status.OK, v.verify("diamonds_s", "google:t").status());
+        purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0,\"quantity\":2}";
+        assertEquals(ReceiptVerifier.Verdict.INVALID, v.verify("diamonds_s", "google:t"));
     }
 
     @Test
