@@ -16,8 +16,8 @@ public final class Report {
 
     public static String relayTable(List<RelayResult> rs) {
         StringBuilder b = new StringBuilder();
-        b.append(String.format("%6s %9s %13s %13s %30s %9s %9s %6s %6s %9s %12s%n", "판", "연결 실패", "등록 p50/p99",
-                "매칭 p50/p99", "턴 왕복 p50/p95/p99/최대 ms", "되돌아옴", "동료 턴", "오류", "끊김", "CPU 평균/최대", "RSS 최대"));
+        b.append(String.format("%6s %9s %13s %13s %30s %9s %9s %6s %6s %9s %8s %s%n", "판", "연결 실패", "등록 p50/p99",
+                "매칭 p50/p99", "턴 왕복 p50/p95/p99/최대 ms", "되돌아옴", "동료 턴", "오류", "끊김", "CPU 평균/최대", "RSS 최대", "판정"));
         for (RelayResult r : rs) {
             double sent = Math.max(1, r.sentTurns());
             b.append(String.format("%6d %4d/%-4d %6.0f/%-6.0f %6.0f/%-6.0f %7.1f/%5.1f/%5.1f/%6.1f %8.2f%% %8.2f%% %6d %6d %s %s %s%n",
