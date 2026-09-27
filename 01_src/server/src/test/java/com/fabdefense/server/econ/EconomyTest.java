@@ -251,7 +251,7 @@ class EconomyTest {
         assertEquals(true, send("A", "{'id':6,'op':'daily_buy','slot':0,'day':20718}").get("ok"));
     }
 
-    /** 221 §3: daily_refresh — 본 날·본 횟수가 서버와 같을 때만. daily_buy도 본 횟수 (없으면 0) */
+    /** 221 §3: daily_refresh — 본 날·본 횟수가 서버와 같을 때만 (바뀜: 광고 전용 — 다이아 없이, 하루 3번). daily_buy도 본 횟수 (없으면 0) */
     @Test
     void dailyRefreshAndBuySeen() {
         Map<String, Object> r = send("A", "{'id':1,'op':'daily_refresh','day':20717,'refresh':0}");
@@ -268,7 +268,13 @@ class EconomyTest {
         String unit = (String) MetaRules.dailyOffers(TestEcon.DATA, 20717, 1).get(1).get("unit_id");
         assertEquals(unit, items.get(0).get("unit_id"), "새 품목");
         setDiamonds("A", 0);
-        assertEquals("DENIED", send("A", "{'id':6,'op':'daily_refresh','day':20717,'refresh':1}").get("code"), "다이아 20 모자람");
+        r = send("A", "{'id':6,'op':'daily_refresh','day':20717,'refresh':1}");
+        assertEquals(true, r.get("ok"), "다이아 0이어도 (광고 전용)");
+        assertEquals(0L, data(r).get("diamonds"));
+        assertEquals(true, send("A", "{'id':7,'op':'daily_refresh','day':20717,'refresh':2}").get("ok"));
+        assertEquals("DENIED", send("A", "{'id':8,'op':'daily_refresh','day':20717,'refresh':3}").get("code"), "하루 3번");
+        assertEquals("DENIED", send("A", "{'id':9,'op':'ad_reward','kind':'shop_refresh'}").get("code"),
+                "ad_reward로는 새로 고치지 않는다");
     }
 
     @Test
