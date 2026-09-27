@@ -1,0 +1,88 @@
+package com.fabdefense.loadtest;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/** 207 §3: 실제 서버(빈 포트·메모리 DB)에 봇 판 2개 × 40턴 */
+@SpringBootTest(classes = com.fabdefense.server.ServerApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.datasource.url=jdbc:h2:mem:loadtest;DB_CLOSE_DELAY=-1")
+class RelayScenarioTest {
+    @LocalServerPort
+    int port;
+
+    @Test
+    void twoPairsRelayAllTurns() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                "load-test-it", 40, 100);
+        RelayResult r = s.run(2);
+        assertEquals(2, r.pairs());
+        assertEquals(4, r.connected());
+        assertEquals(0, r.connectFailed());
+        assertEquals(4, r.register().count());
+        assertEquals(4, r.match().count(), "봇 4개 모두 matched");
+        assertTrue(r.delay().p50() >= 3, "입력 지연 최소 3턴");
+        assertEquals(160, r.sentTurns());
+        assertEquals(160, r.echoedTurns());
+        assertEquals(160, r.partnerTurns());
+        assertEquals(160, r.turn().count());
+        assertTrue(r.errors().isEmpty(), r.errors().toString());
+        assertEquals(0, r.closedMidway());
+        assertEquals(0, r.unfinished());
+        assertTrue(r.passes(), "판정 통과");
+        assertTrue(r.lag().count() > 0, "스케줄러 지각을 계획 시각 기준으로 잰다");
+        assertTrue(r.lag().p99() < RelayResult.LAG_LIMIT_MS);
+    }
+
+    @Test
+    void stageLeavesNoOpenConnection() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                "load-test-it", 20, 100);
+        s.run(1);
+        assertEquals(2, s.lastClients().size());
+        for (BotClient c : s.lastClients()) {
+            assertTrue(c.fullyClosed(), "단계가 끝나면 연결이 남지 않는다");
+        }
+    }
+
+    @Test
+    void connectionAfterStageEndIsAborted() throws Exception {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                "load-test-it", 20, 100);
+        RelayScenario.Level lv = s.new Level(1, "load-test-late");
+        RelayScenario.Bot b = lv.bots.getFirst();
+        lv.ended = true;
+        BotClient c = BotClient.connect(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                m -> fail("끝난 단계의 늦은 연결은 등록하지 않는다: " + m), () -> {
+                }).get();
+        s.adopt(lv, b, c);
+        assertTrue(c.fullyClosed(), "늦게 붙은 연결은 바로 끊는다");
+        assertEquals(0, lv.connected.get());
+        Thread.sleep(300);
+    }
+
+    @Test
+    void eachStageUsesItsOwnMatchQueue() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:1/ws"),
+                "v", 20, 100);
+        assertNotEquals(s.new Level(1, s.stageVersion(100)).version, s.new Level(1, s.stageVersion(100)).version,
+                "앞 단계의 봇과 매칭되지 않게 단계마다 다른 버전 (Lobby 대기 키 = 버전|난이도)");
+    }
+
+    @Test
+    void unreachableServerCountsConnectFailures() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:1/ws"),
+                "load-test-it", 40, 100);
+        long t0 = System.currentTimeMillis();
+        RelayResult r = s.run(2);
+        assertEquals(4, r.connectFailed());
+        assertEquals(0, r.connected());
+        assertFalse(r.passes());
+        assertTrue(System.currentTimeMillis() - t0 < 20000, "연결이 모두 실패하면 기다리지 않는다");
+    }
+}
