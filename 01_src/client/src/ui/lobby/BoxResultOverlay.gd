@@ -90,7 +90,7 @@ var _press_pos: Array[Vector2] = []
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	build_panel(PANEL_POS, PANEL_SIZE, tr("BOX_RESULT"))
-	scroll = ScrollContainer.new()
+	scroll = TouchScroll.new()
 	scroll.position = SCROLL_POS
 	scroll.size = SCROLL_SIZE
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

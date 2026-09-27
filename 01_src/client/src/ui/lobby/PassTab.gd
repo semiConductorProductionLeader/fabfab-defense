@@ -181,7 +181,7 @@ func _build_list() -> void:
 	window.size = Vector2(size.x - WINDOW_X * 2, size.y - WINDOW_TOP - WINDOW_BOTTOM)
 	window.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -WINDOW_BOTTOM)
 	# 스크롤은 창 테두리 안쪽에서 자른다 → 줄이 창·카드 틀 위로 나오지 않는다 (183 §1)
-	scroll = ScrollContainer.new()
+	scroll = TouchScroll.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# 세로 막대는 그리지 않는다 (끌어서 스크롤). 막대 폭만큼 스크롤이 넓어져 창 테두리를 넘지 않게
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER

@@ -63,7 +63,7 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	lobby = p_lobby
 	size = Vector2(1080, 1580)
 	ctx.ad_finished.connect(_on_ad_finished)
-	scroll = ScrollContainer.new()
+	scroll = TouchScroll.new()
 	scroll.size = size
 	scroll.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

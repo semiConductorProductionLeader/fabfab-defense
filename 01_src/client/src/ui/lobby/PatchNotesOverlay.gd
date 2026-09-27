@@ -7,7 +7,7 @@ var box: VBoxContainer
 
 func setup() -> void:
 	build_panel(Vector2(60, 260), Vector2(960, 1380), tr("PATCH_NOTES"))
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScroll.new()
 	scroll.position = Vector2(50, 140)
 	scroll.size = Vector2(860, 1200)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

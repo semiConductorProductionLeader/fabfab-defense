@@ -23,7 +23,7 @@ var claim_all_button: Button
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	build_panel(Vector2(60, 260), Vector2(960, 1380), tr("MAILBOX"))
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScroll.new()
 	scroll.position = SCROLL_POS
 	scroll.size = SCROLL_SIZE
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

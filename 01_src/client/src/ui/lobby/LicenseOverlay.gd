@@ -11,7 +11,7 @@ var text_label: Label
 
 func setup() -> void:
 	build_panel(Vector2(90, 300), Vector2(900, 1320), tr("LICENSES"))
-	var scroll := ScrollContainer.new()
+	var scroll := TouchScroll.new()
 	scroll.position = Vector2(40, 130)
 	scroll.size = Vector2(820, 1160)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
