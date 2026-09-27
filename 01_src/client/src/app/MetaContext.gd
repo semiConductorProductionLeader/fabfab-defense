@@ -485,12 +485,13 @@ func can_play() -> bool:
 
 
 ## 판 보상. 서버가 있으면 녹화를 올리고 서버가 재생한 결과로 받는다 (result는 보내지 않는다).
-## 서버가 없으면 result(MatchRewards.result_from_state)로 계산한다 (19 §4 포기 규칙 포함). res.reward = {gold, xp}
+## 서버가 없으면 result(MatchRewards.result_from_state)로 계산한다 (19 §4 포기 규칙 포함). res.reward = {gold, xp, bonus_xp, items, first_win}
 func match_reward(match_id: String, recording: Dictionary, result: Dictionary, forfeit: bool, cb: Callable) -> void:
 	if server == null:
 		var reward := MatchRewards.boosted(profile, meta, MatchRewards.forfeit_or_result(meta, result, forfeit))
 		reward = MatchRewards.first_match_bonus(profile, meta, day(), reward)  # 189 §2-1
 		MatchRewards.apply(profile, meta, now(), reward, false)
+		_local_cards(recording, result, forfeit, reward)
 		save()
 		_reply(cb, true, {"reward": reward})
 		match_reward_done.emit(match_id, true, reward)
@@ -505,6 +506,22 @@ func match_reward(match_id: String, recording: Dictionary, result: Dictionary, f
 			_note_failure(m)
 		_reply(cb, ok, ServerProtocol.ints(m))
 		match_reward_done.emit(match_id, ok, reward), true)
+
+
+## 판 보상 카드·하루 첫 승리 상자 (213 §2~§4)를 지급하고 reward에 items·first_win을 더한다.
+## 협동 = 녹화 설정이 혼자·튜토리얼이 아님, 쓴 유닛 = result.units[result.seat]
+func _local_cards(recording: Dictionary, result: Dictionary, forfeit: bool, reward: Dictionary) -> void:
+	var cfg: Dictionary = recording.get("config", {})
+	var coop: bool = cfg.has("solo") and not cfg["solo"] and not cfg.get("tutorial", false)
+	var units: Array = result.get("units", [])
+	var seat: int = result.get("seat", 0)
+	var used: Array = units[seat] if seat < units.size() else []
+	var items := MatchRewards.pick_cards(meta, defs, MatchRewards.card_count(meta, result, coop, forfeit), used, rng)
+	MatchRewards.grant_cards(profile, items)
+	var win: bool = not forfeit and result["outcome"] == SimConst.Outcome.WIN
+	var box := MatchRewards.first_win_items(profile, meta, defs, win, day(), rng)
+	reward["items"] = BoxOpener.merge(items + box, defs)
+	reward["first_win"] = not box.is_empty()
 
 
 ## 광고 2배 지급 (광고는 이미 봤다). res.reward = {gold: 더 받은 골드}

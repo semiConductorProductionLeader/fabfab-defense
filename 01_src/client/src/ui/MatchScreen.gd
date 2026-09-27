@@ -722,6 +722,7 @@ func _grant_reward() -> void:
 	model.pending = true
 	reward_model = model
 	var result := MatchRewards.result_from_state(session.sim.state)
+	result["seat"] = session.local_player  # 213 §3: 내 자리의 쓴 유닛
 	ctx.match_reward(server_match_id, session.finalize_recording().to_dict(), result, forfeited,
 		Callable(self, "_on_reward_done").bind(model))
 

@@ -4,7 +4,8 @@ extends RefCounted
 ## 형식이 틀린 녹화는 멈추지 않고 {error}를 돌려준다 (서버 입력이다).
 
 
-## d = 정수로 바꾼 녹화 dict → {outcome, wave, fast_boss_kills, turns, final_hash} 또는 {error}.
+## d = 정수로 바꾼 녹화 dict → {outcome, wave, fast_boss_kills, turns, final_hash, units} 또는 {error}.
+## units = 자리별 쓴 유닛 id (213 §3).
 ## 판이 끝나면(outcome) 거기서 멈춘다. turns = 실제로 실행한 턴 수
 static func run(defs: Defs, d: Dictionary) -> Dictionary:
 	var err := check(d)
@@ -21,7 +22,7 @@ static func run(defs: Defs, d: Dictionary) -> Dictionary:
 		t += 1
 	return {
 		"outcome": sim.state.outcome, "wave": sim.state.wave.number, "fast_boss_kills": sim.state.fast_boss_kills,
-		"turns": t, "final_hash": sim.compute_hash(),
+		"turns": t, "final_hash": sim.compute_hash(), "units": MatchRewards.used_units(sim.state),
 	}
 
 
