@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class GodotReplayVerifierTest {
@@ -17,6 +18,16 @@ class GodotReplayVerifierTest {
                 VERIFY_RESULT {"data_hash":123,"fast_boss_kills":1,"final_hash":99,"outcome":2,"turns":600,"wave":7}
                 """);
         assertEquals(new ReplayVerifier.Result(2, 7, 1, 123, 99, 600), r);
+        assertEquals(List.of(), r.units(), "옛 결과(units 없음)");
+    }
+
+    /** 213 §3: 자리별 쓴 유닛 */
+    @Test
+    void parseReadsUnits() throws Exception {
+        ReplayVerifier.Result r = GodotReplayVerifier.parse("""
+                VERIFY_RESULT {"data_hash":1,"fast_boss_kills":0,"final_hash":2,"outcome":1,"turns":3,"wave":4,"units":[["silicon","alloy"],[]]}
+                """);
+        assertEquals(List.of(List.of("silicon", "alloy"), List.of()), r.units());
     }
 
     @Test

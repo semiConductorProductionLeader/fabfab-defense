@@ -247,24 +247,26 @@ func test_local_start_solo() -> void:
 
 func test_local_match_reward_and_forfeit() -> void:
 	var c := _ctx()
+	c.profile.first_win_day = c.day()  # 213 §4 상자 골드는 따로 본다
 	var g := c.profile.gold
 	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 10, "fast_boss_kills": 1, "difficulty": 0}
 	var got := []
 	var done := []
 	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
-	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, _gold_xp(res)]))
 	var expect := MatchRewards.compute(c.meta, result)
 	expect["xp"] += c.meta.raw["match_rewards"]["first_match_xp"]  # 189 §2-1: 오늘 첫 판
 	expect["bonus_xp"] = c.meta.raw["match_rewards"]["first_match_xp"]
 	assert_eq(got[0], [true, {"reward": expect}])
 	assert_eq(c.profile.gold, g + expect["gold"])
 	assert_eq(c.profile.first_match_day, c.day())
-	assert_eq(done, [["", true, expect]])
+	assert_eq(done.size(), 1)
+	assert_eq(_gold_xp({"reward": done[0][2]})["reward"], expect)
 	var lost := {"outcome": SimConst.Outcome.NONE, "wave_reached": MatchRewards.FORFEIT_MIN_CLEARED, "fast_boss_kills": 0, "difficulty": 0}
-	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, _gold_xp(res)]))
 	assert_eq(got[1][1]["reward"], {"gold": 0, "xp": 0, "bonus_xp": 0}, "깬 웨이브 = wave − 1 < 5")
 	lost["wave_reached"] = MatchRewards.FORFEIT_MIN_CLEARED + 1
-	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.match_reward("", {}, lost, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, _gold_xp(res)]))
 	var cleared := lost.duplicate()
 	cleared["wave_reached"] = MatchRewards.FORFEIT_MIN_CLEARED
 	var want := MatchRewards.compute(c.meta, cleared)
@@ -272,15 +274,68 @@ func test_local_match_reward_and_forfeit() -> void:
 	assert_eq(got[2][1]["reward"], want)
 
 
+## 답의 reward에서 카드 키(213)를 뺀다 — 골드·경험치 규칙만 보는 테스트용
+func _gold_xp(res: Dictionary) -> Dictionary:
+	var r: Dictionary = res["reward"].duplicate()
+	r.erase("items")
+	r.erase("first_win")
+	return {"reward": r}
+
+
+## 213 §2~§4: 서버가 없으면 기기가 카드·첫 승리 상자를 고르고 지급·저장한다
+func test_local_match_reward_grants_cards() -> void:
+	var c := _ctx()
+	var used: String = c.defs.units_by_grade[1][0].id
+	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 30, "fast_boss_kills": 0, "difficulty": 0,
+		"units": [[], [used]], "seat": 1}
+	var coop := {"config": {"solo": false, "tutorial": false}}
+	var before := c.profile.cards.duplicate()
+	var got := []
+	c.match_reward("", coop, result, false, func(ok: bool, res: Dictionary) -> void: got.append(res))
+	var r: Dictionary = got[0]["reward"]
+	assert_true(r["first_win"], "오늘 첫 승리")
+	assert_eq(c.profile.first_win_day, c.day())
+	var cards := 0
+	var gained := 0
+	for it in r["items"]:
+		if it["kind"] == "cards":
+			cards += it["amount"]
+			assert_true(c.defs.unit_by_id[it["unit_id"]].grade < 4, "전설 없음")
+	for id in c.profile.cards:
+		gained += c.profile.card_count(id) - int(before.get(id, 0))
+	assert_eq(gained, cards, "받은 카드가 프로필에")
+	assert_gte(cards, MatchRewards.card_count(c.meta, result, true), "판 카드 20장 + 첫 승리 상자 카드")
+	var mine := 0
+	for it in r["items"]:
+		if it.get("unit_id", "") == used:
+			mine = it["amount"]
+	assert_gt(mine, 5, "자리 1의 쓴 유닛 우선")
+	got.clear()
+	c.match_reward("", coop, result, false, func(ok: bool, res: Dictionary) -> void: got.append(res))
+	assert_false(got[0]["reward"]["first_win"], "같은 날 두 번째 승리는 상자 없음")
+	var n := 0
+	for it in got[0]["reward"]["items"]:
+		n += it["amount"]
+	assert_eq(n, 20, "협동 30웨이브 승리: (12 + 5) × 1.2")
+	got.clear()
+	c.match_reward("", {}, {"outcome": SimConst.Outcome.LOSE_COUNTER, "wave_reached": 20, "fast_boss_kills": 0, "difficulty": 0}, false,
+		func(ok: bool, res: Dictionary) -> void: got.append(res))
+	n = 0
+	for it in got[0]["reward"]["items"]:
+		n += it["amount"]
+	assert_eq(n, 8, "녹화 설정이 없으면 혼자 판, units 없어도 된다")
+
+
 ## 149 §3: 유물 보너스를 붙인 값을 지급하고 답한다 (화면·광고 2배 기준도 이 값)
 func test_local_match_reward_boosted_by_relics() -> void:
 	var c := _ctx()
+	c.profile.first_win_day = c.day()  # 213 §4 상자 골드는 따로 본다
 	c.profile.facility_levels["gold_wire"] = 5
 	c.profile.facility_levels["probe_card"] = 5
 	var g := c.profile.gold
 	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 10, "fast_boss_kills": 1, "difficulty": 0}
 	var got := []
-	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, _gold_xp(res)]))
 	var expect := MatchRewards.boosted(c.profile, c.meta, MatchRewards.compute(c.meta, result))
 	assert_gt(expect["gold"], MatchRewards.compute(c.meta, result)["gold"])
 	expect["xp"] += c.meta.raw["match_rewards"]["first_match_xp"]  # 189 §2-1: 오늘 첫 판 (유물 보너스 뒤)

@@ -45,8 +45,93 @@ static func first_match_bonus(p: Profile, meta: MetaDefs, day_key: String, rewar
 	return out
 
 
+## 판 끝 결과. units = 자리별 쓴 유닛 id (213 §3: 자기 구역 배치 칸 + 보관함, 겹치면 하나, 전설 제외)
 static func result_from_state(state: MatchState) -> Dictionary:
-	return {"outcome": state.outcome, "wave_reached": state.wave.number, "fast_boss_kills": state.fast_boss_kills, "difficulty": state.difficulty}
+	return {"outcome": state.outcome, "wave_reached": state.wave.number, "fast_boss_kills": state.fast_boss_kills,
+		"difficulty": state.difficulty, "units": used_units(state)}
+
+
+static func used_units(state: MatchState) -> Array:
+	var out := []
+	for seat in state.players.size():
+		var pl: PlayerState = state.players[seat]
+		var ids := []
+		for u: UnitState in pl.tiles.values() + Array(pl.bench):
+			if u != null and u.def.grade < LEGEND_GRADE and not ids.has(u.def.id):
+				ids.append(u.def.id)
+		out.append(ids)
+	return out
+
+
+## 판 보상 카드에서 빠지는 등급 (213 §1: 전설은 코어로 강화)
+const LEGEND_GRADE := 4
+
+
+## 판 보상 카드 수 (213 §2). 웨이브는 골드와 같다: 포기면 깬 웨이브, 5 미만이면 0. 난이도 배율 없음
+static func card_count(meta: MetaDefs, result: Dictionary, coop: bool, forfeit: bool = false) -> int:
+	var r: Dictionary = meta.raw["match_rewards"]
+	var wave: int = result["wave_reached"]
+	if forfeit:
+		wave = maxi(0, wave - 1)
+		if wave < FORFEIT_MIN_CLEARED:
+			return 0
+	var n: int = int(r.get("cards_per_wave_bp", 0)) * wave / 10000
+	if result["outcome"] == SimConst.Outcome.WIN:
+		n += int(r.get("win_cards", 0))
+	if coop:
+		n = n * (10000 + int(r.get("coop_cards_bp", 0))) / 10000
+	return n
+
+
+## 카드 n장을 고른다 (213 §3): 장마다 used_unit_bp 확률로 쓴 유닛 중 하나, 아니면 card_grade_bp 등급의 유닛 하나.
+## 전설은 쓴 유닛에 있어도 빼고, 같은 유닛은 합친다 → [{kind: cards, amount, unit_id}] (BoxOpener.merge 순서)
+static func pick_cards(meta: MetaDefs, defs: Defs, n: int, used: Array, rng: RandomNumberGenerator) -> Array:
+	var r: Dictionary = meta.raw["match_rewards"]
+	var pool := []
+	for id in used:
+		if defs.unit_by_id.has(id) and defs.unit_by_id[id].grade < LEGEND_GRADE and not pool.has(id):
+			pool.append(id)
+	var grade_bp: Array = r["card_grade_bp"]
+	var items := []
+	for i in n:
+		var id: String
+		if not pool.is_empty() and rng.randi_range(0, 9999) < int(r["used_unit_bp"]):
+			id = pool[rng.randi_range(0, pool.size() - 1)]
+		else:
+			var g := _roll_grade(grade_bp, rng)
+			var units: Array = defs.units_by_grade[g]
+			id = units[rng.randi_range(0, units.size() - 1)].id
+		items.append({"kind": "cards", "amount": 1, "unit_id": id})
+	return BoxOpener.merge(items, defs)
+
+
+static func _roll_grade(grade_bp: Array, rng: RandomNumberGenerator) -> int:
+	var x := rng.randi_range(0, 9999)
+	var acc := 0
+	for g in grade_bp.size():
+		acc += int(grade_bp[g])
+		if x < acc:
+			return g
+	return grade_bp.size() - 1
+
+
+## 카드를 프로필에 더한다
+static func grant_cards(p: Profile, items: Array) -> void:
+	for it in items:
+		p.cards[it["unit_id"]] = p.card_count(it["unit_id"]) + int(it["amount"])
+
+
+## 하루 첫 승리 상자 (213 §4): 이긴 판이고 오늘 아직 안 받았으면 first_win 표를 굴려 지급하고 날을 적는다.
+## 받은 아이템(합치지 않은 grant_item 결과)을 돌려준다. 아니면 빈 배열
+static func first_win_items(p: Profile, meta: MetaDefs, defs: Defs, win: bool, day_key: String, rng: RandomNumberGenerator) -> Array:
+	var box: Dictionary = meta.raw["match_rewards"].get("first_win", {})
+	if not win or box.is_empty() or p.first_win_day == day_key:
+		return []
+	p.first_win_day = day_key
+	var out := []
+	for i in int(box["rolls"]):
+		out.append_array(BoxOpener.grant_item(p, meta, defs, BoxOpener.roll_item(box, rng), rng))
+	return out
 
 
 ## 지급. doubled(광고 2배)는 골드만 두 배. 경험치는 패스에 더한다. 실제 지급한 값을 돌려준다

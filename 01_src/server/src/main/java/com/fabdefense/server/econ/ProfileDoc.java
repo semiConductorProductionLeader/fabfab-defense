@@ -46,6 +46,8 @@ public final class ProfileDoc {
     public List<String> emotes = new ArrayList<>();
     /** 하루 첫 판 보너스를 마지막으로 받은 날 YYYY-MM-DD (189 §2-1). 처음 "" */
     public String firstMatchDay = "";
+    /** 하루 첫 승리 상자를 받은 날 YYYY-MM-DD (213 §4). 처음 "" */
+    public String firstWinDay = "";
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -116,6 +118,8 @@ public final class ProfileDoc {
         }
         JsonNode fd = d.get("first_match_day");
         p.firstMatchDay = fd != null && fd.isString() ? fd.asString() : "";
+        JsonNode fw = d.get("first_win_day");
+        p.firstWinDay = fw != null && fw.isString() ? fw.asString() : "";
         return p;
     }
 
@@ -152,6 +156,7 @@ public final class ProfileDoc {
         m.put("mail_claimed", List.copyOf(mailClaimed));
         m.put("emotes", List.copyOf(emotes));
         m.put("first_match_day", firstMatchDay);
+        m.put("first_win_day", firstWinDay);
         return m;
     }
 

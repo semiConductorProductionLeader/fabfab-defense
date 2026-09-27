@@ -140,7 +140,7 @@ func _run(o: Dictionary) -> int:
 		sm.adopted.connect(func(data: Dictionary, _rev: int) -> void:
 			if gold0[0] < 0:
 				gold0[0] = int(data["gold"]))
-		var err := _check_reward(sm, defs, m["match_id"], d, gold0)
+		var err := _check_reward(sm, defs, m["match_id"], d, gold0, true)
 		if err != "":
 			return _result(1, err + " / " + info)
 		info += " wave %d reward ok" % d.sim.state.wave.number
@@ -148,28 +148,48 @@ func _run(o: Dictionary) -> int:
 
 
 ## 녹화를 올려 서버 보상이 기기 계산과 같은지 본다. 같은 요청을 다시 보내면 같은 보상·지급 없음. 오류 글자 또는 ""
-func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array) -> String:
+## 213: 판 카드 수 = 기기 계산 (coop = 협동 판), 전설 없음. 첫 승리 상자는 카드·골드를 더한다
+func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array, coop: bool) -> String:
 	sm.start()
 	var rec := d.finalize_recording().to_dict()
 	var res := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
 	if res.get("ok") != true:
 		return "match_result failed: %s" % res.get("code", "")
 	var meta := MetaDefs.new(DataFiles.load_raw()["meta"])
-	var expect := MatchRewards.compute(meta, MatchRewards.result_from_state(d.sim.state))
+	var result := MatchRewards.result_from_state(d.sim.state)
+	var expect := MatchRewards.compute(meta, result)
 	# 189 §2-1: 새 계정의 첫 판이라 하루 첫 판 보너스가 붙는다 (보상 있는 판만)
 	expect = MatchRewards.first_match_bonus(Profile.new(), meta, "e2e", expect)
-	var got: Dictionary = ServerProtocol.ints(res["reward"])
+	var full: Dictionary = ServerProtocol.ints(res["reward"])
+	var got := full.duplicate()
+	got.erase("items")
+	got.erase("first_win")
 	if got != expect:
 		return "reward %s != device %s" % [got, expect]
+	var cards := 0
+	var box_gold := 0
+	for it in full.get("items", []):
+		if it["kind"] == "cards":
+			cards += int(it["amount"])
+			if defs.unit_by_id[it["unit_id"]].grade >= 4:
+				return "legend card %s" % it
+		elif it["kind"] == "gold":
+			box_gold += int(it["amount"])
+	var want_cards := MatchRewards.card_count(meta, result, coop)
+	var first_win: bool = full.get("first_win", false)
+	if first_win != (result["outcome"] == SimConst.Outcome.WIN):
+		return "first_win %s for outcome %d" % [first_win, result["outcome"]]
+	if cards < want_cards or (not first_win and cards != want_cards):
+		return "cards %d != device %d" % [cards, want_cards]
 	var gold := int(res["data"]["gold"])
-	if gold != gold0[0] + expect["gold"]:
-		return "gold %d != %d + %d" % [gold, gold0[0], expect["gold"]]
+	if gold != gold0[0] + expect["gold"] + box_gold:
+		return "gold %d != %d + %d + %d" % [gold, gold0[0], expect["gold"], box_gold]
 	# 119 §6: 새 계정이 한 판 = 30 − 5 (판이 6분을 넘기면 1개 충전되어 26)
 	var wafers := int(res["data"]["wafers"])
 	if wafers < 25 or wafers > 26:
 		return "wafers %d != 25 after one match" % wafers
 	var again := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
-	if again.get("ok") != true or ServerProtocol.ints(again["reward"]) != expect or int(again["data"]["gold"]) != gold:
+	if again.get("ok") != true or ServerProtocol.ints(again["reward"]) != full or int(again["data"]["gold"]) != gold:
 		return "resend changed reward: %s" % again
 	return ""
 
@@ -244,7 +264,7 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 		if Time.get_ticks_msec() - start > TO_END_TIMEOUT_MS:
 			return _result(1, "solo timeout at turn %d" % d.turn)
 	var gold0 := [int(ad["data"]["gold"])]
-	var err := _check_reward(sm, defs, solo["match_id"], d, gold0)
+	var err := _check_reward(sm, defs, solo["match_id"], d, gold0, false)
 	if err != "":
 		return _result(1, err)
 	return _result(0, "solo turn %d wave %d outcome %d reward ok" % [d.turn, d.sim.state.wave.number, d.sim.state.outcome])

@@ -371,10 +371,21 @@ public final class MetaRules {
 
     // ---- 판 보상 (13 §9, MatchRewards) ----
 
-    /** bonusXp = xp 안에 든 하루 첫 판 보너스 (189 §2-1, 결과 화면 표시용) */
-    public record Reward(long gold, long xp, long bonusXp) {
+    /**
+     * bonusXp = xp 안에 든 하루 첫 판 보너스 (189 §2-1, 결과 화면 표시용). items = 판 카드 + 하루 첫 승리 상자 (213 §5, 이미 지급),
+     * firstWin = 상자를 받았나
+     */
+    public record Reward(long gold, long xp, long bonusXp, List<Map<String, Object>> items, boolean firstWin) {
         public Reward(long gold, long xp) {
             this(gold, xp, 0);
+        }
+
+        public Reward(long gold, long xp, long bonusXp) {
+            this(gold, xp, bonusXp, List.of(), false);
+        }
+
+        public Reward withItems(List<Map<String, Object>> items, boolean firstWin) {
+            return new Reward(gold, xp, bonusXp, List.copyOf(items), firstWin);
         }
 
         public Map<String, Object> toMap() {
@@ -382,6 +393,8 @@ public final class MetaRules {
             m.put("gold", gold);
             m.put("xp", xp);
             m.put("bonus_xp", bonusXp);
+            m.put("items", items);
+            m.put("first_win", firstWin);
             return m;
         }
     }
@@ -389,12 +402,12 @@ public final class MetaRules {
     /** 하루 첫 판 보너스 (189 §2-1, MatchRewards.first_match_bonus): xp > 0이고 오늘 아직이면 + first_match_xp, 날을 적는다 */
     public static Reward firstMatchBonus(ProfileDoc p, MetaData d, String dayKey, Reward r) {
         if (r.xp() <= 0 || dayKey.equals(p.firstMatchDay)) {
-            return new Reward(r.gold(), r.xp(), 0);
+            return new Reward(r.gold(), r.xp(), 0, r.items(), r.firstWin());
         }
         JsonNode b = d.matchRewards().get("first_match_xp");
         long bonus = b == null ? 0 : b.longValue();
         p.firstMatchDay = dayKey;
-        return new Reward(r.gold(), r.xp() + bonus, bonus);
+        return new Reward(r.gold(), r.xp() + bonus, bonus, r.items(), r.firstWin());
     }
 
     public static Reward computeReward(MetaData d, int outcome, long wave, long fastBossKills, int difficulty) {
@@ -409,14 +422,92 @@ public final class MetaRules {
 
     /** 유물 보너스 (149 §3, 151 §2, MatchRewards.boosted): 골드 × (10000 + goldBp) / 10000 (내림), 경험치는 그대로 */
     public static Reward boostReward(ProfileDoc p, MetaData d, Reward reward) {
-        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000, reward.xp(), reward.bonusXp());
+        return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000, reward.xp(), reward.bonusXp(), reward.items(),
+                reward.firstWin());
     }
 
     public static Reward applyReward(ProfileDoc p, MetaData d, long now, Reward reward, boolean doubled) {
         long gold = reward.gold() * (doubled ? 2 : 1);
         p.gold += gold;
         addXp(p, d, now, reward.xp());
-        return new Reward(gold, reward.xp(), reward.bonusXp());
+        return new Reward(gold, reward.xp(), reward.bonusXp(), reward.items(), reward.firstWin());
+    }
+
+    // ---- 판 보상 카드 (213, MatchRewards.card_count·pick_cards·first_win_items) ----
+
+    /** 카드 수 (213 §2). wave = 골드와 같은 값 (포기면 깬 웨이브). 협동이면 × (1 + coop_cards_bp), 내림. 난이도 배율 없음 */
+    public static long cardCount(MetaData d, int outcome, long wave, boolean coop) {
+        JsonNode r = d.matchRewards();
+        long n = r.path("cards_per_wave_bp").asLong(0) * wave / 10000;
+        if (outcome == OUTCOME_WIN) {
+            n += r.path("win_cards").asLong(0);
+        }
+        if (coop) {
+            n = n * (10000 + r.path("coop_cards_bp").asLong(0)) / 10000;
+        }
+        return n;
+    }
+
+    /** 카드 n장 (213 §3): 장마다 used_unit_bp 확률로 쓴 유닛, 아니면 card_grade_bp 등급 유닛. 전설·모르는 id는 빼고, 같은 유닛은 합친다 */
+    public static List<Map<String, Object>> pickCards(MetaData d, long n, List<String> used, RandomGenerator rng) {
+        JsonNode r = d.matchRewards();
+        List<String> pool = new ArrayList<>();
+        for (String id : used) {
+            MetaData.Unit u = d.unit(id);
+            if (u != null && u.grade() < LEGENDARY && !pool.contains(id)) {
+                pool.add(id);
+            }
+        }
+        long usedBp = r.path("used_unit_bp").asLong(0);
+        JsonNode gradeBp = r.get("card_grade_bp");
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (long i = 0; i < n; i++) {
+            String id;
+            if (!pool.isEmpty() && rng.nextInt(0, 10000) < usedBp) {
+                id = pool.get(rng.nextInt(0, pool.size()));
+            } else {
+                List<MetaData.Unit> units = d.unitsOfGrade(rollGrade(gradeBp, rng));
+                id = units.get(rng.nextInt(0, units.size())).id();
+            }
+            counts.merge(id, 1L, Long::sum);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        counts.forEach((id, c) -> out.add(item("cards", c, id)));
+        return out;
+    }
+
+    private static int rollGrade(JsonNode gradeBp, RandomGenerator rng) {
+        int x = rng.nextInt(0, 10000);
+        long acc = 0;
+        for (int g = 0; g < gradeBp.size(); g++) {
+            acc += gradeBp.get(g).longValue();
+            if (x < acc) {
+                return g;
+            }
+        }
+        return gradeBp.size() - 1;
+    }
+
+    public static void grantCards(ProfileDoc p, List<Map<String, Object>> items) {
+        for (Map<String, Object> it : items) {
+            String id = (String) it.get("unit_id");
+            p.cards.put(id, p.cardCount(id) + (Long) it.get("amount"));
+        }
+    }
+
+    /** 하루 첫 승리 상자 (213 §4): 이긴 판이고 오늘 아직이면 first_win 표를 굴려 지급하고 날을 적는다. 아니면 빈 목록 */
+    public static List<Map<String, Object>> firstWinItems(ProfileDoc p, MetaData d, boolean win, String dayKey,
+            RandomGenerator rng) {
+        JsonNode box = d.matchRewards().get("first_win");
+        if (!win || box == null || dayKey.equals(p.firstWinDay)) {
+            return List.of();
+        }
+        p.firstWinDay = dayKey;
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = 0; i < box.get("rolls").intValue(); i++) {
+            out.addAll(grantItem(p, d, rollItem(box, rng), rng));
+        }
+        return out;
     }
 
     // ---- 광고·상품 (13 §10, Shop) ----

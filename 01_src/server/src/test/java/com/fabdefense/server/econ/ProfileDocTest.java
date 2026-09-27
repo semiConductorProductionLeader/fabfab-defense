@@ -131,6 +131,10 @@ class ProfileDocTest {
         assertEquals("2026-09-27", p.toMap().get("first_match_day"));
         assertEquals("", ProfileDoc.fromJson(tree("{\"gold\":1}")).firstMatchDay);
         assertEquals("", ProfileDoc.fromJson(tree("{\"first_match_day\":5}")).firstMatchDay);
+        ProfileDoc w = ProfileDoc.fromJson(tree("{\"gold\":1,\"first_win_day\":\"2026-09-27\"}"));
+        assertEquals("2026-09-27", w.firstWinDay);
+        assertEquals("2026-09-27", w.toMap().get("first_win_day"));
+        assertEquals("", ProfileDoc.fromJson(tree("{\"first_win_day\":5}")).firstWinDay);
     }
 
     @Test
