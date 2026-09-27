@@ -46,8 +46,11 @@ func test_insets_from_rect() -> void:
 	assert_eq(SafeArea.insets_from(Rect2i(0, 0, 1440, 3200), Vector2i(0, 0), Vector2i(1440, 3200)), Vector2.ZERO)
 	assert_eq(SafeArea.insets_from(Rect2i(), Vector2i(0, 0), Vector2i(1440, 3200)), Vector2.ZERO, "빈 영역")
 	assert_eq(SafeArea.insets_from(Rect2i(0, 120, 1440, 3020), Vector2i(0, 0), Vector2i(0, 0)), Vector2.ZERO, "창 크기 0")
+	# 9:16보다 넓은 창(아이패드 1668×2388)은 높이 배율 1920/2388 (keep_width 좌우 여백, 최종 리뷰 I1)
+	var k := 1920.0 / 2388.0
+	assert_eq(SafeArea.insets_from(Rect2i(0, 48, 1668, 2300), Vector2i(0, 0), Vector2i(1668, 2388)), Vector2(ceilf(48 * k), ceilf(40 * k)))
 	# 창이 화면 안에서 옮겨져 있으면 창 기준
-	assert_eq(SafeArea.insets_from(Rect2i(0, 120, 1080, 1800), Vector2i(0, 100), Vector2i(1080, 1820)), Vector2(20, 0))
+	assert_eq(SafeArea.insets_from(Rect2i(0, 120, 1080, 1800), Vector2i(0, 100), Vector2i(1080, 1820)), Vector2(ceilf(20 * 1920.0 / 1820.0), 0), "1080×1820은 9:16보다 넓어 높이 배율")
 
 
 ## 로비: 위 줄·탭 내용은 top만큼 내려가고 탭 줄은 bottom만큼 올라간다. 배경은 화면 전체
@@ -83,6 +86,8 @@ func test_battle_tab_short_with_notch() -> void:
 	var b := l.battle_tab
 	assert_lt(b.hero.position.y + b.hero.size.y, b.random_button.position.y + 1.0)
 	assert_gte(b.hero.position.y, 0.0)
+	assert_lte(b.solo_button.position.y + b.solo_button.size.y, b.size.y, "시작 줄이 탭 안")
+	assert_lte(l.toast.position.y + l.toast.size.y, l.tab_buttons[0].position.y, "토스트는 탭 줄 위")
 
 
 ## App: 로비에 여백을 넘기고, 판은 안전 영역 안 가운데 (모자라면 줄임)
@@ -108,3 +113,27 @@ func test_app_places_screens_in_safe_area() -> void:
 	app.fit_screen(Vector2(1080, 2424))
 	assert_eq(m.scale, Vector2.ONE)
 	assert_eq(m.position, Vector2(0, 252.0), "여백 0이면 전과 같음 (17 §5a)")
+
+
+## 여백이 늦게 들어오면 (안드로이드 첫 프레임) 다시 배치한다 (최종 리뷰 I2)
+func test_app_rechecks_late_insets() -> void:
+	var l := _lobby()
+	app.fit_screen(Vector2(1080, 2400))
+	assert_eq(l.top_bar.position.y, 0.0)
+	SafeArea.override_insets = Vector2(96, 0)
+	app.recheck_insets()
+	assert_eq(l.top_bar.position.y, 96.0)
+
+
+## 판이 줄어도 판 입력(로컬 좌표)이 같은 칸으로 간다
+func test_scaled_match_input_maps_to_local() -> void:
+	SafeArea.override_insets = Vector2(100, 0)
+	var l := _lobby()
+	app.fit_screen(Vector2(1080, 1920))
+	l.battle_tab.solo_button.pressed.emit()
+	var m := app.current as MatchScreen
+	assert_lt(m.scale.x, 1.0)
+	var local := Vector2(540, 1200)
+	var screen_pt: Vector2 = m.get_global_transform() * local
+	assert_almost_eq(m.get_global_transform().affine_inverse() * screen_pt, local, Vector2(0.01, 0.01))
+	assert_true(m.get_global_rect().has_point(screen_pt), "줄인 판 안")

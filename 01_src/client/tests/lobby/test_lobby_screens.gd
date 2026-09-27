@@ -96,7 +96,12 @@ func test_top_bar_layout_and_settings_icon() -> void:
 	for i in l.currency_chips.size():
 		var c := l.currency_chips[i]
 		var ic := l.currency_icons[i]
-		rects.append(c.get_rect().merge(Rect2(c.position + ic.position, ic.size)))
+		var r := c.get_rect().merge(Rect2(c.position + ic.position, ic.size))
+		var kind: String = LobbyModel.CURRENCIES[i]
+		if l.plus_badges.has(kind):
+			var pb: Control = l.plus_badges[kind]
+			r = r.merge(Rect2(c.position + pb.position, pb.size))  # "+"까지 (최종 리뷰 m5)
+		rects.append(r)
 	rects.append(l.settings_button.get_rect())
 	for a in rects.size():
 		assert_true(Rect2(0, 0, 1080, 140).encloses(rects[a]), "%d %s" % [a, rects[a]])

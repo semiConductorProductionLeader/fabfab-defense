@@ -80,9 +80,6 @@ var plus_badges: Dictionary = {}
 ## "+" 막대 두 개 (가로·세로, 원 가운데)
 var diamond_plus_bars: Array[ColorRect] = []
 var _wafer_tick := 0.0
-## 안전 영역 여백 (199 §6)
-var _safe_top := 0.0
-var _safe_bottom := 0.0
 var settings_button: Button
 var tab_buttons: Array[Button] = []
 ## 탭 버튼 자식 아이콘 (157 §2-2): 고른 탭은 크게, 버튼 위로 나옴
@@ -431,8 +428,6 @@ func _place_tab_icon(i: int, selected: bool, held := false) -> void:
 ## 안전 영역 (199 §6-3): 위 줄·탭 내용은 top만큼 내려가고, 탭 줄은 bottom만큼 올라간다 (판은 아래 끝까지). 배경은 화면 전체
 func fit_height(h: float, top: float = 0.0, bottom: float = 0.0) -> void:
 	h = maxf(h, SCREEN.y)
-	_safe_top = top
-	_safe_bottom = bottom
 	size = Vector2(SCREEN.x, h)
 	_bg.size = size
 	ambient.fit(size)
@@ -442,6 +437,7 @@ func fit_height(h: float, top: float = 0.0, bottom: float = 0.0) -> void:
 	for b in tab_buttons:
 		b.position.y = h - 190 - bottom
 	var th := h - 340 - top - bottom
+	toast.position.y = h - 360 - bottom  # 탭 줄 바로 위 (1920·여백 0이면 전의 1560, 최종 리뷰 m1)
 	tab_card.position.y = 140 + top
 	tab_card.size.y = th
 	for t in tabs:

@@ -23,7 +23,8 @@ static func insets() -> Vector2:
 static func insets_from(safe: Rect2i, win_pos: Vector2i, win_size: Vector2i) -> Vector2:
 	if win_size.x <= 0 or win_size.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
 		return Vector2.ZERO
-	var k := VIRTUAL_W / float(win_size.x)
+	# keep_width: 9:16보다 넓은 창(태블릿·폴더블)은 높이에 맞추고 좌우 여백 → 큰 쪽 배율 (최종 리뷰 I1)
+	var k := maxf(VIRTUAL_W / float(win_size.x), FIXED.y / float(win_size.y))
 	var top := clampi(safe.position.y - win_pos.y, 0, win_size.y / 2)
 	var bottom := clampi(win_pos.y + win_size.y - safe.end.y, 0, win_size.y / 2)
 	return Vector2(ceilf(top * k), ceilf(bottom * k))
