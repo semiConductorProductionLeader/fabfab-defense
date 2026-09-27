@@ -48,7 +48,7 @@ func test_new_season_resets() -> void:
 	SeasonPass.claim(p, meta, defs, E, 1, false, _rng())
 	assert_eq(p.pass_state["claimed_free"], [1])
 	SeasonPass.refresh(p, meta, E + D)
-	assert_eq(p.pass_state, {"season": 1, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": []})
+	assert_eq(p.pass_state, {"season": 1, "xp": 0, "premium": false, "claimed_free": [], "claimed_premium": [], "bonus_claimed": 0})
 
 
 func test_clock_back_keeps_state() -> void:
@@ -231,3 +231,57 @@ func test_claim_all_free_only_without_premium() -> void:
 	assert_false(got.is_empty())
 	assert_eq(p.pass_state["claimed_free"], [1, 2])
 	assert_eq(p.pass_state["claimed_premium"], [], "프리미엄 없으면 무료만")
+
+
+## 219 §2: 30단계 뒤 경험치 500마다 보너스 상자 (최대 30)
+func test_bonus_earned_boundaries() -> void:
+	SeasonPass.add_xp(p, meta, E, 2999)
+	assert_eq(SeasonPass.bonus_earned(p, meta, E), 0, "30단계 전")
+	SeasonPass.add_xp(p, meta, E, 1 + 499)
+	assert_eq(SeasonPass.bonus_earned(p, meta, E), 0, "3499")
+	assert_eq(SeasonPass.bonus_progress(p, meta, E), {"xp": 499, "need": 500})
+	SeasonPass.add_xp(p, meta, E, 1)
+	assert_eq(SeasonPass.bonus_earned(p, meta, E), 1, "3500")
+	assert_eq(SeasonPass.bonus_pending(p, meta, E), 1)
+	SeasonPass.add_xp(p, meta, E, 100000)
+	assert_eq(SeasonPass.bonus_earned(p, meta, E), 30, "최대 30")
+	assert_eq(SeasonPass.bonus_progress(p, meta, E), {"xp": 0, "need": 0}, "최대면 need 0")
+
+
+func test_claim_all_opens_bonus_after_tiers() -> void:
+	SeasonPass.add_xp(p, meta, E, 3000 + 1000)
+	var n_tiers := SeasonPass.claimable_count(p, meta, E) - 2
+	assert_eq(n_tiers, 30, "무료 30칸 + 보너스 2")
+	var got := SeasonPass.claim_all(p, meta, defs, E, _rng())
+	assert_eq(p.pass_state["bonus_claimed"], 2)
+	assert_eq(SeasonPass.bonus_pending(p, meta, E), 0)
+	assert_eq(SeasonPass.claimable_count(p, meta, E), 0)
+	assert_gt(got.size(), 30)
+	# 보너스만 남았을 때
+	SeasonPass.add_xp(p, meta, E, 500)
+	var c0 := p.cores
+	var d0 := p.diamonds
+	var bonus := SeasonPass.claim_all(p, meta, defs, E, _rng())
+	assert_eq(bonus.size(), 2, "굴림 2번")
+	for it in bonus:
+		assert_true(it["kind"] in ["gold", "cards"], "코어·다이아 없음")
+	assert_eq([p.cores, p.diamonds], [c0, d0])
+	assert_eq(p.pass_state["bonus_claimed"], 3)
+
+
+func test_bonus_resets_with_season() -> void:
+	SeasonPass.add_xp(p, meta, E, 5000)
+	SeasonPass.claim_all(p, meta, defs, E, _rng())
+	assert_eq(p.pass_state["bonus_claimed"], 4)
+	assert_eq(SeasonPass.bonus_pending(p, meta, E + D), 0)
+	assert_eq(p.pass_state["bonus_claimed"], 0, "새 시즌")
+
+
+func test_bonus_absent_in_old_data() -> void:
+	var raw: Dictionary = meta.raw.duplicate(true)
+	raw["pass"].erase("bonus")
+	var m2 := MetaDefs.new(raw)
+	SeasonPass.add_xp(p, m2, E, 9000)
+	assert_eq(SeasonPass.bonus_earned(p, m2, E), 0)
+	p.pass_state["bonus_claimed"] = 5
+	assert_eq(SeasonPass.bonus_pending(p, meta, E), 7, "받을 수 = 12 − 5")

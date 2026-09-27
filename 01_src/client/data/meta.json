@@ -324,6 +324,12 @@
     "days": 30,
     "tiers": 30,
     "xp_per_tier": 100,
+    "bonus": {"xp": 500, "max": 30, "rolls": 2, "table": [
+      {"item": {"kind": "gold", "min": 200, "max": 400}, "bp": 5000},
+      {"item": {"kind": "cards", "grade": 0, "count": 4}, "bp": 3000},
+      {"item": {"kind": "cards", "grade": 1, "count": 3}, "bp": 1500},
+      {"item": {"kind": "cards", "grade": 2, "count": 2}, "bp": 500}
+    ]},
     "free_cycle": [
       {
         "kind": "gold",

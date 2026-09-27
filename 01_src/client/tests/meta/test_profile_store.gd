@@ -33,7 +33,7 @@ func test_dict_roundtrip() -> void:
 	p.unit_levels["cpu"] = 4
 	p.facility_levels["cleanroom_filter"] = 3
 	p.facility_shards["gold_wire"] = 8
-	p.pass_state = {"season": 2, "xp": 350, "premium": true, "claimed_free": [1, 2], "claimed_premium": [1]}
+	p.pass_state = {"season": 2, "xp": 350, "premium": true, "claimed_free": [1, 2], "claimed_premium": [1], "bonus_claimed": 0}
 	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
 	p.ad_free = true
 	p.starter_pack_bought = true
@@ -196,3 +196,13 @@ func test_attendance_saved() -> void:
 	assert_eq(bad.attendance_day, "")
 	assert_eq(bad.attendance_count, 0)
 	assert_eq(Profile.from_dict({"attendance_count": -4}, meta).attendance_count, 0, "음수는 0")
+
+
+func test_pass_bonus_claimed_saved() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.pass_state["bonus_claimed"], 0)
+	p.pass_state["bonus_claimed"] = 3
+	assert_eq(Profile.from_dict(p.to_dict(), meta).pass_state["bonus_claimed"], 3)
+	assert_eq(Profile.from_dict({"pass": {"season": 0, "xp": 10}}, meta).pass_state["bonus_claimed"], 0, "옛 프로필")
+	assert_eq(Profile.from_dict({"pass": {"bonus_claimed": -2}}, meta).pass_state["bonus_claimed"], 0, "음수")
+	assert_eq(Profile.from_dict({"pass": {"bonus_claimed": "x"}}, meta).pass_state["bonus_claimed"], 0)

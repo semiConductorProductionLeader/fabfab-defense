@@ -343,7 +343,7 @@ func needs_start_login() -> bool:
 const PROGRESS_KEYS := ["gold", "diamonds", "cores", "cards", "unit_levels", "facility_levels", "facility_shards",
 	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day", "first_win_day",
 	"attendance_day", "attendance_count"]
-const PASS_PROGRESS_KEYS := ["xp", "premium", "claimed_free", "claimed_premium"]
+const PASS_PROGRESS_KEYS := ["xp", "premium", "claimed_free", "claimed_premium", "bonus_claimed"]
 
 
 func guest_has_progress() -> bool:
