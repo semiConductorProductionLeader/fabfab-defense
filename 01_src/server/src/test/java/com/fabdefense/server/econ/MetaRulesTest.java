@@ -442,11 +442,12 @@ class MetaRulesTest {
 
     @Test
     void matchRewardFormula() {
-        // 189 §2: 웨이브당 3, 승리 10 (승리 판은 그대로 100)
-        assertEquals(new MetaRules.Reward(100, 30), MetaRules.computeReward(D, 2, 10, 0, 0));
-        assertEquals(new MetaRules.Reward(150, 30), MetaRules.computeReward(D, 2, 10, 0, 1));
-        assertEquals(new MetaRules.Reward((300 + 300 + 200) * 3 / 2, 100), MetaRules.computeReward(D, 1, 30, 2, 1));
-        assertEquals(new MetaRules.Reward(600, 100), MetaRules.computeReward(D, 1, 30, 0, 0));
+        // 211 §5: 골드 식 그대로 (웨이브당 10·승리 300·빠른 처치 100), 경험치 웨이브당 2·승리 10
+        assertEquals(new MetaRules.Reward(100, 20), MetaRules.computeReward(D, 2, 10, 0, 0));
+        assertEquals(new MetaRules.Reward(150, 20), MetaRules.computeReward(D, 2, 10, 0, 1));
+        assertEquals(new MetaRules.Reward((500 + 300 + 200) * 3 / 2, 110), MetaRules.computeReward(D, 1, 50, 2, 1));
+        assertEquals(new MetaRules.Reward(1300, 110), MetaRules.computeReward(D, 1, 50, 5, 0));
+        assertEquals(new MetaRules.Reward(800, 110), MetaRules.computeReward(D, 1, 50, 0, 0));
     }
 
     /** 189 §2-1: 하루 첫 판 보너스 — 보상이 있는 판만, 하루 한 번 (클라이언트 MatchRewards.first_match_bonus) */
@@ -456,10 +457,10 @@ class MetaRulesTest {
         MetaRules.Reward r = new MetaRules.Reward(100, 60);
         assertEquals(new MetaRules.Reward(0, 0, 0), MetaRules.firstMatchBonus(p, D, "2026-09-27", new MetaRules.Reward(0, 0)));
         assertEquals("", p.firstMatchDay, "보상 없는 판은 안 센다");
-        assertEquals(new MetaRules.Reward(100, 110, 50), MetaRules.firstMatchBonus(p, D, "2026-09-27", r));
+        assertEquals(new MetaRules.Reward(100, 130, 70), MetaRules.firstMatchBonus(p, D, "2026-09-27", r)); // 211 §5: +70
         assertEquals("2026-09-27", p.firstMatchDay);
         assertEquals(new MetaRules.Reward(100, 60, 0), MetaRules.firstMatchBonus(p, D, "2026-09-27", r), "같은 날 두 번째");
-        assertEquals(50, MetaRules.firstMatchBonus(p, D, "2026-09-28", r).bonusXp(), "날이 바뀜");
+        assertEquals(70, MetaRules.firstMatchBonus(p, D, "2026-09-28", r).bonusXp(), "날이 바뀜");
         Map<String, Object> m = new MetaRules.Reward(1, 2, 3).toMap();
         assertEquals(Map.of("gold", 1L, "xp", 2L, "bonus_xp", 3L, "items", List.of(), "first_win", false), m);
         assertEquals(new MetaRules.Reward(200, 110, 50),

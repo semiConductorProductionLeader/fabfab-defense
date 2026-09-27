@@ -20,9 +20,10 @@ func _res(outcome: int, wave: int, fast: int = 0, diff: int = 0) -> Dictionary:
 
 
 func test_reward_formula() -> void:
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 30)), {"gold": 600, "xp": 100}, "189 §2: 승리 판은 그대로 1단계 (3 × 30 + 10)")
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 180, "xp": 36})
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 400, "xp": 60}, "189 §2: 웨이브당 3")
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 50, 5)), {"gold": 1300, "xp": 110}, "211 §5: 골드 식 그대로 (10 × 50 + 300 + 100 × 5), 경험치 2 × 50 + 10")
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 50)), {"gold": 800, "xp": 110})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 180, "xp": 24})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 400, "xp": 40}, "211 §5: 경험치 웨이브당 2")
 	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 0)), {"gold": 0, "xp": 0})
 
 
@@ -64,11 +65,11 @@ func test_boosted_by_relics() -> void:
 func test_first_match_bonus() -> void:
 	var r := {"gold": 100, "xp": 60}
 	var b := MatchRewards.first_match_bonus(p, meta, "2026-09-27", r)
-	assert_eq(b, {"gold": 100, "xp": 110, "bonus_xp": 50})
+	assert_eq(b, {"gold": 100, "xp": 130, "bonus_xp": 70}, "211 §5: 첫 판 +70")
 	assert_eq(r, {"gold": 100, "xp": 60}, "원본은 그대로")
 	assert_eq(p.first_match_day, "2026-09-27")
 	assert_eq(MatchRewards.first_match_bonus(p, meta, "2026-09-27", r), {"gold": 100, "xp": 60, "bonus_xp": 0}, "같은 날 두 번째")
-	assert_eq(MatchRewards.first_match_bonus(p, meta, "2026-09-28", r)["bonus_xp"], 50, "날이 바뀜")
+	assert_eq(MatchRewards.first_match_bonus(p, meta, "2026-09-28", r)["bonus_xp"], 70, "날이 바뀜")
 
 
 func test_first_match_bonus_skips_empty_reward() -> void:

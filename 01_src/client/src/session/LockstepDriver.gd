@@ -89,9 +89,9 @@ func rejoin(snapshot: Dictionary, defs: Defs, p_local_player: int, p_transport: 
 	_send_empty_until(_next_send + delay_turns)
 
 
-## 한 턴 = 턴을 시작할 때의 speed만큼 step_tick. 명령은 첫 틱에만 (구현사항 11 §2).
+## 한 턴 = 턴을 시작할 때의 speed × turn_ticks_per_speed만큼 step_tick. 명령은 첫 틱에만 (구현사항 11 §2, 211 §2).
 static func execute_turn(p_sim: Simulation, commands: Array, events_out: Array) -> void:
-	var n := p_sim.state.speed
+	var n := p_sim.state.speed * p_sim.defs.rules.turn_ticks_per_speed
 	for i in n:
 		if p_sim.state.outcome != SimConst.Outcome.NONE:
 			return

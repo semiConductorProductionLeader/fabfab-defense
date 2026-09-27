@@ -57,17 +57,26 @@ func _check_early(solo: bool) -> void:
 	assert_gt(bot.wave_kills.get(1, 0) * 10, bot.wave_spawned.get(1, 1) * 9, "1웨이브 적 90% 넘게 처치: " + bot.summary())
 
 
-## 115 §2: 커먼 11·언커먼 10 (전설 6)이면 봇도 최종 보스까지 깬다.
-## 봇은 전설을 거의 만들지 못해 결과를 가르는 것은 커먼·언커먼 레벨이다 (최종 리뷰 I-1) — 전설 세기는 이 테스트가 재지 않는다
-func test_common_eleven_profile_clears_game() -> void:
-	var bot := BalanceBot.new(BalanceBot.config(1, true, 1, 0, [11, 10, 8, 7, 6]), TestSim.defs())
-	bot.run(30)
-	assert_eq(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())
+## 211 §3: 강화를 안 한 새 계정(레벨 1)은 20웨이브 보스 안팎에서 멈춘다 (10l 전에는 봇도 27~30웨이브, 사람은 30웨이브를 깼다)
+func test_no_upgrade_profile_stops_around_wave_20() -> void:
+	var bot := BalanceBot.new(BalanceBot.config(1, true), TestSim.defs())
+	bot.run()
+	assert_ne(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())
+	assert_between(bot.sim.state.wave.number, 15, 22, bot.summary())
 
 
-## 115 §2: 초반 유저(커먼 8·전설 1)는 최종 보스에서 막힌다 — 강화할 이유. 30웨이브 도달은 시드 1 기준 (시드 5는 29웨이브, 최종 리뷰 I-2)
-func test_beginner_profile_stops_at_final_boss() -> void:
+## 211 §3: 초반 유저(커먼 8·전설 1)는 25~30웨이브 — 30웨이브 보스(사령관)까지 가지 못한다. 시드 1 기준 (변화 감지용)
+func test_beginner_profile_stops_before_wave_30_boss() -> void:
 	var bot := BalanceBot.new(BalanceBot.config(1, true, 1, 0, [8, 6, 4, 2, 1]), TestSim.defs())
-	bot.run(30)
-	assert_eq(bot.sim.state.wave.number, 30, bot.summary())
-	assert_eq(bot.sim.state.outcome, SimConst.Outcome.LOSE_BOSS_TIMEOUT, bot.summary())
+	bot.run()
+	assert_ne(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())
+	assert_between(bot.sim.state.wave.number, 25, 30, bot.summary())
+
+
+## 211 §3: 많이 키운 계정(커먼 18·전설 11)은 봇도 50웨이브 최종 보스까지 깬다.
+## 봇은 전설을 거의 만들지 못해 결과를 가르는 것은 커먼·언커먼 레벨이다 (115 최종 리뷰 I-1)
+func test_high_profile_clears_fifty_waves() -> void:
+	var bot := BalanceBot.new(BalanceBot.config(1, true, 1, 0, [18, 17, 15, 13, 11]), TestSim.defs())
+	bot.run()
+	assert_eq(bot.sim.state.wave.number, 50, bot.summary())
+	assert_eq(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())

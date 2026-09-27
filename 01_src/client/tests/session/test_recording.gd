@@ -27,7 +27,7 @@ func _record_random(turns: int, seed_value: int = 99) -> Array:
 
 func test_execute_turn_runs_speed_ticks_commands_on_first() -> void:
 	var sim := TestSim.make(5, true)
-	assert_eq(sim.state.speed, 2)
+	assert_eq(sim.state.speed, 1, "211 §2: 기본 배속 1 = 턴마다 2틱")
 	var ev := []
 	LockstepDriver.execute_turn(sim, [Cmd.make(Cmd.SPIN_SLOT, 0, 0)], ev)
 	assert_eq(sim.state.tick, 2)

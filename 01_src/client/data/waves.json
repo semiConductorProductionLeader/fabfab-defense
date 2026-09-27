@@ -233,7 +233,7 @@
     "wave": 11,
     "source_wave": 11,
     "is_boss": false,
-    "hp_bp": 17000,
+    "hp_bp": 17800,
     "entries": [
       {
         "enemy": "basic",
@@ -265,7 +265,7 @@
     "wave": 12,
     "source_wave": 12,
     "is_boss": false,
-    "hp_bp": 17700,
+    "hp_bp": 19500,
     "entries": [
       {
         "enemy": "basic",
@@ -297,7 +297,7 @@
     "wave": 13,
     "source_wave": 13,
     "is_boss": false,
-    "hp_bp": 18400,
+    "hp_bp": 21200,
     "entries": [
       {
         "enemy": "basic",
@@ -329,7 +329,7 @@
     "wave": 14,
     "source_wave": 14,
     "is_boss": false,
-    "hp_bp": 19100,
+    "hp_bp": 22900,
     "entries": [
       {
         "enemy": "basic",
@@ -361,7 +361,7 @@
     "wave": 15,
     "source_wave": 15,
     "is_boss": false,
-    "hp_bp": 19800,
+    "hp_bp": 24800,
     "entries": [
       {
         "enemy": "basic",
@@ -393,7 +393,7 @@
     "wave": 16,
     "source_wave": 16,
     "is_boss": false,
-    "hp_bp": 20500,
+    "hp_bp": 26600,
     "entries": [
       {
         "enemy": "basic",
@@ -425,7 +425,7 @@
     "wave": 17,
     "source_wave": 17,
     "is_boss": false,
-    "hp_bp": 21200,
+    "hp_bp": 28600,
     "entries": [
       {
         "enemy": "basic",
@@ -457,7 +457,7 @@
     "wave": 18,
     "source_wave": 18,
     "is_boss": false,
-    "hp_bp": 21900,
+    "hp_bp": 30700,
     "entries": [
       {
         "enemy": "basic",
@@ -489,7 +489,7 @@
     "wave": 19,
     "source_wave": 19,
     "is_boss": false,
-    "hp_bp": 22600,
+    "hp_bp": 32800,
     "entries": [
       {
         "enemy": "basic",
@@ -521,7 +521,7 @@
     "wave": 20,
     "source_wave": 20,
     "is_boss": true,
-    "hp_bp": 23300,
+    "hp_bp": 29000,
     "entries": [
       {
         "enemy": "boss_splitter",
@@ -535,7 +535,7 @@
     "wave": 21,
     "source_wave": 22,
     "is_boss": false,
-    "hp_bp": 27200,
+    "hp_bp": 42200,
     "entries": [
       {
         "enemy": "fast",
@@ -567,7 +567,7 @@
     "wave": 22,
     "source_wave": 24,
     "is_boss": false,
-    "hp_bp": 31300,
+    "hp_bp": 50100,
     "entries": [
       {
         "enemy": "fast",
@@ -593,7 +593,7 @@
     "wave": 23,
     "source_wave": 26,
     "is_boss": false,
-    "hp_bp": 35800,
+    "hp_bp": 59100,
     "entries": [
       {
         "enemy": "fast",
@@ -625,7 +625,7 @@
     "wave": 24,
     "source_wave": 28,
     "is_boss": false,
-    "hp_bp": 40500,
+    "hp_bp": 68800,
     "entries": [
       {
         "enemy": "fast",
@@ -663,7 +663,7 @@
     "wave": 25,
     "source_wave": 31,
     "is_boss": false,
-    "hp_bp": 46500,
+    "hp_bp": 81400,
     "entries": [
       {
         "enemy": "fast",
@@ -689,7 +689,7 @@
     "wave": 26,
     "source_wave": 33,
     "is_boss": false,
-    "hp_bp": 51800,
+    "hp_bp": 93200,
     "entries": [
       {
         "enemy": "fast",
@@ -715,7 +715,7 @@
     "wave": 27,
     "source_wave": 35,
     "is_boss": false,
-    "hp_bp": 57500,
+    "hp_bp": 106400,
     "entries": [
       {
         "enemy": "fast",
@@ -747,7 +747,7 @@
     "wave": 28,
     "source_wave": 37,
     "is_boss": false,
-    "hp_bp": 63400,
+    "hp_bp": 120500,
     "entries": [
       {
         "enemy": "fast",
@@ -773,7 +773,7 @@
     "wave": 29,
     "source_wave": 38,
     "is_boss": false,
-    "hp_bp": 68200,
+    "hp_bp": 133000,
     "entries": [
       {
         "enemy": "fast",
@@ -809,15 +809,661 @@
   },
   {
     "wave": 30,
+    "source_wave": 0,
+    "is_boss": true,
+    "hp_bp": 66000,
+    "entries": [
+      {
+        "enemy": "boss_commander",
+        "count": 3,
+        "interval_ms": 10000,
+        "delay_ms": 2000
+      }
+    ]
+  },
+  {
+    "wave": 31,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 146600,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 14,
+        "interval_ms": 4153,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 30,
+        "interval_ms": 1793,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 10,
+        "interval_ms": 5666,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 32,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 154000,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 36,
+        "interval_ms": 1485,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "carrier",
+        "count": 4,
+        "interval_ms": 16000,
+        "delay_ms": 6000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 33,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 161700,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 16,
+        "interval_ms": 3600,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 26,
+        "interval_ms": 2080,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 12,
+        "interval_ms": 4636,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "carrier",
+        "count": 3,
+        "interval_ms": 23000,
+        "delay_ms": 8000
+      },
+      {
+        "enemy": "tank",
+        "count": 6,
+        "interval_ms": 9800,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 34,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 169700,
+    "entries": [
+      {
+        "enemy": "basic",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 34,
+        "interval_ms": 1590,
+        "delay_ms": 1500
+      },
+      {
+        "enemy": "overheat",
+        "count": 8,
+        "interval_ms": 7285,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 10,
+        "interval_ms": 5444,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 35,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 178200,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 12,
+        "interval_ms": 4909,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 24,
+        "interval_ms": 2260,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 14,
+        "interval_ms": 3923,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "carrier",
+        "count": 5,
+        "interval_ms": 12000,
+        "delay_ms": 6000
+      },
+      {
+        "enemy": "tank",
+        "count": 6,
+        "interval_ms": 9800,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 36,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 187100,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 14,
+        "interval_ms": 4153,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 30,
+        "interval_ms": 1793,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 10,
+        "interval_ms": 5666,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 37,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 196500,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 36,
+        "interval_ms": 1485,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "carrier",
+        "count": 4,
+        "interval_ms": 16000,
+        "delay_ms": 6000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 38,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 206300,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 16,
+        "interval_ms": 3600,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 26,
+        "interval_ms": 2080,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 12,
+        "interval_ms": 4636,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "carrier",
+        "count": 3,
+        "interval_ms": 23000,
+        "delay_ms": 8000
+      },
+      {
+        "enemy": "tank",
+        "count": 6,
+        "interval_ms": 9800,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 39,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 216600,
+    "entries": [
+      {
+        "enemy": "basic",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 34,
+        "interval_ms": 1590,
+        "delay_ms": 1500
+      },
+      {
+        "enemy": "overheat",
+        "count": 8,
+        "interval_ms": 7285,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 10,
+        "interval_ms": 5444,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 40,
     "source_wave": 40,
     "is_boss": true,
-    "hp_bp": 37300,
+    "hp_bp": 85000,
     "entries": [
       {
         "enemy": "boss_hacker",
         "count": 4,
         "interval_ms": 10000,
         "delay_ms": 2000
+      }
+    ]
+  },
+  {
+    "wave": 41,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 238800,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 14,
+        "interval_ms": 4153,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 30,
+        "interval_ms": 1793,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 10,
+        "interval_ms": 5666,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 42,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 250800,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 36,
+        "interval_ms": 1485,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "carrier",
+        "count": 4,
+        "interval_ms": 16000,
+        "delay_ms": 6000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 43,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 263300,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 16,
+        "interval_ms": 3600,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 26,
+        "interval_ms": 2080,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 12,
+        "interval_ms": 4636,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "carrier",
+        "count": 3,
+        "interval_ms": 23000,
+        "delay_ms": 8000
+      },
+      {
+        "enemy": "tank",
+        "count": 6,
+        "interval_ms": 9800,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 44,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 276500,
+    "entries": [
+      {
+        "enemy": "basic",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 34,
+        "interval_ms": 1590,
+        "delay_ms": 1500
+      },
+      {
+        "enemy": "overheat",
+        "count": 8,
+        "interval_ms": 7285,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 10,
+        "interval_ms": 5444,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 45,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 290300,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 12,
+        "interval_ms": 4909,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 24,
+        "interval_ms": 2260,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 14,
+        "interval_ms": 3923,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "carrier",
+        "count": 5,
+        "interval_ms": 12000,
+        "delay_ms": 6000
+      },
+      {
+        "enemy": "tank",
+        "count": 6,
+        "interval_ms": 9800,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 46,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 304800,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 14,
+        "interval_ms": 4153,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 30,
+        "interval_ms": 1793,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 10,
+        "interval_ms": 5666,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 47,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 320100,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 36,
+        "interval_ms": 1485,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "carrier",
+        "count": 4,
+        "interval_ms": 16000,
+        "delay_ms": 6000
+      },
+      {
+        "enemy": "tank",
+        "count": 8,
+        "interval_ms": 7000,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 48,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 336100,
+    "entries": [
+      {
+        "enemy": "fast",
+        "count": 16,
+        "interval_ms": 3600,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 26,
+        "interval_ms": 2080,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "overheat",
+        "count": 12,
+        "interval_ms": 4636,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "carrier",
+        "count": 3,
+        "interval_ms": 23000,
+        "delay_ms": 8000
+      },
+      {
+        "enemy": "tank",
+        "count": 6,
+        "interval_ms": 9800,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 49,
+    "source_wave": 0,
+    "is_boss": false,
+    "hp_bp": 352900,
+    "entries": [
+      {
+        "enemy": "basic",
+        "count": 10,
+        "interval_ms": 6000,
+        "delay_ms": 0
+      },
+      {
+        "enemy": "elite",
+        "count": 34,
+        "interval_ms": 1590,
+        "delay_ms": 1500
+      },
+      {
+        "enemy": "overheat",
+        "count": 8,
+        "interval_ms": 7285,
+        "delay_ms": 3000
+      },
+      {
+        "enemy": "tank",
+        "count": 10,
+        "interval_ms": 5444,
+        "delay_ms": 5000
+      }
+    ]
+  },
+  {
+    "wave": 50,
+    "source_wave": 0,
+    "is_boss": true,
+    "hp_bp": 90000,
+    "entries": [
+      {
+        "enemy": "boss_hacker",
+        "count": 3,
+        "interval_ms": 10000,
+        "delay_ms": 2000
+      },
+      {
+        "enemy": "boss_commander",
+        "count": 2,
+        "interval_ms": 10000,
+        "delay_ms": 7000
       }
     ]
   }

@@ -9,15 +9,18 @@ enum { PAST, NOW, NEXT }
 const Y := 1852.0
 const TRACK_X0 := 76.0
 const TRACK_X1 := 990.0
-const LINE_H := 6.0
+const LINE_H := 4.0
 const LINE := Color(1, 1, 1, 0.15)
 const DONE := Color("7be07b")
 const NEXT_COLOR := Color(1, 1, 1, 0.28)
-const DOT_R := 7.0
-const NOW_R := 10.0
-const NEXT_R := 6.0
-const BOSS_R := 20.0
-const BOSS_ICON := 40
+## 50웨이브(211 §4)가 들어가게 줄인 크기 (10h 30웨이브 때 선 6, 점 7·10·6·20·40)
+const DOT_R := 6.0
+const NOW_R := 7.0
+const NEXT_R := 4.0
+const BOSS_R := 18.0
+const BOSS_ICON := 34
+## 보스 마디 양옆 간격은 보통 간격의 이만큼 (보스 동그라미가 이웃 점을 덮지 않게, 211 §4)
+const BOSS_GAP_W := 1.9
 const FLAG_PX := 64
 const FLAG_OUT := 12.0
 ## 지금 마디 고리가 한 번 퍼지는 시간 (연출만, 판 배속과 무관)
@@ -32,6 +35,8 @@ var total := 0
 var bosses: Array = []
 var time := 0.0
 var _layer: Control
+## 웨이브 w의 x = _xs[w − 1] (refresh에서 다시 잰다)
+var _xs: PackedFloat32Array = []
 
 
 func _init() -> void:
@@ -53,9 +58,23 @@ func node_count() -> int:
 
 
 func node_x(wave: int) -> float:
-	if total <= 1:
+	if total <= 1 or _xs.size() != total:
 		return TRACK_X0
-	return TRACK_X0 + (TRACK_X1 - TRACK_X0) * (wave - 1) / float(total - 1)
+	return _xs[clampi(wave, 1, total) - 1]
+
+
+## 마디 x: 이웃 마디 사이 간격은 1, 한쪽이 보스면 BOSS_GAP_W — 그 비율로 TRACK_X0..X1을 나눈다
+func _layout() -> void:
+	_xs.resize(maxi(0, total))
+	if total <= 1:
+		if total == 1:
+			_xs[0] = TRACK_X0
+		return
+	var acc := [0.0]
+	for wv in range(1, total):
+		acc.append(acc[-1] + (BOSS_GAP_W if is_boss(wv) or is_boss(wv + 1) else 1.0))
+	for i in total:
+		_xs[i] = TRACK_X0 + (TRACK_X1 - TRACK_X0) * acc[i] / acc[-1]
 
 
 func is_boss(wave: int) -> bool:
@@ -80,6 +99,7 @@ func refresh(wave: int, wave_total: int, boss_waves: Array) -> void:
 		total = wave_total
 		bosses = boss_waves.duplicate()
 		current = w
+		_layout()
 		_build_bosses()
 	elif w == current:
 		return

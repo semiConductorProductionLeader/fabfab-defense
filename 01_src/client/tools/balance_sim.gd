@@ -1,6 +1,6 @@
 extends SceneTree
 ## 밸런스 확인 (구현사항 111 §4): BalanceBot으로 판을 돌려 웨이브별 기록을 찍는다.
-## 사용: Godot --headless --path . -s tools/balance_sim.gd -- [--solo] [--levels=1] [--grades=13,11,9,7,5] [--diff=0] [--seeds=1,2,3] [--max=30]
+## 사용: Godot --headless --path . -s tools/balance_sim.gd -- [--solo] [--levels=1] [--grades=13,11,9,7,5] [--diff=0] [--seeds=1,2,3] [--max=50]
 ## --grades: 등급(커먼·언커먼·레어·유니크·전설)마다 레벨
 
 
@@ -9,7 +9,7 @@ func _init() -> void:
 	var levels := 1
 	var diff := 0
 	var seeds := [1, 2, 3]
-	var max_wave := 30
+	var max_wave := -1
 	var grades := []
 	for a in OS.get_cmdline_user_args():
 		if a == "--solo": solo = true
