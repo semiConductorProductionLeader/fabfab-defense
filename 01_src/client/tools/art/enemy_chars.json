@@ -6,13 +6,13 @@
   "basic": "little round sky blue spy robot with a black eye mask painted over its two round eyes, a small antenna and stubby metal arms and legs, fully robotic, no cape, no human face",
   "fast": "tiny speedy runner robot with a round orange body, white racing stripe, one big eye and little sneaker feet",
   "tank": "chubby armored robot with a round grey steel body, a small round shield and sleepy half-closed eyes",
-  "elite": "little purple armored cube robot with a glowing green visor screen face and a red headband tied around its box head, stubby metal arms and legs, fully robotic, no human face",
+  "elite": "little purple armored cube robot with a glowing green visor screen face and a red headband tied around its box head, stubby metal arms and legs, fully robotic, no human face, standing and facing straight toward the viewer, symmetrical front view",
   "overheat": "little red boiler robot puffing steam from its head, glowing orange vents and rosy cheeks",
-  "carrier": "small boxy robot carrying a big green container pod on its back, tiny stubby legs",
+  "carrier": "small boxy robot carrying a big green container pod on its back, tiny stubby legs, standing and facing straight toward the viewer, symmetrical front view",
   "boss_scout": "big recon robot with a satellite dish on its head and one big red eye, grey and yellow",
-  "boss_splitter": "big magenta robot made of stacked cube blocks with glowing pink seams",
+  "boss_splitter": "big magenta robot made of stacked cube blocks with glowing pink seams, standing and facing straight toward the viewer, symmetrical front view",
   "boss_mini": "tiny magenta cube robot with glowing pink seams, a fragment of a bigger block robot",
   "boss_commander": "big square gold robot commander with a cute face on its green screen showing two big glowing eyes and a confident smile, a tiny crown on its box head, red shoulder lights and stubby metal arms and legs, fully robotic, no cape, no human face",
-  "boss_hacker": "big violet laptop computer creature with a mischievous grinning face on its open screen, tiny metal arms holding a glowing purple keyboard, stubby legs, fully robotic, no hood, no human face"
+  "boss_hacker": "big violet laptop computer creature with a mischievous grinning face on its open screen, tiny metal arms holding a glowing purple keyboard, stubby legs, fully robotic, no hood, no human face, standing and facing straight toward the viewer, symmetrical front view"
  }
 }

@@ -13,9 +13,20 @@
 | `pack_ui_skin.py <원본> <결과> [축소]` | `create_ui_asset` 패널 → 9분할 UI 스킨 (배경 지움·여백 측정·가운데 평탄화, 39 §2-2). 생성 인자는 `ui_skin.json` |
 | `pack_fx_sheet.py <name> <job_id> <n>` | `animate_image` 결과 n장 → `assets/sprites/fx/<name>.png` |
 
+## 10t 앞모습 바로잡기 (2026-09-28, 228 §2-1, 설명 끝에 "standing and facing straight toward the viewer, symmetrical front view")
+
+남쪽 줄이 비스듬하던 4종을 다시 만듦. 지금 쓰는 시트.
+
+| 적 | character_id | 옛 id |
+|----|--------------|-------|
+| boss_splitter | `cac61037-9f4b-4563-9a59-2d5354cec5ba` | `22cb536c-…` (7c) |
+| carrier | `799d7d97-6e28-46ee-afd7-07e0f9d36595` | `fb1aeea5-…` (7c) |
+| boss_hacker | `c75c95c1-1439-4336-8680-41b242cc10bd` | `6edf3b68-…` (10t) |
+| elite | `171f7d00-371c-4f2e-ab9b-cfc8130ff92b` | `5bd9d7c1-…` (10t) |
+
 ## 10t 적 4종 다시 만듦 (2026-09-28, 228 §2, 사람 얼굴 없는 로봇 사물, 같은 생성 방식)
 
-지금 쓰는 시트 (나머지 7종은 아래 7c 그대로). `characters.json`과 같다.
+basic·boss_commander는 지금 쓰는 시트, elite·boss_hacker는 위 앞모습으로 다시 바뀜 (나머지는 아래 7c 그대로). `characters.json`과 같다.
 
 | 적 | character_id |
 |----|--------------|
