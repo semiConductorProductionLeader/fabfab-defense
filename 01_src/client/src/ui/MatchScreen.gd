@@ -698,6 +698,7 @@ func _build_overlays() -> void:
 	recipe_overlay = RecipeOverlay.new()
 	recipe_overlay.setup(vd)
 	upgrade_overlay = UpgradeOverlay.new()
+	upgrade_overlay.setup(vd, defs)  # 등급 대표 유닛 얼굴 (232 §3-1)
 	emote_picker = EmotePicker.new()
 	result_overlay = ResultOverlay.new()
 	menu = MatchMenuOverlay.new()

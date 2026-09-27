@@ -70,8 +70,10 @@ BONUS_SKILL,{name} 해금,Unlock {name},{name} 解放
 BONUS_SHORT,{what} +{pct}%,{what} +{pct}%,{what} +{pct}%
 DETAIL_BONUS,레벨 보너스,Level bonuses,レベルボーナス
 UPGRADE_LEVEL,{lv}/{max}단계,Lv {lv}/{max},Lv {lv}/{max}
-UPGRADE_COST,칩 {n},{n} chips,チップ {n}
 UPGRADE_MAX,최대,Max,最大
+UPGRADE_EFFECT,데미지 +{a}% → +{b}%,Damage +{a}% → +{b}%,ダメージ +{a}% → +{b}%
+UPGRADE_EFFECT_MAX,데미지 +{a}%,Damage +{a}%,ダメージ +{a}%
+UPGRADE_MAX_STAMP,MAX,MAX,MAX
 CHIPS,보유 칩 {n},Chips {n},所持チップ {n}
 CHIP_DRAW,칩 뽑기 {n},Draw chips {n},チップ抽選 {n}
 CHIP_DRAWN,+{n} 칩!,+{n} chips!,+{n} チップ!
