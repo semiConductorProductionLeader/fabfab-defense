@@ -79,7 +79,7 @@ HACKED,해킹!,Hacked!,ハッキング！
 TIME_SEC,{n}초,{n}s,{n}秒
 FAST_SEC,빠른 처치 {n}초,Fast kill {n}s,速攻撃破 {n}秒
 WAITING_PARTNER,동료 기다리는 중…,Waiting for partner…,仲間を待っています…
-RECONNECT_WAIT,동료 재접속 대기 {n}초,Waiting for partner to reconnect {n}s,仲間の再接続待ち {n}秒
+RECONNECT_WAIT,동료 연결 끊김 · 대신 지키는 중 {n}초,Partner disconnected · covering for them {n}s,仲間が切断 · 代わりに防衛中 {n}秒
 PARTNER_LEFT,동료가 나갔습니다,Your partner left,仲間が退出しました
 PARTNER,동료,Partner,パートナー
 PARTNER_OUT,동료 나감,Partner left,パートナー離脱

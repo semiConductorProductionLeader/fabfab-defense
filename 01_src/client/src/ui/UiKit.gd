@@ -45,6 +45,48 @@ static func fit_wrap(l: Label, base: int, h: float) -> void:
 	l.size = Vector2(l.size.x, maxf(h, l.get_minimum_size().y))
 
 
+## 카드 이름 (205 §2-2, 로비 카드만 — 판 화면은 쓰지 않는다): 한 줄로 fs(base)에서 one_min(실제 px)까지 줄여
+## 칸 폭에 들면 한 줄. 안 들면 두 줄(단어 사이)로 fs(base)에서 MIN_FONT까지 줄여 높이 h 안에. 그래도 넘치면 두 줄에서 자른다
+## tight: 두 줄일 때 줄 사이를 글자 크기 × tight만큼 당긴다 (글꼴 높이는 대체 글꼴까지 쳐서 위아래 여백이 크다)
+static func fit_name(l: Label, base: int, one_min: int, h: float, tight: float = 0.0) -> void:
+	var w: float = l.get_meta(&"box_w", l.size.x)
+	var font := l.get_theme_font(&"font")
+	var fs := UiTheme.fs(base)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.max_lines_visible = -1
+	l.clip_text = true
+	while fs > one_min and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w:
+		fs = maxi(one_min, fs - 2)
+	l.add_theme_font_size_override("font_size", fs)
+	l.size = Vector2(w, h)
+	if font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w:
+		return
+	# 두 줄: Label 재기(get_line_count·최소 크기)는 트리 밖에서 맞지 않아 글꼴 문단(TextParagraph)으로 잰다
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = false
+	fs = UiTheme.fs(base)
+	while fs > UiButton.MIN_FONT and not two_lines_fit(l.text, font, fs, w, h, -roundi(fs * tight)):
+		fs = maxi(UiButton.MIN_FONT, fs - 2)
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_constant_override("line_spacing", -roundi(fs * tight))
+	l.max_lines_visible = 2
+	l.size = Vector2(w, h)
+
+
+## 글자가 폭 w에서 두 줄 이하로 나뉘고 높이 h 안에 드나 (fit_name, 단어 사이·긴 단어는 쪼갬)
+static func two_lines_fit(text: String, font: Font, fs: int, w: float, h: float, spacing: int = 0) -> bool:
+	var n := name_paragraph(text, font, fs, w).get_line_count()
+	return n <= 2 and n * font.get_height(fs) + maxi(0, n - 1) * spacing <= h
+
+
+static func name_paragraph(text: String, font: Font, fs: int, w: float) -> TextParagraph:
+	var para := TextParagraph.new()
+	para.add_string(text, font, fs)
+	para.width = w
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	return para
+
+
 ## 등급 색 글자 + 외곽선 (크림 위에서도 읽히게, 69 §4)
 static func grade_text(l: Label, grade: int) -> void:
 	l.add_theme_color_override("font_color", ViewPalette.grade_color(grade))

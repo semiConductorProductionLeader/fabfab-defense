@@ -17,6 +17,23 @@ repositories {
     mavenCentral()
 }
 
+// 부하 테스트 봇 (207 §2): 출시 jar에 들어가지 않는다. 실행은 tools/load_test.sh
+sourceSets {
+    loadtest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    test {
+        compileClasspath += sourceSets.loadtest.output
+        runtimeClasspath += sourceSets.loadtest.output
+    }
+}
+
+configurations {
+    loadtestImplementation.extendsFrom implementation
+    loadtestRuntimeOnly.extendsFrom runtimeOnly
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
@@ -39,4 +56,11 @@ tasks.named('test') {
         events 'failed'
         exceptionFormat 'full'
     }
+}
+
+tasks.register('loadTest', JavaExec) {
+    description = '서버 부하 테스트 봇 (207). 인자: -Pargs="relay --url ws://… --pairs 10,50"'
+    classpath = sourceSets.loadtest.runtimeClasspath
+    mainClass = 'com.fabdefense.loadtest.LoadTest'
+    args = (project.findProperty('args') ?: '').toString().split(' ').findAll { !it.isEmpty() }
 }

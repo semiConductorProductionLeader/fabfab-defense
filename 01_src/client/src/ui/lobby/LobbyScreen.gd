@@ -58,6 +58,15 @@ const PLUS_COLOR := Color("8fd91d")
 const PLUS_LIP := Color("4f7d0e")
 ## "+"가 붙는 재화 → 누르면 가는 곳 (다이아 = 상점 다이아 칸, 웨이퍼 = 웨이퍼 창)
 const PLUS_KINDS := ["diamonds", "wafers"]
+## 다이아 묶음 바로 지급 피드백 (205 §5): 알약 튐, "+N" 떠오름, 숫자 올림
+const GAIN_TIME := 1.0
+const GAIN_POP := 0.3
+const GAIN_POP_SCALE := 1.15
+const GAIN_RISE := 36.0
+const GAIN_COUNT := 0.5
+const GAIN_FADE_FROM := 0.4
+const GAIN_COLOR := Color("7fe8ff")
+const GAIN_SIZE := Vector2(200, 50)
 const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
 var ctx: MetaContext
@@ -67,6 +76,11 @@ var currency_labels: Array[Label] = []
 var currency_icons: Array[TextureRect] = []
 ## 위 줄 (199 §2): 안전 영역 위 여백만큼 내려간다 (§6)
 var top_bar: Control
+## 205 §5: 다이아 묶음을 사면 다이아 알약 아래에서 떠오르는 "+N" / 시각 (-1 = 없음) / 올라가는 숫자
+var diamond_gain_label: Label
+var _gain_t := -1.0
+var _gain_from := 0
+var _gain_to := 0
 ## 재화 알약 (199 §2-1)
 var currency_chips: Array[Panel] = []
 ## 웨이퍼 칩을 덮는 투명 버튼: 누르면 웨이퍼 창 (149 §6)
@@ -256,6 +270,49 @@ func _build_top_bar() -> void:
 		x += w + GROUP_GAP
 	settings_button = UiKit.icon_button(top_bar, SETTINGS_POS, SETTINGS_SIZE, "gear")
 	settings_button.tooltip_text = tr("SETTINGS_SHORT")
+	var dchip := currency_chips[LobbyModel.CURRENCIES.find("diamonds")]
+	diamond_gain_label = UiKit.label(top_bar, _gain_home(dchip), GAIN_SIZE, 32, HORIZONTAL_ALIGNMENT_RIGHT)
+	diamond_gain_label.theme = UiTheme.shared()
+	diamond_gain_label.theme_type_variation = &"ButtonLabel"
+	diamond_gain_label.add_theme_color_override("font_color", GAIN_COLOR)
+	diamond_gain_label.z_index = 2  # 탭 카드 위에 (위 줄은 탭보다 먼저 만든다)
+	diamond_gain_label.visible = false
+
+
+## "+N" 글자 처음 자리: 다이아 알약 오른쪽 안, 알약 아래 끝 (205 §5)
+static func _gain_home(chip: Panel) -> Vector2:
+	return Vector2(chip.position.x + chip.size.x - PLUS_PAD - GAIN_SIZE.x, chip.position.y + chip.size.y - 10)
+
+
+## 다이아 묶음 바로 지급 (205 §5): 결과 창 대신 알약 튐·"+N"·숫자 올림. 시간은 step()
+func diamond_gain(n: int) -> void:
+	_gain_to = ctx.profile.diamonds
+	_gain_from = maxi(0, _gain_to - n)
+	_gain_t = 0.0
+	diamond_gain_label.text = "+%d" % n
+	diamond_gain_label.visible = true
+	_apply_gain()
+
+
+func _apply_gain() -> void:
+	var i := LobbyModel.CURRENCIES.find("diamonds")
+	var chip := currency_chips[i]
+	if _gain_t < 0.0:
+		return
+	if _gain_t >= GAIN_TIME:
+		_gain_t = -1.0
+		diamond_gain_label.visible = false
+		chip.scale = Vector2.ONE
+		_set_currency(i, tr("CUR_DIAMONDS"), ctx.profile.diamonds)
+		return
+	var k := _gain_t / GAIN_POP
+	var sc := 1.0 + (GAIN_POP_SCALE - 1.0) * sin(k * PI) if k < 1.0 else 1.0
+	chip.scale = Vector2(sc, sc)
+	var u := _gain_t / GAIN_TIME
+	diamond_gain_label.position = _gain_home(chip) - Vector2(0, GAIN_RISE * u)
+	diamond_gain_label.modulate.a = 1.0 if u < GAIN_FADE_FROM else 1.0 - (u - GAIN_FADE_FROM) / (1.0 - GAIN_FADE_FROM)
+	var c := minf(1.0, _gain_t / GAIN_COUNT)
+	_set_currency(i, tr("CUR_DIAMONDS"), _gain_from + roundi((_gain_to - _gain_from) * c))
 
 
 ## 글자 칸 폭: 알약 폭 − 글자 x − 오른쪽 여백 ("+" 있으면 넓게, 199 §2-1)
@@ -525,10 +582,16 @@ func _on_request_failed(_code: String) -> void:
 	toast.show_text(tr("SERVER_UNREACHABLE"))
 
 
-## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만
+## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만.
+## 받은 것이 모두 다이아면 결과 창 없이 위 줄 다이아 알약으로 보인다 (205 §5)
 func _on_purchase_finished(_id: String, granted: bool, items: Array) -> void:
 	toast.show_text(tr("PURCHASE_DONE") if granted else tr("PURCHASE_FAILED"))
-	if granted and not items.is_empty():
+	if not granted or items.is_empty():
+		return
+	var dia := LobbyModel.diamonds_only(items)
+	if dia > 0:
+		diamond_gain(dia)
+	else:
 		box_result.show_items(BoxOpener.merge(items, ctx.defs), "PURCHASE_DONE")
 
 
@@ -652,8 +715,13 @@ func step(delta: float) -> void:
 	matchmaking.advance(delta)
 	toast.advance(delta)
 	ambient.advance(delta)
+	if _gain_t >= 0.0:
+		_gain_t += delta
+		_apply_gain()
 	if battle_tab.visible:
 		battle_tab.advance(delta)
+	if units_tab != null and units_tab.is_visible_in_tree():
+		units_tab.advance(delta)  # 강화 화살표 흔들림 (205 §2-3)
 	# 웨이퍼 칸은 1초마다 (충전이 보이게, 149 §6)
 	_wafer_tick += delta
 	if _wafer_tick >= 1.0:
