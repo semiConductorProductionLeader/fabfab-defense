@@ -301,10 +301,12 @@ public final class Economy {
         MatchBook.Seat s = e.seats[seat];
         MetaRules.Reward done;
         boolean held;
+        boolean revoked;
         boolean left = false;
         synchronized (e) {
             done = s.reward;
             held = s.held;
+            revoked = s.revoked;
             if (done == null && !held) {
                 if (s.verifying) {
                     s.waiters.add(new MatchBook.Waiter(c, op.id()));
@@ -313,6 +315,10 @@ public final class Economy {
                 left = !e.solo && e.log.isLeft(seat);
                 s.verifying = !left;
             }
+        }
+        if (revoked) {
+            send(c, locked(account, op.id(), p -> Outcome.fail("DENIED")));
+            return;
         }
         if (done != null) {
             MetaRules.Reward r = done;
@@ -360,6 +366,9 @@ public final class Economy {
             return new Settled(locked(account, op.id(), p -> Outcome.fail("NOT_FINISHED")), null, false);
         }
         String reason = cl == null ? "no_claim" : Plausibility.check(cl, data, e.config);
+        if (reason == null && forfeit && cl.outcome() != MetaRules.OUTCOME_NONE) {
+            reason = "forfeit_outcome"; // 포기는 판이 안 끝난 채다 (최종 리뷰 M2)
+        }
         Pair pair = Pair.NONE;
         if (!e.solo) {
             if (reason == null && e.log.hashMismatches() > 0) {
@@ -424,10 +433,26 @@ public final class Economy {
             status = "done";
             why = null;
         }
-        store.addAudit(new AccountStore.Audit(e.id, seat, account, status, why, claimJson,
-                rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now));
-        if (!status.equals("done")) {
-            auditClients.put(key, c);
+        // 지급은 이미 저장됐다: 줄 쓰기가 실패해도 장부에 보상을 남겨 다시 보냄이 또 지급하지 않게 (최종 리뷰 I1)
+        try {
+            store.addAudit(new AccountStore.Audit(e.id, seat, account, status, why, claimJson,
+                    rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now));
+            if (!status.equals("done")) {
+                auditClients.put(key, c);
+            }
+            if (status.equals("pair_wait")) {
+                // 줄을 쓰기 전에 짝이 청구했으면 짝은 이 줄을 못 봤다 (최종 리뷰 M4): 스스로 맞춘다
+                Claim other = peek(e, seat);
+                if (other != null) {
+                    if (cl.sameMatch(other)) {
+                        paired(e.id, seat);
+                    } else {
+                        requeue(e.id, seat, "pair_mismatch");
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.error("match {} seat {} granted but audit row failed", e.id, seat, ex);
         }
         return new Settled(reply, boosted[0], false);
     }
@@ -744,12 +769,19 @@ public final class Economy {
     }
 
     /** 지급한 판이 재생과 다름: 준 것을 빼고(0 아래로 안 내림), 계정 표시, 우편 (224 §4-3) */
-    private void revoke(AccountStore.Audit a, String diff) {
-        String account = a.account();
-        JsonNode rw = JSON.readTree(a.reward());
+    private void revoke(AccountStore.Audit snap, String diff) {
+        String account = snap.account();
         long now = nowMs.getAsLong();
         Map<String, Object> profileMsg;
+        AccountStore.Audit a;
         synchronized (lock(account)) {
+            // 줄을 다시 읽는다: 대기열에 있는 사이 광고 2배가 doubled를 더했을 수 있다 (최종 리뷰 C1).
+            // 2배도 같은 계정 잠금 안에서 하므로 여기서 본 값 뒤로 더 줄 길이 없다
+            a = store.audit(snap.matchId(), snap.seat());
+            if (a == null || !a.status().equals(snap.status())) {
+                return;
+            }
+            JsonNode rw = JSON.readTree(a.reward());
             Loaded l = load(account);
             ProfileDoc p = l.doc();
             long gold = rw.path("gold").asLong(0) + rw.path("doubled").asLong(0);
@@ -778,6 +810,12 @@ public final class Economy {
                 return;
             }
             profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+            MatchBook.Entry e = book.get(a.matchId());
+            if (e != null) {
+                synchronized (e) {
+                    e.seats[a.seat()].revoked = true;
+                }
+            }
         }
         store.addFlag(account, "mismatch", now);
         log.warn("audit {} seat {} reward revoked, account {} flagged: {}", a.matchId(), a.seat(), account, diff);
@@ -849,7 +887,7 @@ public final class Economy {
         long[] extraGold = {0};
         Map<String, Object> reply = locked(account, op.id(), p -> {
             synchronized (e) {
-                if (s.reward == null || s.reward.gold() <= 0) {
+                if (s.reward == null || s.reward.gold() <= 0 || s.revoked) {
                     return Outcome.fail("DENIED");
                 }
                 if (s.doubled != null) {
@@ -862,12 +900,11 @@ public final class Economy {
                 MetaRules.applyReward(p, data, nowSec(), extra, false);
                 s.doubled = extra;
                 extraGold[0] = extra.gold();
-                return Outcome.ok(Map.of("reward", extra.toMap(), "items", List.of()));
             }
-        });
-        if (extraGold[0] > 0) {
+            // 계정 잠금 안에서 적는다: 되돌리기(같은 잠금)가 이 골드를 놓치지 않게 (최종 리뷰 C1)
             noteDoubled(e.id, seat, extraGold[0]);
-        }
+            return Outcome.ok(Map.of("reward", new MetaRules.Reward(extraGold[0], 0).toMap(), "items", List.of()));
+        });
         return reply;
     }
 

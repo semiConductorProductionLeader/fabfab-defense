@@ -775,11 +775,11 @@ func test_settings_restore_button() -> void:
 	assert_eq(r.position.y, l.settings.patch_notes_button.position.y, "한 줄")
 	r.pressed.emit()
 	assert_eq(iap.restores, 1)
-	# 224 §8: 복원 중 로딩 → 3초 동안 새 거래가 없으면 끝, 토스트
+	# 224 §8: 복원 중 로딩 → 거래가 없으면 8초, 3초 동안 새 거래가 없으면 끝, 토스트
 	assert_true(l.busy.is_showing())
-	l.step(1.0)
-	assert_true(l.busy.is_showing())
-	l.step(2.1)
+	l.step(4.0)
+	assert_true(l.busy.is_showing(), "거래가 없으면 8초까지는 기다린다")
+	l.step(4.1)
 	assert_false(l.busy.is_showing())
 	assert_eq(l.toast.text_label.text, tr("RESTORE_DONE"))
 

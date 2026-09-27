@@ -991,6 +991,33 @@ class EconomyTest {
         assertEquals("HELD", claimed("A", soloMatch(), WIN).get("code"));
     }
 
+    /** 최종 리뷰 C1: 되돌린 자리는 2배·다시 보냄 모두 DENIED (되돌린 뒤 2배 골드가 남지 않게) */
+    @Test
+    void revokedSeatDeniesDoubleAndResend() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        verifier.next = new ReplayVerifier.Result(2, 10, 0, HASH, 0, 0);
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        eco.auditTick();
+        assertEquals("revoked", store.audit(id, 0).status());
+        long g = gold(send("A", "{'id':3,'op':'mail_list'}"));
+        Map<String, Object> d = send("A", "{'id':4,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals("DENIED", d.get("code"));
+        assertEquals("DENIED", claimed("A", id, WIN).get("code"));
+        assertEquals(g, gold(send("A", "{'id':5,'op':'mail_list'}")), "더 주지 않는다");
+    }
+
+    /** 최종 리뷰 M2: 포기인데 끝난 결과를 청구하면 보류 */
+    @Test
+    void forfeitClaimingOutcomeIsHeld() {
+        String id = soloMatch();
+        Map<String, Object> r = send("A", "{'id':2,'op':'match_result','match_id':'" + id + "','forfeit':true,'recording':"
+                + rec(TURNS, "[]") + ",'result':" + WIN + "}");
+        assertEquals("HELD", r.get("code"));
+        assertEquals("forfeit_outcome", store.audit(id, 0).reason());
+    }
+
     /** 224 §4-3: 되돌림은 0 아래로 안 내리고, 다른 시즌 경험치는 그대로 */
     @Test
     void revokeClampsAndSkipsOtherSeason() {

@@ -25,10 +25,13 @@ signal account_changed
 static var _raw_cache: Dictionary = {}
 static var _defs_cache: Defs = null
 
-## 구매 복원 (224 §8): 복원 중, 시작부터 초, 마지막 거래부터 초
+## 구매 복원 (224 §8): 복원 중, 시작부터 초, 마지막 거래부터 초.
+## 거래가 하나도 안 왔으면 RESTORE_MIN까지는 기다린다 (스토어 암호 창·느린 복원, 최종 리뷰 M6)
 const RESTORE_QUIET := 3.0
+const RESTORE_MIN := 8.0
 const RESTORE_MAX := 20.0
 var restoring := false
+var _restore_seen := false
 var _restore_age := 0.0
 var _restore_quiet := 0.0
 var raw: Dictionary
@@ -707,6 +710,7 @@ func _on_purchase_reply(id: String, receipt: String, from_button: bool, granted:
 ## 끝나지 않은 거래 (215 §3-2의 4.): 로비가 뜬 뒤 서버에 보낸다. 서버가 없으면 무시 (가짜 결제는 내지 않는다)
 func _on_unfinished(id: String, receipt: String) -> void:
 	_restore_quiet = 0.0
+	_restore_seen = true
 	if server == null or receipt == "":
 		return
 	if not _lobby_ready:
@@ -733,6 +737,7 @@ func restore_purchases() -> bool:
 		return false
 	_used_told = false
 	restoring = true
+	_restore_seen = false
 	_restore_age = 0.0
 	_restore_quiet = 0.0
 	iap.restore()
@@ -748,7 +753,8 @@ func restore_step(delta: float) -> void:
 		_restore_quiet += delta
 	else:
 		_restore_quiet = 0.0
-	if _restore_quiet >= RESTORE_QUIET or _restore_age >= RESTORE_MAX:
+	var quiet := _restore_quiet >= RESTORE_QUIET and (_restore_seen or _restore_age >= RESTORE_MIN)
+	if quiet or _restore_age >= RESTORE_MAX:
 		restoring = false
 		restore_finished.emit()
 

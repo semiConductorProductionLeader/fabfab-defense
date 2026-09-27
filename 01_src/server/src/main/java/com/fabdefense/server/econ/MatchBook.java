@@ -26,6 +26,8 @@ public final class MatchBook {
         boolean verifying;
         /** 보류됨 (224 §3-2): 다시 물으면 HELD */
         boolean held;
+        /** 뒤 재생이 어긋나 되돌렸다 (224 §4-3, 최종 리뷰 C1): 다시 물으면·2배는 DENIED */
+        boolean revoked;
         /** 이 자리의 청구 (짝 비교, 224 §3-4). 없으면 null */
         Claim claim;
         /** 검증 중에 같은 결과를 다시 보낸 요청들 */
