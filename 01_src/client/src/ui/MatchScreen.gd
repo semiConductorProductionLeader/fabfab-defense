@@ -716,24 +716,27 @@ func _build_overlays() -> void:
 
 # ── 결과 보상 (구현사항 15 §8) ──────────────────────────────
 
-## 판이 끝난 순간 한 번: 보상을 요청한다 (구현사항 37 §7). 서버가 있으면 녹화를 올리고 응답까지 pending,
-## 없으면 바로 계산·저장된다. 포기는 깬 웨이브까지의 패배 보상 (19 §4)
+## 판이 끝난 순간 한 번: 보상을 요청한다 (구현사항 37 §7). 서버가 있으면 결과·녹화를 올리고 응답까지 pending —
+## 그동안 기기 추정 보상을 보인다 (224 §7-1). 없으면 바로 계산·저장된다. 포기는 깬 웨이브까지의 패배 보상 (19 §4)
 func _grant_reward() -> void:
 	if standalone or ctx == null or reward_model != null:
 		return
-	var model := ResultRewardModel.new({"gold": 0, "xp": 0})
-	model.pending = true
-	reward_model = model
 	var result := MatchRewards.result_from_state(session.sim.state)
 	result["seat"] = session.local_player  # 213 §3: 내 자리의 쓴 유닛
-	ctx.match_reward(server_match_id, session.finalize_recording().to_dict(), result, forfeited,
-		Callable(self, "_on_reward_done").bind(model))
+	var rec := session.finalize_recording().to_dict()
+	var model := ResultRewardModel.new(ctx.estimate_reward(rec, result, forfeited))
+	model.pending = true
+	reward_model = model
+	ctx.match_reward(server_match_id, rec, result, forfeited, Callable(self, "_on_reward_done").bind(model))
 
 
 func _on_reward_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> void:
 	model.pending = false
 	if ok:
 		model.reward = res["reward"]
+		model.confirmed = true
+	elif res.get("code") == "HELD":
+		model.held = true  # 224 §7-1: 보류 — 확인되면 우편
 	else:
 		model.failed = true
 	if model == reward_model and result_overlay.visible:

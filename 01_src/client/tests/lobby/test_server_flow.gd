@@ -487,7 +487,11 @@ func test_server_solo_end_uploads_recording_then_shows_reward() -> void:
 	var g0 := app.ctx.profile.gold
 	_finish(s)
 	assert_eq(app.ctx.profile.gold, g0, "기기에서 지급하지 않는다")
-	assert_eq(s.result_overlay.reward_label.text, tr("REWARD_PENDING"))
+	# 224 §7-1: 기기 추정 보상을 바로, 옆에 작은 로딩
+	assert_false(s.result_overlay.reward_label.visible)
+	assert_true(s.result_overlay.reward_gold_label.visible)
+	assert_true(s.result_overlay.reward_spinner.visible)
+	assert_true(s.reward_model.pending)
 	assert_true(s.result_overlay.double_button.disabled, "응답 전 2배 막힘")
 	assert_false(s.result_overlay.lobby_button.disabled, "로비로는 된다")
 	app.ctx.advance(0.016)
@@ -497,10 +501,12 @@ func test_server_solo_end_uploads_recording_then_shows_reward() -> void:
 	assert_eq(m["forfeit"], false)
 	assert_eq(int(m["recording"]["final_turn"]), s.session.turn)
 	assert_eq(m["recording"]["config"]["seed_value"], 4321)
-	assert_false(m.has("result"))
+	assert_eq(int(m["result"]["outcome"]), s.session.sim.state.outcome, "224 §3-1 청구")
+	assert_eq(int(m["result"]["wave_reached"]), s.session.sim.state.wave.number)
 	_reply(mc, true, {"reward": {"gold": 123, "xp": 4}}, 123)
 	assert_eq(app.ctx.profile.gold, g0 + 123, "서버 프로필")
 	assert_true(s.result_overlay.reward_gold_label.text.contains("123"))
+	assert_false(s.result_overlay.reward_spinner.visible, "확정")
 	assert_false(s.result_overlay.double_button.disabled)
 
 
@@ -642,9 +648,37 @@ func test_reward_answered_after_leaving_result_toasts_in_lobby() -> void:
 	s.result_overlay.lobby_button.pressed.emit()
 	var l := app.current as LobbyScreen
 	assert_not_null(l)
-	_reply(r[1], true, {"reward": {"gold": 77, "xp": 2}}, 77)
+	_reply(r[1], true, {"reward": {"gold": 77, "xp": 2, "items": [{"kind": "gold", "amount": 3}]}}, 80)
 	assert_true(l.toast.visible)
 	assert_eq(l.toast.text_label.text, tr("REWARD_GOLD").format({"n": 77}) + " · " + tr("REWARD_XP").format({"n": 2}))
+	# 224 §7-2: 골드 알약 +N (상자 골드 포함)
+	assert_true(l.diamond_gain_label.visible)
+	assert_eq(l.diamond_gain_label.text, "+80")
+	l.step(LobbyScreen.GAIN_TIME + 0.1)
+	assert_false(l.diamond_gain_label.visible)
+
+
+## 224 §7-1·§7-2: 보류 답 — 결과 창은 보류 글자, 로비에서 받으면 보류 토스트
+func test_server_reward_held() -> void:
+	var r := _server_solo()
+	var s: MatchScreen = r[0]
+	_finish(s)
+	app.ctx.advance(0.016)
+	_reply(r[1], false, {"code": "HELD"})
+	assert_true(s.reward_model.held)
+	assert_eq(s.result_overlay.reward_label.text, tr("REWARD_HELD"))
+	assert_true(s.result_overlay.double_button.disabled)
+
+
+func test_server_reward_held_after_leaving_toasts() -> void:
+	var r2 := _server_solo()
+	var s2: MatchScreen = r2[0]
+	_finish(s2)
+	app.ctx.advance(0.016)
+	s2.result_overlay.lobby_button.pressed.emit()
+	var l := app.current as LobbyScreen
+	_reply(r2[1], false, {"code": "HELD"})
+	assert_eq(l.toast.text_label.text, tr("REWARD_HELD_TOAST"))
 
 
 ## 8q 리뷰 I1: 협동 판의 웨이퍼는 서버가 판 연결로 쓴다. 로비로 돌아오면 서버 프로필을 다시 받아 알약을 맞춘다

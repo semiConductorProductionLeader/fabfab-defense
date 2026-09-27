@@ -273,7 +273,7 @@ func test_local_match_reward_and_forfeit() -> void:
 	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 10, "fast_boss_kills": 1, "difficulty": 0}
 	var got := []
 	var done := []
-	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
+	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary, _code: String) -> void: done.append([id, ok, r]))
 	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, _gold_xp(res)]))
 	var expect := MatchRewards.compute(c.meta, result)
 	expect["xp"] += c.meta.raw["match_rewards"]["first_match_xp"]  # 189 §2-1: 오늘 첫 판
@@ -502,7 +502,7 @@ func test_server_match_reward_sends_recording_not_result() -> void:
 	_boot(c, conns)
 	var got := []
 	var done := []
-	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
+	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary, _code: String) -> void: done.append([id, ok, r]))
 	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 30, "fast_boss_kills": 9, "difficulty": 1}
 	c.match_reward("M1", {"version": 1, "final_turn": 5}, result, true, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	c.advance(0.016)
@@ -511,7 +511,8 @@ func test_server_match_reward_sends_recording_not_result() -> void:
 	assert_eq(m["match_id"], "M1")
 	assert_eq(m["recording"], {"version": 1, "final_turn": 5})
 	assert_eq(m["forfeit"], true)
-	assert_false(m.has("result"), "결과는 서버가 재생해서 얻는다")
+	assert_eq(m["result"], {"outcome": SimConst.Outcome.WIN, "wave_reached": 30, "fast_boss_kills": 9, "units": [[], []]},
+		"224 §3-1: 기기 결과를 청구로 (서버가 싼 검사 뒤 바로 지급)")
 	var server := Profile.new_from(c.meta)
 	server.gold = 777
 	_answer(c, conns, true, server, 2, {"reward": {"gold": 40, "xp": 4}})
@@ -1015,3 +1016,61 @@ func test_link_social_passes_sign_in_code_and_busy() -> void:
 	c.link_social("google", func(res: Dictionary) -> void: got.append(res))
 	c.advance(0.016)
 	assert_eq(_last(conns)["op"], "nonce", "끝난 뒤엔 다시 된다")
+
+
+## 224 §7-1: 결과 창 추정 = 기기 지급과 같은 값 (프로필은 안 바꿈). 오늘 첫 판·협동 카드. 첫 승리 상자는 여부만 (내용은 무작위)
+func test_estimate_matches_local_grant() -> void:
+	for coop in [false, true]:
+		var c := _ctx()
+		var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 50, "fast_boss_kills": 2, "difficulty": 0,
+			"units": [["copper"], ["iron"]], "seat": 0}
+		var rec := {"config": {"solo": not coop, "tutorial": false}}
+		assert_true(c.estimate_reward(rec, result, false)["first_win"], "오늘 첫 승리")
+		c.profile.first_win_day = c.day()  # 상자 카드는 무작위라 빼고 판 카드만 견준다
+		var g := c.profile.gold
+		var est := c.estimate_reward(rec, result, false)
+		assert_eq(c.profile.gold, g, "추정은 프로필을 바꾸지 않는다")
+		var got := []
+		c.match_reward("", rec, result, false, func(_ok: bool, res: Dictionary) -> void: got.append(res["reward"]))
+		var r: Dictionary = got[0]
+		assert_eq(est["gold"], r["gold"], "coop %s" % coop)
+		assert_eq(est["xp"], r["xp"])
+		assert_eq(est["bonus_xp"], r["bonus_xp"])
+		assert_gt(est["bonus_xp"], 0, "오늘 첫 판")
+		assert_eq(est["first_win"], r["first_win"])
+		assert_eq(est["cards"], ResultOverlay.card_total(r["items"]))
+		assert_eq(est["items"], [])
+		after_each()  # 다음 바퀴는 새 프로필로
+
+
+## 224 §7-3: 보류 답은 ok=false, code HELD
+func test_server_match_reward_held_code() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var done := []
+	c.match_reward_done.connect(func(id: String, ok: bool, _r: Dictionary, code: String) -> void: done.append([id, ok, code]))
+	c.match_reward("M1", {"version": 1, "final_turn": 5}, {"outcome": SimConst.Outcome.WIN, "wave_reached": 50}, false,
+		func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	_answer(c, conns, false, c.profile, 2, {"code": "HELD"})
+	assert_eq(done, [["M1", false, "HELD"]])
+
+
+## 224 §8: 서버 결제는 영수증을 보낼 때 purchase_verifying, 복원은 조용해지면 restore_finished
+func test_purchase_verifying_and_restore_finished() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var ev := []
+	c.purchase_verifying.connect(func(id: String) -> void: ev.append(id))
+	c.restore_finished.connect(func() -> void: ev.append("restored"))
+	assert_true(c.purchase("diamonds_s"))
+	assert_eq(ev, ["diamonds_s"])
+	c.restoring = true
+	c.restore_step(MetaContext.RESTORE_QUIET + 1.0)
+	assert_eq(ev, ["diamonds_s"], "보내는 중인 영수증이 있으면 끝나지 않는다")
+	assert_true(c.restoring)
+	c.restore_step(MetaContext.RESTORE_MAX)
+	assert_eq(ev, ["diamonds_s", "restored"], "20초면 끝")
+	assert_false(c.restoring)

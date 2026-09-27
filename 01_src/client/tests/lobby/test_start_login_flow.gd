@@ -91,7 +91,7 @@ func test_google_login_goes_to_lobby() -> void:
 	_title().tap()
 	var link := _press_login("google")
 	assert_eq(link["op"], "link")
-	assert_true(_title().login_busy_label.visible, "로그인 중")
+	assert_true(_title().busy.is_showing(), "로그인 중")
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": true, "linked": ["google"]})
 	app.ctx.advance(0.016)
 	assert_true(app.current is LobbyScreen)
@@ -104,7 +104,7 @@ func test_failure_stays_with_toast() -> void:
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "BAD_TOKEN"})
 	app.ctx.advance(0.016)
 	assert_true(app.current is TitleScreen)
-	assert_false(_title().login_busy_label.visible)
+	assert_false(_title().busy.is_showing())
 	assert_false(_title().login_buttons[0].disabled)
 	assert_eq(_title().toast.text_label.text, tr("ACCOUNT_LINK_FAIL"))
 

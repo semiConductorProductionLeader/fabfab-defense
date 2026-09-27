@@ -9,7 +9,11 @@ signal purchase_finished(id: String, granted: bool, items: Array, code: String)
 ## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward는 items 빈 배열
 signal ad_finished(kind: String, rewarded: bool, items: Array)
 ## 판 보상 응답 (구현사항 37 §7). 포기처럼 결과 화면이 없을 때 로비가 알린다
-signal match_reward_done(match_id: String, ok: bool, reward: Dictionary)
+signal match_reward_done(match_id: String, ok: bool, reward: Dictionary, code: String)
+## 결제 창이 닫히고 서버에 영수증을 보낸다 (224 §8: 로비가 "결제 확인 중…"을 띄운다 → purchase_finished)
+signal purchase_verifying(id: String)
+## 구매 복원이 끝났다 (224 §8): 찾은 거래를 모두 보냈고 RESTORE_QUIET초 동안 새 것이 없음, 또는 RESTORE_MAX초
+signal restore_finished
 ## 서버 요청이 닿지 않았다 (code OFFLINE). 로비가 토스트로 알린다
 signal request_failed(code: String)
 ## 메시지 함 목록이 바뀌었다 (179 §4)
@@ -21,6 +25,12 @@ signal account_changed
 static var _raw_cache: Dictionary = {}
 static var _defs_cache: Defs = null
 
+## 구매 복원 (224 §8): 복원 중, 시작부터 초, 마지막 거래부터 초
+const RESTORE_QUIET := 3.0
+const RESTORE_MAX := 20.0
+var restoring := false
+var _restore_age := 0.0
+var _restore_quiet := 0.0
 var raw: Dictionary
 var meta: MetaDefs
 var defs: Defs
@@ -520,7 +530,8 @@ func can_play() -> bool:
 	return Wafers.can_play(profile, meta, now())
 
 
-## 판 보상. 서버가 있으면 녹화를 올리고 서버가 재생한 결과로 받는다 (result는 보내지 않는다).
+## 판 보상. 서버가 있으면 녹화와 결과 청구를 올리고, 서버가 싼 검사 뒤 바로 지급한다 (224 §3, 재생은 뒤에서).
+## 보류면 ok=false, code HELD.
 ## 서버가 없으면 result(MatchRewards.result_from_state)로 계산한다 (19 §4 포기 규칙 포함). res.reward = {gold, xp, bonus_xp, items, first_win}
 func match_reward(match_id: String, recording: Dictionary, result: Dictionary, forfeit: bool, cb: Callable) -> void:
 	if server == null:
@@ -530,18 +541,26 @@ func match_reward(match_id: String, recording: Dictionary, result: Dictionary, f
 		_local_cards(recording, result, forfeit, reward)
 		save()
 		_reply(cb, true, {"reward": reward})
-		match_reward_done.emit(match_id, true, reward)
+		match_reward_done.emit(match_id, true, reward, "")
 		return
 	if match_id == "":
 		_reply(cb, false, {"code": "UNKNOWN_MATCH"})
 		return
-	var args := {"match_id": match_id, "recording": recording, "forfeit": forfeit}
+	# 224 §3-1: 기기가 계산한 결과(청구)를 같이 보낸다. 서버는 싼 검사 뒤 바로 지급하고 재생은 뒤에서
+	var args := {"match_id": match_id, "recording": recording, "forfeit": forfeit, "result": MatchRewards.claim(result)}
 	server.request("match_result", args, func(ok: bool, m: Dictionary) -> void:
 		var reward: Dictionary = ServerProtocol.ints(m.get("reward", {})) if ok else {}
 		if not ok:
 			_note_failure(m)
 		_reply(cb, ok, ServerProtocol.ints(m))
-		match_reward_done.emit(match_id, ok, reward), true)
+		match_reward_done.emit(match_id, ok, reward, "" if ok else str(m.get("code", ""))), true)
+
+
+## 결과 창에 바로 보일 추정 보상 (224 §7-1). 서버가 없으면 match_reward가 곧바로 확정하므로 쓰지 않아도 된다
+func estimate_reward(recording: Dictionary, result: Dictionary, forfeit: bool) -> Dictionary:
+	var cfg: Dictionary = recording.get("config", {})
+	var coop: bool = cfg.has("solo") and not cfg["solo"] and not cfg.get("tutorial", false)
+	return MatchRewards.estimate(profile, meta, day(), result, forfeit, coop)
 
 
 ## 판 보상 카드·하루 첫 승리 상자 (213 §2~§4)를 지급하고 reward에 items·first_win을 더한다.
@@ -639,6 +658,7 @@ func _on_purchased(id: String, ok: bool, receipt: String, code: String) -> void:
 		purchase_finished.emit(id, false, [], code if code != "" else "FAILED")
 		return
 	if server != null:
+		purchase_verifying.emit(id)
 		_submit(id, receipt, true)
 		return
 	purchase_pending = ""
@@ -686,6 +706,7 @@ func _on_purchase_reply(id: String, receipt: String, from_button: bool, granted:
 
 ## 끝나지 않은 거래 (215 §3-2의 4.): 로비가 뜬 뒤 서버에 보낸다. 서버가 없으면 무시 (가짜 결제는 내지 않는다)
 func _on_unfinished(id: String, receipt: String) -> void:
+	_restore_quiet = 0.0
 	if server == null or receipt == "":
 		return
 	if not _lobby_ready:
@@ -711,8 +732,25 @@ func restore_purchases() -> bool:
 	if not iap.can_restore():
 		return false
 	_used_told = false
+	restoring = true
+	_restore_age = 0.0
+	_restore_quiet = 0.0
 	iap.restore()
 	return true
+
+
+## 복원 끝 판단 (224 §8): 로비 step이 부른다. 보내는 중인 영수증이 있으면 조용한 시간을 세지 않는다
+func restore_step(delta: float) -> void:
+	if not restoring:
+		return
+	_restore_age += delta
+	if _submitting.is_empty():
+		_restore_quiet += delta
+	else:
+		_restore_quiet = 0.0
+	if _restore_quiet >= RESTORE_QUIET or _restore_age >= RESTORE_MAX:
+		restoring = false
+		restore_finished.emit()
 
 
 func _on_products_changed() -> void:

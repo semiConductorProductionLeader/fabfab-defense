@@ -458,7 +458,8 @@ public final class Economy {
     private void requeue(String matchId, int seat, String why) {
         long now = nowMs.getAsLong();
         AccountStore.Audit a = store.audit(matchId, seat);
-        if (a != null && (a.status().equals("pair_wait") || a.status().equals("done"))) {
+        // done 줄은 녹화를 적지 않았다 (재생할 수 없다). done이 되는 것은 짝 청구가 같았을 때뿐이라 여기 오지 않는다
+        if (a != null && a.status().equals("pair_wait")) {
             store.updateAudit(matchId, seat, a.status(), "queued", why, null, a.attempts(), now, false, now);
         }
     }
@@ -663,6 +664,7 @@ public final class Economy {
             if (same) {
                 store.updateAudit(a.matchId(), a.seat(), a.status(), "ok", a.reason(), null, a.attempts(), a.notBefore(),
                         true, now);
+                log.info("audit {} seat {} replay ok ({})", a.matchId(), a.seat(), a.reason());
             } else {
                 revoke(a, diff);
             }

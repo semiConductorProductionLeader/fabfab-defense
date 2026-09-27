@@ -70,7 +70,8 @@ var tap_pill: Panel
 var login_panel: Control
 var login_buttons: Array[Button] = []
 var guest_button: Button
-var login_busy_label: Label
+## 로그인 중 로딩 (224 §8). 10초 뒤 닫기 (다시 누를 수 있다)
+var busy: BusyOverlay
 var toast: Toast
 var confirm: ConfirmOverlay
 ## 버튼을 가로지르는 빛줄기
@@ -152,6 +153,9 @@ func _init(sky_path: String = UiTheme.TITLE_SKY, town_path: String = UiTheme.TIT
 	add_child(toast)
 	confirm = ConfirmOverlay.new()
 	add_child(confirm)
+	busy = BusyOverlay.new()
+	busy.auto_process = false
+	add_child(busy)
 
 
 ## 시작 로그인 판을 연다 (201 §2): providers 순서대로 위에서부터, 맨 아래 게스트
@@ -170,24 +174,20 @@ func show_login(providers: Array) -> void:
 		login_buttons.append(b)
 	guest_button = UiKit.button(login_panel, Vector2(x, h - LOGIN_BTN.y), LOGIN_BTN, tr("LOGIN_GUEST"), LOGIN_FONT, "", &"TealButton")
 	guest_button.pressed.connect(func() -> void: guest_pressed.emit())
-	login_busy_label = UiKit.label(login_panel, Vector2(0, -90), Vector2(LOGIN_BTN.x, 80), 40, HORIZONTAL_ALIGNMENT_CENTER)
-	login_busy_label.text = tr("LOGIN_BUSY")
-	login_busy_label.add_theme_color_override("font_color", Color.WHITE)
-	login_busy_label.add_theme_color_override("font_outline_color", UiTheme.INK)
-	login_busy_label.add_theme_constant_override("outline_size", 12)
-	login_busy_label.visible = false
 	_place_login()
 	login_panel.visible = true
 	tap_pill.visible = false
 
 
 ## 로그인 중: 버튼을 끄고 "로그인 중…"
-func set_login_busy(busy: bool) -> void:
+func set_login_busy(on: bool) -> void:
 	for b in login_buttons + [guest_button]:
 		if b != null:
-			b.disabled = busy
-	if login_busy_label != null:
-		login_busy_label.visible = busy
+			b.disabled = on
+	if on:
+		busy.show_busy(tr("BUSY_LOGIN"), Callable(), set_login_busy.bind(false))
+	else:
+		busy.hide_busy()
 
 
 ## 판 아래끝을 "터치해서 시작" 버튼 아래끝에 맞춘다 (긴 화면도 아래끝 기준, 43 §3-1)
@@ -252,6 +252,7 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	_time += delta
 	toast.advance(delta)
+	busy.advance(delta)
 	ambient_back.advance(delta)
 	ambient.advance(delta)
 	logo.position.y = LOGO_Y + TITLE_BOB * sin(TAU * _time / TITLE_BOB_SEC)

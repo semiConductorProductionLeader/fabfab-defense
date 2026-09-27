@@ -331,8 +331,8 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 	s.start(res["config"])
 
 
-## 응답 전에 떠난 판의 보상 응답: 로비에 있으면 알린다
-func _on_match_reward_done(match_id: String, ok: bool, reward: Dictionary) -> void:
+## 응답 전에 떠난 판의 보상 응답: 로비에 있으면 알린다. 골드는 알약 +N 연출 (224 §7-2)
+func _on_match_reward_done(match_id: String, ok: bool, reward: Dictionary, code: String) -> void:
 	if match_id == "" or match_id != _pending_reward_id:
 		return
 	_pending_reward_id = ""
@@ -340,9 +340,22 @@ func _on_match_reward_done(match_id: String, ok: bool, reward: Dictionary) -> vo
 	if l == null:
 		return
 	if not ok:
-		l.toast.show_text(tr("REWARD_FAILED"))
-	elif reward.get("gold", 0) > 0 or reward.get("xp", 0) > 0:
+		l.toast.show_text(tr("REWARD_HELD_TOAST" if code == "HELD" else "REWARD_FAILED"))
+		return
+	var gold := reward_gold(reward)
+	if gold > 0:
+		l.currency_gain("gold", gold)
+	if reward.get("gold", 0) > 0 or reward.get("xp", 0) > 0:
 		l.toast.show_text(_reward_text(reward))
+
+
+## 판 보상으로 늘어난 골드: 보상 골드 + 첫 승리 상자 골드 (224 §7-2)
+static func reward_gold(reward: Dictionary) -> int:
+	var n := int(reward.get("gold", 0))
+	for it in reward.get("items", []):
+		if it.get("kind") == "gold":
+			n += int(it.get("amount", 0))
+	return n
 
 
 func _reward_text(reward: Dictionary) -> String:

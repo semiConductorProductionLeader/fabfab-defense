@@ -45,6 +45,26 @@ static func first_match_bonus(p: Profile, meta: MetaDefs, day_key: String, rewar
 	return out
 
 
+## 결과 창에 바로 보일 추정 보상 (224 §7-1): 서버 지급과 같은 식 (유물 보너스 → 오늘 첫 판 보너스, 카드 수, 첫 승리 상자 여부).
+## 프로필은 바꾸지 않는다. → {gold, xp, bonus_xp, cards, first_win, items: []}. 카드 유닛·상자 내용은 서버 답에서
+static func estimate(p: Profile, meta: MetaDefs, day_key: String, result: Dictionary, forfeit: bool, coop: bool) -> Dictionary:
+	var r := boosted(p, meta, forfeit_or_result(meta, result, forfeit))
+	var bonus := 0
+	if int(r["xp"]) > 0 and p.first_match_day != day_key:
+		bonus = int(meta.raw["match_rewards"].get("first_match_xp", 0))
+	var win: bool = not forfeit and result["outcome"] == SimConst.Outcome.WIN
+	var box: Dictionary = meta.raw["match_rewards"].get("first_win", {})
+	return {"gold": int(r["gold"]), "xp": int(r["xp"]) + bonus, "bonus_xp": bonus,
+		"cards": card_count(meta, result, coop, forfeit), "first_win": win and not box.is_empty() and p.first_win_day != day_key,
+		"items": []}
+
+
+## 서버에 올리는 청구 (224 §3-1): 판 결과 중 서버가 보는 키만
+static func claim(result: Dictionary) -> Dictionary:
+	return {"outcome": int(result.get("outcome", 0)), "wave_reached": int(result.get("wave_reached", 0)),
+		"fast_boss_kills": int(result.get("fast_boss_kills", 0)), "units": result.get("units", [[], []])}
+
+
 ## 판 끝 결과. units = 자리별 쓴 유닛 id (213 §3: 자기 구역 배치 칸 + 보관함, 겹치면 하나, 전설 제외)
 static func result_from_state(state: MatchState) -> Dictionary:
 	return {"outcome": state.outcome, "wave_reached": state.wave.number, "fast_boss_kills": state.fast_boss_kills,

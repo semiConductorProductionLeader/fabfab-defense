@@ -60,11 +60,24 @@ func test_busy_disables_buttons() -> void:
 	t.set_login_busy(true)
 	assert_true(t.login_buttons[0].disabled)
 	assert_true(t.guest_button.disabled)
-	assert_true(t.login_busy_label.visible)
-	assert_eq(t.login_busy_label.text, tr("LOGIN_BUSY"))
+	assert_true(t.busy.is_showing(), "224 §8 공통 로딩")
+	assert_true(t.busy.text_label.text.begins_with(tr("BUSY_LOGIN").trim_suffix("…")))
 	t.set_login_busy(false)
 	assert_false(t.login_buttons[0].disabled)
-	assert_false(t.login_busy_label.visible)
+	assert_false(t.busy.is_showing())
+
+
+func test_login_busy_close_after_slow() -> void:
+	var t := _title()
+	t.show_login(["google"])
+	t.set_login_busy(true)
+	t.advance(BusyOverlay.SLOW_SEC + 0.1)
+	assert_eq(t.busy.text_label.text, tr("BUSY_SLOW"))
+	assert_true(t.busy.close_button.visible)
+	assert_false(t.busy.retry_button.visible, "로그인은 다시 시도 대신 닫기")
+	t.busy.close_button.pressed.emit()
+	assert_false(t.busy.is_showing())
+	assert_false(t.login_buttons[0].disabled, "닫으면 다시 누를 수 있다")
 
 
 func test_login_panel_follows_tall_screen() -> void:

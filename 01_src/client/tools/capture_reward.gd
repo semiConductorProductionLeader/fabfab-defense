@@ -19,6 +19,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	_root = Control.new()
 	_root.size = Vector2(1080, 1920)
+	_root.theme = UiTheme.shared()  # 실제 젤리 스킨
 	root.add_child(_root)
 	root.content_scale_size = Vector2i(1080, 1920)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -28,12 +29,13 @@ func _initialize() -> void:
 ## [이름, 준비 함수]
 func _plan() -> Array:
 	var out := []
-	for st in ["pending", "estimate", "confirmed", "held", "failed", "double_busy"]:
+	for st in ["pending", "confirmed", "held", "failed", "double_busy"]:
 		out.append(["result_" + st, _result.bind(st)])
 	if ClassDB.class_exists("BusyOverlay") or ResourceLoader.exists("res://src/ui/BusyOverlay.gd"):
 		out.append(["busy_purchase", _busy.bind("BUSY_PURCHASE", 0.0)])
 		out.append(["busy_slow", _busy.bind("BUSY_PURCHASE", 11.0)])
-		out.append(["busy_retry", _busy.bind("BUSY_CONNECT", 11.0, true)])
+		out.append(["busy_login", _busy.bind("BUSY_LOGIN", 0.5)])
+		out.append(["busy_retry", _busy.bind("BUSY_RESTORE", 11.0, true)])
 	return out
 
 
@@ -57,17 +59,19 @@ func _result(st: String) -> void:
 	var m := ResultRewardModel.new(reward)
 	match st:
 		"pending":
+			# 224 §7-1: 기기 추정 (카드는 장수만) + 작은 로딩
+			m.reward = {"gold": 1850, "xp": 110, "bonus_xp": 70, "cards": 12, "first_win": true, "items": []}
 			m.pending = true
 		"failed":
 			m.failed = true
+		"held":
+			m.held = true
 		_:
-			if "held" in m:
-				m.set("held", st == "held")
-				m.set("confirmed", st == "confirmed" or st == "double_busy")
-				if st == "estimate" or st == "held":
-					m.reward = {"gold": 1850, "xp": 110, "bonus_xp": 70, "cards": 12, "first_win": true, "items": []}
+			m.confirmed = true
 			m.double_busy = st == "double_busy"
 	o.show_reward(m)
+	o.reward_spinner.advance(0.35)
+	o.double_spinner.advance(0.35)
 
 
 func _busy(key: String, t: float, retry: bool = false) -> void:
@@ -75,7 +79,8 @@ func _busy(key: String, t: float, retry: bool = false) -> void:
 	var s: GDScript = load("res://src/ui/BusyOverlay.gd")
 	var b: Control = s.new()
 	_root.add_child(b)
-	b.call("show_busy", tr(key), Callable(func() -> void: pass) if retry else Callable())
+	var noop := Callable(func() -> void: pass)
+	b.call("show_busy", tr(key), noop if retry else Callable(), noop)
 	b.call("advance", t)
 	if retry:
 		b.call("show_retry")

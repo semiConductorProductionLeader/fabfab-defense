@@ -51,6 +51,9 @@ var reward_xp_label: Label
 var reward_cards_icon: TextureRect
 var reward_cards_label: Label
 var open_items_button: Button
+## 확정 전 보상 줄 옆 작은 로딩 (224 §7-1), 광고 2배 서버 답 기다림 (224 §8)
+var reward_spinner: BusySpinner
+var double_spinner: BusySpinner
 var double_button: Button
 var retry_button: Button
 var lobby_button: Button
@@ -96,8 +99,14 @@ func _init() -> void:
 	reward_cards_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	open_items_button = UiKit.button(reward_row, Vector2(780 - 20 - OPEN_W, cy + (REWARD_LINE_H - OPEN_H) / 2.0), Vector2(OPEN_W, OPEN_H), tr("OPEN_ITEMS"), 32, "", &"PrimaryButton")
 	open_items_button.pressed.connect(func() -> void: open_items_pressed.emit())
+	reward_spinner = BusySpinner.new(BusySpinner.SMALL)
+	reward_spinner.position = Vector2(780 - 20 - BusySpinner.SMALL, REWARD_LINE_Y[0] + (REWARD_LINE_H - BusySpinner.SMALL) / 2.0)
+	reward_row.add_child(reward_spinner)
 	double_button = UiKit.button(panel, Vector2(60, DOUBLE_Y), Vector2(780, 130), tr("DOUBLE_AD"), 40, "ad", &"PurpleButton")
 	double_button.pressed.connect(func() -> void: double_pressed.emit())
+	double_spinner = BusySpinner.new(BusySpinner.SMALL)
+	double_spinner.position = Vector2(780 - 30 - BusySpinner.SMALL, (130 - BusySpinner.SMALL) / 2.0)
+	double_button.add_child(double_spinner)
 	lobby_button = UiKit.button(panel, Vector2(60, BTN_Y), Vector2(370, 160), tr("TO_LOBBY"), BTN_FONT, "home", &"", UiButton.ICON_TOP)
 	lobby_button.pressed.connect(func() -> void:
 		visible = false
@@ -159,15 +168,22 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	retry_button.disabled = waiting
 	if m == null:
 		return
-	var decided := not m.pending and not m.failed
+	# 224 §7-1: 확정 전에도 기기 추정 숫자를 보인다 (옆에 작은 로딩). 보류·실패만 글자 한 줄
+	var decided := not m.failed and not m.held
 	reward_label.visible = not decided
 	for c: Control in [reward_gold_icon, reward_gold_label, reward_xp_icon, reward_xp_label]:
 		c.visible = decided
+	reward_spinner.visible = decided and m.pending
+	double_spinner.visible = m.double_busy
 	var items: Array = m.reward.get("items", []) if decided else []
+	# 추정은 items가 없고 cards(장수)만 있다
+	var cards := card_total(items) if not items.is_empty() else int(m.reward.get("cards", 0))
+	var card_line: bool = decided and (cards > 0 or (m.reward.get("first_win", false) and m.pending))
 	for c: Control in [reward_cards_icon, reward_cards_label, open_items_button]:
-		c.visible = not items.is_empty()
-	if m.pending:
-		reward_label.text = tr("REWARD_PENDING")
+		c.visible = card_line
+	open_items_button.disabled = m.pending or items.is_empty()
+	if m.held:
+		reward_label.text = tr("REWARD_HELD")
 	elif m.failed:
 		reward_label.text = tr("REWARD_FAILED")
 	else:
@@ -180,9 +196,9 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 		reward_xp_label.text = xp_line
 		UiKit.fit(reward_gold_label, 38)
 		UiKit.fit(reward_xp_label, 38)  # 첫 판 줄이 길면 줄인다 (107 §1)
-		if not items.is_empty():
+		if card_line:
 			var key := "REWARD_CARDS_FIRST_WIN" if m.reward.get("first_win", false) else "REWARD_CARDS"
-			reward_cards_label.text = tr(key).format({"n": card_total(items)})
+			reward_cards_label.text = tr(key).format({"n": cards})
 			UiKit.fit(reward_cards_label, 38)
 	UiKit.fit_wrap(reward_label, 38, 128)
 	double_button.disabled = waiting or not m.can_double()
