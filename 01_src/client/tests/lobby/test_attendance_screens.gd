@@ -113,3 +113,32 @@ func test_overlay_cells_and_claim() -> void:
 	assert_true(a.claim_button.disabled)
 	assert_eq(a.claim_button.text, "내일 다시")
 	assert_true(a.checks[2].visible, "오늘 받은 칸")
+
+
+## 최종 리뷰 I-2: 자동 창은 하루 한 번 (판 뒤 로비로 돌아올 때마다 뜨지 않는다)
+func test_auto_open_once_per_day() -> void:
+	var c := _ctx(true)
+	c.profile.settings["patch_seen"] = PatchNotes.latest_version()
+	var l := _app(c)
+	assert_true(l.attendance.visible)
+	l.attendance.close()
+	var l2 := app.show_lobby()
+	assert_false(l2.attendance.visible, "같은 날 다시 로비")
+	assert_true(l2.battle_tab.attendance_dot.visible, "빨간 점은 남는다")
+
+
+## 최종 리뷰 I-1: 언어 바꾸기·다시 하기·웨이퍼 창처럼 로비를 열자마자 다른 창을 띄우는 길에서는 자동 창을 띄우지 않는다
+func test_no_auto_open_when_lobby_opens_another_window() -> void:
+	var c := _ctx(true)
+	c.profile.settings["patch_seen"] = PatchNotes.latest_version()
+	var l := _app(c)
+	l.attendance.close()
+	c.attendance_offered_day = ""
+	l.rebuild_requested.emit()
+	var l2 := app.current as LobbyScreen
+	assert_true(l2.settings.visible)
+	assert_false(l2.attendance.visible, "설정 위에 겹치지 않는다")
+	var l3 := app.show_lobby(false)
+	assert_false(l3.attendance.visible)
+	var l4 := app.show_lobby()
+	assert_true(l4.attendance.visible, "미룬 자동 창은 다음 로비에서")

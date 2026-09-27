@@ -241,7 +241,8 @@ func _on_start_login(t: TitleScreen, res: Dictionary) -> void:
 			t.toast.show_text(tr("ACCOUNT_LINK_FAIL"))
 
 
-func show_lobby() -> LobbyScreen:
+## offers = 패치노트·출석 자동 창. 로비를 열자마자 다른 창(설정·매칭·웨이퍼)을 띄우는 길은 false (217 최종 리뷰 I-1)
+func show_lobby(offers: bool = true) -> LobbyScreen:
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
@@ -249,14 +250,15 @@ func show_lobby() -> LobbyScreen:
 	l.quit_requested.connect(func() -> void: quit_fn.call())
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
-		show_lobby().settings.open())
+		show_lobby(false).settings.open())
 	_swap(l)
 	ctx.refresh_profile()
 	ctx.refresh_mail()
 	l.offer_resume()
 	l.retry_tutorial_claim()
-	l.offer_patch_notes()
-	l.offer_attendance()
+	if offers:
+		l.offer_patch_notes()
+		l.offer_attendance()
 	return l
 
 
@@ -278,7 +280,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	# 가짜 협동 (서버 없음): 판을 열며 웨이퍼를 쓴다 (119 §4). 서버 판은 서버가 매칭 성립 때 쓴다
 	if m.is_empty() and not ctx.spend_coop_local():
 		var l := current as LobbyScreen
-		(l if l != null else show_lobby()).open_wafers()
+		(l if l != null else show_lobby(false)).open_wafers()
 		return
 	var s := _new_match_screen()
 	if not m.is_empty():
@@ -314,7 +316,7 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		# 닿지 않음(OFFLINE)이고 로비에 있으면 로비가 이미 알렸다 (MetaContext.request_failed)
 		var l := current as LobbyScreen
 		if l == null:
-			l = show_lobby()
+			l = show_lobby(false)
 		elif res.get("code") == "OFFLINE":
 			return
 		# 웨이퍼가 모자람 (119 §4): 충전 창
@@ -386,7 +388,7 @@ func _on_match_exit(action: String) -> void:
 	if model != null and model.pending:
 		# 서버가 아직 재생 중: 응답이 오면 로비에서 알린다 (_on_match_reward_done)
 		_pending_reward_id = m.server_match_id
-	var l := show_lobby()
+	var l := show_lobby(action != "retry")
 	# 포기는 결과 화면이 없으므로 로비에서 보상을 알린다 (구현사항 19 §4)
 	if action == "forfeit" and model != null and not model.pending and (model.reward.get("gold", 0) > 0 or model.reward.get("xp", 0) > 0):
 		l.toast.show_text(_reward_text(model.reward))

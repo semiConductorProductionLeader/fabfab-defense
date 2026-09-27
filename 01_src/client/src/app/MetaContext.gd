@@ -241,6 +241,10 @@ func claim_pass_all(cb: Callable) -> void:
 	_local_done(n > 0, {"items": items}, cb)
 
 
+## 출석 자동 창을 띄운 날 (217 §5, 최종 리뷰 I-2: 판 뒤 로비마다 다시 뜨지 않게). 기기 메모리만
+var attendance_offered_day := ""
+
+
 ## 출석 받기 (217 §4). res.items = 받은 항목. 이미 받았으면 실패
 func claim_attendance(cb: Callable) -> void:
 	if server != null:

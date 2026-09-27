@@ -645,9 +645,9 @@ func offer_patch_notes() -> void:
 
 
 ## 로비가 열릴 때 (App, 217 §5): 오늘 출석을 받을 수 있으면 출석 창. 튜토리얼 전·다른 창이 떠 있으면 안 열고,
-## 패치노트 창이 떠 있으면 그 창을 닫을 때
+## 패치노트 창이 떠 있으면 그 창을 닫을 때. 자동으로는 하루 한 번
 func offer_attendance() -> void:
-	if ctx.needs_tutorial() or not Attendance.can_claim(ctx.profile, ctx.day()):
+	if ctx.needs_tutorial() or not Attendance.can_claim(ctx.profile, ctx.day()) or ctx.attendance_offered_day == ctx.day():
 		return
 	if patch_notes.visible:
 		if not patch_notes.closed.is_connected(offer_attendance):
@@ -656,6 +656,7 @@ func offer_attendance() -> void:
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
 			return
+	ctx.attendance_offered_day = ctx.day()
 	attendance.open()
 
 
