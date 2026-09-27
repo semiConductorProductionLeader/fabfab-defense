@@ -368,7 +368,11 @@ func _special_card(id: String, pos: Vector2) -> void:
 	var d := UiKit.label(c, Vector2(20, 244), Vector2(450, 76), 24, HORIZONTAL_ALIGNMENT_CENTER)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.text = _product_text(ctx.meta.product(id))
-	UiKit.fit_wrap(d, 24, 76)  # 두 줄이 버튼을 덮지 않게 (107 §1)
+	# 두 줄이 버튼을 덮지 않게 (107 §1). 대체 글꼴(일본어 등) 줄 높이가 커서 둘째 줄이 버튼 테두리에 가렸다 →
+	# 줄 사이를 당기고 위에 붙인다 (215: 광고 건너뛰기 세 혜택이 두 줄)
+	d.add_theme_constant_override("line_spacing", -6)
+	d.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	UiKit.fit_wrap(d, 24, 72)
 	product_desc[id] = d
 	_product_button(c, id, Vector2(25, 322), Vector2(440, 88))
 
