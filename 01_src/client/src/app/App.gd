@@ -256,6 +256,7 @@ func show_lobby() -> LobbyScreen:
 	l.offer_resume()
 	l.retry_tutorial_claim()
 	l.offer_patch_notes()
+	l.offer_attendance()
 	return l
 
 

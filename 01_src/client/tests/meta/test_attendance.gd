@@ -71,3 +71,14 @@ func _cores(items: Array) -> int:
 func test_bad_count_is_safe() -> void:
 	p.attendance_count = -3
 	assert_between(Attendance.today_index(p), 0, 6)
+
+
+## 217 §5: 창에 보일 오늘 칸·받은 칸 수 (받은 날은 받은 칸이 오늘 칸)
+func test_view() -> void:
+	assert_eq(Attendance.view(p, "2026-09-27"), {"today": 0, "claimed": 0})
+	Attendance.claim(p, meta, defs, "2026-09-27", rng)
+	assert_eq(Attendance.view(p, "2026-09-27"), {"today": 0, "claimed": 1}, "받은 날")
+	assert_eq(Attendance.view(p, "2026-09-28"), {"today": 1, "claimed": 1})
+	p.attendance_count = 7
+	assert_eq(Attendance.view(p, "2026-09-27"), {"today": 6, "claimed": 7}, "7일째를 받은 날은 모두 받음")
+	assert_eq(Attendance.view(p, "2026-09-28"), {"today": 0, "claimed": 0}, "다음 날 새 바퀴")

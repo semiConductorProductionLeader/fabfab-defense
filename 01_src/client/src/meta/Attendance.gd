@@ -24,3 +24,12 @@ static func claim(p: Profile, meta: MetaDefs, defs: Defs, day: String, rng: Rand
 	p.attendance_day = day
 	p.attendance_count = maxi(p.attendance_count, 0) + 1
 	return BoxOpener.grant_item(p, meta, defs, it, rng)
+
+
+## 창에 보일 상태 (217 §5): today = 금 테두리 칸, claimed = 앞에서부터 받은 칸 수. 오늘 받았으면 받은 칸이 오늘 칸
+static func view(p: Profile, day: String) -> Dictionary:
+	if can_claim(p, day):
+		var t := today_index(p)
+		return {"today": t, "claimed": t}
+	var last := posmod(p.attendance_count - 1, 7)
+	return {"today": last, "claimed": last + 1}
