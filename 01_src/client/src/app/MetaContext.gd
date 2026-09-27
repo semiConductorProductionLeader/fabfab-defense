@@ -324,9 +324,25 @@ func needs_start_login() -> bool:
 	return can_link() and not profile.settings.get("start_login_done", false)
 
 
-## 지금 게스트에 잃을 진행이 있다 (안내를 끝냈거나 튜토리얼 보상을 받음)
+## 지금 게스트에 잃을 진행이 있다: 안내를 끝냈거나, 새 프로필과 진행 칸이 하나라도 다르다 (201 §2, 최종 리뷰 M2).
+## 기기 설정·rev·웨이퍼 시계·광고 횟수·난이도·패스 시즌 번호는 저절로 바뀌어 진행으로 보지 않는다
+const PROGRESS_KEYS := ["gold", "diamonds", "cores", "cards", "unit_levels", "facility_levels", "facility_shards",
+	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day"]
+const PASS_PROGRESS_KEYS := ["xp", "premium", "claimed_free", "claimed_premium"]
+
+
 func guest_has_progress() -> bool:
-	return profile.settings.get("guide_done", false) or profile.tutorial_rewarded
+	if profile.settings.get("guide_done", false):
+		return true
+	var fresh := Profile.new_from(meta).to_dict()
+	var mine := profile.to_dict()
+	for k in PROGRESS_KEYS:
+		if mine[k] != fresh[k]:
+			return true
+	for k in PASS_PROGRESS_KEYS:
+		if mine["pass"][k] != fresh["pass"][k]:
+			return true
+	return not (mine["daily"]["bought"] as Array).is_empty()
 
 
 ## 시작 로그인을 골랐다 (로그인 성공·게스트). 이 기기에서는 다시 묻지 않는다
