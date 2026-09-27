@@ -183,3 +183,28 @@ func test_burn_ticks_do_not_flash() -> void:
 		v.advance(0.05)
 	assert_eq(v.flash_left, 0.0)
 	assert_gt(v.sprite.modulate.r, v.sprite.modulate.b, "주황 색조가 보인다")
+
+
+## 228 §3: 64px 캔버스 보스는 배율 4, 48px 적·미니 분열체(보스지만 48px)는 3
+func test_big_boss_drawn_larger() -> void:
+	_fake_sheet("boss_big", 64)
+	_fake_sheet("boss_small", 48)
+	_fake_sheet("grunt", 48)
+	var big := _view(_enemy("boss_big", true))
+	var small := _view(_enemy("boss_small", true))
+	var grunt := _view(_enemy("grunt"))
+	assert_almost_eq(big.sprite.scale.x, EnemyArt.BOSS_PIXEL_SCALE, 0.001)
+	assert_almost_eq(small.sprite.scale.x, EnemyArt.PIXEL_SCALE, 0.001)
+	assert_almost_eq(grunt.sprite.scale.x, EnemyArt.PIXEL_SCALE, 0.001)
+	assert_lt(big._top, small._top, "큰 보스는 HP 바가 더 위")
+
+
+## 228 §4: 적 스프라이트(잔상 포함)에 프레임 크기별 테두리 셰이더
+func test_enemy_sprite_has_rim() -> void:
+	_fake_sheet("rimmed", 64)
+	var v := _view(_enemy("rimmed", true))
+	var m := v.sprite.material as ShaderMaterial
+	assert_not_null(m)
+	assert_eq(m.shader.resource_path, EnemyArt.RIM_SHADER)
+	assert_almost_eq(float(m.get_shader_parameter("frame_px")), 64.0, 0.001)
+	assert_eq(v._ghost.material, m, "같은 크기 적은 머티리얼을 나눠 쓴다")

@@ -21,6 +21,8 @@ var is_boss := false
 var sprite: Sprite2D
 var dir: int = EnemyArt.Dir.SOUTH
 var flash_left := 0.0
+## 시트 1px → 화면 px (228 §3: 64px 보스 4, 나머지 3)
+var px_scale := EnemyArt.PIXEL_SCALE
 
 var _hp := 1.0
 var _hp_raw := 0
@@ -44,12 +46,13 @@ func setup(e: EnemyState) -> void:
 	var tex := EnemyArt.load_sheet(e.def.id)
 	if tex:
 		var fs := EnemyArt.frame_size(tex)
-		var lift := fs * EnemyArt.PIXEL_SCALE * FOOT_LIFT
-		_ghost = _make_sprite(tex, lift)
+		px_scale = EnemyArt.pixel_scale(is_boss, fs)
+		var lift := fs * px_scale * FOOT_LIFT
+		_ghost = _make_sprite(tex, lift, fs)
 		_ghost.modulate = Color(1, 1, 1, 0.3)
 		_ghost.visible = false
-		sprite = _make_sprite(tex, lift)
-		_top = -lift - fs * EnemyArt.PIXEL_SCALE * 0.5 + fs * EnemyArt.PIXEL_SCALE * 0.15
+		sprite = _make_sprite(tex, lift, fs)
+		_top = -lift - fs * px_scale * 0.5 + fs * px_scale * 0.15
 	# 자식 중 마지막 → 스프라이트 위에 그려진다
 	stun_fx = StunStars.new()
 	stun_fx.position = Vector2(0, _top - 46)
@@ -59,12 +62,13 @@ func setup(e: EnemyState) -> void:
 	advance(0.0)
 
 
-func _make_sprite(tex: Texture2D, lift: float) -> Sprite2D:
+func _make_sprite(tex: Texture2D, lift: float, fs: int) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = tex
 	s.hframes = EnemyArt.frame_count(tex)
 	s.vframes = EnemyArt.DIRS
-	s.scale = Vector2.ONE * EnemyArt.PIXEL_SCALE
+	s.scale = Vector2.ONE * px_scale
+	s.material = EnemyArt.rim_material(fs)
 	s.position = Vector2(0, -lift)
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(s)

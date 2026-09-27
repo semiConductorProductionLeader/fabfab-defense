@@ -71,6 +71,9 @@ const BONUS_COUNT_W := 150
 const CLAIM_ALL := Vector2(560, 120)
 const CLAIM_ALL_GAP := 24.0
 const CLAIM_ALL_PAD := 152
+## 받침: 버튼 위로 더 올라가는 높이, 아래 끝 불투명도 (228 §7)
+const SHADE_TOP := 60.0
+const SHADE_ALPHA := 0.95
 const BADGE := 56.0
 
 var ctx: MetaContext
@@ -111,6 +114,8 @@ var _t := 0.0
 var _live: Array = []
 ## 모두 받기 (189 §4-3): 버튼·빨간 배지·배지 글자, 기다리는 중
 var claim_all_button: Button
+## 모두 받기 뒤 받침 (228 §7): 위 투명 → 아래 창 바탕색, 버튼과 같이 보이고 숨는다
+var claim_all_shade: TextureRect
 var claim_all_badge: Panel
 var claim_all_label: Label
 var _claim_all_waiting := false
@@ -275,6 +280,7 @@ func _list_h(claim_all_shown: bool) -> float:
 
 ## 모두 받기 (189 §4-3): 목록 창 아래 가운데에 뜬 초록 버튼 + 오른쪽 위 빨간 배지 (메시지 함 배지 모양, 179 §4)
 func _build_claim_all() -> void:
+	_build_claim_all_shade()
 	claim_all_button = UiKit.button(self, Vector2((size.x - CLAIM_ALL.x) / 2.0, 0), CLAIM_ALL, tr("MAIL_CLAIM_ALL"), 42, "",
 			&"PrimaryButton")
 	var bottom := WINDOW_BOTTOM + CLAIM_ALL_GAP
@@ -295,6 +301,32 @@ func _build_claim_all() -> void:
 	claim_all_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	claim_all_label.add_theme_color_override("font_color", Color.WHITE)
 	claim_all_button.visible = false
+
+
+## 모두 받기 받침 (228 §7): 목록 창 안쪽 폭, 창 아래 끝 ~ 버튼 위 SHADE_TOP. 버튼보다 먼저 만들어 뒤에 깔린다
+func _build_claim_all_shade() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(WINDOW_BG, 0.0))
+	g.set_color(1, Color(WINDOW_BG, SHADE_ALPHA))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0, 0)
+	tex.fill_to = Vector2(0, 1)
+	tex.width = 4
+	tex.height = 64
+	claim_all_shade = TextureRect.new()
+	claim_all_shade.texture = tex
+	claim_all_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	claim_all_shade.stretch_mode = TextureRect.STRETCH_SCALE
+	claim_all_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(claim_all_shade)
+	var bottom := WINDOW_BOTTOM + WINDOW_INSET
+	var top := WINDOW_BOTTOM + CLAIM_ALL_GAP + CLAIM_ALL.y + SHADE_TOP
+	claim_all_shade.set_anchor_and_offset(SIDE_LEFT, 0.0, WINDOW_X + WINDOW_INSET)
+	claim_all_shade.set_anchor_and_offset(SIDE_RIGHT, 1.0, -(WINDOW_X + WINDOW_INSET))
+	claim_all_shade.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -bottom)
+	claim_all_shade.set_anchor_and_offset(SIDE_TOP, 1.0, -top)
+	claim_all_shade.visible = false
 
 
 ## 최종 보상 판 (185 §4-3·§4-4 같은 부품): 보라 판 + 금 테두리, 위 제목, 아래 묶음 항목 그림·수량을 가로로.
@@ -468,6 +500,7 @@ func refresh() -> void:
 	# 모두 받기 (189 §4-3): 받을 칸이 있을 때만, 보이면 목록 끝이 버튼 위로 올라오게 여백
 	var n := SeasonPass.claimable_count(p, ctx.meta, now)
 	claim_all_button.visible = n > 0
+	claim_all_shade.visible = n > 0
 	claim_all_button.disabled = _claim_all_waiting
 	claim_all_label.text = "99+" if n > 99 else str(n)
 	UiKit.fit(claim_all_label, 28)

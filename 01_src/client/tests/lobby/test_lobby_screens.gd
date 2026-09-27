@@ -2801,3 +2801,38 @@ func test_purchase_verifying_shows_busy() -> void:
 	assert_false(l.busy.retry_button.visible)
 	l.busy.close_button.pressed.emit()
 	assert_false(l.busy.is_showing())
+
+
+# ---- 228 §7: 모두 받기 받침 ----
+func test_pass_claim_all_shade_follows_button() -> void:
+	var t0 := _pass_tab(0)
+	assert_false(t0.claim_all_shade.visible, "받을 칸 없으면 받침도 숨김")
+	var l := _lobby()
+	app.ctx.profile.pass_state = {"season": 0, "xp": 3000, "premium": false, "claimed_free": [], "claimed_premium": []}
+	l.select_tab(LobbyScreen.TAB_PASS)
+	var t := l.pass_tab
+	await wait_process_frames(3)
+	assert_true(t.claim_all_shade.visible)
+	assert_eq(t.claim_all_shade.mouse_filter, Control.MOUSE_FILTER_IGNORE, "누름 통과")
+	var s := t.claim_all_shade.get_global_rect()
+	var b := t.claim_all_button.get_global_rect()
+	var win := t.window.get_global_rect()
+	assert_true(win.encloses(s), "받침 ⊂ 목록 창")
+	assert_true(s.encloses(b), "버튼이 받침 안")
+	assert_almost_eq(b.position.y - s.position.y, PassTab.SHADE_TOP, 1.0, "버튼 위로 SHADE_TOP")
+	assert_lt(t.claim_all_shade.get_index(), t.claim_all_button.get_index(), "받침이 버튼 뒤")
+
+
+# ---- 228 §6: 유닛 탭 한 줄 3칸 ----
+func test_unit_cards_three_per_row_centered() -> void:
+	var l := _lobby()
+	l.select_tab(LobbyScreen.TAB_UNITS)
+	var t := l.units_tab
+	var units: Array = app.ctx.defs.units_by_grade[0]
+	var b0: Button = t.unit_buttons[units[0].id]
+	var b2: Button = t.unit_buttons[units[2].id]
+	var b3: Button = t.unit_buttons[units[3].id]
+	assert_eq(b0.position.y, b2.position.y, "앞 3개 한 줄")
+	assert_gt(b3.position.y, b0.position.y, "넷째는 다음 줄")
+	assert_eq(b3.position.x, b0.position.x)
+	assert_almost_eq(b0.position.x, 1080.0 - (b2.position.x + b2.size.x), 0.5, "가운데 맞춤")
