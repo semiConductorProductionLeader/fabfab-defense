@@ -170,18 +170,34 @@ func test_drag_release_does_not_flip() -> void:
 	assert_false(o.revealed(0))
 
 
-## 171 §1-4: 모두 열기는 앞 카드부터 차례로 (0.1초 간격)
-func test_open_all_in_order() -> void:
+## 205 §6 (171 §1-4를 바꿈): 모두 열기는 남은 카드를 한꺼번에 — 좋은 것도 뜸 없이 같은 때
+func test_open_all_at_once() -> void:
 	o.show_items(_items(), "BOX_RESULT")
 	o.skip_intro()
+	o.flip(0)
+	o.advance(0.05)
+	var n := o.fx_layer.get_child_count()
 	o.open_all_button.pressed.emit()
-	o.advance(0.2)
-	assert_true(o.revealed(0))
-	assert_false(o.revealed(2))
-	o.advance(10.0)
+	o.advance(BoxResultOverlay.FLIP / 2.0 + 0.01)
 	for i in o.tiles.size():
-		assert_true(o.revealed(i))
-	assert_false(o.playing)
+		assert_true(o.revealed(i), "모두 앞면 %d" % i)
+	assert_eq(o.fx_layer.get_child_count(), n + o.tiles.size(), "반짝이가 카드마다 한꺼번에 (먼저 누른 카드 포함)")
+	o.advance(BoxResultOverlay.FLIP / 2.0 + BoxResultOverlay.SETTLE)
+	assert_false(o.playing, "뒤집기 + 튐이면 끝")
+	assert_true(o.ok_button.visible)
+
+
+## 205 §6: 한꺼번에 뒤집을 때는 스크롤을 따라가지 않는다 (10개 결과)
+func test_open_all_keeps_scroll() -> void:
+	var many: Array = []
+	for i in 10:
+		many.append({"kind": "gold", "amount": 100 + i})
+	o.show_items(many, "BOX_RESULT")
+	o.skip_intro()
+	o.scroll.scroll_vertical = 0
+	o.open_all_button.pressed.emit()
+	o.advance(0.1)
+	assert_eq(o.scroll.scroll_vertical, 0)
 
 
 ## 171 §3: 희귀도 3 이상은 0.35초 더 떨고 나서 뒤집힌다

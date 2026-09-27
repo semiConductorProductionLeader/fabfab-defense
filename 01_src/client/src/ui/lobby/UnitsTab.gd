@@ -21,6 +21,35 @@ const BAR_GREEN := Color("5ad65a")
 const BAR_BLUE := Color("56a4e6")
 const CARD_ICON := "res://assets/sprites/ui/card.png"
 const UPGRADE_ICON := "res://assets/sprites/ui/upgrade.png"
+## 205 §2-1: 그림 (유닛 / 설비), 이름 칸, 오른쪽 위 레벨 표
+const UNIT_ART_POS := Vector2(41, 8)
+const UNIT_ART := 158.0
+const FAC_ART_POS := Vector2(47, 12)
+const FAC_ART := 146.0
+const NAME_POS := Vector2(10, 166)
+const NAME_SIZE := Vector2(220, 66)
+## 두 줄 이름의 줄 사이를 글자 크기의 35%만큼 당긴다 (글꼴 높이에 위아래 여유가 커서)
+const NAME_TIGHT := 0.35
+## 이름: 한 줄 fs(26)에서 26px까지, 안 되면 두 줄 (205 §2-2)
+const NAME_FONT := 26
+const NAME_ONE_MIN := 26
+const BADGE_POS := Vector2(136, 8)
+const BADGE := Vector2(96, 46)
+const BADGE_FONT := 24
+## 레벨 표 색 (205 §2-3): 보통 = 위 재화 줄 알약 남색 (199 §2-2), 강화 가능 = 강화 초록 (107 §3)
+const BADGE_BG := Color("1c2541", 0.9)
+const BADGE_EDGE := Color("0b0e1c")
+const BADGE_UP_BG := Color("5ad65a")
+const BADGE_UP_EDGE := Color("1f5a1f")
+## 강화 가능 화살표 흔들림 (205 §2-3): 위아래 BOB_PX, BOB_PERIOD초 주기
+const BOB_PX := 4.0
+const BOB_PERIOD := 1.2
+## 등급 띠 (205 §2-4): 등급 젤리 스킨 + 오른쪽 등급 색 선
+const RIBBON := Vector2(340, 80)
+const RIBBON_FONT := 40
+const LINE_X := 392.0
+const LINE := Vector2(648, 8)
+const RIBBON_GAP := 14
 
 var ctx: MetaContext
 var sub := 0
@@ -40,12 +69,26 @@ var card_fills := {}
 ## 왼쪽 끝 아이콘 (카드 / 강화 가능이면 위 화살표)
 var card_icons := {}
 var card_texts := {}
+## 205 §2: 유닛 그림 / 이름 / 오른쪽 위 레벨 표 (Panel, 안에 level_labels)
+var unit_icons := {}
+var name_labels := {}
+var level_badges := {}
+## 205 §2-4: 등급마다 젤리 띠 (Panel, 자식 0 = 글자)와 오른쪽 선
+var grade_ribbons: Array[Panel] = []
+var grade_lines: Array[ColorRect] = []
 ## 유물 칸 (149 §7): 유닛 카드와 같은 틀. id → Button / Lv Label / 그림 / 조각 막대 (bar dict)
 var facility_buttons := {}
 var facility_labels := {}
 var facility_icons := {}
 var facility_texts := {}
 var _relic_bars := {}
+## 205 §2-5: 설비 이름 / 레벨 표 / 막대 왼쪽 아이콘
+var facility_names := {}
+var facility_badges := {}
+var facility_bar_icons := {}
+## 강화할 수 있어 흔들리는 막대 아이콘들 / 흔들림 시계
+var _bobbing: Array[TextureRect] = []
+var _bob_t := 0.0
 ## 유물 뽑기 ×1, ×10 (149 §7)
 var draw_buttons: Array[Button] = []
 var draw_price_labels: Array[Label] = []
@@ -85,10 +128,8 @@ func _build_units() -> void:
 	unit_list.add_child(content)
 	var y := 10
 	for g in ctx.defs.units_by_grade.size():
-		var h := UiKit.label(content, Vector2(40, y), Vector2(1000, 60), 38)
-		h.text = tr("GRADE_%d" % g)
-		UiKit.grade_text(h, g)
-		y += 70
+		_grade_ribbon(content, g, y)
+		y += int(RIBBON.y) + RIBBON_GAP
 		var units: Array = ctx.defs.units_by_grade[g]
 		for i in units.size():
 			var u: UnitDef = units[i]
@@ -97,14 +138,17 @@ func _build_units() -> void:
 			UiKit.chip_card(b, u.grade)
 			b.pressed.connect(func() -> void: unit_pressed.emit(u.id))
 			var icon := TextureRect.new()
-			icon.position = Vector2(25, 4)
-			icon.size = Vector2(190, 190)
+			icon.position = UNIT_ART_POS
+			icon.size = Vector2(UNIT_ART, UNIT_ART)
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			icon.texture = ctx.vd.unit_texture(u.id)
 			b.add_child(icon)
-			level_labels[u.id] = UiKit.label(b, Vector2(0, 190), Vector2(CELL.x, 52), 34, HORIZONTAL_ALIGNMENT_CENTER)
+			unit_icons[u.id] = icon
+			name_labels[u.id] = _name_label(b, ctx.vd.name_of("units", u.id))
+			level_badges[u.id] = _level_badge(b)
+			level_labels[u.id] = level_badges[u.id].get_child(0)
 			var bar := _card_bar(b)
 			card_tracks[u.id] = bar["track"]
 			card_bars[u.id] = bar["clip"]
@@ -114,6 +158,70 @@ func _build_units() -> void:
 			unit_buttons[u.id] = b
 		y += ceili(units.size() / 4.0) * (CELL.y + 10) + 20
 	content.custom_minimum_size = Vector2(1080, y)
+
+
+## 등급 젤리 띠 + 오른쪽 등급 색 선 (205 §2-4). 글자는 젤리 면 안 (아래 턱 20 위, 159 §5)
+func _grade_ribbon(parent: Control, g: int, y: float) -> void:
+	var rb := Panel.new()
+	rb.position = Vector2(40, y)
+	rb.size = RIBBON
+	rb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rb.add_theme_stylebox_override(&"panel", UiTheme.grade_box(g))
+	parent.add_child(rb)
+	var lb := UiKit.label(rb, Vector2(8, 0), Vector2(RIBBON.x - 16, RIBBON.y - 20), RIBBON_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	lb.theme = UiTheme.shared()
+	lb.theme_type_variation = &"ButtonLabel"
+	lb.text = tr("GRADE_%d" % g)
+	UiKit.fit(lb, RIBBON_FONT)
+	grade_ribbons.append(rb)
+	# 선: 먹색 테두리 2 위에 등급 색
+	var edge := ColorRect.new()
+	edge.color = UiTheme.OUTLINE
+	edge.position = Vector2(LINE_X - 2, y + (RIBBON.y - 20 - LINE.y) / 2.0 - 2)
+	edge.size = LINE + Vector2(4, 4)
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(edge)
+	var line := ColorRect.new()
+	line.color = ViewPalette.grade_color(g)
+	line.position = edge.position + Vector2(2, 2)
+	line.size = LINE
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(line)
+	grade_lines.append(line)
+
+
+## 카드 이름 (205 §2-2): 흰 ButtonLabel, 한 줄 또는 두 줄
+func _name_label(b: Button, text: String) -> Label:
+	var nl := UiKit.label(b, NAME_POS, NAME_SIZE, NAME_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	nl.name = "Name"
+	nl.text = text
+	UiKit.fit_name(nl, NAME_FONT, NAME_ONE_MIN, NAME_SIZE.y, NAME_TIGHT)
+	return nl
+
+
+## 오른쪽 위 레벨 표 (205 §2-3): 알약 + 흰 Lv 글자. 색은 _set_badge
+func _level_badge(b: Button) -> Panel:
+	var p := Panel.new()
+	p.name = "LevelBadge"
+	p.position = BADGE_POS
+	p.size = BADGE
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(roundi(BADGE.y / 2.0))
+	sb.set_border_width_all(3)
+	p.add_theme_stylebox_override(&"panel", sb)
+	b.add_child(p)
+	var lb := UiKit.label(p, Vector2(4, 0), Vector2(BADGE.x - 8, BADGE.y), BADGE_FONT, HORIZONTAL_ALIGNMENT_CENTER)
+	lb.theme = UiTheme.shared()
+	lb.theme_type_variation = &"ButtonLabel"
+	_set_badge(p, false)
+	return p
+
+
+static func _set_badge(p: Panel, up: bool) -> void:
+	var sb := p.get_theme_stylebox(&"panel") as StyleBoxFlat
+	sb.bg_color = BADGE_UP_BG if up else BADGE_BG
+	sb.border_color = BADGE_UP_EDGE if up else BADGE_EDGE
 
 
 ## 카드 아래 막대 (109 §2): 홈 + 잘리는 채움 + 글자 + 왼쪽 끝 아이콘
@@ -164,6 +272,13 @@ func _set_bar(bar: Dictionary, owned: int, need: int, can_up: bool, idle_icon: S
 	var ci: TextureRect = bar["icon"]
 	if ci.texture == null or ci.texture.resource_path != tex_path:
 		ci.texture = load(tex_path) if ResourceLoader.exists(tex_path) else null
+	# 강화할 수 있으면 화살표가 흔들린다 (205 §2-3), 아니면 제자리
+	if can_up:
+		if not _bobbing.has(ci):
+			_bobbing.append(ci)
+	else:
+		_bobbing.erase(ci)
+		ci.position = ICON_POS
 	UiKit.fit(t, 26)
 
 
@@ -201,8 +316,8 @@ func _build_facilities() -> void:
 		UiKit.chip_card(b, 3)
 		b.pressed.connect(func() -> void: facility_pressed.emit(id))
 		var icon := TextureRect.new()
-		icon.position = Vector2(45, 14)
-		icon.size = Vector2(150, 150)
+		icon.position = FAC_ART_POS
+		icon.size = Vector2(FAC_ART, FAC_ART)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -211,10 +326,13 @@ func _build_facilities() -> void:
 		icon.texture = load(path) if ResourceLoader.exists(path) else null
 		b.add_child(icon)
 		facility_icons[id] = icon
-		facility_labels[id] = UiKit.label(b, Vector2(0, 190), Vector2(CELL.x, 52), 34, HORIZONTAL_ALIGNMENT_CENTER)
+		facility_names[id] = _name_label(b, tr("FAC_" + id.to_upper()))
+		facility_badges[id] = _level_badge(b)
+		facility_labels[id] = facility_badges[id].get_child(0)
 		var bar := _card_bar(b)
 		_relic_bars[id] = bar
 		facility_texts[id] = bar["text"]
+		facility_bar_icons[id] = bar["icon"]
 		facility_buttons[id] = b
 	content.custom_minimum_size = Vector2(1080, y + ceili(fs.size() / 4.0) * (CELL.y + 10) + 20)
 
@@ -238,11 +356,28 @@ func refresh() -> void:
 	for r in LobbyModel.unit_rows(ctx.profile, ctx.meta, ctx.defs):
 		var id: String = r["unit_id"]
 		level_labels[id].text = "Lv %d" % r["level"]
+		UiKit.fit(level_labels[id], BADGE_FONT)
+		_set_badge(level_badges[id], r["can_upgrade"])
 		_set_bar({"clip": card_bars[id], "text": card_texts[id], "fill": card_fills[id], "icon": card_icons[id]},
 				r["owned"], r["need"], r["can_upgrade"], CARD_ICON)
 	for r in LobbyModel.relic_rows(ctx.profile, ctx.meta):
 		var id: String = r["id"]
 		facility_labels[id].text = "Lv %d" % r["level"]
+		UiKit.fit(facility_labels[id], BADGE_FONT)
+		_set_badge(facility_badges[id], r["can_upgrade"])
 		_set_bar(_relic_bars[id], r["owned"], r["need"], r["can_upgrade"], LobbyModel.relic_icon(id))
 	for i in DRAW_COUNTS.size():
 		draw_buttons[i].disabled = LobbyModel.relic_draw_button(ctx.profile, ctx.meta, DRAW_COUNTS[i])["state"] != LobbyModel.READY
+
+
+func _process(delta: float) -> void:
+	if is_visible_in_tree():
+		advance(delta)
+
+
+## 강화할 수 있는 카드의 막대 화살표를 위아래로 (205 §2-3). 테스트가 직접 부른다
+func advance(delta: float) -> void:
+	_bob_t = fmod(_bob_t + delta, BOB_PERIOD)
+	var dy := roundf(sin(_bob_t / BOB_PERIOD * TAU) * BOB_PX)
+	for ci in _bobbing:
+		ci.position = ICON_POS + Vector2(0, dy)

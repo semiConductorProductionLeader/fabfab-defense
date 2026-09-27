@@ -66,6 +66,42 @@ static func relic_each_text(meta: MetaDefs) -> String:
 	return TranslationServer.translate("RELIC_EACH").format({"k": k, "p": BoxOpener.percent_text((10000 + k / 2) / k)})
 
 
+## 결제 상품에 무작위 항목(설비를 정하지 않은 설비 부품)이 있나 (205 §4-1)
+static func product_has_random(meta: MetaDefs, id: String) -> bool:
+	for g: Dictionary in meta.product(id).get("grants", []):
+		if g["kind"] == "relic_shards" and not g.has("facility_id"):
+			return true
+	return false
+
+
+## 결제 상품 확률 줄 (205 §4-2): BoxOpener.probability_rows와 같은 모양. 정해진 항목은 확정,
+## 무작위 설비 부품은 설비마다 한 줄 (고르게, 상자·뽑기와 같은 백분율)
+static func product_probability_rows(meta: MetaDefs, id: String) -> Array:
+	var out := []
+	var rand := []
+	var fs: Array = meta.raw["facilities"]
+	var k := fs.size()
+	for g: Dictionary in meta.product(id).get("grants", []):
+		if g["kind"] == "relic_shards" and not g.has("facility_id"):
+			for f: Dictionary in fs:
+				var it := g.duplicate()
+				it["facility_id"] = f["id"]
+				rand.append({"item": it, "guaranteed": false, "percent_text": BoxOpener.percent_text((10000 + k / 2) / k)})
+		else:
+			out.append({"item": g, "guaranteed": true, "percent_text": BoxOpener.percent_text(10000)})
+	return out + rand  # 확정이 먼저 (상자 표와 같은 순서)
+
+
+## 받은 것이 모두 다이아면 그 합, 아니면 0 (205 §5: 다이아 묶음은 결과 창 없이 바로)
+static func diamonds_only(items: Array) -> int:
+	var n := 0
+	for it: Dictionary in items:
+		if it.get("kind", "") != "diamonds":
+			return 0
+		n += int(it.get("amount", 0))
+	return n
+
+
 ## 상자에 무작위 유물 조각이 있나
 static func box_has_random_relic(meta: MetaDefs, box_id: String) -> bool:
 	for r in BoxOpener.probability_rows(meta, box_id):
