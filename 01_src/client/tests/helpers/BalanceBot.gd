@@ -45,8 +45,10 @@ func _init(config: MatchConfig, defs: Defs) -> void:
 		_tile_rank.append(_rank_tiles(z))
 
 
-## 판이 끝나거나 max_wave 웨이브가 끝날 때까지 돌린다. 도달 웨이브를 돌려준다.
-func run(max_wave: int = 30) -> int:
+## 판이 끝나거나 max_wave 웨이브가 끝날 때까지 돌린다 (−1 = 끝까지, rules.wave_count). 도달 웨이브를 돌려준다.
+func run(max_wave: int = -1) -> int:
+	if max_wave < 0:
+		max_wave = sim.defs.rules.wave_count
 	var last_wave := 0
 	while sim.state.outcome == SimConst.Outcome.NONE:
 		var cmds: Array = []

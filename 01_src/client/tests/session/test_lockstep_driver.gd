@@ -30,8 +30,9 @@ func test_no_turn_before_50ms() -> void:
 	assert_almost_eq(s.alpha(), 0.98, 0.001)
 
 
+## 211 §2: 기본 배속 1 = 턴마다 2틱 (10l 전 2배속과 같은 빠르기)
 func test_one_turn_steps_speed_ticks() -> void:
-	assert_eq(s.sim.state.speed, 2)
+	assert_eq(s.sim.state.speed, 1)
 	assert_eq(s.advance(0.05), 1)
 	assert_eq(s.sim.state.tick, 2)
 
@@ -62,12 +63,12 @@ func test_sender_overwritten_with_local_player() -> void:
 
 
 func test_set_speed_applies_next_turn() -> void:
-	s.submit(Cmd.make(Cmd.SET_SPEED, 0, -1, 1))
+	s.submit(Cmd.make(Cmd.SET_SPEED, 0, -1, 2))
 	s.advance(0.05)
-	assert_eq(s.sim.state.tick, 2)
-	assert_eq(s.sim.state.speed, 1)
+	assert_eq(s.sim.state.tick, 2, "턴을 시작할 때의 배속 1 = 2틱")
+	assert_eq(s.sim.state.speed, 2)
 	s.advance(0.05)
-	assert_eq(s.sim.state.tick, 3)
+	assert_eq(s.sim.state.tick, 6, "배속 2 = 턴마다 4틱")
 
 
 func test_caps_turns_per_frame() -> void:

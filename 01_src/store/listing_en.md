@@ -29,8 +29,8 @@ Defend it together with a friend — or on your own.
 • Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
 • Upgrade your equipment to hold back even bigger waves.
 
-■ 30 waves, epic bosses
-• Bosses appear on waves 10, 20 and 30. Defeat them all before time runs out!
+■ 50 waves, epic bosses
+• Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
 • One run takes about 12–15 minutes — perfect for a quick session.
 
 Cute pixel art, one-handed portrait play.

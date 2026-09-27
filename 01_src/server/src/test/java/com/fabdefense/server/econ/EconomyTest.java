@@ -38,7 +38,7 @@ class EconomyTest {
     void setUp() {
         store = new MemoryAccountStore();
         now = START_MS;
-        verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, HASH));
+        verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, HASH));
         pending = new ArrayDeque<>();
         eco = economy(TestEcon.props());
         c = new FakeClient();
@@ -351,15 +351,15 @@ class EconomyTest {
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, r.get("ok"));
-        // 어려움(1.5배) 승리 웨이브 30: (300 + 300) × 1.5 = 900, 경험치 90 + 10 + 오늘 첫 판 50 (189 §2)
-        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), r.get("reward"));
-        assertEquals(1400L, gold(r));
-        assertEquals(150L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        // 어려움(1.5배) 승리 웨이브 50: (10 × 50 + 300) × 1.5 = 1200, 경험치 2 × 50 + 10 + 오늘 첫 판 70 (211 §5)
+        assertEquals(Map.of("gold", 1200L, "xp", 180L, "bonus_xp", 70L), r.get("reward"));
+        assertEquals(1700L, gold(r));
+        assertEquals(180L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
         long rev = (Long) r.get("rev");
         Map<String, Object> again = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, again.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 150L, "bonus_xp", 50L), again.get("reward"));
-        assertEquals(1400L, gold(again));
+        assertEquals(Map.of("gold", 1200L, "xp", 180L, "bonus_xp", 70L), again.get("reward"));
+        assertEquals(1700L, gold(again));
         assertEquals(rev, again.get("rev"));
         assertEquals(1, verifier.seen.size());
     }
@@ -371,12 +371,12 @@ class EconomyTest {
         assertEquals("DENIED", send("A", "{'id':1,'op':'pass_claim_all'}").get("code"), "받을 것이 없다");
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(50L, ((Map<?, ?>) result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"));
+        assertEquals(70L, ((Map<?, ?>) result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"));
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
         Map<String, Object> r2 = result("A", id2, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
-        assertEquals(Map.of("gold", 900L, "xp", 100L, "bonus_xp", 0L), r2.get("reward"), "같은 날 두 번째");
-        assertEquals(250L, ((Map<?, ?>) data(r2).get("pass")).get("xp"));
+        assertEquals(Map.of("gold", 1200L, "xp", 110L, "bonus_xp", 0L), r2.get("reward"), "같은 날 두 번째");
+        assertEquals(290L, ((Map<?, ?>) data(r2).get("pass")).get("xp"));
         Map<String, Object> c = send("A", "{'id':2,'op':'pass_claim_all'}");
         assertEquals(true, c.get("ok"));
         List<Map<String, Object>> items = (List<Map<String, Object>>) c.get("items");
@@ -386,7 +386,7 @@ class EconomyTest {
         now += 24 * HOUR; // 다음 날 (광고 하루 기준)
         String id3 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(50L, ((Map<?, ?>) result("A", id3, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"),
+        assertEquals(70L, ((Map<?, ?>) result("A", id3, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"),
                 "날이 바뀌면 다시");
     }
 
@@ -410,8 +410,8 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 1, HASH);
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 21 + 오늘 첫 판 50
-        assertEquals(Map.of("gold", 255L, "xp", 71L, "bonus_xp", 50L), result("A", id2, rec(3000, "[]"), true).get("reward"));
+        // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 14 + 오늘 첫 판 70 (211 §5)
+        assertEquals(Map.of("gold", 255L, "xp", 84L, "bonus_xp", 70L), result("A", id2, rec(3000, "[]"), true).get("reward"));
     }
 
     @Test
@@ -422,7 +422,7 @@ class EconomyTest {
         Map<String, Object> r = result("A", id, rec(3000, "[]"), false);
         assertEquals("NOT_FINISHED", r.get("code"));
         verifier.next = FakeReplayVerifier.result(2, 9, 0, HASH);
-        assertEquals(Map.of("gold", 135L, "xp", 77L, "bonus_xp", 50L), result("A", id, rec(4000, "[]"), false).get("reward"));
+        assertEquals(Map.of("gold", 135L, "xp", 88L, "bonus_xp", 70L), result("A", id, rec(4000, "[]"), false).get("reward"));
     }
 
     @Test
@@ -445,12 +445,12 @@ class EconomyTest {
     void verifierProblemsAreUnavailableAndRetryable() {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, 999);
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, 999);
         assertEquals("VERIFY_UNAVAILABLE", result("A", id, rec(10, "[]"), false).get("code"));
         verifier.fail = new java.io.IOException("boom");
         assertEquals("VERIFY_UNAVAILABLE", result("A", id, rec(10, "[]"), false).get("code"));
         verifier.fail = null;
-        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 30, 0, HASH);
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, HASH);
         assertEquals(true, result("A", id, rec(10, "[]"), false).get("ok"));
     }
 
@@ -471,7 +471,7 @@ class EconomyTest {
         assertEquals(20L, a.get("id"));
         assertEquals(21L, b.get("id"));
         assertEquals(a.get("reward"), b.get("reward"));
-        assertEquals(1400L, gold(b));
+        assertEquals(1700L, gold(b));
         assertEquals(1, verifier.seen.size());
     }
 
@@ -651,12 +651,12 @@ class EconomyTest {
         result("A", id, rec(10, "[]"), false);
         Map<String, Object> r = send("A", dbl);
         assertEquals(true, r.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), r.get("reward"));
-        assertEquals(2300L, gold(r));
+        assertEquals(Map.of("gold", 1200L, "xp", 0L, "bonus_xp", 0L), r.get("reward"));
+        assertEquals(2900L, gold(r));
         Map<String, Object> again = send("A", dbl);
         assertEquals(true, again.get("ok"));
-        assertEquals(Map.of("gold", 900L, "xp", 0L, "bonus_xp", 0L), again.get("reward"));
-        assertEquals(2300L, gold(again));
+        assertEquals(Map.of("gold", 1200L, "xp", 0L, "bonus_xp", 0L), again.get("reward"));
+        assertEquals(2900L, gold(again));
         assertEquals(r.get("rev"), again.get("rev"));
     }
 
@@ -667,14 +667,14 @@ class EconomyTest {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(10, "[]"), false);
-        // 151: 금 도금 와이어 3레벨 = +1.2% → 900 × 1.012 = 910, 경험치는 그대로 100 (+ 오늘 첫 판 50)
-        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), r.get("reward"));
-        assertEquals(1410L, gold(r));
-        assertEquals(150L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
-        assertEquals(Map.of("gold", 910L, "xp", 150L, "bonus_xp", 50L), result("A", id, rec(10, "[]"), false).get("reward"));
+        // 151: 금 도금 와이어 3레벨 = +1.2% → 1200 × 1.012 = 1214, 경험치는 그대로 110 (+ 오늘 첫 판 70, 211 §5)
+        assertEquals(Map.of("gold", 1214L, "xp", 180L, "bonus_xp", 70L), r.get("reward"));
+        assertEquals(1714L, gold(r));
+        assertEquals(180L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
+        assertEquals(Map.of("gold", 1214L, "xp", 180L, "bonus_xp", 70L), result("A", id, rec(10, "[]"), false).get("reward"));
         Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
-        assertEquals(Map.of("gold", 910L, "xp", 0L, "bonus_xp", 0L), d.get("reward"));
-        assertEquals(2320L, gold(d));
+        assertEquals(Map.of("gold", 1214L, "xp", 0L, "bonus_xp", 0L), d.get("reward"));
+        assertEquals(2928L, gold(d));
     }
 
     @Test

@@ -32,7 +32,7 @@ class LoadArgsTest {
         LoadArgs a = LoadArgs.parse(new String[] {"verify", "--recording", "r.json", "--godot", "g", "--client-dir", "c"});
         assertEquals(List.of(1, 2, 4), a.ints("threads"));
         assertEquals(0, a.integer("count"), "0 = 동시 수 × 3");
-        assertEquals(12, a.integer("match-minutes"));
+        assertEquals(20, a.integer("match-minutes")); // 211 §6: 50웨이브 판 길이
         assertEquals(120000, a.integer("timeout-ms"));
     }
 

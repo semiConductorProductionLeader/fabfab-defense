@@ -41,7 +41,7 @@ func test_room_max_speed_is_higher_entitlement() -> void:
 	var sim := Simulation.new()
 	sim.init(c, TestSim.defs())
 	assert_eq(sim.state.max_speed, 4)
-	assert_eq(sim.state.speed, 2)
+	assert_eq(sim.state.speed, 1, "211 §2: 기본 배속 1")
 
 
 func test_hash_same_seed_equal_different_seed_differs() -> void:

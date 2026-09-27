@@ -254,8 +254,8 @@ func test_local_match_reward_and_forfeit() -> void:
 	c.match_reward_done.connect(func(id: String, ok: bool, r: Dictionary) -> void: done.append([id, ok, r]))
 	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	var expect := MatchRewards.compute(c.meta, result)
-	expect["xp"] += 50  # 189 §2-1: 오늘 첫 판
-	expect["bonus_xp"] = 50
+	expect["xp"] += c.meta.raw["match_rewards"]["first_match_xp"]  # 189 §2-1: 오늘 첫 판
+	expect["bonus_xp"] = c.meta.raw["match_rewards"]["first_match_xp"]
 	assert_eq(got[0], [true, {"reward": expect}])
 	assert_eq(c.profile.gold, g + expect["gold"])
 	assert_eq(c.profile.first_match_day, c.day())
@@ -283,8 +283,8 @@ func test_local_match_reward_boosted_by_relics() -> void:
 	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
 	var expect := MatchRewards.boosted(c.profile, c.meta, MatchRewards.compute(c.meta, result))
 	assert_gt(expect["gold"], MatchRewards.compute(c.meta, result)["gold"])
-	expect["xp"] += 50  # 189 §2-1: 오늘 첫 판 (유물 보너스 뒤)
-	expect["bonus_xp"] = 50
+	expect["xp"] += c.meta.raw["match_rewards"]["first_match_xp"]  # 189 §2-1: 오늘 첫 판 (유물 보너스 뒤)
+	expect["bonus_xp"] = c.meta.raw["match_rewards"]["first_match_xp"]
 	assert_eq(got[0], [true, {"reward": expect}])
 	assert_eq(c.profile.gold, g + expect["gold"])
 	assert_eq(c.profile.pass_state["xp"], expect["xp"])

@@ -23,6 +23,8 @@ var chip_draw_cost_step: int
 ## [[칩 수, 확률 bp], ...] 칩 수 오름차순, 확률 합 10000 (구현사항 129)
 var chip_draw_table: Array = []
 var default_speed: int
+## 배속 1마다 한 턴(50ms)에 도는 틱 수 (구현사항 211 §2). 배속 1 = 턴마다 2틱 (10l 전 2배속과 같은 빠르기)
+var turn_ticks_per_speed: int
 var free_max_speed: int
 var pass_max_speed: int
 var input_delay_turns: int

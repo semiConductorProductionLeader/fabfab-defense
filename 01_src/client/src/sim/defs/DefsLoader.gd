@@ -118,6 +118,7 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.chip_draw_cost_step = d["chip_draw_cost_step"]
 	r.chip_draw_table = d["chip_draw_table"]
 	r.default_speed = d["default_speed"]
+	r.turn_ticks_per_speed = d["turn_ticks_per_speed"]
 	r.free_max_speed = d["free_max_speed"]
 	r.pass_max_speed = d["pass_max_speed"]
 	r.input_delay_turns = d["input_delay_turns"]

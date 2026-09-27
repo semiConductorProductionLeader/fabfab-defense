@@ -39,11 +39,19 @@ func test_wave_conversion() -> void:
 	var w1 := defs.waves[0]
 	assert_eq(w1.number, 1)
 	assert_eq(w1.hp_bp, 3000)  # 초반 완만 (구현사항 111 §1)
-	# 21웨이브부터 웨이브마다 10%씩 더 (복리 강화에 맞춤, 113 §3; 20웨이브까지는 그대로 — 중간 레벨이 약해지지 않게)
-	assert_eq(defs.waves[19].hp_bp, 23300)
-	assert_eq(defs.waves[20].hp_bp, 27200, "24700 × 1.1")
-	assert_eq(defs.waves[28].hp_bp, 68200, "35900 × 1.9")
-	assert_eq(defs.waves[29].hp_bp, 37300, "최종 보스는 원래 값 (115 §1: 전설 6렙 수준에서 깬다)")
+	# 211 §3: 1~10웨이브 그대로, 11~29웨이브 × (1 + 0.05 × (N − 10)) (113 §3 값 위에), 31~49웨이브는 29웨이브에서 웨이브마다 × 1.05
+	assert_eq(defs.waves[9].hp_bp, 16300, "10웨이브 보스까지 그대로 (첫 판 흐름)")
+	assert_eq(defs.waves[10].hp_bp, 17800, "17000 × 1.05")
+	assert_eq(defs.waves[19].hp_bp, 29000, "20웨이브 보스 23300 × 약 1.25")
+	assert_eq(defs.waves[20].hp_bp, 42200, "27200 × 1.55")
+	assert_eq(defs.waves[28].hp_bp, 133000, "68200 × 1.95")
+	assert_eq(defs.waves[29].hp_bp, 66000, "30웨이브 보스 사령관")
+	assert_eq(defs.waves[30].hp_bp, 146600, "133000 × 1.05²")
+	assert_eq(defs.waves[48].hp_bp, 352900, "133000 × 1.05²⁰")
+	assert_eq(defs.waves[49].hp_bp, 90000, "최종 보스 (보스는 기본 HP가 커서 hp_bp가 낮다, 115 §2)")
+	assert_eq(defs.waves.size(), 50)
+	for n in [10, 20, 30, 40, 50]:
+		assert_true(defs.waves[n - 1].is_boss, "보스 웨이브 %d" % n)
 	assert_eq(w1.entries[0]["enemy_index"], defs.enemy_by_id["basic"].index)
 	assert_true(defs.waves[9].is_boss)
 

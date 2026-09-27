@@ -562,9 +562,9 @@
       10000,
       15000
     ],
-    "xp_per_wave": 3,
+    "xp_per_wave": 2,
     "win_xp": 10,
-    "first_match_xp": 50
+    "first_match_xp": 70
   },
   "tutorial": {
     "grants": [

@@ -119,6 +119,13 @@ func test_skill_heavy_runs_match_every_tick() -> void:
 		assert_true(seen.has(ev_type), "이벤트 %d 가 한 번은 나와야 한다" % ev_type)
 
 
+## 211 §3: 해커 보스는 40웨이브 (30웨이브는 사령관)
 func test_hacker_boss_run_matches_every_tick() -> void:
-	var seen := _run_pair(29, 3000)
+	var seen := _run_pair(39, 3000)
 	assert_true(seen.has(SimConst.Ev.UNIT_HACKED))
+
+
+## 211 §3: 30웨이브 사령관(오라 회복)도 매 틱 같다 — 10l 전에는 웨이브에 없던 보스
+func test_commander_boss_run_matches_every_tick() -> void:
+	var seen := _run_pair(29, 2400)
+	assert_true(seen.has(SimConst.Ev.WAVE_STARTED))

@@ -80,7 +80,7 @@ func _init() -> void:
 	counter_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	counter_gauge.add_child(counter_fill)
 	# 배속·메뉴는 누르는 것이라 젤리 버튼 그대로 (203 §3)
-	speed_button = UiKit.button(self, Vector2(818, CHIP_Y), Vector2(136, CHIP_H), "2×", 36, "fast")
+	speed_button = UiKit.button(self, Vector2(818, CHIP_Y), Vector2(136, CHIP_H), "1×", 36, "fast")
 	menu_button = UiKit.icon_button(self, Vector2(962, CHIP_Y), Vector2(110, CHIP_H), "menu")
 	menu_button.tooltip_text = tr("MENU")
 	status_label = UiKit.label(self, Vector2(0, 135), Vector2(1080, 50), 32, HORIZONTAL_ALIGNMENT_CENTER)

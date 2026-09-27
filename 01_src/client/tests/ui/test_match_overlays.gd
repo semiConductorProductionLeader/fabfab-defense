@@ -190,7 +190,7 @@ func test_speed_toast_and_boss_banner() -> void:
 	screen.hud.speed_button.pressed.emit()
 	_steps(1)
 	assert_true(screen.toast.visible)
-	assert_eq(screen.toast.text_label.text, tr("SPEED_SELF").format({"n": 1}))
+	assert_eq(screen.toast.text_label.text, tr("SPEED_SELF").format({"n": 2}))
 	_steps(60)
 	assert_false(screen.toast.visible, "2초 뒤 사라진다")
 	screen._on_event({"type": SimConst.Ev.WAVE_STARTED, "wave": 10, "boss": true})

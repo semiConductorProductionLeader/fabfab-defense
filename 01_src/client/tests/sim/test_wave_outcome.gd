@@ -118,7 +118,7 @@ func test_boss_wave_needs_all_bosses_dead() -> void:
 
 
 func test_final_boss_cleared_wins_and_stops() -> void:
-	_start_boss_wave(30)
+	_start_boss_wave(sim.defs.rules.wave_count)
 	sim.state.enemies.clear()
 	OutcomeSystem.check(sim.state, sim.defs)
 	assert_eq(sim.state.outcome, SimConst.Outcome.WIN)

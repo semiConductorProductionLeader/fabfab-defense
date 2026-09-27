@@ -11,7 +11,7 @@ public final class LoadArgs {
             "relay", defaults("url", null, "pairs", "50,100,200", "turns", "600", "ramp", "100",
                     "rest-sec", "5", "version", "load-test", "out", null, "server-stats", null),
             "verify", defaults("recording", null, "godot", null, "client-dir", null, "threads", "1,2,4",
-                    "count", "0", "match-minutes", "12", "timeout-ms", "120000", "out", null));
+                    "count", "0", "match-minutes", "20", "timeout-ms", "120000", "out", null));
     private static final Map<String, List<String>> REQUIRED = Map.of(
             "relay", List.of("url"),
             "verify", List.of("recording", "godot", "client-dir"));

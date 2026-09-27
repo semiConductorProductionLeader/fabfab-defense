@@ -146,7 +146,7 @@ func test_flip_for_local_player_zero_in_coop() -> void:
 func test_speed_button_submits_set_speed() -> void:
 	screen.hud.speed_button.pressed.emit()
 	_steps(2)
-	assert_eq(_state().speed, 1)
+	assert_eq(_state().speed, 2, "211 §2: 기본 1 → 2")
 
 
 ## 구현사항 75: 혼자 하기는 6×6 한 구역 — 구역 버튼 없음, 보드 8×8, 뒤집지 않음
