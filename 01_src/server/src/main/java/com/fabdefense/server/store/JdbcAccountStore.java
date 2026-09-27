@@ -44,6 +44,18 @@ public final class JdbcAccountStore implements AccountStore {
         jdbc.execute("CREATE TABLE IF NOT EXISTS account_keys ("
                 + "account_id VARCHAR(16) NOT NULL, secret_hash VARCHAR(64) NOT NULL, created_at BIGINT NOT NULL, "
                 + "PRIMARY KEY (account_id, secret_hash))");
+        // 판 보상 재생 줄·계정 표시 (224 §4-1)
+        jdbc.execute("CREATE TABLE IF NOT EXISTS match_audits ("
+                + "match_id VARCHAR(64) NOT NULL, seat INT NOT NULL, account_id VARCHAR(16) NOT NULL, "
+                + "status VARCHAR(16) NOT NULL, reason VARCHAR(64), claim VARCHAR(4000) NOT NULL, "
+                + "reward VARCHAR(20000) NOT NULL, recording VARCHAR(8000000) NOT NULL, attempts INT NOT NULL, "
+                + "not_before BIGINT NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, "
+                + "PRIMARY KEY (match_id, seat))");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS match_audits_due ON match_audits (status, not_before)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS match_audits_account ON match_audits (account_id, created_at)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS account_flags ("
+                + "account_id VARCHAR(16) PRIMARY KEY, count INT NOT NULL, last_reason VARCHAR(64), "
+                + "updated_at BIGINT NOT NULL)");
     }
 
     @Override
@@ -228,5 +240,105 @@ public final class JdbcAccountStore implements AccountStore {
     public List<String> keyHashes(String accountId) {
         return jdbc.queryForList("SELECT secret_hash FROM account_keys WHERE account_id = ? ORDER BY created_at",
                 String.class, accountId);
+    }
+
+    // ---- 재생 줄·표시 (224 §4-1) ----
+
+    private static final String AUDIT_COLS = "SELECT match_id, seat, account_id, status, reason, claim, reward, "
+            + "recording, attempts, not_before, created_at FROM match_audits ";
+
+    private static Audit auditRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new Audit(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                rs.getString(6), rs.getString(7), rs.getString(8), rs.getInt(9), rs.getLong(10), rs.getLong(11));
+    }
+
+    @Override
+    public boolean addAudit(Audit a) {
+        try {
+            jdbc.update("INSERT INTO match_audits (match_id, seat, account_id, status, reason, claim, reward, recording, "
+                    + "attempts, not_before, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    a.matchId(), a.seat(), a.account(), a.status(), a.reason(), a.claim(), a.reward(), a.recording(),
+                    a.attempts(), a.notBefore(), a.createdAt(), a.createdAt());
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
+    }
+
+    @Override
+    public Audit audit(String matchId, int seat) {
+        List<Audit> rows = jdbc.query(AUDIT_COLS + "WHERE match_id = ? AND seat = ?", JdbcAccountStore::auditRow,
+                matchId, seat);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
+    public boolean updateAudit(String matchId, int seat, String expect, String status, String reason, String reward,
+            int attempts, long notBefore, boolean clearRecording, long now) {
+        return jdbc.update("UPDATE match_audits SET status = ?, reason = ?, reward = COALESCE(?, reward), attempts = ?, "
+                + "not_before = ?, recording = CASE WHEN ? THEN '' ELSE recording END, updated_at = ? "
+                + "WHERE match_id = ? AND seat = ? AND status = ?",
+                status, reason, reward, attempts, notBefore, clearRecording, now, matchId, seat, expect) > 0;
+    }
+
+    @Override
+    public List<Audit> dueAudits(long now, int limit) {
+        return jdbc.query(AUDIT_COLS + "WHERE status IN ('queued', 'held', 'pair_wait') AND not_before <= ? "
+                + "ORDER BY not_before LIMIT ?", JdbcAccountStore::auditRow, now, limit);
+    }
+
+    @Override
+    public int auditsSince(String account, long since) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM match_audits WHERE account_id = ? AND created_at >= ?",
+                Integer.class, account, since);
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public int pendingAudits() {
+        Integer n = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM match_audits WHERE status IN ('queued', 'held', 'pair_wait')", Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public int flagCount(String account) {
+        List<Integer> rows = jdbc.queryForList("SELECT count FROM account_flags WHERE account_id = ?", Integer.class,
+                account);
+        return rows.isEmpty() ? 0 : rows.get(0);
+    }
+
+    @Override
+    public void addFlag(String account, String reason, long now) {
+        if (jdbc.update("UPDATE account_flags SET count = count + 1, last_reason = ?, updated_at = ? WHERE account_id = ?",
+                reason, now, account) > 0) {
+            return;
+        }
+        try {
+            jdbc.update("INSERT INTO account_flags (account_id, count, last_reason, updated_at) VALUES (?, 1, ?, ?)",
+                    account, reason, now);
+        } catch (DuplicateKeyException e) {
+            jdbc.update("UPDATE account_flags SET count = count + 1, last_reason = ?, updated_at = ? WHERE account_id = ?",
+                    reason, now, account);
+        }
+    }
+
+    @Override
+    public boolean putProfileWithAudit(String id, long rev, String data, long now, String matchId, int seat,
+            String expect, String status, String reason, String reward) {
+        Boolean done = tx.execute(st -> {
+            int n = jdbc.update("UPDATE match_audits SET status = ?, reason = ?, reward = COALESCE(?, reward), "
+                    + "recording = '', updated_at = ? WHERE match_id = ? AND seat = ? AND status = ?",
+                    status, reason, reward, now, matchId, seat, expect);
+            if (n == 0) {
+                st.setRollbackOnly();
+                return false;
+            }
+            if (!update(id, rev, data, now)) {
+                throw new IllegalStateException("profile rev conflict: " + id + " " + rev);
+            }
+            return true;
+        });
+        return Boolean.TRUE.equals(done);
     }
 }

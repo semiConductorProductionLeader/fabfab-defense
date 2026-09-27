@@ -779,7 +779,13 @@ func test_settings_restore_button() -> void:
 	assert_eq(r.position.y, l.settings.patch_notes_button.position.y, "한 줄")
 	r.pressed.emit()
 	assert_eq(iap.restores, 1)
-	assert_eq(l.toast.text_label.text, tr("RESTORE_STARTED"))
+	# 224 §8: 복원 중 로딩 → 거래가 없으면 8초, 3초 동안 새 거래가 없으면 끝, 토스트
+	assert_true(l.busy.is_showing())
+	l.step(4.0)
+	assert_true(l.busy.is_showing(), "거래가 없으면 8초까지는 기다린다")
+	l.step(4.1)
+	assert_false(l.busy.is_showing())
+	assert_eq(l.toast.text_label.text, tr("RESTORE_DONE"))
 
 
 ## 223 §4-2: 설정의 약관 줄 — 이용약관·개인정보처리방침·환불 정책, 한 줄, 라이선스와 안 겹침, 누르면 언어 절 주소
@@ -2724,3 +2730,19 @@ func test_pass_claim_all_text_fits_all_locales() -> void:
 		var r := _lobby_now().box_result
 		assert_lte(r.title_label.get_minimum_size().x, r.title_label.size.x, "%s: %s" % [loc, r.title_label.text])
 	TranslationServer.set_locale(prev)
+
+
+## 224 §8: 서버 결제 확인 중 로딩 → 결과가 오면 닫힘, 10초 뒤 닫기 버튼
+func test_purchase_verifying_shows_busy() -> void:
+	var l := _lobby()
+	app.ctx.purchase_verifying.emit("diamonds_s")
+	assert_true(l.busy.is_showing())
+	assert_true(l.busy.text_label.text.begins_with(tr("BUSY_PURCHASE").trim_suffix("…")))
+	app.ctx.purchase_finished.emit("diamonds_s", false, [], "VERIFY_UNAVAILABLE")
+	assert_false(l.busy.is_showing())
+	app.ctx.purchase_verifying.emit("diamonds_s")
+	l.step(BusyOverlay.SLOW_SEC + 0.1)
+	assert_true(l.busy.close_button.visible)
+	assert_false(l.busy.retry_button.visible)
+	l.busy.close_button.pressed.emit()
+	assert_false(l.busy.is_showing())

@@ -30,6 +30,12 @@ public final class MetaData {
     private final int passMaxSpeed;
     /** 게임 안 우편 (data/mail.json, 179 §1). 파일이 없으면 빈 목록 */
     private final List<JsonNode> gameMails = new ArrayList<>();
+    /** 웨이브 수·보스 웨이브·한 배속의 턴당 틱 (rules.json) */
+    private final int waveCount;
+    private final List<Integer> bossWaves = new ArrayList<>();
+    private final int turnTicksPerSpeed;
+    /** reachTicks[w] = 웨이브 w를 시작할 수 있는 가장 이른 틱 (224 §3-5). waves.json이 없으면 비었다 */
+    private long[] reachTicks = new long[0];
 
     private MetaData(JsonNode meta, JsonNode unitsJson, JsonNode rules) {
         this.meta = meta;
@@ -41,11 +47,60 @@ public final class MetaData {
         }
         freeMaxSpeed = rules.get("free_max_speed").intValue();
         passMaxSpeed = rules.get("pass_max_speed").intValue();
+        waveCount = rules.path("wave_count").asInt(50);
+        for (JsonNode b : rules.path("boss_waves")) {
+            bossWaves.add(b.intValue());
+        }
+        turnTicksPerSpeed = rules.path("turn_ticks_per_speed").asInt(2);
+    }
+
+    /** 웨이브마다 가장 짧은 길이 (WaveSystem.start_wave·check_end, 협동 두 루프 스케줄): 보스면 마지막 스폰 + 1, 아니면 제한 시간과 그것 중 작은 것 */
+    private void loadWaves(JsonNode waves, JsonNode rules) {
+        long normal = rules.path("normal_wave_time_ms").asLong(60000) / TICK_MS;
+        reachTicks = new long[waves.size() + 2];
+        long acc = 0;
+        for (int i = 0; i < waves.size(); i++) {
+            JsonNode w = waves.get(i);
+            long last = 0;
+            for (JsonNode e : w.path("entries")) {
+                long interval = Math.max(1, e.path("interval_ms").asLong(0) / TICK_MS);
+                long t = e.path("delay_ms").asLong(0) / TICK_MS + (e.path("count").asLong(1) - 1) * interval;
+                last = Math.max(last, t);
+            }
+            long len = w.path("is_boss").asBoolean(false) ? last + 1 : Math.min(normal, last + 1);
+            reachTicks[i + 1] = acc; // 웨이브 i+1 시작
+            acc += len;
+        }
+        reachTicks[waves.size() + 1] = acc;
+    }
+
+    /** 시뮬레이션 틱 길이 (SimConst.TICK_MS) */
+    public static final long TICK_MS = 50;
+
+    /** 웨이브 w를 시작할 수 있는 가장 이른 틱. 모르면 0 */
+    public long waveReachTicks(long wave) {
+        return wave >= 1 && wave < reachTicks.length ? reachTicks[(int) wave] : 0;
+    }
+
+    public int waveCount() {
+        return waveCount;
+    }
+
+    public List<Integer> bossWaves() {
+        return List.copyOf(bossWaves);
+    }
+
+    public int turnTicksPerSpeed() {
+        return turnTicksPerSpeed;
     }
 
     public static MetaData load(Path dir) {
-        MetaData d = new MetaData(read(dir.resolve("meta.json")), read(dir.resolve("units.json")),
-                read(dir.resolve("rules.json")));
+        JsonNode rules = read(dir.resolve("rules.json"));
+        MetaData d = new MetaData(read(dir.resolve("meta.json")), read(dir.resolve("units.json")), rules);
+        Path waves = dir.resolve("waves.json");
+        if (Files.exists(waves)) {
+            d.loadWaves(read(waves), rules);
+        }
         Path mail = dir.resolve("mail.json");
         if (Files.exists(mail)) {
             for (JsonNode m : read(mail).get("mails")) {

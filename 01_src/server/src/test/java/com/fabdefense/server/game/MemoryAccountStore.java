@@ -146,4 +146,79 @@ public final class MemoryAccountStore implements AccountStore {
     public synchronized List<String> keyHashes(String accountId) {
         return List.copyOf(keys.getOrDefault(accountId, List.of()));
     }
+
+    // ---- 재생 줄·표시 (224 §4-1) ----
+    public final Map<String, Audit> audits = new java.util.LinkedHashMap<>();
+    public final Map<String, Integer> flags = new HashMap<>();
+    public final Map<String, String> flagReasons = new HashMap<>();
+
+    private static String akey(String matchId, int seat) {
+        return matchId + "#" + seat;
+    }
+
+    @Override
+    public synchronized boolean addAudit(Audit a) {
+        return audits.putIfAbsent(akey(a.matchId(), a.seat()), a) == null;
+    }
+
+    @Override
+    public synchronized Audit audit(String matchId, int seat) {
+        return audits.get(akey(matchId, seat));
+    }
+
+    @Override
+    public synchronized boolean updateAudit(String matchId, int seat, String expect, String status, String reason,
+            String reward, int attempts, long notBefore, boolean clearRecording, long now) {
+        Audit a = audits.get(akey(matchId, seat));
+        if (a == null || !a.status().equals(expect)) {
+            return false;
+        }
+        audits.put(akey(matchId, seat), new Audit(matchId, seat, a.account(), status, reason, a.claim(),
+                reward == null ? a.reward() : reward, clearRecording ? "" : a.recording(), attempts, notBefore,
+                a.createdAt()));
+        return true;
+    }
+
+    @Override
+    public synchronized List<Audit> dueAudits(long now, int limit) {
+        return audits.values().stream().filter(a -> AUDIT_DUE.contains(a.status()) && a.notBefore() <= now)
+                .sorted(java.util.Comparator.comparingLong(Audit::notBefore)).limit(limit).toList();
+    }
+
+    @Override
+    public synchronized int auditsSince(String account, long since) {
+        return (int) audits.values().stream().filter(a -> a.account().equals(account) && a.createdAt() >= since).count();
+    }
+
+    @Override
+    public synchronized int pendingAudits() {
+        return (int) audits.values().stream().filter(a -> AUDIT_DUE.contains(a.status())).count();
+    }
+
+    @Override
+    public synchronized int flagCount(String account) {
+        return flags.getOrDefault(account, 0);
+    }
+
+    @Override
+    public synchronized void addFlag(String account, String reason, long now) {
+        flags.merge(account, 1, Integer::sum);
+        flagReasons.put(account, reason);
+    }
+
+    @Override
+    public synchronized boolean putProfileWithAudit(String id, long rev, String data, long now, String matchId,
+            int seat, String expect, String status, String reason, String reward) {
+        Audit a = audits.get(akey(matchId, seat));
+        if (a == null || !a.status().equals(expect)) {
+            return false;
+        }
+        StoredProfile old = profiles.get(id);
+        if (old != null && old.rev() >= rev) {
+            throw new IllegalStateException("profile rev conflict");
+        }
+        profiles.put(id, new StoredProfile(rev, data));
+        updateAudit(matchId, seat, expect, status, reason, reward, a.attempts(), a.notBefore(), true, now);
+        return true;
+    }
 }

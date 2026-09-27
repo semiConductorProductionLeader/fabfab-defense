@@ -305,23 +305,35 @@ func test_fast_label_fits_all_locales() -> void:
 	TranslationServer.set_locale(prev)
 
 
-## 37 §7: 서버 보상을 기다리는 동안·실패
+## 224 §7-1: 서버 답 전에는 기기 추정 숫자 + 작은 로딩, 보류·실패는 글자 한 줄
 func test_result_reward_pending_and_failed() -> void:
 	var o := ResultOverlay.new()
 	add_child_autofree(o)
-	var m := ResultRewardModel.new({"gold": 0, "xp": 0})
+	var m := ResultRewardModel.new({"gold": 28, "xp": 2, "bonus_xp": 0, "cards": 3, "first_win": false, "items": []})
 	m.pending = true
 	o.show_reward(m)
-	assert_eq(o.reward_label.text, tr("REWARD_PENDING"))
-	assert_true(o.reward_label.visible)
-	assert_almost_eq(o.reward_label.position.y + o.reward_label.size.y / 2.0, o.reward_row.size.y / 2.0, 1.0, "213 최종 리뷰: 세 줄 칸 가운데")
-	assert_false(o.reward_gold_label.visible or o.reward_xp_label.visible, "기다리는 동안은 글자 한 줄만 (195 §2)")
+	assert_false(o.reward_label.visible, "추정 숫자를 바로 보인다")
+	assert_eq(o.reward_gold_label.text, tr("REWARD_GOLD").format({"n": 28}))
+	assert_true(o.reward_spinner.visible, "확정 전 작은 로딩")
+	assert_eq(o.reward_cards_label.text, tr("REWARD_CARDS").format({"n": 3}), "추정 카드 장수")
+	assert_true(o.open_items_button.visible and o.open_items_button.disabled, "확정 전 열기 잠김")
 	assert_true(o.double_button.disabled, "응답 전 2배 막힘")
 	assert_false(o.lobby_button.disabled)
 	assert_false(o.retry_button.disabled)
 	m.pending = false
+	m.held = true
+	o.show_reward(m)
+	assert_eq(o.reward_label.text, tr("REWARD_HELD"))
+	assert_true(o.reward_label.visible)
+	assert_almost_eq(o.reward_label.position.y + o.reward_label.size.y / 2.0, o.reward_row.size.y / 2.0, 1.0, "213 최종 리뷰: 세 줄 칸 가운데")
+	assert_false(o.reward_gold_label.visible or o.reward_xp_label.visible or o.reward_spinner.visible, "보류는 글자 한 줄만")
+	assert_false(o.open_items_button.visible)
+	assert_true(o.double_button.disabled, "보류는 2배 없음")
+	m.held = false
+	m.confirmed = true
 	m.reward = {"gold": 30, "xp": 2}
 	o.show_reward(m)
+	assert_false(o.reward_spinner.visible)
 	assert_eq(o.reward_gold_label.text, tr("REWARD_GOLD").format({"n": 30}))
 	assert_eq(o.reward_xp_label.text, tr("REWARD_XP").format({"n": 2}))
 	assert_false(o.reward_label.visible, "정해지면 아이콘 두 줄 (195 §2)")
@@ -531,8 +543,8 @@ func test_result_text_fits_all_locales() -> void:
 		var xw := xl.get_theme_font(&"font").get_string_size(xl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, xl.get_theme_font_size(&"font_size")).x
 		assert_lte(xw, xl.size.x, "%s: first %s" % [loc, xl.text])
 		assert_gte(xl.get_theme_font_size(&"font_size"), UiButton.MIN_FONT)
-		for s in ["REWARD_PENDING", "REWARD_FAILED"]:
-			m.pending = s == "REWARD_PENDING"
+		for s in ["REWARD_HELD", "REWARD_FAILED"]:
+			m.held = s == "REWARD_HELD"
 			m.failed = s == "REWARD_FAILED"
 			o.show_reward(m)
 			assert_lte(o.reward_label.get_minimum_size().y, o.reward_label.size.y, "%s: %s" % [loc, s])

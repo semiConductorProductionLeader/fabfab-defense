@@ -32,6 +32,16 @@ econ:
   verify-queue: 32
   max-verify-per-account: 2
   max-open-solo: 3
+  audit:
+    # 판 보상 바로 지급·뒤 재생 (224 §4-4)
+    solo-sample: 0.2
+    coop-sample: 0.05
+    pair-wait-ms: 120000
+    daily-limit: 40
+    poll-ms: 2000
+    max-attempts: 3
+    max-pending: 500
+    retry-ms: 30000
 iap:
   # 실제 결제 검증 (215 §6-6). 비밀값은 구글 서비스 계정 키 파일 하나 — 경로만 환경 변수로 (저장소에 넣지 않는다)
   apple-bundle-id: ${IAP_APPLE_BUNDLE_ID:com.factoryjam.fabfabdefense}

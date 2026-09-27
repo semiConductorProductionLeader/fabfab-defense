@@ -931,4 +931,16 @@ class MetaRulesTest {
         assertEquals(r.items(), MetaRules.boostReward(ProfileDoc.start(D), D, r).items(), "유물 보너스가 카드를 지우지 않는다");
         assertEquals(true, MetaRules.firstMatchBonus(ProfileDoc.start(D), D, "d", r).firstWin());
     }
+
+    /** 224 §3-5: 웨이브에 이르는 최소 틱 (waves.json, WaveSystem의 협동 두 루프 스케줄) */
+    @Test
+    void waveReachTicks() {
+        MetaData d = TestEcon.DATA;
+        org.junit.jupiter.api.Assertions.assertEquals(0, d.waveReachTicks(1));
+        org.junit.jupiter.api.Assertions.assertEquals(1122, d.waveReachTicks(2), "60마리 × 19틱 간격: 1121 + 1 < 1200");
+        org.junit.jupiter.api.Assertions.assertEquals(51220, d.waveReachTicks(50));
+        org.junit.jupiter.api.Assertions.assertEquals(0, d.waveReachTicks(99));
+        org.junit.jupiter.api.Assertions.assertEquals(50, d.waveCount());
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(10, 20, 30, 40, 50), d.bossWaves());
+    }
 }

@@ -3,7 +3,9 @@ package com.fabdefense.server.ws;
 import com.fabdefense.server.auth.AuthProperties;
 import com.fabdefense.server.auth.OidcVerifier;
 import com.fabdefense.server.auth.SocialLogin;
+import com.fabdefense.server.econ.AuditProperties;
 import com.fabdefense.server.econ.EconProperties;
+import com.fabdefense.server.econ.ReplayAuditor;
 import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.AppleReceiptVerifier;
 import com.fabdefense.server.econ.FakeReceiptVerifier;
@@ -55,9 +57,11 @@ public class WsConfig implements WebSocketConfigurer {
     private final AuthProperties auth;
     private final IapProperties iap;
     private final Environment env;
+    private final AuditProperties audit;
 
     public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource, AuthProperties auth,
-            IapProperties iap, Environment env) {
+            IapProperties iap, Environment env, AuditProperties audit) {
+        this.audit = audit;
         this.props = props;
         this.econ = econ;
         this.dataSource = dataSource;
@@ -84,7 +88,7 @@ public class WsConfig implements WebSocketConfigurer {
     /** 재생 검증 스레드 (37 §5): verify-threads개, 데몬 */
     @Bean(destroyMethod = "shutdownNow")
     public ExecutorService verifyExecutor() {
-        // 대기열에 한도를 둔다: 넘치면 execute가 RejectedExecutionException → VERIFY_UNAVAILABLE (최종 리뷰 I3)
+        // 대기열에 한도를 둔다: 넘치면 execute가 RejectedExecutionException → 뒤 재생 줄은 다음 번에 (224 §4-2)
         return new ThreadPoolExecutor(econ.verifyThreads(), econ.verifyThreads(), 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(econ.verifyQueue()), r -> {
                     Thread t = new Thread(r, "replay-verify");
@@ -104,7 +108,13 @@ public class WsConfig implements WebSocketConfigurer {
         return new Economy(accountStore(), metaData(), new SecureRandom(),
                 System::currentTimeMillis,
                 GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
-                receiptVerifier(), verifyExecutor(), econ);
+                receiptVerifier(), verifyExecutor(), econ, audit);
+    }
+
+    /** 판 보상 뒤 재생 일꾼 (224 §4-2) */
+    @Bean(destroyMethod = "close")
+    public ReplayAuditor replayAuditor() {
+        return new ReplayAuditor(economy(), audit.pollMs());
     }
 
     /**

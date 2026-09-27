@@ -174,4 +174,54 @@ class JdbcAccountStoreTest {
         assertEquals(List.of("kb"), store.keyHashes("B"));
         assertEquals(List.of(), store.keyHashes("C"));
     }
+
+    /** 224 §4-1: 재생 줄 넣기·상태 바꾸기(기대 상태일 때만)·기다리는 줄·하루 수, 계정 표시 */
+    @Test
+    void auditRowsAndFlags() {
+        com.fabdefense.server.game.AccountStore.Audit a = new com.fabdefense.server.game.AccountStore.Audit(
+                "m1", 0, "A", "queued", "sample", "{\"claim\":null}", "{}", "{\"turns\":[]}", 0, 100, 50);
+        assertTrue(store.addAudit(a));
+        assertFalse(store.addAudit(a), "같은 판·자리는 한 줄");
+        assertTrue(store.addAudit(new com.fabdefense.server.game.AccountStore.Audit("m1", 1, "B", "done", null, "{}",
+                "{}", "", 0, 0, 60)));
+        assertTrue(store.addAudit(new com.fabdefense.server.game.AccountStore.Audit("m2", 0, "A", "held", "flagged",
+                "{}", "{}", "r", 0, 300, 70)));
+        assertEquals(List.of("m1"), store.dueAudits(200, 10).stream().map(x -> x.matchId()).toList(), "not_before 순");
+        assertEquals(2, store.dueAudits(300, 10).size());
+        assertEquals(2, store.pendingAudits());
+        assertEquals(2, store.auditsSince("A", 0));
+        assertEquals(1, store.auditsSince("A", 60));
+        assertFalse(store.updateAudit("m1", 0, "held", "ok", null, null, 0, 0, true, 1), "기대 상태가 아니면 안 바꾼다");
+        assertTrue(store.updateAudit("m1", 0, "queued", "queued", "sample", "{\"doubled\":5}", 1, 400, false, 1));
+        assertEquals(1, store.audit("m1", 0).attempts());
+        assertEquals("{\"doubled\":5}", store.audit("m1", 0).reward());
+        assertEquals("{\"turns\":[]}", store.audit("m1", 0).recording());
+        assertTrue(store.updateAudit("m1", 0, "queued", "ok", null, null, 1, 400, true, 2));
+        assertEquals("", store.audit("m1", 0).recording(), "끝나면 녹화를 비운다");
+        assertEquals("{\"doubled\":5}", store.audit("m1", 0).reward(), "reward null = 그대로");
+        assertNull(store.audit("nope", 0));
+        assertEquals(0, store.flagCount("A"));
+        store.addFlag("A", "mismatch", 1);
+        store.addFlag("A", "mismatch", 2);
+        assertEquals(2, store.flagCount("A"));
+    }
+
+    /** 224 §4-3: 프로필 저장 + 줄 상태를 한 트랜잭션으로 */
+    @Test
+    void profileWithAuditIsAtomic() {
+        store.putProfile("A", 1, "{}", 1);
+        store.addAudit(new com.fabdefense.server.game.AccountStore.Audit("m", 0, "A", "held", "x", "{}", "{}", "r", 0,
+                0, 0));
+        assertFalse(store.putProfileWithAudit("A", 2, "{\"g\":1}", 5, "m", 0, "queued", "granted", "x", "{}"),
+                "줄 상태가 다르면 둘 다 안 함");
+        assertEquals(1, store.loadProfile("A").rev());
+        assertThrows(IllegalStateException.class,
+                () -> store.putProfileWithAudit("A", 1, "{\"g\":1}", 5, "m", 0, "held", "granted", "x", "{}"));
+        assertEquals("held", store.audit("m", 0).status(), "rev가 틀리면 줄도 되돌린다");
+        assertTrue(store.putProfileWithAudit("A", 2, "{\"g\":1}", 5, "m", 0, "held", "granted", "x", "{\"gold\":3}"));
+        assertEquals(new StoredProfile(2, "{\"g\":1}"), store.loadProfile("A"));
+        assertEquals("granted", store.audit("m", 0).status());
+        assertEquals("{\"gold\":3}", store.audit("m", 0).reward());
+        assertEquals("", store.audit("m", 0).recording());
+    }
 }

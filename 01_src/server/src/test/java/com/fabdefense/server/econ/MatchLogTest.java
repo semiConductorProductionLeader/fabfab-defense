@@ -57,4 +57,20 @@ class MatchLogTest {
         assertFalse(v.droppedAt(1, 700 + MatchLog.DROP_SLACK_TURNS));
         assertTrue(log.view().dropped()[1], "끊긴 적 있음");
     }
+
+    /** 224 §3-4: 자리별 해시, 턴마다 처음 것, 두 자리가 다 보낸 턴의 어긋남 수 */
+    @Test
+    void hashesPerSeatAndMismatches() {
+        MatchLog log = new MatchLog();
+        log.hash(0, 19, 5);
+        log.hash(0, 19, 6);
+        assertEquals(5L, log.hashAt(0, 19));
+        assertEquals(null, log.hashAt(1, 19));
+        assertEquals(0, log.hashesCompared());
+        log.hash(1, 19, 5);
+        log.hash(1, 39, 7);
+        log.hash(0, 39, 8);
+        assertEquals(2, log.hashesCompared());
+        assertEquals(1, log.hashMismatches());
+    }
 }

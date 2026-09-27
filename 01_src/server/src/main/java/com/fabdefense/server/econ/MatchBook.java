@@ -24,6 +24,12 @@ public final class MatchBook {
         /** 광고 2배로 더 준 보상 (없으면 null) */
         MetaRules.Reward doubled;
         boolean verifying;
+        /** 보류됨 (224 §3-2): 다시 물으면 HELD */
+        boolean held;
+        /** 뒤 재생이 어긋나 되돌렸다 (224 §4-3, 최종 리뷰 C1): 다시 물으면·2배는 DENIED */
+        boolean revoked;
+        /** 이 자리의 청구 (짝 비교, 224 §3-4). 없으면 null */
+        Claim claim;
         /** 검증 중에 같은 결과를 다시 보낸 요청들 */
         final List<Waiter> waiters = new ArrayList<>();
 
@@ -41,10 +47,13 @@ public final class MatchBook {
         public final long startedMs;
         /** 협동만. 혼자 하기는 null */
         public final MatchLog log;
+        /** 친구 방(방 코드)으로 만난 협동 판 (224 §2: 늘 재생) */
+        public final boolean friend;
         final Seat[] seats;
 
         Entry(String id, String version, Map<String, Object> config, boolean solo, int difficulty, long startedMs,
-                MatchLog log, List<String> accounts) {
+                MatchLog log, List<String> accounts, boolean friend) {
+            this.friend = friend;
             this.id = id;
             this.version = version;
             this.config = config;
@@ -86,6 +95,11 @@ public final class MatchBook {
     /** accounts = 자리 순서 (계정이 없는 자리는 null — 보상을 받을 수 없다) */
     public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
             MatchLog log, List<String> accounts) {
+        return add(id, version, config, solo, difficulty, log, accounts, false);
+    }
+
+    public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
+            MatchLog log, List<String> accounts, boolean friend) {
         long now = nowMs.getAsLong();
         synchronized (this) {
             if (now - lastPurge >= PURGE_INTERVAL_MS) {
@@ -93,7 +107,7 @@ public final class MatchBook {
                 purge();
             }
         }
-        Entry e = new Entry(id, version, config, solo, difficulty, now, log, accounts);
+        Entry e = new Entry(id, version, config, solo, difficulty, now, log, accounts, friend);
         entries.put(id, e);
         if (solo) {
             capSolo(accounts.get(0), id);

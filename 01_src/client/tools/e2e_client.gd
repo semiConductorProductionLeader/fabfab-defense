@@ -152,11 +152,13 @@ func _run(o: Dictionary) -> int:
 func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array, coop: bool) -> String:
 	sm.start()
 	var rec := d.finalize_recording().to_dict()
-	var res := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
+	var result := MatchRewards.result_from_state(d.sim.state)
+	# 224 §3-1: 기기 결과를 청구로 같이 보낸다 → 서버는 싼 검사 뒤 바로 지급, 재생은 뒤에서 (e2e는 모두 뽑아 재생)
+	var args := {"match_id": match_id, "recording": rec, "forfeit": false, "result": MatchRewards.claim(result)}
+	var res := _meta(sm, "match_result", args, true)
 	if res.get("ok") != true:
 		return "match_result failed: %s" % res.get("code", "")
 	var meta := MetaDefs.new(DataFiles.load_raw()["meta"])
-	var result := MatchRewards.result_from_state(d.sim.state)
 	var expect := MatchRewards.compute(meta, result)
 	# 189 §2-1: 새 계정의 첫 판이라 하루 첫 판 보너스가 붙는다 (보상 있는 판만)
 	expect = MatchRewards.first_match_bonus(Profile.new(), meta, "e2e", expect)
@@ -188,7 +190,7 @@ func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriv
 	var wafers := int(res["data"]["wafers"])
 	if wafers < 25 or wafers > 26:
 		return "wafers %d != 25 after one match" % wafers
-	var again := _meta(sm, "match_result", {"match_id": match_id, "recording": rec, "forfeit": false}, true)
+	var again := _meta(sm, "match_result", args, true)
 	if again.get("ok") != true or ServerProtocol.ints(again["reward"]) != full or int(again["data"]["gold"]) != gold:
 		return "resend changed reward: %s" % again
 	return ""

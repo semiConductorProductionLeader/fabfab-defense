@@ -66,6 +66,8 @@ const GAIN_RISE := 36.0
 const GAIN_COUNT := 0.5
 const GAIN_FADE_FROM := 0.4
 const GAIN_COLOR := Color("7fe8ff")
+## 골드 +N (224 §7-2)
+const GOLD_GAIN_COLOR := Color("ffd84a")
 const GAIN_SIZE := Vector2(200, 50)
 const NEW_ICONS := ["gear", "tab_shop", "tab_units", "tab_battle", "tab_pass", "mode_solo", "mode_random", "mode_friend"]
 
@@ -81,6 +83,8 @@ var diamond_gain_label: Label
 var _gain_t := -1.0
 var _gain_from := 0
 var _gain_to := 0
+## 떠오르는 재화 (224 §7-2: 판 보상 골드도). diamond_gain_label을 같이 쓴다
+var _gain_kind := "diamonds"
 ## 재화 알약 (199 §2-1)
 var currency_chips: Array[Panel] = []
 ## 웨이퍼 칩을 덮는 투명 버튼: 누르면 웨이퍼 창 (149 §6)
@@ -127,6 +131,8 @@ var wafer_overlay: WaferOverlay
 var resume_dialog: ConfirmOverlay
 var reconnect: ReconnectOverlay
 var toast: Toast
+## 공통 로딩 (224 §8): 결제 확인·구매 복원
+var busy: BusyOverlay
 ## 튜토리얼 시작 안내: 같이 하기를 가리킨다 (95 §2)
 var guide_view: GuideView
 var _rejoiner: Rejoiner
@@ -186,6 +192,8 @@ func _init(p_ctx: MetaContext) -> void:
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
 	toast = Toast.new(Vector2(140, 1560))
+	busy = BusyOverlay.new()
+	busy.auto_process = false
 	guide_view = GuideView.new()
 	guide_view.size = SCREEN
 	guide_view.clear_fill()
@@ -196,7 +204,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
 	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, mail_overlay, patch_notes, attendance, box_result,
-			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, toast]:
+			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
@@ -208,7 +216,7 @@ func _init(p_ctx: MetaContext) -> void:
 	settings.patch_notes_requested.connect(patch_notes.open)
 	settings.restore_requested.connect(func() -> void:
 		if ctx.restore_purchases():
-			toast.show_text(tr("RESTORE_STARTED")))
+			busy.show_busy(tr("BUSY_RESTORE"), Callable(), busy.hide_busy))
 	settings.link_requested.connect(_link_account)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
@@ -224,6 +232,8 @@ func _init(p_ctx: MetaContext) -> void:
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
 	ctx.profile_changed.connect(refresh)
 	ctx.purchase_finished.connect(_on_purchase_finished)
+	ctx.purchase_verifying.connect(_on_purchase_verifying)
+	ctx.restore_finished.connect(_on_restore_finished)
 	ctx.request_failed.connect(_on_request_failed)
 	select_tab(TAB_BATTLE)
 
@@ -296,24 +306,47 @@ static func _gain_home(chip: Panel) -> Vector2:
 
 ## 다이아 묶음 바로 지급 (205 §5): 결과 창 대신 알약 튐·"+N"·숫자 올림. 시간은 step()
 func diamond_gain(n: int) -> void:
-	_gain_to = ctx.profile.diamonds
+	currency_gain("diamonds", n)
+
+
+## 재화 알약 +N 연출 (205 §5, 224 §7-2): kind = gold·diamonds. 프로필은 이미 바뀌었다 (올라가는 숫자는 n 전부터)
+func currency_gain(kind: String, n: int) -> void:
+	var i := LobbyModel.CURRENCIES.find(kind)
+	if i < 0 or n <= 0:
+		return
+	if _gain_t >= 0.0 and _gain_kind != kind:
+		currency_chips[LobbyModel.CURRENCIES.find(_gain_kind)].scale = Vector2.ONE
+	_gain_kind = kind
+	_gain_to = _amount(kind)
 	_gain_from = maxi(0, _gain_to - n)
 	_gain_t = 0.0
 	diamond_gain_label.text = "+%d" % n
+	diamond_gain_label.add_theme_color_override("font_color", GAIN_COLOR if kind == "diamonds" else GOLD_GAIN_COLOR)
 	diamond_gain_label.visible = true
 	_apply_gain()
 
 
+func _amount(kind: String) -> int:
+	match kind:
+		"gold":
+			return ctx.profile.gold
+		"cores":
+			return ctx.profile.cores
+		_:
+			return ctx.profile.diamonds
+
+
 func _apply_gain() -> void:
-	var i := LobbyModel.CURRENCIES.find("diamonds")
+	var i := LobbyModel.CURRENCIES.find(_gain_kind)
 	var chip := currency_chips[i]
+	var key := "CUR_" + _gain_kind.to_upper()
 	if _gain_t < 0.0:
 		return
 	if _gain_t >= GAIN_TIME:
 		_gain_t = -1.0
 		diamond_gain_label.visible = false
 		chip.scale = Vector2.ONE
-		_set_currency(i, tr("CUR_DIAMONDS"), ctx.profile.diamonds)
+		_set_currency(i, tr(key), _amount(_gain_kind))
 		return
 	var k := _gain_t / GAIN_POP
 	var sc := 1.0 + (GAIN_POP_SCALE - 1.0) * sin(k * PI) if k < 1.0 else 1.0
@@ -322,7 +355,7 @@ func _apply_gain() -> void:
 	diamond_gain_label.position = _gain_home(chip) - Vector2(0, GAIN_RISE * u)
 	diamond_gain_label.modulate.a = 1.0 if u < GAIN_FADE_FROM else 1.0 - (u - GAIN_FADE_FROM) / (1.0 - GAIN_FADE_FROM)
 	var c := minf(1.0, _gain_t / GAIN_COUNT)
-	_set_currency(i, tr("CUR_DIAMONDS"), _gain_from + roundi((_gain_to - _gain_from) * c))
+	_set_currency(i, tr(key), _gain_from + roundi((_gain_to - _gain_from) * c))
 
 
 ## 글자 칸 폭: 알약 폭 − 글자 x − 오른쪽 여백 ("+" 있으면 넓게, 199 §2-1)
@@ -596,6 +629,8 @@ func _on_request_failed(_code: String) -> void:
 ## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만.
 ## 받은 것이 모두 다이아면 결과 창 없이 위 줄 다이아 알약으로 보인다 (205 §5)
 func _on_purchase_finished(_id: String, granted: bool, items: Array, code: String) -> void:
+	if busy.is_showing() and not ctx.restoring:
+		busy.hide_busy()
 	var msg := purchase_message(granted, code)
 	if msg != "":
 		toast.show_text(tr(msg))
@@ -606,6 +641,17 @@ func _on_purchase_finished(_id: String, granted: bool, items: Array, code: Strin
 		diamond_gain(dia)
 	else:
 		box_result.show_items(BoxOpener.merge(items, ctx.defs), "PURCHASE_DONE")
+
+
+## 224 §8: 결제 창이 닫히고 서버 확인을 기다린다. 10초 뒤 닫기 (거래는 남아 다음에 다시 보낸다 — 215 §3-2)
+func _on_purchase_verifying(_id: String) -> void:
+	if not ctx.restoring:
+		busy.show_busy(tr("BUSY_PURCHASE"), Callable(), busy.hide_busy)
+
+
+func _on_restore_finished() -> void:
+	busy.hide_busy()
+	toast.show_text(tr("RESTORE_DONE"))
 
 
 ## 결제 결과 알림 글자 키 (215 §3-3). "" = 알리지 않음 (스스로 닫음)
@@ -763,6 +809,8 @@ func step(delta: float) -> void:
 	ctx.matchmaker.advance(delta)
 	matchmaking.advance(delta)
 	toast.advance(delta)
+	busy.advance(delta)
+	ctx.restore_step(delta)
 	ambient.advance(delta)
 	if _gain_t >= 0.0:
 		_gain_t += delta

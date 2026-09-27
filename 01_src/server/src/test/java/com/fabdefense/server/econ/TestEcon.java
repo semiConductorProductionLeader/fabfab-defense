@@ -25,7 +25,12 @@ public final class TestEcon {
                 new FakeReceiptVerifier(true), Runnable::run,
                 new EconProperties(p.dataDir(), p.godotBin(), p.clientDir(), p.verifyTimeoutMs(), p.verifyThreads(), 0,
                         p.resultTtlMs(), true, p.adDayOffsetMinutes(), p.verifyQueue(), p.maxVerifyPerAccount(),
-                        p.maxOpenSolo()));
+                        p.maxOpenSolo()), audit(0, 0));
+    }
+
+    /** 뒤 재생 설정 (224 §4-4): 표본만 정하고, 일꾼은 끔 (테스트가 auditTick을 부른다) */
+    static AuditProperties audit(double solo, double coop) {
+        return new AuditProperties(solo, coop, 120000, 40, 0, 3, 500, 30000);
     }
 
     static EconProperties props() {

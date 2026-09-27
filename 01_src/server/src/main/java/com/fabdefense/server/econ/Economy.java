@@ -4,9 +4,11 @@ import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.Client;
 import com.fabdefense.server.game.Meta;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -24,14 +26,14 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 서버가 기준인 프로필과 재화 요청 (37 §3·§4). 계정마다 잠금 하나로 읽기 → 계산 → 저장.
- * Lobby·Match 잠금을 잡은 채 부르지 않는다. 판 결과는 녹화 검사·재생을 검증 실행기에서 하고 (잠금 없이),
- * 지급만 계정 잠금 안에서 한다. 잠금 순서: 계정 → 장부 Entry.
+ * Lobby·Match 잠금을 잡은 채 부르지 않는다. 판 결과는 싼 검사 뒤 바로 지급하고 (224), 녹화 재생은 뒤 일꾼(auditTick)이
+ * 검증 실행기에서 한다. 잠금 순서: 계정 → 장부 Entry.
  */
 public final class Economy {
     private static final Logger log = LoggerFactory.getLogger(Economy.class);
     private static final ObjectMapper JSON = JsonMapper.builder().build();
     private static final int LOCKS = 256;
-    public static final String VERSION_PREFIX = "p5-";
+    public static final String VERSION_PREFIX = "p6-";
 
     private final AccountStore store;
     private final MetaData data;
@@ -44,10 +46,22 @@ public final class Economy {
     private final Map<String, AtomicInteger> verifying = new ConcurrentHashMap<>();
     private final MatchBook book;
     private final EconProperties props;
+    private final AuditProperties audit;
+    /** 재생 중인 줄 (match_id#자리): 같은 줄을 두 번 돌리지 않는다 */
+    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
+    /** 재생을 기다리는 줄의 요청 연결 (보류 지급·되돌림 뒤 profile을 보낸다, 메모리뿐) */
+    private final Map<String, Client> auditClients = new ConcurrentHashMap<>();
     private final Object[] locks = new Object[LOCKS];
 
     public Economy(AccountStore store, MetaData data, RandomGenerator rng, LongSupplier nowMs,
             ReplayVerifier verifier, ReceiptVerifier receipts, Executor verifyExecutor, EconProperties props) {
+        this(store, data, rng, nowMs, verifier, receipts, verifyExecutor, props, AuditProperties.defaults());
+    }
+
+    public Economy(AccountStore store, MetaData data, RandomGenerator rng, LongSupplier nowMs,
+            ReplayVerifier verifier, ReceiptVerifier receipts, Executor verifyExecutor, EconProperties props,
+            AuditProperties audit) {
+        this.audit = audit;
         this.store = store;
         this.data = data;
         this.rng = rng;
@@ -126,8 +140,8 @@ public final class Economy {
 
     /** 협동 매칭 성립 (Lobby.start, Lobby 잠금 안): 장부에 넣는다. accounts는 자리 순서 (메모리뿐) */
     public void coopStarted(String id, String version, Map<String, Object> config, int difficulty, MatchLog matchLog,
-            List<String> accounts) {
-        book.add(id, version, config, false, difficulty, matchLog, accounts);
+            List<String> accounts, boolean friend) {
+        book.add(id, version, config, false, difficulty, matchLog, accounts, friend);
     }
 
     /**
@@ -156,7 +170,7 @@ public final class Economy {
 
     // ---- 요청 ----
 
-    /** meta 요청 하나. match_result만 나중에(검증 뒤) 답한다 */
+    /** meta 요청 하나. match_result는 matchResult가 답한다 (같은 판을 동시에 보낸 요청은 먼저 것이 끝나면 같이) */
     public void meta(Client c, String account, String version, MetaOp op) {
         if (op.op().equals("match_result")) {
             matchResult(c, account, op);
@@ -275,7 +289,7 @@ public final class Economy {
 
     }
 
-    // ---- 판 결과 (37 §4) ----
+    // ---- 판 결과 (37 §4 → 224 §3: 싼 검사로 바로 지급, 재생은 뒤에서) ----
 
     private void matchResult(Client c, String account, MetaOp op) {
         MatchBook.Entry e = book.get(op.matchId());
@@ -286,10 +300,14 @@ public final class Economy {
         }
         MatchBook.Seat s = e.seats[seat];
         MetaRules.Reward done;
+        boolean held;
+        boolean revoked;
         boolean left = false;
         synchronized (e) {
             done = s.reward;
-            if (done == null) {
+            held = s.held;
+            revoked = s.revoked;
+            if (done == null && !held) {
                 if (s.verifying) {
                     s.waiters.add(new MatchBook.Waiter(c, op.id()));
                     return;
@@ -298,79 +316,251 @@ public final class Economy {
                 s.verifying = !left;
             }
         }
+        if (revoked) {
+            send(c, locked(account, op.id(), p -> Outcome.fail("DENIED")));
+            return;
+        }
         if (done != null) {
             MetaRules.Reward r = done;
             send(c, locked(account, op.id(), p -> Outcome.same(Map.of("reward", r.toMap()))));
+            return;
+        }
+        if (held) {
+            send(c, locked(account, op.id(), p -> Outcome.fail("HELD")));
             return;
         }
         if (left) { // 협동 나가기 = 보상 없음 (19 §4)
             send(c, locked(account, op.id(), p -> Outcome.fail("DENIED")));
             return;
         }
-        // 한 계정이 검증 대기열을 채워 다른 사람의 보상을 막지 못하게 (최종 리뷰 I3)
-        AtomicInteger n = verifying.computeIfAbsent(account, k -> new AtomicInteger());
-        if (n.incrementAndGet() > props.maxVerifyPerAccount()) {
-            n.decrementAndGet();
-            finish(c, op, e, s, null, null);
-            return;
-        }
+        Settled st = null;
         try {
-            verifyExecutor.execute(() -> {
-                try {
-                    verifyAndGrant(c, account, op, e, s);
-                } finally {
-                    n.decrementAndGet();
-                }
-            });
-        } catch (RejectedExecutionException ex) {
-            n.decrementAndGet();
-            log.warn("verify queue full, match {}", e.id);
-            finish(c, op, e, s, null, null);
-        }
-    }
-
-    /** 검증 실행기에서: 검사 → 재생 (잠금 없이) → 계정 잠금 안에서 지급 → 기다리던 요청에도 답 */
-    private void verifyAndGrant(Client c, String account, MetaOp op, MatchBook.Entry e, MatchBook.Seat s) {
-        Map<String, Object> reply = null;
-        MetaRules.Reward granted = null;
-        try {
-            Object result = verdict(op, e, e.seatOf(account));
-            if (result instanceof Granting g) {
-                MetaRules.Reward reward = g.reward();
-                // 유물 보너스는 계정 잠금 안에서 지급 전에 붙이고, 그 값을 답·2배 기준(seat.reward)으로 쓴다 (149 §3)
-                MetaRules.Reward[] boosted = new MetaRules.Reward[1];
-                reply = locked(account, op.id(), p -> {
-                    boosted[0] = MetaRules.boostReward(p, data, reward);
-                    long t = nowSec();
-                    boosted[0] = MetaRules.firstMatchBonus(p, data, day(t), boosted[0]); // 189 §2-1
-                    MetaRules.applyReward(p, data, t, boosted[0], false);
-                    // 213: 판 카드 + 하루 첫 승리 상자. 같은 잠금 안에서 지급하고 seat.reward에 남겨 다시 물으면 같은 답
-                    List<Map<String, Object>> items = new ArrayList<>(MetaRules.pickCards(data, g.cards(), g.used(), rng));
-                    MetaRules.grantCards(p, items);
-                    List<Map<String, Object>> box = MetaRules.firstWinItems(p, data, g.win(), day(t), rng);
-                    items.addAll(box);
-                    boosted[0] = boosted[0].withItems(items, !box.isEmpty());
-                    return Outcome.ok(Map.of("reward", boosted[0].toMap()));
-                });
-                granted = boosted[0];
-            } else {
-                String code = (String) result;
-                reply = locked(account, op.id(), p -> Outcome.fail(code));
-            }
+            st = settle(c, account, op, e, seat);
         } catch (RuntimeException ex) {
             log.error("match_result {} failed", e.id, ex);
         } finally {
-            finish(c, op, e, s, reply, granted);
+            finish(c, op, e, s, st == null ? null : st.reply(), st == null ? null : st.granted(),
+                    st != null && st.held());
         }
     }
 
-    /** 검증을 끝낸다: 보상 기록·검증 중 풀기 → 요청과 기다리던 요청에 답 (reply가 null이면 VERIFY_UNAVAILABLE) */
+    /** 요청 하나의 답: 지급했으면 granted, 보류면 held */
+    private record Settled(Map<String, Object> reply, MetaRules.Reward granted, boolean held) {
+    }
+
+    /** 224 §3-2의 2.~7.: 녹화 검사 → 청구 → 의심 검사 → 협동 비교 → 지급 또는 보류 → 재생 줄 */
+    private Settled settle(Client c, String account, MetaOp op, MatchBook.Entry e, int seat) {
+        RecordingCheck.Checked ch = RecordingCheck.check(op.recording(), e, nowMs.getAsLong(), props.minTurnMs());
+        if (ch.error() != null) {
+            log.warn("match {} recording rejected: {}", e.id, ch.error());
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("VERIFY_FAILED")), null, false);
+        }
+        Claim.Parsed pc = Claim.parse(op.claim(), op.recording(), ch.finalTurn(), data.waveCount());
+        if (pc.error() != null) {
+            log.warn("match {} claim rejected: {}", e.id, pc.error());
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("VERIFY_FAILED")), null, false);
+        }
+        Claim cl = pc.claim();
+        boolean forfeit = e.solo && op.flag();
+        if (cl != null && cl.outcome() == MetaRules.OUTCOME_NONE && !forfeit) {
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("NOT_FINISHED")), null, false);
+        }
+        String reason = cl == null ? "no_claim" : Plausibility.check(cl, data, e.config);
+        if (reason == null && forfeit && cl.outcome() != MetaRules.OUTCOME_NONE) {
+            reason = "forfeit_outcome"; // 포기는 판이 안 끝난 채다 (최종 리뷰 M2)
+        }
+        Pair pair = Pair.NONE;
+        if (!e.solo) {
+            if (reason == null && e.log.hashMismatches() > 0) {
+                reason = "desync";
+            }
+            Long relayed = e.log.hashAt(seat, ch.finalTurn() - 1);
+            if (reason == null && relayed != null && !relayed.equals(cl.finalHash())) {
+                reason = "final_hash_relay";
+            }
+            pair = pairWith(e, seat, cl);
+            if (pair == Pair.DIFFERENT) {
+                reason = reason == null ? "pair_mismatch" : reason;
+                requeue(e.id, 1 - seat, "pair_mismatch");
+            } else if (pair == Pair.SAME) {
+                paired(e.id, 1 - seat);
+            }
+        }
+        if (reason == null && store.flagCount(account) > 0) {
+            reason = "flagged";
+        }
+        long now = nowMs.getAsLong();
+        if (reason == null && store.auditsSince(account, dayStartMs(now)) >= audit.dailyLimit()) {
+            reason = "daily_limit";
+        }
+        String claimJson = JSON.writeValueAsString(auditContext(e, cl, forfeit));
+        String rec = recordingJson(e, ch.finalTurn(), ch.rows());
+        String key = auditKey(e.id, seat);
+        if (reason != null) {
+            store.addAudit(new AccountStore.Audit(e.id, seat, account, "held", reason, claimJson, "{}", rec, 0, now,
+                    now));
+            auditClients.put(key, c);
+            log.info("match {} seat {} reward held: {}", e.id, seat, reason);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("HELD")), null, true);
+        }
+        Granting g = granting(cl, e.difficulty, !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")), seat, forfeit);
+        MetaRules.Reward[] boosted = new MetaRules.Reward[1];
+        long[] season = new long[1];
+        Map<String, Object> reply = locked(account, op.id(), p -> {
+            boosted[0] = applyGranting(p, g);
+            season[0] = p.passSeason;
+            return Outcome.ok(Map.of("reward", boosted[0].toMap()));
+        });
+        // 재생할지 (224 §2 표): 친구 방 늘, 짝 없는 협동은 짝 기다림, 그 밖은 표본
+        String status;
+        String why;
+        long notBefore = now;
+        if (e.friend) {
+            status = "queued";
+            why = "friend";
+        } else if (!e.solo && pair == Pair.NONE && peek(e, seat) == null) {
+            status = "pair_wait";
+            why = "unpaired";
+            notBefore = now + audit.pairWaitMs();
+        } else if (!e.solo && pair == Pair.NONE && !cl.sameMatch(peek(e, seat))) {
+            // 지급하는 사이 짝이 다른 청구를 냈다
+            status = "queued";
+            why = "pair_mismatch";
+        } else if (sampled(e.solo ? audit.soloSample() : audit.coopSample())) {
+            status = "queued";
+            why = "sample";
+        } else {
+            status = "done";
+            why = null;
+        }
+        // 지급은 이미 저장됐다: 줄 쓰기가 실패해도 장부에 보상을 남겨 다시 보냄이 또 지급하지 않게 (최종 리뷰 I1)
+        try {
+            store.addAudit(new AccountStore.Audit(e.id, seat, account, status, why, claimJson,
+                    rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now));
+            if (!status.equals("done")) {
+                auditClients.put(key, c);
+            }
+            if (status.equals("pair_wait")) {
+                // 줄을 쓰기 전에 짝이 청구했으면 짝은 이 줄을 못 봤다 (최종 리뷰 M4): 스스로 맞춘다
+                Claim other = peek(e, seat);
+                if (other != null) {
+                    if (cl.sameMatch(other)) {
+                        paired(e.id, seat);
+                    } else {
+                        requeue(e.id, seat, "pair_mismatch");
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.error("match {} seat {} granted but audit row failed", e.id, seat, ex);
+        }
+        return new Settled(reply, boosted[0], false);
+    }
+
+    private enum Pair { NONE, SAME, DIFFERENT }
+
+    /** 이 자리 청구를 적고 짝 청구와 비교한다 (같은 Entry 잠금 안: 둘이 동시에 와도 한쪽은 다른 쪽을 본다) */
+    private static Pair pairWith(MatchBook.Entry e, int seat, Claim cl) {
+        Claim other;
+        synchronized (e) {
+            e.seats[seat].claim = cl;
+            other = e.seats[1 - seat].claim;
+        }
+        if (other == null) {
+            return Pair.NONE;
+        }
+        return cl != null && cl.sameMatch(other) ? Pair.SAME : Pair.DIFFERENT;
+    }
+
+    /** 짝 자리의 청구 (없으면 null) */
+    private static Claim peek(MatchBook.Entry e, int seat) {
+        synchronized (e) {
+            return e.seats[1 - seat].claim;
+        }
+    }
+
+    /** 짝이 다른 청구를 냈다: 짝의 지급을 바로 재생에 (224 §3-4) */
+    private void requeue(String matchId, int seat, String why) {
+        long now = nowMs.getAsLong();
+        AccountStore.Audit a = store.audit(matchId, seat);
+        // done 줄은 녹화를 적지 않았다 (재생할 수 없다). done이 되는 것은 짝 청구가 같았을 때뿐이라 여기 오지 않는다
+        if (a != null && a.status().equals("pair_wait")) {
+            store.updateAudit(matchId, seat, a.status(), "queued", why, null, a.attempts(), now, false, now);
+        }
+    }
+
+    /** 짝이 같은 청구를 냈다: 짝 기다림 줄은 재생 없이 끝 */
+    private void paired(String matchId, int seat) {
+        AccountStore.Audit a = store.audit(matchId, seat);
+        if (a != null && a.status().equals("pair_wait")
+                && store.updateAudit(matchId, seat, "pair_wait", "paired", null, null, a.attempts(), a.notBefore(),
+                        true, nowMs.getAsLong())) {
+            auditClients.remove(auditKey(matchId, seat));
+        }
+    }
+
+    private boolean sampled(double rate) {
+        if (rate <= 0) {
+            return false;
+        }
+        if (store.pendingAudits() >= audit.maxPending()) {
+            return false; // 몰릴 때 표본부터 버린다 (224 §4-2)
+        }
+        return rate >= 1 || rng.nextDouble() < rate;
+    }
+
+    /** 오늘(광고 날짜, KST 자정) 시작 밀리초 */
+    private long dayStartMs(long nowMs) {
+        long off = dayOffset();
+        long sec = Math.floorDiv(nowMs, 1000) + off;
+        return (Math.floorDiv(sec, 86400) * 86400 - off) * 1000;
+    }
+
+    /** 재생 줄 claim 칸: 청구 + 지급에 필요한 판 값 */
+    private static Map<String, Object> auditContext(MatchBook.Entry e, Claim cl, boolean forfeit) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("claim", cl == null ? null : cl.toMap());
+        m.put("version", e.version);
+        m.put("forfeit", forfeit);
+        m.put("difficulty", e.difficulty);
+        m.put("coop", !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")));
+        return m;
+    }
+
+    private static String rewardJson(MetaRules.Reward r, long season, long doubled) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("gold", r.gold());
+        m.put("xp", r.xp());
+        m.put("season", season);
+        m.put("items", r.items());
+        m.put("doubled", doubled);
+        return JSON.writeValueAsString(m);
+    }
+
+    private static String auditKey(String matchId, int seat) {
+        return matchId + "#" + seat;
+    }
+
+    /** 서버 녹화 = 장부의 설정 + 검사한 입력 (37 §4의 5.) */
+    private static String recordingJson(MatchBook.Entry e, int finalTurn, List<List<Integer>> rows) {
+        Map<String, Object> rec = new LinkedHashMap<>();
+        rec.put("version", 1);
+        rec.put("config", e.config);
+        rec.put("final_turn", finalTurn);
+        rec.put("turns", rows);
+        return JSON.writeValueAsString(rec);
+    }
+
+    /** 끝낸다: 보상·보류 기록, 처리 중 풀기 → 요청과 기다리던 요청에 답 (reply가 null이면 VERIFY_UNAVAILABLE) */
     private void finish(Client c, MetaOp op, MatchBook.Entry e, MatchBook.Seat s, Map<String, Object> reply,
-            MetaRules.Reward granted) {
+            MetaRules.Reward granted, boolean held) {
         List<MatchBook.Waiter> waiters;
         synchronized (e) {
             if (granted != null) {
                 s.reward = granted;
+            }
+            if (held) {
+                s.held = true;
             }
             s.verifying = false;
             waiters = new ArrayList<>(s.waiters);
@@ -391,53 +581,299 @@ public final class Economy {
     record Granting(MetaRules.Reward reward, long cards, List<String> used, boolean win) {
     }
 
-    /** 지급할 것(Granting) 또는 거절 code(String). seat = 요청한 계정의 자리 (쓴 유닛) */
-    private Object verdict(MetaOp op, MatchBook.Entry e, int seat) {
-        RecordingCheck.Checked ch = RecordingCheck.check(op.recording(), e, nowMs.getAsLong(), props.minTurnMs());
-        if (ch.error() != null) {
-            log.warn("match {} recording rejected: {}", e.id, ch.error());
-            return "VERIFY_FAILED";
-        }
-        Map<String, Object> rec = new LinkedHashMap<>();
-        rec.put("version", 1);
-        rec.put("config", e.config);
-        rec.put("final_turn", ch.finalTurn());
-        rec.put("turns", ch.rows());
-        ReplayVerifier.Result r;
-        try {
-            r = verifier.verify(JSON.writeValueAsString(rec));
-        } catch (Exception ex) {
-            log.error("match {} replay failed", e.id, ex);
-            return "VERIFY_UNAVAILABLE";
-        }
-        if (!e.version.equals(VERSION_PREFIX + r.dataHash())) {
-            log.error("match {} data_hash {} does not match version {} (server client copy differs)", e.id,
-                    r.dataHash(), e.version);
-            return "VERIFY_UNAVAILABLE";
-        }
-        JsonNode deviceHash = op.recording().get("final_hash");
-        if (deviceHash != null && deviceHash.isIntegralNumber() && deviceHash.longValue() != r.finalHash()
-                && r.turns() == ch.finalTurn()) {
-            log.warn("match {} final_hash differs: device {}, replay {}", e.id, deviceHash.longValue(), r.finalHash());
-        }
-        boolean coop = !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")); // 213 §2: 협동 보너스
-        List<String> used = r.unitsOf(seat);
-        if (r.outcome() != MetaRules.OUTCOME_NONE) {
-            return new Granting(MetaRules.computeReward(data, r.outcome(), r.wave(), r.fastBossKills(), e.difficulty),
-                    MetaRules.cardCount(data, r.outcome(), r.wave(), coop), used, r.outcome() == MetaRules.OUTCOME_WIN);
-        }
-        if (e.solo && op.flag()) { // 혼자 하기 포기 (19 §4)
-            long cleared = Math.max(0, r.wave() - 1);
+    /** 판 결과(청구 또는 재생) → 지급할 것 (13 §9, 19 §4). 포기 = 깬 웨이브 5 이상이면 패배 보상 */
+    private Granting granting(int outcome, long wave, long fastBossKills, List<String> used, int difficulty,
+            boolean coop, boolean forfeit) {
+        if (outcome == MetaRules.OUTCOME_NONE && forfeit) {
+            long cleared = Math.max(0, wave - 1);
             return cleared >= FORFEIT_MIN_CLEARED
-                    ? new Granting(MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, r.fastBossKills(), e.difficulty),
+                    ? new Granting(MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, fastBossKills, difficulty),
                             MetaRules.cardCount(data, MetaRules.OUTCOME_NONE, cleared, coop), used, false)
                     : new Granting(new MetaRules.Reward(0, 0), 0, used, false);
         }
-        return "NOT_FINISHED";
+        return new Granting(MetaRules.computeReward(data, outcome, wave, fastBossKills, difficulty),
+                MetaRules.cardCount(data, outcome, wave, coop), used, outcome == MetaRules.OUTCOME_WIN);
+    }
+
+    private Granting granting(Claim cl, int difficulty, boolean coop, int seat, boolean forfeit) {
+        return granting(cl.outcome(), cl.wave(), cl.fastBossKills(), cl.unitsOf(seat), difficulty, coop, forfeit);
+    }
+
+    /**
+     * 계정 잠금 안에서 지급 (프로필을 바꾼다): 유물 보너스 → 오늘 첫 판 보너스 → 골드·경험치 → 판 카드 + 하루 첫 승리 상자
+     * (149 §3, 189 §2-1, 213). 돌려준 값을 답·2배 기준(seat.reward)으로 쓴다
+     */
+    private MetaRules.Reward applyGranting(ProfileDoc p, Granting g) {
+        MetaRules.Reward b = MetaRules.boostReward(p, data, g.reward());
+        long t = nowSec();
+        b = MetaRules.firstMatchBonus(p, data, day(t), b);
+        MetaRules.applyReward(p, data, t, b, false);
+        List<Map<String, Object>> items = new ArrayList<>(MetaRules.pickCards(data, g.cards(), g.used(), rng));
+        MetaRules.grantCards(p, items);
+        List<Map<String, Object>> box = MetaRules.firstWinItems(p, data, g.win(), day(t), rng);
+        items.addAll(box);
+        return b.withItems(items, !box.isEmpty());
     }
 
     /** 포기 보상의 최소 깬 웨이브 (클라이언트 MatchScreen.FORFEIT_MIN_CLEARED) */
     public static final long FORFEIT_MIN_CLEARED = 5;
+
+    // ---- 뒤 재생 (224 §4, ReplayAuditor가 주기로 부른다) ----
+
+    /** 기다리는 줄을 읽어 검증 실행기에 넣는다. 넣은 수 */
+    public int auditTick() {
+        long now = nowMs.getAsLong();
+        int started = 0;
+        for (AccountStore.Audit a : store.dueAudits(now, AUDIT_BATCH)) {
+            String key = auditKey(a.matchId(), a.seat());
+            if (!inFlight.add(key)) {
+                continue;
+            }
+            AtomicInteger n = verifying.computeIfAbsent(a.account(), k -> new AtomicInteger());
+            if (n.incrementAndGet() > props.maxVerifyPerAccount()) {
+                n.decrementAndGet();
+                inFlight.remove(key);
+                continue;
+            }
+            try {
+                verifyExecutor.execute(() -> {
+                    try {
+                        runAudit(a);
+                    } catch (RuntimeException ex) {
+                        log.error("audit {} failed", key, ex);
+                    } finally {
+                        n.decrementAndGet();
+                        inFlight.remove(key);
+                    }
+                });
+                started++;
+            } catch (RejectedExecutionException ex) {
+                n.decrementAndGet();
+                inFlight.remove(key);
+                break; // 대기열이 찼다: 다음 번에 (줄은 DB에 그대로)
+            }
+        }
+        return started;
+    }
+
+    static final int AUDIT_BATCH = 64;
+
+    /** 줄 하나 재생 → 비교 → ok·되돌림·보류 지급·거절 (224 §4-3) */
+    private void runAudit(AccountStore.Audit a) {
+        JsonNode ctx = JSON.readTree(a.claim());
+        JsonNode cn = ctx.get("claim");
+        Claim cl = cn == null || cn.isNull() ? null : Claim.fromJson(cn);
+        ReplayVerifier.Result r;
+        try {
+            r = verifier.verify(a.recording());
+        } catch (Exception ex) {
+            log.warn("audit {} seat {} replay failed", a.matchId(), a.seat(), ex);
+            retry(a, "replay_error");
+            return;
+        }
+        if (!ctx.path("version").asString("").equals(VERSION_PREFIX + r.dataHash())) {
+            log.error("audit {} data_hash {} does not match version {} (server client copy differs)", a.matchId(),
+                    r.dataHash(), ctx.path("version").asString(""));
+            retry(a, "data_hash");
+            return;
+        }
+        boolean forfeit = ctx.path("forfeit").asBoolean(false);
+        boolean same = cl == null || (r.outcome() == cl.outcome() && r.wave() == cl.wave()
+                && r.fastBossKills() == cl.fastBossKills()
+                && new HashSet<>(r.unitsOf(a.seat())).equals(new HashSet<>(cl.unitsOf(a.seat()))));
+        String diff = same ? null : "replay " + r.outcome() + "/" + r.wave() + "/" + r.fastBossKills() + " " + r.unitsOf(a.seat())
+                + " claim " + cl.outcome() + "/" + cl.wave() + "/" + cl.fastBossKills() + " " + cl.unitsOf(a.seat());
+        long now = nowMs.getAsLong();
+        String key = auditKey(a.matchId(), a.seat());
+        if (!a.status().equals("held")) {
+            if (same) {
+                store.updateAudit(a.matchId(), a.seat(), a.status(), "ok", a.reason(), null, a.attempts(), a.notBefore(),
+                        true, now);
+                log.info("audit {} seat {} replay ok ({})", a.matchId(), a.seat(), a.reason());
+            } else {
+                revoke(a, diff);
+            }
+            auditClients.remove(key);
+            return;
+        }
+        if (!same) {
+            if (store.updateAudit(a.matchId(), a.seat(), "held", "rejected", "mismatch", null, a.attempts(),
+                    a.notBefore(), true, now)) {
+                store.addFlag(a.account(), "mismatch", now);
+                log.warn("audit {} seat {} held reward rejected, account {} flagged: {}", a.matchId(), a.seat(),
+                        a.account(), diff);
+                mail(a.account(), "rejected", null);
+            }
+            auditClients.remove(key);
+            return;
+        }
+        if (r.outcome() == MetaRules.OUTCOME_NONE && !forfeit) { // 청구 없던 보류 판이 안 끝남
+            if (store.updateAudit(a.matchId(), a.seat(), "held", "rejected", "not_finished", null, a.attempts(),
+                    a.notBefore(), true, now)) {
+                mail(a.account(), "rejected", null);
+            }
+            auditClients.remove(key);
+            return;
+        }
+        grantHeld(a, granting(r.outcome(), r.wave(), r.fastBossKills(), r.unitsOf(a.seat()),
+                ctx.path("difficulty").asInt(0), ctx.path("coop").asBoolean(false), forfeit));
+    }
+
+    /** 재생 오류: 다시 하기, max-attempts면 error (보류 줄이면 우편) */
+    private void retry(AccountStore.Audit a, String why) {
+        long now = nowMs.getAsLong();
+        int n = a.attempts() + 1;
+        if (n >= audit.maxAttempts()) {
+            if (store.updateAudit(a.matchId(), a.seat(), a.status(), "error", why, null, n, a.notBefore(), true, now)) {
+                log.error("audit {} seat {} gave up after {} attempts: {}", a.matchId(), a.seat(), n, why);
+                if (a.status().equals("held")) {
+                    mail(a.account(), "error", null);
+                }
+            }
+            auditClients.remove(auditKey(a.matchId(), a.seat()));
+            return;
+        }
+        store.updateAudit(a.matchId(), a.seat(), a.status(), a.status(), a.reason(), null, n, now + audit.retryMs(),
+                false, now);
+    }
+
+    /** 보류 판이 재생에서 맞음: 지금 지급 (프로필 저장 + 줄 granted 한 트랜잭션), 우편, 연결이 있으면 profile */
+    private void grantHeld(AccountStore.Audit a, Granting g) {
+        String account = a.account();
+        Map<String, Object> profileMsg;
+        MetaRules.Reward b;
+        synchronized (lock(account)) {
+            Loaded l = load(account);
+            b = applyGranting(l.doc(), g);
+            long rev = l.rev() + 1;
+            String json = JSON.writeValueAsString(l.doc().toMap());
+            if (!store.putProfileWithAudit(account, rev, json, nowMs.getAsLong(), a.matchId(), a.seat(), "held",
+                    "granted", a.reason(), rewardJson(b, l.doc().passSeason, 0))) {
+                return; // 다른 곳이 먼저 처리했다
+            }
+            profileMsg = msg("profile", "rev", rev, "data", l.doc().toMap());
+        }
+        MatchBook.Entry e = book.get(a.matchId());
+        if (e != null && a.seat() < e.seats.length) {
+            synchronized (e) {
+                e.seats[a.seat()].reward = b;
+                e.seats[a.seat()].held = false;
+            }
+        }
+        log.info("audit {} seat {} held reward granted: gold {} xp {}", a.matchId(), a.seat(), b.gold(), b.xp());
+        mail(account, "granted", b);
+        Client c = auditClients.remove(auditKey(a.matchId(), a.seat()));
+        if (c != null) {
+            send(c, profileMsg);
+        }
+    }
+
+    /** 지급한 판이 재생과 다름: 준 것을 빼고(0 아래로 안 내림), 계정 표시, 우편 (224 §4-3) */
+    private void revoke(AccountStore.Audit snap, String diff) {
+        String account = snap.account();
+        long now = nowMs.getAsLong();
+        Map<String, Object> profileMsg;
+        AccountStore.Audit a;
+        synchronized (lock(account)) {
+            // 줄을 다시 읽는다: 대기열에 있는 사이 광고 2배가 doubled를 더했을 수 있다 (최종 리뷰 C1).
+            // 2배도 같은 계정 잠금 안에서 하므로 여기서 본 값 뒤로 더 줄 길이 없다
+            a = store.audit(snap.matchId(), snap.seat());
+            if (a == null || !a.status().equals(snap.status())) {
+                return;
+            }
+            JsonNode rw = JSON.readTree(a.reward());
+            Loaded l = load(account);
+            ProfileDoc p = l.doc();
+            long gold = rw.path("gold").asLong(0) + rw.path("doubled").asLong(0);
+            for (JsonNode it : rw.path("items")) {
+                long n = it.path("amount").asLong(0);
+                switch (it.path("kind").asString("")) {
+                    case "gold" -> gold += n;
+                    case "diamonds" -> p.diamonds = Math.max(0, p.diamonds - n);
+                    case "cores" -> p.cores = Math.max(0, p.cores - n);
+                    case "cards" -> {
+                        String id = it.path("unit_id").asString("");
+                        p.cards.put(id, Math.max(0, p.cardCount(id) - n));
+                    }
+                    default -> log.warn("audit {} revoke skips item {}", a.matchId(), it);
+                }
+            }
+            p.gold = Math.max(0, p.gold - gold);
+            MetaRules.refreshPass(p, data, Math.floorDiv(now, 1000));
+            if (p.passSeason == rw.path("season").asLong(-2)) {
+                p.passXp = Math.max(0, p.passXp - rw.path("xp").asLong(0));
+            }
+            long rev = l.rev() + 1;
+            String json = JSON.writeValueAsString(p.toMap());
+            if (!store.putProfileWithAudit(account, rev, json, now, a.matchId(), a.seat(), a.status(), "revoked",
+                    "mismatch", null)) {
+                return;
+            }
+            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+            MatchBook.Entry e = book.get(a.matchId());
+            if (e != null) {
+                synchronized (e) {
+                    e.seats[a.seat()].revoked = true;
+                }
+            }
+        }
+        store.addFlag(account, "mismatch", now);
+        log.warn("audit {} seat {} reward revoked, account {} flagged: {}", a.matchId(), a.seat(), account, diff);
+        mail(account, "revoked", null);
+        Client c = auditClients.remove(auditKey(a.matchId(), a.seat()));
+        if (c != null) {
+            send(c, profileMsg);
+        }
+    }
+
+    /** 글만 있는 우편 (179, 224 §4-3), 30일 */
+    private void mail(String account, String kind, MetaRules.Reward r) {
+        Map<String, String> title = new LinkedHashMap<>();
+        Map<String, String> body = new LinkedHashMap<>();
+        switch (kind) {
+            case "granted" -> {
+                title.put("ko", "보류된 보상 지급");
+                title.put("en", "Held reward granted");
+                title.put("ja", "保留中の報酬を付与");
+                body.put("ko", "확인이 끝나 보류됐던 판 보상을 지급했어요. 골드 " + r.gold() + " · 경험치 " + r.xp());
+                body.put("en", "Your held match reward was confirmed and granted. Gold " + r.gold() + " · XP " + r.xp());
+                body.put("ja", "保留していた報酬の確認が終わり、付与しました。ゴールド " + r.gold() + " · 経験値 " + r.xp());
+            }
+            case "revoked" -> {
+                title.put("ko", "판 보상 회수");
+                title.put("en", "Match reward revoked");
+                title.put("ja", "報酬の回収");
+                body.put("ko", "판 기록을 다시 확인한 결과가 받은 보상과 달라 그 판의 보상을 되돌렸어요.");
+                body.put("en", "A match replay did not match the reward you received, so that reward was revoked.");
+                body.put("ja", "対戦記録を再確認した結果が受け取った報酬と異なったため、その報酬を回収しました。");
+            }
+            case "rejected" -> {
+                title.put("ko", "보류된 보상 안내");
+                title.put("en", "About your held reward");
+                title.put("ja", "保留中の報酬について");
+                body.put("ko", "판 기록을 확인했지만 보상을 드릴 수 없었어요.");
+                body.put("en", "We checked the match record but could not grant the reward.");
+                body.put("ja", "対戦記録を確認しましたが、報酬を付与できませんでした。");
+            }
+            default -> {
+                title.put("ko", "보류된 보상 안내");
+                title.put("en", "About your held reward");
+                title.put("ja", "保留中の報酬について");
+                body.put("ko", "판 기록을 확인하지 못해 보상을 드리지 못했어요. 문의해 주세요.");
+                body.put("en", "We could not check the match record, so the reward was not granted. Please contact us.");
+                body.put("ja", "対戦記録を確認できず、報酬を付与できませんでした。お問い合わせください。");
+            }
+        }
+        long at = nowSec();
+        try {
+            store.addMail(account, JSON.writeValueAsString(title), JSON.writeValueAsString(body), "[]", at,
+                    at + MAIL_DAYS * 86400L);
+        } catch (RuntimeException ex) {
+            log.warn("audit mail to {} failed", account, ex);
+        }
+    }
+
+    static final long MAIL_DAYS = 30;
 
     /** 광고 2배 (37 §4): 보상이 있고 골드 > 0, 한 번만 (두 번째는 같은 값으로 ok, 지급 없음) */
     private Map<String, Object> doubleReward(String account, MetaOp op) {
@@ -448,9 +884,10 @@ public final class Economy {
         }
         MatchBook.Seat s = e.seats[seat];
         String day = day(nowSec());
-        return locked(account, op.id(), p -> {
+        long[] extraGold = {0};
+        Map<String, Object> reply = locked(account, op.id(), p -> {
             synchronized (e) {
-                if (s.reward == null || s.reward.gold() <= 0) {
+                if (s.reward == null || s.reward.gold() <= 0 || s.revoked) {
                     return Outcome.fail("DENIED");
                 }
                 if (s.doubled != null) {
@@ -462,9 +899,27 @@ public final class Economy {
                 MetaRules.Reward extra = new MetaRules.Reward(s.reward.gold(), 0);
                 MetaRules.applyReward(p, data, nowSec(), extra, false);
                 s.doubled = extra;
-                return Outcome.ok(Map.of("reward", extra.toMap(), "items", List.of()));
+                extraGold[0] = extra.gold();
             }
+            // 계정 잠금 안에서 적는다: 되돌리기(같은 잠금)가 이 골드를 놓치지 않게 (최종 리뷰 C1)
+            noteDoubled(e.id, seat, extraGold[0]);
+            return Outcome.ok(Map.of("reward", new MetaRules.Reward(extraGold[0], 0).toMap(), "items", List.of()));
         });
+        return reply;
+    }
+
+    /** 2배로 더 준 골드를 재생 줄에 적는다 (224 §5: 되돌리기 대상) */
+    private void noteDoubled(String matchId, int seat, long gold) {
+        AccountStore.Audit a = store.audit(matchId, seat);
+        if (a == null) {
+            return;
+        }
+        ObjectNode rw = (ObjectNode) JSON.readTree(a.reward());
+        rw.put("doubled", rw.path("doubled").asLong(0) + gold);
+        if (!store.updateAudit(matchId, seat, a.status(), a.status(), a.reason(), JSON.writeValueAsString(rw),
+                a.attempts(), a.notBefore(), false, nowMs.getAsLong())) {
+            log.warn("audit {} seat {} doubled gold not noted (status changed)", matchId, seat);
+        }
     }
 
     // ---- 잠금·저장 ----

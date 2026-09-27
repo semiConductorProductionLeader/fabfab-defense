@@ -72,4 +72,49 @@ public interface AccountStore {
 
     /** 추가 기기 키들 (accounts.secret_hash 빼고) */
     List<String> keyHashes(String accountId);
+
+    // ---- 판 보상 재생 줄·계정 표시 (224 §4-1) ----
+
+    /** 재생 줄 상태: 기다리는 것 (일꾼이 집는다) */
+    List<String> AUDIT_DUE = List.of("queued", "held", "pair_wait");
+
+    /** 판 보상 줄 하나 (match_id, 자리). claim·reward는 JSON 글자, recording은 재생 입력(끝나면 빈 글자) */
+    record Audit(String matchId, int seat, String account, String status, String reason, String claim, String reward,
+            String recording, int attempts, long notBefore, long createdAt) {
+    }
+
+    /** 이미 있으면 false */
+    boolean addAudit(Audit a);
+
+    /** 없으면 null */
+    Audit audit(String matchId, int seat);
+
+    /**
+     * 상태가 expect일 때만 바꾼다 (한 줄을 두 번 처리하지 않게). reward null = 그대로. 끝난 상태로 가면 recording을 비운다
+     * (clearRecording). 바꿨으면 true
+     */
+    boolean updateAudit(String matchId, int seat, String expect, String status, String reason, String reward,
+            int attempts, long notBefore, boolean clearRecording, long now);
+
+    /** not_before ≤ now이고 기다리는 상태(AUDIT_DUE)인 줄, not_before 순 limit개 */
+    List<Audit> dueAudits(long now, int limit);
+
+    /** 이 계정의 since(밀리초) 이후 줄 수 (하루 판 수) */
+    int auditsSince(String account, long since);
+
+    /** 기다리는 줄 수 */
+    int pendingAudits();
+
+    /** 계정 표시 횟수 (없으면 0) */
+    int flagCount(String account);
+
+    /** 표시 +1, 이유 */
+    void addFlag(String account, String reason, long now);
+
+    /**
+     * 프로필 저장 + 줄 상태 바꾸기 한 트랜잭션 (224 §4-3). 줄 상태가 expect가 아니면 둘 다 안 하고 false.
+     * rev가 맞지 않으면 되돌리고 IllegalStateException. reward null = 그대로
+     */
+    boolean putProfileWithAudit(String id, long rev, String data, long now, String matchId, int seat, String expect,
+            String status, String reason, String reward);
 }
