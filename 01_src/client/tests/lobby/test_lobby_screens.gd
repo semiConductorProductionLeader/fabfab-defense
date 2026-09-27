@@ -681,9 +681,13 @@ func test_probability_rows_rendered() -> void:
 	var rows := BoxOpener.probability_rows(app.ctx.meta, "legendary")
 	assert_true(l.probability.visible)
 	assert_eq(l.probability.rows.size(), rows.size())
-	assert_string_contains(l.probability.rows[0].text, tr("GUARANTEED"), "확정 항목")
-	assert_string_contains(l.probability.rows[1].text, rows[1]["percent_text"])
-	assert_string_contains(l.probability.rows[1].text, LobbyModel.item_text(rows[1]["item"], app.ctx.vd))
+	assert_eq(l.probability.value_labels[0].text, tr("GUARANTEED"), "확정 항목")
+	assert_eq(l.probability.value_labels[1].text, rows[1]["percent_text"])
+	assert_eq(l.probability.name_labels[1].text, LobbyModel.item_text(rows[1]["item"], app.ctx.vd))
+	# 표 모양: 확률은 오른쪽 알약, 줄마다 그림
+	assert_gt(l.probability.value_labels[1].get_parent().position.x, l.probability.name_labels[1].position.x + l.probability.name_labels[1].size.x - 1, "확률은 이름 오른쪽")
+	for r: Control in l.probability.rows:
+		assert_true(r.get_global_rect().end.x <= l.probability.panel.get_global_rect().end.x, "창 안")
 
 
 func test_ad_free_box_flow() -> void:
@@ -1547,7 +1551,7 @@ func test_shop_featured_banner() -> void:
 	var nf: int = app.ctx.meta.raw["facilities"].size()
 	assert_eq(l0.probability.rows.size(), 2 + nf, "확정 둘 + 설비마다")
 	var pct := BoxOpener.percent_text((10000 + nf / 2) / nf)
-	assert_eq(l0.probability.rows.filter(func(r: Label) -> bool: return r.text.ends_with(pct)).size(), nf)
+	assert_eq(l0.probability.value_labels.filter(func(v: Label) -> bool: return v.text == pct).size(), nf)
 	assert_string_contains(l0.probability.rolls_label.text, LobbyModel.relic_each_text(app.ctx.meta))
 	l0.probability.close()
 	assert_eq(s.featured_card.position.y, s.content.get_children().map(func(c: Control) -> float: return c.position.y).min(), "맨 위")

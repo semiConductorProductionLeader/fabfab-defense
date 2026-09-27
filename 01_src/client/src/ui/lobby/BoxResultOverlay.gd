@@ -419,6 +419,11 @@ static func _grade_color(rarity: int) -> Color:
 
 
 func _icon_of(item: Dictionary) -> Texture2D:
+	return icon_for(item, ctx)
+
+
+## 항목 그림 (결과 카드·확률 표가 함께 쓴다)
+static func icon_for(item: Dictionary, ctx: MetaContext) -> Texture2D:
 	match String(item["kind"]):
 		"cards":
 			if item.has("unit_id"):
