@@ -37,8 +37,10 @@ func test_attach_swaps_base_and_adds_pieces() -> void:
 	assert_eq(m.glow.position, _at("glow"))
 	assert_eq(m.sparkles.size(), 3)
 	assert_not_null(m.smoke, "197: 굴뚝 연기 시트")
+	assert_not_null(FactoryDeco.texture("puff"), "김 그림은 있다 (로비 배경용) — 그래도 무대에는 안 쓴다")
 	for c in m.get_children():
 		assert_ne((c as TextureRect).texture, FactoryDeco.texture("puff"), "197: 김 조각(키우고 흐리는 연출)은 없다")
+	assert_eq(m.get_child_count(), 5 + 3 + 1, "197: 고정 조각 5 + 반짝이 3 + 연기 1")
 	for r: TextureRect in [m.robot, m.face_blink, m.grey_blink, m.glow]:
 		assert_eq(r.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 

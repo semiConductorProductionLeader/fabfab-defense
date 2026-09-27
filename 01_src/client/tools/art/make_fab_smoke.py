@@ -8,7 +8,7 @@
    마지막 칸 다음이 첫 칸으로 이어진다 (덩이 수명 LIFE는 FRAMES보다 길어도 된다).
 3) hero.json: "puffs"를 빼고 "smoke": {x, y, frames, fps} (시트 칸의 그림 좌표).
 
-make_lobby_motion.py가 base.png·hero.json을 다시 만들면 이 스크립트를 이어서 돌린다 (두 번 돌려도 같다).
+make_lobby_motion.py가 base.png·hero.json을 다시 만든 뒤 main 끝에서 이 스크립트를 부른다 (두 번 돌려도 같다).
 사용: python3 tools/art/make_fab_smoke.py [--preview <폴더>]
 """
 import json
