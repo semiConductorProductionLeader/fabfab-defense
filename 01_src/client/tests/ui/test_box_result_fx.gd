@@ -348,3 +348,13 @@ func test_aura_keeps_breathing_after_end() -> void:
 	var a0 := aura.modulate.a
 	o._process(0.4)
 	assert_ne(aura.modulate.a, a0)
+
+
+func test_face_up_shows_all_front_without_flipping() -> void:
+	o.show_items(_items(), "MAIL_REWARD", "", true)
+	assert_false(o.box_art.visible, "상자 단계 없음")
+	for i in o.tiles.size():
+		assert_true(o.revealed(i), "앞면으로 바로 (171 §1-7)")
+	assert_false(o.playing)
+	assert_true(o.ok_button.visible)
+	assert_false(o.open_all_button.visible)

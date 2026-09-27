@@ -78,6 +78,9 @@ func test_mail_overlay_claim() -> void:
 	assert_eq(app.ctx.profile.gold, gold + 1000)
 	assert_true(l.box_result.visible, "받은 항목을 결과 창으로")
 	assert_eq(l.box_result.title_label.text, "우편 보상")
+	for i in l.box_result.tiles.size():
+		assert_true(l.box_result.revealed(i), "뒤집기 없이 앞면 (171 §1-7)")
+	assert_true(l.box_result.ok_button.visible, "처음부터 확인")
 	assert_eq(m.cards.size(), 0)
 	assert_true(m.empty_label.visible)
 	assert_eq(m.empty_label.text, "받은 메시지가 없습니다")
