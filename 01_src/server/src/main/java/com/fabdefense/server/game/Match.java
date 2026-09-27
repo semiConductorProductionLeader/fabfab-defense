@@ -80,6 +80,8 @@ public class Match {
             @SuppressWarnings("unchecked")
             List<Integer> cmds = (List<Integer>) body.get("c");
             log.add(seat, (Integer) body.get("n"), cmds);
+        } else if ("hash".equals(body.get("t"))) {
+            log.hash(seat, (Integer) body.get("n"), (Long) body.get("h")); // 224 §3-4
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("t", body.get("t"));

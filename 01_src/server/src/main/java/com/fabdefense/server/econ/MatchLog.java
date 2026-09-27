@@ -16,6 +16,8 @@ public final class MatchLog {
     public static final int MAX_ROWS = 200_000;
     /** 끊김 구간 앞뒤 여유 턴: 입력 지연 최대(game.max-input-delay-turns 10)의 세 배 */
     public static final int DROP_SLACK_TURNS = 30;
+    /** 자리마다 적는 해시 수 (20턴마다 → 3시간 판이면 약 10800개) */
+    public static final int MAX_HASHES = 20_000;
 
     /** 끊김 구간 [from, to) (끝나지 않았으면 to = Integer.MAX_VALUE) */
     public record Window(int from, int to) {
@@ -49,6 +51,12 @@ public final class MatchLog {
     private final int[] openFrom = {-1, -1};
     @SuppressWarnings("unchecked")
     private final List<Window>[] windows = new List[] {new ArrayList<>(), new ArrayList<>()};
+    /** 자리별 해시 (224 §3-4): 턴 → 값, 턴마다 처음 것 */
+    @SuppressWarnings("unchecked")
+    private final Map<Integer, Long>[] hashes = new Map[] {new HashMap<>(), new HashMap<>()};
+    /** 두 자리가 다 보낸 턴 중 값이 다른 턴 수 */
+    private int hashMismatches;
+    private int hashesCompared;
 
     public synchronized void add(int seat, int turn, List<Integer> cmds) {
         if (openFrom[seat] >= 0) {
@@ -65,6 +73,34 @@ public final class MatchLog {
             return;
         }
         turns[seat].put(turn, List.copyOf(cmds));
+    }
+
+    /** 서버가 나른 hash {n, h} (224 §3-4) */
+    public synchronized void hash(int seat, int turn, long h) {
+        if (hashes[seat].containsKey(turn) || hashes[seat].size() >= MAX_HASHES) {
+            return;
+        }
+        hashes[seat].put(turn, h);
+        Long other = hashes[1 - seat].get(turn);
+        if (other != null) {
+            hashesCompared++;
+            if (other != h) {
+                hashMismatches++;
+            }
+        }
+    }
+
+    /** 그 자리가 그 턴에 보낸 해시, 없으면 null */
+    public synchronized Long hashAt(int seat, int turn) {
+        return hashes[seat].get(turn);
+    }
+
+    public synchronized int hashMismatches() {
+        return hashMismatches;
+    }
+
+    public synchronized int hashesCompared() {
+        return hashesCompared;
     }
 
     /** 끊김·떠남 (27 §5: 동료가 시스템 명령을 넣고 이 자리 입력을 쓰지 않을 수 있다) */

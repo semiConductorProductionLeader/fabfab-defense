@@ -347,7 +347,7 @@ public class Lobby {
         if (os != null) {
             os.queueKey = null;
         }
-        st.afterLock = start(List.of(other, me), difficulty);
+        st.afterLock = start(List.of(other, me), difficulty, false);
     }
 
     private synchronized void createRoom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
@@ -375,7 +375,7 @@ public class Lobby {
             hs.roomCode = null;
         }
         st.afterLock = start(List.of(host, new Waiting(c, host.difficulty(), meta, st.version, st.account)),
-                host.difficulty());
+                host.difficulty(), true);
     }
 
     private synchronized void cancel(Client c, State st) {
@@ -408,8 +408,8 @@ public class Lobby {
         }
     }
 
-    /** 판을 연다 (Lobby 잠금 안). 돌려주는 일(웨이퍼 쓰기)은 부른 쪽이 잠금 밖에서 한다 */
-    private Runnable start(List<Waiting> seats, int difficulty) {
+    /** 판을 연다 (Lobby 잠금 안). 돌려주는 일(웨이퍼 쓰기)은 부른 쪽이 잠금 밖에서 한다. friend = 방 코드 (224 §2) */
+    private Runnable start(List<Waiting> seats, int difficulty, boolean friend) {
         String id = UUID.randomUUID().toString();
         Client[] cs = {seats.get(0).client(), seats.get(1).client()};
         String[] tokens = {token(), token()};
@@ -424,7 +424,7 @@ public class Lobby {
         Map<String, Object> config = config(seats, difficulty);
         // 장부는 메모리 맵뿐이라 Lobby 잠금 안에서 불러도 된다 (계정 잠금·DB 없음)
         economy.coopStarted(id, seats.get(0).version(), config, difficulty, matchLog,
-                List.of(seats.get(0).account(), seats.get(1).account()));
+                List.of(seats.get(0).account(), seats.get(1).account()), friend);
         for (int s = 0; s < Match.SEATS; s++) {
             State st = clients.get(cs[s]);
             if (st != null) {

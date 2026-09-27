@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Test;
 /** 37 §9 EconomyTest: 메모리 저장소, 가짜 시계·검증기, 같은 스레드 실행기 */
 class EconomyTest {
     static final long HASH = 123;
-    static final String VERSION = "p5-" + HASH;
+    static final String VERSION = "p6-" + HASH;
+    /** 판 끝 턴: 50웨이브 승리 청구가 "너무 빠름"(224 §3-5)에 걸리지 않는 길이 */
+    static final int TURNS = 30000;
     static final long START_MS = 1_790_000_000_000L;
     static final long HOUR = 3_600_000L;
 
@@ -46,6 +48,9 @@ class EconomyTest {
         c = new FakeClient();
     }
 
+    /** 뒤 재생 설정 (224 §4-4): 기본은 표본 0, 일꾼은 손으로 (auditTick) */
+    AuditProperties audit = TestEcon.audit(0, 0);
+
     Economy economy(EconProperties props) {
         return new Economy(store, TestEcon.DATA, TestEcon.rng(), () -> now, verifier,
                 receipts != null ? receipts : new FakeReceiptVerifier(props.fakeReceipts()),
@@ -58,7 +63,7 @@ class EconomyTest {
                     } else {
                         r.run();
                     }
-                }, props);
+                }, props, audit);
     }
 
     Map<String, Object> send(String account, String json) {
@@ -395,12 +400,33 @@ class EconomyTest {
     }
 
     String rec(int finalTurn, String turns) {
-        return "{'version':1,'config':{'seed_value':5},'final_turn':" + finalTurn + ",'turns':" + turns + "}";
+        return "{'version':1,'config':{'seed_value':5},'final_turn':" + finalTurn + ",'final_hash':1,'turns':" + turns + "}";
+    }
+
+    /** 기기 청구 (224 §3-1) = 가짜 재생 결과와 같은 값: 서버는 청구로 바로 지급하고, 재생은 뒤에서 같은 값을 낸다 */
+    String claim() {
+        return claimOf(verifier.next);
+    }
+
+    static String claimOf(ReplayVerifier.Result r) {
+        List<List<String>> u = r.units().isEmpty() ? List.of(List.of(), List.of()) : r.units();
+        StringBuilder units = new StringBuilder("[");
+        for (int s = 0; s < 2; s++) {
+            List<String> seat = s < u.size() ? u.get(s) : List.of();
+            units.append(s > 0 ? "," : "").append("[");
+            for (int i = 0; i < seat.size(); i++) {
+                units.append(i > 0 ? "," : "").append("'").append(seat.get(i)).append("'");
+            }
+            units.append("]");
+        }
+        units.append("]");
+        return "{'outcome':" + r.outcome() + ",'wave_reached':" + r.wave() + ",'fast_boss_kills':" + r.fastBossKills()
+                + ",'units':" + units + "}";
     }
 
     Map<String, Object> result(String account, String matchId, String recording, boolean forfeit) {
         return send(account, "{'id':9,'op':'match_result','match_id':'" + matchId + "','recording':" + recording
-                + ",'forfeit':" + forfeit + "}");
+                + ",'forfeit':" + forfeit + ",'result':" + claim() + "}");
     }
 
     @Test
@@ -450,19 +476,19 @@ class EconomyTest {
     void finishedMatchGrantsOnce() {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        Map<String, Object> r = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
+        Map<String, Object> r = result("A", id, rec(TURNS, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, r.get("ok"));
         // 어려움(1.5배) 승리 웨이브 50: (10 × 50 + 300) × 1.5 = 1200, 경험치 2 × 50 + 10 + 오늘 첫 판 70 (211 §5)
         assertEquals(Map.of("gold", 1200L, "xp", 180L, "bonus_xp", 70L), gx(r.get("reward")));
         assertEquals(1700L, gold(r) - boxGold(r));
         assertEquals(180L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
         long rev = (Long) r.get("rev");
-        Map<String, Object> again = result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
+        Map<String, Object> again = result("A", id, rec(TURNS, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(true, again.get("ok"));
         assertEquals(Map.of("gold", 1200L, "xp", 180L, "bonus_xp", 70L), gx(again.get("reward")));
         assertEquals(1700L, gold(again) - boxGold(again));
         assertEquals(rev, again.get("rev"));
-        assertEquals(1, verifier.seen.size());
+        assertEquals(0, verifier.seen.size(), "재생은 뒤에서, 표본 0이면 안 한다 (224)");
     }
 
     /** 219 §2: 단계 칸을 모두 받았고 보너스만 남았을 때 모두 받기는 DENIED가 아니다 */
@@ -493,10 +519,10 @@ class EconomyTest {
         assertEquals("DENIED", send("A", "{'id':1,'op':'pass_claim_all'}").get("code"), "받을 것이 없다");
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(70L, ((Map<?, ?>) result("A", id, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"));
+        assertEquals(70L, ((Map<?, ?>) result("A", id, rec(TURNS, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"));
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        Map<String, Object> r2 = result("A", id2, rec(9000, "[[0,0,1,0,2,3,4]]"), false);
+        Map<String, Object> r2 = result("A", id2, rec(TURNS, "[[0,0,1,0,2,3,4]]"), false);
         assertEquals(Map.of("gold", 1200L, "xp", 110L, "bonus_xp", 0L), gx(r2.get("reward")), "같은 날 두 번째");
         assertEquals(290L, ((Map<?, ?>) data(r2).get("pass")).get("xp"));
         Map<String, Object> c = send("A", "{'id':2,'op':'pass_claim_all'}");
@@ -508,7 +534,7 @@ class EconomyTest {
         now += 24 * HOUR; // 다음 날 (광고 하루 기준)
         String id3 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(70L, ((Map<?, ?>) result("A", id3, rec(9000, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"),
+        assertEquals(70L, ((Map<?, ?>) result("A", id3, rec(TURNS, "[[0,0,1,0,2,3,4]]"), false).get("reward")).get("bonus_xp"),
                 "날이 바뀌면 다시");
     }
 
@@ -529,9 +555,13 @@ class EconomyTest {
 
     @Test
     void serverConfigIsReplayedNotDevices() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
         Map<String, Object> s = soloStart("A");
         now += HOUR;
-        result("A", (String) s.get("match_id"), rec(100, "[]"), false);
+        result("A", (String) s.get("match_id"), rec(TURNS, "[]"), false);
+        assertEquals(0, verifier.seen.size(), "지급은 재생 없이");
+        assertEquals(1, eco.auditTick());
         String sent = verifier.seen.get(0);
         assertTrue(sent.contains("\"seed_value\":" + ((Map<?, ?>) s.get("config")).get("seed_value")), sent);
         assertFalse(sent.contains("\"seed_value\":5"), sent);
@@ -542,13 +572,13 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 5, 0, HASH);
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals(Map.of("gold", 0L, "xp", 0L, "bonus_xp", 0L), gx(result("A", id, rec(3000, "[]"), true).get("reward")),
+        assertEquals(Map.of("gold", 0L, "xp", 0L, "bonus_xp", 0L), gx(result("A", id, rec(TURNS, "[]"), true).get("reward")),
                 "보상 없는 판은 첫 판 보너스를 쓰지 않는다");
-        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 1, HASH);
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 12, 1, HASH);
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        // 깬 웨이브 7: (70 + 100) × 1.5 = 255, 경험치 14 + 오늘 첫 판 70 (211 §5)
-        assertEquals(Map.of("gold", 255L, "xp", 84L, "bonus_xp", 70L), gx(result("A", id2, rec(3000, "[]"), true).get("reward")));
+        // 깬 웨이브 11 (보스 10 빠른 처치 1): (110 + 100) × 1.5 = 315, 경험치 22 + 오늘 첫 판 70 (211 §5)
+        assertEquals(Map.of("gold", 315L, "xp", 92L, "bonus_xp", 70L), gx(result("A", id2, rec(TURNS, "[]"), true).get("reward")));
     }
 
     @Test
@@ -556,18 +586,18 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 8, 0, HASH);
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        Map<String, Object> r = result("A", id, rec(3000, "[]"), false);
+        Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);
         assertEquals("NOT_FINISHED", r.get("code"));
         verifier.next = FakeReplayVerifier.result(2, 9, 0, HASH);
-        assertEquals(Map.of("gold", 135L, "xp", 88L, "bonus_xp", 70L), gx(result("A", id, rec(4000, "[]"), false).get("reward")));
+        assertEquals(Map.of("gold", 135L, "xp", 88L, "bonus_xp", 70L), gx(result("A", id, rec(TURNS, "[]"), false).get("reward")));
     }
 
     @Test
     void unknownOrOthersMatch() {
-        assertEquals("UNKNOWN_MATCH", result("A", "nope", rec(10, "[]"), false).get("code"));
+        assertEquals("UNKNOWN_MATCH", result("A", "nope", rec(TURNS, "[]"), false).get("code"));
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        assertEquals("UNKNOWN_MATCH", result("B", id, rec(10, "[]"), false).get("code"));
+        assertEquals("UNKNOWN_MATCH", result("B", id, rec(TURNS, "[]"), false).get("code"));
         assertEquals(0, verifier.seen.size());
     }
 
@@ -575,91 +605,103 @@ class EconomyTest {
     void bookExpires() {
         String id = (String) soloStart("A").get("match_id");
         now += 3 * HOUR;
-        assertEquals("UNKNOWN_MATCH", result("A", id, rec(10, "[]"), false).get("code"));
+        assertEquals("UNKNOWN_MATCH", result("A", id, rec(TURNS, "[]"), false).get("code"));
     }
 
     @Test
-    void verifierProblemsAreUnavailableAndRetryable() {
+    void replayProblemsRetryThenGiveUp() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
+        assertEquals(true, result("A", id, rec(TURNS, "[]"), false).get("ok"), "재생 문제와 상관없이 바로 지급");
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, 999);
-        assertEquals("VERIFY_UNAVAILABLE", result("A", id, rec(10, "[]"), false).get("code"));
+        assertEquals(1, eco.auditTick());
+        assertEquals("queued", store.audit(id, 0).status(), "data_hash 다름 = 서버 설정 문제: 다시");
+        assertEquals(0, eco.auditTick(), "retry-ms 전에는 안 집는다");
+        now += 30_000;
+        verifier.next = null;
         verifier.fail = new java.io.IOException("boom");
-        assertEquals("VERIFY_UNAVAILABLE", result("A", id, rec(10, "[]"), false).get("code"));
-        verifier.fail = null;
-        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, HASH);
-        assertEquals(true, result("A", id, rec(10, "[]"), false).get("ok"));
+        assertEquals(1, eco.auditTick());
+        assertEquals(2, store.audit(id, 0).attempts());
+        now += 30_000;
+        eco.auditTick();
+        assertEquals("error", store.audit(id, 0).status(), "3번째에 그만");
+        assertEquals("", store.audit(id, 0).recording());
+        assertEquals(0, store.flagCount("A"), "재생 문제는 표시하지 않는다");
     }
 
     @Test
-    void resendWhileVerifyingGetsSameAnswer() {
-        manualExecutor = true;
+    void resendFromOtherConnectionGetsSameAnswer() {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
         FakeClient other = new FakeClient();
-        send(eco, c, "A", "{'id':20,'op':'match_result','match_id':'" + id + "','recording':" + rec(10, "[]")
-                + ",'forfeit':false}");
-        send(eco, other, "A", "{'id':21,'op':'match_result','match_id':'" + id + "','recording':" + rec(10, "[]")
-                + ",'forfeit':false}");
-        assertEquals(1, pending.size());
-        pending.poll().run();
+        send(eco, c, "A", "{'id':20,'op':'match_result','match_id':'" + id + "','recording':" + rec(TURNS, "[]")
+                + ",'forfeit':false,'result':" + claim() + "}");
+        send(eco, other, "A", "{'id':21,'op':'match_result','match_id':'" + id + "','recording':" + rec(TURNS, "[]")
+                + ",'forfeit':false,'result':" + claim() + "}");
         Map<String, Object> a = c.last("meta_result");
         Map<String, Object> b = other.last("meta_result");
         assertEquals(20L, a.get("id"));
         assertEquals(21L, b.get("id"));
         assertEquals(a.get("reward"), b.get("reward"));
+        assertEquals(a.get("rev"), b.get("rev"), "두 번째는 지급 없음");
         assertEquals(1700L, gold(b) - boxGold(b));
-        assertEquals(1, verifier.seen.size());
+        assertEquals(1, store.audits.size());
     }
 
     Map<String, Object> resultOn(FakeClient cl, String id, long reqId) {
         return send(eco, cl, "A", "{'id':" + reqId + ",'op':'match_result','match_id':'" + id + "','recording':"
-                + rec(10, "[]") + ",'forfeit':false}");
+                + rec(TURNS, "[]") + ",'forfeit':false,'result':" + claim() + "}");
     }
 
     /** 최종 리뷰 I3: 한 계정이 검증 대기열을 채우지 못한다 */
     @Test
-    void verifyPerAccountIsCapped() {
+    void auditPerAccountIsCapped() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
         manualExecutor = true;
         String a = (String) soloStart("A").get("match_id");
         String b = (String) soloStart("A").get("match_id");
         String d = (String) soloStart("A").get("match_id");
         now += HOUR;
-        FakeClient c3 = new FakeClient();
         resultOn(new FakeClient(), a, 1);
         resultOn(new FakeClient(), b, 2);
-        assertEquals(2, pending.size());
-        assertEquals("VERIFY_UNAVAILABLE", resultOn(c3, d, 3).get("code"), "계정 한도 2");
+        resultOn(new FakeClient(), d, 3);
+        assertEquals(3, store.pendingAudits());
+        assertEquals(2, eco.auditTick(), "계정 한도 2");
+        assertEquals(0, eco.auditTick(), "도는 줄은 다시 안 집는다");
         pending.poll().run();
-        resultOn(c3, d, 4);
-        assertEquals(2, pending.size(), "하나 끝나면 다시 받는다");
+        assertEquals(1, eco.auditTick(), "하나 끝나면 다시");
+        assertEquals(2, pending.size());
     }
 
     @Test
-    void fullVerifyQueueIsUnavailable() {
+    void fullVerifyQueueKeepsRowsForLater() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
+        assertEquals(true, resultOn(c, id, 1).get("ok"));
         rejectExecutor = true;
-        assertEquals("VERIFY_UNAVAILABLE", resultOn(c, id, 1).get("code"));
+        assertEquals(0, eco.auditTick());
+        assertEquals("queued", store.audit(id, 0).status(), "잃지 않는다");
         rejectExecutor = false;
-        assertEquals(true, resultOn(c, id, 2).get("ok"), "검증 중 표시가 풀렸다");
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit(id, 0).status());
     }
 
     @Test
-    void openSoloMatchesAreCappedKeepingVerifying() {
-        manualExecutor = true;
+    void openSoloMatchesAreCapped() {
         String first = (String) soloStart("A").get("match_id");
-        now += HOUR;
-        resultOn(c, first, 1); // 검증 중
         String second = (String) soloStart("A").get("match_id");
         soloStart("A");
         soloStart("A");
-        assertEquals(1, pending.size());
-        pending.poll().run();
-        assertEquals(true, c.last("meta_result").get("ok"), "검증 중인 판은 빼지 않는다");
-        assertEquals("UNKNOWN_MATCH", resultOn(c, second, 2).get("code"), "검증 중이 아닌 오래된 판부터 뺀다");
+        now += HOUR;
+        assertEquals("UNKNOWN_MATCH", resultOn(c, first, 1).get("code"), "오래된 판부터 뺀다");
+        assertEquals(true, resultOn(c, second, 2).get("ok"));
         soloStart("B");
-        assertNotNull(eco.book().get(first), "다른 계정은 상관없다");
+        assertNotNull(eco.book().get(second), "다른 계정은 상관없다");
     }
 
     @Test
@@ -690,6 +732,7 @@ class EconomyTest {
     void tooManyTurnsForElapsedTime() {
         String id = (String) soloStart("A").get("match_id");
         now += 45_000; // 1000턴 + 여유 100
+        verifier.next = FakeReplayVerifier.result(2, 1, 0, HASH); // 1100턴에 끝날 수 있는 판
         assertEquals("VERIFY_FAILED", result("A", id, rec(1101, "[]"), false).get("code"));
         assertEquals(true, result("A", id, rec(1100, "[]"), false).get("ok"));
     }
@@ -699,7 +742,7 @@ class EconomyTest {
     MatchLog coop(String id) {
         MatchLog log = new MatchLog();
         eco.coopStarted(id, VERSION, Map.of("seed_value", 77, "difficulty", 0, "solo", false), 0, log,
-                List.of("A", "B"));
+                List.of("A", "B"), false);
         now += HOUR;
         return log;
     }
@@ -709,21 +752,22 @@ class EconomyTest {
         MatchLog log = coop("M");
         log.add(0, 3, List.of(1, 0, 2, 3, 4));
         log.add(1, 5, List.of(1, 1, 2, 3, 4));
-        assertEquals("VERIFY_FAILED", result("A", "M", rec(10, "[[3,0,1,0,2,3,4]]"), false).get("code"), "빠짐");
+        assertEquals("VERIFY_FAILED", result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4]]"), false).get("code"), "빠짐");
         assertEquals("VERIFY_FAILED",
-                result("A", "M", rec(10, "[[3,0,1,0,2,3,9],[5,1,1,1,2,3,4]]"), false).get("code"), "다름");
+                result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,9],[5,1,1,1,2,3,4]]"), false).get("code"), "다름");
         assertEquals("VERIFY_FAILED", result("A", "M",
-                rec(10, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4],[6,1,1,1,2,3,4]]"), false).get("code"), "더함");
+                rec(TURNS, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4],[6,1,1,1,2,3,4]]"), false).get("code"), "더함");
         assertEquals("VERIFY_FAILED", result("A", "M",
-                rec(10, "[[1,-1,100,-1,1,0,0],[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false).get("code"), "안 끊긴 대상");
-        assertEquals(0, verifier.seen.size());
-        Map<String, Object> ok = result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false);
+                rec(TURNS, "[[1,-1,100,-1,1,0,0],[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false).get("code"), "안 끊긴 대상");
+        assertEquals(0, store.audits.size());
+        Map<String, Object> ok = result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false);
         assertEquals(true, ok.get("ok"));
-        assertTrue(verifier.seen.get(0).contains("\"seed_value\":77"));
+        assertTrue(store.audit("M", 0).recording().contains("\"seed_value\":77"), "짝 기다림 줄에 서버 녹화");
         // 판이 끝난 뒤 기록된 입력(final_turn 밖)은 빠져도 된다
         MatchLog log2 = coop("M2");
         log2.add(0, 3, List.of(1, 0, 2, 3, 4));
         log2.add(0, 12, List.of(1, 0, 2, 3, 4));
+        verifier.next = FakeReplayVerifier.result(2, 1, 0, HASH); // 10턴에 끝난 판: 1웨이브 패배
         assertEquals(true, result("B", "M2", rec(10, "[[3,0,1,0,2,3,4]]"), false).get("ok"));
     }
 
@@ -734,12 +778,12 @@ class EconomyTest {
         log.add(1, 5, List.of(1, 1, 2, 3, 4));
         log.dropped(1);
         assertEquals("VERIFY_FAILED",
-                result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,105,-1,1,0,0]]"), false).get("code"), "모르는 시스템");
+                result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4],[4,-1,105,-1,1,0,0]]"), false).get("code"), "모르는 시스템");
         assertEquals("VERIFY_FAILED",
-                result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,5,0]]"), false).get("code"), "형식");
+                result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,5,0]]"), false).get("code"), "형식");
         assertEquals("VERIFY_FAILED",
-                result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,0,1,0,0]]"), false).get("code"), "보낸 사람");
-        assertEquals(true, result("A", "M", rec(10, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,0,0]]"), false).get("ok"));
+                result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4],[4,-1,100,0,1,0,0]]"), false).get("code"), "보낸 사람");
+        assertEquals(true, result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4],[4,-1,100,-1,1,0,0]]"), false).get("ok"));
     }
 
     /** 최종 리뷰 I2: 끊김 구간 밖에서는 입력을 빼거나 시스템 명령을 넣을 수 없다 */
@@ -750,12 +794,12 @@ class EconomyTest {
         log.add(1, 500, List.of(1, 1, 2, 3, 4));
         log.dropped(1);
         assertEquals("VERIFY_FAILED", result("A", "M",
-                rec(1000, "[[0,-1,100,-1,1,0,0],[5,1,1,1,2,3,4],[500,1,1,1,2,3,4]]"), false).get("code"),
+                rec(TURNS, "[[0,-1,100,-1,1,0,0],[5,1,1,1,2,3,4],[500,1,1,1,2,3,4]]"), false).get("code"),
                 "끊기기 한참 전 시스템 명령");
         assertEquals("VERIFY_FAILED", result("A", "M",
-                rec(1000, "[[500,1,1,1,2,3,4],[501,-1,100,-1,1,0,0]]"), false).get("code"), "끊기기 전 입력을 뺌");
+                rec(TURNS, "[[500,1,1,1,2,3,4],[501,-1,100,-1,1,0,0]]"), false).get("code"), "끊기기 전 입력을 뺌");
         assertEquals(true, result("A", "M",
-                rec(1000, "[[5,1,1,1,2,3,4],[480,-1,100,-1,1,0,0]]"), false).get("ok"), "끊김 근처 입력은 빠져도 된다");
+                rec(TURNS, "[[5,1,1,1,2,3,4],[480,-1,100,-1,1,0,0]]"), false).get("ok"), "끊김 근처 입력은 빠져도 된다");
     }
 
     @Test
@@ -764,15 +808,292 @@ class EconomyTest {
         for (int t = 0; t <= MatchLog.MAX_ROWS; t++) {
             log.add(0, t, List.of(1, 0, 0, 0, 0));
         }
-        assertEquals("VERIFY_FAILED", result("A", "M", rec(10, "[]"), false).get("code"));
+        assertEquals("VERIFY_FAILED", result("A", "M", rec(TURNS, "[]"), false).get("code"));
     }
 
     @Test
     void coopLeaverGetsNothing() {
         MatchLog log = coop("M");
         log.left(0);
-        assertEquals("DENIED", result("A", "M", rec(10, "[]"), false).get("code"));
-        assertEquals(true, result("B", "M", rec(10, "[]"), false).get("ok"));
+        assertEquals("DENIED", result("A", "M", rec(TURNS, "[]"), false).get("code"));
+        assertEquals(true, result("B", "M", rec(TURNS, "[]"), false).get("ok"));
+    }
+
+    // ---- 바로 지급·뒤 재생 (224) ----
+
+    static final String WIN = "{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[[],[]]}";
+
+    Map<String, Object> claimed(FakeClient cl, String account, String id, String recording, String claim) {
+        return send(eco, cl, account, "{'id':9,'op':'match_result','match_id':'" + id + "','recording':" + recording
+                + ",'forfeit':false" + (claim == null ? "" : ",'result':" + claim) + "}");
+    }
+
+    Map<String, Object> claimed(String account, String id, String claim) {
+        return claimed(c, account, id, rec(TURNS, "[]"), claim);
+    }
+
+    String soloMatch() {
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        return id;
+    }
+
+    /** 224 §3-3 틀림: 기기가 잘못 만든 청구 */
+    @Test
+    void malformedClaimFails() {
+        String[] bad = {
+            "[]",
+            "{'outcome':9,'wave_reached':50,'fast_boss_kills':0,'units':[[],[]]}",
+            "{'outcome':1,'wave_reached':0,'fast_boss_kills':0,'units':[[],[]]}",
+            "{'outcome':1,'wave_reached':51,'fast_boss_kills':0,'units':[[],[]]}",
+            "{'outcome':1,'wave_reached':50,'fast_boss_kills':-1,'units':[[],[]]}",
+            "{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[[]]}",
+            "{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[[3],[]]}",
+            "{'outcome':'1','wave_reached':50,'fast_boss_kills':0,'units':[[],[]]}",
+        };
+        String id = soloMatch();
+        for (String b : bad) {
+            assertEquals("VERIFY_FAILED", claimed("A", id, b).get("code"), b);
+        }
+        assertEquals(0, store.audits.size());
+        assertEquals(true, claimed("A", id, WIN).get("ok"), "틀린 청구는 판을 쓰지 않는다");
+    }
+
+    /** 224 §3-3 의심: 보류, 다시 물어도 HELD, 2배 없음, 지급 없음, 늘 재생 줄 */
+    @Test
+    void suspiciousClaimsAreHeld() {
+        String[][] cases = {
+            {null, "no_claim"},
+            {"{'outcome':1,'wave_reached':30,'fast_boss_kills':0,'units':[[],[]]}", "win_wave"},
+            {"{'outcome':2,'wave_reached':20,'fast_boss_kills':2,'units':[[],[]]}", "fast_boss_kills"},
+            {"{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[['no_such_unit'],[]]}", "unit"},
+        };
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        for (String[] k : cases) {
+            String id = soloMatch();
+            Map<String, Object> r = claimed("A", id, k[0]);
+            assertEquals("HELD", r.get("code"), k[1]);
+            assertEquals(false, r.get("ok"));
+            assertEquals("held", store.audit(id, 0).status());
+            assertEquals(k[1], store.audit(id, 0).reason());
+            assertEquals("HELD", claimed("A", id, WIN).get("code"), "다시 물어도 같은 답");
+            assertEquals("DENIED",
+                    send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}").get("code"));
+        }
+        assertEquals(g0, gold(send("A", "{'id':4,'op':'mail_list'}")), "지급 없음");
+        // 1웨이브 패배는 한 턴에도 된다, 3웨이브는 최소 틱이 있다
+        String quick = soloMatch();
+        assertEquals(true, claimed(c, "A", quick, rec(10, "[]"),
+                "{'outcome':2,'wave_reached':1,'fast_boss_kills':0,'units':[[],[]]}").get("ok"));
+        String fast = soloMatch();
+        assertEquals("HELD", claimed(c, "A", fast, rec(100, "[]"), WIN).get("code"));
+        assertEquals("too_fast", store.audit(fast, 0).reason());
+        String noHash = soloMatch();
+        assertEquals("HELD", claimed(c, "A", noHash,
+                "{'version':1,'config':{},'final_turn':" + TURNS + ",'turns':[]}", WIN).get("code"));
+        assertEquals("final_hash", store.audit(noHash, 0).reason());
+    }
+
+    /** 224 §3-3: 하루 보상 판 수, 표시된 계정 */
+    @Test
+    void dailyLimitAndFlaggedAccountAreHeld() {
+        audit = new AuditProperties(0, 0, 120000, 2, 0, 3, 500, 30000);
+        eco = economy(TestEcon.props());
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+        String third = soloMatch();
+        assertEquals("HELD", claimed("A", third, WIN).get("code"));
+        assertEquals("daily_limit", store.audit(third, 0).reason());
+        now += 24 * HOUR;
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"), "다음 날 다시");
+        store.addFlag("B", "mismatch", now);
+        String b = (String) soloStart("B").get("match_id");
+        now += HOUR;
+        assertEquals("HELD", claimed("B", b, WIN).get("code"));
+        assertEquals("flagged", store.audit(b, 0).reason());
+    }
+
+    /** 224 §4-3: 보류 판이 재생에서 맞으면 지급 + 우편 + profile, 다시 물으면 그 보상 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void heldThenReplayMatchesGrants() {
+        store.addFlag("A", "test", now);
+        String id = soloMatch();
+        long before = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        assertEquals(1, eco.auditTick());
+        assertEquals("granted", store.audit(id, 0).status());
+        Map<String, Object> prof = c.last("profile");
+        assertNotNull(prof, "요청 연결에 profile");
+        assertEquals(before + 1200, (Long) ((Map<String, Object>) prof.get("data")).get("gold") - boxGoldOf(store.audit(id, 0)));
+        Map<String, Object> again = claimed("A", id, WIN);
+        assertEquals(true, again.get("ok"), "보류가 풀리면 다시 물어 받은 보상");
+        assertEquals(1200L, ((Map<?, ?>) again.get("reward")).get("gold"));
+        String mails = String.valueOf(send("A", "{'id':3,'op':'mail_list'}").get("mails"));
+        assertTrue(mails.contains("골드 1200"), mails);
+        assertEquals(0, eco.auditTick(), "끝난 줄은 다시 안 돈다");
+    }
+
+    static long boxGoldOf(com.fabdefense.server.game.AccountStore.Audit a) {
+        long g = 0;
+        for (JsonNode it : TestJson.tree(a.reward()).path("items")) {
+            if ("gold".equals(it.path("kind").asString())) {
+                g += it.path("amount").asLong();
+            }
+        }
+        return g;
+    }
+
+    /** 224 §4-3: 보류 판이 재생과 다르면 거절 + 표시 + 우편 */
+    @Test
+    void heldThenReplayDiffersRejects() {
+        String id = soloMatch();
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        assertEquals("HELD", claimed("A", id, "{'outcome':1,'wave_reached':30,'fast_boss_kills':0,'units':[[],[]]}").get("code"));
+        eco.auditTick();
+        assertEquals("rejected", store.audit(id, 0).status());
+        assertEquals(1, store.flagCount("A"));
+        assertEquals(g0, gold(send("A", "{'id':3,'op':'mail_list'}")));
+        assertEquals(1, store.mails.size());
+        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+    }
+
+    /** 224 §4-3: 지급한 판이 재생과 다르면 되돌림 (2배 포함, 0 아래로 안 감), 표시, 우편 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void grantedThenReplayDiffersRevokes() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        verifier.next = new ReplayVerifier.Result(2, 10, 0, HASH, 0, 0); // 실제로는 10웨이브 패배
+        Map<String, Object> r = claimed("A", id, "{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[['transistor'],[]]}");
+        assertEquals(true, r.get("ok"));
+        long cards = cardsIn(r);
+        assertTrue(cards > 0);
+        Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(true, d.get("ok"));
+        long gAfter = gold(d);
+        long xpAfter = (Long) ((Map<?, ?>) data(d).get("pass")).get("xp");
+        assertEquals(1200L, TestJson.tree(store.audit(id, 0).reward()).path("doubled").asLong(), "2배를 적는다");
+        eco.auditTick();
+        assertEquals("revoked", store.audit(id, 0).status());
+        assertEquals(1, store.flagCount("A"));
+        Map<String, Object> p = send("A", "{'id':4,'op':'mail_list'}");
+        assertEquals(Math.max(0, gAfter - 1200 - 1200 - boxGoldOf(store.audit(id, 0))), gold(p));
+        assertEquals(xpAfter - 180, ((Map<?, ?>) data(p).get("pass")).get("xp"), "같은 시즌 경험치도");
+        Map<String, Object> owned = (Map<String, Object>) data(p).get("cards");
+        for (Object v : owned.values()) {
+            assertEquals(0L, v, "카드도 되돌림");
+        }
+        assertTrue(String.valueOf(p.get("mails")).contains("판 보상 회수"));
+        assertNotNull(c.last("profile"), "연결에 새 프로필");
+        // 표시된 계정의 다음 판은 보류
+        assertEquals("HELD", claimed("A", soloMatch(), WIN).get("code"));
+    }
+
+    /** 224 §4-3: 되돌림은 0 아래로 안 내리고, 다른 시즌 경험치는 그대로 */
+    @Test
+    void revokeClampsAndSkipsOtherSeason() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        verifier.next = new ReplayVerifier.Result(2, 10, 0, HASH, 0, 0);
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        setGold("A", 100);
+        now += 60L * 24 * HOUR; // 다음 시즌
+        eco.auditTick();
+        Map<String, Object> p = send("A", "{'id':4,'op':'mail_list'}");
+        assertEquals(0L, gold(p), "0 아래로 안 감");
+        assertEquals("revoked", store.audit(id, 0).status());
+    }
+
+
+    /** 224 §4-3: 표본 판이 맞으면 ok, 서버를 다시 켜도(새 Economy, 같은 DB) 이어서 */
+    @Test
+    void sampledRowsSurviveRestart() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        eco = economy(TestEcon.props()); // 다시 켬
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit(id, 0).status());
+        assertEquals(0, store.flagCount("A"));
+    }
+
+    // 협동 (224 §3-4)
+
+    MatchLog coopMatch(String id, boolean friend) {
+        MatchLog log = new MatchLog();
+        eco.coopStarted(id, VERSION, Map.of("seed_value", 77, "difficulty", 0, "solo", false), 0, log,
+                List.of("A", "B"), friend);
+        now += HOUR;
+        return log;
+    }
+
+    @Test
+    void coopSamePairSkipsReplay() {
+        coopMatch("M", false);
+        assertEquals(true, claimed("A", "M", WIN).get("ok"));
+        assertEquals("pair_wait", store.audit("M", 0).status());
+        assertEquals(0, eco.auditTick(), "짝 기다림 중");
+        assertEquals(true, claimed("B", "M", WIN).get("ok"));
+        assertEquals("paired", store.audit("M", 0).status());
+        assertEquals("done", store.audit("M", 1).status());
+        now += 3 * 60_000;
+        assertEquals(0, eco.auditTick());
+        assertEquals(0, verifier.seen.size());
+    }
+
+    @Test
+    void coopDifferentPairHoldsAndReplaysFirst() {
+        coopMatch("M", false);
+        assertEquals(true, claimed("A", "M", WIN).get("ok"));
+        assertEquals("HELD", claimed("B", "M", "{'outcome':2,'wave_reached':40,'fast_boss_kills':0,'units':[[],[]]}").get("code"));
+        assertEquals("pair_mismatch", store.audit("M", 1).reason());
+        assertEquals("queued", store.audit("M", 0).status(), "먼저 받은 쪽을 바로 재생");
+        assertEquals(2, eco.auditTick());
+        assertEquals("ok", store.audit("M", 0).status(), "재생 = WIN 50 → A 맞음");
+        assertEquals("rejected", store.audit("M", 1).status());
+        assertEquals(1, store.flagCount("B"));
+    }
+
+    @Test
+    void coopUnpairedIsReplayedAfterWait() {
+        coopMatch("M", false);
+        assertEquals(true, claimed("A", "M", WIN).get("ok"));
+        now += 119_000;
+        assertEquals(0, eco.auditTick());
+        now += 2_000;
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit("M", 0).status());
+    }
+
+    @Test
+    void coopDesyncOrRelayedHashDifferenceHolds() {
+        MatchLog log = coopMatch("M", false);
+        log.hash(0, 19, 5);
+        log.hash(1, 19, 6);
+        assertEquals("HELD", claimed("A", "M", WIN).get("code"));
+        assertEquals("desync", store.audit("M", 0).reason());
+        MatchLog log2 = coopMatch("M2", false);
+        log2.hash(1, TURNS - 1, 99); // 끝 턴에 B가 보낸 해시 ≠ 녹화 final_hash(1)
+        assertEquals("HELD", claimed("B", "M2", WIN).get("code"));
+        assertEquals("final_hash_relay", store.audit("M2", 1).reason());
+        log2.hash(0, TURNS - 1, 1);
+        assertEquals("HELD", claimed("A", "M2", WIN).get("code"), "끝 턴 해시가 두 자리에서 다르다");
+        assertEquals("desync", store.audit("M2", 0).reason());
+    }
+
+    @Test
+    void friendRoomAlwaysReplays() {
+        coopMatch("F", true);
+        assertEquals(true, claimed("A", "F", WIN).get("ok"));
+        assertEquals(true, claimed("B", "F", WIN).get("ok"));
+        assertEquals("queued", store.audit("F", 0).status());
+        assertEquals("queued", store.audit("F", 1).status());
+        assertEquals("friend", store.audit("F", 1).reason());
+        assertEquals(2, eco.auditTick());
     }
 
     // ---- 2배 ----
@@ -785,7 +1106,7 @@ class EconomyTest {
         assertEquals("UNKNOWN_MATCH",
                 send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'x'}").get("code"));
         now += HOUR;
-        long boxGold0 = boxGold(result("A", id, rec(10, "[]"), false));
+        long boxGold0 = boxGold(result("A", id, rec(TURNS, "[]"), false));
         Map<String, Object> r = send("A", dbl);
         assertEquals(true, r.get("ok"));
         assertEquals(Map.of("gold", 1200L, "xp", 0L, "bonus_xp", 0L), gx(r.get("reward")));
@@ -803,12 +1124,12 @@ class EconomyTest {
         setFacilityLevels("A", "{\"gold_wire\":3,\"probe_card\":5}");
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        Map<String, Object> r = result("A", id, rec(10, "[]"), false);
+        Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);
         // 151: 금 도금 와이어 3레벨 = +1.2% → 1200 × 1.012 = 1214, 경험치는 그대로 110 (+ 오늘 첫 판 70, 211 §5)
         assertEquals(Map.of("gold", 1214L, "xp", 180L, "bonus_xp", 70L), gx(r.get("reward")));
         assertEquals(1714L, gold(r) - boxGold(r));
         assertEquals(180L, ((Map<?, ?>) data(r).get("pass")).get("xp"));
-        assertEquals(Map.of("gold", 1214L, "xp", 180L, "bonus_xp", 70L), gx(result("A", id, rec(10, "[]"), false).get("reward")));
+        assertEquals(Map.of("gold", 1214L, "xp", 180L, "bonus_xp", 70L), gx(result("A", id, rec(TURNS, "[]"), false).get("reward")));
         Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
         assertEquals(Map.of("gold", 1214L, "xp", 0L, "bonus_xp", 0L), gx(d.get("reward")));
         assertEquals(2928L, gold(d) - boxGold(r));
@@ -822,7 +1143,7 @@ class EconomyTest {
                 List.of(List.of("transistor", "gaming_pc"), List.of()));
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        Map<String, Object> r = result("A", id, rec(10, "[]"), false);
+        Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);
         Map<String, Object> reward = (Map<String, Object>) r.get("reward");
         assertEquals(true, reward.get("first_win"));
         assertEquals(data(r).get("first_match_day"), data(r).get("first_win_day"), "오늘 (첫 판과 같은 날 기준)");
@@ -838,12 +1159,12 @@ class EconomyTest {
                 assertTrue(TestEcon.DATA.unit((String) it.get("unit_id")).grade() < MetaRules.LEGENDARY, "전설 없음");
             }
         }
-        Map<String, Object> again = result("A", id, rec(10, "[]"), false);
+        Map<String, Object> again = result("A", id, rec(TURNS, "[]"), false);
         assertEquals(reward, again.get("reward"), "다시 물으면 같은 답");
         assertEquals(r.get("rev"), again.get("rev"));
         String id2 = (String) soloStart("A").get("match_id");
         now += HOUR;
-        Map<String, Object> r2 = result("A", id2, rec(10, "[]"), false);
+        Map<String, Object> r2 = result("A", id2, rec(TURNS, "[]"), false);
         assertEquals(false, ((Map<String, Object>) r2.get("reward")).get("first_win"), "같은 날 두 번째 승리");
         assertEquals(25L, cardsIn(r2));
     }
@@ -854,7 +1175,7 @@ class EconomyTest {
         verifier.next = new ReplayVerifier.Result(2, 20, 0, HASH, 0, 0,
                 List.of(List.of("silicon"), List.of("transistor")));
         coop("M");
-        Map<String, Object> b = result("B", "M", rec(10, "[]"), false);
+        Map<String, Object> b = result("B", "M", rec(TURNS, "[]"), false);
         assertEquals(9L, cardsIn(b), "패배 20웨이브 8장 × 1.2 = 9");
         assertEquals(false, ((Map<?, ?>) b.get("reward")).get("first_win"), "진 판");
         long mine = cardOf(b, "transistor");
@@ -867,7 +1188,7 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(2, 20, 0, HASH);
         Map<String, Object> t = send("A", "{'id':1,'op':'solo_start','difficulty':0,'tutorial':true}");
         now += HOUR;
-        assertEquals(8L, cardsIn(result("A", (String) t.get("match_id"), rec(10, "[]"), false)));
+        assertEquals(8L, cardsIn(result("A", (String) t.get("match_id"), rec(TURNS, "[]"), false)));
     }
 
     @SuppressWarnings("unchecked")
@@ -885,7 +1206,7 @@ class EconomyTest {
         verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 2, 0, HASH);
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
-        result("A", id, rec(10, "[]"), true);
+        result("A", id, rec(TURNS, "[]"), true);
         assertEquals("DENIED",
                 send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}").get("code"));
     }
