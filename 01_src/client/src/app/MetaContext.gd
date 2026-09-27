@@ -359,13 +359,18 @@ func confirm_start_switch(ticket: String, cb: Callable) -> void:
 			return
 		_login_cb = cb
 		_login_wait = LOGIN_WAIT_MS / 1000.0
-		if not profile_changed.is_connected(_end_login_wait):
-			profile_changed.connect(_end_login_wait, CONNECT_ONE_SHOT))
+		# 새 계정 프로필(서버 adopted)만 기다린다. profile_changed는 save()도 내서 옛 게스트로 끝난다 (최종 리뷰 I1)
+		if server != null and not server.adopted.is_connected(_on_login_adopted):
+			server.adopted.connect(_on_login_adopted, CONNECT_ONE_SHOT))
+
+
+func _on_login_adopted(_data: Dictionary, _rev: int) -> void:
+	_end_login_wait()
 
 
 func _end_login_wait() -> void:
-	if profile_changed.is_connected(_end_login_wait):
-		profile_changed.disconnect(_end_login_wait)
+	if server != null and server.adopted.is_connected(_on_login_adopted):
+		server.adopted.disconnect(_on_login_adopted)
 	_login_wait = 0.0
 	var cb := _login_cb
 	_login_cb = Callable()

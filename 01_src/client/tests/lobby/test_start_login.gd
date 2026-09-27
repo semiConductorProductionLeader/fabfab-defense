@@ -133,6 +133,29 @@ func test_linked_elsewhere_fresh_guest_switches_and_waits_for_profile() -> void:
 	assert_true(c.profile.settings["start_login_done"])
 
 
+## 최종 리뷰 I1: 기다리는 동안 save()(앱 멈춤 등)가 profile_changed를 내도 끝나지 않는다
+func test_save_during_wait_does_not_finish() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	var link := _to_link(c, conns, "apple", got)
+	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
+	c.advance(0.016)
+	c.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": true, "account_id": "ZZZZZZZZZZ", "secret": "s2"})
+	c.advance(0.016)
+	c.save()
+	assert_eq(got, [], "옛 게스트 save로는 끝나지 않는다")
+	assert_false(c.profile.settings["start_login_done"])
+	var server := Profile.new_from(c.meta)
+	server.tutorial_rewarded = true
+	conns.back().push({"t": "profile", "rev": 50, "data": _json(server.to_dict())})
+	c.advance(0.016)
+	assert_eq(got.size(), 1, "새 계정 프로필을 받으면 끝난다")
+	assert_false(c.needs_tutorial())
+
+
 func test_profile_wait_times_out() -> void:
 	var conns := []
 	var c := _server_ctx(conns)
