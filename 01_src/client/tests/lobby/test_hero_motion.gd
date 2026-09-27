@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 71 §3: 무대 공장 움직임
+## 구현사항 71 §3: 무대 공장 움직임, 197: 굴뚝 연기 프레임 애니메이션
 
 const K := 4.0
 const ROOT := "res://assets/sprites/bg/battle_hero/"
@@ -36,7 +36,9 @@ func test_attach_swaps_base_and_adds_pieces() -> void:
 	assert_eq(m.grey_blink.position, _at("grey_blink"))
 	assert_eq(m.glow.position, _at("glow"))
 	assert_eq(m.sparkles.size(), 3)
-	assert_eq(m.puffs.size(), 2, "굴뚝 한 곳에 2덩이")
+	assert_not_null(m.smoke, "197: 굴뚝 연기 시트")
+	for c in m.get_children():
+		assert_ne((c as TextureRect).texture, FactoryDeco.texture("puff"), "197: 김 조각(키우고 흐리는 연출)은 없다")
 	for r: TextureRect in [m.robot, m.face_blink, m.grey_blink, m.glow]:
 		assert_eq(r.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 
@@ -86,15 +88,107 @@ func test_glow_breathes_additively() -> void:
 	assert_almost_eq(hi, 0.6, 0.01)
 
 
-func test_puffs_rise_and_sparkles_twinkle() -> void:
+func test_sparkles_twinkle() -> void:
 	var m := HeroMotion.attach(_hero(), K)
 	m.time = 0.3
 	m.advance(0.0)
-	var y0 := m.puffs[0].position.y
 	var a0 := m.sparkles[0].modulate.a
 	m.advance(0.9)
-	assert_lt(m.puffs[0].position.y, y0, "김은 올라간다")
 	assert_ne(m.sparkles[0].modulate.a, a0)
+
+
+func _smoke_cfg() -> Dictionary:
+	return _cfg()["smoke"]
+
+
+## 197 §3: 시간에 따라 칸이 넘어가고 N칸 뒤 처음으로. 크기·불투명도·자리는 그대로
+func test_smoke_frames_advance_and_loop() -> void:
+	var m := HeroMotion.attach(_hero(), K)
+	var sc := _smoke_cfg()
+	var n: int = sc["frames"]
+	var fps: float = sc["fps"]
+	var sheet := (m.smoke.texture as AtlasTexture).atlas
+	var fw := sheet.get_width() / n
+	assert_eq(sheet.get_width() % n, 0, "시트 폭 = 칸 폭 × 칸 수")
+	var pos0 := m.smoke.position
+	var seen := {}
+	for f in n + 3:
+		m.time = (f + 0.5) / fps
+		m.advance(0.0)
+		var region := (m.smoke.texture as AtlasTexture).region
+		assert_eq(m.smoke_frame, f % n, "t %s" % m.time)
+		assert_eq(region, Rect2(fw * (f % n), 0, fw, sheet.get_height()), "칸 %d" % f)
+		assert_eq(m.smoke.scale, Vector2(K, K), "크기는 그대로")
+		assert_eq(m.smoke.size, Vector2(fw, sheet.get_height()))
+		assert_eq(m.smoke.modulate, Color.WHITE, "불투명도 그대로")
+		assert_eq(m.smoke.position, pos0, "자리 그대로")
+		seen[f % n] = true
+	assert_eq(seen.size(), n, "모든 칸이 돈다")
+	assert_eq(n, 12)
+	assert_almost_eq(fps, 8.0, 0.001)
+
+
+## 197 §2: 시트 아래가 굴뚝 입구 — 칸마다 맨 아래 줄에 연기가 있고 입구 안쪽 폭 안
+func test_smoke_sits_on_chimney_mouth() -> void:
+	var m := HeroMotion.attach(_hero(), K)
+	var sc := _smoke_cfg()
+	assert_eq(m.smoke.position, Vector2(sc["x"], sc["y"]) * K)
+	var img := (m.smoke.texture as AtlasTexture).atlas.get_image()
+	var n: int = sc["frames"]
+	var fw := img.get_width() / n
+	var bottom: int = int(sc["y"]) + img.get_height()
+	assert_between(bottom, 36, 39, "시트 아래 끝이 입구 줄 (y 35~38)")
+	var full := Rect2(Vector2.ZERO, Vector2(192, 160))
+	assert_true(full.encloses(Rect2(Vector2(sc["x"], sc["y"]), Vector2(fw, img.get_height()))), "칸이 그림 안")
+	for f in n:
+		var xs: Array[int] = []
+		for x in fw:
+			if img.get_pixel(f * fw + x, img.get_height() - 1).a > 0.0:
+				xs.append(int(sc["x"]) + x)
+		assert_false(xs.is_empty(), "칸 %d: 입구에 붙어 있다" % f)
+		if not xs.is_empty():
+			assert_true(xs.min() >= 133 and xs.max() <= 140, "칸 %d: 입구 안쪽 폭 %s" % [f, xs])
+
+
+## 197 §2: 투명도 페이드 없음 — 칸은 불투명 픽셀만, 팔레트 색 (외곽선 검정 포함)
+func test_smoke_sheet_is_opaque_pixel_art() -> void:
+	var img := (load(ROOT + "smoke.png") as Texture2D).get_image()
+	var ink := 0
+	var light := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			assert_true(c.a == 0.0 or c.a == 1.0, "반투명 칸 (%d,%d)" % [x, y])
+			if c.a == 1.0 and c.r8 == 0 and c.g8 == 0 and c.b8 == 0:
+				ink += 1
+			elif c.a == 1.0:
+				light += 1
+				assert_lt(maxf(absf(c.r - c.g), absf(c.g - c.b)), 0.05, "회색조 (%d,%d)" % [x, y])
+	assert_gt(ink, 100, "검은 외곽선")
+	assert_gt(light, ink, "연기 몸")
+
+
+## 197 §2: 바탕 그림 굴뚝 위에 멈춘 연기가 없다, 입구 안쪽은 어둡다
+func test_base_has_no_painted_smoke() -> void:
+	var base := (load(ROOT + "base.png") as Texture2D).get_image()
+	for y in 34:
+		for x in range(128, 192):
+			assert_eq(base.get_pixel(x, y).a, 0.0, "굴뚝 위 (%d,%d)" % [x, y])
+	for y in range(37, 39):
+		for x in range(134, 140):
+			var c := base.get_pixel(x, y)
+			assert_lt(c.get_luminance(), 0.3, "입구 안쪽 어둠 (%d,%d)" % [x, y])
+
+
+## 197 §3: 연기 설정이 없으면(시트 없음) 연기만 빠지고 나머지는 움직인다
+func test_no_smoke_config_is_safe() -> void:
+	var cfg := _cfg()
+	cfg.erase("smoke")
+	var m := HeroMotion.new()
+	m._build(_hero(), K, ROOT, cfg)
+	assert_null(m.smoke)
+	m.advance(1.0)
+	assert_eq(m.robot.get_parent(), m)
 
 
 func test_missing_pieces_keep_original() -> void:
@@ -123,7 +217,8 @@ func test_pieces_fit_picture() -> void:
 		var tex: Texture2D = load(ROOT + key + ".png")
 		var r := Rect2(Vector2(cfg[key]["x"], cfg[key]["y"]), tex.get_size())
 		assert_true(Rect2(Vector2.ZERO, full.get_size()).encloses(r), key)
-	for p: Array in cfg["puffs"] + cfg["sparkles"]:
+	assert_false(cfg.has("puffs"), "197: 김 자리 대신 smoke")
+	for p: Array in cfg["sparkles"]:
 		assert_true(Rect2(Vector2.ZERO, full.get_size()).has_point(Vector2(p[0], p[1])), str(p))
 
 

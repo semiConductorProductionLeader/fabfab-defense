@@ -1,6 +1,7 @@
 class_name HeroMotion
 extends Control
-## 전투 대기 화면 무대 공장 움직임 (구현사항 71 §3): 파란 로봇 뜀, 눈 깜빡임 셋, 지붕 칩 빛, 반짝이, 굴뚝 김.
+## 전투 대기 화면 무대 공장 움직임 (구현사항 71 §3): 파란 로봇 뜀, 눈 깜빡임 셋, 지붕 칩 빛, 반짝이,
+## 굴뚝 연기 (197: 스프라이트 시트 프레임 애니메이션 — 크기·불투명도는 바꾸지 않고 칸만 바꾼다).
 ## `hero`(TextureRect)의 자식. 조각 좌표는 무대 그림 픽셀, 배율 k. 시간만으로 정해진다 (advance).
 
 const ROOT := "res://assets/sprites/bg/battle_hero/"
@@ -14,7 +15,6 @@ const BLINK_AT := [0.0, 1.3, 2.6]
 const GLOW_PERIOD := 2.0
 const GLOW_MIN := 0.15
 const GLOW_RANGE := 0.45
-const PUFF_RISE := 18.0
 
 var time := 0.0
 var k := 4.0
@@ -23,12 +23,14 @@ var face_blink: TextureRect
 var grey_blink: TextureRect
 var glow: TextureRect
 var sparkles: Array[TextureRect] = []
-## 곳마다 2덩이 (곳 i의 덩이 = 2i, 2i+1)
-var puffs: Array[TextureRect] = []
+## 굴뚝 연기 (197): 시트 smoke.png의 한 칸을 보이는 AtlasTexture. 시트·설정이 없으면 null
+var smoke: TextureRect
+var smoke_frame := 0
+var _smoke_frames := 1
+var _smoke_fps := 8.0
 var _robot_open: Texture2D
 var _robot_closed: Texture2D
 var _cfg: Dictionary
-var _puff_at: Array[Vector2] = []
 var _sparkle_at: Array[Vector2] = []
 
 
@@ -61,17 +63,26 @@ func _build(hero: TextureRect, scale_k: float, root: String, cfg: Dictionary) ->
 	grey_blink = _piece(load(root + "grey_blink.png"), "grey_blink")
 	robot = _piece(_robot_open, "robot")
 	var sparkle_tex := FactoryDeco.texture("sparkle")
-	var puff_tex := FactoryDeco.texture("puff")
 	for p: Array in cfg.get("sparkles", []):
 		if sparkle_tex:
 			_sparkle_at.append(Vector2(p[0], p[1]))
 			sparkles.append(_piece(sparkle_tex))
-	for p: Array in cfg.get("puffs", []):
-		if puff_tex:
-			_puff_at.append(Vector2(p[0], p[1]))
-			for i in 2:
-				puffs.append(_piece(puff_tex))
+	_add_smoke(root)
 	advance(0.0)
+
+
+## 197 §3: 시트가 있고 hero.json에 smoke가 있을 때만. 칸 폭 = 시트 폭 / frames
+func _add_smoke(root: String) -> void:
+	var sc: Variant = _cfg.get("smoke")
+	if not sc is Dictionary or not ResourceLoader.exists(root + "smoke.png"):
+		return
+	var sheet: Texture2D = load(root + "smoke.png")
+	_smoke_frames = maxi(1, int(sc.get("frames", 1)))
+	_smoke_fps = maxf(0.001, float(sc.get("fps", 8.0)))
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = Rect2(0, 0, sheet.get_width() / _smoke_frames, sheet.get_height())
+	smoke = _piece(atlas, "smoke")
 
 
 func _piece(tex: Texture2D, key: String = "") -> TextureRect:
@@ -108,12 +119,10 @@ func advance(delta: float) -> void:
 		var p := fposmod(time / AmbientLayer.SPARKLE_PERIOD + i * AmbientLayer.SPARKLE_STAGGER, 1.0)
 		_center(sparkles[i], _sparkle_at[i], 1.0)
 		sparkles[i].modulate.a = AmbientLayer.sparkle_alpha(p)
-	for i in _puff_at.size():
-		for j in 2:
-			var p := fposmod(time / AmbientLayer.PUFF_PERIOD + j * 0.5 + i * AmbientLayer.PUFF_STAGGER, 1.0)
-			var r := puffs[i * 2 + j]
-			_center(r, _puff_at[i] + Vector2(AmbientLayer.PUFF_DRIFT * p, -PUFF_RISE * p), 0.4 + 0.8 * p)
-			r.modulate.a = AmbientLayer.puff_alpha(p)
+	if smoke != null:
+		smoke_frame = posmod(int(floor(time * _smoke_fps)), _smoke_frames)
+		var atlas := smoke.texture as AtlasTexture
+		atlas.region.position.x = atlas.region.size.x * smoke_frame
 
 
 ## 그림 좌표 c에 가운데를 두고 배율 k × m
