@@ -231,6 +231,27 @@ func test_local_buy_daily_same_as_rules() -> void:
 	assert_false(got[2][0])
 
 
+## 221: 서버 없음 — 본 날·본 횟수가 지금과 같을 때만 새로 고친다. 사기도 본 횟수를 본다
+func test_local_refresh_daily() -> void:
+	var c := _ctx()
+	c.profile.diamonds = 100
+	var today := DailyShop.day_index(c.now(), c.utc_offset_sec)
+	var got := []
+	var cb := func(ok: bool, res: Dictionary) -> void: got.append(ok)
+	c.refresh_daily(today + 1, 0, cb)
+	c.refresh_daily(today, 1, cb)
+	assert_eq(got, [false, false], "다른 날·다른 횟수")
+	assert_eq(c.profile.daily["refresh"], 0)
+	c.refresh_daily(today, 0, cb)
+	assert_eq(got[2], true)
+	assert_eq(c.profile.daily["refresh"], 1)
+	assert_eq(_ctx().profile.daily["refresh"], 1, "저장")
+	c.buy_daily(0, today, cb, 0)
+	assert_eq(got[3], false, "본 횟수(0)가 지금(1)과 다르면 거절")
+	c.buy_daily(0, today, cb, 1)
+	assert_eq(got[4], true)
+
+
 func test_local_start_solo() -> void:
 	var c := _ctx()
 	c.profile.difficulty = 1
@@ -415,7 +436,8 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		[func() -> void: c.open_box("normal", 10, cb), {"op": "box_open", "box": "normal", "n": 10}],
 		[func() -> void: c.draw_relics(10, cb), {"op": "relic_draw", "n": 10}],
 		[func() -> void: c.claim_pass(3, true, cb), {"op": "pass_claim", "tier": 3, "premium": true}],
-		[func() -> void: c.buy_daily(2, 20697, cb), {"op": "daily_buy", "slot": 2, "day": 20697}],
+		[func() -> void: c.buy_daily(2, 20697, cb, 1), {"op": "daily_buy", "slot": 2, "day": 20697, "refresh": 1}],
+		[func() -> void: c.refresh_daily(20697, 2, cb), {"op": "daily_refresh", "day": 20697, "refresh": 2}],
 	]
 	var server := Profile.new_from(c.meta)
 	var rev := 1
@@ -433,7 +455,7 @@ func test_server_actions_send_requests_without_local_change() -> void:
 		before = c.profile.to_dict()
 		assert_eq(c.profile.gold, 1000 + rev, "응답의 프로필")
 		assert_eq(c.profile.rev, rev)
-	assert_eq(got.size(), 6)
+	assert_eq(got.size(), 7)
 	assert_eq(got[2][1]["items"], [{"kind": "gold", "amount": 3}])
 	assert_eq(typeof(got[2][1]["items"][0]["amount"]), TYPE_INT, "정수로")
 

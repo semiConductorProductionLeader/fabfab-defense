@@ -569,7 +569,12 @@ public final class MetaRules {
 
     /** 날짜·칸 → 0 … n−1 */
     public static int dailyPick(long day, int slot, int n) {
-        long h = Math.floorMod(day * 7919 + slot * 104729L + 12345, DAILY_MOD);
+        return dailyPick(day, slot, n, 0);
+    }
+
+    /** 날짜·칸·새로 고친 횟수 r → 0 … n−1 (221 §2). r = 0이면 85와 같다 */
+    public static int dailyPick(long day, int slot, int n, long r) {
+        long h = Math.floorMod(day * 7919 + slot * 104729L + 12345 + r * 1000003L, DAILY_MOD);
         for (int i = 0; i < 3; i++) {
             h = (h * 48271) % DAILY_MOD;
             h = h ^ (h >> 11);
@@ -584,6 +589,11 @@ public final class MetaRules {
 
     /** 그날의 칸들: {slot, cost_kind, cost, kind, count, grade?, unit_id?} */
     public static List<Map<String, Object>> dailyOffers(MetaData d, long day) {
+        return dailyOffers(d, day, 0);
+    }
+
+    /** 골드 칸만 새로 고친 횟수로 바뀐다 (221 §2) */
+    public static List<Map<String, Object>> dailyOffers(MetaData d, long day, long refresh) {
         List<Map<String, Object>> out = new ArrayList<>();
         JsonNode ss = dailySlots(d);
         if (ss == null) {
@@ -601,7 +611,8 @@ public final class MetaRules {
                 int g = s.get("grade").intValue();
                 List<MetaData.Unit> pool = d.unitsOfGrade(g);
                 o.put("grade", g);
-                o.put("unit_id", pool.get(dailyPick(day, i, pool.size())).id());
+                long r = s.get("cost_kind").asString().equals("gold") ? refresh : 0;
+                o.put("unit_id", pool.get(dailyPick(day, i, pool.size(), r)).id());
             }
             out.add(o);
         }
@@ -630,17 +641,14 @@ public final class MetaRules {
         if (!dailyCanBuy(p, d, key, slot)) {
             return null;
         }
-        Map<String, Object> o = dailyOffers(d, dailyIndex(now, offsetSec)).get(slot);
+        Map<String, Object> o = dailyOffers(d, dailyIndex(now, offsetSec), dailyRefreshCount(p, key)).get(slot);
         long cost = (long) o.get("cost");
         switch ((String) o.get("cost_kind")) {
             case "gold" -> p.gold -= cost;
             case "diamonds" -> p.diamonds -= cost;
             default -> { }
         }
-        if (!p.dailyDay.equals(key)) {
-            p.dailyDay = key;
-            p.dailyBought = new ArrayList<>();
-        }
+        dailyRollDay(p, key);
         p.dailyBought.add((long) slot);
         long count = (long) o.get("count");
         if (o.get("kind").equals("cores")) {
@@ -650,6 +658,48 @@ public final class MetaRules {
         String unit = (String) o.get("unit_id");
         p.cards.put(unit, p.cardCount(unit) + count);
         return List.of(item("cards", count, unit));
+    }
+
+    private static void dailyRollDay(ProfileDoc p, String key) {
+        if (!p.dailyDay.equals(key)) {
+            p.dailyDay = key;
+            p.dailyBought = new ArrayList<>();
+            p.dailyRefresh = 0;
+        }
+    }
+
+    /** 오늘 새로 고친 횟수 (다른 날이면 0, 221 §2) */
+    public static long dailyRefreshCount(ProfileDoc p, String dayKey) {
+        return p.dailyDay.equals(dayKey) ? p.dailyRefresh : 0;
+    }
+
+    /** k번째(0부터) 새로 고침 다이아 값. 하루 최대를 넘으면 −1 */
+    public static long dailyRefreshCost(MetaData d, long k) {
+        JsonNode ds = d.meta().get("daily_shop");
+        JsonNode rf = ds == null ? null : ds.get("refresh");
+        JsonNode costs = rf == null ? null : rf.get("costs");
+        return costs == null || k < 0 || k >= costs.size() ? -1 : costs.get((int) k).longValue();
+    }
+
+    /** 다이아를 내고 횟수 +1, 골드 칸 산 표시를 지운다 (무료·코어 칸은 남김). 못 하면 false (안 바뀜) */
+    public static boolean dailyRefresh(ProfileDoc p, MetaData d, long now, long offsetSec) {
+        String key = dayKey(now, offsetSec);
+        long cost = dailyRefreshCost(d, dailyRefreshCount(p, key));
+        if (cost < 0 || p.diamonds < cost) {
+            return false;
+        }
+        p.diamonds -= cost;
+        dailyRollDay(p, key);
+        p.dailyRefresh++;
+        JsonNode ss = dailySlots(d);
+        List<Long> keep = new ArrayList<>();
+        for (long s : p.dailyBought) {
+            if (s >= 0 && s < ss.size() && !ss.get((int) s).get("cost_kind").asString().equals("gold")) {
+                keep.add(s);
+            }
+        }
+        p.dailyBought = keep;
+        return true;
     }
 
     private static void rollDay(ProfileDoc p, String day) {

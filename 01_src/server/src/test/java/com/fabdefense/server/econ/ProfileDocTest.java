@@ -36,7 +36,7 @@ class ProfileDocTest {
                  "cards":{"lathe":3},"unit_levels":{"lathe":4},"facility_levels":{"cleanroom_filter":2},
                  "pass":{"season":1,"xp":250,"premium":true,"claimed_free":[1,2],"claimed_premium":[1]},
                  "ads":{"day":"2026-09-25","counts":{"gold":2}},"ad_free":true,"starter_pack_bought":true,
-                 "daily":{"day":"2026-09-25","bought":[0,5]},
+                 "daily":{"day":"2026-09-25","bought":[0,5],"refresh":2},
                  "difficulty":1,"settings":{"locale":"ja","sound":false,"vibration":true}}""";
         ProfileDoc p = ProfileDoc.fromJson(tree(client));
         Map<String, Object> m = p.toMap();
@@ -61,7 +61,7 @@ class ProfileDocTest {
         assertEquals(Map.of("gold", 2L), ads.get("counts"));
         assertEquals(true, m.get("ad_free"));
         assertEquals(true, m.get("starter_pack_bought"));
-        assertEquals(Map.of("day", "2026-09-25", "bought", List.of(0L, 5L)), m.get("daily"));
+        assertEquals(Map.of("day", "2026-09-25", "bought", List.of(0L, 5L), "refresh", 2L), m.get("daily"));
         assertFalse(m.containsKey("difficulty"));
         assertFalse(m.containsKey("settings"));
         assertFalse(m.containsKey("rev"));
@@ -151,6 +151,15 @@ class ProfileDocTest {
         ProfileDoc bad = ProfileDoc.fromJson(tree("{\"attendance_day\":5,\"attendance_count\":-4}"));
         assertEquals("", bad.attendanceDay);
         assertEquals(0L, bad.attendanceCount, "음수는 0");
+    }
+
+    /** 221 §2: daily.refresh — 없음·음수·문자열은 0 */
+    @Test
+    void dailyRefreshRead() {
+        assertEquals(0L, ProfileDoc.fromJson(tree("{\"daily\":{\"day\":\"d\",\"bought\":[1]}}")).dailyRefresh);
+        assertEquals(0L, ProfileDoc.fromJson(tree("{\"daily\":{\"refresh\":-2}}")).dailyRefresh);
+        assertEquals(0L, ProfileDoc.fromJson(tree("{\"daily\":{\"refresh\":\"x\"}}")).dailyRefresh);
+        assertEquals(2L, ProfileDoc.fromJson(tree("{\"daily\":{\"refresh\":2}}")).dailyRefresh);
     }
 
     /** 219 §2 */

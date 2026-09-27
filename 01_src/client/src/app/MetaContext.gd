@@ -221,15 +221,26 @@ func draw_relics(n: int, cb: Callable) -> void:
 
 ## 일일 상점 칸 사기 (구현사항 85 §5). day = 화면이 보여 준 날짜 번호 — 오늘과 다르면 거절 (리뷰 I-1).
 ## res.items = [{kind, amount, unit_id?}]
-func buy_daily(slot: int, day: int, cb: Callable) -> void:
+## seen: 화면이 품목을 채울 때의 오늘 새로 고친 횟수 (221 §3 — 다르면 거절)
+func buy_daily(slot: int, day: int, cb: Callable, seen: int = 0) -> void:
 	if server != null:
-		_request("daily_buy", {"slot": slot, "day": day}, cb)
+		_request("daily_buy", {"slot": slot, "day": day, "refresh": seen}, cb)
 		return
-	if day != DailyShop.day_index(now(), utc_offset_sec):
+	if day != DailyShop.day_index(now(), utc_offset_sec) or seen != DailyShop.refresh_count(profile, self.day()):
 		_local_done(false, {}, cb)
 		return
 	var items := DailyShop.buy(profile, meta, defs, now(), utc_offset_sec, slot)
 	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
+## 일일 상점 새로 고침 (221 §2·§3). day·seen = 화면이 본 날짜 번호·오늘 횟수
+func refresh_daily(day: int, seen: int, cb: Callable) -> void:
+	if server != null:
+		_request("daily_refresh", {"day": day, "refresh": seen}, cb)
+		return
+	var ok := day == DailyShop.day_index(now(), utc_offset_sec) and seen == DailyShop.refresh_count(profile, self.day()) \
+			and DailyShop.refresh(profile, meta, now(), utc_offset_sec)
+	_local_done(ok, {}, cb)
 
 
 func claim_pass(tier: int, premium: bool, cb: Callable) -> void:

@@ -37,7 +37,7 @@ func test_dict_roundtrip() -> void:
 	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
 	p.ad_free = true
 	p.starter_pack_bought = true
-	p.daily = {"day": "2026-09-25", "bought": [0, 3]}
+	p.daily = {"day": "2026-09-25", "bought": [0, 3], "refresh": 2}
 	p.settings["locale"] = "en"
 	p.emotes = ["cheer"]
 	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
@@ -72,7 +72,7 @@ func test_copy_from_copies_every_field() -> void:
 	p.ads = {"day": "2026-09-24", "counts": {"gold": 2}}
 	p.ad_free = true
 	p.starter_pack_bought = true
-	p.daily = {"day": "2026-09-25", "bought": [2]}
+	p.daily = {"day": "2026-09-25", "bought": [2], "refresh": 1}
 	p.difficulty = 1
 	p.settings["locale"] = "ja"
 	p.settings["guide_done"] = true
@@ -93,7 +93,7 @@ func test_from_old_dict_fills_defaults() -> void:
 	assert_eq(q.unit_level("cpu"), 1)
 	assert_eq(q.pass_state["xp"], 0)
 	assert_eq(q.settings["sound"], true)
-	assert_eq(q.daily, {"day": "", "bought": []}, "85 §3: 일일 상점 기록 없음")
+	assert_eq(q.daily, {"day": "", "bought": [], "refresh": 0}, "85 §3: 일일 상점 기록 없음")
 	assert_eq(q.settings["guide_done"], false, "89 §3: 안내 안 봄")
 	assert_eq(q.settings["guide_steps"], [])
 	var r := Profile.from_dict({"gold": "x", "cards": 3}, meta)
@@ -206,3 +206,11 @@ func test_pass_bonus_claimed_saved() -> void:
 	assert_eq(Profile.from_dict({"pass": {"season": 0, "xp": 10}}, meta).pass_state["bonus_claimed"], 0, "옛 프로필")
 	assert_eq(Profile.from_dict({"pass": {"bonus_claimed": -2}}, meta).pass_state["bonus_claimed"], 0, "음수")
 	assert_eq(Profile.from_dict({"pass": {"bonus_claimed": "x"}}, meta).pass_state["bonus_claimed"], 0)
+
+
+## 221 §2: daily.refresh — 옛 값(없음)·음수·문자열은 0
+func test_daily_refresh_read() -> void:
+	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "bought": [1]}}, meta).daily["refresh"], 0)
+	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "refresh": -2}}, meta).daily["refresh"], 0)
+	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "refresh": "x"}}, meta).daily["refresh"], 0)
+	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "refresh": 2}}, meta).daily["refresh"], 2)

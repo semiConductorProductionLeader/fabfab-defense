@@ -8,13 +8,14 @@ import tools.jackson.databind.JsonNode;
  * meta 요청 하나 (37 §6). 형식이 틀리면 BadRequest (→ error BAD_REQUEST, meta_result가 아니다).
  * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, box_open → n, relic_draw → n(1·10, 149 §4),
  * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도)·flag(첫 판 슬롯 tutorial), match_result → matchId·recording·flag(포기),
- * tutorial_reward·wafer_refill·mail_list·pass_claim_all·attendance_claim → 인자 없음 (93 §4, 119 §3, 179 §3, 189 §4-2, 217 §4), mail_claim → name(우편 id 또는 "*"), ad_reward double_reward → matchId, purchase → receipt, daily_buy → n(칸)·day(화면이 본 날짜 번호, 85·리뷰 I-1).
+ * tutorial_reward·wafer_refill·mail_list·pass_claim_all·attendance_claim → 인자 없음 (93 §4, 119 §3, 179 §3, 189 §4-2, 217 §4), mail_claim → name(우편 id 또는 "*"), ad_reward double_reward → matchId, purchase → receipt, daily_buy → n(칸)·day(화면이 본 날짜 번호, 85·리뷰 I-1)·refresh(본 새로 고침 횟수, 선택 — 없으면 0, 221 §3), daily_refresh → day·refresh (221 §3).
  */
 public record MetaOp(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
-        JsonNode recording, int day) {
+        JsonNode recording, int day, int refresh) {
     public static final Set<String> OPS = Set.of("unit_upgrade", "facility_up", "box_open", "pass_claim",
             "ad_reward", "purchase", "solo_start", "match_result", "daily_buy", "tutorial_reward",
-            "wafer_refill", "relic_draw", "mail_list", "mail_claim", "pass_claim_all", "attendance_claim");
+            "wafer_refill", "relic_draw", "mail_list", "mail_claim", "pass_claim_all", "attendance_claim",
+            "daily_refresh");
     public static final int MAX_STRING = 64;
     /** 영수증은 스토어마다 길다: 애플 JWS는 인증서 3장을 실어 4~6KB (215 §6-1). purchases 표에는 짧은 거래 키만 넣는다 */
     public static final int MAX_RECEIPT = 16384;
@@ -66,7 +67,9 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
             case "tutorial_reward", "wafer_refill", "mail_list", "pass_claim_all", "attendance_claim" -> of(id, op, null, 0, false, null, null, null);
             case "mail_claim" -> of(id, op, string(m, "mail", MAX_STRING), 0, false, null, null, null);
             case "daily_buy" -> new MetaOp(id, op, null, integer(m, "slot"), false, null, null, null,
-                    integer(m, "day"));
+                    integer(m, "day"), m.has("refresh") ? integer(m, "refresh") : 0);
+            case "daily_refresh" -> new MetaOp(id, op, null, 0, false, null, null, null, integer(m, "day"),
+                    integer(m, "refresh"));
             default -> {
                 JsonNode rec = m.get("recording");
                 if (rec == null || !rec.isObject()) {
@@ -79,7 +82,7 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
 
     private static MetaOp of(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
             JsonNode recording) {
-        return new MetaOp(id, op, name, n, flag, matchId, receipt, recording, 0);
+        return new MetaOp(id, op, name, n, flag, matchId, receipt, recording, 0, 0);
     }
 
     private static String string(JsonNode m, String key, int max) throws BadRequest {

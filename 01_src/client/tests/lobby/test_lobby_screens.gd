@@ -1356,6 +1356,83 @@ func test_shop_daily_buy_and_new_day() -> void:
 	assert_ne(s.daily_timer.text, old_timer)
 
 
+## 221 §4: 새로 고침 버튼 — 무료 → 다이아 20 → 40 → 내일, 남은 횟수 글자, 골드 칸 새 품목·다시 살 수 있음
+func test_shop_daily_refresh_button() -> void:
+	var s := _shop()
+	var c := app.ctx
+	c.profile.gold = 5000
+	c.profile.diamonds = 60
+	s.refresh()
+	var b := s.daily_refresh_button as UiButton
+	assert_eq(b.text, tr("DAILY_FREE"))
+	assert_eq(b.icon_tex, UiKit.icon("retry"))
+	assert_false(b.disabled)
+	assert_eq(s.daily_refresh_label.text, tr("DAILY_REFRESH_LEFT").format({"n": 3, "max": 3}))
+	s.daily_buttons[1].pressed.emit()
+	assert_eq(s.daily_buttons[1].text, tr("OWNED"))
+	var day := DailyShop.day_index(c.now(), c.utc_offset_sec)
+	var r1: Array = DailyShop.offers(c.meta, c.defs, day, 1)
+	b.pressed.emit()
+	assert_eq(c.profile.daily["refresh"], 1)
+	assert_eq(_saved().daily["refresh"], 1, "저장")
+	for i in 5:
+		assert_eq(s.daily_names[i].text, c.vd.name_of("units", r1[i]["unit_id"]), "새 품목 %d" % i)
+	assert_false(s.daily_buttons[1].disabled, "산 골드 칸을 다시 살 수 있다")
+	assert_eq(s.daily_buttons[1].text, "250")
+	assert_eq(b.text, "20")
+	assert_eq(b.icon_tex, UiKit.icon("cur_diamonds"))
+	assert_eq(s.daily_refresh_label.text, tr("DAILY_REFRESH_LEFT").format({"n": 2, "max": 3}))
+	# 새로 고친 뒤 산 품목이 화면에 보인 품목
+	var before := c.profile.card_count(r1[1]["unit_id"])
+	s.daily_buttons[1].pressed.emit()
+	assert_eq(c.profile.card_count(r1[1]["unit_id"]), before + int(r1[1]["count"]))
+	b.pressed.emit()
+	assert_eq([c.profile.diamonds, b.text], [40, "40"])
+	b.pressed.emit()
+	assert_eq(c.profile.diamonds, 0)
+	assert_true(b.disabled, "하루 최대")
+	assert_eq(b.text, tr("DAILY_REFRESH_DONE"))
+	assert_eq(s.daily_refresh_label.text, tr("DAILY_REFRESH_LEFT").format({"n": 0, "max": 3}))
+	# 날이 바뀌면 다시 무료
+	_now += 86400 + 7
+	s.tick()
+	assert_false(b.disabled)
+	assert_eq(b.text, tr("DAILY_FREE"))
+
+
+func test_shop_daily_refresh_needs_diamonds() -> void:
+	var s := _shop()
+	var c := app.ctx
+	c.profile.diamonds = 19
+	s.refresh()
+	s.daily_refresh_button.pressed.emit()
+	assert_eq(s.daily_refresh_button.text, "20")
+	assert_true(s.daily_refresh_button.disabled, "다이아 모자람 → 값 그대로 잠김")
+
+
+## 221 §4: 리본 아래 줄 — 타이머·남은 횟수·버튼이 겹치지 않고 글자가 칸 안 (세 언어)
+func test_shop_daily_refresh_row_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var s := _shop()
+		s.refresh()
+		var rects := []
+		for lb: Label in [s.daily_timer, s.daily_refresh_label]:
+			var fs := lb.get_theme_font_size("font_size")
+			var tw := lb.get_theme_font("font").get_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			assert_lte(tw, lb.size.x + 0.5, "%s '%s' 글자가 칸 안" % [loc, lb.text])
+			rects.append(Rect2(lb.position, lb.size))
+		var b := s.daily_refresh_button as UiButton
+		assert_gte(b.layout_parts()["font_size"], UiButton.MIN_FONT, loc)
+		rects.append(Rect2(b.position, b.size))
+		for i in rects.size():
+			for j in range(i + 1, rects.size()):
+				assert_false(rects[i].intersects(rects[j]), "%s 겹침 %d·%d" % [loc, i, j])
+		assert_lt(b.position.y + b.size.y, s.cards["daily_0"].position.y, loc + " 카드 위")
+	TranslationServer.set_locale(prev)
+
+
 ## 리뷰 I-1: 화면이 날 바뀜을 아직 못 봤을 때 누르면 값을 치르지 않고, 새 품목으로 다시 채운다
 func test_shop_daily_stale_day_refused_and_refilled() -> void:
 	var s := _shop()

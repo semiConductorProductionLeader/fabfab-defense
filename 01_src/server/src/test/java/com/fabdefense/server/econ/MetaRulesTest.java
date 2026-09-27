@@ -640,6 +640,55 @@ class MetaRulesTest {
         assertEquals(-1, MetaRules.dailyIndex(-1, 0));
     }
 
+    /** 221 §2: r = 0은 85 표 그대로, r 확인 표 — 클라 test_daily_shop REFRESH_1·2와 같은 값. 무료·코어 칸은 r과 관계없음 */
+    @Test
+    void dailyPickWithRefreshMatchesClientTable() {
+        assertEquals(MetaRules.dailyOffers(D, 20721), MetaRules.dailyOffers(D, 20721, 0));
+        String[] r1 = {"gold", "indium", "silicon_wafer", "ic", "mainboard"};
+        String[] r2 = {"gold", "gold", "doping", "ic", "ssd"};
+        List<Map<String, Object>> a = MetaRules.dailyOffers(D, 20721, 1);
+        List<Map<String, Object>> b = MetaRules.dailyOffers(D, 20721, 2);
+        for (int i = 0; i < 5; i++) {
+            assertEquals(r1[i], a.get(i).get("unit_id"));
+            assertEquals(r2[i], b.get(i).get("unit_id"));
+        }
+    }
+
+    /** 221 §2: 무료 → 20 → 40, 하루 최대, 모자람, 골드 칸 산 표시만 지움, 날 바뀌면 0 */
+    @Test
+    void dailyRefreshRules() {
+        ProfileDoc p = ProfileDoc.start(D);
+        long now = D0 - KST + 100;
+        p.gold = 5000;
+        p.diamonds = 160;
+        for (int s : new int[] {0, 1, 2, 5}) {
+            assertNotNull(MetaRules.dailyBuy(p, D, now, KST, s));
+        }
+        assertTrue(MetaRules.dailyRefresh(p, D, now, KST));
+        assertEquals(60, p.diamonds, "첫 번째 무료");
+        assertEquals(1, p.dailyRefresh);
+        assertEquals(List.of(0L, 5L), p.dailyBought, "골드 칸만 지움");
+        assertNull(MetaRules.dailyBuy(p, D, now, KST, 0), "무료 칸 다시 못 받음");
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 10L, "unit_id", "indium")),
+                MetaRules.dailyBuy(p, D, now, KST, 1), "새 품목");
+        assertTrue(MetaRules.dailyRefresh(p, D, now, KST));
+        assertEquals(40, p.diamonds);
+        assertTrue(MetaRules.dailyRefresh(p, D, now, KST));
+        assertEquals(0, p.diamonds);
+        String before = json(p);
+        assertFalse(MetaRules.dailyRefresh(p, D, now, KST), "하루 최대");
+        assertEquals(before, json(p));
+        assertEquals(0, MetaRules.dailyRefreshCount(p, MetaRules.dayKey(now + 86400, KST)), "날 바뀌면 0");
+        assertTrue(MetaRules.dailyRefresh(p, D, now + 86400, KST), "다음 날 무료");
+        assertEquals(1, p.dailyRefresh);
+        assertEquals(List.of(), p.dailyBought);
+        p.dailyRefresh = 1;
+        p.diamonds = 19;
+        before = json(p);
+        assertFalse(MetaRules.dailyRefresh(p, D, now + 86400, KST), "다이아 모자람");
+        assertEquals(before, json(p));
+    }
+
     @Test
     void dailyBuyFreeGoldAndDiamonds() {
         ProfileDoc p = ProfileDoc.start(D);

@@ -245,6 +245,13 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 	var daily2 := _meta(sm, "daily_buy", {"slot": 0, "day": today})
 	if daily2.get("ok") != false or daily2.get("code") != "DENIED":
 		return _result(1, "daily_buy twice: %s" % daily2)
+	# 221: 새로 고침 첫 번째(무료) → refresh 1, 같은 본 횟수로 다시 → DENIED
+	var rf := _meta(sm, "daily_refresh", {"day": today, "refresh": 0})
+	if rf.get("ok") != true or int(rf["data"]["daily"]["refresh"]) != 1:
+		return _result(1, "daily_refresh: %s" % rf)
+	var rf2 := _meta(sm, "daily_refresh", {"day": today, "refresh": 0})
+	if rf2.get("ok") != false or rf2.get("code") != "DENIED":
+		return _result(1, "daily_refresh stale: %s" % rf2)
 	# 첫 판 슬롯 (91 §3): 켠 판을 서버가 같은 규칙으로 재생 검증하는지
 	var solo := _meta(sm, "solo_start", {"difficulty": 0, "tutorial": true})
 	if solo.get("ok") != true:
