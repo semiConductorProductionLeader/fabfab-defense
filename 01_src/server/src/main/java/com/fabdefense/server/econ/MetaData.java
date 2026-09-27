@@ -95,6 +95,11 @@ public final class MetaData {
     }
 
     /** 튜토리얼 보상 (93 §4) */
+    /** 출석 (217 §3) */
+    public JsonNode attendance() {
+        return meta().get("attendance");
+    }
+
     public JsonNode tutorial() {
         return meta.get("tutorial");
     }

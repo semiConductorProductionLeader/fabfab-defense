@@ -510,6 +510,21 @@ public final class MetaRules {
         return out;
     }
 
+    // ---- 출석 (217, Attendance) ----
+
+    /** 출석 받기: 오늘 아직이면 attendance_count % 7 칸을 지급하고 날·횟수를 적는다. 이미 받았으면 null */
+    public static List<Map<String, Object>> claimAttendance(ProfileDoc p, MetaData d, String dayKey, RandomGenerator rng) {
+        if (dayKey.equals(p.attendanceDay)) {
+            return null;
+        }
+        JsonNode cycle = d.attendance().get("cycle");
+        long count = Math.max(0, p.attendanceCount);
+        JsonNode it = cycle.get((int) (count % 7 % cycle.size()));
+        p.attendanceDay = dayKey;
+        p.attendanceCount = count + 1;
+        return grantItem(p, d, it, rng);
+    }
+
     // ---- 광고·상품 (13 §10, Shop) ----
 
     /** (유닛 초 + 오프셋)의 날짜 YYYY-MM-DD */
