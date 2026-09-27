@@ -173,14 +173,14 @@
     },
     {
       "id": "wafer_cassette",
-      "max_level": 50,
+      "max_level": 5,
       "effect": "bench",
       "per_level": 1,
-      "every": 25,
-      "shards_base": 5,
-      "shards_step": 1,
-      "gold_base": 200,
-      "gold_step": 50
+      "every": 1,
+      "shards_base": 20,
+      "shards_step": 30,
+      "gold_base": 1000,
+      "gold_step": 1000
     },
     {
       "id": "gold_wire",

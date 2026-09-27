@@ -451,14 +451,42 @@ func test_back_clears_peek_first() -> void:
 	assert_false(screen.menu.visible, "메뉴는 다음 뒤로 가기에서")
 
 
-## 151 §5: 웨이퍼 이송 로봇 → 보관함 칸 수 = 두 플레이어 중 큰 값, 슬롯도 7칸까지
+## 151 §5, 226: 웨이퍼 이송 로봇 → 보관함 칸 수 = 두 플레이어 중 큰 값 (5레벨 = 10칸)
 func test_bench_bar_follows_relic_bench() -> void:
 	var c := TestSim.config(11, true)
-	c.relic_levels = [{"wafer_cassette": 26}, {}]
+	c.relic_levels = [{"wafer_cassette": 5}, {}]
 	screen.start(c, 0)
 	screen.step(0.0)
-	assert_eq(_state().players[0].bench.size(), 7)
-	assert_eq(screen.bench_bar.slot_count(), 7)
-	assert_true(screen.bench_bar.slot_visible(6))
+	assert_eq(_state().players[0].bench.size(), 10)
+	assert_eq(screen.bench_bar.slot_count(), 10)
+	assert_true(screen.bench_bar.slot_visible(9))
 	screen.start(TestSim.config(11, true), 0)
 	assert_eq(screen.bench_bar.slot_count(), 5)
+
+
+## 226 §3: 10칸 보관함은 칸 크기 그대로 가로 스크롤. 가로로 밀면 스크롤(유닛 안 끌림), 세로로 끌면 배치
+func test_bench_scrolls_sideways_with_ten_slots() -> void:
+	var c := TestSim.config(11, true)
+	c.relic_levels = [{"wafer_cassette": 5}, {}]
+	screen.start(c, 0)
+	_give(0, "silicon", 0)
+	screen.step(0.0)
+	var b := screen.bench_bar
+	assert_eq(b.slot_rect(0).size, Vector2(170, 170), "칸 크기 그대로")
+	assert_true(b.can_scroll())
+	assert_eq(b.slot_at(b.slot_center(9)), -1, "막대 밖 칸은 못 누름")
+	var y := b.slot_center(0).y
+	screen.debug_drag(b.slot_center(0), b.slot_center(0) + Vector2(-600, 10))
+	_steps(1)
+	assert_almost_eq(b.scroll_x, 600.0, 0.5, "밀린 만큼 스크롤")
+	assert_false(screen._ghost.visible)
+	assert_eq(_state().players[0].bench[0].def.id, "silicon", "스크롤은 유닛을 옮기지 않는다")
+	assert_eq(b.selected_index, -1, "스크롤은 탭이 아니다")
+	screen.debug_drag(Vector2(500, y), Vector2(-2000, y))
+	assert_eq(b.scroll_x, b.max_scroll(), "끝에서 멈춤")
+	assert_eq(b.slot_at(b.slot_center(9)), 9, "끝 칸이 보이고 눌림")
+	b.scroll_to(0.0)
+	var tile: int = screen.defs.map.zone_tiles[0][0]
+	screen.debug_drag(b.slot_center(0), screen.vt.tile_center_px(tile))
+	_steps(1)
+	assert_true(_state().players[0].tiles.has(tile), "세로로 끌면 배치")

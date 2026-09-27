@@ -387,7 +387,7 @@ func test_relic_effect_text() -> void:
 	p.facility_levels["ion_implanter"] = 3
 	p.facility_levels["chiller"] = 7
 	p.facility_levels["etch_chamber"] = 1
-	p.facility_levels["wafer_cassette"] = 26
+	p.facility_levels["wafer_cassette"] = 3
 	var fx := func(id: String) -> String: return LobbyModel.relic_effect(p, meta.facility(id))
 	assert_eq(fx.call("cleanroom_filter"), "카운터 한도 +1")
 	assert_eq(fx.call("gold_wire"), "판 보상 골드 +0.8%")
@@ -395,7 +395,7 @@ func test_relic_effect_text() -> void:
 	assert_eq(fx.call("ion_implanter"), "보스에게 주는 피해 +1.2%")
 	assert_eq(fx.call("chiller"), "보스 제한 시간 +1.4초")
 	assert_eq(fx.call("etch_chamber"), "내 루프 적 이동 속도 -0.2%")
-	assert_eq(fx.call("wafer_cassette"), "보관함 +2칸")
+	assert_eq(fx.call("wafer_cassette"), "보관함 +3칸", "226: 레벨마다 +1칸")
 
 
 ## 151 §5: bp → 뒤 0을 뗀 퍼센트, ms → 초

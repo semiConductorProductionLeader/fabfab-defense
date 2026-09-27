@@ -222,8 +222,8 @@ func _init(p_ctx: MetaContext) -> void:
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	battle_tab.attendance_pressed.connect(attendance.open)
 	attendance.rewarded.connect(func(items: Array) -> void:
-		box_result.show_items(BoxOpener.merge(items, ctx.defs), "ATTENDANCE_REWARD"))
-	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD"))
+		box_result.show_items(BoxOpener.merge(items, ctx.defs), "ATTENDANCE_REWARD", "", true))
+	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD", "", true))
 	ctx.mail_changed.connect(func() -> void: battle_tab.set_mail_count(ctx.mails.size()))
 	settings.locale_changed.connect(func() -> void: rebuild_requested.emit())
 	ctx.matchmaker.failed.connect(_on_match_failed)

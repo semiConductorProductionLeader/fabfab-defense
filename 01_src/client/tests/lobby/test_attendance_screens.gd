@@ -108,6 +108,9 @@ func test_overlay_cells_and_claim() -> void:
 	assert_false(a.visible, "받으면 닫고")
 	assert_true(l.box_result.visible, "결과 창")
 	assert_eq(l.box_result.title_label.text, "출석 보상")
+	for i in l.box_result.tiles.size():
+		assert_true(l.box_result.revealed(i), "뒤집기 없이 앞면 (171 §1-7)")
+	assert_true(l.box_result.ok_button.visible, "처음부터 확인")
 	l.box_result.close()
 	a.open()
 	assert_true(a.claim_button.disabled)

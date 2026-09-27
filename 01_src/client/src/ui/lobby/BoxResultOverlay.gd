@@ -145,7 +145,8 @@ func _ready() -> void:
 
 
 ## title_key: 창 제목 (설비 뽑기는 RELIC_RESULT, 149 §7). box_id: 연 상자 (있으면 상자 단계부터, 165 §1)
-func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String = "") -> void:
+## face_up: 뒤집기 없이 앞면으로 바로 (우편·출석 보상, 171 §1-7)
+func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String = "", face_up := false) -> void:
 	set_title(tr(title_key))
 	for t in tiles:
 		t.queue_free()
@@ -190,6 +191,8 @@ func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String =
 	playing = true
 	open()
 	_apply()
+	if face_up:
+		skip()
 
 
 ## 카드 단계(깔기)가 시작하는 시각 (상자가 없으면 0)
@@ -416,6 +419,11 @@ static func _grade_color(rarity: int) -> Color:
 
 
 func _icon_of(item: Dictionary) -> Texture2D:
+	return icon_for(item, ctx)
+
+
+## 항목 그림 (결과 카드·확률 표가 함께 쓴다)
+static func icon_for(item: Dictionary, ctx: MetaContext) -> Texture2D:
 	match String(item["kind"]):
 		"cards":
 			if item.has("unit_id"):
