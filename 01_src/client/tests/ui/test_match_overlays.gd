@@ -99,7 +99,7 @@ func test_upgrade_overlay_upgrades() -> void:
 	assert_eq(_state().players[0].chips, 92)
 
 
-## 193 §4: 강화 창 — 칩 그림, 등급 줄 판, 단계 점(찬 점 = 등급 색), 작은 "lv/max"
+## 232 §2·§3 (193 §4를 바꿈): 칩 알약, 등급 카드 5개, 카드 안 얼굴 칸·버튼·점·효과 글자, 찬 점 = 금색
 func test_upgrade_overlay_rows_and_pips() -> void:
 	_state().players[0].chips = 100
 	screen.action_bar.upgrade_button.pressed.emit()
@@ -107,40 +107,129 @@ func test_upgrade_overlay_rows_and_pips() -> void:
 	var o := screen.upgrade_overlay
 	var mx := screen.defs.rules.grade_upgrade_max
 	assert_eq(o.chip_icon.texture, UiKit.icon("chip"))
+	assert_eq(o.chip_icon.get_parent(), o.chips_pill, "칩 그림은 알약 안")
 	assert_lte(o.chip_icon.position.x + o.chip_icon.size.x, o.chips_label.position.x, "그림 옆 글자")
 	assert_eq(o.row_plates.size(), 5)
 	for g in 5:
-		var plate: Panel = o.row_plates[g]
-		assert_true(Rect2(Vector2.ZERO, o.panel.size).encloses(Rect2(plate.position, plate.size)), "줄 판 창 안")
-		assert_true(Rect2(plate.position, plate.size).encloses(Rect2(o.upgrade_button(g).position, o.upgrade_button(g).size)), "버튼이 판 안")
+		var card: Panel = o.row_plates[g]
+		var inner := Rect2(Vector2.ZERO, card.size)
+		assert_true(Rect2(Vector2.ZERO, o.panel.size).encloses(Rect2(card.position, card.size)), "카드 창 안")
+		var b := o.upgrade_button(g)
+		assert_eq(b.get_parent(), card)
+		assert_true(inner.encloses(Rect2(b.position, b.size)), "버튼이 카드 안")
+		assert_true(inner.encloses(Rect2(o.face_wells[g].position, o.face_wells[g].size)), "얼굴 칸이 카드 안")
+		assert_true(inner.encloses(Rect2(o.effect_labels[g].position, o.effect_labels[g].size)), "효과 글자가 카드 안")
+		assert_true(inner.encloses(Rect2(o.max_stamps[g].position, o.max_stamps[g].size)), "도장이 카드 안")
+		assert_lte(o.effect_labels[g].position.x + o.effect_labels[g].size.x, b.position.x, "효과 글자가 버튼 앞에서 끝남")
 		assert_eq(o.level_pips[g].size(), mx)
 		for pip: Panel in o.level_pips[g]:
-			assert_true(Rect2(plate.position, plate.size).encloses(Rect2(pip.position, pip.size)), "점이 판 안")
+			assert_true(inner.encloses(Rect2(pip.position, pip.size)), "점이 카드 안")
+			assert_lte(pip.position.x + pip.size.x, b.position.x, "점이 버튼 앞")
+		var sb := card.get_theme_stylebox(&"panel") as StyleBoxFlat
+		assert_eq(sb.bg_color, ViewPalette.grade_color(g).darkened(UpgradeOverlay.CARD_DARK), "등급 색 짙은 판")
 	o.upgrade_button(0).pressed.emit()
 	_steps(1)
 	o.refresh(_state(), screen.defs, 0)
-	assert_eq(o.level_texts[0].text, "1/%d" % mx)
-	assert_eq(o.pip_color(0, 0), ViewPalette.grade_color(0), "찬 점은 등급 색")
+	assert_eq(o.pip_color(0, 0), UpgradeOverlay.PIP_ON, "찬 점은 금색")
 	assert_eq(o.pip_color(0, 1), UpgradeOverlay.PIP_OFF, "빈 점")
 	assert_eq(o.pip_color(1, 0), UpgradeOverlay.PIP_OFF)
-	var f := o.level_texts[0].get_theme_font(&"font")
-	assert_lte(f.get_string_size("%d/%d" % [mx, mx], HORIZONTAL_ALIGNMENT_LEFT, -1, o.level_texts[0].get_theme_font_size(&"font_size")).x, o.level_texts[0].size.x, "최대 글자도 칸 안")
+	assert_gt(UpgradeOverlay.PIP_ON.v, 0.9, "찬 점은 밝다")
+	assert_lt(UpgradeOverlay.PIP_OFF.v, 0.2, "빈 점은 짙다")
 
 
-## 193 §4 최종 리뷰 I-2: 판 도중 매 프레임 refresh — 단계가 같으면 점 스타일을 다시 칠하지 않는다
+## 193 §4 최종 리뷰 I-2 (232 §4): 판 도중 매 프레임 refresh — 상태가 같으면 점·효과 글자를 다시 칠하지 않는다
 func test_upgrade_pips_not_restyled_when_unchanged() -> void:
 	screen.action_bar.upgrade_button.pressed.emit()
 	screen.step(0.0)
 	var o := screen.upgrade_overlay
 	var sb := (o.level_pips[0][0] as Panel).get_theme_stylebox(&"panel") as StyleBoxFlat
 	watch_signals(sb)
+	o.effect_labels[0].text = "x"
 	o.refresh(_state(), screen.defs, 0)
 	o.refresh(_state(), screen.defs, 0)
 	assert_signal_not_emitted(sb, "changed", "같은 단계면 다시 칠하지 않음")
+	assert_eq(o.effect_labels[0].text, "x", "같은 상태면 글자도 그대로")
 	_state().players[0].grade_levels[0] = 2
 	o.refresh(_state(), screen.defs, 0)
 	for i in o.level_pips[0].size():
-		assert_eq(o.pip_color(0, i), ViewPalette.grade_color(0) if i < 2 else UpgradeOverlay.PIP_OFF, "점 %d" % i)
+		assert_eq(o.pip_color(0, i), UpgradeOverlay.PIP_ON if i < 2 else UpgradeOverlay.PIP_OFF, "점 %d" % i)
+
+
+## 232 §3: 효과 글자 "데미지 +a% → +b%", 최대면 "데미지 +a%"
+func test_upgrade_effect_text() -> void:
+	var o := screen.upgrade_overlay
+	var r := screen.defs.rules
+	var p := _state().players[0]
+	p.grade_levels[0] = 0
+	p.grade_levels[1] = 2
+	p.grade_levels[3] = r.grade_upgrade_max
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	assert_eq(r.grade_upgrade_bp, 1000, "단계당 +10%")
+	assert_eq(o.effect_labels[0].text, tr("UPGRADE_EFFECT").format({"a": "0", "b": "10"}))
+	assert_eq(o.effect_labels[1].text, tr("UPGRADE_EFFECT").format({"a": "20", "b": "30"}))
+	assert_eq(o.effect_labels[3].text, tr("UPGRADE_EFFECT_MAX").format({"a": "50"}))
+	assert_eq(UpgradeOverlay.effect_pct(3, 250), "7.5", "100의 배수가 아니면 소수 한 자리")
+
+
+## 232 §3-2·§3-3: 최대 등급은 버튼 대신 금색 MAX 도장
+func test_upgrade_maxed_shows_stamp() -> void:
+	var o := screen.upgrade_overlay
+	_state().players[0].chips = 1000
+	_state().players[0].grade_levels[3] = screen.defs.rules.grade_upgrade_max
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	assert_eq(o.button_state(3), UpgradeOverlay.BTN_MAX)
+	assert_false(o.upgrade_button(3).visible, "버튼 숨김")
+	assert_true(o.upgrade_button(3).disabled)
+	assert_true(o.max_stamps[3].visible, "도장")
+	var stamp_label: Label = o.max_stamps[3].get_child(o.max_stamps[3].get_child_count() - 1)
+	assert_eq(stamp_label.text, tr("UPGRADE_MAX_STAMP"))
+	assert_eq((o.max_stamps[3].get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color, UpgradeOverlay.STAMP, "금색")
+	for g in [0, 1, 2, 4]:
+		assert_false(o.max_stamps[g].visible)
+		assert_true(o.upgrade_button(g).visible)
+
+
+## 232 §3-2: 칩 부족 = 꺼짐 + 빨간 값, 넉넉하면 노란 젤리 + 흰 값
+func test_upgrade_short_shows_red_cost() -> void:
+	var o := screen.upgrade_overlay
+	var costs: Array = screen.defs.rules.grade_upgrade_chip_costs
+	_state().players[0].chips = costs[0][0]
+	screen.action_bar.upgrade_button.pressed.emit()
+	screen.step(0.0)
+	var ok := o.upgrade_button(0) as UiButton
+	assert_eq(o.button_state(0), UpgradeOverlay.BTN_OK)
+	assert_false(ok.disabled)
+	assert_eq(ok.text, str(costs[0][0]), "값은 숫자만 (아이콘이 칩)")
+	assert_eq(UiTheme.kit_name(ok.get_theme_stylebox(&"normal")), "btn_yellow", "노란 젤리")
+	assert_eq(ok.layout_parts()["text_color"], UiTheme.TEXT)
+	var short := o.upgrade_button(4) as UiButton
+	assert_eq(o.button_state(4), UpgradeOverlay.BTN_SHORT)
+	assert_true(short.disabled)
+	assert_eq(short.text, str(costs[4][0]))
+	assert_eq(short.layout_parts()["text_color"], UpgradeOverlay.SHORT_COST, "빨간 값")
+	# 칩이 생기면 켜지고 빨강이 풀린다
+	_state().players[0].chips = 1000
+	o.refresh(_state(), screen.defs, 0)
+	assert_false(short.disabled)
+	assert_eq(short.layout_parts()["text_color"], UiTheme.TEXT)
+
+
+## 232 §3-1: 등급마다 units.json 첫 유닛 얼굴
+func test_upgrade_faces() -> void:
+	var o := screen.upgrade_overlay
+	for g in 5:
+		var first := ""
+		for d in screen.defs.units:
+			if d.grade == g:
+				first = d.id
+				break
+		assert_eq(o.face_ids[g], first, "등급 %d" % g)
+		assert_eq(o.faces[g].texture, screen.vd.unit_texture(first))
+		assert_not_null(o.faces[g].texture)
+	assert_eq(o.face_ids[0], "silicon")
+	assert_eq(o.face_ids[4], "gaming_pc")
 
 
 ## 153 §1: 첫 탭에 상단 띠, 띠의 판매 버튼 한 번으로 판다
@@ -588,10 +677,12 @@ func test_menu_colors() -> void:
 	assert_eq(screen.menu.leave_button.modulate, Color.WHITE)
 
 
-## 69 §4: 강화 등급 이름 외곽선, 슬롯 릴 이름은 흰 글자
+## 69 §4 (232 §3에서 바뀜): 강화 등급 이름은 짙은 등급 판 위 흰 ButtonLabel, 슬롯 릴 이름은 흰 글자
 func test_grade_and_reel_text() -> void:
 	for n: Label in screen.upgrade_overlay.grade_names:
-		assert_eq(n.get_theme_constant("outline_size"), UiTheme.OUTLINE_SIZE)
+		assert_eq(n.theme_type_variation, &"ButtonLabel")
+		assert_eq(n.get_theme_constant("outline_size"), UiTheme.BTN_OUTLINE_SIZE)
+		assert_eq(n.get_theme_color("font_color"), UiTheme.TEXT)
 	for n: Label in screen.slot_overlay._names:
 		assert_eq(n.theme, UiTheme.shared())
 
@@ -640,7 +731,7 @@ func test_recipe_cells_use_grade_skin() -> void:
 			assert_almost_eq(icon.modulate.a, RecipeOverlay.MISSING_ICON_ALPHA, 0.001)
 
 
-## 107 §1: 강화 등급 이름이 단계 글자에 닿지 않는다 (세 언어)
+## 107 §1 (232 §7): 세 언어 — 강화 등급 이름이 점 앞에서 끝나고, 가장 긴 효과 글자·도장 글자가 칸 안
 func test_upgrade_grade_names_fit_all_locales() -> void:
 	var prev := TranslationServer.get_locale()
 	for loc in ["ko", "en", "ja"]:
@@ -648,8 +739,14 @@ func test_upgrade_grade_names_fit_all_locales() -> void:
 		var o := UpgradeOverlay.new()
 		add_child_autofree(o)
 		for n: Label in o.grade_names:
-			var w := n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.get_theme_font_size("font_size")).x
-			assert_lte(n.position.x + w, 280.0, "%s %s" % [loc, n.text])
+			assert_lte(n.position.x + _label_w(n), UpgradeOverlay.PIP_X, "%s %s" % [loc, n.text])
+		var e: Label = o.effect_labels[0]
+		e.text = UpgradeOverlay.effect_text(4, 5, 1000)
+		UiKit.fit(e, 30)
+		assert_lte(_label_w(e), e.size.x, "%s %s" % [loc, e.text])
+		var st: Panel = o.max_stamps[0]
+		var sl: Label = st.get_child(st.get_child_count() - 1)
+		assert_lte(_label_w(sl), st.size.x - 20, "%s 도장" % loc)
 	TranslationServer.set_locale(prev)
 
 

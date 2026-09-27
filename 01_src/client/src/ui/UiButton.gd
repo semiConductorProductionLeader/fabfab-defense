@@ -40,6 +40,11 @@ var base_font := 0:
 		base_font = v
 		_hide_native_text()
 		queue_redraw()
+## 글자 색 덮어쓰기 (232 §3-2): 알파 > 0이면 꺼진 버튼도 이 색 글자 + 켜진 외곽선 (칩 부족 빨간 값). 투명 = 테마 그대로
+var text_tint := Color.TRANSPARENT:
+	set(v):
+		text_tint = v
+		queue_redraw()
 var _squish: Tween
 ## 누를 때 끼운 같은 색 눌린 스타일 (159 §3) — 내 것만 지운다
 var _own_press := false
@@ -195,6 +200,9 @@ func _text_style(parts: Dictionary, off: bool) -> void:
 	parts["shadow_offset"] = Vector2(0, clampi(roundi(fs * 0.09), 3, 6))
 	parts["shadow_color"] = Color.TRANSPARENT if off else UiTheme.BTN_SHADOW_COLOR
 	parts["outline_color"] = UiTheme.DISABLED_OUTLINE if off else UiTheme.OUTLINE
+	if text_tint.a > 0.0:
+		parts["text_color"] = text_tint
+		parts["outline_color"] = UiTheme.OUTLINE
 
 
 func _draw() -> void:

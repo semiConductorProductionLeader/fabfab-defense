@@ -357,3 +357,17 @@ func test_plain_text_button_fits_text_set_later() -> void:
 	var shaped := b.get_minimum_size().x
 	b.clip_text = true
 	assert_lte(shaped, b.size.x, "모양 잡힌 글자 폭")
+
+
+## 232 §3-2: text_tint — 꺼진 버튼도 글자 색 = tint, 외곽선 = 켜진 색. 투명이면 테마 그대로
+func test_text_tint_overrides_disabled_text() -> void:
+	var b := _btn(Vector2(244, 100), "20", UiButton.ICON_LEFT, 40, "chip")
+	b.disabled = true
+	assert_eq(b.layout_parts()["text_color"], UiTheme.DISABLED_TEXT)
+	assert_eq(b.layout_parts()["outline_color"], UiTheme.DISABLED_OUTLINE)
+	b.text_tint = Color("ff5a4f")
+	assert_eq(b.layout_parts()["text_color"], Color("ff5a4f"))
+	assert_eq(b.layout_parts()["outline_color"], UiTheme.OUTLINE)
+	b.text_tint = Color.TRANSPARENT
+	b.disabled = false
+	assert_eq(b.layout_parts()["text_color"], UiTheme.TEXT)
