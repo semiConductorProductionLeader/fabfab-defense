@@ -3,6 +3,7 @@
 로비 배경: 위 컨베이어 바닥 한 칸·동전·belts.json, 노란 기계 얼굴 감은 눈,
   오른쪽 위 초록 기계 얼굴 표정 넷 (구현사항 139 §2).
 무대 그림: 파란 로봇을 지운 바탕, 로봇 조각(뜬 눈·감은 눈), 공장 얼굴·회색 로봇 감은 눈 덮개, 지붕 칩 빛, hero.json.
+굴뚝 연기(구현사항 197)는 make_fab_smoke.py가 맡는다 — main 끝에서 불러 이어서 돌린다 (base.png 연기 지우기·smoke.png·hero.json smoke).
 사용: python3 tools/art/make_lobby_motion.py [--preview <폴더>]
 """
 import json
@@ -53,7 +54,6 @@ ROBOT_VISOR = (40, 95, 48, 102)  # 파란 로봇 눈 상자 (가슴 불빛·머�
 FACE_EYES = [(63, 80), (80, 88)]
 GREY_EYE_BOX = (62, 106, 70, 114)
 GLOW_BOX = (80, 38, 111, 56)
-PUFFS = [[138, 35]]
 SPARKLES = [[95, 21], [83, 31], [102, 25]]
 
 
@@ -363,7 +363,7 @@ def hero():
         "face_blink": {"x": fx, "y": fy},
         "grey_blink": {"x": gx0, "y": gy0},
         "glow": {"x": bx0, "y": by0},
-        "puffs": PUFFS, "sparkles": SPARKLES,
+        "sparkles": SPARKLES,
     }
     (HERO_OUT / "hero.json").write_text(json.dumps(data, indent=1) + "\n")
     print("robot", rb, len(robot), "px, eye px", n_eye, "grey eye px", n_grey, "face", (fx, fy, face.size))
@@ -385,6 +385,10 @@ def main():
     imgs.update(hero())
     if "--preview" in sys.argv:
         preview(sys.argv[sys.argv.index("--preview") + 1], imgs)
+    # 197: 굴뚝 연기 — base.png 그림 연기 지우기·smoke.png·hero.json smoke (한쪽만 돌려 연기가 빠지지 않게)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_fab_smoke
+    make_fab_smoke.main()
 
 
 if __name__ == "__main__":
