@@ -61,6 +61,28 @@ const SHAPES := {
 	"flame": [[".c.", "ccc", "cec", "eYe"], true],
 	"heart": [["LL.cc", "LWccc", ".ccd.", "..d.."], true],
 	"snowlet": [[".c.", "cWc", ".c."], true],
+	# ── 11a 스킬 표·떨어지는 그림 (242 §8) ──
+	"crystal": [["...L...", "..LWc..", ".LWWcc.", "LWWcccd", ".cccdd.", "..cdd..", "...d..."], true],
+	"anvil": [["LLWWWLLccc.", "dcccccccccd", ".dcccccccd.", "...ccccc...", "..ccccccd..", ".ddddddddd."], true],
+	"melt": [["..c..", ".cLc.", ".cWc.", "cLWcc", "ccccd", "cccdd", ".ddd."], true],
+	"reticle": [["...ccc...", ".cc.c.cc.", ".c..c..c.", "c.......c", "cccc.cccc", "c.......c", ".c..c..c.", ".cc.c.cc.", "...ccc..."], true],
+	"crack": [["ccLcccc", "cLW.ccd", "cW.cccd", "cc.ccdd", ".c..cd.", ".cc.cd.", "..c.d..", "...d..."], true],
+	"coin": [["..ccc..", ".cLLcc.", "cLWccdc", "cLcKcdc", "cccKcdc", ".ccddd.", "..ddd.."], true],
+	"xcut": [["cc.....cc", ".cc...cc.", "..cc.cc..", "...cWc...", "..cc.cc..", ".cc...cc.", "cc.....cc"], true],
+	"bigflame": [["...c...", "..cc...", "..ccc.c", ".cceccc", ".ceEecc", "cceEEec", "ceEYEec", "cceYeec", ".ccccc."], true],
+	"bubbles": [["....ccc", "....cWc", ".c..ccc", "cWc....", ".c..cc.", "...cWLc", "...cccc"], true],
+	"up": [["...c...", "..cLc..", ".cLWLc.", "cccLccc", "..cLc..", "..ccd..", "..cdd.."], true],
+	"down": [["..cLc..", "..cLc..", "..ccd..", "cccLccd", ".cLWcd.", "..ccd..", "...d..."], true],
+	"clock": [[".ccccc.", "cWWkWWc", "cWWkWWc", "cWWkkWc", "cWWWWWc", "cWWWWWc", ".ccccc."], true],
+	"plug": [[".c...c.", ".c...c.", "ccccccc", "cLWcccd", "ccccccd", ".ccccd.", "...c...", "...c..."], true],
+	"iceblock": [["LLLLLLLc.", "LWWLLLccd", "LWLLLcccd", "LLLLccccd", "LLLcccccd", "Lccccccdd", "cccccccdd", ".dddddddd"], true],
+	"skull": [[".ccccc.", "cLWcccc", "ckkckkc", "ckkckkc", "cccWccc", ".cWcWc.", ".ccccc."], true],
+	"alert": [[".ccccc.", "cccWccc", "cccWccc", "cccWccc", "ccccccc", "cccWccc", ".ccccc.", ".cc....", ".c....."], true],
+	"cloud": [["...LLc.....", "..LWWLc.cc.", ".LWWLLcccLc", "cLLLcccccWc", "ccccccccccc", ".dddddddddd"], true],
+	"bomb": [["....Y..", "....ok.", "...kk..", ".ccccc.", "cLWcccc", "cWccccd", "ccccccd", ".cdddd."], true],
+	"vortex": [["..ddddd..", ".dcccccd.", "dccLLLccd", "dcL...Lcd", "dcL.W.Lcd", "dcL...Lcd", "dccLLLccd", ".dcccccd.", "..ddddd.."], true],
+	"bsod": [["ccccccccccccc", "cccccWccccccc", "ccWcWcccWWWWc", "ccccWcccccccc", "ccccWcccWWWcc", "ccWcWcccccccc", "cccccWccWWWWc", "ccccccccccccc"], true],
+	"digit": [[".c..cc.", "cc.c..c", ".c.c..c", ".c.c..c", "ccc.cc."], true],
 	"dot7": ["disc7", false],
 	"dot5": ["disc5", false],
 	"dot3": ["disc3", false],
@@ -253,3 +275,24 @@ static func _gen_gear() -> Array:
 				s += "."
 		out.append(s)
 	return out
+
+
+## 칸 하나를 ci에 그린다 (236 §3-5, 242 §8): 주 색 층 × ca, 보조 층 × cb, 고정 층 그대로. 회전이 없으면 px 칸에 맞춘다.
+## ShotFx·SkillFxView가 같이 쓴다
+static func draw_shape(ci: CanvasItem, c: int, at: Vector2, px: float, rot: float, ca: Color, cb: Color, alpha: float) -> void:
+	if c < 0:
+		return
+	var art := atlas()
+	var size := Vector2.ONE * CELL * px
+	var u := used(c)
+	var pos := (at / px).round() * px if rot == 0.0 else at
+	ci.draw_set_transform(pos, rot, Vector2.ONE)
+	var dst := Rect2(-size * 0.5, size)
+	var src_x := c * CELL
+	if u[LAYER_MAIN]:
+		ci.draw_texture_rect_region(art, dst, Rect2(src_x, 0, CELL, CELL), Color(ca, alpha))
+	if u[LAYER_ACCENT]:
+		ci.draw_texture_rect_region(art, dst, Rect2(src_x, CELL, CELL, CELL), Color(cb, alpha))
+	if u[LAYER_FIXED]:
+		ci.draw_texture_rect_region(art, dst, Rect2(src_x, CELL * 2, CELL, CELL), Color(1, 1, 1, alpha))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

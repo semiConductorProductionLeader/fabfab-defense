@@ -4,6 +4,7 @@ extends SceneTree
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
 ## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 출석 창도 띄우지 않고(오늘 받은 것으로), 찍으려면 `--attendance=N`(지금까지 받은 횟수 N, 217). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 30단계 뒤 보너스 상자(막대·판, 219)는 `--pass-demo=bonus`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 설정 창은 `--settings` (223), 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 안전 영역 높이로 편다 (169 §5, 203 §12). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 상점 확률 창은 `--odds=starter_pack`(상품) 또는 `--odds=normal`(상자), 가짜 결제 직후(다이아 바로 지급·결과 창)는 `--buy=diamonds_s`, 상자 10개 열고 모두 열기 직후는 `--open-all=rare` (205). 노치 흉내(199 §6-5)는 `--safe-top=110 --safe-bottom=60`(가상 px, 로비·판 모두 SafeArea 여백 + 맨 위 검은 섬), 로비 재화를 큰 수로는 `--rich`, 일일 상점 오늘 새로 고친 횟수는 `--daily-refresh=N` (221). 판 화면 점검(203 §10): 보스 웨이브로 `--wave=10`, 내 보관함 앞 N칸에 유닛 `--bench=2`(5보다 크면 보관함을 그만큼(최대 10) 늘린다, 226), match_c에서 보관함을 끝까지 민 모습은 `--bench-scroll`, 동료 구역까지 조작(이어받기 두 구역 줄) `--takeover`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선. 판 강화창은 `--upgrade` (45번째 프레임에 열어 match_b에, 232 §6), 여러 상태(강화 가능·칩 부족 빨강·MAX 도장)는 `--upgrade=demo` (내 구역 칩 19·코인 60·등급 단계 [2,1,0,5,0]). 바쁜 판(236 §7: 구역 모든 칸에 30종을 돌려 가며)은 `--busy`. 공격 구슬·터짐(234 §7)은 `--fx-demo`(유닛은 `--units`가 없으면 모양이 다른 넷: 구리·다이오드·RAM·드론, 236 §7 — 유닛마다 탄 한 장 보기는 `tools/capture_shots.gd`): 88번째 프레임에 판을 멈추고 유닛 → 적 구슬 여럿(날아가는 중·터지는 중·치명타)과 흰 번쩍·찌그러진 적 하나를 만들어 match_c에, 이어 구슬 한 발을 0.04초씩 진행한 8장 `fx_seq_0`…`fx_seq_7` (자른 자리는 출력의 `fx_seq_rect`).
+## 스킬 연출(242 §9)은 `--busy --skills`: 모든 해금 스킬을 켜고 66·76·86번째 프레임에 판 위 유닛이 스킬을 발동한 것처럼 이벤트를 보내 match_c에. 같은 이벤트를 121 옛 연출로는 `--skills-legacy`.
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -74,6 +75,8 @@ const FX_DEMO_UNITS := ["copper", "diode", "ram", "drone"]
 var _units_given := false
 ## 236 §7: 구역의 모든 칸에 30종을 돌려 가며 둔다 (바쁜 판 가독성)
 var _busy := false
+var _force_skills := false
+var _skills_legacy := false
 
 
 func _initialize() -> void:
@@ -146,6 +149,11 @@ func _initialize() -> void:
 			_takeover = true
 		if a == "--busy":
 			_busy = true
+		if a == "--skills":
+			_force_skills = true
+		if a == "--skills-legacy":
+			_force_skills = true
+			_skills_legacy = true
 		if a == "--fx-demo":
 			_fx_demo = true
 			if not _units_given:
@@ -205,6 +213,8 @@ func _process(_delta: float) -> bool:
 		_screen.action_bar.upgrade_button.pressed.emit()
 	if _frame == 70 and _bench_scroll:
 		_screen.bench_bar.scroll_to(_screen.bench_bar.max_scroll())
+	if _force_skills and _frame in [66, 76, 86]:
+		_force_skill_events([66, 76, 86].find(_frame))
 	if _fx_demo and _frame == 88:
 		_fx_demo_scene()
 	if _fx_demo and _frame == 91:
@@ -254,6 +264,50 @@ func _process(_delta: float) -> bool:
 
 
 ## 234 §7: 판을 멈추고(처리 끔) 유닛마다 가까운 적으로 시차를 둔 구슬 — 나이 = 날아가는 중·터지는 중이 섞이게
+## `--skills` (242 §9): 판 위 모든 유닛이 세 번에 나눠(66·76·86번째 프레임) 스킬 하나씩을 발동한 것처럼 이벤트를 보낸다.
+## 스킬은 유닛마다 all_skills를 돌려 가며, 과녁은 살아 있는 적. 버프는 Sim 버프 칸도 채워 기운이 곧바로 끝나지 않게 (화면 확인용).
+## `--skills-legacy`는 같은 이벤트를 121 옛 연출로 (전후 비교)
+func _force_skill_events(batch: int) -> void:
+	_screen.effect_layer.use_skill_styles = not _skills_legacy
+	var st: MatchState = _screen.session.sim.state
+	var E := SimConst.Effect
+	var foes: Array = st.enemies.filter(func(e: EnemyState) -> bool: return e.hp > 0)
+	if foes.is_empty():
+		return
+	var units := st.placed_units_by_id()
+	for i in units.size():
+		if i % 3 != batch:
+			continue
+		var u: UnitState = units[i]
+		if u.def.all_skills.is_empty():
+			continue
+		var s: SkillDef = u.def.all_skills[(i / 3) % u.def.all_skills.size()]
+		var tgt: EnemyState = foes[i % foes.size()]
+		var hits := []
+		var allies := []
+		match s.effect:
+			E.AOE_BURST, E.GLOBAL_DAMAGE, E.CHAIN:
+				for k in mini(3, foes.size()):
+					hits.append(foes[(i + k) % foes.size()].id)
+			E.SLOW, E.STUN, E.VULN, E.BURN:
+				hits.append(tgt.id)
+				if s.radius > 0 and foes.size() > 1:
+					hits.append(foes[(i + 1) % foes.size()].id)
+			E.ALLY_BUFF:
+				for k in [1, 2]:
+					var al: UnitState = units[(i + k) % units.size()]
+					allies.append(al.id)
+					al.buff_ticks = maxi(al.buff_ticks, s.duration_ticks)
+			E.SELF_HASTE:
+				u.buff_ticks = maxi(u.buff_ticks, s.duration_ticks)
+			E.EXECUTE:
+				hits.append(tgt.id)
+			_:
+				hits.append(tgt.id)
+		_screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": s.id, "effect": s.effect,
+			"target_id": -1 if s.trigger == 2 else tgt.id, "hit_ids": hits, "ally_ids": allies, "radius": s.radius})
+
+
 func _fx_demo_scene() -> void:
 	_screen.process_mode = Node.PROCESS_MODE_DISABLED
 	var pairs := _fx_pairs()
@@ -430,6 +484,10 @@ func _populate() -> void:
 		else:
 			push_warning("capture: 모르는 유닛 " + u)
 	units = units.slice(0, 4)
+	if _force_skills:
+		for p in sim.state.players:
+			for k in p.unlock_counts.size():
+				p.unlock_counts[k] = 4
 	if _busy:
 		var all_ids: Array = sim.defs.unit_by_id.keys()
 		for p in sim.defs.map.zone_tiles.size():

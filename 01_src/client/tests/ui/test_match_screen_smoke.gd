@@ -321,29 +321,55 @@ func test_wave_track_follows_wave() -> void:
 
 ## 8r (121 §3): 스킬 이벤트 → 연쇄 번개가 유닛 몸통에서 적 몸통으로, 이름 글자는 효과 종류 색
 func test_skill_event_spawns_effect_fx() -> void:
+	# 242: 표에 있는 스킬은 SkillFxView가 그린다 — 이름 글자·옛 시트 없음
 	var sim := screen.session.sim
-	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 2, 6))
+	var u := TestSim.put(sim, 0, "server", TestSim.tile(sim, 2, 6))
 	var e := TestSim.add_enemy(sim, "basic", 0, 500)
 	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
 	screen.enemy_layer.sync(screen.session, screen.vt)
-	var uv := screen.unit_layer.view_of(u.id)
-	var ev := screen.enemy_layer.view_of(e.id)
 	screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": "server_memory_leak",
 		"effect": SimConst.Effect.CHAIN, "target_id": e.id, "hit_ids": [e.id], "ally_ids": [], "radius": 0})
-	var line: Line2D = null
-	var label: Label = null
+	var sv := screen.effect_layer.skill_view()
+	assert_gt(sv.item_count(), 0)
 	for c in screen.effect_layer.get_children():
-		if c.has_meta("zigzag"):
-			line = c
-		if c is Label:
-			label = c
-	assert_not_null(line)
-	assert_not_null(label)
-	if line:
-		assert_eq(line.points[0], uv.body_center())
-		assert_eq(line.points[line.points.size() - 1], ev.body_center())
-	if label:
-		assert_eq(label.modulate, SkillFx.color(SimConst.Effect.CHAIN))
+		assert_false(c is Label, "스킬 이름 글자 없음")
+		assert_false(c.has_meta("zigzag"), "옛 연출 아님")
+
+
+func test_skill_ground_sits_below_actors() -> void:
+	var g := screen.effect_layer.skill_view().ground
+	assert_eq(g.get_parent(), screen)
+	assert_lt(g.get_index(), screen.actors.get_index(), "지대·범위 고리는 유닛 아래")
+
+
+func test_support_periodic_skill_plays_attack() -> void:
+	var sim := screen.session.sim
+	var u := TestSim.put(sim, 0, "substrate", TestSim.tile(sim, 2, 6))
+	var al := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 2, 7))
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	var uv := screen.unit_layer.view_of(u.id)
+	screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": "substrate_assist",
+		"effect": SimConst.Effect.ALLY_BUFF, "target_id": -1, "hit_ids": [], "ally_ids": [al.id], "radius": 2000})
+	if uv._anim != null:
+		assert_true(uv._anim.is_playing(), "대상 없는 주기 스킬 = 공격 몸짓 (242 §6)")
+	else:
+		pending("substrate 공격 애니 없음")
+
+
+func test_removed_unit_ends_its_aura() -> void:
+	var sim := screen.session.sim
+	var u := TestSim.put(sim, 0, "psu", TestSim.tile(sim, 2, 6))
+	var al := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 2, 7))
+	al.buff_ticks = 999
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": "psu_voltage_boost",
+		"effect": SimConst.Effect.ALLY_BUFF, "target_id": -1, "hit_ids": [], "ally_ids": [al.id], "radius": 3000})
+	var sv := screen.effect_layer.skill_view()
+	assert_true(sv.has_aura(al.id))
+	_state().players[0].tiles.erase(al.tile)  # 판 것과 같다: 칸에서 빠짐
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	sv.advance(0.05)
+	assert_false(sv.has_aura(al.id), "유닛이 없어지면 기운도 끝")
 
 # ── 사거리 표시 (구현사항 123) ────────────────────────────────
 

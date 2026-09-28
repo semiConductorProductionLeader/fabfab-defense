@@ -301,6 +301,11 @@ func _ensure_built() -> void:
 	actors.add_child(enemy_layer)
 	effect_layer = EffectLayer.new()
 	add_child(effect_layer)
+	# 스킬 연출의 바닥(범위 고리·지대)은 유닛·적 무리 아래에 (242 §2)
+	var sground := effect_layer.skill_view().ground
+	sground.get_parent().remove_child(sground)
+	add_child(sground)
+	move_child(sground, actors.get_index())
 	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
 	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
 	dock_stripe = FactoryDeco.hazard_strip(self, dock.position, SCREEN.x)
@@ -528,29 +533,45 @@ func _on_event(ev: Dictionary) -> void:
 	_on_overlay_event(ev)
 
 
-## 스킬 발동 연출 (121 §3): 유닛·적·아군 노드 위치를 찾아 EffectLayer에 넘긴다
+## 스킬 발동 연출 (121 §3, 242): 유닛·적·아군 노드와 위치, 지속 시간(실제 초)을 찾아 EffectLayer에 넘긴다
 func _skill_fx(ev: Dictionary) -> void:
 	var suv := unit_layer.view_of(ev["unit_id"])
 	if suv == null:
 		return
 	var enemies := {}
+	var enemy_nodes := {}
 	for id in ev.get("hit_ids", []):
 		var v := enemy_layer.view_of(id)
 		if v != null:
 			enemies[id] = v.body_center()
+			enemy_nodes[id] = v
+	var tv := enemy_layer.view_of(ev.get("target_id", -1))
+	if tv != null:
+		enemies[ev["target_id"]] = tv.body_center()
+		enemy_nodes[ev["target_id"]] = tv
 	var allies := {}
+	var ally_nodes := {}
 	for id in ev.get("ally_ids", []):
 		var a := unit_layer.view_of(id)
 		if a != null:
 			allies[id] = a.body_center()
+			ally_nodes[id] = a
 	var r := float(ev.get("radius", 0))
 	var coin := 0
-	for u in session.sim.state.placed_units_by_id():
+	var dur_ticks := 0
+	var st := session.sim.state
+	for u in st.placed_units_by_id():
 		if u.id == ev["unit_id"]:
 			for s: SkillDef in u.def.all_skills:
 				if s.id == ev["skill_id"]:
 					coin = s.coin
+					dur_ticks = s.duration_ticks
+	# 대상 없는 스킬(주기, 지원형 포함)은 공격 몸짓 한 번 — 보통 공격이 없는 지원형도 "뭔가 했다"가 보인다 (242 §6)
+	if int(ev.get("target_id", -1)) < 0:
+		suv.play_attack()
 	effect_layer.skill_fx(ev, {"unit": suv.body_center(), "enemies": enemies, "allies": allies,
+		"unit_node": suv, "enemy_nodes": enemy_nodes, "ally_nodes": ally_nodes,
+		"dur": float(dur_ticks) / (SimConst.TICKS_PER_SEC * maxi(1, st.speed)),
 		"radius": Vector2(r * ViewTransform.TILE_W, r * vt.tile_h) / SimConst.TILE,
 		"map": vt.map_rect(), "name": vd.name_of("skills", ev["skill_id"]), "coin": coin})
 
