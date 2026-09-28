@@ -50,7 +50,7 @@ class DeployFilesTest {
         Map<String, Object> on = on(ci);
         assertTrue(on.containsKey("pull_request"));
         assertTrue(on.containsKey("workflow_call"), "deploy.yml이 부른다");
-        assertEquals(List.of("main"), map(on, "push").get("branches-ignore"), "main 푸시는 deploy.yml이 돌린다");
+        assertFalse(on.containsKey("push"), "PR이 열린 가지가 push·pull_request로 두 번 돌지 않게 (main은 deploy.yml)");
         Map<String, Object> jobs = map(ci, "jobs");
         assertEquals(Set.of("server", "client", "e2e"), jobs.keySet());
         assertEquals(List.of("server", "client"), map(jobs, "e2e").get("needs"));
@@ -80,7 +80,8 @@ class DeployFilesTest {
         String text = read(ROOT.resolve(".github/workflows/deploy.yml"));
         assertTrue(text.contains("platforms: linux/amd64"), "Lightsail은 x86_64");
         assertTrue(text.contains("ghcr.io/${GITHUB_REPOSITORY}-server"));
-        assertTrue(text.contains(":latest"));
+        assertTrue(text.contains("refs/heads/main\" ]; then echo \"$repo:latest\""), ":latest는 main에서만");
+        assertTrue(text.contains("tags: ${{ steps.name.outputs.tags }}"));
         Map<String, Object> rollout = map(jobs, "rollout");
         assertEquals("image", rollout.get("needs"));
         assertEquals("production", rollout.get("environment"));
@@ -126,6 +127,19 @@ class DeployFilesTest {
             }
         }
         assertTrue(checked >= 10);
+    }
+
+    /** 248 §8-2: 토큰은 명령줄에 싣지 않는다, 중단하면 드레인을 푼다, 방도 기다린다 */
+    @Test
+    void rolloutKeepsTokenOffArgvAndUndrainsOnAbort() throws Exception {
+        String roll = read(DEPLOY.resolve("rollout.sh"));
+        String drain = read(DEPLOY.resolve("node/drain.sh"));
+        assertTrue(drain.contains("curl -fsS -K -"), "curl 설정은 표준 입력으로");
+        assertFalse(drain.contains("-H \"X-Admin-Token"), "헤더를 명령줄에 싣지 않는다");
+        assertFalse(roll.contains("X-Admin-Token"));
+        assertTrue(roll.contains("trap cleanup EXIT") && roll.contains("./drain.sh DELETE"));
+        assertTrue(roll.contains("num rooms"), "방이 닫힐 때까지");
+        assertTrue(roll.contains("NO_DRAIN") && roll.contains("ROLLOUT_BUDGET"));
     }
 
     @Test

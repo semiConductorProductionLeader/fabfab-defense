@@ -15,7 +15,8 @@ const RESULT_TIMEOUT_MS := 180000
 const RETRY_MS := 5000
 const RETRY_MAX_MS := 60000
 const IDLE_CLOSE_MS := 10000
-## 요청에 준 노드로 이만큼 잇달아 열지 못하면 그 노드를 버리고 기본 주소로 (노드가 없어졌다, 248 §7-3)
+## 요청에 준 노드로 이만큼 잇달아 열지 못하면 그 노드를 버리고 기본 주소로 (노드가 없어졌다, 248 §7-3).
+## 세는 것은 바로 앞에 게이트웨이(기본 주소)에는 닿은 실패만 — 망이 끊긴 동안의 실패로 노드를 버리지 않는다
 const NODE_GIVE_UP := 3
 
 var url := ""
@@ -39,8 +40,12 @@ var _sticky := ""
 ## 지금 연결의 노드 (주소에 넣은 것)와 서버가 welcome에 알려 준 노드
 var _conn_node := ""
 var _welcome_node := ""
-## 노드 주소로 잇달아 열지 못한 수
+## 노드 주소로 잇달아 열지 못한 수 (게이트웨이는 닿은 것만)
 var _node_fail := 0
+## 노드 주소로 열지 못해, 게이트웨이에 닿는지 먼저 볼 노드 ("" = 없음)
+var _probe_for := ""
+## 확인 연결이 게이트웨이에 닿았다 (다음 노드 실패는 노드 쪽 문제로 센다)
+var _gateway_ok := false
 
 
 func _init(p_url: String, p_accounts: AccountStore) -> void:
@@ -101,6 +106,8 @@ func can_switch() -> bool:
 func logout() -> void:
 	accounts.clear()
 	_sticky = ""
+	_probe_for = ""
+	_gateway_ok = false
 	if conn != null:
 		conn.close()
 		conn = null
@@ -122,8 +129,11 @@ func advance(delta_sec: float) -> void:
 	if conn != null:
 		_poll()
 	if conn != null and conn.is_closed():
-		if not conn.was_opened() and _conn_node != "":
-			_node_unreachable(_conn_node)
+		if not conn.was_opened():
+			if _conn_node != "":
+				_node_unreachable(_conn_node)
+			else:
+				_gateway_ok = false
 		conn = null
 		if not _waiting.is_empty():
 			_fail()
@@ -155,14 +165,25 @@ func _queue_get() -> void:
 		"parallel": false, "sent_at": 0, "node": ""})
 
 
-## 노드 주소로 열지 못했다: 고정은 바로 풀고, 요청에 준 노드는 NODE_GIVE_UP번째에 버린다 (그 요청은 기본 주소로)
+## 노드 주소로 열지 못했다: 고정은 바로 푼다. 요청에 준 노드면 다음 연결은 기본 주소로 게이트웨이에 닿는지 보고,
+## 닿았는데도 노드가 안 열리기를 NODE_GIVE_UP번 하면 그 노드를 버린다 (그 요청은 기본 주소로).
+## 망이 끊겼으면 게이트웨이도 안 닿아 세지 않는다 — 판 결과를 엉뚱한 노드로 보내 보상을 잃지 않게
 func _node_unreachable(node: String) -> void:
 	if _sticky == node:
 		_sticky = ""
-	_node_fail += 1
+	var wanted := false
+	for q in _queue + _waiting:
+		wanted = wanted or q["node"] == node
+	if not wanted:
+		return
+	if _gateway_ok:
+		_node_fail += 1
+	_gateway_ok = false
 	if _node_fail < NODE_GIVE_UP:
+		_probe_for = node
 		return
 	_node_fail = 0
+	_probe_for = ""
 	for q in _queue + _waiting:
 		if q["node"] == node:
 			q["node"] = ""
@@ -177,8 +198,12 @@ func _poll() -> void:
 			"registered":
 				accounts.save(url, str(m["account_id"]), str(m["secret"]))
 			"welcome":
-				_node_fail = 0
 				_welcome_node = str(m.get("node", ""))
+				if _conn_node != "" or (_probe_for != "" and _welcome_node == _probe_for):
+					_node_fail = 0  # 그 노드가 열렸다
+				elif _probe_for != "":
+					_gateway_ok = true  # 게이트웨이는 닿는다: 이제 노드를 다시 열어 보고, 안 되면 센다
+				_probe_for = ""
 				if m.get("draining") == true:
 					_sticky = ""
 				elif ServerProtocol.valid_node(_welcome_node):
@@ -240,8 +265,8 @@ func _act() -> void:
 		return
 	var want: String = _queue[0]["node"]
 	if conn != null and want != "" and want != _conn_node and want != _welcome_node:
-		# 앞 요청이 다른 노드로 가야 한다: 기다리는 응답이 없을 때 연결을 바꾼다
-		if not _waiting.is_empty():
+		# 앞 요청이 다른 노드로 가야 한다: 기다리는 응답이 없을 때 연결을 바꾼다 (게이트웨이 확인 연결은 welcome까지)
+		if not _waiting.is_empty() or _probe_for != "":
 			return
 		conn.close()
 		conn = null
@@ -249,7 +274,9 @@ func _act() -> void:
 		if _now < _retry_at:
 			return
 		var node := want if want != "" else _sticky
-		if want != "":
+		if _probe_for != "":
+			node = ""  # 노드가 안 열렸다: 먼저 게이트웨이에 닿는지 본다
+		elif want != "":
 			_sticky = want
 		conn = connection_factory.call()
 		_conn_node = node

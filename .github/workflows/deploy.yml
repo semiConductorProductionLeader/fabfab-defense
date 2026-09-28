@@ -11,6 +11,11 @@ on:
         description: "노드마다 판이 끝나길 기다리는 최대 초 (기본 3600)"
         required: false
         default: "3600"
+      no_drain:
+        description: "드레인 없이 바꿈 (드레인이 없는 옛 이미지에서 처음 올릴 때 한 번 — 남은 판은 잃는다)"
+        type: boolean
+        required: false
+        default: false
       skip_rollout:
         description: "이미지만 올리고 배포는 하지 않음"
         type: boolean
@@ -44,8 +49,14 @@ jobs:
         id: name
         run: |
           repo=$(printf '%s' "ghcr.io/${GITHUB_REPOSITORY}-server" | tr '[:upper:]' '[:lower:]')
-          echo "repo=$repo" >> "$GITHUB_OUTPUT"
           echo "image=$repo:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          # :latest는 main에서만 (다른 가지를 손으로 돌려도 운영 이름을 덮지 않게)
+          {
+            echo "tags<<EOF"
+            echo "$repo:${GITHUB_SHA}"
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "$repo:latest"; fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -58,9 +69,7 @@ jobs:
           file: 01_src/deploy/Dockerfile
           platforms: linux/amd64
           push: true
-          tags: |
-            ${{ steps.name.outputs.image }}
-            ${{ steps.name.outputs.repo }}:latest
+          tags: ${{ steps.name.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -74,7 +83,8 @@ jobs:
     concurrency:
       group: rollout-production
       cancel-in-progress: false
-    # 노드마다 드레인을 기다린다 (판 최대 약 55분 × 노드 수)
+    # 노드마다 드레인을 기다린다 (판 최대 약 55분). 전체는 ROLLOUT_BUDGET(270분)으로 rollout.sh가 나눠 줄이고,
+    # 30분은 이미지 받기·다시 만들기·준비 확인 몫. 작업이 취소·실패하면 rollout.sh가 드레인 중이던 노드의 드레인을 푼다
     timeout-minutes: 300
     env:
       HAS_TARGET: ${{ secrets.DEPLOY_GATEWAY != '' && secrets.DEPLOY_NODES != '' }}
@@ -116,6 +126,8 @@ jobs:
           GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
           DRAIN_TIMEOUT: ${{ inputs.drain_timeout || '3600' }}
+          ROLLOUT_BUDGET: "16200"
+          NO_DRAIN: ${{ inputs.no_drain && '1' || '' }}
         run: 01_src/deploy/rollout.sh nodes
       - name: SSH 키 지움
         if: always()

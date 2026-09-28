@@ -324,19 +324,75 @@ class ClusterLobbyTest {
     }
 
     @Test
-    void drainingNodeStillLetsFriendJoinAndCountsMatches() {
+    void drainClosesRoomsAndTellsHost() {
         Player host = enter(n1, true);
         n1.handle(host.c, createRoom(0));
         String code = (String) host.c.last("room_created").get("code");
         n1.startDrain(3_600_000);
-        assertEquals(1, n1.drainStatus(3_600_000).rooms());
+        assertEquals("ROOM_CLOSED", host.c.last("error").get("code"), "방장은 방을 다시 만든다");
+        assertNull(host.c.last("draining"));
+        assertEquals(0, n1.drainStatus(3_600_000).rooms());
+        assertNull(store.roomNode(code, now), "코드를 푼다");
         Player g = enter(n1, true);
         n1.handle(g.c, joinRoom(code));
-        assertNotNull(g.c.last("matched"), "드레인 중에도 이미 만든 방에는 들어간다");
+        assertEquals("ROOM_NOT_FOUND", g.c.last("error").get("code"), "드레인 중에는 들어가지 않는다");
+        n1.handle(host.c, createRoom(0));
+        assertEquals("", host.c.last("redirect").get("node"), "다른 노드에서 다시 만든다");
+    }
+
+    @Test
+    void drainingNodeCountsRunningMatches() {
+        Player host = enter(n1, true);
+        n1.handle(host.c, createRoom(0));
+        String code = (String) host.c.last("room_created").get("code");
+        Player g = enter(n1, true);
+        n1.handle(g.c, joinRoom(code));
+        assertNotNull(g.c.last("matched"));
+        n1.startDrain(3_600_000);
         Lobby.DrainStatus s = n1.drainStatus(3_600_000);
         assertEquals(1, s.matches());
         assertEquals(1, s.openResults(), "보상을 안 받은 판");
         assertEquals(0, n1.drainStatus(0).openResults(), "창 밖이면 세지 않는다");
+    }
+
+    @Test
+    void lastReadyNodeDrainingRefusesWithoutHops() {
+        n2.startDrain(0); // n2도 드레인 중: 받을 노드가 없다
+        Player a = enter(n1, true);
+        n1.handle(a.c, findRandom(0));
+        n1.startDrain(0);
+        assertEquals("DRAINING", a.c.last("error").get("code"), "헛걸음 redirect 없이");
+        assertNull(a.c.last("redirect"));
+        Player b = enter(n1, true);
+        n1.handle(b.c, findRandom(0));
+        assertEquals("DRAINING", b.c.last("error").get("code"));
+        n1.handle(b.c, createRoom(0));
+        assertNull(b.c.last("redirect"));
+        n2.stopDrain(0);
+        n1.sweep();
+        n1.handle(b.c, findRandom(0));
+        assertEquals("", b.c.last("redirect").get("node"), "받을 노드가 생기면 다시 옮긴다");
+    }
+
+    @Test
+    void sweepMovesNewClientToOldClientThatCannotMove() {
+        Player a = enter(n1, true);
+        n1.handle(a.c, findRandom(0)); // 먼저 온 새 클라이언트
+        now += 1000;
+        Player old = enter(n2, false);
+        n2.handle(old.c, findRandom(0)); // 늦게 온 옛 클라이언트: n2에서만 기다린다
+        assertEquals(1, n2.drainStatus(0).waiting());
+        n1.sweep();
+        assertNull(a.c.last("redirect"), "첫 sweep은 늦게 온 쪽을 기다린다");
+        n2.sweep();
+        n1.sweep();
+        Map<String, Object> r = a.c.last("redirect");
+        assertNotNull(r, "상대가 못 옮기면 먼저 온 쪽이 옮긴다");
+        assertEquals("n2", r.get("node"));
+        FakeClient a2 = reconnect(n2, a);
+        n2.handle(a2, find(0, (String) r.get("ticket"), 1));
+        assertNotNull(a2.last("matched"));
+        assertNotNull(old.c.last("matched"));
     }
 
     @Test

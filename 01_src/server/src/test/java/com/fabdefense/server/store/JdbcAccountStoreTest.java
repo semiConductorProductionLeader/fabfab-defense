@@ -190,6 +190,23 @@ class JdbcAccountStoreTest {
         assertEquals(1, store.dueAudits(200, 10).size());
     }
 
+    /** 248 §11-1: 재생 줄은 주인 노드(또는 주인 없음)만, 주인이 orphanBefore까지 안 집었으면 아무 노드나 */
+    @Test
+    void dueAuditsByOwner() {
+        store.addAudit(new com.fabdefense.server.game.AccountStore.Audit("o1", 0, "A", "queued", "sample", "{}",
+                "{}", "r", 0, 100, 50), "n1");
+        store.addAudit(new com.fabdefense.server.game.AccountStore.Audit("o2", 0, "A", "queued", "sample", "{}",
+                "{}", "r", 0, 110, 50));
+        assertEquals(List.of("o1", "o2"), ids(store.dueAudits(200, 10, "n1", 0)));
+        assertEquals(List.of("o2"), ids(store.dueAudits(200, 10, "n2", 0)), "남의 줄은 안 본다");
+        assertEquals(List.of("o1", "o2"), ids(store.dueAudits(200, 10, "n2", 100)), "주인이 오래 안 집음");
+        assertEquals(2, store.dueAudits(200, 10, "", 0).size(), "한 대 모드");
+    }
+
+    private static List<String> ids(List<com.fabdefense.server.game.AccountStore.Audit> l) {
+        return l.stream().map(x -> x.matchId()).toList();
+    }
+
     /** 248 §11-2: 로그인 nonce·표 — 계정마다 하나, 한 번만 쓰임, 만료 줄 지우기, 지운 계정 */
     @Test
     void authPendingRows() {

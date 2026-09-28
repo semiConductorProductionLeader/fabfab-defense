@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,8 @@ public class Lobby {
 
     /** sweep에서 목록에 없는 이 노드 줄을 지우기 전 기다림: 표를 넣고 대기열에 올리기 전의 짧은 틈 */
     static final long ORPHAN_MS = 30_000;
+    /** 드레인: 끝난 협동 판의 결과를 이만큼만 기다린다 (248 §4-5) */
+    static final long DRAIN_RESULT_GRACE_MS = 120_000;
     /** 랜덤 대기표 잡기 되풀이 (이 노드 표인데 기다리는 사람이 이미 떠난 경우) */
     private static final int TAKE_TRIES = 4;
 
@@ -82,6 +85,12 @@ public class Lobby {
     private final Cluster cluster;
     /** 드레인 중 (248 §8-1): 새 랜덤 대기·새 방을 받지 않는다 */
     private volatile boolean draining;
+    /** 드레인을 시작한 때 (판 장부 시계). 드레인 중이 아니면 Long.MAX_VALUE */
+    private volatile long drainSince = Long.MAX_VALUE;
+    /** 다른 노드가 새 대기·방을 받을 수 있다 (sweep마다 DB에서). 아니면 드레인 중 redirect 대신 바로 DRAINING */
+    private volatile boolean othersReady;
+    /** 지난 sweep에서 옮기지 못한 기다리는 표 (다음 sweep엔 나이 상관없이 옮긴다) */
+    private Set<String> stuckTickets = Set.of();
     /** 잠금 안에서 모은 DB 일 (표·방 코드 지우기) — 잠금 밖에서 한다 */
     private final ConcurrentLinkedQueue<Runnable> dbLater = new ConcurrentLinkedQueue<>();
 
@@ -111,6 +120,7 @@ public class Lobby {
         if (economy != null) {
             economy.onProfilePush(this::pushProfile);
         }
+        refreshNode(false);
     }
 
     /** 이 계정으로 로그인한 연결 모두에 (환불 회수 뒤 프로필, 246 §7). 로비 잠금 없이 */
@@ -128,8 +138,10 @@ public class Lobby {
 
     public void handle(Client c, JsonNode m) {
         State st = clients.computeIfAbsent(c, k -> new State());
+        boolean relay = false;
         try {
             String t = Messages.type(m);
+            relay = t.equals("turn") || t.equals("hash") || t.equals("ping");
             switch (t) {
                 case "ping" -> c.send(Messages.msg("pong"));
                 case "turn" -> relayTurn(c, st, Messages.turn(m));
@@ -178,7 +190,9 @@ public class Lobby {
             if (r != null) {
                 r.run();
             }
-            flushDb();
+            if (!relay) {
+                flushDb(); // 판 릴레이 스레드는 DB를 기다리지 않는다: 쌓은 쪽이 스스로 비운다 (sweep도 비운다)
+            }
         }
     }
 
@@ -434,6 +448,9 @@ public class Lobby {
     private void dropIfOver(Match match) {
         if (match.over()) {
             matches.remove(match.id());
+            if (economy != null) {
+                economy.book().ended(match.id());
+            }
         }
     }
 
@@ -717,7 +734,7 @@ public class Lobby {
 
     /** 드레인 중 새 대기·방: 옮길 수 있으면 게이트웨이로(드레인 안 한 노드), 아니면 DRAINING */
     private void refuseDraining(Client c, State st, int hop) {
-        if (canMove(st, hop)) {
+        if (canMove(st, hop) && othersReady) {
             redirect(c, "", null);
         } else {
             c.send(Messages.error("DRAINING"));
@@ -726,13 +743,34 @@ public class Lobby {
 
     /**
      * 드레인 시작 (248 §8-1): 새 랜덤 대기·새 방을 받지 않는다. 이 노드에서 기다리던 랜덤 대기는 다른 노드로 보내고
-     * (옛 클라이언트는 DRAINING), 판 밖 연결에 draining을 알린다. 판·재접속·결과·방 들어가기는 그대로.
+     * (다른 노드가 없거나 옛 클라이언트는 DRAINING), 친구를 기다리던 방은 닫고 방장에게 ROOM_CLOSED, 판 밖 연결에
+     * draining을 알린다. 판·재접속·결과는 그대로.
      */
     public DrainStatus startDrain(long resultWindowMs) {
+        draining = true;
+        refreshNode(true); // 다른 노드가 없으면 기다리던 사람·새 요청에 바로 DRAINING (헛걸음 redirect 없이)
         List<Waiting> moved = new ArrayList<>();
         List<Client> notify = new ArrayList<>();
+        List<Client> hosts = new ArrayList<>();
         synchronized (this) {
             draining = true;
+            if (drainSince == Long.MAX_VALUE && economy != null) {
+                drainSince = economy.book().now();
+            }
+            for (Map.Entry<String, Waiting> r : rooms.entrySet()) {
+                Waiting host = r.getValue();
+                State hs = clients.get(host.client());
+                if (hs != null) {
+                    hs.roomCode = null;
+                }
+                hosts.add(host.client());
+                if (cluster != null) {
+                    String code = r.getKey();
+                    String node = cluster.nodeId();
+                    dbLater.add(() -> cluster.store().releaseRoom(code, node));
+                }
+            }
+            rooms.clear();
             for (Deque<Waiting> q : queues.values()) {
                 moved.addAll(q);
             }
@@ -747,12 +785,16 @@ public class Lobby {
             }
             for (Map.Entry<Client, State> e : clients.entrySet()) {
                 State s = e.getValue();
-                if (s.match == null && s.route && moved.stream().noneMatch(w -> w.client() == e.getKey())) {
+                if (s.match == null && s.route && moved.stream().noneMatch(w -> w.client() == e.getKey())
+                        && !hosts.contains(e.getKey())) {
                     notify.add(e.getKey());
                 }
             }
         }
         flushDb();
+        for (Client h : hosts) {
+            h.send(Messages.error("ROOM_CLOSED")); // 방장은 다시 붙어 방을 새로 만든다 (다른 노드·다시 켠 뒤)
+        }
         for (Waiting w : moved) {
             moveAway(w);
         }
@@ -761,13 +803,14 @@ public class Lobby {
                 c.send(Messages.msg("draining", "node", cluster.nodeId()));
             }
         }
-        log.info("drain started: {} waiting moved, {} matches", moved.size(), matches.size());
+        log.info("drain started: {} waiting moved, {} rooms closed, {} matches", moved.size(), hosts.size(),
+                matches.size());
         return drainStatus(resultWindowMs);
     }
 
     /** 드레인으로 대기열에서 뺀 사람: 다른 노드의 열린 표로, 없으면 게이트웨이로, 옛 클라이언트는 DRAINING */
     private void moveAway(Waiting w) {
-        if (cluster == null || !w.route() || w.hop() >= cluster.maxHops()) {
+        if (cluster == null || !w.route() || w.hop() >= cluster.maxHops() || !othersReady) {
             w.client().send(Messages.error("DRAINING"));
             return;
         }
@@ -789,6 +832,8 @@ public class Lobby {
     /** 드레인 끝 (배포를 그만둘 때) */
     public DrainStatus stopDrain(long resultWindowMs) {
         draining = false;
+        drainSince = Long.MAX_VALUE;
+        refreshNode(false);
         log.info("drain stopped");
         return drainStatus(resultWindowMs);
     }
@@ -799,7 +844,8 @@ public class Lobby {
 
     public synchronized DrainStatus drainStatus(long resultWindowMs) {
         int waiting = queues.values().stream().mapToInt(Deque::size).sum();
-        return new DrainStatus(nodeId(), draining, matches.size(), economy.book().openCount(resultWindowMs),
+        return new DrainStatus(nodeId(), draining, matches.size(),
+                economy.book().openCount(resultWindowMs, DRAIN_RESULT_GRACE_MS, drainSince),
                 rooms.size(), waiting, clients.size());
     }
 
@@ -856,17 +902,43 @@ public class Lobby {
         long now = cluster.now();
         try {
             store.heartbeat(cluster.nodeId(), tickets, codes, now, cluster.claimTimeoutMs(), ORPHAN_MS);
+            refreshNode(true);
+            Set<String> stuck = new HashSet<>();
             if (!draining) {
                 for (Waiting w : movable) {
-                    ClusterStore.Ticket t = store.moveTo(w.version() + "|" + w.difficulty(), w.ticket(),
-                            cluster.nodeId(), false, now);
+                    String key = w.version() + "|" + w.difficulty();
+                    // 늦게 온 쪽이 옮긴다. 지난 sweep에도 못 옮겼으면 상대가 옮길 수 없는 연결(옛 클라이언트·hop 끝)이라
+                    // 나이 상관없이 옮긴다 (248 §5-4, 굶지 않게)
+                    ClusterStore.Ticket t = store.moveTo(key, w.ticket(), cluster.nodeId(), false, now);
+                    if (t == null && stuckTickets.contains(w.ticket())) {
+                        t = store.moveTo(key, w.ticket(), cluster.nodeId(), true, now);
+                    }
                     if (t != null) {
                         moveWaiting(w, t);
+                    } else {
+                        stuck.add(w.ticket());
                     }
                 }
             }
+            stuckTickets = stuck;
         } catch (RuntimeException e) {
             log.warn("cluster sweep: {}", e.toString());
+        }
+    }
+
+    /** DB에 이 노드 상태를 적고 (heartbeat면 다른 노드 상태도 읽는다). 잠금 밖 */
+    private void refreshNode(boolean read) {
+        if (cluster == null) {
+            return;
+        }
+        try {
+            long now = cluster.now();
+            cluster.store().nodeSeen(cluster.nodeId(), !draining, now);
+            if (read || draining) {
+                othersReady = cluster.store().otherReady(cluster.nodeId(), now);
+            }
+        } catch (RuntimeException e) {
+            log.warn("cluster node: {}", e.toString());
         }
     }
 

@@ -60,6 +60,8 @@ public final class JdbcAccountStore implements AccountStore {
                 + "not_before BIGINT NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, "
                 + "PRIMARY KEY (match_id, seat))");
         jdbc.execute("CREATE INDEX IF NOT EXISTS match_audits_due ON match_audits (status, not_before)");
+        // 판을 연 노드 (248 §11-1). 옛 DB에는 열을 더한다
+        jdbc.execute("ALTER TABLE match_audits ADD COLUMN IF NOT EXISTS node VARCHAR(32) DEFAULT '' NOT NULL");
         jdbc.execute("CREATE INDEX IF NOT EXISTS match_audits_account ON match_audits (account_id, created_at)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS account_flags ("
                 + "account_id VARCHAR(16) PRIMARY KEY, count INT NOT NULL, last_reason VARCHAR(64), "
@@ -322,11 +324,16 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public boolean addAudit(Audit a) {
+        return addAudit(a, "");
+    }
+
+    @Override
+    public boolean addAudit(Audit a, String node) {
         try {
             jdbc.update("INSERT INTO match_audits (match_id, seat, account_id, status, reason, claim, reward, recording, "
-                    + "attempts, not_before, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    + "attempts, not_before, created_at, updated_at, node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     a.matchId(), a.seat(), a.account(), a.status(), a.reason(), a.claim(), a.reward(), a.recording(),
-                    a.attempts(), a.notBefore(), a.createdAt(), a.createdAt());
+                    a.attempts(), a.notBefore(), a.createdAt(), a.createdAt(), node == null ? "" : node);
             return true;
         } catch (DuplicateKeyException e) {
             return false;
@@ -397,6 +404,16 @@ public final class JdbcAccountStore implements AccountStore {
     public List<Audit> dueAudits(long now, int limit) {
         return jdbc.query(AUDIT_COLS + "WHERE status IN ('queued', 'held', 'pair_wait') AND not_before <= ? "
                 + "ORDER BY not_before LIMIT ?", JdbcAccountStore::auditRow, now, limit);
+    }
+
+    @Override
+    public List<Audit> dueAudits(long now, int limit, String node, long orphanBefore) {
+        if (node == null || node.isEmpty()) {
+            return dueAudits(now, limit);
+        }
+        return jdbc.query(AUDIT_COLS + "WHERE status IN ('queued', 'held', 'pair_wait') AND not_before <= ? "
+                + "AND (node = '' OR node = ? OR not_before <= ?) ORDER BY not_before LIMIT ?",
+                JdbcAccountStore::auditRow, now, node, orphanBefore, limit);
     }
 
     @Override

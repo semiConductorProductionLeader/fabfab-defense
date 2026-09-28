@@ -74,6 +74,19 @@ class JdbcClusterStoreTest {
         assertEquals(new Ticket("a", "n1"), store.takeOrPut("k", "e", "n2", false, Scope.OTHERS, now + 4));
     }
 
+    /** 248 §8-1: 드레인 중 redirect는 받을 노드(ready·살아 있음)가 있을 때만 */
+    @Test
+    void otherReadyNodes() {
+        assertFalse(store.otherReady("n1", now), "아무도 없음");
+        store.nodeSeen("n1", true, now);
+        assertFalse(store.otherReady("n1", now), "자기는 세지 않는다");
+        store.nodeSeen("n2", false, now);
+        assertFalse(store.otherReady("n1", now), "드레인 중인 노드");
+        store.nodeSeen("n2", true, now + 1);
+        assertTrue(store.otherReady("n1", now + 1));
+        assertFalse(store.otherReady("n1", now + 2 + STALE), "꺼진 노드");
+    }
+
     @Test
     void staleRowsAreInvisibleAndSwept() {
         store.takeOrPut("k", "a", "n1", true, Scope.ANY, now);

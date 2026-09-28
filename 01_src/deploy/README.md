@@ -99,10 +99,12 @@ mkdir -p ~/fab/gateway && printf 'DOMAIN=api.<도메인>\n' > ~/fab/gateway/.env
 4. **Settings → Actions → General → Workflow permissions**: 기본(읽기)이면 된다. 이미지 올리기는 워크플로가 `packages: write`를 스스로 받는다.
 
 ## 3. 배포
-- **자동:** `main`에 푸시 → Actions `Deploy`: `CI`(서버 테스트·클라이언트 GUT·e2e) → 이미지 `ghcr.io/<소유자>/<저장소>-server:<커밋>`·`:latest` (linux/amd64) → `rollout.sh gateway` → `rollout.sh nodes`.
-- **수동:** Actions → Deploy → Run workflow (`drain_timeout` 초, `skip_rollout`).
-- 노드 하나의 순서 (`rollout.sh`, 248 §8-2): 새 이미지 받기 → **드레인**(`/readyz` 503, 새 판을 안 받음, 기다리던 사람은 다른 노드로) → 그 노드의 판·판 결과가 0이 될 때까지(최대 `DRAIN_TIMEOUT` 3600초) → 20초 → 새 이미지로 다시 만듦 → `/readyz` 200 → 밖에서 `wss://<도메인>/ws/n/<노드>` 악수 101. 실패하면 거기서 멈추고 뒤 노드는 옛 버전 그대로.
-- 판은 최대 약 55분이라, 판이 도는 중 배포하면 노드마다 그만큼 걸릴 수 있다. 급하면 `drain_timeout`을 줄인다 (그 노드의 남은 판은 잃는다).
+- **자동:** `main`에 푸시 → Actions `Deploy`: `CI`(서버 테스트·클라이언트 GUT·e2e) → 이미지 `ghcr.io/<소유자>/<저장소>-server:<커밋>`·`:latest` (linux/amd64, `:latest`는 main에서만) → `rollout.sh gateway` → `rollout.sh nodes`.
+- **수동:** Actions → Deploy → Run workflow (`drain_timeout` 초, `no_drain`, `skip_rollout`). PR은 `CI`만 돈다 (가지 푸시만으로는 돌지 않는다 — PR 없이 보려면 Actions → CI → Run workflow).
+- 노드 하나의 순서 (`rollout.sh`, 248 §8-2): 새 이미지 받기 → **드레인**(`/readyz` 503, 새 판을 안 받음, 기다리던 사람은 다른 노드로, **친구를 기다리던 방은 닫고 방장에게 "방을 다시 만들어 주세요"**) → 그 노드의 판·끝난 판의 결과·방이 0이 될 때까지 → 20초 더 기다린 뒤 다시 보고 → 새 이미지로 다시 만듦 → `/readyz` 200 → 밖에서 `wss://<도메인>/ws/n/<노드>` 악수 101. 실패하면 거기서 멈추고 뒤 노드는 옛 버전 그대로.
+- 판은 최대 약 55분이라, 판이 도는 중 배포하면 노드마다 그만큼 걸릴 수 있다 (노드마다 최대 `DRAIN_TIMEOUT` 3600초, Actions는 전체 270분(`ROLLOUT_BUDGET`)을 노드 수로 나눠 줄인다). 급하면 `drain_timeout`을 줄인다 (그 노드의 남은 판은 잃는다). 결과를 안 보내고 떠난 판은 2분 뒤 기다리지 않는다.
+- **중단해도 드레인이 남지 않는다:** 작업을 취소하거나 실패하면 `rollout.sh`가 바꾸던 노드의 드레인을 푼다. 그래도 남았으면(노드가 닿지 않았음) 노드 폴더에서 `./drain.sh DELETE`.
+- **처음 한 번 — 드레인이 없는 옛 이미지(248 전)에서 올릴 때:** 옛 서버에는 `/admin/drain`이 없어 드레인 시작이 실패하고 멈춘다. 그때는 수동 실행에서 `no_drain`을 켜고 한 번 (맥에서는 `NO_DRAIN=1`) — 드레인 없이 바로 바꾸므로 그 노드의 판은 잃는다. 판이 없는 때에 한다.
 - **맥에서 직접** (같은 스크립트):
   ```bash
   GATEWAY=ubuntu@<게이트웨이 IP> NODES="n1=10.0.0.11" SSH_KEY=~/.ssh/fab_deploy DOMAIN=api.<도메인> \
@@ -126,7 +128,7 @@ cd 01_src/server && tools/load_test.sh relay --pairs 5 --turns 200 --url wss://a
 노드 안에서 (`ssh -J ubuntu@<게이트웨이> ubuntu@<노드 사설 IP>`, `cd ~/fab/node`):
 ```bash
 docker compose logs -f server
-docker compose exec -T server sh -c 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/drain'   # 드레인 상태·판 수
+./drain.sh GET   # 드레인 상태·판 수 (rollout.sh가 올려 둔다. 토큰은 컨테이너 안에서만 — ps에 안 나온다)
 ```
 
 ## 6. 클라이언트
@@ -151,5 +153,5 @@ docker compose exec -T server sh -c 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" lo
   $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/purchases/google-poll'  # 구글 조회 곧바로
   ```
 - **정식 출시 뒤**: 노드마다 `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → 배포.
-- **드레인만 풀기** (배포를 멈췄을 때): `docker compose exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/drain'`.
+- **드레인만 풀기** (배포가 드레인을 남겼을 때): `./drain.sh DELETE`.
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.

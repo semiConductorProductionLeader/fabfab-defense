@@ -119,6 +119,9 @@ public class WsConfig implements WebSocketConfigurer {
                 GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
                 receiptVerifier(), verifyExecutor(), econ, audit);
         e.setRefundReviewThreshold(iap.refundReviewThreshold());
+        if (cluster.enabled()) {
+            e.setNode(cluster.nodeId()); // 재생 줄은 판을 연 노드가 먼저 집는다 (248 §11-1)
+        }
         return e;
     }
 

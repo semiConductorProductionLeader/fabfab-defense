@@ -53,6 +53,12 @@ public interface ClusterStore {
     void heartbeat(String node, Collection<String> tickets, Collection<String> codes, long now, long claimTimeoutMs,
             long orphanMs);
 
+    /** 노드 살아 있음 (248 §8-1): ready = 드레인 중이 아님. sweep마다·드레인 시작/끝에 */
+    void nodeSeen(String node, boolean ready, long now);
+
+    /** node 말고 새 대기·방을 받을 노드(ready, seen_at이 staleMs 안)가 있다 — 없으면 드레인 중 redirect는 헛걸음 */
+    boolean otherReady(String node, long now);
+
     /** 노드가 켜질 때: 이 노드 이름의 옛 줄을 모두 지운다 */
     void clearNode(String node);
 }

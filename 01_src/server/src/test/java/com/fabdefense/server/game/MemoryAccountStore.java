@@ -297,9 +297,34 @@ public class MemoryAccountStore implements AccountStore {
         return matchId + "#" + seat;
     }
 
+    /** 재생 줄의 판 노드 (248 §11-1) */
+    private final Map<String, String> auditNodes = new HashMap<>();
+
     @Override
     public synchronized boolean addAudit(Audit a) {
-        return audits.putIfAbsent(akey(a.matchId(), a.seat()), a) == null;
+        return addAudit(a, "");
+    }
+
+    @Override
+    public synchronized boolean addAudit(Audit a, String node) {
+        if (audits.putIfAbsent(akey(a.matchId(), a.seat()), a) != null) {
+            return false;
+        }
+        auditNodes.put(akey(a.matchId(), a.seat()), node == null ? "" : node);
+        return true;
+    }
+
+    @Override
+    public synchronized List<Audit> dueAudits(long now, int limit, String node, long orphanBefore) {
+        if (node == null || node.isEmpty()) {
+            return dueAudits(now, limit);
+        }
+        return audits.values().stream().filter(a -> AUDIT_DUE.contains(a.status()) && a.notBefore() <= now)
+                .filter(a -> {
+                    String n = auditNodes.getOrDefault(akey(a.matchId(), a.seat()), "");
+                    return n.isEmpty() || n.equals(node) || a.notBefore() <= orphanBefore;
+                })
+                .sorted(java.util.Comparator.comparingLong(Audit::notBefore)).limit(limit).toList();
     }
 
     @Override

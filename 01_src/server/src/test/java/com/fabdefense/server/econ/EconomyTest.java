@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.BadRequest;
 import com.fabdefense.server.game.FakeClient;
 import com.fabdefense.server.game.Meta;
@@ -1031,6 +1032,56 @@ class EconomyTest {
         assertEquals("DENIED", d.get("code"));
         assertEquals("DENIED", claimed("A", id, WIN).get("code"));
         assertEquals(g, gold(send("A", "{'id':5,'op':'mail_list'}")), "더 주지 않는다");
+    }
+
+    /** 248 §11-1: 다른 노드가 되돌린 줄은 이 노드 장부 자리가 몰라도 2배 DENIED (DB 줄을 본다) */
+    @Test
+    void doubleChecksAuditRowRevokedElsewhere() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        AccountStore.Audit a = store.audit(id, 0);
+        assertTrue(store.updateAudit(id, 0, a.status(), "revoked", "mismatch", null, 1, a.notBefore(), true, now));
+        assertEquals("DENIED",
+                send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}").get("code"));
+    }
+
+    /** 248 §11-1: 다른 노드가 지급한 보류 보상도 이 노드에서 2배를 볼 수 있다 (줄의 골드로) */
+    @Test
+    void doubleUsesRowGrantedElsewhere() {
+        audit = new AuditProperties(0, 0, 120000, 1, 0, 3, 500, 30000);
+        eco = economy(TestEcon.props());
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+        String id = soloMatch();
+        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        assertEquals("DENIED",
+                send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}").get("code"),
+                "보류 중에는 2배 없음");
+        long g0 = gold(send("A", "{'id':4,'op':'mail_list'}"));
+        AccountStore.Audit a = store.audit(id, 0);
+        assertTrue(store.updateAudit(id, 0, "held", "granted", a.reason(),
+                "{\"gold\":700,\"xp\":10,\"season\":0,\"items\":[],\"doubled\":0}", 1, a.notBefore(), true, now));
+        Map<String, Object> d = send("A", "{'id':5,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(true, d.get("ok"));
+        assertEquals(g0 + 700, gold(d));
+    }
+
+    /** 248 §11-1: 재생 줄은 판을 연 노드가 먼저, 주인이 AUDIT_ORPHAN_MS 넘게 안 집으면 다른 노드도 */
+    @Test
+    void auditsGoToOwningNodeFirst() {
+        audit = TestEcon.audit(1, 0);
+        manualExecutor = true;
+        eco = economy(TestEcon.props());
+        eco.setNode("n1");
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        Economy other = economy(TestEcon.props());
+        other.setNode("n2");
+        assertEquals(0, other.auditTick(), "주인이 살아 있으면 안 집는다");
+        now += Economy.AUDIT_ORPHAN_MS + 1;
+        assertEquals(1, other.auditTick(), "주인이 오래 안 집으면 집는다");
+        assertEquals(0, eco.auditTick(), "선점한 줄은 주인도 다시 안 집는다");
     }
 
     /** 최종 리뷰 M2: 포기인데 끝난 결과를 청구하면 보류 */

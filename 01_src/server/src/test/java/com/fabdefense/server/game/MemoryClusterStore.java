@@ -29,6 +29,8 @@ public final class MemoryClusterStore implements ClusterStore {
 
     final Map<String, Row> queue = new LinkedHashMap<>();
     final Map<String, Room> roomCodes = new LinkedHashMap<>();
+    /** 노드 → {ready 1/0, seen} */
+    final Map<String, long[]> nodes = new LinkedHashMap<>();
     final long staleMs;
 
     public MemoryClusterStore(long staleMs) {
@@ -130,6 +132,17 @@ public final class MemoryClusterStore implements ClusterStore {
         queue.values().removeIf(r -> (r.node.equals(node) && r.seen < now - orphanMs) || r.seen < now - staleMs);
         roomCodes.values().removeIf(r -> (r.node().equals(node) && r.seen() < now - orphanMs)
                 || r.seen() < now - staleMs);
+    }
+
+    @Override
+    public synchronized void nodeSeen(String node, boolean ready, long now) {
+        nodes.put(node, new long[] {ready ? 1 : 0, now});
+    }
+
+    @Override
+    public synchronized boolean otherReady(String node, long now) {
+        return nodes.entrySet().stream()
+                .anyMatch(e -> !e.getKey().equals(node) && e.getValue()[0] == 1 && e.getValue()[1] >= now - staleMs);
     }
 
     @Override

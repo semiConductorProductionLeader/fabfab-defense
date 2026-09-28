@@ -9,13 +9,16 @@
 #   SSH_KEY        개인 키 파일 (없으면 ssh 기본)          SSH_USER  노드 사용자 (기본 ubuntu)
 #   KNOWN_HOSTS    known_hosts 파일 (있으면 그것만 믿는다; 없으면 처음 보는 호스트를 받아 적는다)
 #   NODE_DIR       노드의 폴더 (기본 fab/node)            GATEWAY_DIR  게이트웨이 폴더 (기본 fab/gateway)
-#   DRAIN_TIMEOUT  판이 끝나길 기다리는 최대 초 (기본 3600)   DRAIN_GRACE  그 뒤 더 기다리는 초 (기본 20)
+#   DRAIN_TIMEOUT  노드마다 판이 끝나길 기다리는 최대 초 (기본 3600)   DRAIN_GRACE  판·방이 비고 더 기다린 뒤 다시 보는 초 (기본 20)
+#   ROLLOUT_BUDGET 전체 최대 초 (기본 0 = 없음): 노드마다 기다림을 남은 시간 ÷ 남은 노드로 줄인다 (CI 작업 시간 제한 안에 끝나게)
+#   NO_DRAIN=1     드레인 없이 바로 바꾼다 (드레인이 없는 옛 이미지에서 처음 올릴 때 한 번 — 남은 판은 잃는다)
 #   READY_TIMEOUT  새 서버가 준비될 때까지 최대 초 (기본 180)
 #   DOMAIN         있으면 배포 뒤 https://<DOMAIN>/ws/n/<노드> 악수(101)로 게이트웨이 → 노드 길을 본다 (CHECK_BASE로 바꿀 수 있다)
 #   GHCR_PULL_USER·GHCR_PULL_TOKEN  노드가 GHCR에서 받을 읽기 토큰 (없으면 노드에 이미 docker login 되어 있어야 한다)
 #   GATEWAY_NODES  게이트웨이 .env의 NODES (없으면 NODES에 :8080)
 #   LOCAL_ROOT     SSH 대신 이 폴더의 <노드>·gateway 폴더에서 돈다 (local_cluster_check.sh)   SKIP_PULL=1  이미지 받기 안 함
-# 비밀값은 명령줄·로그에 나오지 않는다 (set -x 안 씀, 토큰은 원격 bash의 표준 입력으로만).
+# 비밀값은 명령줄·로그에 나오지 않는다 (set -x 안 씀, 토큰은 원격 bash·curl의 표준 입력으로만).
+# 중단(Ctrl-C·CI 취소)·실패 때 드레인 중이던 노드는 드레인을 풀고 끝난다.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 MODE="${1:-}"
@@ -30,9 +33,10 @@ GATEWAY_DIR="${GATEWAY_DIR:-fab/gateway}"
 DRAIN_TIMEOUT="${DRAIN_TIMEOUT:-3600}"
 DRAIN_GRACE="${DRAIN_GRACE:-20}"
 READY_TIMEOUT="${READY_TIMEOUT:-180}"
+ROLLOUT_BUDGET="${ROLLOUT_BUDGET:-0}"
 LOCAL_ROOT="${LOCAL_ROOT:-}"
 CHECK_BASE="${CHECK_BASE:-${DOMAIN:+https://$DOMAIN}}"
-for v in DRAIN_TIMEOUT DRAIN_GRACE READY_TIMEOUT; do
+for v in DRAIN_TIMEOUT DRAIN_GRACE READY_TIMEOUT ROLLOUT_BUDGET; do
   [[ "${!v}" =~ ^[0-9]+$ ]] || { echo "${v}는 숫자여야 한다" >&2; exit 2; }
 done
 for v in NODE_DIR GATEWAY_DIR; do
@@ -40,7 +44,27 @@ for v in NODE_DIR GATEWAY_DIR; do
 done
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+CUR_NODE=""
+RUN_PID=""
+ROLLOUT_START=$(date +%s)
+# 중단·실패 때: 드레인한 채 남은 노드가 없게 그 노드의 드레인을 푼다 (다시 만든 뒤면 새 서버에 DELETE — 해가 없다)
+cleanup() {
+  local rc=$?
+  trap - EXIT INT TERM HUP
+  if [ -n "$RUN_PID" ]; then
+    killtree "$RUN_PID"
+    wait "$RUN_PID" 2>/dev/null || true
+    RUN_PID=""
+  fi
+  if [ -n "$CUR_NODE" ]; then
+    echo "중단: 노드 $CUR_NODE 드레인을 푼다" >&2
+    run_on "$CUR_NODE" "$NODE_DIR" "./drain.sh DELETE >/dev/null 2>&1 || echo '  풀지 못했다 — 노드 폴더에서 ./drain.sh DELETE' >&2" || true
+  fi
+  rm -rf "$WORK"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
 
 # 노드 목록: 이름 → 사설 IP
 NODE_IDS=()
@@ -86,11 +110,25 @@ run_on() {
 $3
 }
 __fab_run < /dev/null"
+  # 뒤에서 돌리고 wait: 앞에서 돌리면 bash가 자식이 끝날 때까지 중단 덫을 미룬다
   if [ -n "$LOCAL_ROOT" ]; then
-    (cd "$LOCAL_ROOT/$target" && bash -s) <<< "$script"
+    (cd "$LOCAL_ROOT/$target" && exec bash -s) <<< "$script" &
   else
-    ssh -F "$SSH_CFG" "fab-$target" "mkdir -p '$dir' && cd '$dir' && bash -s" <<< "$script"
+    ssh -F "$SSH_CFG" "fab-$target" "mkdir -p '$dir' && cd '$dir' && bash -s" <<< "$script" &
   fi
+  RUN_PID=$!
+  local rc=0
+  wait "$RUN_PID" || rc=$?
+  RUN_PID=""
+  return "$rc"
+}
+
+# 프로세스와 그 자식들에 TERM (부모 먼저: 자식 sleep이 끝나면 부모의 덫이 곧바로 돈다)
+killtree() {
+  local kids
+  kids=$(pgrep -P "$1" 2>/dev/null || true)
+  kill -TERM "$1" 2>/dev/null || true
+  for k in $kids; do killtree "$k"; done
 }
 
 # 파일들을 대상 폴더로
@@ -162,12 +200,17 @@ fi
 rollout_node() {
   local id=$1
   echo "== 노드 $id: $IMAGE"
-  put_on "$id" "$NODE_DIR" "$HERE/node/compose.yaml" "$HERE/node/node.env.example" "$HERE/backup.sh"
-  local NID="$id" SKIP="${SKIP_PULL:-}" PRUNE=""
+  put_on "$id" "$NODE_DIR" "$HERE/node/compose.yaml" "$HERE/node/node.env.example" "$HERE/node/drain.sh" \
+    "$HERE/backup.sh"
+  local NID="$id" SKIP="${SKIP_PULL:-}" PRUNE="" NO_DRAIN="${NO_DRAIN:-}" DT
   [ -z "$LOCAL_ROOT" ] && PRUNE=1
-  run_on "$id" "$NODE_DIR" "$(vars NID IMAGE SKIP PRUNE DRAIN_TIMEOUT DRAIN_GRACE READY_TIMEOUT GHCR_PULL_USER GHCR_PULL_TOKEN)
+  DT=$(drain_budget "$2")
+  echo "  판을 기다리는 최대 ${DT}초"
+  CUR_NODE="$id"
+  run_on "$id" "$NODE_DIR" "$(vars NID IMAGE SKIP PRUNE NO_DRAIN DT DRAIN_GRACE READY_TIMEOUT GHCR_PULL_USER GHCR_PULL_TOKEN)
 set -euo pipefail
 umask 077
+chmod +x drain.sh
 [ -f .env ] || { echo \"노드 \$NID: .env가 없다 (node.env.example로 만든다)\" >&2; exit 1; }
 grep -q '^ADMIN_TOKEN=..*' .env || { echo \"노드 \$NID: .env의 ADMIN_TOKEN이 비었다 — 드레인할 수 없다\" >&2; exit 1; }
 got=\$(sed -n 's/^NODE_ID=//p' .env | tail -1)
@@ -181,12 +224,17 @@ if [ -z \"\$SKIP\" ]; then
   fi
   docker compose pull -q server
 fi
-admin() {
-  docker compose exec -T server sh -c 'curl -fsS -X '\"\$1\"' -H \"X-Admin-Token: \$ADMIN_TOKEN\" http://127.0.0.1:8080/admin/drain'
-}
+admin() { ./drain.sh \"\$1\"; }
 num() { printf '%s' \"\$2\" | sed -n 's/.*\"'\"\$1\"'\":\\([0-9]*\\).*/\\1/p'; }
-if [ -n \"\$(docker compose ps -q --status running server)\" ]; then
-  s=\$(admin POST) || { echo \"노드 \$NID: 드레인을 시작하지 못했다 (옛 서버·토큰 확인)\" >&2; exit 1; }
+quiet() {
+  [ \"\$(num matches \"\$1\")\" = 0 ] && [ \"\$(num open_results \"\$1\")\" = 0 ] && [ \"\$(num rooms \"\$1\")\" = 0 ]
+}
+if [ -n \"\$NO_DRAIN\" ]; then
+  echo '  NO_DRAIN: 드레인 없이 바꾼다 (남은 판은 잃는다)'
+elif [ -n \"\$(docker compose ps -q --status running server)\" ]; then
+  s=\$(admin POST) || { echo \"노드 \$NID: 드레인을 시작하지 못했다 (토큰 확인. 드레인이 없는 옛 서버면 NO_DRAIN=1로 한 번)\" >&2; exit 1; }
+  # 여기서 끊기면(ssh가 닫힘·중단) 드레인을 푼다 — 노드가 새 판을 영영 안 받는 일이 없게 (rollout.sh 쪽에도 같은 덫)
+  trap 'admin DELETE >/dev/null 2>&1 || true; exit 1' HUP INT TERM PIPE
   echo \"  드레인 시작 \$s\"
   start=\$(date +%s)
   miss=0
@@ -197,17 +245,20 @@ if [ -n \"\$(docker compose ps -q --status running server)\" ]; then
       [ \$miss -ge 3 ] && { echo '  서버가 답하지 않는다 — 기다리지 않고 바꾼다'; break; }
     else
       miss=0
-      m=\$(num matches \"\$s\")
-      r=\$(num open_results \"\$s\")
-      [ \"\$m\" = 0 ] && [ \"\$r\" = 0 ] && { echo \"  판 없음 \$s\"; break; }
+      if quiet \"\$s\"; then
+        # 막 끝난 판의 결과가 도착하게 조금 더 — 그 뒤 다시 보고 그래도 비었으면 바꾼다
+        sleep \"\$DRAIN_GRACE\"
+        s=\$(admin GET 2>/dev/null) || s=''
+        if [ -z \"\$s\" ] || quiet \"\$s\"; then echo \"  판·방 없음 \$s\"; break; fi
+      fi
     fi
     el=\$(( \$(date +%s) - start ))
-    [ \$el -ge \$DRAIN_TIMEOUT ] && { echo \"  \${DRAIN_TIMEOUT}초 지남 — 남은 판을 두고 바꾼다 \$s\"; break; }
+    [ \$el -ge \$DT ] && { echo \"  \${DT}초 지남 — 남은 판을 두고 바꾼다 \$s\"; break; }
     [ \$(( el % 60 )) -lt 10 ] && echo \"  기다림 \${el}초 \$s\"
     sleep 10
   done
-  sleep \"\$DRAIN_GRACE\"
 fi
+trap - HUP INT TERM PIPE
 docker compose up -d --force-recreate server
 start=\$(date +%s)
 until [ \"\$(docker compose exec -T server curl -fs http://127.0.0.1:8080/readyz 2>/dev/null)\" = ready ]; do
@@ -221,7 +272,19 @@ done
 echo \"  준비됨 (\$(( \$(date +%s) - start ))초)\"
 if [ -n \"\$PRUNE\" ]; then docker image prune -af --filter until=168h >/dev/null 2>&1 || true; fi
 "
+  CUR_NODE=""
   check_route "$id"
+}
+
+# 이 노드가 판을 기다릴 최대 초: DRAIN_TIMEOUT, ROLLOUT_BUDGET이 있으면 남은 시간을 남은 노드 수로 나눈 것(노드마다 바꾸기 300초를 빼고)과 작은 쪽
+drain_budget() {
+  local left=$1 dt=$DRAIN_TIMEOUT rest
+  if [ "$ROLLOUT_BUDGET" -gt 0 ]; then
+    rest=$(( (ROLLOUT_START + ROLLOUT_BUDGET - $(date +%s) - 300 * left) / left ))
+    [ "$rest" -lt 0 ] && rest=0
+    [ "$rest" -lt "$dt" ] && dt=$rest
+  fi
+  echo "$dt"
 }
 
 case "$MODE" in
@@ -232,9 +295,13 @@ case "$MODE" in
     [ -n "${IMAGE:-}" ] || { echo "IMAGE가 필요하다" >&2; exit 2; }
     [[ "$IMAGE" =~ ^[a-z0-9][a-z0-9._/:@-]*$ ]] || { echo "IMAGE 모양이 틀림" >&2; exit 2; }
     want=("$@")
+    todo=()
     for id in "${NODE_IDS[@]}"; do
       if [ ${#want[@]} -gt 0 ] && [[ " ${want[*]} " != *" $id "* ]]; then continue; fi
-      rollout_node "$id"
+      todo+=("$id")
+    done
+    for i in "${!todo[@]}"; do
+      rollout_node "${todo[$i]}" $(( ${#todo[@]} - i ))
     done
     ;;
 esac

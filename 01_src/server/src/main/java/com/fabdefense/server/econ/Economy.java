@@ -399,7 +399,7 @@ public final class Economy {
         String key = auditKey(e.id, seat);
         if (reason != null) {
             store.addAudit(new AccountStore.Audit(e.id, seat, account, "held", reason, claimJson, "{}", rec, 0, now,
-                    now));
+                    now), auditNode);
             auditClients.put(key, c);
             log.info("match {} seat {} reward held: {}", e.id, seat, reason);
             return new Settled(locked(account, op.id(), p -> Outcome.fail("HELD")), null, true);
@@ -437,7 +437,8 @@ public final class Economy {
         // 지급은 이미 저장됐다: 줄 쓰기가 실패해도 장부에 보상을 남겨 다시 보냄이 또 지급하지 않게 (최종 리뷰 I1)
         try {
             store.addAudit(new AccountStore.Audit(e.id, seat, account, status, why, claimJson,
-                    rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now));
+                    rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now),
+                    auditNode);
             if (!status.equals("done")) {
                 auditClients.put(key, c);
             }
@@ -625,7 +626,8 @@ public final class Economy {
     public int auditTick() {
         long now = nowMs.getAsLong();
         int started = 0;
-        for (AccountStore.Audit a : store.dueAudits(now, AUDIT_BATCH)) {
+        // 여러 노드: 판을 연 노드가 먼저 (그 노드 장부에 자리 보상·2배·받을 연결이 있다). 주인이 오래 안 집으면 아무 노드나
+        for (AccountStore.Audit a : store.dueAudits(now, AUDIT_BATCH, auditNode, now - AUDIT_ORPHAN_MS)) {
             String key = auditKey(a.matchId(), a.seat());
             if (!inFlight.add(key)) {
                 continue;
@@ -668,6 +670,15 @@ public final class Economy {
     }
 
     static final int AUDIT_BATCH = 64;
+    /** 주인 노드가 이만큼 넘게 안 집은 줄은 다른 노드도 집는다 (248 §11-1) */
+    static final long AUDIT_ORPHAN_MS = 10 * 60_000;
+    /** 이 노드 이름 (재생 줄 주인). 한 대 모드면 "" */
+    private volatile String auditNode = "";
+
+    /** 여러 노드 (248 §11-1): 재생 줄에 적을 이 노드 이름 */
+    public void setNode(String node) {
+        this.auditNode = node == null ? "" : node;
+    }
     /** 재생 선점 시간 = 재생 제한 시간 + 이만큼 (248 §11-1) */
     static final long AUDIT_LEASE_SLACK_MS = 60_000;
 
@@ -919,17 +930,25 @@ public final class Economy {
         String day = day(nowSec());
         long[] extraGold = {0};
         Map<String, Object> reply = locked(account, op.id(), p -> {
+            // 재생 줄이 DB의 진실 (248 §11-1): 다른 노드가 되돌리거나 보류를 지급했을 수 있다 — 메모리 자리만 믿지 않는다
+            AccountStore.Audit row = store.audit(e.id, seat);
+            String st = row == null ? "" : row.status();
             synchronized (e) {
-                if (s.reward == null || s.reward.gold() <= 0 || s.revoked) {
-                    return Outcome.fail("DENIED");
-                }
                 if (s.doubled != null) {
                     return Outcome.same(Map.of("reward", s.doubled.toMap(), "items", List.of()));
+                }
+                long base = s.reward == null ? 0 : s.reward.gold();
+                if (s.reward == null && st.equals("granted")) {
+                    base = JSON.readTree(row.reward()).path("gold").asLong(0);
+                }
+                if (base <= 0 || s.revoked || st.equals("revoked") || st.equals("rejected") || st.equals("held")
+                        || (st.equals("error") && s.reward == null)) {
+                    return Outcome.fail("DENIED");
                 }
                 if (MetaRules.grantAd(p, data, "double_reward", day, rng) == null) {
                     return Outcome.fail("DENIED");
                 }
-                MetaRules.Reward extra = new MetaRules.Reward(s.reward.gold(), 0);
+                MetaRules.Reward extra = new MetaRules.Reward(base, 0);
                 MetaRules.applyReward(p, data, nowSec(), extra, false);
                 s.doubled = extra;
                 extraGold[0] = extra.gold();

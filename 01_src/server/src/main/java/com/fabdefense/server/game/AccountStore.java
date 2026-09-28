@@ -145,6 +145,14 @@ public interface AccountStore {
     /** 이미 있으면 false */
     boolean addAudit(Audit a);
 
+    /**
+     * 여러 노드 (248 §11-1): 판을 연 노드 이름과 함께 적는다. 재생은 그 노드가 먼저 한다 — 판 장부(자리 보상·2배·
+     * 받을 연결)가 그 노드 메모리에 있다. 한 대 모드면 node "" (아무 노드나)
+     */
+    default boolean addAudit(Audit a, String node) {
+        return addAudit(a);
+    }
+
     /** 없으면 null */
     Audit audit(String matchId, int seat);
 
@@ -163,6 +171,14 @@ public interface AccountStore {
 
     /** not_before ≤ now이고 기다리는 상태(AUDIT_DUE)인 줄, not_before 순 limit개 */
     List<Audit> dueAudits(long now, int limit);
+
+    /**
+     * 이 노드가 재생할 줄 (248 §11-1): 노드가 비었거나 이 노드 것, 또는 not_before ≤ orphanBefore (주인 노드가 오래
+     * 집지 않음 — 없어졌거나 멈춤). node가 비면 dueAudits와 같다
+     */
+    default List<Audit> dueAudits(long now, int limit, String node, long orphanBefore) {
+        return dueAudits(now, limit);
+    }
 
     /** 이 계정의 since(밀리초) 이후 줄 수 (하루 판 수) */
     int auditsSince(String account, long since);

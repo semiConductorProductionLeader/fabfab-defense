@@ -37,6 +37,8 @@ public final class JdbcClusterStore implements ClusterStore {
                 + "code VARCHAR(16) PRIMARY KEY, node_id VARCHAR(32) NOT NULL, created_at BIGINT NOT NULL, "
                 + "seen_at BIGINT NOT NULL)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS room_codes_node ON room_codes (node_id)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS cluster_nodes (node_id VARCHAR(32) PRIMARY KEY, "
+                + "ready BOOLEAN NOT NULL, seen_at BIGINT NOT NULL)");
     }
 
     /** 잠금 줄은 트랜잭션 밖에서 넣는다 (PostgreSQL은 트랜잭션 안의 키 겹침 오류가 트랜잭션을 깨뜨린다) */
@@ -174,6 +176,24 @@ public final class JdbcClusterStore implements ClusterStore {
         // 꺼진 노드의 줄
         jdbc.update("DELETE FROM match_queue WHERE seen_at < ?", now - staleMs);
         jdbc.update("DELETE FROM room_codes WHERE seen_at < ?", now - staleMs);
+    }
+
+    @Override
+    public void nodeSeen(String node, boolean ready, long now) {
+        if (jdbc.update("UPDATE cluster_nodes SET ready = ?, seen_at = ? WHERE node_id = ?", ready, now, node) == 0) {
+            try {
+                jdbc.update("INSERT INTO cluster_nodes (node_id, ready, seen_at) VALUES (?, ?, ?)", node, ready, now);
+            } catch (DuplicateKeyException e) {
+                jdbc.update("UPDATE cluster_nodes SET ready = ?, seen_at = ? WHERE node_id = ?", ready, now, node);
+            }
+        }
+    }
+
+    @Override
+    public boolean otherReady(String node, long now) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM cluster_nodes WHERE node_id <> ? AND ready "
+                + "AND seen_at >= ?", Integer.class, node, now - staleMs);
+        return n != null && n > 0;
     }
 
     @Override

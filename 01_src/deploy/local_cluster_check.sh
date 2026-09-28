@@ -115,7 +115,7 @@ echo "== 릴레이 봇 5판"
 grep -q "통과" "$WORK/relay.txt" && echo "통과: 릴레이 5판" || { echo "실패: 릴레이"; tail -20 "$WORK/relay.txt"; fail=1; }
 
 echo "== 드레인"
-admin() { dc n1 exec -T server sh -c 'curl -s -X '"$1"' -H "X-Admin-Token: $ADMIN_TOKEN" http://127.0.0.1:8080/admin/drain'; }
+admin() { (cd "$WORK/n1" && ./drain.sh "$1"); }
 echo "  $(admin POST)"
 check "n1 /readyz 503" "$(dc n1 exec -T server curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" "503"
 sleep 5
@@ -131,6 +131,16 @@ sed 's/^/  /' "$WORK/rollout.txt"
 grep -q "준비됨" "$WORK/rollout.txt" && grep -q "악수 101" "$WORK/rollout.txt" && echo "통과: rollout n1" \
   || { echo "실패: rollout n1"; fail=1; }
 check "다시 만든 n1은 드레인이 풀림" "$(python3 cluster-check/ws_probe.py "$WS/n/n1" | tr -d ' ')" "n1"
+
+echo "== 배포를 중간에 끊으면 드레인을 푼다"
+DRAIN_GRACE=30 "$DEPLOY_DIR/rollout.sh" nodes n1 > "$WORK/abort.txt" 2>&1 &
+rp=$!
+for _ in $(seq 1 60); do grep -q "드레인 시작" "$WORK/abort.txt" && break; sleep 1; done
+check "끊기 전 n1 /readyz 503" "$(dc n1 exec -T server curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" "503"
+kill -TERM "$rp"
+wait "$rp" || true
+sed 's/^/  /' "$WORK/abort.txt"
+check "끊은 뒤 n1 /readyz 200 (드레인 풀림)" "$(dc n1 exec -T server curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" "200"
 
 [ $fail = 0 ] && echo "모두 통과" || echo "실패 있음 (로그: 확인 중에만 $WORK)"
 exit $fail

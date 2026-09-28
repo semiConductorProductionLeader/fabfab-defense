@@ -472,17 +472,66 @@ func test_meta_result_gets_connection_node() -> void:
 	assert_eq(calls[0][1]["node"], "n4")
 
 
-## 노드에 닿지 못함: 고정은 바로 풀고, 요청 노드는 NODE_GIVE_UP번째에 버린다
-func test_unreachable_request_node_given_up_after_tries() -> void:
+## 노드 주소가 안 열리고(열리기 전에 닫힘) 새 연결도 안 열린다
+func _fail_open() -> void:
+	_conn().fake_opened = false
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm._retry_at = 0
+
+
+## 248 §7-3: 노드에 닿지 못함 — 게이트웨이(기본 주소)에는 닿는데 노드가 안 열리기를 NODE_GIVE_UP번 하면 노드를 버린다
+func test_unreachable_request_node_given_up_when_gateway_answers() -> void:
 	_boot()
 	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL + "/n/n5")
+	_fail_open()
 	for i in ServerMeta.NODE_GIVE_UP:
 		sm.advance(0.016)
-		assert_eq(_conn().url, URL + "/n/n5", "시도 %d" % i)
-		_conn().fake_opened = false
-		_conn().simulate_close()
+		assert_eq(_conn().url, URL, "게이트웨이에 닿는지 먼저 (%d)" % i)
+		assert_false(_types(_conn()).has("meta"), "판 결과는 확인 연결로 보내지 않는다")
+		_conn().push({"t": "welcome", "node": "n1"})
 		sm.advance(0.016)
 		sm._retry_at = 0
+		sm.advance(0.016)
+		assert_eq(_conn().url, URL + "/n/n5", "다시 노드로 (%d)" % i)
+		_fail_open()
 	sm.advance(0.016)
 	assert_eq(_conn().url, URL, "노드를 버리고 기본 주소로")
+	assert_eq(_last_sent()["op"], "match_result")
+
+
+## 망이 끊긴 동안(게이트웨이도 안 열림)은 몇 번이 실패해도 판 노드를 버리지 않는다
+func test_offline_never_gives_up_request_node() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	_fail_open()
+	for i in ServerMeta.NODE_GIVE_UP * 3:
+		sm.advance(0.016)
+		assert_eq(_conn().url, URL)
+		_fail_open()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome", "node": "n1"})  # 망이 돌아왔다
+	sm.advance(0.016)
+	sm._retry_at = 0
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL + "/n/n5", "판 노드로 다시")
+	_conn().push({"t": "welcome", "node": "n5"})
+	sm.advance(0.016)
+	assert_eq(_last_sent()["op"], "match_result")
+	assert_eq(sm._node_fail, 0)
+
+
+## 확인 연결이 마침 그 노드로 갔으면 (잠깐 끊겼던 것) 그 연결로 보낸다
+func test_probe_landing_on_request_node_sends_there() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	_fail_open()
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL)
+	_conn().push({"t": "welcome", "node": "n5"})
+	sm.advance(0.016)
 	assert_eq(_last_sent()["op"], "match_result")
