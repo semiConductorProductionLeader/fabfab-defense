@@ -12,6 +12,8 @@ signal quit_requested
 signal rejoined(result: Dictionary)
 ## 계정을 지웠다 (240 §3-4): 앱이 타이틀로 간다
 signal account_deleted
+## 로그아웃했다 (252 §3-4): 앱이 타이틀로 간다 (시작 로그인 판)
+signal logged_out
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
@@ -221,6 +223,7 @@ func _init(p_ctx: MetaContext) -> void:
 			busy.show_busy(tr("BUSY_RESTORE"), Callable(), busy.hide_busy))
 	settings.link_requested.connect(_link_account)
 	settings.delete_account_requested.connect(_ask_delete_account)
+	settings.logout_requested.connect(_ask_logout)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	battle_tab.attendance_pressed.connect(attendance.open)
@@ -270,6 +273,17 @@ func _delete_account() -> void:
 			account_deleted.emit()
 		else:
 			toast.show_text(tr("ACCOUNT_DELETE_FAIL")))
+
+
+## 로그아웃 (252 §3-4): 확인 한 번 → 서버를 기다리지 않고 바로. 성공이면 logged_out, 실패(BUSY 등)면 알림
+func _ask_logout() -> void:
+	confirm.ask(tr("LOGOUT_CONFIRM"), func() -> void:
+		ctx.logout(func(res: Dictionary) -> void:
+			if res["ok"]:
+				settings.close()
+				logged_out.emit()
+			else:
+				toast.show_text(tr("LOGOUT_FAIL"))))
 
 
 func _build_top_bar() -> void:
