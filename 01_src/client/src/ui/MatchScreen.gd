@@ -286,6 +286,7 @@ func _ensure_built() -> void:
 	move_child(sground, actors.get_index())
 	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
 	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
+	FactoryDeco.pcb_fill(dock)
 	dock_stripe = FactoryDeco.hazard_strip(self, dock.position, SCREEN.x)
 	wave_track = WaveTrack.new()
 	add_child(wave_track)

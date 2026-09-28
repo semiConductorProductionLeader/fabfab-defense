@@ -1186,5 +1186,17 @@
   },
   "tool": "create_image_pixen",
   "note": "9x (183 §4) 후보"
+ },
+ {
+  "out": "tools/art/raw_map/match_pcb_raw.png",
+  "args": {
+   "description": "seamless mint green printed circuit board texture, pastel mint PCB with faint lighter mint circuit traces and small gold solder dots, soft low contrast background pattern, flat front view, cute clean style",
+   "width": 360,
+   "height": 192,
+   "detail": "low detail",
+   "outline": "lineless"
+  },
+  "tool": "create_image_pixen",
+  "note": "뒤처리: make_match_pcb.py → assets/sprites/bg/match_pcb.png (43 §4 뒤 바뀜)"
  }
 ]

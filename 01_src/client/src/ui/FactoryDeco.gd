@@ -30,3 +30,20 @@ static func hazard_strip(parent: Node, pos: Vector2, width: float, tex: Texture2
 	r.size = Vector2(width, HAZARD_H) / PIXEL
 	parent.add_child(r)
 	return r
+
+
+## 판 화면 받침(아래 보관함·버튼 뒤, 위 HUD 띠)을 회로기판 무늬로 덮는다 (43 §4 뒤 바뀜). 판 크기가 바뀌면 따라간다. 텍스처가 없으면 null
+static func pcb_fill(panel: Control, tex: Texture2D = texture("res://assets/sprites/bg/match_pcb.png")) -> TextureRect:
+	if tex == null:
+		return null
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE  # 그림보다 작은 판(HUD 띠)도 그 크기로
+	r.stretch_mode = TextureRect.STRETCH_TILE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.scale = Vector2(PIXEL, PIXEL)
+	r.size = panel.size / PIXEL
+	panel.add_child(r)
+	panel.resized.connect(func() -> void: r.size = panel.size / PIXEL)
+	return r

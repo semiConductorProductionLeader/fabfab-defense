@@ -47,6 +47,8 @@ var speed_button: Button
 var menu_button: Button
 ## 재접속 대기 줄 (구현사항 11 §9): HUD 바로 아래
 var status_label: Label
+## 바탕 회로기판 무늬 (텍스처가 없으면 null)
+var pcb: TextureRect
 ## HUD 아래 경고 줄무늬 (구현사항 45 §4-1). 텍스처가 없으면 null
 var stripe: TextureRect
 
@@ -57,6 +59,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# 바탕은 위로 TOP_BLEED 더 칠한다: 노치·상태 표시줄 여백까지 HUD 민트가 이어진다 (203 §13)
 	bg_panel = UiKit.panel(self, Vector2(0, -TOP_BLEED), size + Vector2(0, TOP_BLEED), UiTheme.PANEL)
+	pcb = FactoryDeco.pcb_fill(bg_panel)
 	stripe = FactoryDeco.hazard_strip(self, Vector2(0, size.y), size.x)
 	wave_chip = _chip(0, "wave")
 	wave_label = _chip_label(wave_chip, FONT)
