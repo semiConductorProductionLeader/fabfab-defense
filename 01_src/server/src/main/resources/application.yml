@@ -52,6 +52,10 @@ iap:
   google-service-account-file: ${IAP_GOOGLE_SERVICE_ACCOUNT_FILE:}
   # 라이선스 테스터 구매(purchaseType 0)를 받나. 출시 뒤 false로 막을 수 있다
   google-test-purchases: ${IAP_GOOGLE_TEST_PURCHASES:true}
+  # 환불 회수 (246 §9·§11): 구글 무효 구매 조회 간격 ms (0 = 끔, 서비스 계정이 없어도 꺼짐). 애플은 알림 끝점 /iap/apple/notifications
+  google-voided-poll-ms: ${IAP_GOOGLE_VOIDED_POLL_MS:10800000}
+  # 이 환불 횟수부터 "refund review" 경고 로그 (자동 정지는 없다)
+  refund-review-threshold: ${IAP_REFUND_REVIEW_THRESHOLD:3}
 admin:
   # 운영자 우편 (179 §3). 환경 변수 ADMIN_TOKEN으로만 준다. 비면 /admin/** 은 모두 404
   token: ${ADMIN_TOKEN:}

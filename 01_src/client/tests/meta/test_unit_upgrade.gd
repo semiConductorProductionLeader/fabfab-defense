@@ -95,3 +95,16 @@ func test_bonus_lines_reached() -> void:
 	var si := UnitUpgrade.bonus_lines(meta, _u("silicon"), 1)
 	assert_eq(si[1], {"level": 8, "kind": "skill", "bp": 0, "reached": false, "skill_id": "silicon_refine"})
 	assert_eq(si[3], {"level": 16, "kind": "power", "bp": 2000, "reached": false})
+
+
+## 246 §4-2: 비용 0인 재화는 음수여도 막지 않는다 (서버 MetaRules.lacks와 같음)
+func test_negative_balance_blocks_only_needed_currency() -> void:
+	p.gold = 100000
+	p.cards["silicon"] = 1000
+	p.cores = -5
+	assert_true(UnitUpgrade.can_upgrade(p, meta, _u("silicon")), "코어 비용 0")
+	assert_false(UnitUpgrade.can_upgrade(p, meta, _u("server")), "코어 필요")
+	p.gold = -1
+	assert_false(UnitUpgrade.can_upgrade(p, meta, _u("silicon")))
+	assert_true(UnitUpgrade.lacks(-1, 1))
+	assert_false(UnitUpgrade.lacks(-1, 0))

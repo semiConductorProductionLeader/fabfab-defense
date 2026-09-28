@@ -69,6 +69,15 @@ cd 01_src/server && tools/load_test.sh relay --pairs 5 --turns 200 --url wss://<
 - **계정 삭제 요청** (240, 메일로 온 앱 밖 요청): `docker compose -f compose.prod.yaml exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'` → `{"deleted":…}`면 끝, 404면 없는 계정. 먼저 요청 메일 주소로 확인 답장을 받은 뒤 지우고(계정 ID만으로 남이 요청하는 것을 막는다), 7일 안에 끝냈다고 답장한다.
   (`--list`, `--delete <id>`도 같은 식. 토큰은 컨테이너 환경에 이미 있다)
 - **애플 토큰 폐기** (244): Sign in with Apple 키(Key ID `H63J7UCGSY`, 팀 `DSA4DYT4R4` — 서버 기본값)의 `.p8`을 `secrets/apple_signin.p8`에 둔다 (맥에서 `scp 01_src/signing/apple_signin.p8 <VM>:~/fab/deploy/secrets/`, `chmod 644`) → `up -d`. 키를 새로 만들면 `.env`의 `AUTH_APPLE_KEY_ID`를 바꾼다. 로그에 `애플 토큰 폐기: 켬`이 보이면 된다. 계정 삭제 때 `apple token revoked n/m`이 찍힌다.
+- **환불 회수** (246): 애플은 앱스토어 커넥트 → 앱 → 앱 정보 → App Store Server Notifications에서 **Production·Sandbox 서버 URL 모두** `https://<도메인>/iap/apple/notifications`, **버전 2**. 확인: 샌드박스 환불 또는 "테스트 알림" 뒤 로그 `apple notification TEST`. 구글은 서버가 `IAP_GOOGLE_VOIDED_POLL_MS`(기본 3시간)마다 무효 구매를 조회한다 — 로그 `구글 무효 구매 조회: 켬`, `google voided poll: n voided`. 회수는 `purchase revoked …`, 같은 계정 환불이 3번을 넘으면 `refund review …` 경고(자동 정지 없음 — 보고 판단).
+  운영자 도구 (토큰은 컨테이너 환경에 있다):
+  ```bash
+  A='docker compose -f compose.prod.yaml exec -T server sh -c'
+  $A 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" "localhost:8080/admin/purchases?account=<계정 ID>"'       # 결제·회수·환불 횟수
+  $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -d "{\"tx\":\"<거래 키>\",\"reason\":\"chargeback\"}" localhost:8080/admin/purchases/revoke'
+  $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -d "{\"tx\":\"<거래 키>\"}" localhost:8080/admin/purchases/restore'
+  $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/purchases/google-poll'  # 구글 조회 곧바로
+  ```
 - **정식 출시 뒤**: `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → `up -d`.
 - **테스트 DB → 출시 관리형 DB** (238 §13): `.env`에서 `COMPOSE_PROFILES` 줄을 지우고 `DB_URL`을 관리형 DB 엔드포인트로 바꾼 뒤 `up -d`. 테스트 데이터는 옮기지 않는 것이 기본(새로 시작). 옮겨야 하면 `backup.sh` 덤프를 `pg_restore`로 관리형 DB에 넣는다.
 - **백업**: `backup.sh`는 서버 안 db 컨테이너일 때만 덤프한다. 관리형 DB는 Lightsail 자동 백업(7일, 시점 복구)을 쓴다.
