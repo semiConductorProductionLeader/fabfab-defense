@@ -17,8 +17,6 @@ concurrency:
 
 env:
   GODOT_VERSION: "4.7.2"
-  # 클라이언트 테스트는 한국어 문구를 기대한다 (맥 개발 기기가 한국어). 리눅스 Godot는 LANG으로 기기 언어를 정한다
-  LANG: ko_KR.UTF-8
 
 jobs:
   server:
@@ -47,6 +45,10 @@ jobs:
     name: 클라이언트 GUT
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # 클라이언트 테스트는 한국어 문구를 기대한다 (맥 개발 기기가 한국어). 리눅스 Godot는 LANG으로 기기 언어를 정한다.
+    # 워크플로 전체에 걸면 서버 테스트의 내장 Postgres initdb가 러너에 없는 ko_KR 로케일로 실패한다
+    env:
+      LANG: ko_KR.UTF-8
     steps:
       - uses: actions/checkout@v5
       - name: Godot 캐시
@@ -73,6 +75,10 @@ jobs:
     needs: [server, client]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    # 클라이언트 테스트는 한국어 문구를 기대한다 (맥 개발 기기가 한국어). 리눅스 Godot는 LANG으로 기기 언어를 정한다.
+    # 워크플로 전체에 걸면 서버 테스트의 내장 Postgres initdb가 러너에 없는 ko_KR 로케일로 실패한다
+    env:
+      LANG: ko_KR.UTF-8
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
