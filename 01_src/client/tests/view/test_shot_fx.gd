@@ -123,7 +123,7 @@ func test_every_style_lifecycle_returns_to_zero() -> void:
 
 ## 빔: 닿은 뒤에도 사라지는 동안(BEAM_FADE) 목록에 있고, 그 뒤 없어진다 (새지 않음)
 func test_beam_fades_then_frees() -> void:
-	for id in ["gpu", "copper", "indium", "cpu", "diode"]:
+	for id in ["gpu", "copper", "cpu"]:
 		fx.clear()
 		fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, id)
 		fx.advance(ShotFx.FLIGHT_SEC + 0.001)
@@ -144,12 +144,33 @@ func test_beam_front_grows_then_reaches_target() -> void:
 	assert_almost_eq(fx.shot_pos(0).x, 300.0, 0.5, "닿는 때에 대상")
 
 
-## 관통 선은 대상 너머로 over px 더 뻗는다
-func test_pierce_beam_overshoots() -> void:
-	fx.shoot(Vector2.ZERO, Vector2(300, 0), 2, null, 1, 1, "diode")
-	fx.advance(ShotFx.FLIGHT_SEC)
-	# 236 §11: 관통 길이는 over × OVER_K (차분하게)
-	assert_almost_eq(fx.shot_pos(0).x, 300.0 + float(ShotStyles.style("diode")["over"]) * ShotFx.OVER_K, 0.5)
+## 236 §12: 짧은 토막 선 — 날아가는 동안 길이가 seg를 넘지 않고, 닿은 뒤에는 꼬리가 대상으로 따라 들어간다
+func test_bolt_is_short_and_retracts() -> void:
+	for id in ["gpu", "copper", "cpu"]:
+		fx.clear()
+		fx.shoot(Vector2.ZERO, Vector2(400, 0), 3, null, 1, 1, id)
+		var seg := float(ShotStyles.style(id)["seg"])
+		fx.advance(ShotFx.FLIGHT_SEC * 0.5)
+		var pts := fx.beam_points(fx._shots[0])
+		var span := pts[0].distance_to(pts[pts.size() - 1])
+		assert_lte(span, seg + 0.5, "%s 토막 길이 ≤ seg" % id)
+		assert_gt(span, seg * 0.5, "%s 토막이 보인다" % id)
+		assert_gt(pts[0].x, 100.0, "%s 꼬리도 유닛을 떠났다 (긴 선 아님)" % id)
+		fx.advance(ShotFx.FLIGHT_SEC * 0.5 + ShotFx.BEAM_FADE * 0.6)
+		pts = fx.beam_points(fx._shots[0])
+		if pts.size() >= 2:
+			assert_lt(pts[0].distance_to(pts[pts.size() - 1]), seg * 0.5, "%s 닿은 뒤 줄어든다" % id)
+
+
+## 236 §12: 관통 탄은 대상에서 멈춘다 (너머로 늘어나지 않음)
+func test_pierce_shot_stops_at_target() -> void:
+	for id in ["diode", "drone", "supercomp", "indium"]:
+		fx.clear()
+		fx.shoot(Vector2.ZERO, Vector2(300, 0), 2, null, 1, 1, id)
+		fx.advance(ShotFx.FLIGHT_SEC - 0.0005)
+		assert_almost_eq(fx.shot_pos(0).x, 300.0, 2.0, id)
+		fx.advance(0.001)
+		assert_eq(fx.shot_count(), 0, "%s 닿으면 끝 (지나가지 않음)" % id)
 
 
 ## 빔도 대상이 움직이면 따라가고, 없어지면 마지막 자리
@@ -169,7 +190,7 @@ func test_beam_follows_target_and_keeps_last_spot() -> void:
 ## 줄지은 탄(copies)·관통 탄(over)은 마지막 것이 끝날 때까지 남고, 그 뒤 없어진다
 func test_copies_and_overshoot_life() -> void:
 	var st := ShotStyles.style("ssd")
-	var extra := (int(st["copies"]) - 1) * float(st["lag"]) + ShotFx.OVER_SEC
+	var extra := (int(st["copies"]) - 1) * float(st["lag"]) + (ShotFx.OVER_SEC if float(st["over"]) > 0.0 else 0.0)
 	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "ssd")
 	fx.advance(ShotFx.FLIGHT_SEC + extra * 0.5)
 	assert_eq(fx.shot_count(), 1, "뒤따르는 비트가 아직 감")
@@ -253,3 +274,119 @@ func test_draw_all_styles_does_not_error() -> void:
 	fx.queue_redraw()
 	await wait_process_frames(2)
 	assert_gt(fx.bit_count(), 0)
+
+
+# ── 236 §12: 관통 연쇄 튐 ─────────────────────────────────
+
+func _targets(n: int) -> Array:
+	var out := []
+	for i in n:
+		var t := Target.new()
+		add_child_autofree(t)
+		t.position = Vector2(300 + 60 * (i + 1), 20 * i)
+		out.append(t)
+	return out
+
+
+## 닿기 전에는 튐이 없고, 닿으면 연쇄 적마다 하나, 차례로(HOP_GAP) 떠나 HOP_SEC 뒤 닿으며 작은 터짐, 끝나면 모두 0
+func test_hop_lifecycle() -> void:
+	var chain := _targets(2)
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "supercomp", chain)
+	fx.advance(ShotFx.FLIGHT_SEC * 0.9)
+	assert_eq(fx.hop_count(), 0, "닿기 전에는 튀지 않음")
+	fx.advance(ShotFx.FLIGHT_SEC * 0.1 + 0.001)
+	assert_eq(fx.hop_count(), 2, "연쇄 적마다 하나")
+	assert_eq(fx.hop_at(0).from, Vector2(300, 0), "첫 튐은 첫 대상에서")
+	assert_eq(fx.hop_at(1).from, chain[0].position, "다음 튐은 앞 적에서")
+	assert_false(fx.hop_at(1).started, "두 번째는 기다린다")
+	var bits := fx.bit_count()
+	fx.advance(ShotFx.HOP_SEC * 0.5)
+	var mid := ShotFx.hop_pos(fx.hop_at(0))
+	assert_lt(mid.y, chain[0].position.y * 0.5, "위로 뜨는 호")
+	fx.advance(ShotFx.HOP_SEC * 0.5 + 0.001)
+	assert_eq(fx.hop_count(), 1, "첫 튐이 닿음")
+	assert_gt(fx.bit_count(), bits, "닿은 자리에 작은 터짐")
+	fx.advance(ShotFx.HOP_GAP + ShotFx.HOP_SEC)
+	assert_eq(fx.hop_count(), 0, "두 번째도 닿음")
+	for k in 60:
+		fx.advance(1.0 / 60.0)
+	assert_eq(fx.shot_count(), 0)
+	assert_eq(fx.hop_count(), 0)
+	assert_eq(fx.bit_count(), 0, "조각도 모두 사라짐")
+
+
+## 닿는 때 = hop_land_sec(k) (MatchScreen이 튄 적 번쩍임을 이때로 늦춘다)
+func test_hop_land_time_matches() -> void:
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "conductor", _targets(3))
+	var t := 0.0
+	var landed := []
+	var last := 0
+	while t < 1.0:
+		fx.advance(0.005)
+		t += 0.005
+		var n := fx.hop_count()
+		if t > ShotFx.FLIGHT_SEC and n < last:
+			for i in last - n:
+				landed.append(t)
+		last = n
+	assert_eq(landed.size(), 3)
+	for k in 3:
+		assert_almost_eq(landed[k], ShotFx.hop_land_sec(k), 0.011, "튐 %d" % k)
+
+
+## 탄 하나에서 MAX_HOPS까지만 튄다 (Sim 연쇄가 더 길어도)
+func test_hop_cap_per_shot() -> void:
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "supercomp", _targets(6))
+	fx.advance(ShotFx.FLIGHT_SEC + 0.001)
+	assert_eq(fx.hop_count(), ShotFx.MAX_HOPS)
+
+
+## 동시에 살아 있는 튐은 MAX_LIVE_HOPS까지, 끝나면 0
+func test_live_hop_cap_and_drain() -> void:
+	var chain := _targets(3)
+	for i in 40:
+		fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, i, 1, "diode", chain)
+	fx.advance(ShotFx.FLIGHT_SEC + 0.001)
+	assert_lte(fx.hop_count(), ShotFx.MAX_LIVE_HOPS)
+	assert_gt(fx.hop_count(), 0)
+	assert_lte(fx.bit_count(), ShotFx.MAX_BITS)
+	for k in 90:
+		fx.advance(1.0 / 60.0)
+		assert_lte(fx.bit_count(), ShotFx.MAX_BITS)
+	assert_eq(fx.hop_count(), 0)
+	assert_eq(fx.bit_count(), 0)
+
+
+## 튈 적이 움직이면 따라가고, 없어지면 마지막 자리로 닿는다. 이미 없어진 적은 건너뛴다
+func test_hop_follows_and_survives_freed_target() -> void:
+	var chain := _targets(3)
+	chain[2].free()
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "germanium", chain)
+	fx.advance(ShotFx.FLIGHT_SEC + 0.001)
+	assert_eq(fx.hop_count(), 2, "없어진 적은 건너뜀")
+	chain[0].position = Vector2(380, 50)
+	fx.advance(0.01)
+	assert_eq(fx.hop_at(0).to, Vector2(380, 50), "따라간다")
+	chain[0].free()
+	fx.advance(0.01)
+	assert_eq(fx.hop_at(0).to, Vector2(380, 50), "마지막으로 본 자리")
+	for k in 60:
+		fx.advance(1.0 / 60.0)
+	assert_eq(fx.hop_count(), 0)
+
+
+## 연쇄 없는 탄·관통이 아닌 탄·옛 구슬은 튀지 않는다. clear()는 튐도 지운다, enabled false면 탄도 튐도 없다
+func test_no_chain_no_hops_and_clear() -> void:
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "diode")
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "nope", _targets(2))
+	fx.advance(ShotFx.FLIGHT_SEC + 0.001)
+	assert_eq(fx.hop_count(), 0)
+	fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "diode", _targets(2))
+	fx.advance(ShotFx.FLIGHT_SEC + 0.001)
+	assert_eq(fx.hop_count(), 2)
+	fx.clear()
+	assert_eq(fx.hop_count(), 0)
+	fx.enabled = false
+	assert_false(fx.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 1, "diode", _targets(2)))
+	fx.advance(ShotFx.FLIGHT_SEC + 0.001)
+	assert_eq(fx.hop_count(), 0)

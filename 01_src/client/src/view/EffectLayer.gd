@@ -32,8 +32,9 @@ func fx_count() -> int:
 
 
 ## 보통 공격 탄 (234 §2). target = 대상 EnemyView (날아가는 동안 따라간다). style_id = 유닛 종류 id (236: 모양, 없으면 등급 구슬). 만들었으면 true
-func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1, style_id := "") -> bool:
-	return shot_fx().shoot(from, to, grade, target, unit_id, target_id, style_id)
+## chain = 관통 연쇄로 튈 EnemyView들 (236 §12, 차례대로)
+func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1, style_id := "", chain: Array = []) -> bool:
+	return shot_fx().shoot(from, to, grade, target, unit_id, target_id, style_id, chain)
 
 
 ## 구슬·터짐 노드 (234 §5): 처음 쏠 때 하나 만든다

@@ -73,11 +73,27 @@ const ROT_SNAP := PI / 8.0
 ## 치명타 그림 배율 (4 → 5)
 const CRIT_K := 1.25
 
+# ── 236 §12: 짧은 탄 + 튀는 연쇄 ──
+## 관통 연쇄 튐: 첫 대상 → 다음 적 → … 작은 호로 차례로. 한 번 튀는 데 HOP_SEC, 다음 튐은 HOP_GAP 뒤에 떠난다
+const HOP_SEC := 0.05
+const HOP_GAP := 0.05
+## 탄 하나에서 튀는 수 (Sim 연쇄가 더 길어도 이만큼만 보인다), 동시에 살아 있는 튐 수
+const MAX_HOPS := 3
+const MAX_LIVE_HOPS := 48
+## 튐 그림 배율 (탄 4보다 작게), 호 높이 = min(거리 × HOP_ARC_K, HOP_ARC_MAX)
+const HOP_PX := 3.0
+const HOP_ARC_K := 0.35
+const HOP_ARC_MAX := 26.0
+## 튐이 닿을 때 작은 터짐: 조각 수·거리 비율 (본 터짐보다 작게)
+const HOP_PARTS := 2
+const HOP_D_K := 0.5
+
 ## false면 구슬·터짐을 만들지 않는다 (효과 줄이기 설정이 생기면 여기에, 234 §6)
 var enabled := true
 
 var _shots: Array[Shot] = []
 var _bits: Array[Bit] = []
+var _hops: Array[Hop] = []
 var _drawn := false
 
 static var _atlas: ImageTexture
@@ -100,6 +116,24 @@ class Shot:
 	var rot0 := 0.0
 	var emit := 0.0
 	var seed := 0
+	## 236 §12: 관통 연쇄로 튈 적 노드 (body_center()가 있는 것, 차례대로, 최대 MAX_HOPS)
+	var chain: Array = []
+
+
+## 관통 연쇄 튐 하나 (236 §12): wait초 기다렸다가 from → to로 HOP_SEC 동안 작은 호
+class Hop:
+	var from: Vector2
+	var to: Vector2
+	## 떠나는 자리를 기다리는 동안 따라갈 노드(앞 적), 닿을 노드
+	var src: Node2D
+	var target: Node2D
+	var wait := 0.0
+	var started := false
+	var age := 0.0
+	var arc := 0.0
+	var st: Dictionary = {}
+	var shape := -1
+	var rot0 := 0.0
 
 
 class Bit:
@@ -135,9 +169,19 @@ func bit_count() -> int:
 	return _bits.size()
 
 
+func hop_count() -> int:
+	return _hops.size()
+
+
+## k번째 튐(0부터)이 닿는 때 — 쏜 때부터 초. MatchScreen이 튄 적의 번쩍임을 이때로 늦춘다 (EnemyView.delay_react)
+static func hop_land_sec(k: int) -> float:
+	return FLIGHT_SEC + k * HOP_GAP + HOP_SEC
+
+
 ## 유닛 → 적 탄 하나. target(body_center()가 있는 노드)이 있으면 날아가는 동안 따라간다.
 ## style_id = 유닛 종류 id (236): 표에 있으면 그 모양, 없으면 234 등급 구슬. 만들었으면 true
-func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1, style_id := "") -> bool:
+## chain = 관통 연쇄로 튈 적 노드들 (236 §12, 차례대로). 닿은 뒤 첫 대상에서 차례로 작은 호로 튄다 (최대 MAX_HOPS)
+func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1, style_id := "", chain: Array = []) -> bool:
 	if not enabled or _shots.size() >= MAX_SHOTS:
 		return false
 	var s := Shot.new()
@@ -158,6 +202,7 @@ func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_i
 		s.life = FLIGHT_SEC + _extra_life(st)
 		s.rot0 = randf() * TAU
 		s.seed = randi()
+		s.chain = chain.slice(0, MAX_HOPS)
 		var m := _add_bit(Kind.SHAPE, 0, from, Vector2.ZERO, MUZZLE_SEC, PIX)
 		if m != null:
 			m.shape = ShotArt.col("ring9")
@@ -200,7 +245,7 @@ func _process(delta: float) -> void:
 
 ## 구슬·조각을 진행한다 (테스트가 직접 부른다)
 func advance(delta: float) -> void:
-	var busy := not _shots.is_empty() or not _bits.is_empty()
+	var busy := not _shots.is_empty() or not _bits.is_empty() or not _hops.is_empty()
 	# 조각 먼저: 이번에 터진 조각은 다음 프레임부터 나이를 먹는다
 	for i in range(_bits.size() - 1, -1, -1):
 		var b := _bits[i]
@@ -226,6 +271,11 @@ func advance(delta: float) -> void:
 			_burst(arrived[k])
 		else:
 			_burst_style(arrived[k])
+	# 튐은 이번에 닿은 탄의 것을 만들기 전에 진행한다 (새 튐은 닿은 뒤 지난 만큼만 나이를 먹는다)
+	_advance_hops(delta)
+	for k in range(arrived.size() - 1, -1, -1):
+		if not arrived[k].st.is_empty():
+			_start_hops(arrived[k])
 	if busy or _drawn:
 		queue_redraw()
 
@@ -295,11 +345,12 @@ static func bit_pos(b: Bit) -> Vector2:
 func clear() -> void:
 	_shots.clear()
 	_bits.clear()
+	_hops.clear()
 	queue_redraw()
 
 
 func _draw() -> void:
-	_drawn = not _shots.is_empty() or not _bits.is_empty()
+	_drawn = not _shots.is_empty() or not _bits.is_empty() or not _hops.is_empty()
 	if not _drawn:
 		return
 	var tex := atlas()
@@ -328,6 +379,8 @@ func _draw() -> void:
 		if s.crit:
 			_cell(tex, Cell.RING_L, ROW_GOLD, p, PIX, 1.0)
 		_cell(tex, Cell.ORB, s.row, p, CRIT_PIX if s.crit else PIX, 1.0)
+	for h in _hops:
+		_draw_hop(h)
 
 
 func _draw_bit(tex: Texture2D, b: Bit) -> void:
@@ -467,10 +520,27 @@ static func _tangent(s: Shot, t: float) -> Vector2:
 	return (s.to - s.from) + Vector2(0, -PI * cos(PI * t) * s.arc)
 
 
-## 선 앞머리: 0.14초 동안 1 − (1 − t)³으로 뻗는다 (거의 바로 닿아 보임), 관통형은 대상 너머 over px까지
+## 선 앞머리: 0.14초 동안 1 − (1 − t)³으로 뻗는다 (거의 바로 닿아 보임), 관통형은 대상 너머 over px까지.
+## 짧은 토막(seg > 0, 236 §12)은 앞머리가 1 − (1 − t)²으로 날아간다 (날아가는 것이 보이게)
 func _beam_front(s: Shot) -> Vector2:
 	var t := clampf(s.age / FLIGHT_SEC, 0.0, 1.0)
-	return _beam_start(s).lerp(_beam_end(s), 1.0 - pow(1.0 - t, 3))
+	var e := 1.0 - pow(1.0 - t, 2) if float(s.st["seg"]) > 0.0 else 1.0 - pow(1.0 - t, 3)
+	return _beam_start(s).lerp(_beam_end(s), e)
+
+
+## 선 꼬리: 긴 선은 늘 시작점. 짧은 토막은 앞머리에서 seg px 뒤(시작점보다 뒤로는 안 감), 닿은 뒤 BEAM_FADE 동안 대상으로 따라 들어간다
+func _beam_tail(s: Shot, front: Vector2) -> Vector2:
+	var start := _beam_start(s)
+	var seg := float(s.st["seg"])
+	if seg <= 0.0:
+		return start
+	var gone := start.distance_to(front)
+	var back := minf(seg, gone)
+	if s.age > FLIGHT_SEC:
+		back *= 1.0 - clampf((s.age - FLIGHT_SEC) / BEAM_FADE, 0.0, 1.0)
+	if gone < 0.001:
+		return front
+	return front + (start - front) / gone * back
 
 
 func _beam_start(s: Shot) -> Vector2:
@@ -485,7 +555,7 @@ func _beam_end(s: Shot) -> Vector2:
 func beam_points(s: Shot) -> PackedVector2Array:
 	var st := s.st
 	var front := _beam_front(s)
-	var from := _beam_start(s)
+	var from := _beam_tail(s, front)
 	var v := front - from
 	var L := v.length()
 	var pts := PackedVector2Array()
@@ -579,6 +649,132 @@ func _draw_wide(b: Bit) -> void:
 ## ShotArt 칸 하나: 주 색 층 × ca, 보조 층 × cb, 고정 층 그대로. 회전이 없으면 px 칸에 맞춘다
 func _shape(_art: Texture2D, c: int, at: Vector2, px: float, rot: float, ca: Color, cb: Color, alpha: float) -> void:
 	ShotArt.draw_shape(self, c, at, px, rot, ca, cb, alpha)
+
+
+# ── 236 §12: 관통 연쇄 튐 ─────────────────────────────────
+
+## 탄이 닿을 때: 연쇄 적마다 튐 하나 (k번째는 k × HOP_GAP 뒤에 앞 적에서 떠난다). 동시 개수 제한을 넘으면 만들지 않는다
+func _start_hops(s: Shot) -> void:
+	if s.chain.is_empty():
+		return
+	var spr := String(s.st["hop"])
+	if spr == "":
+		spr = String(s.st["sprite"])
+	var prev: Node2D = s.target if s.target != null and is_instance_valid(s.target) else null
+	var prev_pos := s.to
+	# 닿은 뒤 이미 지난 시간 (이번 프레임 안에서 닿은 때부터)
+	var over := s.age - FLIGHT_SEC
+	var n := 0
+	for k in s.chain.size():
+		if _hops.size() >= MAX_LIVE_HOPS:
+			return
+		var obj: Variant = s.chain[k]
+		if not is_instance_valid(obj) or not (obj is Node2D) or (obj as Node2D).is_queued_for_deletion():
+			continue
+		var node := obj as Node2D
+		var h := Hop.new()
+		h.st = s.st
+		h.shape = ShotArt.col(spr)
+		h.src = prev
+		h.from = prev_pos
+		h.target = node
+		h.to = node.call("body_center")
+		h.wait = n * HOP_GAP - over
+		h.rot0 = randf() * TAU
+		_hops.append(h)
+		if h.wait <= 0.0:
+			_launch(h)
+		n += 1
+		prev = node
+		prev_pos = h.to
+
+
+## 떠난다: 기다린 만큼 넘친 시간이 나이, 떠나는 자리를 고정하고 호 높이를 정한다
+func _launch(h: Hop) -> void:
+	h.age = -h.wait
+	h.wait = 0.0
+	h.started = true
+	h.src = null
+	h.arc = minf(h.from.distance_to(h.to) * HOP_ARC_K, HOP_ARC_MAX)
+
+
+func _advance_hops(delta: float) -> void:
+	for i in range(_hops.size() - 1, -1, -1):
+		var h := _hops[i]
+		if h.target != null and (not is_instance_valid(h.target) or h.target.is_queued_for_deletion()):
+			h.target = null
+		if h.target != null:
+			h.to = h.target.call("body_center")
+		if not h.started:
+			# 떠나기 전: 떠나는 자리는 앞 적의 지금 자리
+			if h.src != null and is_instance_valid(h.src) and not h.src.is_queued_for_deletion():
+				h.from = h.src.call("body_center")
+			h.wait -= delta
+			if h.wait > 0.0:
+				continue
+			_launch(h)
+		else:
+			h.age += delta
+		if h.age >= HOP_SEC:
+			_hop_pop(h)
+			_hops.remove_at(i)
+
+
+## 튐 자리: 직선 + 위로 뜨는 호 (떠나기 전에는 from)
+static func hop_pos(h: Hop) -> Vector2:
+	return hop_pos_t(h, h.age / HOP_SEC)
+
+
+func hop_at(i: int) -> Hop:
+	return _hops[i]
+
+
+## 튐이 닿을 때 작은 터짐: 흰 번쩍(작게) · 작은 고리 · 첫 조각 무리에서 HOP_PARTS개
+func _hop_pop(h: Hop) -> void:
+	var at := h.to
+	_add_bit(Kind.DISC, ROW_WHITE, at, Vector2.ZERO, POP_SEC, HOP_PX)
+	var r := _add_bit(Kind.SHAPE, 0, at, Vector2.ZERO, RING_SEC * 0.8, HOP_PX)
+	if r != null:
+		r.shape = ShotArt.col("ring9")
+		r.ca = h.st["a"].lerp(Color.WHITE, 0.15)
+	var parts: Array = h.st["hit"]["parts"]
+	if parts.is_empty():
+		return
+	var p: Dictionary = parts[0]
+	var cols: Array = p["col"]
+	var d: Array = p["d"]
+	var spin0 := randf() * TAU
+	for i in HOP_PARTS:
+		var dir := Vector2.from_angle(spin0 + TAU * i / HOP_PARTS + randf_range(-0.5, 0.5))
+		var b := _add_bit(Kind.SHAPE, 0, at + dir * BIT_START_R * 0.5, dir * randf_range(d[0], d[1]) * HOP_D_K, float(p["life"]) * 0.8, minf(float(p["px"]), HOP_PX))
+		if b == null:
+			return
+		b.shape = ShotArt.col(String(p["s"]))
+		b.ca = cols[randi() % cols.size()]
+		b.cb = h.st["b"]
+		b.grav = float(p["grav"])
+
+
+func _draw_hop(h: Hop) -> void:
+	if not h.started:
+		return
+	var t := clampf(h.age / HOP_SEC, 0.0, 1.0)
+	var p := hop_pos(h)
+	var st := h.st
+	var rot := 0.0
+	if st["orient"]:
+		rot = snappedf(((h.to - h.from) + Vector2(0, -PI * cos(PI * t) * h.arc)).angle(), ROT_SNAP)
+	elif float(st["spin"]) != 0.0:
+		rot = snappedf(h.rot0 + h.age * float(st["spin"]), ROT_SNAP)
+	if t > 0.15:
+		# 짧은 잔상 하나 (호를 따라 튄 것이 보이게)
+		_shape(null, ShotArt.col("dot5"), hop_pos_t(h, t - 0.3), HOP_PX * 0.75, 0.0, st["a"], st["a"], 0.45)
+	_shape(null, h.shape, p, HOP_PX, rot, st["a"], st["b"], 1.0)
+
+
+static func hop_pos_t(h: Hop, t: float) -> Vector2:
+	var tt := clampf(t, 0.0, 1.0)
+	return h.from.lerp(h.to, tt) + Vector2(0, -sin(PI * tt) * h.arc)
 
 
 # ── 아틀라스 (234 §2-1): 코드로 한 장 ──────────────────────

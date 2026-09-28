@@ -44,7 +44,8 @@ func test_styles_use_known_shapes_and_motions() -> void:
 			assert_true(p["col"][0] is Color, "%s 조각 색이 색으로 바뀜" % id)
 
 
-## 236 §3-3: 범위형은 넓게 터지고, 관통형은 선이거나 대상을 지나간다
+## 236 §3-3: 범위형은 넓게 터진다. 236 §12: 관통형은 선이 아니라 짧은 탄(날아가는 그림)이고, 대상을 지나 더 가지 않는다
+## (꿰뚫음은 연쇄 튐으로 보인다). 튐 그림도 아틀라스에 있다
 func test_attack_types_read_right() -> void:
 	for u in _units():
 		var st := ShotStyles.style(u["id"])
@@ -52,9 +53,22 @@ func test_attack_types_read_right() -> void:
 			SimConst.AttackType.AOE:
 				assert_gt(float(st["hit"]["wide"]), 0.0, "범위형 %s 넓은 고리" % u["id"])
 			SimConst.AttackType.PIERCE:
-				assert_true(st["motion"] == "beam" or float(st["over"]) > 0.0, "관통형 %s 선이거나 지나감" % u["id"])
+				assert_eq(st["motion"], "travel", "관통형 %s 짧은 탄" % u["id"])
+				assert_eq(float(st["over"]), 0.0, "관통형 %s 대상 너머로 늘어나지 않음" % u["id"])
+				var hop := String(st["hop"]) if String(st["hop"]) != "" else String(st["sprite"])
+				assert_true(ShotArt.has(hop), "관통형 %s 튐 그림 %s" % [u["id"], hop])
 			_:
 				assert_eq(float(st["hit"]["wide"]), 0.0, "범위형이 아닌 %s는 넓은 고리 없음" % u["id"])
+
+
+## 236 §12: 판을 가로지르는 긴 선이 없다 — 선(beam)은 모두 짧은 토막(seg > 0)이고, 대상 너머로 늘어나지 않는다
+func test_no_long_lines() -> void:
+	for id in ShotStyles.ids():
+		var st := ShotStyles.style(id)
+		if st["motion"] == "beam":
+			assert_gt(float(st["seg"]), 0.0, "%s 선은 짧은 토막" % id)
+			assert_lte(float(st["seg"]), 60.0, "%s 토막 길이" % id)
+		assert_eq(float(st["over"]), 0.0, "%s 대상 너머로 늘어나지 않음" % id)
 
 
 ## 236 §3-5: 모양 칸마다 외곽선이 있는 것은 고정 층에 먹색 픽셀, 층 표시가 실제 픽셀과 맞다
