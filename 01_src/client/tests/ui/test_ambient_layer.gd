@@ -171,7 +171,8 @@ func test_title_and_lobby_configs() -> void:
 	assert_false(AmbientLayer.LOBBY.has("clouds"))
 	assert_false(AmbientLayer.LOBBY.has("drone_y"))
 	assert_eq(AmbientLayer.LOBBY["puffs"].size(), 2)
-	assert_eq(AmbientLayer.LOBBY["sparkles"].size(), 4)
+	assert_eq(AmbientLayer.LOBBY["sparkles"].size(), 3)
+	assert_false(AmbientLayer.LOBBY["sparkles"].has(Vector2(44, 510)), "71 §2-4: 움직이는 경사 동전 자리")
 
 
 func test_config_points_visible_on_tall_screen() -> void:
@@ -467,7 +468,7 @@ func test_lobby_belt_flows_right() -> void:
 	assert_eq(AmbientLayer.LOBBY["belts"], "res://assets/sprites/bg/lobby/belts.json")
 	assert_false(AmbientLayer.LOBBY.has("blinks"), "71 §2-3: 노란 기계를 지워 깜빡임 없음")
 	var l := _layer(AmbientLayer.LOBBY)
-	assert_eq(l.belt_boxes.size(), 1)
+	assert_eq(l.belt_boxes.size(), 6, "71 §2-4: 위 + 아래 다섯")
 	assert_eq(l.belt_floors[0].size(), 1)
 	assert_gte(l.belt_chips[0].size(), 6)
 	assert_eq(l.blinks.size(), 0)
@@ -481,6 +482,90 @@ func test_lobby_belt_flows_right() -> void:
 	l.advance(0.5)
 	assert_gt(chip.position.x, x0, "동전은 오른쪽으로")
 	assert_ne(f.position.x, fx0, "바닥도 흐름")
+
+
+## 71 §2-4: 아래 벨트 다섯 — 평평한 셋은 바닥이 흐르고 동전이 오른쪽으로, 경사 둘은 칩만 아래로
+const LOWER_LANES := ["mid", "bot_l", "bot_r", "ramp_l", "ramp_r"]
+
+
+func _lobby_lanes() -> Array:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AmbientLayer.LOBBY["belts"]))
+	return d["lanes"]
+
+
+func test_lobby_lower_lanes_load() -> void:
+	var lanes := _lobby_lanes()
+	var names: Array = lanes.map(func(x: Dictionary) -> String: return x["name"])
+	assert_eq(names, ["top"] + LOWER_LANES, "위 길이 맨 앞(0번), 그다음 아래 다섯")
+	var l := _layer(AmbientLayer.LOBBY)
+	for i in lanes.size():
+		var lane: Dictionary = lanes[i]
+		assert_eq(l.belt_floors[i].size(), lane["floors"].size(), lane["name"])
+		assert_eq(l.belt_unders[i].size(), lane["under"].size(), "%s 덮개 텍스처가 모두 있음" % lane["name"])
+		assert_eq(l.belt_overs[i].size(), lane["over"].size(), "%s 위 덮개 텍스처가 모두 있음" % lane["name"])
+		assert_gte(l.belt_chips[i].size(), 2, lane["name"])
+		var c: Array = lane["clip"]
+		assert_eq(l.belt_boxes[i].position, l.to_screen(Vector2(c[0], c[1])), lane["name"])
+		assert_true(l.belt_boxes[i].clip_contents, lane["name"])
+
+
+func test_lobby_lower_flat_lanes_flow_right() -> void:
+	var l := _layer(AmbientLayer.LOBBY)
+	for i in [1, 2, 3]:
+		var f: TextureRect = l.belt_floors[i][0]
+		l.advance(0.25)
+		var fx0 := f.position.x
+		var xs: Array = l.belt_chips[i].map(func(r: TextureRect) -> float: return r.position.x)
+		l.advance(0.5)
+		assert_ne(f.position.x, fx0, "%d 바닥 흐름" % i)
+		var moved := 0
+		for k in xs.size():
+			var r: TextureRect = l.belt_chips[i][k]
+			if r.visible and r.position.x > xs[k]:
+				moved += 1
+		assert_gt(moved, 0, "%d 동전이 오른쪽으로" % i)
+
+
+func test_lobby_ramps_carry_chips_down() -> void:
+	var l := _layer(AmbientLayer.LOBBY)
+	for i in [4, 5]:
+		assert_eq(l.belt_floors[i].size(), 0, "경사 바닥은 흐르지 않음 (51과 같음)")
+		assert_gt(l.belt_unders[i].size(), 0, "박힌 동전 지우개")
+		var chip: TextureRect = l.belt_chips[i][0]
+		l.advance(0.5)
+		var y0 := chip.position.y
+		var a0 := chip.modulate.a
+		l.advance(0.5)
+		assert_gt(chip.position.y, y0, "%d 문에서 아래로" % i)
+		assert_gte(chip.modulate.a, a0, "%d 문에서 흐려졌다 보임" % i)
+
+
+func test_lobby_lower_floors_cover_painted_coins() -> void:
+	# 평평한 길은 바닥이 상자를 모두 덮어 그림에 박힌 동전이 두 번 보이지 않는다. 바닥 조각에는 동전 칸(붉은 기)이 없다
+	for lane: Dictionary in _lobby_lanes().slice(1, 4):
+		var fl: Dictionary = lane["floors"][0]
+		var c: Array = lane["clip"]
+		assert_eq([fl["x"], fl["y"], fl["w"], fl["h"]], c, lane["name"])
+		var img := (load("res://assets/sprites/bg/lobby/%s.png" % fl["tex"]) as Texture2D).get_image()
+		assert_eq(img.get_height(), int(fl["h"]))
+		var warm := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var p := img.get_pixel(x, y)
+				if p.r8 - p.b8 >= 25:
+					warm += 1
+		assert_eq(warm, 0, "%s 바닥 조각에 동전 없음" % lane["name"])
+
+
+func test_lobby_lower_lanes_on_screen_sizes() -> void:
+	# 540×960(=1080×1920), 긴 화면(1080×2424)에서 상자가 그림 비율대로 옮겨짐 (덮기 식)
+	for sz: Vector2 in [Vector2(1080, 1920), Vector2(1080, 2424), Vector2(540, 960)]:
+		var l := _layer(AmbientLayer.LOBBY, sz)
+		for i in range(1, 6):
+			var box := l.belt_boxes[i]
+			var c: Array = box.get_meta("clip")
+			assert_almost_eq(box.size.x, float(c[2]) * l.pixel_scale, 0.01)
+			assert_almost_eq(box.position.y, l.origin.y + float(c[1]) * l.pixel_scale, 0.01)
 
 
 func test_lobby_belt_inside_machines_on_tall_screen() -> void:

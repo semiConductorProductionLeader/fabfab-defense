@@ -1,6 +1,7 @@
 """전투 대기 화면 움직임 조각 (구현사항 71 §2).
 
 로비 배경: 위 컨베이어 바닥 한 칸·동전·belts.json (왼쪽 위 노란 기계·파이프는 지우고 벽 구멍에서 벨트가 나옴, 71 §2-3),
+  아래 벨트 다섯의 바닥·덮개 (71 §2-4),
   오른쪽 위 초록 기계 얼굴 표정 넷 (구현사항 139 §2).
 무대 그림: 파란 로봇을 지운 바탕, 로봇 조각(뜬 눈·감은 눈), 공장 얼굴·회색 로봇 감은 눈 덮개, 지붕 칩 빛, hero.json.
 굴뚝 연기(구현사항 197)는 make_fab_smoke.py가 맡는다 — main 끝에서 불러 이어서 돌린다 (base.png 연기 지우기·smoke.png·hero.json smoke).
@@ -46,6 +47,149 @@ FACE_PERIOD = 12.0
 FACE_TIMELINE = [[3.0, 4.2, 0], [4.36, 5.4, 0],
                  [5.4, 5.6, 1], [5.6, 5.8, 0], [5.8, 6.0, 1], [6.0, 6.2, 0], [6.2, 6.4, 1], [6.4, 6.6, 0],
                  [6.6, 7.8, 2], [7.8, 8.2, 0], [8.2, 9.4, 3]]
+# ---- 로비 아래 벨트 (71 §2-4): 가운데 긴 벨트·아래 벨트 둘은 바닥이 흐르고, 문에서 내려오는 경사 둘은 칩만 ----
+# 평평한 길: 이름, 바닥 상자 [x0, y0, x1, y1), 바닥 한 칸 열, 칩 꺾은선, 끝 그늘 덮개(검정 반투명) 상자들
+FLAT_LANES = [
+    # 가운데: 왼쪽 기계 옆 그늘(x 109~116)에서 나와 오른쪽 초록 기계 밑으로 (machine = 기계 덮개 번짐 시작 칸). 결 선 17칸마다, 동전 없는 14열 + 민 열 3
+    {"name": "mid", "box": (109, 410, 323, 436), "cols": list(range(237, 251)) + [245, 246, 247],
+     "path": [[100, 420], [330, 420]], "caps": [(109, 410, 117, 436)], "machine": (315, 428),
+     "machine_warm_x": 318},
+    # 아래 왼쪽: 노란 기계 옆 그늘에서 나와 가운데 작은 초록 기계로. 동전 없는 15열(결 선 하나) + 민 열 2
+    {"name": "bot_l", "box": (49, 573, 206, 603), "cols": list(range(83, 98)) + [91, 92],
+     "path": [[40, 585], [216, 585]], "caps": [(49, 573, 54, 603), (202, 573, 206, 603)]},
+    # 아래 오른쪽: 작은 초록 기계에서 나와 회색 기계로 (바닥 한 칸은 왼쪽 벨트와 같은 열)
+    {"name": "bot_r", "box": (258, 573, 323, 603), "cols": list(range(83, 98)) + [91, 92],
+     "path": [[248, 585], [333, 585]], "caps": [(258, 573, 260, 603), (316, 573, 323, 603)]},
+]
+# 경사 길 (칩만, 51의 ramp와 같음): 문 안에서 흐려졌다 나와 아래 기계 윗면(y 543) 뒤로. 박힌 동전은 지움 상자마다 줄 최빈 색으로
+RAMP_LANES = [
+    {"name": "ramp_l", "clip": [14, 484, 46, 59], "path": [[46, 496], [30, 551]], "fade": [12, 0],
+     "erase": [(37, 488, 57, 503), (29, 503, 52, 519), (20, 527, 45, 543)]},
+    {"name": "ramp_r", "clip": [322, 488, 38, 55], "path": [[338, 496], [348, 552]], "fade": [12, 0],
+     "erase": [(327, 496, 351, 513), (331, 518, 356, 535)]},
+]
+
+
+def warm(c):
+    """동전 칸: 붉은 기가 파랑보다 뚜렷 (벨트·기계 회색·초록은 아님)"""
+    return c[3] > 0 and c[0] - c[2] >= 25
+
+
+def patch_cap(px, box, floor, fy0):
+    """끝 그늘 덮개: 검정 반투명 (흐르는 바닥·칩을 어둡게 해 그늘 속으로 들어가 보임). 열마다 알파 하나 =
+    줄마다 1 − 밝기(원본) / 밝기(그 줄 바닥 최빈 색)의 가운데 값, 0~0.9 (원본 결 선·점이 멈춘 채 남지 않게).
+    원본의 동전 칸은 같은 줄에서 가장 가까운 동전 아닌 칸 색으로 보고 잰다"""
+    from collections import Counter
+    from statistics import median
+    x0, y0, x1, y1 = box
+    img = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    ip = img.load()
+    fp = floor.load()
+    base = {y: Counter(fp[i, y - fy0] for i in range(floor.width)).most_common(1)[0][0] for y in range(y0, y1)}
+    for x in range(x0, x1):
+        vals = []
+        for y in range(y0, y1):
+            c = px[x, y]
+            if warm(c):
+                c = next(px[x + s * d, y] for d in range(1, 40) for s in (-1, 1) if not warm(px[x + s * d, y]))
+            vals.append(max(0.0, min(0.9, 1.0 - lum(c) / max(1.0, lum(base[y])))))
+        a = round(median(vals) * 255)
+        for y in range(y0, y1):
+            ip[x - x0, y - y0] = (0, 0, 0, a)
+    return img
+
+
+def patch_machine(px, box, seed, warm_x):
+    """오른쪽 기계 덮개: seed에서 4방향으로 번진 기계 칸(벨트 회색·동전이 아닌 칸 — 초록·청록·검은 윤곽, x ≥ warm_x에서는
+    기계 주황 테도)만 원본, 나머지는 투명. 동전 칸으로는 번지지 않는다"""
+    x0, y0, x1, y1 = box
+    img = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    ip = img.load()
+
+    def machine(c):
+        grey = max(c[:3]) - min(c[:3]) < 30 and lum(c) >= 25
+        return not grey and not warm(c)
+
+    seen = {seed}
+    q = deque([seed])
+    while q:
+        x, y = q.popleft()
+        ip[x - x0, y - y0] = px[x, y]
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if x0 <= n[0] < x1 and y0 <= n[1] < y1 and n not in seen and (machine(px[n]) or n[0] >= warm_x):
+                seen.add(n)
+                q.append(n)
+    return img
+
+
+def flat_lane(px, cfg):
+    x0, y0, x1, y1 = cfg["box"]
+    h = y1 - y0
+    floor = Image.new("RGBA", (len(cfg["cols"]), h))
+    fp = floor.load()
+    for i, x in enumerate(cfg["cols"]):
+        for y in range(h):
+            fp[i, y] = px[x, y0 + y]
+    name = cfg["name"]
+    files = {f"belt_{name}_floor0": floor}
+    over = []
+    for i, cb in enumerate(cfg["caps"]):
+        files[f"belt_{name}_over{i}"] = patch_cap(px, cb, floor, y0)
+        over.append({"tex": f"belt_{name}_over{i}", "x": cb[0], "y": cb[1]})
+    if "machine" in cfg:
+        i = len(over)
+        files[f"belt_{name}_over{i}"] = patch_machine(px, cfg["box"], cfg["machine"], cfg["machine_warm_x"])
+        over.append({"tex": f"belt_{name}_over{i}", "x": x0, "y": y0})
+    lane = {"name": name, "clip": [x0, y0, x1 - x0, h],
+            "floors": [{"tex": f"belt_{name}_floor0", "x": x0, "y": y0, "w": x1 - x0, "h": h, "axis": "x", "dir": 1}],
+            "path": cfg["path"], "fade": [0, 0], "under": [], "over": over}
+    return lane, files
+
+
+def patch_erase(px, box, margin=8):
+    """박힌 동전 지우기: 상자 안 줄마다 상자 양옆(margin 칸)에서 가장 흔한 칸 색으로 채움 (벨트 결 줄은 줄 색 그대로 이어짐)"""
+    from collections import Counter
+    x0, y0, x1, y1 = box
+    img = Image.new("RGBA", (x1 - x0, y1 - y0))
+    ip = img.load()
+    for y in range(y0, y1):
+        side = [px[x, y] for x in list(range(x0 - margin, x0)) + list(range(x1, min(360, x1 + margin)))
+                if not warm(px[x, y])]
+        dark = [c for c in side if lum(c) < 12]
+        c = Counter([c for c in side if lum(c) >= 12] or dark).most_common(1)[0][0]
+        for x in range(x0, x1):
+            ip[x - x0, y - y0] = c
+    return img
+
+
+def ramp_lane(px, cfg):
+    name = cfg["name"]
+    files = {}
+    under = []
+    for i, b in enumerate(cfg["erase"]):
+        files[f"belt_{name}_under{i}"] = patch_erase(px, b)
+        under.append({"tex": f"belt_{name}_under{i}", "x": b[0], "y": b[1]})
+    lane = {"name": name, "clip": cfg["clip"], "floors": [], "path": cfg["path"], "fade": cfg["fade"],
+            "under": under, "over": []}
+    return lane, files
+
+
+def lobby_lower(src):
+    px = src.load()
+    lanes, files = [], {}
+    for cfg in FLAT_LANES:
+        lane, f = flat_lane(px, cfg)
+        lanes.append(lane)
+        files.update(f)
+    for cfg in RAMP_LANES:
+        lane, f = ramp_lane(px, cfg)
+        lanes.append(lane)
+        files.update(f)
+    for k, im in files.items():
+        im.save(LOBBY_OUT / f"{k}.png")
+    return lanes, files
+
+
 # ---- 무대 (그림 192×160) ----
 ROBOT_BOX = (31, 82, 54, 115)
 ROBOT_CENTER = (42, 98)
@@ -262,6 +406,7 @@ def lobby():
         coin.putpixel((x - cb[0], y - cb[1]), px[x, y])
     coin.save(LOBBY_OUT / "coin_0.png")
     faces, faces_data = lobby_faces(src)
+    lower, lower_files = lobby_lower(src)
     data = {
         "speed": 8.0, "gap": 34,
         "chips": [{"name": "coin_0", "w": coin.width, "h": coin.height}],
@@ -269,12 +414,12 @@ def lobby():
             "name": "top", "clip": BELT_CLIP,
             "floors": [{"tex": "belt_top_floor0", "x": BELT_CLIP[0], "y": BELT_Y[0], "w": BELT_CLIP[2], "h": h,
                         "axis": "x", "dir": 1}],
-            "path": BELT_PATH, "fade": BELT_FADE, "under": [], "over": []}],
+            "path": BELT_PATH, "fade": BELT_FADE, "under": [], "over": []}] + lower,
         "faces": faces_data,
     }
     (LOBBY_OUT / "belts.json").write_text(json.dumps(data, indent=1) + "\n")
-    print("lobby coin", cb)
-    return {"floor": floor, "coin": coin, **faces}
+    print("lobby coin", cb, "lanes", [l["name"] for l in data["lanes"]])
+    return {"floor": floor, "coin": coin, **faces, **lower_files}
 
 
 def hero():
