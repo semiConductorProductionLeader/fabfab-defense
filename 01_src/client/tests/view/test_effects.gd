@@ -267,3 +267,32 @@ func test_area_slow_has_ring() -> void:
 	assert_eq((_rings()[0] as Line2D).position, Vector2(100, 100))
 	layer.skill_fx(_ev(SE.SLOW, [5]), _where({5: Vector2(300, 400)}))
 	assert_eq(_rings().size(), 1, "대상 감속(반지름 0)은 고리 없음")
+
+
+# ── 11a (242): 표에 있는 스킬은 SkillFxView — 이름 글자·"치명타!"·옛 시트 없음 ──
+
+func _styled(sid: String, effect: int, hits: Array = [5]) -> Dictionary:
+	var ev := _ev(effect, hits)
+	ev["skill_id"] = sid
+	return ev
+
+
+func test_styled_skill_uses_skill_view_without_text() -> void:
+	layer.skill_fx(_styled("cpu_critical", SE.CRIT), _where({5: Vector2(300, 400)}))
+	assert_eq(_labels().size(), 0, "치명타! 글자 없음")
+	assert_eq(_sheets("skill_crit").size(), 0, "옛 시트 없음")
+	assert_true(layer.skill_view().busy())
+
+
+func test_styled_crit_still_marks_shot() -> void:
+	layer.shoot(Vector2.ZERO, Vector2(300, 400), 0, null, 1, 5)
+	layer.skill_fx(_styled("cpu_critical", SE.CRIT), _where({5: Vector2(300, 400)}))
+	assert_true(layer.shots.is_crit(0))
+
+
+func test_clear_empties_skill_view() -> void:
+	layer.skill_fx(_styled("gpu_raytrace", SE.CHAIN, [5]), _where({5: Vector2(300, 400)}))
+	assert_true(layer.skill_view().busy())
+	layer.clear()
+	assert_false(layer.skill_view().busy())
+	assert_true(is_instance_valid(layer.skills), "clear는 SkillFxView를 지우지 않고 비운다")

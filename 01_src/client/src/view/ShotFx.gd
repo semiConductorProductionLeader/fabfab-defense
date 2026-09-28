@@ -568,22 +568,8 @@ func _draw_wide(b: Bit) -> void:
 
 
 ## ShotArt 칸 하나: 주 색 층 × ca, 보조 층 × cb, 고정 층 그대로. 회전이 없으면 px 칸에 맞춘다
-func _shape(art: Texture2D, c: int, at: Vector2, px: float, rot: float, ca: Color, cb: Color, alpha: float) -> void:
-	if c < 0:
-		return
-	var size := Vector2.ONE * ShotArt.CELL * px
-	var used := ShotArt.used(c)
-	var pos := (at / px).round() * px if rot == 0.0 else at
-	draw_set_transform(pos, rot, Vector2.ONE)
-	var dst := Rect2(-size * 0.5, size)
-	var src_x := c * ShotArt.CELL
-	if used[ShotArt.LAYER_MAIN]:
-		draw_texture_rect_region(art, dst, Rect2(src_x, 0, ShotArt.CELL, ShotArt.CELL), Color(ca, alpha))
-	if used[ShotArt.LAYER_ACCENT]:
-		draw_texture_rect_region(art, dst, Rect2(src_x, ShotArt.CELL, ShotArt.CELL, ShotArt.CELL), Color(cb, alpha))
-	if used[ShotArt.LAYER_FIXED]:
-		draw_texture_rect_region(art, dst, Rect2(src_x, ShotArt.CELL * 2, ShotArt.CELL, ShotArt.CELL), Color(1, 1, 1, alpha))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _shape(_art: Texture2D, c: int, at: Vector2, px: float, rot: float, ca: Color, cb: Color, alpha: float) -> void:
+	ShotArt.draw_shape(self, c, at, px, rot, ca, cb, alpha)
 
 
 # ── 아틀라스 (234 §2-1): 코드로 한 장 ──────────────────────

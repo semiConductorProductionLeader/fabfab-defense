@@ -14,6 +14,10 @@ static var _tex := {}
 var _fx := 0
 ## 보통 공격 구슬·터짐 (234). 처음 쏠 때 만든다 (shot_fx)
 var shots: ShotFx
+## 스킬마다 연출 (242). 처음 발동할 때 만든다 (skill_view). clear()에도 남는다 (바닥 노드를 MatchScreen이 옮겨 두므로)
+var skills: SkillFxView
+## false면 표가 있어도 121 옛 연출 (캡처 전후 비교 `capture_match.gd --skills-legacy`만 쓴다)
+var use_skill_styles := true
 
 
 static func fx_texture(name: String) -> Texture2D:
@@ -38,6 +42,14 @@ func shot_fx() -> ShotFx:
 		shots = ShotFx.new()
 		add_child(shots)
 	return shots
+
+
+## 스킬 연출 노드 (242 §2)
+func skill_view() -> SkillFxView:
+	if skills == null or not is_instance_valid(skills) or skills.is_queued_for_deletion():
+		skills = SkillFxView.new()
+		add_child(skills)
+	return skills
 
 
 func shot_count() -> int:
@@ -107,9 +119,16 @@ const COIN_ICON := "res://assets/sprites/ui/coin.png"
 
 
 ## ev = SKILL_TRIGGERED 이벤트 (121 §2). where = {unit: Vector2, enemies: {id: Vector2}, allies: {id: Vector2},
-## radius: Vector2(가로·세로 px), map: Rect2, name: String, coin: int}. 위치가 없는 적·아군은 건너뛴다
+## radius: Vector2(가로·세로 px), map: Rect2, name: String, coin: int} (242: + unit_node, enemy_nodes, ally_nodes, dur).
+## 위치가 없는 적·아군은 건너뛴다. 표(SkillStyles)에 없는 스킬만 아래 121 연출
 func skill_fx(ev: Dictionary, where: Dictionary) -> void:
 	var E := SimConst.Effect
+	# 242: 표에 있는 스킬은 스킬마다 연출 (이름 글자·"치명타!" 없음). 치명타 구슬 키우기는 그대로
+	if use_skill_styles and SkillStyles.has(String(ev.get("skill_id", ""))):
+		if int(ev.get("effect", -1)) == E.CRIT and shots != null and is_instance_valid(shots):
+			shots.mark_crit(ev.get("unit_id", -1), ev.get("target_id", -1))
+		skill_view().play(ev, where)
+		return
 	var effect: int = ev.get("effect", -1)
 	var unit: Vector2 = where.get("unit", Vector2.ZERO)
 	var enemies: Dictionary = where.get("enemies", {})
@@ -261,10 +280,14 @@ func float_icon(pos: Vector2, path: String) -> void:
 
 func clear() -> void:
 	for c in get_children():
+		if c == skills:
+			continue
 		if c is Sprite2D:
 			remove_child(c)
 		c.queue_free()
 	_fx = 0
+	if skills != null and is_instance_valid(skills):
+		skills.clear()
 	if shots != null and is_instance_valid(shots):
 		shots.clear()
 	shots = null

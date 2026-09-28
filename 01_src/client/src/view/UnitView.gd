@@ -13,6 +13,8 @@ var grade := 0
 ## 유닛 종류 id (공격 탄 모양, 236 §6)
 var def_id := ""
 var _buffed := false
+## 버프 고리 색 (242 §3 aura: 버프를 준 유닛 색, SkillFxView가 바꾼다)
+var buff_color := ViewPalette.BUFF
 var _hacked := false
 var _static: Sprite2D
 var _anim: AnimatedSprite2D
@@ -65,6 +67,16 @@ func update_from(u: UnitState) -> void:
 		queue_redraw()
 
 
+func is_buffed() -> bool:
+	return _buffed
+
+
+func set_buff_color(c: Color) -> void:
+	if c != buff_color:
+		buff_color = c
+		queue_redraw()
+
+
 func play_attack() -> void:
 	if _anim == null:
 		return
@@ -86,6 +98,6 @@ func _draw() -> void:
 	ViewDraw.ellipse(self, Vector2.ZERO, PAD_RX, PAD_RY, Color(gc, 0.45), true)
 	ViewDraw.ellipse(self, Vector2.ZERO, PAD_RX, PAD_RY, gc, false, 3.0)
 	if _buffed:
-		ViewDraw.ellipse(self, Vector2.ZERO, PAD_RX + 8, PAD_RY + 8 * 0.35, ViewPalette.BUFF, false, 5.0)
+		ViewDraw.ellipse(self, Vector2.ZERO, PAD_RX + 8, PAD_RY + 8 * 0.35, buff_color, false, 5.0)
 	if _hacked:
 		ViewDraw.ellipse(self, Vector2.ZERO, PAD_RX + 16, PAD_RY + 16 * 0.35, ViewPalette.HACK, false, 5.0)
