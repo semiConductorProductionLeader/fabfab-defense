@@ -38,7 +38,7 @@
 VM에서 (처음 한 번):
 ```bash
 cd ~/fab/deploy
-cp prod.env.example .env && nano .env        # DOMAIN, DB_*(테스트는 그대로·출시는 관리형 DB), DB_PASSWORD(openssl rand -base64 24), ADMIN_TOKEN, 로그인 클라이언트 id, AUTH_APPLE_KEY_ID
+cp prod.env.example .env && nano .env        # DOMAIN, DB_*(테스트는 그대로·출시는 관리형 DB), DB_PASSWORD(openssl rand -base64 24), ADMIN_TOKEN, 로그인 클라이언트 id
 mkdir -p secrets && chmod 755 secrets        # 구글 결제 서비스 계정 JSON과 애플 로그인 키 apple_signin.p8을 여기에 (scp로 따로 보낸다)
 chmod 644 secrets/*.json secrets/*.p8        # 서버는 fab 사용자(uid 10001)로 돈다
 docker compose -f compose.prod.yaml up -d --build
@@ -68,7 +68,7 @@ cd 01_src/server && tools/load_test.sh relay --pairs 5 --turns 200 --url wss://<
 - **운영자 우편** (179): `docker compose -f compose.prod.yaml exec -T server /app/send_mail.sh /dev/stdin < 우편.json`
 - **계정 삭제 요청** (240, 메일로 온 앱 밖 요청): `docker compose -f compose.prod.yaml exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'` → `{"deleted":…}`면 끝, 404면 없는 계정. 먼저 요청 메일 주소로 확인 답장을 받은 뒤 지우고(계정 ID만으로 남이 요청하는 것을 막는다), 7일 안에 끝냈다고 답장한다.
   (`--list`, `--delete <id>`도 같은 식. 토큰은 컨테이너 환경에 이미 있다)
-- **애플 토큰 폐기** (244): 애플 개발자 계정 → Keys에서 Sign in with Apple 키를 만들어 `.p8`을 `secrets/apple_signin.p8`에 두고(맥에서 `scp 01_src/signing/apple_signin.p8 <VM>:~/fab/deploy/secrets/`), `.env`의 `AUTH_APPLE_KEY_ID`에 Key ID → `up -d`. 로그에 `애플 토큰 폐기: 켬`이 보이면 된다. 계정 삭제 때 `apple token revoked n/m`이 찍힌다.
+- **애플 토큰 폐기** (244): Sign in with Apple 키(Key ID `H63J7UCGSY`, 팀 `DSA4DYT4R4` — 서버 기본값)의 `.p8`을 `secrets/apple_signin.p8`에 둔다 (맥에서 `scp 01_src/signing/apple_signin.p8 <VM>:~/fab/deploy/secrets/`, `chmod 644`) → `up -d`. 키를 새로 만들면 `.env`의 `AUTH_APPLE_KEY_ID`를 바꾼다. 로그에 `애플 토큰 폐기: 켬`이 보이면 된다. 계정 삭제 때 `apple token revoked n/m`이 찍힌다.
 - **정식 출시 뒤**: `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → `up -d`.
 - **테스트 DB → 출시 관리형 DB** (238 §13): `.env`에서 `COMPOSE_PROFILES` 줄을 지우고 `DB_URL`을 관리형 DB 엔드포인트로 바꾼 뒤 `up -d`. 테스트 데이터는 옮기지 않는 것이 기본(새로 시작). 옮겨야 하면 `backup.sh` 덤프를 `pg_restore`로 관리형 DB에 넣는다.
 - **백업**: `backup.sh`는 서버 안 db 컨테이너일 때만 덤프한다. 관리형 DB는 Lightsail 자동 백업(7일, 시점 복구)을 쓴다.

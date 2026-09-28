@@ -63,9 +63,10 @@ auth:
   apple-client-ids: ${AUTH_APPLE_CLIENT_IDS:}
   apple:
     # 계정 삭제 때 애플 로그인 토큰 폐기 (244 §4-6): 연결 때 인가 코드를 리프레시 토큰으로 바꿔 두고, 삭제 때 폐기한다.
-    # 키(.p8)는 애플 개발자 계정 Keys에서 만든 Sign in with Apple 키. 키 ID·키 파일이 비면 꺼진다 (로그인·삭제는 그대로)
+    # 키(.p8)는 애플 개발자 계정 Keys에서 만든 Sign in with Apple 키 (Key ID·팀 ID는 비밀이 아니다).
+    # 키 파일은 비밀이라 경로만 환경 변수로 준다. 비었거나 파일이 없으면 꺼진다 (로그인·삭제는 그대로)
     team-id: ${AUTH_APPLE_TEAM_ID:DSA4DYT4R4}
-    key-id: ${AUTH_APPLE_KEY_ID:}
+    key-id: ${AUTH_APPLE_KEY_ID:H63J7UCGSY}
     key-file: ${AUTH_APPLE_KEY_FILE:}
     # 비면 apple-client-ids의 첫 값 (번들 id)
     client-id: ${AUTH_APPLE_CLIENT_ID:}
