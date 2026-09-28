@@ -292,3 +292,36 @@ func test_real_sheets_feet_on_path() -> void:
 		var foot_y := v.sprite.position.y + (EnemyArt.foot_row(tex) - fs * 0.5) * v.px_scale
 		assert_gt(EnemyArt.foot_row(tex), fs / 2, d["id"] + " 발 줄을 읽음")
 		assert_almost_eq(foot_y, EnemyView.FOOT_DROP, 0.5, d["id"])
+
+
+## 254 §2: 죽는 중이면 걷기·맞은 반응·HP 바가 멈춘다
+func test_dying_freezes_and_ignores_hits() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	var v := _view(e)
+	v.advance(0.3)
+	var f := v.sprite.frame
+	v.die()
+	assert_true(v.dying)
+	v.advance(0.5)
+	assert_eq(v.sprite.frame, f, "걷기 멈춤")
+	e.hp = 10
+	v.update_from(e)
+	assert_lt(v.react_delay, 0.0, "맞은 반응 없음")
+
+
+## 254 §4: 분열 자식은 부모가 핑 할 때까지 숨었다가 톡 커지며 나타난다
+func test_appear_in_hides_then_pops_in() -> void:
+	_fake_sheet("fake")
+	var v := _view(_enemy("fake"))
+	v.appear_in(0.2)
+	assert_false(v.visible)
+	v.advance(0.1)
+	assert_false(v.visible)
+	v.advance(0.11)
+	assert_true(v.visible)
+	v.advance(0.02)
+	assert_lt(v.sprite.scale.x, v.px_scale * 1.2)
+	assert_ne(v.sprite.scale.x, v.px_scale, "톡 커지는 중")
+	v.advance(0.2)
+	assert_almost_eq(v.sprite.scale.x, v.px_scale, 0.001, "끝나면 그대로")

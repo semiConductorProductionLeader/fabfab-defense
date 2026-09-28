@@ -51,6 +51,18 @@ var _ghost: Sprite2D
 ## 기절 별 (스프라이트 위, 머리 위). 기절 중에만 보인다
 var stun_fx: StunStars
 
+## 죽는 중 (254 §2): DeathFx가 넘겨받아 걷기·반응·HP 바를 멈추고 부풂(0~1)·흰 섞기(0~1)를 준다
+var dying := false
+var death_k := 0.0
+var death_white := 0.0
+## 부풂 크기 (보통 1, 큰 보스 0.7 — 254 §5)
+var death_amp := 1.0
+## 분열 자식 (254 §4): 부모가 핑 할 때까지 숨었다가(appear_left) 톡 커지며 나타남(appear_t)
+const APPEAR_SEC := 0.12
+const APPEAR_FROM := 0.4
+var appear_left := 0.0
+var appear_t := -1.0
+
 
 func setup(e: EnemyState) -> void:
 	enemy_id = e.id
@@ -107,6 +119,8 @@ func move_to(pos: Vector2) -> void:
 
 
 func update_from(e: EnemyState) -> void:
+	if dying:
+		return
 	# 과열 중에는 매 틱 HP가 줄어 번쩍임이 색조를 덮으므로 번쩍이지 않는다 (141 §5)
 	if e.hp < _hp_raw and e.burn_ticks <= 0 and react_delay < 0.0:
 		react_delay = HIT_DELAY
@@ -137,6 +151,19 @@ func _process(delta: float) -> void:
 
 ## 걷기 프레임·번쩍임 시간을 진행한다 (테스트가 직접 부른다).
 func advance(delta: float) -> void:
+	if dying:
+		_advance_dying()
+		return
+	if appear_left > 0.0:
+		appear_left -= delta
+		if appear_left <= 0.0:
+			appear_left = 0.0
+			appear_t = 0.0
+		visible = appear_left <= 0.0
+	elif appear_t >= 0.0:
+		appear_t += delta
+		if appear_t >= APPEAR_SEC:
+			appear_t = -1.0
 	flash_left = maxf(0.0, flash_left - delta)
 	_react_cd = maxf(0.0, _react_cd - delta)
 	if squash_t >= 0.0:
@@ -167,6 +194,61 @@ func advance(delta: float) -> void:
 		_ghost.frame = f
 		var back := -_dir_vec() * ViewTransform.TILE_W * 0.25
 		_ghost.position = Vector2(0, _base_y) + back
+
+
+## 죽는 중으로 (254 §2): 걷기 프레임·자리 그대로, 맞은 반응·HP 바·기절 별·대시 잔상 없음
+func die() -> void:
+	dying = true
+	react_delay = -1.0
+	flash_left = 0.0
+	squash_t = -1.0
+	appear_left = 0.0
+	appear_t = -1.0
+	visible = true
+	if stun_fx != null:
+		stun_fx.visible = false
+	if _ghost != null:
+		_ghost.visible = false
+	queue_redraw()
+	_advance_dying()
+
+
+## 부풂: 앞 40%는 살짝 눌림(가로 +10%·세로 −10%), 뒤 60%는 부풂(끝에 +18%). 발밑 고정, 흰 섞기는 modulate > 1 (234 §4 셰이더)
+func death_scale() -> Vector2:
+	var k := clampf(death_k, 0.0, 1.0)
+	var a := death_amp
+	if k < 0.4:
+		var s := k / 0.4
+		return Vector2(1.0 + 0.10 * s * a, 1.0 - 0.10 * s * a)
+	var u := (k - 0.4) / 0.6
+	return Vector2(1.0 + (0.10 + 0.08 * u) * a, 1.0 + (-0.10 + 0.28 * u) * a)
+
+
+func _advance_dying() -> void:
+	if sprite == null:
+		return
+	var w := 1.0 + 0.95 * clampf(death_white, 0.0, 1.0)
+	sprite.modulate = Color(w, w, w) if death_white > 0.0 else _tint()
+	var sc := death_scale()
+	sprite.scale = px_scale * sc
+	sprite.position.y = FOOT_DROP - _foot_off * sc.y
+
+
+## 분열 자식 (254 §4): sec초 숨었다가 작게 나타나 톡 커진다
+func appear_in(sec: float) -> void:
+	if sec <= 0.0:
+		return
+	appear_left = sec
+	appear_t = -1.0
+	visible = false
+
+
+## 나타나는 배율 (1 = 그대로): 0.4 → 1.1 넘었다 1
+func appear_scale() -> float:
+	if appear_t < 0.0:
+		return 1.0
+	var t := clampf(appear_t / APPEAR_SEC, 0.0, 1.0)
+	return APPEAR_FROM + (1.0 - APPEAR_FROM) * t + 0.3 * sin(PI * t)
 
 
 ## 지난 프레임까지 본 HP (Sim 정수). 관통 연쇄 추정이 "이번에 HP가 줄었나"를 본다 (236 §12)
@@ -201,8 +283,9 @@ func squash_k() -> float:
 ## 발밑 고정: 스프라이트 가운데를 옮겨 발 높이(FOOT_DROP)가 그대로
 func _apply_squash() -> void:
 	var k := squash_k()
-	sprite.scale = Vector2(px_scale * (1.0 + k), px_scale * (1.0 - k))
-	sprite.position.y = FOOT_DROP - _foot_off * (1.0 - k)
+	var ap := appear_scale()
+	sprite.scale = Vector2(px_scale * (1.0 + k), px_scale * (1.0 - k)) * ap
+	sprite.position.y = FOOT_DROP - _foot_off * (1.0 - k) * ap
 
 
 func _tint() -> Color:
@@ -238,6 +321,8 @@ func _draw() -> void:
 		_draw_ground()
 	else:
 		_draw_circle()
+	if dying:
+		return
 	var w := ViewTransform.TILE_W * (0.9 if is_boss and sprite else 0.7)
 	var h := 12.0 if is_boss and sprite else 8.0
 	var y := _top - 16

@@ -284,6 +284,8 @@ func _ensure_built() -> void:
 	sground.get_parent().remove_child(sground)
 	add_child(sground)
 	move_child(sground, actors.get_index())
+	# 큰 보스 죽음 흔들림 (254 §5): 판 Node2D만 (HUD·버튼 Control은 그대로)
+	effect_layer.death_fx().shake.set_nodes([map_view, sground, actors, effect_layer])
 	# 보관함·버튼 줄 뒤 어두운 받침: 긴 화면 아래 띠까지 덮는다 (33 §4-5)
 	dock = UiKit.panel(self, Vector2(0, ViewTransform.MAP_AREA.end.y), Vector2(SCREEN.x, 1175), UiTheme.PANEL)
 	FactoryDeco.pcb_fill(dock)
@@ -498,10 +500,7 @@ func _on_event(ev: Dictionary) -> void:
 						for k in chain.size():
 							(chain[k] as EnemyView).delay_react(ShotFx.hop_land_sec(k))
 		E.ENEMY_KILLED:
-			var ekv := enemy_layer.view_of(ev["enemy_id"])
-			if ekv != null:
-				effect_layer.explode(ekv.position, ekv.is_boss)
-				effect_layer.float_text(ekv.body_center(), "+%d" % ev["reward"], Color(1, 0.85, 0.3))
+			_on_killed(ev)
 		E.SKILL_TRIGGERED:
 			_skill_fx(ev)
 		E.UNIT_HACKED:
@@ -513,6 +512,21 @@ func _on_event(ev: Dictionary) -> void:
 			if sev != null:
 				effect_layer.float_text(sev.body_center() - Vector2(0, 80), tr("SUMMONED"), ViewPalette.enemy_color("boss_overlord"), 0.8)
 	_on_overlay_event(ev)
+
+
+## 처치 (254 §2): 적 노드를 떼어 DeathFx에 — 죽인 탄이 닿을 때 부풀어 핑. 분열 부모면 자식을 핑까지 숨긴다 (§4)
+func _on_killed(ev: Dictionary) -> void:
+	var ekv := enemy_layer.view_of(ev["enemy_id"])
+	if ekv == null:
+		return
+	effect_layer.float_text(ekv.body_center(), "+%d" % ev["reward"], Color(1, 0.85, 0.3))
+	# 탄이 닿는 때: 보통 HIT_DELAY, 관통 연쇄로 튄 적은 튐이 닿는 때 (기다리던 반응)
+	var arrive := maxf(EnemyView.HIT_DELAY, ekv.react_delay)
+	enemy_layer.release(ev["enemy_id"])
+	var pop := effect_layer.death_fx().kill(ekv, String(ev.get("def_id", "")), arrive)
+	var d: EnemyDef = session.sim.defs.enemy_by_id.get(String(ev.get("def_id", "")))
+	if d != null and d.gimmick_type == SimConst.Gimmick.SPLIT:
+		enemy_layer.hold_split(session.sim.defs.enemies[d.g_child_index].id, int(ev.get("loop", 0)), d.g_count, pop)
 
 
 ## 관통 연쇄로 튄 적 노드 (236 §12, 차례대로, 최대 ShotFx.MAX_HOPS). 관통형이 아니거나 연쇄가 1이면 빈 목록.

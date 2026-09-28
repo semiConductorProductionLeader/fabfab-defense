@@ -89,6 +89,18 @@ const SHAPES := {
 	"vortex": [["..ddddd..", ".dcccccd.", "dccLLLccd", "dcL...Lcd", "dcL.W.Lcd", "dcL...Lcd", "dccLLLccd", ".dcccccd.", "..ddddd.."], true],
 	"bsod": [["ccccccccccccc", "cccccWccccccc", "ccWcWcccWWWWc", "ccccWcccccccc", "ccccWcccWWWcc", "ccWcWcccccccc", "cccccWccWWWWc", "ccccccccccccc"], true],
 	"digit": [[".c..cc.", "cc.c..c", ".c.c..c", ".c.c..c", "ccc.cc."], true],
+	# ── 11g 죽음 부품 (254 §3): 로봇이 분해되며 튀는 작은 부품 ──
+	"screw": [["LWccd", ".cLd.", ".Lcd.", ".cLd.", ".Lcd.", "..d.."], true],
+	"spring": [["LWccc", "...cd", "LWcc.", "...cd", "LWcc.", "...cd", "Lcccd"], true],
+	"hexnut": [[".LWc.", "Lcccd", "cc.cd", "Lcccd", ".cdd."], true],
+	"cog": ["cog7", true],
+	"plate": [["LWccc", "Lcccd", "ccccd", "cdddd"], true],
+	"lens": [[".eee.", "eWcce", "eccde", "ecdde", ".eee."], true],
+	"antenna": [[".L.", "LWc", ".c.", ".c.", ".c.", ".d.", "cdd"], true],
+	"keycap": [["LLLLc", "LWLcd", "ccccd", "ddddd"], true],
+	"medal": [["R...R", ".R.R.", "..R..", ".LWc.", "LWccd", "cccdd", ".cdd."], true],
+	"crown": [["L..W..c", "LL.c.cc", "LWcRccd", "ccccccd"], true],
+	"led": [[".c.", "cWc", ".c."], true],
 	"dot7": ["disc7", false],
 	"dot5": ["disc5", false],
 	"dot3": ["disc3", false],
@@ -205,6 +217,8 @@ static func _gen(kind: String) -> Array:
 			return _gen_wafer()
 		"gear":
 			return _gen_gear()
+		"cog7":
+			return _gen_cog()
 		"disc7":
 			return _gen_disc(7, "c")
 		"disc5":
@@ -277,6 +291,25 @@ static func _gen_gear() -> Array:
 				s += "."
 			elif r <= 2.7 or (r <= 4.2 and tooth):
 				s += "L" if (x + y < 6 and r > 1.5) else ("d" if x + y > 10 else "c")
+			else:
+				s += "."
+		out.append(s)
+	return out
+
+
+## 작은 톱니 7px (254 §3 부품): 몸통 반지름 1.9, 이 6개(반지름 3.3까지), 가운데 구멍
+static func _gen_cog() -> Array:
+	var out := []
+	for y in 7:
+		var s := ""
+		for x in 7:
+			var v := Vector2(x - 3, y - 3)
+			var r := v.length()
+			var tooth := fposmod(v.angle() + PI / 6.0, PI / 3.0) < PI / 6.0
+			if r <= 0.6:
+				s += "."
+			elif r <= 2.0 or (r <= 3.3 and tooth):
+				s += "L" if (x + y < 4 and r > 1.0) else ("d" if x + y > 7 else "c")
 			else:
 				s += "."
 		out.append(s)

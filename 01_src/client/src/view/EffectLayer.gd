@@ -2,11 +2,10 @@ class_name EffectLayer
 extends Node2D
 ## 이벤트 연출 (구현사항 09 §5, 31 §5). Sim에 영향 없음. 보통 공격 구슬·터짐은 자식 ShotFx 하나 (234).
 
-## 동시에 도는 시트 연출(불꽃·폭발) 최대 개수. 글자 연출·구슬(ShotFx가 따로 센다, 234 §5)은 세지 않는다
+## 동시에 도는 시트 연출(불꽃·스킬 옛 시트) 최대 개수. 글자 연출·구슬(ShotFx가 따로 센다, 234 §5)은 세지 않는다
 const MAX_FX := 60
 const FX_ROOT := "res://assets/sprites/fx/"
 const SPARK_SEC := 0.2
-const EXPLODE_SEC := 0.4
 const FX_SCALE := 3.0
 
 static var _tex := {}
@@ -16,6 +15,8 @@ var _fx := 0
 var shots: ShotFx
 ## 스킬마다 연출 (242). 처음 발동할 때 만든다 (skill_view). clear()에도 남는다 (바닥 노드를 MatchScreen이 옮겨 두므로)
 var skills: SkillFxView
+## 적 죽음 연출 (254). 처음 처치 때 만든다 (death_fx). clear()에도 남는다 (흔들 노드를 MatchScreen이 잇는다)
+var deaths: DeathFx
 ## false면 표가 있어도 121 옛 연출 (캡처 전후 비교 `capture_match.gd --skills-legacy`만 쓴다)
 var use_skill_styles := true
 
@@ -53,6 +54,14 @@ func skill_view() -> SkillFxView:
 	return skills
 
 
+## 적 죽음 노드 (254 §6)
+func death_fx() -> DeathFx:
+	if deaths == null or not is_instance_valid(deaths) or deaths.is_queued_for_deletion():
+		deaths = DeathFx.new()
+		add_child(deaths)
+	return deaths
+
+
 func shot_count() -> int:
 	return shots.shot_count() if shots != null and is_instance_valid(shots) and not shots.is_queued_for_deletion() else 0
 
@@ -63,14 +72,6 @@ func bit_count() -> int:
 
 func hit_spark(pos: Vector2) -> void:
 	play_sheet(fx_texture("hit_spark"), pos, SPARK_SEC, FX_SCALE)
-
-
-## 폭발 그림은 프레임 아래쪽에 붙어 있어 발밑이 불꽃 밑동이 되도록 올린다
-func explode(pos: Vector2, boss: bool) -> void:
-	var tex := fx_texture("explode")
-	var sc := FX_SCALE * (2.0 if boss else 1.0)
-	var lift := tex.get_height() * sc * 0.35 if tex else 0.0
-	play_sheet(tex, pos - Vector2(0, lift), EXPLODE_SEC, sc)
 
 
 ## 가로 시트(정사각형 프레임)를 한 번 재생하고 지운다. 텍스처가 없거나 개수 제한이면 null.
@@ -281,7 +282,7 @@ func float_icon(pos: Vector2, path: String) -> void:
 
 func clear() -> void:
 	for c in get_children():
-		if c == skills:
+		if c == skills or c == deaths:
 			continue
 		if c is Sprite2D:
 			remove_child(c)
@@ -289,6 +290,8 @@ func clear() -> void:
 	_fx = 0
 	if skills != null and is_instance_valid(skills):
 		skills.clear()
+	if deaths != null and is_instance_valid(deaths):
+		deaths.clear()
 	if shots != null and is_instance_valid(shots):
 		shots.clear()
 	shots = null
