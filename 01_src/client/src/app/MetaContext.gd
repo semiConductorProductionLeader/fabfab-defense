@@ -575,6 +575,8 @@ func logout(cb: Callable) -> void:
 
 ## 계정 삭제·로그아웃 뒤 (240 §3-2, 246 §3-2): 새 프로필에 언어·사운드·진동·난이도만 남기고 연결·우편·재접속 정보를 비운다
 func _reset_to_new_guest() -> void:
+	# 스토어 거래는 다음 로비(계정을 고른 뒤)까지 붙들어 둔다 — 타이틀에서 임시 게스트로 들어가지 않게 (246 최종 리뷰 L1)
+	_lobby_ready = false
 	var fresh := Profile.new_from(meta)
 	for k: String in KEEP_SETTINGS_ON_DELETE:
 		fresh.settings[k] = profile.settings.get(k, fresh.settings[k])
