@@ -15,9 +15,30 @@ public final class MemoryAccountStore implements AccountStore {
     /** 시험: 거래 조회가 늘 없음 (확인과 저장 사이에 다른 계정이 넣은 경우를 흉내, 215 §6-5) */
     public boolean hidePurchases;
 
+    /** 지운 계정 id (240 §2) */
+    public final java.util.Set<String> deleted = new java.util.HashSet<>();
+
     @Override
     public synchronized boolean createAccount(String id, String secretHash, long now) {
-        return accounts.putIfAbsent(id, secretHash) == null;
+        return !deleted.contains(id) && accounts.putIfAbsent(id, secretHash) == null;
+    }
+
+    @Override
+    public synchronized boolean deleteAccount(String id, long now) {
+        if (accounts.remove(id) == null) {
+            return false;
+        }
+        keys.remove(id);
+        identities.values().removeIf(id::equals);
+        profiles.remove(id);
+        leaves.remove(id);
+        mails.removeIf(m -> id.equals(m.target()));
+        audits.values().removeIf(a -> a.account().equals(id));
+        flags.remove(id);
+        flagReasons.remove(id);
+        purchases.replaceAll((k, v) -> v.equals(id) ? DELETED_ACCOUNT : v);
+        deleted.add(id);
+        return true;
     }
 
     @Override
@@ -33,6 +54,9 @@ public final class MemoryAccountStore implements AccountStore {
     @Override
     public synchronized boolean putProfile(String id, long rev, String data, long now) {
         StoredProfile old = profiles.get(id);
+        if (old == null && deleted.contains(id)) {
+            throw new IllegalStateException("deleted account");
+        }
         if (old != null && old.rev() >= rev) {
             return false;
         }
@@ -42,6 +66,9 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized void addLeave(String id, long at) {
+        if (deleted.contains(id)) {
+            return;
+        }
         leaves.computeIfAbsent(id, k -> new ArrayList<>()).add(at);
     }
 
@@ -78,6 +105,9 @@ public final class MemoryAccountStore implements AccountStore {
         if (old != null && old.rev() >= rev) {
             throw new IllegalStateException("profile rev conflict");
         }
+        if (old == null && deleted.contains(id)) {
+            throw new IllegalStateException("deleted account");
+        }
         purchases.put(txKey, id);
         profiles.put(id, new StoredProfile(rev, data));
         return true;
@@ -87,6 +117,9 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized long addMail(String target, String title, String body, String items, long at, long expires) {
+        if (target != null && deleted.contains(target)) {
+            return 0;
+        }
         long id = mails.stream().mapToLong(StoredMail::id).max().orElse(0) + 1;
         mails.add(new StoredMail(id, target, title, body, items, at, expires));
         return id;
@@ -115,7 +148,7 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized boolean linkIdentity(String provider, String subject, String accountId, long now) {
-        if (identities.containsKey(provider + "/" + subject) || identities(accountId).contains(provider)) {
+        if (deleted.contains(accountId) || identities.containsKey(provider + "/" + subject) || identities(accountId).contains(provider)) {
             return false;
         }
         identities.put(provider + "/" + subject, accountId);
@@ -135,6 +168,9 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized void addKey(String accountId, String secretHash, long now, int keep) {
+        if (deleted.contains(accountId)) {
+            return;
+        }
         List<String> k = keys.computeIfAbsent(accountId, x -> new ArrayList<>());
         k.add(secretHash);
         while (k.size() > keep) {
@@ -202,6 +238,9 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized void addFlag(String account, String reason, long now) {
+        if (deleted.contains(account)) {
+            return;
+        }
         flags.merge(account, 1, Integer::sum);
         flagReasons.put(account, reason);
     }

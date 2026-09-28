@@ -135,6 +135,11 @@ public class AdminMailController {
 
     /** null = 통과 */
     private ResponseEntity<Map<String, Object>> guard(HttpServletRequest req) {
+        return guard(token, req);
+    }
+
+    /** 관리자 요청 보호 (179 §3, 240 §2-3도 같이 쓴다): 토큰 설정이 비면 404, 루프백 + 토큰이 아니면 403. null = 통과 */
+    static ResponseEntity<Map<String, Object>> guard(byte[] token, HttpServletRequest req) {
         if (token.length == 0) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }

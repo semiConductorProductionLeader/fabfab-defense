@@ -62,7 +62,7 @@ public final class Messages {
         }
         String op = shortString(m, "op");
         return switch (op) {
-            case "status", "nonce" -> new Auth(idNode.longValue(), op, null, null, null);
+            case "status", "nonce", "delete" -> new Auth(idNode.longValue(), op, null, null, null);
             case "link" -> {
                 String provider = shortString(m, "provider");
                 if (!provider.equals("google") && !provider.equals("apple")) {

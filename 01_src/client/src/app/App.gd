@@ -202,7 +202,7 @@ func show_splash() -> void:
 	_swap(sp)
 
 
-func show_title() -> void:
+func show_title() -> TitleScreen:
 	var t := TitleScreen.new()
 	# 첫 실행도 로비: 전투 탭 안내가 같이 하기를 가리킨다 (95 §1)
 	# 서버에 붙고 아직 고르지 않았으면 시작 로그인 판부터 (201 §2)
@@ -216,6 +216,7 @@ func show_title() -> void:
 		ctx.finish_start_login()
 		show_lobby())
 	_swap(t)
+	return t
 
 
 ## 시작 로그인 (201 §2): 성공이면 로비, 진행 있는 게스트는 확인 창, 닫음·바쁨은 그대로, 그 밖은 알림
@@ -249,6 +250,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
 	l.rejoined.connect(start_rejoined)
+	l.account_deleted.connect(func() -> void: show_title().toast.show_text(tr("ACCOUNT_DELETED")))
 	l.quit_requested.connect(func() -> void: quit_fn.call())
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()

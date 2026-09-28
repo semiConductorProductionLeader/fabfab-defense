@@ -88,6 +88,13 @@ public final class SocialLogin {
         return accounts.addDeviceKey(t.target());
     }
 
+    /** 지운 계정 (240 §2-2): 그 계정의 nonce·표와 그 계정을 가리키는 표를 버린다 (지운 계정에 기기 키가 생기지 않게) */
+    public void forget(String account) {
+        nonces.remove(account);
+        tickets.remove(account);
+        tickets.values().removeIf(t -> account.equals(t.target()));
+    }
+
     private void put(Map<String, Pending> map, String account, Pending p) {
         long now = nowMs.getAsLong();
         map.values().removeIf(x -> x.expires() < now);

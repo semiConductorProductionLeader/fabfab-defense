@@ -56,15 +56,54 @@ public final class JdbcAccountStore implements AccountStore {
         jdbc.execute("CREATE TABLE IF NOT EXISTS account_flags ("
                 + "account_id VARCHAR(16) PRIMARY KEY, count INT NOT NULL, last_reason VARCHAR(64), "
                 + "updated_at BIGINT NOT NULL)");
+        // 지운 계정 id (240 §2): 프로필이 다시 생기거나 같은 id가 다시 쓰이지 않게
+        jdbc.execute("CREATE TABLE IF NOT EXISTS deleted_accounts (id VARCHAR(16) PRIMARY KEY, at BIGINT NOT NULL)");
     }
 
     @Override
     public boolean createAccount(String id, String secretHash, long now) {
         try {
-            jdbc.update("INSERT INTO accounts (id, secret_hash, created_at) VALUES (?, ?, ?)", id, secretHash, now);
-            return true;
+            return jdbc.update("INSERT INTO accounts (id, secret_hash, created_at) SELECT ?, ?, ? "
+                    + "WHERE NOT EXISTS (SELECT 1 FROM deleted_accounts WHERE id = ?)", id, secretHash, now, id) > 0;
         } catch (DuplicateKeyException e) {
             return false;
+        }
+    }
+
+    @Override
+    public boolean deleteAccount(String id, long now) {
+        Boolean done = tx.execute(st -> {
+            if (jdbc.update("DELETE FROM accounts WHERE id = ?", id) == 0) {
+                return false;
+            }
+            jdbc.update("DELETE FROM account_keys WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM identities WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM profiles WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM match_leaves WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM mails WHERE target = ?", id);
+            jdbc.update("DELETE FROM match_audits WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM account_flags WHERE account_id = ?", id);
+            // 구매 기록은 법령 기간 보관 — 누구 것인지만 지운다 (방침 §4)
+            jdbc.update("UPDATE purchases SET account_id = ? WHERE account_id = ?", DELETED_ACCOUNT, id);
+            jdbc.update("INSERT INTO deleted_accounts (id, at) VALUES (?, ?)", id, now);
+            return true;
+        });
+        return Boolean.TRUE.equals(done);
+    }
+
+    /** INSERT … SELECT 뒤에 붙인다: 마지막 인자 = 계정 id. 지운 계정이면 넣지 않는다 (240 §2) */
+    private static final String NOT_DELETED = " WHERE NOT EXISTS (SELECT 1 FROM deleted_accounts WHERE id = ?)";
+
+    private boolean isDeleted(String id) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM deleted_accounts WHERE id = ?", Integer.class, id);
+        return n != null && n > 0;
+    }
+
+    /** 프로필 첫 줄 넣기. 지운 계정이면 넣지 않고 IllegalStateException (240 §2) */
+    private void insertProfile(String id, long rev, String data, long now) {
+        if (jdbc.update("INSERT INTO profiles (account_id, rev, data, updated_at) SELECT ?, ?, ?, ? "
+                + "WHERE NOT EXISTS (SELECT 1 FROM deleted_accounts WHERE id = ?)", id, rev, data, now, id) == 0) {
+            throw new IllegalStateException("deleted account: " + id);
         }
     }
 
@@ -87,8 +126,7 @@ public final class JdbcAccountStore implements AccountStore {
             return true;
         }
         try {
-            jdbc.update("INSERT INTO profiles (account_id, rev, data, updated_at) VALUES (?, ?, ?, ?)",
-                    id, rev, data, now);
+            insertProfile(id, rev, data, now);
             return true;
         } catch (DuplicateKeyException e) {
             // 줄이 이미 있다(동시에 처음 저장했거나 원래 있었다) → 조건부 UPDATE로 다시 판정
@@ -103,7 +141,8 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public void addLeave(String id, long at) {
-        jdbc.update("INSERT INTO match_leaves (account_id, left_at) VALUES (?, ?)", id, at);
+        // 지운 계정이면 넣지 않는다 (240 §2, 최종 리뷰 M2)
+        jdbc.update("INSERT INTO match_leaves (account_id, left_at) SELECT ?, ?" + NOT_DELETED, id, at, id);
     }
 
     @Override
@@ -155,8 +194,7 @@ public final class JdbcAccountStore implements AccountStore {
                 throw new IllegalStateException("profile rev conflict: " + id + " " + rev);
             }
             // 계정 잠금(Economy) 안이라 같은 계정의 동시 첫 저장은 없다. 있으면 예외 → 되돌림
-            jdbc.update("INSERT INTO profiles (account_id, rev, data, updated_at) VALUES (?, ?, ?, ?)", id, rev, data,
-                    now);
+            insertProfile(id, rev, data, now);
             return true;
         });
         return Boolean.TRUE.equals(done);
@@ -171,6 +209,9 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public long addMail(String target, String title, String body, String items, long at, long expires) {
+        if (target != null && isDeleted(target)) {
+            return 0; // 지운 계정 앞 우편은 넣지 않는다 (240 §2, 최종 리뷰 M2)
+        }
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.update(con -> {
             PreparedStatement ps = con.prepareStatement(
@@ -206,9 +247,9 @@ public final class JdbcAccountStore implements AccountStore {
     @Override
     public boolean linkIdentity(String provider, String subject, String accountId, long now) {
         try {
-            jdbc.update("INSERT INTO identities (provider, subject, account_id, created_at) VALUES (?, ?, ?, ?)",
-                    provider, subject, accountId, now);
-            return true;
+            // 지운 계정에는 붙이지 않는다: 삭제와 동시에 온 link가 외부 계정을 지운 계정에 묶지 않게 (240, 최종 리뷰 I1)
+            return jdbc.update("INSERT INTO identities (provider, subject, account_id, created_at) "
+                    + "SELECT ?, ?, ?, ?" + NOT_DELETED, provider, subject, accountId, now, accountId) > 0;
         } catch (DuplicateKeyException e) {
             return false;
         }
@@ -229,8 +270,8 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public void addKey(String accountId, String secretHash, long now, int keep) {
-        jdbc.update("INSERT INTO account_keys (account_id, secret_hash, created_at) VALUES (?, ?, ?)",
-                accountId, secretHash, now);
+        jdbc.update("INSERT INTO account_keys (account_id, secret_hash, created_at) SELECT ?, ?, ?" + NOT_DELETED,
+                accountId, secretHash, now, accountId);
         jdbc.update("DELETE FROM account_keys WHERE account_id = ? AND secret_hash NOT IN ("
                 + "SELECT secret_hash FROM account_keys WHERE account_id = ? "
                 + "ORDER BY created_at DESC, secret_hash LIMIT ?)", accountId, accountId, keep);
@@ -315,8 +356,8 @@ public final class JdbcAccountStore implements AccountStore {
             return;
         }
         try {
-            jdbc.update("INSERT INTO account_flags (account_id, count, last_reason, updated_at) VALUES (?, 1, ?, ?)",
-                    account, reason, now);
+            jdbc.update("INSERT INTO account_flags (account_id, count, last_reason, updated_at) SELECT ?, 1, ?, ?"
+                    + NOT_DELETED, account, reason, now, account);
         } catch (DuplicateKeyException e) {
             jdbc.update("UPDATE account_flags SET count = count + 1, last_reason = ?, updated_at = ? WHERE account_id = ?",
                     reason, now, account);

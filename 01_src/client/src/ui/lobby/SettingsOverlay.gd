@@ -4,6 +4,7 @@ extends Overlay
 ## 라이선스 버튼 (구현사항 41 §4a), 패치노트 버튼 (179 §4)
 ## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
 ## 약관 줄 (223 §4-2): 이용약관·개인정보처리방침·환불 정책 — 사이트 쪽을 브라우저로 연다
+## 계정 삭제 줄 (240 §3-3): 서버 모드일 때만. 계정 ID(앱 밖 삭제 요청에 적는 값) + 계정 삭제 버튼
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -15,9 +16,15 @@ signal patch_notes_requested
 signal restore_requested
 ## 이 제공자로 로그인 연결을 해 달라 (181 §5)
 signal link_requested(provider: String)
+## 계정 삭제를 눌렀다 (240 §3-3)
+signal delete_account_requested
 
 ## 계정 줄이 있을 때 더하는 높이
 const ACCOUNT_ROW := 120
+## 계정 삭제 줄이 있을 때 더하는 높이
+const DELETE_ROW := 110
+## 계정 삭제 버튼 글자 색 (위험 동작)
+const DANGER_COLOR := Color(0.85, 0.2, 0.2)
 
 ## 스토어 등록 사이트 (publish_site.sh가 올리는 GitHub Pages, play_console_guide.md §0과 같은 주소)
 const SITE_URL := "https://semiconductorproductionleader.github.io/fabfab-privacy/"
@@ -39,6 +46,9 @@ var restore_button: Button
 var account_buttons := {}
 ## 약관 줄: LEGAL_PAGES 키 → Button
 var legal_buttons := {}
+## 계정 삭제 줄 (없으면 null)
+var account_id_label: Label
+var delete_button: Button
 ## 주소 열기 (테스트가 바꾼다)
 var open_url: Callable = func(url: String) -> void: OS.shell_open(url)
 
@@ -47,7 +57,9 @@ func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	var providers: Array = ctx.social.providers() if ctx.can_link() else []
 	var extra := 0 if providers.is_empty() else ACCOUNT_ROW
-	build_panel(Vector2(90, 345 - extra / 2), Vector2(900, 1180 + extra), tr("SETTINGS"))
+	var deletable := ctx.can_delete_account()
+	var del_h := DELETE_ROW if deletable else 0
+	build_panel(Vector2(90, 345 - (extra + del_h) / 2), Vector2(900, 1180 + extra + del_h), tr("SETTINGS"))
 	var l := UiKit.label(panel, Vector2(30, 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
 	var i := 0
@@ -83,7 +95,13 @@ func setup(p_ctx: MetaContext) -> void:
 		b.pressed.connect(func() -> void: open_url.call(legal_url(k, TranslationServer.get_locale())))
 		legal_buttons[k] = b
 		li += 1
-	license_button = UiKit.button(panel, Vector2(30, 1060 + extra), Vector2(840, 90), tr("LICENSES"), 34)
+	if deletable:
+		account_id_label = UiKit.label(panel, Vector2(30, 1060 + extra), Vector2(420, 90), 26)
+		account_id_label.modulate.a = 0.7
+		delete_button = UiKit.button(panel, Vector2(460, 1060 + extra), Vector2(410, 90), tr("ACCOUNT_DELETE"), 34)
+		(delete_button as UiButton).text_tint = DANGER_COLOR
+		delete_button.pressed.connect(func() -> void: delete_account_requested.emit())
+	license_button = UiKit.button(panel, Vector2(30, 1060 + extra + del_h), Vector2(840, 90), tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
 	refresh()
 
@@ -98,6 +116,9 @@ func refresh() -> void:
 		var linked := ctx.linked.has(p)
 		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())
 		account_buttons[p].disabled = linked
+	if account_id_label != null:
+		var id := ctx.account_id()
+		account_id_label.text = tr("ACCOUNT_ID") % (id if id != "" else "-")
 
 
 ## 약관 쪽 주소: 사이트 경로 + 쪽 안의 언어 절 (#ko·#en·#ja, 모르는 언어는 영어)
@@ -111,6 +132,7 @@ static func legal_url(key: String, locale: String) -> String:
 ## 열 때 연결 상태를 새로 받는다 (181 §5)
 func open() -> void:
 	super.open()
+	refresh()  # 계정 ID는 처음 등록 뒤에 생긴다 (240 §3-3)
 	if not account_buttons.is_empty():
 		ctx.refresh_account()
 

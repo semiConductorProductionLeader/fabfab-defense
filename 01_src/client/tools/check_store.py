@@ -6,7 +6,7 @@
 - listing_<lang>.md: 앱 이름 ≤30자, 짧은 설명 ≤80자, 자세한 설명 ≤4000자, 출시 노트 ≤500자 (비어 있으면 안 됨)
 - icon_512.png 512×512, feature_<lang>.png 1024×500
 - screens/<lang>/: 2~8장, 모두 1080×1920 (Play 폰 비율 제한 2:1 이하)
-- privacy_policy.html·terms.html·refund_policy.html: 세 언어 절이 있다 (CONTACT_EMAIL·[[자리표시]]는 경고만, 223 §3)
+- privacy_policy.html·terms.html·refund_policy.html·delete_account.html: 세 언어 절이 있다 (CONTACT_EMAIL·[[자리표시]]는 경고만, 223 §3)
 - 세 쪽 맨 아래 사업자 정보(id="biz")의 사업자 줄이 모두 같다 (주소를 바꿀 때 한 쪽만 고치지 않게)
 문제가 있으면 모두 적고 종료 코드 1.
 """
@@ -19,8 +19,8 @@ from PIL import Image
 LANGS = ["ko", "en", "ja"]
 LIMITS = {"앱 이름": 30, "짧은 설명": 80, "자세한 설명": 4000, "출시 노트": 500}
 SCREEN = (1080, 1920)
-## 사이트에 올리는 법적 고지 쪽 (publish_site.sh: /privacy/ /terms/ /refund/)
-PAGES = ["privacy_policy.html", "terms.html", "refund_policy.html"]
+## 사이트에 올리는 법적 고지 쪽 (publish_site.sh: /privacy/ /terms/ /refund/ /delete/ — 240 §4)
+PAGES = ["privacy_policy.html", "terms.html", "refund_policy.html", "delete_account.html"]
 
 
 def sections(text):

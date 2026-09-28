@@ -147,8 +147,15 @@ func _poll() -> void:
 				var ok: bool = m.get("ok") == true
 				if ok and m.get("account_id") is String and m.get("secret") is String:
 					accounts.save(url, m["account_id"], m["secret"])
+				var deleted: bool = ok and m.get("deleted") == true
+				if deleted:
+					# 계정 삭제 (240 §3-1): 계정 정보를 지우고 연결을 닫는다. 다음 요청은 새 연결에서 새 게스트로 등록
+					accounts.clear()
 				if not q.is_empty():
 					_call(q, ok, m)
+				if deleted:
+					_reconnect_now()
+					return
 			"error":
 				var code: String = str(m.get("code", ""))
 				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED":
@@ -212,6 +219,16 @@ func _drop_connection() -> void:
 	_waiting = []
 	_retry_at = _now + _retry_ms
 	_retry_ms = mini(_retry_ms * 2, RETRY_MAX_MS)
+
+
+## 연결을 닫고 기다리던 요청을 대기열 앞으로 돌린다. 재시도 간격 없이 다음 advance에서 새로 연결한다
+func _reconnect_now() -> void:
+	if conn != null:
+		conn.close()
+		conn = null
+	_queue = _waiting + _queue
+	_waiting = []
+	_retry_at = 0
 
 
 ## 끊김·응답 없음·연결 실패: retry 요청은 남겨 다시 보내고, 나머지는 (아직 안 보낸 것도) 모두 OFFLINE으로 끝낸 뒤

@@ -180,6 +180,16 @@ public class Lobby {
             return;
         }
         String account = st.account;
+        if (a.op().equals("delete")) {
+            // 소셜 로그인이 꺼진 서버에서도 지울 수 있다. 판 중에는 지우지 않는다 (240 §2-2)
+            if (st.match != null) {
+                c.send(Messages.msg("auth_result", "id", a.id(), "ok", false, "code", "IN_MATCH"));
+                return;
+            }
+            deleteAccount(account);
+            c.send(authOk(a, "deleted", true));
+            return;
+        }
         try {
             if (social == null) {
                 throw new AuthFailure("PROVIDER_OFF");
@@ -217,6 +227,31 @@ public class Lobby {
     private synchronized void switchLocked(Client c, State st, String account) {
         detachWaiting(c, st);
         st.account = account;
+    }
+
+    /**
+     * 계정 삭제 (240 §2-2, 관리자 요청도 부른다): DB·표는 잠금 밖, 이 계정으로 로그인한 모든 연결의 로그인을 잠금 안에서 푼다.
+     * 계정이 없었으면 false (그래도 연결은 푼다)
+     */
+    public boolean deleteAccount(String account) {
+        boolean existed = economy.deleteAccount(account);
+        if (social != null) {
+            social.forget(account);
+        }
+        logoutAll(account);
+        log.info("account deleted {}{}", account, existed ? "" : " (none)");
+        return existed;
+    }
+
+    /** 이 계정의 연결: 대기·방에서 빼고 로그인을 푼다. 판 중인 연결은 판은 그대로 */
+    private synchronized void logoutAll(String account) {
+        for (Map.Entry<Client, State> e : clients.entrySet()) {
+            State st = e.getValue();
+            if (account.equals(st.account)) {
+                detachWaiting(e.getKey(), st);
+                st.account = null;
+            }
+        }
     }
 
     /** 연결이 닫힘: 대기·방에서 빼고, 판이면 재접속 대기 (27 §3). */

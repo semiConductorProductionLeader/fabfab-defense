@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 테스트용 타이머: 손으로 fireAll()을 불러야 돈다. */
-class FakeTimers implements Timers {
+public class FakeTimers implements Timers {
     private static final class Task {
         final Runnable run;
         final long delayMs;

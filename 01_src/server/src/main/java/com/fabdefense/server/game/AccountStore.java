@@ -11,8 +11,17 @@ public interface AccountStore {
     record StoredProfile(long rev, String data) {
     }
 
-    /** id가 이미 있으면 false */
+    /** 지운 계정의 구매 기록 계정 칸 (240 §2) */
+    String DELETED_ACCOUNT = "-deleted-";
+
+    /** id가 이미 있거나 지운 계정 id면 false */
     boolean createAccount(String id, String secretHash, long now);
+
+    /**
+     * 계정 삭제 (240 §2): 계정·기기 키·외부 연결·프로필·이탈·개인 우편·재생 줄·표시를 지우고, 구매 기록은 계정 칸을
+     * DELETED_ACCOUNT로 가리고, 지운 id를 남긴다. 한 트랜잭션. 계정이 없었으면 아무것도 안 하고 false
+     */
+    boolean deleteAccount(String id, long now);
 
     /** 없으면 null */
     String secretHash(String id);
@@ -20,7 +29,7 @@ public interface AccountStore {
     /** 없으면 null */
     StoredProfile loadProfile(String id);
 
-    /** 저장된 rev보다 클 때만(또는 처음) 저장하고 true */
+    /** 저장된 rev보다 클 때만(또는 처음) 저장하고 true. 지운 계정이면 IllegalStateException (240 §2) */
     boolean putProfile(String id, long rev, String data, long now);
 
     void addLeave(String id, long at);
@@ -46,7 +55,7 @@ public interface AccountStore {
     record StoredMail(long id, String target, String title, String body, String items, long at, long expires) {
     }
 
-    /** 새 우편 번호 */
+    /** 새 우편 번호. 지운 계정 앞이면 넣지 않고 0 (240 §2) */
     long addMail(String target, String title, String body, String items, long at, long expires);
 
     /** 모두 또는 그 계정 앞이고 기한이 남은 우편 (expires 0 또는 > now) */

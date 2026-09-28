@@ -513,6 +513,54 @@ func switch_account(ticket: String, cb: Callable) -> void:
 		cb.call(ok))
 
 
+## 계정 삭제를 보일까 (240 §3-2): 서버 모드 (서버가 없으면 서버 계정이 없다)
+func can_delete_account() -> bool:
+	return server != null
+
+
+## 저장된 이 서버의 계정 id ("" = 아직 없음)
+func account_id() -> String:
+	return str(accounts.creds(server_url).get("account_id", ""))
+
+
+## 계정 삭제 (240 §3-2). cb({ok, code}). 성공이면 새 프로필(언어·사운드·진동만 남김)로 바꾸고 연결·우편을 비운다.
+## 프로필을 싣고 올 요청이 남아 있으면 BUSY: 그 답(지운 계정 프로필)이 새 게스트를 덮는다
+const KEEP_SETTINGS_ON_DELETE := ["locale", "sound", "vibration"]
+
+
+func delete_account(cb: Callable) -> void:
+	if server == null:
+		cb.call({"ok": false, "code": "OFFLINE"})
+		return
+	if not server.can_switch():
+		cb.call({"ok": false, "code": "BUSY"})
+		return
+	server.auth("delete", {}, func(ok: bool, m: Dictionary) -> void:
+		if not ok:
+			_note_failure(m)
+			cb.call({"ok": false, "code": str(m.get("code", ""))})
+			return
+		_reset_after_delete()
+		cb.call({"ok": true, "code": ""}))
+
+
+func _reset_after_delete() -> void:
+	var fresh := Profile.new_from(meta)
+	for k: String in KEEP_SETTINGS_ON_DELETE:
+		fresh.settings[k] = profile.settings.get(k, fresh.settings[k])
+	fresh.difficulty = profile.difficulty
+	profile.copy_from(fresh)
+	profile.rev = 0
+	linked = []
+	mails = []
+	resume.clear()
+	if not store.save_profile(profile):
+		printerr("profile save failed")
+	profile_changed.emit()
+	account_changed.emit()
+	mail_changed.emit()
+
+
 ## 첫 실행 튜토리얼 판을 열까 (93 §1): 안내가 끝나지 않았고 계정이 보상을 받지 않았다
 func needs_tutorial() -> bool:
 	return not profile.settings.get("guide_done", false) and not profile.tutorial_rewarded

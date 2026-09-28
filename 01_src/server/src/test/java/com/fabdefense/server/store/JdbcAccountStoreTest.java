@@ -2,6 +2,7 @@ package com.fabdefense.server.store;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.AccountStore.StoredProfile;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
@@ -223,5 +224,62 @@ class JdbcAccountStoreTest {
         assertEquals("granted", store.audit("m", 0).status());
         assertEquals("{\"gold\":3}", store.audit("m", 0).reward());
         assertEquals("", store.audit("m", 0).recording());
+    }
+
+    /** 240 §2: 계정과 딸린 줄을 지우고 구매 기록은 가린다 */
+    @Test
+    void deleteAccountRemovesRowsAndMasksPurchases() {
+        assertTrue(store.createAccount("A", "h", 1));
+        assertTrue(store.createAccount("B", "h", 1));
+        store.addKey("A", "k1", 2, 10);
+        assertTrue(store.linkIdentity("google", "g1", "A", 3));
+        assertTrue(store.putProfile("A", 1, "{}", 4));
+        assertTrue(store.putProfile("B", 1, "{}", 4));
+        store.addLeave("A", 5);
+        store.addLeave("B", 5);
+        store.addMail("A", "t", "b", "[]", 6, 0);
+        store.addMail(null, "t", "b", "[]", 6, 0);
+        store.addAudit(new AccountStore.Audit("m1", 0, "A", "queued", null, "{}", "{}", "rec", 0, 0, 7));
+        store.addAudit(new AccountStore.Audit("m1", 1, "B", "queued", null, "{}", "{}", "rec", 0, 0, 7));
+        store.addFlag("A", "x", 8);
+        assertTrue(store.addPurchase("tx1", "A", "gems_s", 9));
+
+        assertTrue(store.deleteAccount("A", 10));
+        assertFalse(store.deleteAccount("A", 11), "두 번째는 없음");
+        assertFalse(store.deleteAccount("NOPE", 11));
+
+        assertNull(store.secretHash("A"));
+        assertEquals(List.of(), store.keyHashes("A"));
+        assertNull(store.identityAccount("google", "g1"));
+        assertNull(store.loadProfile("A"));
+        assertEquals(List.of(), store.leavesSince("A", 0));
+        assertEquals(1, store.mailsFor("A", 0).size(), "모두에게 보낸 우편만 남는다");
+        assertNull(store.audit("m1", 0));
+        assertEquals(0, store.flagCount("A"));
+        assertEquals(AccountStore.DELETED_ACCOUNT, store.purchaseAccount("tx1"), "구매 기록은 가려서 남는다");
+        // 다른 계정은 그대로
+        assertEquals("h", store.secretHash("B"));
+        assertNotNull(store.loadProfile("B"));
+        assertEquals(1, store.leavesSince("B", 0).size());
+        assertNotNull(store.audit("m1", 1));
+
+        assertThrows(IllegalStateException.class, () -> store.putProfile("A", 2, "{}", 12),
+                "지운 계정에 프로필이 다시 생기지 않는다");
+        assertThrows(IllegalStateException.class,
+                () -> store.putProfileWithPurchase("A", 2, "{}", 12, "tx2", "gems_s"));
+        assertNull(store.loadProfile("A"));
+        assertNull(store.purchaseAccount("tx2"), "거래도 되돌린다");
+        assertFalse(store.createAccount("A", "h2", 13), "지운 id는 다시 만들지 않는다");
+        // 삭제와 동시에 온 쓰기가 지운 id로 줄을 다시 만들지 않는다 (최종 리뷰 I1·M2)
+        assertFalse(store.linkIdentity("apple", "a1", "A", 14));
+        assertNull(store.identityAccount("apple", "a1"));
+        store.addKey("A", "k2", 14, 10);
+        assertEquals(List.of(), store.keyHashes("A"));
+        store.addLeave("A", 14);
+        assertEquals(List.of(), store.leavesSince("A", 0));
+        store.addFlag("A", "y", 14);
+        assertEquals(0, store.flagCount("A"));
+        assertEquals(0, store.addMail("A", "t", "b", "[]", 14, 0));
+        assertEquals(1, store.mailsFor("A", 0).size());
     }
 }

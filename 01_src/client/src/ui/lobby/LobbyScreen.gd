@@ -10,6 +10,8 @@ signal rebuild_requested
 signal quit_requested
 ## 앱을 다시 켜고 진행 중인 판으로 돌아옴 (27 §6): Rejoiner.rejoined 결과
 signal rejoined(result: Dictionary)
+## 계정을 지웠다 (240 §3-4): 앱이 타이틀로 간다
+signal account_deleted
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
 const SCREEN := Vector2(1080, 1920)
@@ -218,6 +220,7 @@ func _init(p_ctx: MetaContext) -> void:
 		if ctx.restore_purchases():
 			busy.show_busy(tr("BUSY_RESTORE"), Callable(), busy.hide_busy))
 	settings.link_requested.connect(_link_account)
+	settings.delete_account_requested.connect(_ask_delete_account)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	battle_tab.attendance_pressed.connect(attendance.open)
@@ -250,6 +253,23 @@ func _link_account(provider: String) -> void:
 					toast.show_text(tr("ACCOUNT_SWITCH_OK" if ok else "ACCOUNT_LINK_FAIL"))))
 		elif res["code"] != "CANCELLED" and res["code"] != "BUSY":
 			toast.show_text(tr("ACCOUNT_LINK_FAIL")))
+
+
+## 계정 삭제 (240 §3-4): 두 번 확인 → 로딩 → 성공이면 account_deleted, 실패면 알림
+func _ask_delete_account() -> void:
+	confirm.ask(tr("ACCOUNT_DELETE_CONFIRM"), func() -> void:
+		confirm.ask(tr("ACCOUNT_DELETE_CONFIRM2"), _delete_account))
+
+
+func _delete_account() -> void:
+	busy.show_busy(tr("BUSY_DELETE"))
+	ctx.delete_account(func(res: Dictionary) -> void:
+		busy.hide_busy()
+		if res["ok"]:
+			settings.close()
+			account_deleted.emit()
+		else:
+			toast.show_text(tr("ACCOUNT_DELETE_FAIL")))
 
 
 func _build_top_bar() -> void:
