@@ -6,6 +6,8 @@
 #  4) expire: 한쪽이 턴 300에 끊고 돌아오지 않음 → 재접속 대기(10초) 뒤 포기로 받고 N턴까지
 #  5) reward: 둘 다 판 끝까지 → 녹화를 올려 서버가 재생한 보상 = 기기 계산 (37 §8)
 #     보상은 청구(기기 결과)로 바로 지급되고, 뒤 재생(224 §4)이 같은 결과를 내야 한다 — e2e는 표본을 모두 뽑는다
+#     먼저 청구한 자리는 짝 기다림(pair_wait)이었다가 짝이 같은 청구를 내면 재생 없이 끝난다(paired, 224 §3-4).
+#     둘이 거의 같이 청구하면 두 자리 다 표본이 되지만 순서에 달렸으니, 재생은 협동 1 + 혼자 1 = 2줄 이상을 본다
 #  6) solo: 혼자 한 클라이언트 — 상자·가짜 결제(같은 영수증 두 번)·광고 → solo_start → 판 끝 → 보상 (37 §8)
 # 서버는 헤드리스 Godot으로 녹화를 재생한다 (econ.godot-bin·client-dir). 빨리 도는 e2e라 걸린 시간 검사는 끈다
 # 클라이언트는 매칭 때 게스트 계정을 등록한다(메모리). 서버 DB도 메모리 (29 §6)
@@ -69,15 +71,17 @@ run_pair drop "--turns=600 --expect-partner-drop" "--turns=600 --drop-at=300 --b
 run_pair expire "--turns=600 --expect-abandon" "--turns=600 --drop-at=300 --no-return" || rc=1
 run_pair reward "--to-end" "--to-end" || rc=1
 run_one solo "--solo" || rc=1
-# 224 §4: 뒤 재생 — reward 두 자리 + solo 한 판이 모두 "replay ok", 되돌림·보류 거절·포기 없음 (최대 90초)
+# 224 §4: 뒤 재생 — reward(보통 한 자리, 위 설명) + solo 한 판이 "replay ok", 되돌림·보류 거절·포기 없음 (최대 90초)
 audits=0
 for i in $(seq 1 180); do
   audits=$(grep -a -c "replay ok" "$LOG_DIR/server.log")
-  [ "$audits" -ge 3 ] && break
+  [ "$audits" -ge 2 ] && break
   sleep 0.5
 done
+sleep 5 # 세 번째(두 자리 다 표본일 때) 재생이 도는 중이면 되돌림 여부까지 본다
+audits=$(grep -a -c "replay ok" "$LOG_DIR/server.log")
 bad=$(grep -a -c -E "reward revoked|held reward rejected|gave up after" "$LOG_DIR/server.log")
 echo "[audit] replay ok $audits, bad $bad"
-{ [ "$audits" -ge 3 ] && [ "$bad" -eq 0 ]; } || rc=1
+{ [ "$audits" -ge 2 ] && [ "$bad" -eq 0 ]; } || rc=1
 [ $rc -eq 0 ] && echo "e2e: OK" || echo "e2e: FAIL (로그: $LOG_DIR)"
 exit $rc
