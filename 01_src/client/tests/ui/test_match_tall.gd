@@ -49,8 +49,7 @@ func test_mini_grows_board() -> void:
 	assert_eq(screen.dock_stripe.position.y, screen.dock.position.y)
 	assert_gte(screen.dock.position.y + screen.dock.size.y, screen.screen_h + 100.0, "받침이 아래 여백까지")
 	assert_lte(screen.wave_track.position.y + screen.wave_track.size.y, screen.screen_h, "진행 줄이 화면 안")
-	if screen.belt != null:
-		assert_eq(screen.belt.position.y, MapArt.BELT_RECT.position.y + g, "컨베이어가 판 앞면 바로 아래")
+	assert_eq(screen.map_view.bottom_rect().position.y, MapArt.BELT_RECT.position.y + g, "아래 로봇 줄이 판 앞면 바로 아래")
 	var slab_bottom := screen.vt.map_rect().end.y + ViewTransform.SLAB
 	assert_almost_eq(slab_bottom, MapArt.BELT_RECT.position.y + g + 1.0, 1.0, "판 앞면 아래 = 컨베이어 위")
 	assert_eq(screen.map_view.ground_rect().end.y, ViewTransform.MAP_AREA.end.y + g)

@@ -39,8 +39,6 @@ var active_zone := 0
 
 var map_view: MapView
 ## 판 아래 여백 컨베이어 (43 §4, 그림이 없으면 null)
-var belt: TextureRect
-var belt_offset := 0.0
 ## 조작판 장식 (45 §4): 받침 윗변 줄무늬 (텍스처 없으면 null). 받침 아래 웨이브 진행 줄 (203 §5, 전 램프 줄)
 var dock_stripe: TextureRect
 var wave_track: WaveTrack
@@ -173,21 +171,12 @@ func _process(delta: float) -> void:
 		step(delta)
 
 
-## 늘 도는 연출: 컨베이어와 진행 줄 고리 (판 결과·오버레이 중에도)
+## 늘 도는 연출: 위아래 로봇 줄·판 벨트와 진행 줄 고리 (판 결과·오버레이 중에도)
 func advance_decor(delta: float) -> void:
-	advance_belt(delta)
 	if map_view != null:
 		map_view.advance(delta)
 	if wave_track != null:
 		wave_track.advance(delta)
-
-
-## 컨베이어를 오른쪽으로 흘린다 (43 §4, 연출이라 판 배속과 무관)
-func advance_belt(delta: float) -> void:
-	if belt == null:
-		return
-	belt_offset = fmod(belt_offset + MapArt.BELT_SPEED * delta, MapArt.BELT_PERIOD)
-	belt.position = Vector2(roundf(belt_offset) - MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y + grow())
 
 
 ## 새 판. config가 없으면 혼자 하기를 시간 시드로 시작한다.
@@ -281,17 +270,6 @@ func _ensure_built() -> void:
 	add_child(_bg)
 	map_view = MapView.new()
 	add_child(map_view)
-	var belt_tex := MapArt.bg_texture(MapArt.BELT)
-	if belt_tex:
-		belt = TextureRect.new()
-		belt.texture = belt_tex
-		belt.stretch_mode = TextureRect.STRETCH_TILE
-		belt.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		belt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		belt.scale = Vector2(3, 3)
-		belt.size = Vector2(1080.0 + MapArt.BELT_PERIOD, MapArt.BELT_RECT.size.y) / 3.0
-		add_child(belt)
-		advance_belt(0.0)
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
@@ -374,7 +352,6 @@ func _apply_height() -> void:
 	for c in overlay_root.get_children():
 		if c is Overlay and c.visible:
 			(c as Overlay).fit_to_parent()
-	advance_belt(0.0)
 	if vt != null and vt.tile_h != tile_h:
 		vt.set_tile_h(tile_h)
 		map_view.setup(vt.map, vt, map_view.local_player)
