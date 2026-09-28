@@ -5,9 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 KEEP="${KEEP:-14}"
+# 관리형 DB(Cloud DB)는 자체 자동 백업을 쓴다 (238 §12)
+if [ -z "$(docker compose -f compose.prod.yaml ps -q db 2>/dev/null)" ]; then
+  echo "$(date '+%F %T') db 컨테이너 없음 — 관리형 DB는 콘솔의 자동 백업을 쓴다"
+  exit 0
+fi
 mkdir -p backups
 out="backups/fab-$(date +%Y%m%d-%H%M).dump"
-docker compose -f compose.prod.yaml exec -T db pg_dump -U fab -d fabdefense -Fc > "$out.part"
+docker compose -f compose.prod.yaml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d fabdefense -Fc' > "$out.part"
 mv "$out.part" "$out"
 echo "$(date '+%F %T') 백업 $out ($(du -h "$out" | cut -f1))"
 # 오래된 것부터 지운다

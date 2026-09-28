@@ -2,6 +2,7 @@
 #   cp prod.env.example .env   # 값 채우기 (저장소에 넣지 않는다)
 #   docker compose -f compose.prod.yaml up -d --build
 # 밖에 열리는 것은 caddy 80·443뿐이다. server(8080)·db(5432)는 compose 안에서만 보인다.
+# DB (238 §12): 출시는 관리형(Cloud DB for PostgreSQL, .env의 DB_URL). 테스트는 .env에 COMPOSE_PROFILES=local-db로 같은 기계 db 컨테이너.
 services:
   caddy:
     image: caddy:2
@@ -25,28 +26,26 @@ services:
       dockerfile: deploy/Dockerfile
     image: fabdefense-server
     env_file: ${SERVER_ENV_FILE:-.env}
-    environment:
-      DB_URL: jdbc:postgresql://db:5432/fabdefense
-      DB_USER: fab
-      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 필요하다 (.env)}
     volumes:
       # 구글 결제 검증 서비스 계정 키 (215 §8-3). IAP_GOOGLE_SERVICE_ACCOUNT_FILE=/run/secrets/<파일 이름>
       - ./secrets:/run/secrets:ro
     depends_on:
       db:
         condition: service_healthy
+        required: false  # local-db 프로필이 꺼져 있으면(관리형 DB) 기다리지 않는다
     restart: unless-stopped
 
   db:
+    profiles: ["local-db"]
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: fabdefense
-      POSTGRES_USER: fab
+      POSTGRES_USER: ${DB_USER:-fab}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 필요하다 (.env)}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fab -d fabdefense"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d fabdefense"]
       interval: 5s
       timeout: 3s
       retries: 10

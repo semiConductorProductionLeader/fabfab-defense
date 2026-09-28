@@ -13,12 +13,15 @@ WORK=$(mktemp -d)
 ENVF="$WORK/check.env"
 cat > "$ENVF" <<EOV
 DOMAIN=localhost
+COMPOSE_PROFILES=local-db
+DB_URL=jdbc:postgresql://db:5432/fabdefense
+DB_USER=fab
 DB_PASSWORD=check-$(openssl rand -hex 8)
 ADMIN_TOKEN=check-$(openssl rand -hex 8)
 IAP_GOOGLE_TEST_PURCHASES=true
 EOV
 DC=(docker compose -p fabcheck --env-file "$ENVF" -f compose.prod.yaml -f compose.check.yaml)
-export SERVER_ENV_FILE="$ENVF"
+export SERVER_ENV_FILE="$ENVF" COMPOSE_PROFILES=local-db
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "통과: $1"; else echo "실패: $1 (기대 $3, 받음 $2)"; fail=1; fi; }
 cleanup() { "${DC[@]}" down -v --remove-orphans >/dev/null 2>&1; rm -rf "$WORK"; }
