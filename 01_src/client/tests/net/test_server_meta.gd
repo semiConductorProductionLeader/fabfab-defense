@@ -385,3 +385,153 @@ func test_can_switch_only_without_profile_requests() -> void:
 	assert_true(sm.can_switch(), "우편 목록·auth는 프로필을 바꾸지 않는다")
 	sm.request("match_result", {"match_id": "M"}, _cb)
 	assert_false(sm.can_switch())
+
+
+## 248 §7-3: welcome의 노드에 고정해 다음 연결도 그 노드로
+func test_sticks_to_welcome_node() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome", "node": "n2"})
+	_conn().push({"t": "registered", "account_id": "ABCDEFGHJK", "secret": "s"})
+	_conn().push({"t": "profile", "rev": 1, "data": {}})
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.request("box_open", {}, _cb)
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL + "/n/n2")
+
+
+func test_draining_welcome_or_push_unsticks() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome", "node": "n2"})
+	_conn().push({"t": "profile", "rev": 1, "data": {}})
+	_conn().push({"t": "draining"})
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.request("box_open", {}, _cb)
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL, "드레인이면 게이트웨이로")
+	_conn().push({"t": "welcome", "node": "n3", "draining": true})
+	sm.advance(0.016)
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm.request("box_open", {}, _cb)
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL)
+
+
+## 248 §7-3: 요청에 준 노드로 연결을 바꿔 보낸다 (판 결과 → 판 노드)
+func test_request_node_switches_connection() -> void:
+	_boot()
+	var first := _conn()
+	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	assert_true(first.is_closed())
+	assert_eq(_conn().url, URL + "/n/n5")
+	assert_eq(_last_sent()["op"], "match_result")
+	_conn().push({"t": "welcome", "node": "n5"})
+	_conn().push({"t": "meta_result", "id": _last_sent()["id"], "ok": true})
+	sm.advance(0.016)
+	assert_eq(calls.size(), 1)
+	sm.request("box_open", {}, _cb)
+	sm.advance(0.016)
+	assert_eq(conns.size(), 2, "그 노드 연결을 그대로 쓴다")
+
+
+## 기다리는 응답이 있으면 연결을 바꾸지 않는다
+func test_request_node_waits_for_pending_answer() -> void:
+	_boot()
+	sm.request("box_open", {}, _cb)
+	sm.advance(0.016)
+	var id: int = _last_sent()["id"]
+	sm.request("ad_reward", {"kind": "double_reward"}, _cb, true, "n5")
+	sm.advance(0.016)
+	assert_eq(conns.size(), 1)
+	_conn().push({"t": "meta_result", "id": id, "ok": true})
+	sm.advance(0.016)
+	sm.advance(0.016)
+	assert_eq(conns.size(), 2)
+	assert_eq(_conn().url, URL + "/n/n5")
+
+
+## 응답에 node가 없으면 그 연결의 노드 (solo_start의 판 노드)
+func test_meta_result_gets_connection_node() -> void:
+	sm.start()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome", "node": "n4"})
+	_conn().push({"t": "registered", "account_id": "ABCDEFGHJK", "secret": "s"})
+	_conn().push({"t": "profile", "rev": 1, "data": {}})
+	sm.advance(0.016)
+	sm.request("solo_start", {}, _cb)
+	sm.advance(0.016)
+	_conn().push({"t": "meta_result", "id": _last_sent()["id"], "ok": true, "match_id": "m"})
+	sm.advance(0.016)
+	assert_eq(calls[0][1]["node"], "n4")
+
+
+## 노드 주소가 안 열리고(열리기 전에 닫힘) 새 연결도 안 열린다
+func _fail_open() -> void:
+	_conn().fake_opened = false
+	_conn().simulate_close()
+	sm.advance(0.016)
+	sm._retry_at = 0
+
+
+## 248 §7-3: 노드에 닿지 못함 — 게이트웨이(기본 주소)에는 닿는데 노드가 안 열리기를 NODE_GIVE_UP번 하면 노드를 버린다
+func test_unreachable_request_node_given_up_when_gateway_answers() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL + "/n/n5")
+	_fail_open()
+	for i in ServerMeta.NODE_GIVE_UP:
+		sm.advance(0.016)
+		assert_eq(_conn().url, URL, "게이트웨이에 닿는지 먼저 (%d)" % i)
+		assert_false(_types(_conn()).has("meta"), "판 결과는 확인 연결로 보내지 않는다")
+		_conn().push({"t": "welcome", "node": "n1"})
+		sm.advance(0.016)
+		sm._retry_at = 0
+		sm.advance(0.016)
+		assert_eq(_conn().url, URL + "/n/n5", "다시 노드로 (%d)" % i)
+		_fail_open()
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL, "노드를 버리고 기본 주소로")
+	assert_eq(_last_sent()["op"], "match_result")
+
+
+## 망이 끊긴 동안(게이트웨이도 안 열림)은 몇 번이 실패해도 판 노드를 버리지 않는다
+func test_offline_never_gives_up_request_node() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	_fail_open()
+	for i in ServerMeta.NODE_GIVE_UP * 3:
+		sm.advance(0.016)
+		assert_eq(_conn().url, URL)
+		_fail_open()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome", "node": "n1"})  # 망이 돌아왔다
+	sm.advance(0.016)
+	sm._retry_at = 0
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL + "/n/n5", "판 노드로 다시")
+	_conn().push({"t": "welcome", "node": "n5"})
+	sm.advance(0.016)
+	assert_eq(_last_sent()["op"], "match_result")
+	assert_eq(sm._node_fail, 0)
+
+
+## 확인 연결이 마침 그 노드로 갔으면 (잠깐 끊겼던 것) 그 연결로 보낸다
+func test_probe_landing_on_request_node_sends_there() -> void:
+	_boot()
+	sm.request("match_result", {"match_id": "m"}, _cb, true, "n5")
+	sm.advance(0.016)
+	_fail_open()
+	sm.advance(0.016)
+	assert_eq(_conn().url, URL)
+	_conn().push({"t": "welcome", "node": "n5"})
+	sm.advance(0.016)
+	assert_eq(_last_sent()["op"], "match_result")

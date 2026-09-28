@@ -25,7 +25,7 @@ func test_find_random_without_account_registers_then_requests() -> void:
 	assert_eq(conns.size(), 1)
 	assert_eq(_conn().url, "ws://test/ws")
 	assert_eq(_conn().sent, [
-		{"t": "hello", "version": ServerProtocol.logic_version()},
+		{"t": "hello", "version": ServerProtocol.logic_version(), "route": 1},
 		{"t": "register"},
 		{"t": "find_random", "difficulty": 1},
 	])
@@ -44,7 +44,7 @@ func test_find_random_with_account_logs_in() -> void:
 	mm.accounts.save("ws://test/ws", "ABCDEFGHJK", "s3")
 	mm.find_random(0)
 	assert_eq(_conn().sent, [
-		{"t": "hello", "version": ServerProtocol.logic_version(), "account_id": "ABCDEFGHJK", "secret": "s3"},
+		{"t": "hello", "version": ServerProtocol.logic_version(), "route": 1, "account_id": "ABCDEFGHJK", "secret": "s3"},
 		{"t": "find_random", "difficulty": 0},
 	])
 
@@ -190,3 +190,122 @@ func test_auth_failed_drops_connection_and_next_request_registers() -> void:
 	mm.find_random(0)
 	assert_eq(conns.size(), 2, "새 연결")
 	assert_eq(_conn().sent.map(func(m: Dictionary) -> String: return m["t"]), ["hello", "register", "find_random"])
+
+
+## 248 §7-2: redirect → 그 노드로 새로 붙어 같은 요청을 hop·ticket과 다시
+func test_redirect_reconnects_to_node_with_hop_and_ticket() -> void:
+	mm.accounts.save("ws://test/ws", "ABCDEFGHJK", "s3")
+	mm.find_random(1)
+	var first := _conn()
+	first.push({"t": "welcome", "node": "n1"})
+	first.push({"t": "redirect", "node": "n2", "ticket": "T1"})
+	mm.advance(0.016)
+	assert_true(first.is_closed())
+	assert_eq(conns.size(), 2)
+	assert_eq(_conn().url, "ws://test/ws/n/n2")
+	assert_eq(_conn().sent, [
+		{"t": "hello", "version": ServerProtocol.logic_version(), "route": 1, "account_id": "ABCDEFGHJK", "secret": "s3"},
+		{"t": "find_random", "difficulty": 1, "hop": 1, "ticket": "T1"},
+	])
+	_conn().push({"t": "welcome", "node": "n2"})
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	mm.advance(0.016)
+	assert_eq(mm.take_match()["node"], "n2", "판 노드")
+
+
+func test_matched_node_from_message_or_empty() -> void:
+	mm.find_random(0)
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3,
+		"node": "n3"})
+	mm.advance(0.016)
+	assert_eq(mm.take_match()["node"], "n3")
+	mm.find_random(0)
+	_conn().push({"t": "welcome"})
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	mm.advance(0.016)
+	assert_eq(mm.take_match()["node"], "", "한 대 서버")
+
+
+func test_redirect_without_ticket_and_hop_limit() -> void:
+	watch_signals(mm)
+	mm.join_room("QWERTY")
+	for i in ServerMatchmaker.MAX_HOPS:
+		_conn().push({"t": "redirect", "node": "n%d" % i})
+		mm.advance(0.016)
+		assert_eq(_conn().sent.back(), {"t": "join_room", "code": "QWERTY", "hop": i + 1})
+	_conn().push({"t": "redirect", "node": "n9"})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["SERVER_UNREACHABLE"])
+	assert_eq(conns.size(), ServerMatchmaker.MAX_HOPS + 1, "한도를 넘으면 더 붙지 않는다")
+
+
+func test_redirect_after_cancel_is_ignored() -> void:
+	mm.find_random(0)
+	var c := _conn()
+	mm.cancel()
+	c.push({"t": "redirect", "node": "n2"})
+	mm.advance(0.016)
+	assert_eq(conns.size(), 1)
+
+
+func test_unreachable_node_falls_back_to_gateway_once() -> void:
+	watch_signals(mm)
+	mm.find_random(0)
+	_conn().push({"t": "redirect", "node": "n2", "ticket": "T"})
+	mm.advance(0.016)
+	_conn().fake_opened = false
+	_conn().simulate_close()
+	mm.advance(0.016)
+	assert_eq(conns.size(), 3)
+	assert_eq(_conn().url, "ws://test/ws", "게이트웨이로")
+	assert_eq(_conn().sent.back(), {"t": "find_random", "difficulty": 0, "hop": 2}, "ticket 없이")
+	assert_signal_not_emitted(mm, "failed")
+	_conn().simulate_close()
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["SERVER_UNREACHABLE"])
+
+
+func test_draining_error_fails_with_code() -> void:
+	watch_signals(mm)
+	mm.create_room(0)
+	_conn().push({"t": "error", "code": "DRAINING"})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["DRAINING"])
+	assert_ne(tr("DRAINING"), "DRAINING", "글자가 있다")
+	assert_null(mm.conn, "드레인하는 노드 연결은 버린다")
+
+
+## 248 §8-1: 드레인이 기다리던 방을 닫으면 방장에게 ROOM_CLOSED — 다시 만들기는 새 연결(게이트웨이)로
+func test_room_closed_by_drain_fails_and_next_room_uses_gateway() -> void:
+	watch_signals(mm)
+	mm.create_room(0)
+	_conn().push({"t": "room_created", "code": "ABCDEF"})
+	mm.advance(0.016)
+	_conn().push({"t": "error", "code": "ROOM_CLOSED"})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["ROOM_CLOSED"])
+	assert_ne(tr("ROOM_CLOSED"), "ROOM_CLOSED", "글자가 있다")
+	var before := conns.size()
+	mm.create_room(0)
+	assert_eq(conns.size(), before + 1, "새 연결")
+	assert_eq(_conn().url, "ws://test/ws")
+
+
+func test_draining_push_drops_idle_connection() -> void:
+	mm.find_random(0)
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	mm.advance(0.016)
+	mm.take_match()
+	mm.find_random(0)
+	var c := _conn()
+	mm.cancel()
+	assert_true(c.is_closed())
+	mm.find_random(0)
+	var idle := _conn()
+	idle.push({"t": "error", "code": "ROOM_NOT_FOUND"})
+	mm.advance(0.016)
+	idle.push({"t": "draining"})
+	mm.advance(0.016)
+	assert_true(idle.is_closed(), "쉬는 연결은 버린다")
+	mm.find_random(0)
+	assert_ne(_conn(), idle, "다음 요청은 새 연결")

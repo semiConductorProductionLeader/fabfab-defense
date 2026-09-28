@@ -140,7 +140,7 @@ func _run(o: Dictionary) -> int:
 		sm.adopted.connect(func(data: Dictionary, _rev: int) -> void:
 			if gold0[0] < 0:
 				gold0[0] = int(data["gold"]))
-		var err := _check_reward(sm, defs, m["match_id"], d, gold0, true)
+		var err := _check_reward(sm, defs, m["match_id"], d, gold0, true, str(m.get("node", "")))
 		if err != "":
 			return _result(1, err + " / " + info)
 		info += " wave %d reward ok" % d.sim.state.wave.number
@@ -149,13 +149,15 @@ func _run(o: Dictionary) -> int:
 
 ## 녹화를 올려 서버 보상이 기기 계산과 같은지 본다. 같은 요청을 다시 보내면 같은 보상·지급 없음. 오류 글자 또는 ""
 ## 213: 판 카드 수 = 기기 계산 (coop = 협동 판), 전설 없음. 첫 승리 상자는 카드·골드를 더한다
-func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array, coop: bool) -> String:
+## node: 판 노드 (248 §7-4, 한 대 서버면 "")
+func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array, coop: bool,
+		node := "") -> String:
 	sm.start()
 	var rec := d.finalize_recording().to_dict()
 	var result := MatchRewards.result_from_state(d.sim.state)
 	# 224 §3-1: 기기 결과를 청구로 같이 보낸다 → 서버는 싼 검사 뒤 바로 지급, 재생은 뒤에서 (e2e는 모두 뽑아 재생)
 	var args := {"match_id": match_id, "recording": rec, "forfeit": false, "result": MatchRewards.claim(result)}
-	var res := _meta(sm, "match_result", args, true)
+	var res := _meta(sm, "match_result", args, true, node)
 	if res.get("ok") != true:
 		return "match_result failed: %s" % res.get("code", "")
 	var meta := MetaDefs.new(DataFiles.load_raw()["meta"])
@@ -190,16 +192,16 @@ func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriv
 	var wafers := int(res["data"]["wafers"])
 	if wafers < 25 or wafers > 26:
 		return "wafers %d != 25 after one match" % wafers
-	var again := _meta(sm, "match_result", args, true)
+	var again := _meta(sm, "match_result", args, true, node)
 	if again.get("ok") != true or ServerProtocol.ints(again["reward"]) != full or int(again["data"]["gold"]) != gold:
 		return "resend changed reward: %s" % again
 	return ""
 
 
 ## 요청 하나를 보내고 응답까지 기다린다. 실패·시간 초과면 {ok: false, code}
-func _meta(sm: ServerMeta, op: String, args: Dictionary, retry := false) -> Dictionary:
+func _meta(sm: ServerMeta, op: String, args: Dictionary, retry := false, node := "") -> Dictionary:
 	var out := [{}]
-	sm.request(op, args, func(_ok: bool, m: Dictionary) -> void: out[0] = m, retry)
+	sm.request(op, args, func(_ok: bool, m: Dictionary) -> void: out[0] = m, retry, node)
 	var until := Time.get_ticks_msec() + META_TIMEOUT_MS
 	while (out[0] as Dictionary).is_empty() and Time.get_ticks_msec() < until:
 		sm.advance(0.01)
@@ -282,7 +284,7 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 		if Time.get_ticks_msec() - start > TO_END_TIMEOUT_MS:
 			return _result(1, "solo timeout at turn %d" % d.turn)
 	var gold0 := [int(ad["data"]["gold"])]
-	var err := _check_reward(sm, defs, solo["match_id"], d, gold0, false)
+	var err := _check_reward(sm, defs, solo["match_id"], d, gold0, false, str(solo.get("node", "")))
 	if err != "":
 		return _result(1, err)
 	# 217 §8: 새 계정 출석 → 1일째 골드 500, 같은 날 다시 → DENIED
@@ -305,7 +307,7 @@ func _rejoin(url: String, m: Dictionary) -> Dictionary:
 	r.failed.connect(func(code: String) -> void:
 		print("rejoin failed: ", code)
 		out[1] = true)
-	r.start(url, {"match_id": m["match_id"], "token": m["token"]}, int(Time.get_unix_time_from_system()) + ResumeStore.WAIT_SEC)
+	r.start(url, {"match_id": m["match_id"], "token": m["token"], "node": str(m.get("node", ""))}, int(Time.get_unix_time_from_system()) + ResumeStore.WAIT_SEC)
 	var until := Time.get_ticks_msec() + 20000
 	while (out[0] as Dictionary).is_empty() and not out[1] and Time.get_ticks_msec() < until:
 		r.advance(0.01)

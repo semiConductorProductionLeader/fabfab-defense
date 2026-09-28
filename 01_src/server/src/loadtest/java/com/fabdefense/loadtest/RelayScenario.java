@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * 릴레이 부하 (207 §3): 봇 2 × 판 수가 연결 → 등록 → 랜덤 매칭 → 50ms마다 빈 turn → leave.
- * 모든 봇의 판 시계는 스케줄러 스레드 하나가 돌린다.
+ * 모든 봇의 판 시계는 스케줄러 스레드 하나가 돌린다. 게이트웨이 뒤 여러 노드면 redirect를 따라 그 노드로 다시 붙는다 (248 §6).
  */
 public final class RelayScenario {
     static final long TICK_MS = 50;
@@ -25,6 +25,8 @@ public final class RelayScenario {
     static final long PING_MS = 5000;
     static final long MATCH_WAIT_MS = 30000;
     static final long TAIL_MS = 30000;
+    /** redirect를 따라가는 수 한도 (클라이언트 ServerMatchmaker.MAX_HOPS와 같다) */
+    static final int MAX_HOPS = 3;
     /** 마지막 턴을 보낸 뒤 되돌아올 턴을 기다리는 시간 */
     static final long ECHO_WAIT_MS = 5000;
     /** 단계 끝에 닫기 답을 기다리는 시간. 넘으면 끊는다 (다음 단계에 연결이 남지 않게) */
@@ -89,6 +91,9 @@ public final class RelayScenario {
             }
         }
         long end = System.currentTimeMillis();
+        if (lv.redirects.get() > 0) {
+            System.out.println("  redirect " + lv.redirects.get() + "번 (게이트웨이 뒤 여러 노드, 248 §6)");
+        }
         closeAll(lv);
         return new RelayResult(pairs, lv.connected.get(), lv.connectFailed.get(), lv.register, lv.match, lv.delay,
                 lv.turn, lv.sent.get(), lv.echoed.get(), lv.partner.get(), new TreeMap<>(lv.errors),
@@ -127,14 +132,33 @@ public final class RelayScenario {
     }
 
     private void connect(Level lv, Bot b) {
-        BotClient.connect(http, url, m -> onMessage(lv, b, m), () -> onClosed(lv, b)).whenComplete((c, e) -> {
+        connectTo(lv, b, url);
+    }
+
+    /** 닫힘 알림은 지금 연결의 것만 (redirect로 버린 옛 연결의 닫힘은 무시) */
+    private void connectTo(Level lv, Bot b, URI target) {
+        BotClient[] self = {null};
+        BotClient.connect(http, target, m -> onMessage(lv, b, m), () -> {
+            if (b.client == self[0]) {
+                onClosed(lv, b);
+            }
+        }).whenComplete((c, e) -> {
             if (e != null) {
                 lv.connectFailed.incrementAndGet();
                 b.phase = Phase.FAILED;
                 return;
             }
+            self[0] = c;
             adopt(lv, b, c);
         });
+    }
+
+    /** 노드 주소: 기본 주소 + /n/<노드>, 빈 노드는 기본 주소 (게이트웨이가 고른다) */
+    static URI nodeUrl(URI base, String node) {
+        if (node == null || node.isEmpty()) {
+            return base;
+        }
+        return URI.create(base.toString().replaceAll("/+$", "") + "/n/" + node);
     }
 
     /** 연결이 붙었다. 단계가 이미 끝났으면 (제한 시간 뒤 늦게 붙음) 바로 끊는다 */
@@ -144,18 +168,49 @@ public final class RelayScenario {
             c.abort();
             return;
         }
+        if (b.account != null) {
+            // redirect로 옮겨 옴: 같은 계정으로 인사하고 같은 요청을 다시
+            c.send(Map.of("t", "hello", "version", lv.version, "route", 1, "account_id", b.account, "secret",
+                    b.secret));
+            Map<String, Object> find = new java.util.HashMap<>(Map.of("t", "find_random", "difficulty", 0,
+                    "hop", b.hop));
+            if (b.ticket != null) {
+                find.put("ticket", b.ticket);
+            }
+            c.send(find);
+            return;
+        }
         lv.connected.incrementAndGet();
         b.phase = Phase.REGISTERING;
         b.stepAt = System.nanoTime();
         b.pingAt = b.stepAt;
-        c.send(Map.of("t", "hello", "version", lv.version));
+        c.send(Map.of("t", "hello", "version", lv.version, "route", 1));
         c.send(Map.of("t", "register"));
     }
 
     private void onMessage(Level lv, Bot b, JsonNode m) {
         long now = System.nanoTime();
         switch (m.path("t").asString("")) {
+            case "redirect" -> {
+                if (b.phase != Phase.WAITING) {
+                    return;
+                }
+                BotClient old = b.client;
+                if (++b.hop > MAX_HOPS) {
+                    lv.errors.merge("TOO_MANY_HOPS", 1, Integer::sum);
+                    b.phase = Phase.FAILED;
+                    old.close();
+                    return;
+                }
+                lv.redirects.incrementAndGet();
+                b.ticket = m.hasNonNull("ticket") ? m.get("ticket").asString() : null;
+                b.client = null;
+                old.abort();
+                connectTo(lv, b, nodeUrl(url, m.path("node").asString("")));
+            }
             case "registered" -> {
+                b.account = m.path("account_id").asString();
+                b.secret = m.path("secret").asString();
                 lv.register.add((now - b.stepAt) / 1e6);
                 b.phase = Phase.WAITING;
                 b.stepAt = now;
@@ -246,6 +301,11 @@ public final class RelayScenario {
         volatile int player = -1;
         volatile int echoed;
         int next;
+        /** 등록한 계정 (redirect 뒤 다시 인사할 때) */
+        volatile String account;
+        volatile String secret;
+        volatile int hop;
+        volatile String ticket;
         final AtomicLongArray sentAt = new AtomicLongArray(turns);
     }
 
@@ -257,6 +317,7 @@ public final class RelayScenario {
         final AtomicLong sent = new AtomicLong();
         final AtomicLong echoed = new AtomicLong();
         final AtomicLong partner = new AtomicLong();
+        final AtomicInteger redirects = new AtomicInteger();
         final Map<String, Integer> errors = new ConcurrentHashMap<>();
         final Stats register = new Stats();
         final Stats match = new Stats();

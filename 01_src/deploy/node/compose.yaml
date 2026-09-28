@@ -1,0 +1,43 @@
+# 게임 서버 노드 (구현사항 248 §10). 노드 인스턴스의 이 폴더(~/fab/node)에서:
+#   cp node.env.example .env && nano .env       # NODE_ID, NODE_BIND(이 노드의 사설 IP), SERVER_IMAGE, DB·토큰·로그인 값
+#   docker compose up -d
+# 이미지는 CI가 GHCR에 올린 것 (여기서 빌드하지 않는다). rollout.sh가 SERVER_IMAGE를 바꾸고 드레인 → 다시 만든다.
+# 8080은 사설 IP(NODE_BIND)에만 묶는다: 공인 주소로는 닿지 않고, 같은 리전의 게이트웨이만 닿는다.
+# DB: 노드 둘 이상은 관리형 PostgreSQL (248 §2-3). 노드 하나(비공개 테스트)는 COMPOSE_PROFILES=local-db로 이 기계 db 컨테이너.
+services:
+  server:
+    image: ${SERVER_IMAGE:?SERVER_IMAGE가 필요하다 (.env)}
+    env_file: .env
+    environment:
+      NODE_ID: ${NODE_ID:?NODE_ID가 필요하다 (.env, 게이트웨이 NODES의 이름과 같게)}
+    ports:
+      - "${NODE_BIND:?NODE_BIND가 필요하다 (.env, 이 노드의 사설 IP)}:8080:8080"
+    volumes:
+      # 구글 결제 서비스 계정 키 (215 §8-3)·애플 토큰 폐기 키 (244 §4-6)
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false  # local-db 프로필이 꺼져 있으면(관리형 DB) 기다리지 않는다
+    # 드레인은 rollout.sh가 먼저 한다. 멈춤 신호 뒤 연결을 닫을 시간
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  db:
+    profiles: ["local-db"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fabdefense
+      POSTGRES_USER: ${DB_USER:-fab}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 필요하다 (.env)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d fabdefense"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -50,6 +50,8 @@ public final class MatchBook {
         /** 친구 방(방 코드)으로 만난 협동 판 (224 §2: 늘 재생) */
         public final boolean friend;
         final Seat[] seats;
+        /** 협동 판이 끝난(판 목록에서 빠진) 때, 아직이면 0 (248 §4-5 드레인) */
+        volatile long endedMs;
 
         Entry(String id, String version, Map<String, Object> config, boolean solo, int difficulty, long startedMs,
                 MatchLog log, List<String> accounts, boolean friend) {
@@ -157,6 +159,54 @@ public final class MatchBook {
     public int size() {
         purge();
         return entries.size();
+    }
+
+    public long now() {
+        return nowMs.getAsLong();
+    }
+
+    /** 협동 판이 끝났다 (Lobby가 판 목록에서 뺄 때). 드레인은 이때부터 graceMs만 결과를 기다린다 */
+    public void ended(String id) {
+        Entry e = entries.get(id);
+        if (e != null && e.endedMs == 0) {
+            e.endedMs = nowMs.getAsLong();
+        }
+    }
+
+    public int openCount(long windowMs) {
+        return openCount(windowMs, windowMs, Long.MAX_VALUE);
+    }
+
+    /**
+     * 끝나지 않은 판 보상 (248 §4-5 드레인): 계정이 있는 자리 중 보상을 아직 안 받은 (보류·되돌림·판 나가기가 아닌) 자리가
+     * 있는 판 수 — 이 노드를 다시 켜면 이 판들의 결과를 받을 수 없다. 버려진 판이 드레인을 오래 막지 않게 세는 판을 줄인다:
+     * 협동은 끝난 지 graceMs 안(아직 안 끝났으면 시작한 지 windowMs 안 — 이런 판은 matches에도 있다),
+     * 혼자 하기는 before(드레인 시작) 전에 시작했고 시작한 지 windowMs 안.
+     */
+    public int openCount(long windowMs, long graceMs, long before) {
+        long now = nowMs.getAsLong();
+        int n = 0;
+        for (Entry e : entries.values()) {
+            if (expired(e)) {
+                continue;
+            }
+            if (e.solo ? now - e.startedMs >= windowMs || e.startedMs >= before
+                    : e.endedMs > 0 ? now - e.endedMs >= graceMs : now - e.startedMs >= windowMs) {
+                continue;
+            }
+            boolean open = false;
+            synchronized (e) {
+                for (int s = 0; s < e.seats.length && !open; s++) {
+                    Seat seat = e.seats[s];
+                    boolean left = e.log != null && e.log.isLeft(s);
+                    open = seat.account != null && seat.reward == null && !seat.held && !seat.revoked && !left;
+                }
+            }
+            if (open) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private boolean expired(Entry e) {

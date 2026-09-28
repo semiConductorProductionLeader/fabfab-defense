@@ -32,8 +32,11 @@ public final class Messages {
         return t.asString();
     }
 
-    /** hello: account_id·secret은 둘 다 있거나 둘 다 없다 (29 §4). */
-    public record Hello(String version, String accountId, String secret) {
+    /** hello: account_id·secret은 둘 다 있거나 둘 다 없다 (29 §4). route: redirect를 알아듣는다 (248 §6) */
+    public record Hello(String version, String accountId, String secret, boolean route) {
+        public Hello(String version, String accountId, String secret) {
+            this(version, accountId, secret, false);
+        }
     }
 
     public static Hello hello(JsonNode m) throws BadRequest {
@@ -43,10 +46,44 @@ public final class Messages {
         if (hasId != hasSecret) {
             throw new BadRequest("account");
         }
-        if (!hasId) {
-            return new Hello(version, null, null);
+        boolean route = false;
+        if (m.has("route")) {
+            if (intField(m, "route") != 1) {
+                throw new BadRequest("route");
+            }
+            route = true;
         }
-        return new Hello(version, shortString(m, "account_id"), shortString(m, "secret"));
+        if (!hasId) {
+            return new Hello(version, null, null, route);
+        }
+        return new Hello(version, shortString(m, "account_id"), shortString(m, "secret"), route);
+    }
+
+    public static final int MAX_HOP = 9;
+    public static final int MAX_TICKET = 32;
+
+    /** 옮겨 온 요청의 hop (248 §6). 없으면 0 */
+    public static int hop(JsonNode m) throws BadRequest {
+        if (!m.has("hop")) {
+            return 0;
+        }
+        int h = intField(m, "hop");
+        if (h < 0 || h > MAX_HOP) {
+            throw new BadRequest("hop");
+        }
+        return h;
+    }
+
+    /** 옮겨 온 find_random의 대기표 (248 §6). 없으면 null */
+    public static String ticket(JsonNode m) throws BadRequest {
+        JsonNode v = m.get("ticket");
+        if (v == null || v.isNull()) {
+            return null;
+        }
+        if (!v.isString() || v.asString().isEmpty() || v.asString().length() > MAX_TICKET) {
+            throw new BadRequest("ticket");
+        }
+        return v.asString();
     }
 
     /** auth 요청 (181 §4). 쓰지 않는 값은 null. authCode: link의 애플 인가 코드 (244 §4-1) */

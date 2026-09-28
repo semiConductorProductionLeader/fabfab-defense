@@ -20,15 +20,20 @@ import com.fabdefense.server.econ.GodotReplayVerifier;
 import com.fabdefense.server.econ.MetaData;
 import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.Accounts;
+import com.fabdefense.server.game.Cluster;
+import com.fabdefense.server.game.ClusterProperties;
 import com.fabdefense.server.game.GameProperties;
 import com.fabdefense.server.game.Lobby;
 import com.fabdefense.server.store.JdbcAccountStore;
+import com.fabdefense.server.store.JdbcClusterStore;
 import javax.sql.DataSource;
 import tools.jackson.databind.json.JsonMapper;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
@@ -42,7 +47,7 @@ import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
 
-/** WebSocket /ws 하나 (구현사항 25 §2). */
+/** WebSocket /ws (구현사항 25 §2)와 노드 경로 /ws/n/<노드> (248 §4-2). */
 @Configuration
 @EnableWebSocket
 public class WsConfig implements WebSocketConfigurer {
@@ -60,9 +65,11 @@ public class WsConfig implements WebSocketConfigurer {
     private final IapProperties iap;
     private final Environment env;
     private final AuditProperties audit;
+    private final ClusterProperties cluster;
 
     public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource, AuthProperties auth,
-            IapProperties iap, Environment env, AuditProperties audit) {
+            IapProperties iap, Environment env, AuditProperties audit, ClusterProperties cluster) {
+        this.cluster = cluster;
         this.audit = audit;
         this.props = props;
         this.econ = econ;
@@ -112,6 +119,9 @@ public class WsConfig implements WebSocketConfigurer {
                 GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
                 receiptVerifier(), verifyExecutor(), econ, audit);
         e.setRefundReviewThreshold(iap.refundReviewThreshold());
+        if (cluster.enabled()) {
+            e.setNode(cluster.nodeId()); // 재생 줄은 판을 연 노드가 먼저 집는다 (248 §11-1)
+        }
         return e;
     }
 
@@ -183,9 +193,37 @@ public class WsConfig implements WebSocketConfigurer {
                 System::currentTimeMillis, appleTokens());
     }
 
+    /** 노드 이름이 있으면 여러 노드 모드: 랜덤 대기표·방 코드를 DB에 (248 §5) */
     @Bean
     public Lobby lobby() {
-        return new Lobby(props, new SecureRandom(), timers(), accounts(), economy(), socialLogin());
+        Cluster cl = null;
+        if (cluster.enabled()) {
+            cl = new Cluster(cluster.nodeId(), new JdbcClusterStore(dataSource, cluster.staleMs()), cluster.maxHops(),
+                    cluster.claimTimeoutMs(), System::currentTimeMillis);
+            log.info("여러 노드 모드: 노드 {}", cluster.nodeId());
+        }
+        return new Lobby(props, new SecureRandom(), timers(), accounts(), economy(), socialLogin(), cl);
+    }
+
+    /** 여러 노드 살려 두기 (248 §5-3): sweep-ms마다. 한 대 모드는 아무것도 걸지 않는다 */
+    @Bean(destroyMethod = "shutdownNow")
+    public ScheduledExecutorService clusterSweeper() {
+        ScheduledExecutorService s = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "cluster-sweep");
+            t.setDaemon(true);
+            return t;
+        });
+        if (cluster.enabled()) {
+            Lobby lobby = lobby();
+            s.scheduleWithFixedDelay(() -> {
+                try {
+                    lobby.sweep();
+                } catch (RuntimeException e) {
+                    log.warn("cluster sweep: {}", e.toString()); // 한 번 실패해도 다음 주기는 돈다
+                }
+            }, cluster.sweepMs(), cluster.sweepMs(), TimeUnit.MILLISECONDS);
+        }
+        return s;
     }
 
     @Bean
@@ -203,6 +241,8 @@ public class WsConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(gameSocketHandler(), "/ws").setAllowedOriginPatterns("*");
+        registry.addHandler(gameSocketHandler(), "/ws", NodePathInterceptor.PREFIX + "*")
+                .addInterceptors(new NodePathInterceptor(lobby().nodeId()))
+                .setAllowedOriginPatterns("*");
     }
 }

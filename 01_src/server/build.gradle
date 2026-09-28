@@ -44,6 +44,8 @@ dependencies {
     testImplementation 'org.postgresql:postgresql'
     testImplementation 'io.zonky.test:embedded-postgres:2.1.1'
     testRuntimeOnly 'io.zonky.test.postgres:embedded-postgres-binaries-darwin-arm64v8:14.19.0'
+    // CI (GitHub Actions ubuntu, x86_64 — 248 §9-1)
+    testRuntimeOnly 'io.zonky.test.postgres:embedded-postgres-binaries-linux-amd64:14.19.0'
     testImplementation 'org.springframework.boot:spring-boot-starter-websocket-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

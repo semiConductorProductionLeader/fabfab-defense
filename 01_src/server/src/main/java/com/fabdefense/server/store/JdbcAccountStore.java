@@ -60,6 +60,8 @@ public final class JdbcAccountStore implements AccountStore {
                 + "not_before BIGINT NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, "
                 + "PRIMARY KEY (match_id, seat))");
         jdbc.execute("CREATE INDEX IF NOT EXISTS match_audits_due ON match_audits (status, not_before)");
+        // 판을 연 노드 (248 §11-1). 옛 DB에는 열을 더한다
+        jdbc.execute("ALTER TABLE match_audits ADD COLUMN IF NOT EXISTS node VARCHAR(32) DEFAULT '' NOT NULL");
         jdbc.execute("CREATE INDEX IF NOT EXISTS match_audits_account ON match_audits (account_id, created_at)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS account_flags ("
                 + "account_id VARCHAR(16) PRIMARY KEY, count INT NOT NULL, last_reason VARCHAR(64), "
@@ -68,6 +70,10 @@ public final class JdbcAccountStore implements AccountStore {
         jdbc.execute("ALTER TABLE account_flags ADD COLUMN IF NOT EXISTS refunds INT DEFAULT 0 NOT NULL");
         // 지운 계정 id (240 §2): 프로필이 다시 생기거나 같은 id가 다시 쓰이지 않게
         jdbc.execute("CREATE TABLE IF NOT EXISTS deleted_accounts (id VARCHAR(16) PRIMARY KEY, at BIGINT NOT NULL)");
+        // 로그인 nonce·계정 바꾸기 표 (248 §11-2): 여러 노드가 나눠 쓴다. 계정마다 kind 하나
+        jdbc.execute("CREATE TABLE IF NOT EXISTS auth_pending ("
+                + "kind VARCHAR(8) NOT NULL, account_id VARCHAR(16) NOT NULL, val VARCHAR(64) NOT NULL, "
+                + "target VARCHAR(16), expires_at BIGINT NOT NULL, PRIMARY KEY (kind, account_id))");
     }
 
     @Override
@@ -97,6 +103,7 @@ public final class JdbcAccountStore implements AccountStore {
             jdbc.update("DELETE FROM mails WHERE target = ?", id);
             jdbc.update("DELETE FROM match_audits WHERE account_id = ?", id);
             jdbc.update("DELETE FROM account_flags WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM auth_pending WHERE account_id = ? OR target = ?", id, id);
             // 구매 기록은 법령 기간 보관 — 누구 것인지만 지운다 (방침 §4)
             jdbc.update("UPDATE purchases SET account_id = ? WHERE account_id = ?", DELETED_ACCOUNT, id);
             jdbc.update("INSERT INTO deleted_accounts (id, at) VALUES (?, ?)", id, now);
@@ -317,11 +324,16 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public boolean addAudit(Audit a) {
+        return addAudit(a, "");
+    }
+
+    @Override
+    public boolean addAudit(Audit a, String node) {
         try {
             jdbc.update("INSERT INTO match_audits (match_id, seat, account_id, status, reason, claim, reward, recording, "
-                    + "attempts, not_before, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    + "attempts, not_before, created_at, updated_at, node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     a.matchId(), a.seat(), a.account(), a.status(), a.reason(), a.claim(), a.reward(), a.recording(),
-                    a.attempts(), a.notBefore(), a.createdAt(), a.createdAt());
+                    a.attempts(), a.notBefore(), a.createdAt(), a.createdAt(), node == null ? "" : node);
             return true;
         } catch (DuplicateKeyException e) {
             return false;
@@ -345,9 +357,63 @@ public final class JdbcAccountStore implements AccountStore {
     }
 
     @Override
+    public boolean claimAudit(String matchId, int seat, String status, long notBefore, long newNotBefore) {
+        return jdbc.update("UPDATE match_audits SET not_before = ? WHERE match_id = ? AND seat = ? AND status = ? "
+                + "AND not_before = ?", newNotBefore, matchId, seat, status, notBefore) > 0;
+    }
+
+    @Override
+    public void putAuthPending(String kind, String account, String value, String target, long expiresAt, long now) {
+        jdbc.update("DELETE FROM auth_pending WHERE expires_at < ?", now);
+        for (int attempt = 0; ; attempt++) {
+            try {
+                tx.executeWithoutResult(st -> {
+                    jdbc.update("DELETE FROM auth_pending WHERE kind = ? AND account_id = ?", kind, account);
+                    jdbc.update("INSERT INTO auth_pending (kind, account_id, val, target, expires_at) "
+                            + "VALUES (?, ?, ?, ?, ?)", kind, account, value, target, expiresAt);
+                });
+                return;
+            } catch (DuplicateKeyException e) {
+                if (attempt >= 2) {
+                    throw e; // 같은 계정이 동시에 계속 넣는다 — 이 요청은 실패
+                }
+            }
+        }
+    }
+
+    @Override
+    public AuthPending authPending(String kind, String account) {
+        List<AuthPending> rows = jdbc.query("SELECT val, target, expires_at FROM auth_pending "
+                + "WHERE kind = ? AND account_id = ?",
+                (rs, n) -> new AuthPending(rs.getString(1), rs.getString(2), rs.getLong(3)), kind, account);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
+    public boolean removeAuthPending(String kind, String account, String value) {
+        return jdbc.update("DELETE FROM auth_pending WHERE kind = ? AND account_id = ? AND val = ?", kind, account,
+                value) > 0;
+    }
+
+    @Override
+    public void forgetAuthPending(String account) {
+        jdbc.update("DELETE FROM auth_pending WHERE account_id = ? OR target = ?", account, account);
+    }
+
+    @Override
     public List<Audit> dueAudits(long now, int limit) {
         return jdbc.query(AUDIT_COLS + "WHERE status IN ('queued', 'held', 'pair_wait') AND not_before <= ? "
                 + "ORDER BY not_before LIMIT ?", JdbcAccountStore::auditRow, now, limit);
+    }
+
+    @Override
+    public List<Audit> dueAudits(long now, int limit, String node, long orphanBefore) {
+        if (node == null || node.isEmpty()) {
+            return dueAudits(now, limit);
+        }
+        return jdbc.query(AUDIT_COLS + "WHERE status IN ('queued', 'held', 'pair_wait') AND not_before <= ? "
+                + "AND (node = '' OR node = ? OR not_before <= ?) ORDER BY not_before LIMIT ?",
+                JdbcAccountStore::auditRow, now, node, orphanBefore, limit);
     }
 
     @Override

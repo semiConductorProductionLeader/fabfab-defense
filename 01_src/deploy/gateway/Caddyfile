@@ -1,0 +1,44 @@
+# 게이트웨이 (구현사항 248 §3). 노드 목록은 gen_nodes.sh가 만든 nodes.caddy (.env의 NODES에서)
+#   /ws           → 준비된 노드 중 열린 연결이 가장 적은 곳 (능동 헬스 체크)
+#   /ws/n/<노드>  → 그 노드만 (드레인 중이어도 — 그 노드의 판·결과·재접속)
+#   /healthz      → 노드 묶음 (밖 감시: 받을 노드가 하나라도 있나)
+#   /iap/apple/notifications → 노드 묶음 (애플 서버 알림, 246)
+#   그 밖(/admin 포함) → 404
+# stream_close_delay: 설정을 다시 읽을 때(노드 더하기) 열린 WebSocket을 곧바로 닫지 않는다 (기본은 바로 닫음)
+{
+	# 접속 로그는 남기지 않는다 (연결마다 줄이 쌓인다). 오류만
+	log default {
+		output stdout
+		format console
+		level ERROR
+	}
+}
+
+import nodes.caddy
+
+{$DOMAIN} {
+	import node_routes
+
+	handle /ws {
+		reverse_proxy {
+			import pool
+		}
+	}
+
+	handle /healthz {
+		reverse_proxy {
+			import pool
+		}
+	}
+
+	# 애플 서버 알림 V2 (246 §8): 아무 노드나 (회수는 DB로)
+	handle /iap/apple/notifications {
+		reverse_proxy {
+			import pool
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

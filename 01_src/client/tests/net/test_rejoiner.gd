@@ -113,3 +113,11 @@ func test_cancel_closes_and_stays_quiet() -> void:
 	assert_signal_not_emitted(r, "rejoined")
 	assert_signal_not_emitted(r, "failed")
 	assert_eq(conns.size(), 1)
+
+
+## 248 §7-4: 판 노드가 있으면 그 노드로 붙는다
+func test_rejoin_goes_to_match_node() -> void:
+	var info := INFO.duplicate()
+	info["node"] = "n2"
+	r.start(URL, info, 60)
+	assert_eq(_conn().url, URL + "/n/n2")

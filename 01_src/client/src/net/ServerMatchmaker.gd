@@ -1,6 +1,10 @@
 class_name ServerMatchmaker
 extends Matchmaker
 ## 서버 매칭 (구현사항 25 §6). 판이 잡히면 연결을 WebSocketTransport에 넘긴다.
+## 게이트웨이 뒤 여러 노드 (248 §7-2): 서버가 redirect를 보내면 그 노드(/ws/n/<노드>)로 새로 붙어 같은 요청을 다시 보낸다.
+
+## redirect를 따라가는 수 한도 (서버 max-hops 2 + 게이트웨이로 되돌아가기 한 번)
+const MAX_HOPS := 3
 
 var url := ""
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
@@ -10,6 +14,12 @@ var accounts := AccountStore.new()
 var conn: ServerConnection
 var _waiting := false
 var _match := {}
+## 기다리는 요청 (redirect 뒤 다시 보낸다)
+var _last_request := {}
+var _hop := 0
+## 지금 연결의 노드 (주소에 넣은 것, 기본 주소면 "")와 서버가 welcome에 알려 준 노드
+var _conn_node := ""
+var _welcome_node := ""
 
 
 ## 판 값(facility_bonus 등)은 서버가 서버 프로필로 채운다 (구현사항 37 §4)
@@ -48,6 +58,18 @@ func advance(_delta_sec: float) -> void:
 		match m.get("t"):
 			"registered":
 				accounts.save(url, m["account_id"], m["secret"])
+			"welcome":
+				_welcome_node = str(m.get("node", ""))
+			"draining":
+				# 이 노드가 곧 바뀐다: 쉬는 연결은 버려 다음 요청이 게이트웨이로 (248 §8-1)
+				if not _waiting:
+					conn.close()
+					conn = null
+					return
+			"redirect":
+				if _waiting:
+					_redirect(str(m.get("node", "")), m.get("ticket"))
+					return
 			"room_created":
 				if _waiting:
 					room_created.emit(m["code"])
@@ -65,15 +87,26 @@ func advance(_delta_sec: float) -> void:
 					if code == "MATCH_RESTRICTED":
 						fail_args = {"n": ceili(float(m.get("seconds", 0)) / 60.0)}
 					failed.emit(code)
-				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED":
-					# 로그인 안 된 연결은 버린다: 다음 요청이 새 연결로 등록부터 (6b-2 최종 리뷰 I1)
+				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED" or code == "ROOM_CLOSED" or code == "DRAINING":
+					# 로그인 안 된 연결은 버린다: 다음 요청이 새 연결로 등록부터 (6b-2 최종 리뷰 I1).
+					# 드레인하는 노드의 연결도 버린다: 다시 만들 방·대기는 새 연결로 게이트웨이에서 (248 §8-1)
 					if code == "AUTH_FAILED":
 						accounts.clear()
 					conn.close()
 					conn = null
 					return
 	if conn.is_closed():
+		# 옮겨 간 노드에 닿지 못함(꺼짐·없어짐): 게이트웨이(/ws)로 한 번 더 (248 §7-2)
+		var retry_gateway := _waiting and _conn_node != "" and not conn.was_opened() and _hop < MAX_HOPS
 		conn = null
+		if retry_gateway:
+			_hop += 1
+			var msg := _last_request.duplicate()
+			msg.erase("ticket")
+			msg["hop"] = _hop
+			_open("")
+			conn.send(msg)
+			return
 		if _waiting:
 			_waiting = false
 			fail_args = {}
@@ -88,11 +121,39 @@ func take_match() -> Dictionary:
 
 func _request(msg: Dictionary) -> void:
 	if conn == null or conn.is_closed():
-		conn = connection_factory.call()
-		conn.open(url)
-		for g in ServerProtocol.greeting(accounts.creds(url), true):
-			conn.send(g)
+		_open("")
 	_waiting = true
+	_last_request = msg
+	_hop = 0
+	conn.send(msg)
+
+
+## 새 연결 (노드가 비면 기본 주소 — 게이트웨이가 고른다). 계정 정보는 늘 기본 주소 기준
+func _open(node: String) -> void:
+	conn = connection_factory.call()
+	_conn_node = node
+	_welcome_node = ""
+	conn.open(ServerProtocol.node_url(url, node))
+	for g in ServerProtocol.greeting(accounts.creds(url), true):
+		conn.send(g)
+
+
+## 서버가 이 요청은 그 노드에서 다시 하라고 했다: 연결을 바꾸고 같은 요청을 hop(+ticket)과 함께 다시 보낸다
+func _redirect(node: String, ticket: Variant) -> void:
+	conn.close()
+	conn = null
+	_hop += 1
+	if _hop > MAX_HOPS:
+		_waiting = false
+		fail_args = {}
+		failed.emit("SERVER_UNREACHABLE")
+		return
+	var msg := _last_request.duplicate()
+	msg["hop"] = _hop
+	msg.erase("ticket")
+	if ticket is String and not (ticket as String).is_empty():
+		msg["ticket"] = ticket
+	_open(node)
 	conn.send(msg)
 
 
@@ -110,5 +171,7 @@ func _on_matched(m: Dictionary) -> void:
 		"player": p,
 		"match_id": m["match_id"],
 		"token": m["token"],
+		# 판이 사는 노드: 재접속·판 결과가 여기로 (248 §7-4). 한 대 서버면 ""
+		"node": str(m.get("node", _welcome_node)),
 	}
 	conn = null

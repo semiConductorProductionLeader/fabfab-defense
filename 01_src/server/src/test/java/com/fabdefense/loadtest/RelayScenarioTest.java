@@ -39,6 +39,15 @@ class RelayScenarioTest {
         assertTrue(r.lag().p99() < RelayResult.LAG_LIMIT_MS);
     }
 
+    /** 248 §6: redirect의 노드 주소 */
+    @Test
+    void nodeUrlFollowsGatewayPath() {
+        URI base = URI.create("wss://api.example.com/ws");
+        assertEquals(URI.create("wss://api.example.com/ws/n/n2"), RelayScenario.nodeUrl(base, "n2"));
+        assertEquals(URI.create("ws://h:1/ws/n/a"), RelayScenario.nodeUrl(URI.create("ws://h:1/ws/"), "a"));
+        assertEquals(base, RelayScenario.nodeUrl(base, ""));
+    }
+
     @Test
     void stageLeavesNoOpenConnection() {
         RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),

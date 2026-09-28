@@ -5,6 +5,8 @@ extends ServerConnection
 var sent: Array = []
 var _incoming: Array = []
 var _fake_closed := false
+## 열린 적이 있나 (false면 열리기 전에 닫힘을 흉내, 248 §7-2)
+var fake_opened := true
 
 
 func open(p_url: String) -> void:
@@ -36,6 +38,10 @@ func is_open() -> bool:
 
 func is_closed() -> bool:
 	return _fake_closed
+
+
+func was_opened() -> bool:
+	return fake_opened
 
 
 func close() -> void:

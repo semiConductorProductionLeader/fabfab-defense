@@ -292,7 +292,10 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	if not m.is_empty():
 		s.server_match_id = m["match_id"]
 		s.start(m["config"], m["player"], m["transport"], m["delay"])
-		s.track_resume({"url": ctx.server_url, "match_id": m["match_id"], "token": m["token"], "player": m["player"]})
+		var node := str(m.get("node", ""))
+		ctx.note_match_node(m["match_id"], node)
+		s.track_resume({"url": ctx.server_url, "match_id": m["match_id"], "token": m["token"], "player": m["player"],
+			"node": node})
 		return
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
 	var t := ReplayTransport.new(rec, local_player)
@@ -374,7 +377,10 @@ func start_rejoined(result: Dictionary) -> void:
 	var info: Dictionary = result["info"]
 	s.server_match_id = info["match_id"]
 	s.rejoin(result["snapshot"], result["player"], result["transport"])
-	s.track_resume({"url": info["url"], "match_id": info["match_id"], "token": info["token"], "player": result["player"]})
+	var node := str(info.get("node", ""))
+	ctx.note_match_node(info["match_id"], node)
+	s.track_resume({"url": info["url"], "match_id": info["match_id"], "token": info["token"], "player": result["player"],
+		"node": node})
 
 
 func _new_match_screen() -> MatchScreen:
