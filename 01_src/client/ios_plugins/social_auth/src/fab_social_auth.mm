@@ -1,5 +1,6 @@
 // iOS 로그인 GDExtension (구현사항 201 §3). 안드로이드 플러그인(187 §2)과 같은 모양:
-// 엔진 싱글톤 FabSocialAuth, 신호 sign_in_done(ok, token, code), 코드 CANCELLED / BUSY / SIGN_IN_FAILED.
+// 엔진 싱글톤 FabSocialAuth, 신호 sign_in_done(ok, token, code, auth_code), 코드 CANCELLED / BUSY / SIGN_IN_FAILED.
+//   auth_code: 애플 인가 코드 (244 §2 — 서버가 리프레시 토큰으로 바꿔 두고 계정 삭제 때 폐기). 구글·실패는 "". 로그에 적지 않는다.
 //   signInApple(nonce)            : Sign in with Apple (ASAuthorizationAppleIDProvider), nonce 원문 그대로.
 //   signInGoogle(clientId, nonce) : ASWebAuthenticationSession + PKCE(S256) 로 구글 OIDC ID 토큰 (비밀값 없음).
 // 한 번에 하나만 연다. 신호는 호출마다 한 번, Godot 메인 스레드에서 (call_deferred).
@@ -37,7 +38,7 @@ __asm__(".linker_option \"-framework\", \"Security\"");
 __asm__(".linker_option \"-framework\", \"UIKit\"");
 __asm__(".linker_option \"-framework\", \"Foundation\"");
 
-typedef void (^FabDoneBlock)(BOOL ok, NSString *token, NSString *code);
+typedef void (^FabDoneBlock)(BOOL ok, NSString *token, NSString *code, NSString *authCode);
 
 static NSString *const kCancelled = @"CANCELLED";
 static NSString *const kBusy = @"BUSY";
@@ -123,11 +124,16 @@ static UIWindow *fab_key_window() {
 @property(nonatomic, strong) NSURLSessionDataTask *task;
 @property(nonatomic, assign) BOOL finished;
 - (void)finishOk:(BOOL)ok token:(NSString *)token code:(NSString *)code;
+- (void)finishOk:(BOOL)ok token:(NSString *)token code:(NSString *)code authCode:(NSString *)authCode;
 @end
 
 @implementation FabAuthRunner
 
 - (void)finishOk:(BOOL)ok token:(NSString *)token code:(NSString *)code {
+	[self finishOk:ok token:token code:code authCode:@""];
+}
+
+- (void)finishOk:(BOOL)ok token:(NSString *)token code:(NSString *)code authCode:(NSString *)authCode {
 	// 어느 스레드에서 와도 메인 큐에서 한 번만 끝낸다.
 	dispatch_async(dispatch_get_main_queue(), ^{
 		if (self.finished) {
@@ -140,7 +146,7 @@ static UIWindow *fab_key_window() {
 		self.session = nil;
 		self.task = nil;
 		if (cb) {
-			cb(ok, token ?: @"", code ?: @"");
+			cb(ok, token ?: @"", code ?: @"", authCode ?: @"");
 		}
 	});
 }
@@ -157,13 +163,17 @@ static UIWindow *fab_key_window() {
 		[self fail:[NSString stringWithFormat:@"apple: unexpected credential %@", NSStringFromClass([cred class])]];
 		return;
 	}
-	NSData *tokenData = ((ASAuthorizationAppleIDCredential *)cred).identityToken;
+	ASAuthorizationAppleIDCredential *apple = (ASAuthorizationAppleIDCredential *)cred;
+	NSData *tokenData = apple.identityToken;
 	NSString *token = tokenData ? [[NSString alloc] initWithData:tokenData encoding:NSUTF8StringEncoding] : nil;
 	if (token.length == 0) {
 		[self fail:@"apple: no identityToken"];
 		return;
 	}
-	[self finishOk:YES token:token code:@""];
+	// 인가 코드 (5분·한 번). 없으면 "" — 로그인은 그대로 되고 서버는 토큰을 받아 두지 못한다 (244 §2)
+	NSData *codeData = apple.authorizationCode;
+	NSString *authCode = codeData ? [[NSString alloc] initWithData:codeData encoding:NSUTF8StringEncoding] : nil;
+	[self finishOk:YES token:token code:@"" authCode:authCode ?: @""];
 }
 
 - (void)authorizationController:(ASAuthorizationController *)controller didCompleteWithError:(NSError *)error {
@@ -325,7 +335,7 @@ public:
 	void signInGoogle(const String &p_client_id, const String &p_nonce);
 
 private:
-	void _emit_later(bool p_ok, NSString *p_token, NSString *p_code);
+	void _emit_later(bool p_ok, NSString *p_token, NSString *p_code, NSString *p_auth_code);
 	FabAuthRunner *_begin();
 };
 
@@ -342,27 +352,29 @@ void FabSocialAuth::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("sign_in_done",
 			PropertyInfo(Variant::BOOL, "ok"),
 			PropertyInfo(Variant::STRING, "token"),
-			PropertyInfo(Variant::STRING, "code")));
+			PropertyInfo(Variant::STRING, "code"),
+			PropertyInfo(Variant::STRING, "auth_code")));
 }
 
-void FabSocialAuth::_emit_later(bool p_ok, NSString *p_token, NSString *p_code) {
+void FabSocialAuth::_emit_later(bool p_ok, NSString *p_token, NSString *p_code, NSString *p_auth_code) {
 	String token = String::utf8(p_token.UTF8String);
 	String code = String::utf8(p_code.UTF8String);
-	call_deferred("emit_signal", "sign_in_done", p_ok, token, code);
+	String auth_code = String::utf8(p_auth_code.UTF8String);
+	call_deferred("emit_signal", "sign_in_done", p_ok, token, code, auth_code);
 }
 
 // 진행 중이면 BUSY를 보내고 nil. 아니면 새 runner.
 FabAuthRunner *FabSocialAuth::_begin() {
 	if (fab_current != nil) {
-		_emit_later(false, @"", kBusy);
+		_emit_later(false, @"", kBusy, @"");
 		return nil;
 	}
 	FabAuthRunner *runner = [[FabAuthRunner alloc] init];
 	FabSocialAuth *self_obj = this;
-	runner.done = ^(BOOL ok, NSString *token, NSString *code) {
+	runner.done = ^(BOOL ok, NSString *token, NSString *code, NSString *authCode) {
 		fab_current = nil;
 		if (fab_singleton == self_obj) {
-			self_obj->_emit_later(ok, token, code);
+			self_obj->_emit_later(ok, token, code, authCode);
 		}
 	};
 	fab_current = runner;
