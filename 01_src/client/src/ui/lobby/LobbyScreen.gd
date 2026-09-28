@@ -12,7 +12,7 @@ signal quit_requested
 signal rejoined(result: Dictionary)
 ## 계정을 지웠다 (240 §3-4): 앱이 타이틀로 간다
 signal account_deleted
-## 로그아웃했다 (246 §3-4): 앱이 타이틀로 간다 (시작 로그인 판)
+## 로그아웃했다 (252 §3-4): 앱이 타이틀로 간다 (시작 로그인 판)
 signal logged_out
 
 enum { TAB_SHOP, TAB_UNITS, TAB_BATTLE, TAB_PASS }
@@ -275,7 +275,7 @@ func _delete_account() -> void:
 			toast.show_text(tr("ACCOUNT_DELETE_FAIL")))
 
 
-## 로그아웃 (246 §3-4): 확인 한 번 → 서버를 기다리지 않고 바로. 성공이면 logged_out, 실패(BUSY 등)면 알림
+## 로그아웃 (252 §3-4): 확인 한 번 → 서버를 기다리지 않고 바로. 성공이면 logged_out, 실패(BUSY 등)면 알림
 func _ask_logout() -> void:
 	confirm.ask(tr("LOGOUT_CONFIRM"), func() -> void:
 		ctx.logout(func(res: Dictionary) -> void:

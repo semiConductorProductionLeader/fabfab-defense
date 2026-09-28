@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 246: 설정의 로그아웃 — 연결된 계정만, 확인 한 번 → 계정 정보 지움 → 타이틀 시작 로그인 판,
+## 구현사항 252: 설정의 로그아웃 — 연결된 계정만, 확인 한 번 → 계정 정보 지움 → 타이틀 시작 로그인 판,
 ## 같은 구글·애플로 다시 로그인하면 원래 계정으로 (새 게스트 → link → LINKED_ELSEWHERE → 묻지 않고 switch)
 
 const PATH := "user://test_logout_profile.json"

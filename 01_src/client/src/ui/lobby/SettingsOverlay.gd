@@ -5,7 +5,7 @@ extends Overlay
 ## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
 ## 약관 줄 (223 §4-2): 이용약관·개인정보처리방침·환불 정책 — 사이트 쪽을 브라우저로 연다
 ## 계정 삭제 줄 (240 §3-3): 서버 모드일 때만. 계정 ID(앱 밖 삭제 요청에 적는 값) + 계정 삭제 버튼
-## 로그아웃 (246 §3-3): 삭제 줄 안, 구글·애플을 붙인 계정일 때만 (ID · 로그아웃 · 삭제 세 칸)
+## 로그아웃 (252 §3-3): 삭제 줄 안, 구글·애플을 붙인 계정일 때만 (ID · 로그아웃 · 삭제 세 칸)
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -19,7 +19,7 @@ signal restore_requested
 signal link_requested(provider: String)
 ## 계정 삭제를 눌렀다 (240 §3-3)
 signal delete_account_requested
-## 로그아웃을 눌렀다 (246 §3-3)
+## 로그아웃을 눌렀다 (252 §3-3)
 signal logout_requested
 
 ## 계정 줄이 있을 때 더하는 높이
@@ -85,7 +85,7 @@ func setup(p_ctx: MetaContext) -> void:
 		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), 840), Vector2(w, 100), "", 34)
 		b.pressed.connect(func() -> void: link_requested.emit(p))
 		account_buttons[p] = b
-	# 계정 줄 글·로그아웃 보이기가 연결 상태에 따라 바뀐다 (246 §3-3)
+	# 계정 줄 글·로그아웃 보이기가 연결 상태에 따라 바뀐다 (252 §3-3)
 	if n > 0 or ctx.can_delete_account():
 		ctx.account_changed.connect(refresh)
 	var restorable := ctx.iap.can_restore()
@@ -104,7 +104,7 @@ func setup(p_ctx: MetaContext) -> void:
 	if deletable:
 		account_id_label = UiKit.label(panel, Vector2(30, 1060 + extra), Vector2(420, 90), 26)
 		account_id_label.modulate.a = 0.7
-		# 로그아웃이 있으면 칸이 좁아 두 줄로 접힌다 (246 §3-3). 늘 켜 둔다 — 끈 채로는 최소 폭이 글 폭이라 칸을 줄일 수 없다
+		# 로그아웃이 있으면 칸이 좁아 두 줄로 접힌다 (252 §3-3). 늘 켜 둔다 — 끈 채로는 최소 폭이 글 폭이라 칸을 줄일 수 없다
 		account_id_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		delete_button = UiKit.button(panel, Vector2(460, 1060 + extra), Vector2(410, 90), tr("ACCOUNT_DELETE"), 34)
 		(delete_button as UiButton).text_tint = DANGER_COLOR
@@ -132,7 +132,7 @@ func refresh() -> void:
 		_layout_delete_row(ctx.can_logout())
 
 
-## 삭제 줄 칸 나누기 (246 §3-3): 로그아웃이 있으면 ID(두 줄) · 로그아웃 · 삭제 — 위 약관 줄 세 칸과 같은 칸, 없으면 240 그대로 ID · 삭제
+## 삭제 줄 칸 나누기 (252 §3-3): 로그아웃이 있으면 ID(두 줄) · 로그아웃 · 삭제 — 위 약관 줄 세 칸과 같은 칸, 없으면 240 그대로 ID · 삭제
 func _layout_delete_row(with_logout: bool) -> void:
 	logout_button.visible = with_logout
 	account_id_label.size.x = 270 if with_logout else 420
