@@ -94,9 +94,23 @@ func fit_to_parent() -> void:
 	if p == null:
 		return
 	size = Vector2(SCREEN.x, maxf(SCREEN.y, p.size.y))
-	_dim.size = size
+	_fit_dim()
 	if panel != null:
 		panel.position.y = _panel_y + (size.y - SCREEN.y) / 2.0
+
+
+## 어둡게 덮기는 창 전체: 판 화면은 안전 영역 안에 놓이고 짧은 화면에선 줄어드니,
+## 창 사각형을 이 노드 좌표로 바꿔 위아래(노치·홈 막대)·양옆 띠까지 덮는다
+func _fit_dim() -> void:
+	_dim.position = Vector2.ZERO
+	_dim.size = size
+	if not is_inside_tree():
+		return
+	var inv := get_global_transform_with_canvas().affine_inverse()
+	var vr := get_viewport_rect()
+	var r := Rect2(inv * vr.position, Vector2.ZERO).expand(inv * vr.end).merge(Rect2(Vector2.ZERO, size))
+	_dim.position = r.position
+	_dim.size = r.size
 
 
 func close() -> void:
