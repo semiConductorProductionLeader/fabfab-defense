@@ -6,12 +6,23 @@ extends Node2D
 
 ## 범위 = 실제 반경 × AREA_K (242 §3)
 const AREA_K := 0.7
-## 같은 유닛·같은 스킬 되풀이 줄이기 (242 §4)
-const THROTTLE := 0.6
-const MAX_ITEMS := 96
-const MAX_PARTS := 160
-const MAX_AURAS := 48
-const MAX_ZONES := 12
+## 같은 유닛·같은 스킬 되풀이 줄이기 (242 §4, 차분하게 다듬기 §12: 0.6 → 1.2)
+const THROTTLE := 1.2
+## 개수 제한 (242 §12: 96·160·48·12 → 40·64·24·6)
+const MAX_ITEMS := 40
+const MAX_PARTS := 64
+const MAX_AURAS := 24
+const MAX_ZONES := 6
+## 차분하게 (242 §12): 선·고리 굵기 × LINE_K, 수명 × SEC_K, 알파 × LINE_A (유닛·적 뒤에 깔린 듯)
+const LINE_K := 0.5
+const SEC_K := 0.5
+const LINE_A := 0.6
+## 터짐 조각 수 × PART_K, 거리 × PART_D_K (242 §12)
+const PART_K := 0.6
+const PART_D_K := 0.8
+## 버프 받은 아군 발밑 빛 (glow)
+const GLOW_SEC := 0.4
+const GLOW_A := 0.35
 ## 한 발동에 표를 붙일 적 수, 전체 피해는 GLOBAL_MAX (121 그대로)
 const MARK_MAX := 6
 const GLOBAL_MAX := SkillFx.GLOBAL_MAX
@@ -23,21 +34,23 @@ const UNIT_FOOT := UnitView.SIZE * 0.45
 const ENEMY_FOOT := 30.0
 const RING_DEFAULT := 60.0
 ## 시간 (초)
-const LINK_GROW := 0.18
+const LINK_GROW := 0.1
 const FLY_SEC := 0.2
 const DROP_SEC := 0.2
 const RISE_SEC := 0.8
 const FLASH_SEC := 0.22
 const FLASH_A := 0.16
-const PULSE_SEC := 0.45
+const PULSE_SEC := 0.3
 const WORD_SEC := 0.9
 const PROGRESS_FILL := 0.45
 const PROGRESS_SEC := 0.75
 const MARK_FADE := 0.3
 const POP_SEC := 0.12
 ## 기운 (242 §3 aura): 조각 하나 간격·수명, 버프가 끝난 걸 믿기 전 기다림, 지속 시간이 없을 때·가장 길게
-const AURA_EVERY := 0.4
-const AURA_LIFE := 0.9
+const AURA_EVERY := 1.0
+const AURA_LIFE := 0.8
+const AURA_A := 0.5
+const AURA_PX := 2.5
 const AURA_GRACE := 0.25
 const AURA_DEFAULT := 1.5
 const AURA_MAX := 6.0
@@ -103,6 +116,7 @@ class Part:
 	var rot := 0.0
 	var spin := 0.0
 	var px := 3.0
+	var alpha := 1.0
 
 
 class Aura:
@@ -297,13 +311,13 @@ func _play_one(k: String, e: Dictionary, c: Ctx, key: String) -> bool:
 					m.off = Vector2(0, HEAD_Y - 10)
 			return true
 		"ring":
-			var it := _item("ring", float(e["sec"]), a, b)
+			var it := _item("ring", float(e["sec"]) * SEC_K, a, b)
 			if it == null:
 				return false
 			it.on_ground = true
 			it.cols = e["col"]
 			it.line = String(e["line"])
-			it.w = float(e["w"])
+			it.w = maxf(2.0, float(e["w"]) * LINE_K)
 			it.age = -float(e.get("delay", 0.0))
 			it.p = _area_foot(c)
 			var rr := float(e["r"])
@@ -313,6 +327,19 @@ func _play_one(k: String, e: Dictionary, c: Ctx, key: String) -> bool:
 			return true
 		"zone":
 			return _zone(e, c, key, a)
+		"glow":
+			var made := false
+			for node in c.ally_nodes:
+				if not _alive(node):
+					continue
+				var it := _item("glow", GLOW_SEC, a, b)
+				if it == null:
+					break
+				it.on_ground = true
+				it.node = node
+				it.p = (node as Node2D).position
+				made = true
+			return made
 		"link":
 			var made := false
 			var to_allies := String(e["to"]) == "allies"
@@ -451,7 +478,7 @@ func _item(k: String, life: float, a: Color, b: Color) -> Item:
 
 
 func _link(from: Vector2, fnode: Node2D, to: Vector2, tnode: Node2D, e: Dictionary, a: Color, b: Color, delay: float) -> Item:
-	var it := _item("link", float(e.get("sec", 0.45)), a, b)
+	var it := _item("link", float(e.get("sec", 0.45)) * SEC_K, a, b)
 	if it == null:
 		return null
 	it.age = -delay
@@ -460,7 +487,7 @@ func _link(from: Vector2, fnode: Node2D, to: Vector2, tnode: Node2D, e: Dictiona
 	it.q = to
 	it.qnode = tnode
 	it.line = String(e.get("line", "ray"))
-	it.w = float(e.get("w", 4.0))
+	it.w = maxf(2.0, float(e.get("w", 4.0)) * LINE_K)
 	var rd := String(e.get("rider", ""))
 	it.rider = ShotArt.col(rd) if rd != "" else -1
 	it.hit = e.get("hit", [])
@@ -538,7 +565,7 @@ func _zone(e: Dictionary, c: Ctx, key: String, a: Color) -> bool:
 		z.r = Vector2(RING_DEFAULT, RING_DEFAULT * WIDE_Y)
 	z.a = a
 	z.shape = ShotArt.col(String(e["s"]))
-	z.every = float(e["every"])
+	z.every = float(e["every"]) * 2.0
 	z.fill = float(e["fill"])
 	z.left = sec
 	_zones[key] = z
@@ -575,13 +602,13 @@ func _aura(e: Dictionary, c: Ctx) -> bool:
 func _burst(at: Vector2, specs: Array, a: Color, b: Color) -> bool:
 	var made := false
 	for p: Dictionary in specs:
-		var n := int(p["n"])
+		var n := maxi(1, int(round(int(p["n"]) * PART_K)))
 		var spin0 := randf() * TAU
 		var cols: Array = p["col"]
 		var d: Array = p["d"]
 		for i in n:
 			var dir := Vector2.from_angle(spin0 + TAU * i / n + randf_range(-0.35, 0.35))
-			var pt := _part(at + dir * 8.0, dir * randf_range(d[0], d[1]), float(p["life"]), ShotArt.col(String(p["s"])), cols[randi() % cols.size()], b, float(p["px"]))
+			var pt := _part(at + dir * 8.0, dir * randf_range(d[0], d[1]) * PART_D_K, float(p["life"]), ShotArt.col(String(p["s"])), cols[randi() % cols.size()], b, float(p["px"]))
 			if pt == null:
 				return made
 			pt.grav = float(p["grav"])
@@ -693,6 +720,7 @@ func advance(delta: float) -> void:
 			var pt := _part(at, Vector2(randf_range(-10, 10), 18), 1.0, z.shape, z.a.lerp(Color.WHITE, 0.4), Color.WHITE, 3.0)
 			if pt != null:
 				pt.spin = 2.0
+				pt.alpha = 0.5
 	for id in _auras.keys():
 		var au: Aura = _auras[id]
 		au.age += delta
@@ -708,7 +736,9 @@ func advance(delta: float) -> void:
 		if au.emit <= 0.0:
 			au.emit += AURA_EVERY
 			var base := _body(au.node, Vector2.ZERO)
-			_part(base + Vector2(randf_range(-26, 26), randf_range(8, 30)), Vector2(randf_range(-4, 4), -46), AURA_LIFE, au.shape, au.cols[randi() % au.cols.size()], au.b, 3.0)
+			var mote := _part(base + Vector2(randf_range(-26, 26), randf_range(8, 30)), Vector2(randf_range(-4, 4), -30), AURA_LIFE, au.shape, au.cols[randi() % au.cols.size()], au.b, AURA_PX)
+			if mote != null:
+				mote.alpha = AURA_A
 	if was or busy() or _drawn:
 		queue_redraw()
 		if ground != null and is_instance_valid(ground):
@@ -752,7 +782,7 @@ func _draw() -> void:
 		var t := clampf(p.age / p.life, 0.0, 1.0)
 		var al := clampf((1.0 - t) / FADE_TAIL, 0.0, 1.0)
 		var rot := p.rot + p.spin * p.age
-		ShotArt.draw_shape(self, p.shape, bit_pos(p), p.px, snappedf(rot, ShotFx.ROT_SNAP) if rot != 0.0 else 0.0, p.ca, p.cb, al)
+		ShotArt.draw_shape(self, p.shape, bit_pos(p), p.px, snappedf(rot, ShotFx.ROT_SNAP) if rot != 0.0 else 0.0, p.ca, p.cb, al * p.alpha)
 	for it in _items:
 		if it.age < 0.0 or it.on_ground:
 			continue
@@ -786,6 +816,8 @@ func draw_ground(ci: CanvasItem) -> void:
 			_draw_ring(ci, it)
 		elif it.k == "pulse":
 			_draw_pulse(ci, it)
+		elif it.k == "glow":
+			_draw_glow(ci, it)
 
 
 func _draw_zone(ci: CanvasItem, z: Zone) -> void:
@@ -793,42 +825,43 @@ func _draw_zone(ci: CanvasItem, z: Zone) -> void:
 	var fout := clampf(z.left / ZONE_FADE, 0.0, 1.0)
 	var al := minf(fin, fout)
 	ci.draw_set_transform(z.p, 0.0, Vector2(1.0, z.r.y / maxf(1.0, z.r.x)))
-	ci.draw_circle(Vector2.ZERO, z.r.x, Color(z.a, z.fill * al))
-	_dash_arc(ci, z.r.x, 20, z.age * 0.25, Color(OUTLINE, 0.35 * al), 7.0)
-	_dash_arc(ci, z.r.x, 20, z.age * 0.25, Color(z.a.lerp(Color.WHITE, 0.3), 0.6 * al), 3.0)
+	# 차분하게 (242 §12): 채움 절반, 테는 가늘고 흐리게, 돌지 않음
+	ci.draw_circle(Vector2.ZERO, z.r.x, Color(z.a, z.fill * 0.5 * al))
+	_dash_arc(ci, z.r.x, 20, 0.0, Color(OUTLINE, 0.15 * al), 3.5)
+	_dash_arc(ci, z.r.x, 20, 0.0, Color(z.a.lerp(Color.WHITE, 0.3), 0.3 * al), 1.5)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_ring(ci: CanvasItem, it: Item) -> void:
 	var t := clampf(it.age / it.life, 0.0, 1.0)
 	var grow := 0.3 + 0.7 * (1.0 - pow(1.0 - t, 2))
-	var al := 1.0 - t * t
+	var al := (1.0 - t * t) * LINE_A
 	var R := it.r.x * grow
 	ci.draw_set_transform(it.p, 0.0, Vector2(1.0, it.r.y / maxf(1.0, it.r.x)))
 	match it.line:
 		"dash":
-			_dash_arc(ci, R, 16, t * 0.6, Color(OUTLINE, 0.85 * al), it.w + 5.0)
+			_dash_arc(ci, R, 16, t * 0.6, Color(OUTLINE, 0.85 * al), it.w + 2.5)
 			_dash_arc(ci, R, 16, t * 0.6, Color(it.a, al), it.w)
 		"double":
 			for k in 2:
 				var rk := R * (1.0 if k == 0 else 0.7)
-				ci.draw_arc(Vector2.ZERO, rk, 0.0, TAU, 40, Color(OUTLINE, 0.85 * al), it.w + 5.0)
+				ci.draw_arc(Vector2.ZERO, rk, 0.0, TAU, 40, Color(OUTLINE, 0.85 * al), it.w + 2.5)
 				ci.draw_arc(Vector2.ZERO, rk, 0.0, TAU, 40, Color(it.a.lerp(Color.WHITE, 0.25 * k), al), it.w)
 		"triple":
 			for k in 3:
 				var rk := R * (1.0 - 0.25 * k)
 				var ck: Color = it.cols[k % it.cols.size()] if it.cols.size() > 1 else it.a.lerp(Color.WHITE, 0.2 * k)
-				ci.draw_arc(Vector2.ZERO, rk, 0.0, TAU, 40, Color(OUTLINE, 0.8 * al), it.w + 4.0)
+				ci.draw_arc(Vector2.ZERO, rk, 0.0, TAU, 40, Color(OUTLINE, 0.8 * al), it.w + 2.0)
 				ci.draw_arc(Vector2.ZERO, rk, 0.0, TAU, 40, Color(ck, al), it.w)
 		"wave":
 			var pts := PackedVector2Array()
 			for i in 49:
 				var ang := TAU * i / 48.0
 				pts.append(Vector2.from_angle(ang) * R * (1.0 + 0.07 * sin(ang * 8.0 + it.age * 10.0)))
-			ci.draw_polyline(pts, Color(OUTLINE, 0.85 * al), it.w + 5.0)
+			ci.draw_polyline(pts, Color(OUTLINE, 0.85 * al), it.w + 2.5)
 			ci.draw_polyline(pts, Color(it.a, al), it.w)
 		_:
-			ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 40, Color(OUTLINE, 0.85 * al), it.w + 5.0)
+			ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 40, Color(OUTLINE, 0.85 * al), it.w + 2.5)
 			ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 40, Color(it.a, al), it.w)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -838,8 +871,18 @@ func _draw_pulse(ci: CanvasItem, it: Item) -> void:
 	var R := 34.0 + 30.0 * (1.0 - pow(1.0 - t, 2))
 	var al := 1.0 - t
 	ci.draw_set_transform(it.p, 0.0, Vector2(1.0, 0.35))
-	ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 32, Color(OUTLINE, 0.7 * al), 8.0)
-	ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 32, Color(it.a, al), 4.0)
+	ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 32, Color(OUTLINE, 0.5 * al * LINE_A), 4.0)
+	ci.draw_arc(Vector2.ZERO, R, 0.0, TAU, 32, Color(it.a, al * LINE_A), 2.0)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 버프 받은 아군 발밑 은은한 빛: 커지며 사라지는 흐린 타원 하나 (242 §12)
+func _draw_glow(ci: CanvasItem, it: Item) -> void:
+	var t := clampf(it.age / it.life, 0.0, 1.0)
+	var R := 30.0 + 12.0 * t
+	var al := GLOW_A * sin(PI * t)
+	ci.draw_set_transform(it.p, 0.0, Vector2(1.0, 0.35))
+	ci.draw_circle(Vector2.ZERO, R, Color(it.a, al))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -909,13 +952,13 @@ func _draw_link(it: Item) -> void:
 	if pts.size() < 2:
 		return
 	var t := clampf(it.age / it.life, 0.0, 1.0)
-	var al := clampf((1.0 - t) / 0.45, 0.0, 1.0)
+	var al := clampf((1.0 - t) / 0.45, 0.0, 1.0) * LINE_A
 	var w := it.w * (0.6 + 0.4 * al)
 	if it.line == "dash":
-		_dash_line(pts, Color(OUTLINE, al), w + 6.0)
+		_dash_line(pts, Color(OUTLINE, al), w + 3.0)
 		_dash_line(pts, Color(it.a, al), w)
 	else:
-		draw_polyline(pts, Color(OUTLINE, al), w + 6.0)
+		draw_polyline(pts, Color(OUTLINE, al), w + 3.0)
 		draw_polyline(pts, Color(it.a, al), w)
 		draw_polyline(pts, Color(Color.WHITE, al * 0.9), maxf(2.0, snappedf(w * 0.4, 2.0)))
 	if it.line == "trace":

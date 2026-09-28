@@ -10,7 +10,7 @@ const FLIGHT_SEC := 0.14
 const PIX := 4.0
 const CRIT_PIX := 5.0
 const MAX_SHOTS := 64
-const MAX_BITS := 240
+const MAX_BITS := 160
 ## 호 높이 = min(거리 × ARC_K, ARC_MAX)
 const ARC_K := 0.15
 const ARC_MAX := 30.0
@@ -47,11 +47,20 @@ enum Kind { STAR, PUFF, RING, DISC, MUZZLE, SHAPE, WIDE }
 
 # ── 236: 유닛별 모양 ──
 ## 선(빔)이 닿은 뒤 사라지는 시간
-const BEAM_FADE := 0.12
+const BEAM_FADE := 0.07
+## 차분하게 다듬기 (236 §11·242 §12): 선 굵기 × BEAM_W_K, 알파 × BEAM_A, 관통 길이 × OVER_K,
+## 넓은 고리 굵기 절반·알파 × WIDE_A, 맞음 조각 수 × PART_K·거리 × PART_D_K, 꼬리 조각 간격 × TRAIL_K
+const BEAM_W_K := 0.5
+const BEAM_A := 0.75
+const OVER_K := 0.4
+const WIDE_A := 0.6
+const PART_K := 0.5
+const PART_D_K := 0.85
+const TRAIL_K := 1.6
 ## 관통 탄이 대상을 지나 더 가는 시간
 const OVER_SEC := 0.07
 ## 넓은 고리(범위형) 수명, 세로 비율(쿼터뷰 칸 108/128)
-const WIDE_SEC := 0.22
+const WIDE_SEC := 0.12
 const WIDE_Y := 108.0 / 128.0
 ## 선을 따라 흐르는 그림의 빠르기 (선 길이/초 비율)
 const RIDER_SPEED := 5.0
@@ -357,7 +366,7 @@ func _trail(s: Shot, delta: float) -> void:
 	s.emit -= delta
 	if s.emit > 0.0:
 		return
-	s.emit += float(tr["every"])
+	s.emit += float(tr["every"]) * TRAIL_K
 	var cols: Array = tr["col"]
 	var drift := float(tr["drift"])
 	var p := path(s, clampf(s.age / FLIGHT_SEC, 0.0, 1.0))
@@ -391,13 +400,13 @@ func _burst_style(s: Shot) -> void:
 	if s.crit:
 		_add_bit(Kind.RING, ROW_GOLD, at, Vector2.ZERO, RING_SEC * 1.4, CRIT_PIX)
 	for p: Dictionary in hit["parts"]:
-		var n := int(ceil(int(p["n"]) * (1.5 if s.crit else 1.0)))
+		var n := int(ceil(int(p["n"]) * PART_K * (1.5 if s.crit else 1.0)))
 		var spin0 := randf() * TAU
 		var cols: Array = p["col"]
 		var d: Array = p["d"]
 		for i in n:
 			var dir := Vector2.from_angle(spin0 + TAU * i / n + randf_range(-0.35, 0.35))
-			var b := _add_bit(Kind.SHAPE, 0, at + dir * BIT_START_R, dir * randf_range(d[0], d[1]) * k, float(p["life"]), float(p["px"]) * (CRIT_K if s.crit else 1.0))
+			var b := _add_bit(Kind.SHAPE, 0, at + dir * BIT_START_R, dir * randf_range(d[0], d[1]) * k * PART_D_K, float(p["life"]), float(p["px"]) * (CRIT_K if s.crit else 1.0))
 			if b == null:
 				return
 			b.shape = ShotArt.col(String(p["s"]))
@@ -419,7 +428,7 @@ func _draw_travel(tex: Texture2D, art: Texture2D, s: Shot) -> void:
 	var shape := ShotArt.col(String(st["sprite"]))
 	var px := float(st["px"]) * (CRIT_K if s.crit else 1.0)
 	var dir := (s.to - s.from).normalized()
-	var over := float(st["over"])
+	var over := float(st["over"]) * OVER_K
 	for k in int(st["copies"]):
 		var tk := (s.age - k * float(st["lag"])) / FLIGHT_SEC
 		if tk <= 0.0:
@@ -469,7 +478,7 @@ func _beam_start(s: Shot) -> Vector2:
 
 
 func _beam_end(s: Shot) -> Vector2:
-	return s.to + (s.to - s.from).normalized() * float(s.st["over"])
+	return s.to + (s.to - s.from).normalized() * float(s.st["over"]) * OVER_K
 
 
 ## 선 점들 (236 §3-2): 곧은 선·물결·네모 물결·지그재그. 끝은 흔들지 않는다
@@ -525,12 +534,12 @@ func _draw_beam(art: Texture2D, s: Shot) -> void:
 	if pts.size() < 2:
 		return
 	var f := clampf((s.age - FLIGHT_SEC) / BEAM_FADE, 0.0, 1.0)
-	var w := float(st["width"]) * (1.5 if s.crit else 1.0) * (1.0 - 0.6 * f)
-	var a := 1.0 - f * f
+	var w := maxf(2.0, float(st["width"]) * BEAM_W_K) * (1.5 if s.crit else 1.0) * (1.0 - 0.6 * f)
+	var a := (1.0 - f * f) * BEAM_A
 	var col: Color = st["a"]
-	draw_polyline(pts, Color(OUTLINE, a), w + 8.0)
+	draw_polyline(pts, Color(OUTLINE, a), w + 4.0)
 	if st["edge"] != null:
-		draw_polyline(pts, Color(st["edge"], a), w + 4.0)
+		draw_polyline(pts, Color(st["edge"], a), w + 2.0)
 	draw_polyline(pts, Color(col, a), w)
 	var core := GOLD if s.crit else Color.WHITE
 	draw_polyline(pts, Color(core, a), maxf(2.0, snappedf(w * 0.4, 2.0)))
@@ -560,10 +569,10 @@ func _draw_shape_bit(art: Texture2D, b: Bit) -> void:
 func _draw_wide(b: Bit) -> void:
 	var t := clampf(b.age / b.life, 0.0, 1.0)
 	var r := b.wide * (0.35 + 0.65 * (1.0 - pow(1.0 - t, 2)))
-	var a := 1.0 - t * t
+	var a := (1.0 - t * t) * WIDE_A
 	draw_set_transform(b.origin, 0.0, Vector2(1.0, WIDE_Y))
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(OUTLINE, a * 0.9), 10.0)
-	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(b.ca.lerp(Color.WHITE, 0.2), a), 5.0)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(OUTLINE, a * 0.9), 5.0)
+	draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(b.ca.lerp(Color.WHITE, 0.2), a), 2.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
