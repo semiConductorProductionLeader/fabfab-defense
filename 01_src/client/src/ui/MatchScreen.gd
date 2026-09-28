@@ -508,8 +508,8 @@ func _on_event(ev: Dictionary) -> void:
 			if uv != null:
 				uv.play_attack()
 				if tv != null:
-					# 등급색 구슬 → 닿으면 별 터짐 (234). 적 번쩍임은 EnemyView가 HP로 (234 §4)
-					effect_layer.shoot(uv.body_center(), tv.body_center(), uv.grade, tv, ev["unit_id"], ev["target_id"])
+					# 유닛 종류마다 다른 탄 → 닿으면 터짐 (236, 표에 없으면 234 등급 구슬). 적 번쩍임은 EnemyView가 HP로 (234 §4)
+					effect_layer.shoot(uv.body_center(), tv.body_center(), uv.grade, tv, ev["unit_id"], ev["target_id"], uv.def_id)
 		E.ENEMY_KILLED:
 			var ekv := enemy_layer.view_of(ev["enemy_id"])
 			if ekv != null:

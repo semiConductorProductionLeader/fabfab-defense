@@ -91,6 +91,8 @@ func test_attack_event_spawns_fx_at_body_centers() -> void:
 	assert_eq(screen.effect_layer.shot_count(), 1)
 	assert_eq(screen.effect_layer.shots.shot_pos(0), uv.body_center())
 	assert_eq(screen.effect_layer.shots.shot_to(0), ev.body_center())
+	# 236: 유닛 종류 id를 넘겨 그 모양으로 (실리콘 = 결정 조각)
+	assert_eq(String(screen.effect_layer.shots.style_of(0).get("sprite", "")), "shard")
 
 
 ## 33 §4-5: 보관함·버튼 줄 뒤 어두운 받침 (밝은 바닥 위 글자 대비)

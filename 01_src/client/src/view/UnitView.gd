@@ -10,6 +10,8 @@ const PAD_RY := PAD_RX * 0.35
 
 var unit_id := -1
 var grade := 0
+## 유닛 종류 id (공격 탄 모양, 236 §6)
+var def_id := ""
 var _buffed := false
 var _hacked := false
 var _static: Sprite2D
@@ -19,6 +21,7 @@ var _anim: AnimatedSprite2D
 func setup(u: UnitState, vd: ViewData) -> void:
 	unit_id = u.id
 	grade = u.def.grade
+	def_id = u.def.id
 	_static = Sprite2D.new()
 	_static.texture = vd.unit_texture(u.def.id)
 	if _static.texture:
