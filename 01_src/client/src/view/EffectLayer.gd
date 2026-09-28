@@ -27,9 +27,9 @@ func fx_count() -> int:
 	return _fx
 
 
-## 보통 공격 구슬 (234 §2). target = 대상 EnemyView (날아가는 동안 따라간다). 만들었으면 true
-func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1) -> bool:
-	return shot_fx().shoot(from, to, grade, target, unit_id, target_id)
+## 보통 공격 탄 (234 §2). target = 대상 EnemyView (날아가는 동안 따라간다). style_id = 유닛 종류 id (236: 모양, 없으면 등급 구슬). 만들었으면 true
+func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1, style_id := "") -> bool:
+	return shot_fx().shoot(from, to, grade, target, unit_id, target_id, style_id)
 
 
 ## 구슬·터짐 노드 (234 §5): 처음 쏠 때 하나 만든다

@@ -142,6 +142,14 @@ func test_crit_skill_marks_shot() -> void:
 	assert_true(layer.shots.is_crit(0))
 
 
+## 236 §6: 유닛 종류 id가 ShotFx까지 간다 (표에 없으면 234 구슬)
+func test_shoot_passes_style_id() -> void:
+	layer.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 1, 5, "gpu")
+	layer.shoot(Vector2.ZERO, Vector2(300, 0), 3, null, 2, 5, "nope")
+	assert_eq(String(layer.shots.style_of(0)["motion"]), "beam")
+	assert_true(layer.shots.style_of(1).is_empty())
+
+
 func test_crit_shows_crit_text_instead_of_name() -> void:
 	layer.skill_fx(_ev(SE.CRIT, [5]), _where({5: Vector2(300, 400)}))
 	var texts := _labels().map(func(l: Label) -> String: return l.text)
