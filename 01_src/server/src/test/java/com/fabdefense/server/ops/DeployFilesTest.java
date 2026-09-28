@@ -1,0 +1,159 @@
+package com.fabdefense.server.ops;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+/**
+ * 배포 파일 읽기 검사 (구현사항 248 §13): 워크플로 YAML 모양, 비밀값 이름, rollout.sh가 읽는 환경 변수,
+ * 게이트웨이 라우팅, Godot 버전이 한곳과 같음. 실제 실행은 local_cluster_check.sh와 GitHub Actions에서.
+ */
+class DeployFilesTest {
+    static final Path ROOT = Path.of("../..");
+    static final Path DEPLOY = ROOT.resolve("01_src/deploy");
+    static final Set<String> SECRETS = Set.of("GITHUB_TOKEN", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS", "DEPLOY_GATEWAY",
+            "DEPLOY_NODES", "DEPLOY_DOMAIN", "GHCR_PULL_USER", "GHCR_PULL_TOKEN");
+
+    static String read(Path p) throws Exception {
+        return Files.readString(p);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> yaml(String name) throws Exception {
+        return (Map<String, Object>) new Yaml().load(read(ROOT.resolve(".github/workflows/" + name)));
+    }
+
+    /** YAML 1.1은 on을 true로 읽는다 */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> on(Map<String, Object> wf) {
+        Object v = wf.containsKey("on") ? wf.get("on") : ((Map<Object, Object>) (Map<?, ?>) wf).get(Boolean.TRUE);
+        return (Map<String, Object>) v;
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> map(Object o, String key) {
+        return (Map<String, Object>) ((Map<String, Object>) o).get(key);
+    }
+
+    @Test
+    void ciRunsServerClientAndE2e() throws Exception {
+        Map<String, Object> ci = yaml("ci.yml");
+        Map<String, Object> on = on(ci);
+        assertTrue(on.containsKey("pull_request"));
+        assertTrue(on.containsKey("workflow_call"), "deploy.yml이 부른다");
+        assertEquals(List.of("main"), map(on, "push").get("branches-ignore"), "main 푸시는 deploy.yml이 돌린다");
+        Map<String, Object> jobs = map(ci, "jobs");
+        assertEquals(Set.of("server", "client", "e2e"), jobs.keySet());
+        assertEquals(List.of("server", "client"), map(jobs, "e2e").get("needs"));
+        String text = read(ROOT.resolve(".github/workflows/ci.yml"));
+        assertTrue(text.contains("./gradlew test"));
+        assertTrue(text.contains("01_src/client/run_tests.sh"));
+        assertTrue(text.contains("01_src/client/tools/e2e_coop.sh"));
+    }
+
+    @Test
+    void godotVersionIsTheSameEverywhere() throws Exception {
+        Matcher m = Pattern.compile("ARG GODOT_VERSION=([0-9.]+)").matcher(read(DEPLOY.resolve("Dockerfile")));
+        assertTrue(m.find());
+        String v = m.group(1);
+        assertEquals(v, map(yaml("ci.yml"), "env").get("GODOT_VERSION"), "CI와 이미지의 Godot이 같아야 재생 결과가 같다");
+    }
+
+    @Test
+    void deployBuildsAmd64ImageAfterCiThenRollsOut() throws Exception {
+        Map<String, Object> d = yaml("deploy.yml");
+        assertEquals(List.of("main"), map(on(d), "push").get("branches"));
+        Map<String, Object> jobs = map(d, "jobs");
+        assertEquals("./.github/workflows/ci.yml", map(jobs, "ci").get("uses"));
+        Map<String, Object> image = map(jobs, "image");
+        assertEquals("ci", image.get("needs"));
+        assertEquals("write", map(image, "permissions").get("packages"));
+        String text = read(ROOT.resolve(".github/workflows/deploy.yml"));
+        assertTrue(text.contains("platforms: linux/amd64"), "Lightsail은 x86_64");
+        assertTrue(text.contains("ghcr.io/${GITHUB_REPOSITORY}-server"));
+        assertTrue(text.contains(":latest"));
+        Map<String, Object> rollout = map(jobs, "rollout");
+        assertEquals("image", rollout.get("needs"));
+        assertEquals("production", rollout.get("environment"));
+        assertTrue(String.valueOf(rollout.get("if")).contains("refs/heads/main"));
+        assertTrue(text.contains("rollout.sh gateway") && text.contains("rollout.sh nodes"));
+    }
+
+    @Test
+    void workflowsUseOnlyDocumentedSecretsAndNoAdminToken() throws Exception {
+        Set<String> used = new TreeSet<>();
+        for (String f : List.of("ci.yml", "deploy.yml")) {
+            String text = read(ROOT.resolve(".github/workflows/" + f));
+            Matcher m = Pattern.compile("secrets\\.([A-Z0-9_]+)").matcher(text);
+            while (m.find()) {
+                used.add(m.group(1));
+            }
+            assertFalse(text.contains("ADMIN_TOKEN"), "드레인은 노드 안의 값으로 (248 §9-3)");
+            assertFalse(text.contains("set -x"));
+        }
+        assertTrue(SECRETS.containsAll(used), "문서(248 §9-3)에 없는 비밀값: " + used);
+    }
+
+    /** 워크플로가 rollout.sh에 넘기는 환경 변수는 rollout.sh 머리말에 적힌 것만 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void rolloutEnvMatchesScript() throws Exception {
+        StringBuilder header = new StringBuilder();
+        StringBuilder body = new StringBuilder();
+        for (String line : read(DEPLOY.resolve("rollout.sh")).split("\n")) {
+            (line.startsWith("#") ? header : body).append(line).append('\n');
+        }
+        Map<String, Object> rollout = map(map(yaml("deploy.yml"), "jobs"), "rollout");
+        int checked = 0;
+        for (Map<String, Object> step : (List<Map<String, Object>>) rollout.get("steps")) {
+            if (!String.valueOf(step.get("run")).contains("rollout.sh")) {
+                continue;
+            }
+            for (String k : ((Map<String, Object>) step.get("env")).keySet()) {
+                Pattern word = Pattern.compile("(?<![A-Z_])" + k + "(?![A-Z_])");
+                assertTrue(word.matcher(header).find(), "rollout.sh 머리말에 없는 변수: " + k);
+                assertTrue(word.matcher(body).find(), "rollout.sh에서 쓰이지 않는 변수: " + k);
+                checked++;
+            }
+        }
+        assertTrue(checked >= 10);
+    }
+
+    @Test
+    void gatewayRoutesOnlyGamePathsAndKeepsSockets() throws Exception {
+        String caddy = read(DEPLOY.resolve("gateway/Caddyfile"));
+        assertTrue(caddy.contains("import nodes.caddy"));
+        assertTrue(caddy.contains("import node_routes"));
+        assertTrue(caddy.contains("handle /ws {"));
+        assertTrue(caddy.contains("handle /healthz {"));
+        assertTrue(caddy.contains("handle /iap/apple/notifications {"), "애플 서버 알림 (246)");
+        assertFalse(caddy.contains("/admin {"), "관리자 경로는 넘기지 않는다");
+        assertTrue(caddy.contains("respond 404"));
+        String gen = read(DEPLOY.resolve("gateway/gen_nodes.sh"));
+        assertTrue(gen.contains("lb_policy least_conn"));
+        assertTrue(gen.contains("health_uri $health") && gen.contains("health=/readyz"));
+        assertTrue(gen.contains("handle /ws/n/$id"));
+        assertEquals(2, gen.split("stream_close_delay 1h", -1).length - 1, "묶음·노드 경로 둘 다 다시 읽기에 소켓을 지킨다");
+    }
+
+    @Test
+    void nodeBindsOnlyPrivateAddress() throws Exception {
+        String node = read(DEPLOY.resolve("node/compose.yaml"));
+        assertTrue(node.contains("\"${NODE_BIND:?"), "8080은 사설 IP에만");
+        assertFalse(node.contains("\"8080:8080\""));
+        assertTrue(node.contains("NODE_ID: ${NODE_ID:?"));
+        assertFalse(node.contains("build:"), "노드는 GHCR 이미지만");
+        String gw = read(DEPLOY.resolve("gateway/compose.yaml"));
+        assertTrue(gw.contains("\"80:80\"") && gw.contains("\"443:443\""));
+        assertFalse(gw.contains("8080"));
+    }
+}

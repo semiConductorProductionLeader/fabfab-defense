@@ -1,0 +1,13 @@
+# 로컬 확인용 덧붙임 (구현사항 248 §12, local_cluster_check.sh가 게이트웨이 폴더에 compose.override.yaml로 둔다).
+# 인증서 없이 HTTP로 127.0.0.1:<빈 포트>에만 (DOMAIN=:80).
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${GW_PORT}:80"
+    networks:
+      - fabcc
+
+networks:
+  fabcc:
+    external: true
+    name: ${CLUSTER_NET}

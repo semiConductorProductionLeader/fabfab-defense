@@ -1,0 +1,24 @@
+# 게이트웨이 (구현사항 248 §3·§10). 게이트웨이 인스턴스의 이 폴더(~/fab/gateway)에서:
+#   cp gateway.env.example .env && nano .env   # DOMAIN, NODES (비밀값 없음)
+#   ./gen_nodes.sh && docker compose up -d
+# 노드를 바꾼 뒤: .env의 NODES를 고치고 ./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+#   (다시 읽기는 열린 WebSocket을 끊지 않는다 — stream_close_delay). rollout.sh gateway가 이 일을 한다.
+# 밖에 열리는 것은 80·443뿐이다. 노드는 사설 IP로만 닿는다.
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN이 필요하다 (.env)}
+    volumes:
+      # 폴더째 묶는다: Caddyfile이 옆의 nodes.caddy를 import한다 (.env에는 비밀값이 없다)
+      - ./:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

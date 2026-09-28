@@ -10,6 +10,10 @@ __pycache__/
 01_src/client/dev_server.txt
 01_src/server/.idea/
 01_src/deploy/.env
+01_src/deploy/node/.env
+01_src/deploy/node/secrets/
+01_src/deploy/gateway/.env
+01_src/deploy/gateway/nodes.caddy
 01_src/deploy/secrets/
 01_src/deploy/backups/
 # 애플 로그인 키 (244) — 어디에 두어도 저장소에 넣지 않는다

@@ -1,0 +1,14 @@
+# 로컬 확인용 덧붙임 (구현사항 248 §12, local_cluster_check.sh가 노드 폴더에 compose.override.yaml로 둔다).
+# 호스트 포트를 열지 않고(8080은 개발자 서버), 확인용 도커 네트워크에 노드 이름으로 붙는다.
+services:
+  server:
+    ports: !reset []
+    networks:
+      default: {}
+      fabcc:
+        aliases: ["${NODE_ID}"]
+
+networks:
+  fabcc:
+    external: true
+    name: ${CLUSTER_NET}
