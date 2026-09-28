@@ -65,7 +65,7 @@ func test_each_effect_shows_its_meaning() -> void:
 		var st := SkillStyles.style(id)
 		match eff:
 			E.ALLY_BUFF:
-				assert_true(_has_any(id, ["link"]) and _has_any(id, ["aura"]), id + ": 버프 = 선 + 기운")
+				assert_true(_has_any(id, ["glow"]) and _has_any(id, ["aura"]), id + ": 버프 = 발밑 빛 + 기운 (242 §12)")
 			E.SELF_HASTE:
 				var self_aura := false
 				for e: Dictionary in st["fx"]:
@@ -105,3 +105,11 @@ func test_words_only_on_listed_skills() -> void:
 func test_unknown_skill_has_no_style() -> void:
 	assert_false(SkillStyles.has("x"))
 	assert_eq(SkillStyles.style("x"), {})
+
+
+## 242 §12 차분하게: 유닛끼리 잇는 선은 없다 (link는 닿은 적에게만)
+func test_no_links_between_units() -> void:
+	for id in SkillStyles.ids():
+		for e: Dictionary in SkillStyles.style(id)["fx"]:
+			if e["k"] == "link":
+				assert_eq(String(e["to"]), "hits", id + ": 아군 선 없음")

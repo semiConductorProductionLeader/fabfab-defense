@@ -232,3 +232,18 @@ func test_final_calc_word_only_on_kill() -> void:
 	fx.clear()
 	fx.play(_ev("supercomp_final_calc", 1, [10]), _where())
 	assert_eq(fx.count_kind("word"), 1)
+
+
+## 242 §12: 버프는 선 대신 아군 발밑에 짧은 빛 (바닥 노드), 곧 사라진다
+func test_buff_glows_at_ally_feet_briefly() -> void:
+	fx.play(_ev("psu_voltage_boost"), _where(5.0))
+	assert_eq(fx.count_kind("link"), 0, "아군 선 없음")
+	assert_eq(fx.count_kind("glow"), 2)
+	_run(SkillFxView.GLOW_SEC + 0.05)
+	assert_eq(fx.count_kind("glow"), 0)
+	assert_true(fx.has_aura(2), "기운은 버프 동안 남는다")
+
+
+func test_calm_budgets_are_lower() -> void:
+	assert_true(SkillFxView.MAX_ITEMS <= 48 and SkillFxView.MAX_PARTS <= 80 and SkillFxView.MAX_AURAS <= 24 and SkillFxView.MAX_ZONES <= 6)
+	assert_true(SkillFxView.THROTTLE >= 1.0)

@@ -8,7 +8,8 @@ extends RefCounted
 ##   pulse {s?}                         발동한 유닛: 발밑 고리 + 머리 위 상징
 ##   ring  {at, r?, line, w, sec, col}  범위 고리 (at "area": 대상 있으면 대상 자리, 없으면 유닛. r 0 = 이벤트 반경 × AREA_K)
 ##   zone  {s, every, fill, col}        지속 지대 (유닛 둘레, 효과 시간 동안, 다시 발동하면 늘림)
-##   link  {to "allies"/"hits", line, w, rider, col}          유닛 → 대상 선
+##   link  {to "hits", line, w, rider, col}          유닛 → 닿은 적 선 (아군 선은 차분하게 다듬기에서 없앰 → glow)
+##   glow  {to "allies", col}              버프 받은 아군 발밑 은은한 빛 (짧게, 242 §12)
 ##   chain {mode "line"/"shot"/"drop", line, s, w, hop, hit}  유닛 → 첫 대상 → 다음 … 차례로
 ##   fan   {s, arc, stagger, hit}       닿은 적마다 날아가는 그림 (부채꼴)
 ##   drop  {to, s, px, h, hit}          위에서 떨어지는 그림
@@ -22,7 +23,7 @@ extends RefCounted
 ## line: "ray" 곧은·"bolt" 지그재그·"trace" ㄱ자 회로·"dash" 점선·"wave" 물결 / ring line: "solid"·"dash"·"double"·"wave"·"triple"
 ## col: "a"·"b"·"w"·"gold" 또는 색 또는 그 목록
 
-const KINDS := ["pulse", "ring", "zone", "link", "chain", "fan", "drop", "mark", "panel", "parts", "aura", "rise", "flash", "word"]
+const KINDS := ["pulse", "ring", "zone", "link", "glow", "chain", "fan", "drop", "mark", "panel", "parts", "aura", "rise", "flash", "word"]
 const LINES := ["ray", "bolt", "trace", "dash", "wave"]
 const RINGS := ["solid", "dash", "double", "wave", "triple"]
 const WORDS := ["SKILL_W_BOOM", "SKILL_W_FREEZE", "SKILL_W_END"]
@@ -38,6 +39,7 @@ const DEF := {
 	"mark": {"to": "hits", "s": "star", "px": 3.0, "sec": 0.9, "rot": 0.0, "spin": 0.0, "col": "a"},
 	"panel": {"to": "hits", "kind": "bsod", "col": "a"},
 	"parts": {"at": "target", "parts": []},
+	"glow": {"to": "allies", "col": "a"},
 	"aura": {"to": "allies", "s": "twinkle", "col": "a"},
 	"rise": {"s": "coin", "px": 3.5, "col": "a"},
 	"flash": {"col": "a"},
@@ -83,7 +85,7 @@ const STYLES := {
 		{"k": "drop", "s": "nut", "px": 4.0, "hit": [{"s": "spark", "n": 5, "d": [34, 60], "col": "b", "life": 0.22}, {"s": "puff", "n": 3, "d": [20, 36], "col": "a", "grav": -40.0}]}]},
 	"substrate_assist": {"u": "substrate", "fx": [
 		{"k": "pulse", "s": "chip"},
-		{"k": "link", "to": "allies", "line": "trace", "w": 4.0, "rider": "twinkle", "col": "a"},
+		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "chip"}]},
 	"substrate_barrier": {"u": "substrate", "fx": [
 		{"k": "pulse"},
@@ -136,7 +138,7 @@ const STYLES := {
 		{"k": "parts", "parts": [{"s": "bit", "n": 5, "d": [30, 56], "col": [Color("6fe3ff")], "px": 3.0, "grav": 100.0}]}]},
 	"pcb_circuit": {"u": "pcb", "fx": [
 		{"k": "pulse", "s": "board"},
-		{"k": "link", "to": "allies", "line": "trace", "w": 4.0, "rider": "twinkle", "col": "b"},
+		{"k": "glow", "to": "allies", "col": "b"},
 		{"k": "aura", "to": "allies", "s": "trace", "col": "b"}]},
 	"pcb_solder": {"u": "pcb", "fx": [
 		{"k": "ring", "col": Color("ff9a3a")},
@@ -178,7 +180,7 @@ const STYLES := {
 		{"k": "parts", "parts": [{"s": "bit", "n": 4, "d": [30, 50], "col": "a", "grav": 120.0}]}]},
 	"mainboard_sync": {"u": "mainboard", "fx": [
 		{"k": "pulse", "s": "gear"},
-		{"k": "link", "to": "allies", "line": "dash", "w": 4.0, "rider": "gear", "col": "a"},
+		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "gear"}]},
 	"mainboard_uplink": {"u": "mainboard", "fx": [
 		{"k": "pulse", "s": "gear"},
@@ -189,7 +191,7 @@ const STYLES := {
 		{"k": "mark", "s": "plug", "px": 3.0, "sec": 0.7}]},
 	"psu_voltage_boost": {"u": "psu", "fx": [
 		{"k": "pulse", "s": "zap"},
-		{"k": "link", "to": "allies", "line": "bolt", "w": 4.0, "col": "a"},
+		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "zap"}]},
 	"psu_overdrive": {"u": "psu", "fx": [
 		{"k": "pulse", "s": "zap"},
@@ -222,7 +224,7 @@ const STYLES := {
 		{"k": "chain", "mode": "drop", "s": "packet", "px": 3.0, "hop": 0.09, "hit": [{"s": "droplet", "n": 3, "d": [16, 32], "col": "b", "grav": 280.0}]}]},
 	"server_uptime": {"u": "server", "fx": [
 		{"k": "pulse", "s": "packet"},
-		{"k": "link", "to": "allies", "line": "dash", "w": 4.0, "rider": "packet", "col": "a"},
+		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "glint", "col": "b"}]},
 	"server_balance": {"u": "server", "fx": [
 		{"k": "pulse", "s": "packet"},
@@ -254,7 +256,7 @@ const STYLES := {
 		{"k": "parts", "parts": [{"s": "heart", "n": 3, "d": [26, 48], "grav": -50.0, "life": 0.4}]}]},
 	"smartphone_iot_sync": {"u": "smartphone", "fx": [
 		{"k": "pulse", "s": "wave"},
-		{"k": "link", "to": "allies", "line": "wave", "w": 4.0, "col": "a"},
+		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "heart"}]},
 	"smartphone_emergency_push": {"u": "smartphone", "fx": [
 		{"k": "pulse"},
@@ -265,7 +267,7 @@ const STYLES := {
 		{"k": "parts", "at": "area", "parts": [{"s": "wave", "n": 4, "d": [30, 60], "col": "a", "life": 0.3}]}]},
 	"smartphone_update": {"u": "smartphone", "fx": [
 		{"k": "pulse", "s": "down"},
-		{"k": "link", "to": "allies", "line": "dash", "w": 4.0, "rider": "down", "col": Color("5ad06a")},
+		{"k": "glow", "to": "allies", "col": Color("5ad06a")},
 		{"k": "aura", "to": "allies", "s": "down", "col": Color("5ad06a")}]},
 	"drone_precision_shot": {"u": "drone", "fx": [
 		{"k": "mark", "to": "target", "s": "reticle", "px": 3.5, "sec": 0.5, "col": "b", "y": 0.0}]},

@@ -148,7 +148,8 @@ func test_beam_front_grows_then_reaches_target() -> void:
 func test_pierce_beam_overshoots() -> void:
 	fx.shoot(Vector2.ZERO, Vector2(300, 0), 2, null, 1, 1, "diode")
 	fx.advance(ShotFx.FLIGHT_SEC)
-	assert_almost_eq(fx.shot_pos(0).x, 300.0 + float(ShotStyles.style("diode")["over"]), 0.5)
+	# 236 §11: 관통 길이는 over × OVER_K (차분하게)
+	assert_almost_eq(fx.shot_pos(0).x, 300.0 + float(ShotStyles.style("diode")["over"]) * ShotFx.OVER_K, 0.5)
 
 
 ## 빔도 대상이 움직이면 따라가고, 없어지면 마지막 자리
