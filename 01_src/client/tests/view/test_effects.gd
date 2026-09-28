@@ -107,6 +107,41 @@ func test_burst_plays_sheet_on_target_and_colored_name() -> void:
 	assert_eq((names[0] as Label).modulate, SkillFx.color(SE.BURST_DAMAGE))
 
 
+## 234: 보통 공격 구슬은 자식 ShotFx 하나, clear()가 구슬·조각·노드를 모두 없앤다
+func test_shoot_makes_one_shot_node_and_clear_removes_all() -> void:
+	assert_eq(layer.shot_count(), 0)
+	assert_true(layer.shoot(Vector2.ZERO, Vector2(200, 0), 1))
+	assert_true(layer.shoot(Vector2.ZERO, Vector2(200, 50), 2))
+	assert_eq(layer.shot_count(), 2)
+	assert_eq(layer.get_children().filter(func(n: Node) -> bool: return n is ShotFx).size(), 1, "노드는 하나")
+	assert_eq(layer.fx_count(), 0, "시트 개수 제한과 따로")
+	layer.clear()
+	assert_eq(layer.shot_count(), 0)
+	assert_eq(layer.bit_count(), 0)
+	assert_null(layer.shots)
+	await wait_process_frames(1)
+	assert_eq(layer.get_child_count(), 0)
+	assert_true(layer.shoot(Vector2.ZERO, Vector2(200, 0), 1), "지운 뒤에도 다시 쏜다")
+	assert_eq(layer.shot_count(), 1)
+
+
+## 234: 구슬은 스스로 날아가 터지고 모두 사라진다 (실제 프레임)
+func test_shot_lifecycle_in_real_frames() -> void:
+	layer.shoot(Vector2.ZERO, Vector2(200, 0), 0)
+	await wait_seconds(ShotFx.FLIGHT_SEC + 0.05)
+	assert_eq(layer.shot_count(), 0)
+	assert_gt(layer.bit_count(), 0, "터지는 중")
+	await wait_seconds(ShotFx.BIT_SEC + 0.1)
+	assert_eq(layer.bit_count(), 0)
+
+
+## 234 §3-1: CRIT 스킬 연출이 같은 유닛·대상의 막 쏜 구슬을 치명타로
+func test_crit_skill_marks_shot() -> void:
+	layer.shoot(Vector2.ZERO, Vector2(300, 400), 0, null, 1, 5)
+	layer.skill_fx(_ev(SE.CRIT, [5]), _where({5: Vector2(300, 400)}))
+	assert_true(layer.shots.is_crit(0))
+
+
 func test_crit_shows_crit_text_instead_of_name() -> void:
 	layer.skill_fx(_ev(SE.CRIT, [5]), _where({5: Vector2(300, 400)}))
 	var texts := _labels().map(func(l: Label) -> String: return l.text)
