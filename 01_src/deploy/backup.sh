@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 KEEP="${KEEP:-14}"
-# 관리형 DB(Cloud DB)는 자체 자동 백업을 쓴다 (238 §12)
+# 관리형 DB(Lightsail)는 자체 자동 백업을 쓴다 (238 §13)
 if [ -z "$(docker compose -f compose.prod.yaml ps -q db 2>/dev/null)" ]; then
   echo "$(date '+%F %T') db 컨테이너 없음 — 관리형 DB는 콘솔의 자동 백업을 쓴다"
   exit 0
