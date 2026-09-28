@@ -169,6 +169,17 @@ func advance(delta: float) -> void:
 		_ghost.position = Vector2(0, _base_y) + back
 
 
+## 지난 프레임까지 본 HP (Sim 정수). 관통 연쇄 추정이 "이번에 HP가 줄었나"를 본다 (236 §12)
+func hp_raw() -> int:
+	return _hp_raw
+
+
+## 관통 연쇄로 튄 적 (236 §12): 번쩍임을 튐이 닿는 때(sec 뒤)로 늦춘다. 이미 기다리는 반응이 있으면 더 늦은 쪽.
+## update_from은 기다리는 반응이 있으면 HIT_DELAY로 덮지 않으므로, 이벤트 처리(동기화 전)에서 부르면 이 때에 번쩍인다
+func delay_react(sec: float) -> void:
+	react_delay = maxf(react_delay, sec)
+
+
 ## 맞은 반응: 흰 번쩍임 + 찌그러짐. REACT_GAP 안이면 건너뛴다 (몰아쳐도 떨지 않게)
 func hit_react() -> void:
 	if _react_cd > 0.0:

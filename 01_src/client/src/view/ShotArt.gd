@@ -47,6 +47,12 @@ const SHAPES := {
 	"arrow": [["L...", "LWc.", "cccd", "ccd.", "d..."], true],
 	"bit": [["LWc", "Lcc", "cdd"], true],
 	"byte": [["LWcc", "Lccc", "cccd", "ccdd"], true],
+	# ── 관통형 짧은 탄 (236 §12): 선 대신 날아가는 그림 ──
+	"wblob": [["..LLc..", ".LWWcc.", "LWWcccd", "ccccccd", "cdccdcd", ".d..d.."], true],
+	"needle": [["..LLWW...", "dLWWWcccW", "..ddcc..."], true],
+	"cslug": [["........e.", "dLWWWLce.e", "dccLccccEE", "ddcccccde.", "........e."], true],
+	"diodehead": [["Lc....e", "LWcc..e", "LWcccce", "ccccccE", "ccccdde", "ccdd..e", "dd....e"], true],
+	"qdart": [["ee.......", ".eLLWc...", "eecLWWccW", ".eccccdd.", "ee......."], true],
 	# ── 조각 ──
 	"star": [["...X...", "..XXX..", "XXXWXXX", ".XXXXX.", "..XXX..", ".XX.XX.", ".X...X."], true],
 	"tri": [[".L.", "Lcd"], true],

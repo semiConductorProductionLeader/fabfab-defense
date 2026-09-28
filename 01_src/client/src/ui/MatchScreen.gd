@@ -492,7 +492,11 @@ func _on_event(ev: Dictionary) -> void:
 				uv.play_attack()
 				if tv != null:
 					# 유닛 종류마다 다른 탄 → 닿으면 터짐 (236, 표에 없으면 234 등급 구슬). 적 번쩍임은 EnemyView가 HP로 (234 §4)
-					effect_layer.shoot(uv.body_center(), tv.body_center(), uv.grade, tv, ev["unit_id"], ev["target_id"], uv.def_id)
+					# 관통형은 닿은 뒤 연쇄로 맞은 적에게 작은 호로 튀고, 그 적의 번쩍임은 튐이 닿는 때로 (236 §12)
+					var chain := pierce_chain(uv, tv)
+					if effect_layer.shoot(uv.body_center(), tv.body_center(), uv.grade, tv, ev["unit_id"], ev["target_id"], uv.def_id, chain):
+						for k in chain.size():
+							(chain[k] as EnemyView).delay_react(ShotFx.hop_land_sec(k))
 		E.ENEMY_KILLED:
 			var ekv := enemy_layer.view_of(ev["enemy_id"])
 			if ekv != null:
@@ -509,6 +513,32 @@ func _on_event(ev: Dictionary) -> void:
 			if sev != null:
 				effect_layer.float_text(sev.body_center() - Vector2(0, 80), tr("SUMMONED"), ViewPalette.enemy_color("boss_overlord"), 0.8)
 	_on_overlay_event(ev)
+
+
+## 관통 연쇄로 튄 적 노드 (236 §12, 차례대로, 최대 ShotFx.MAX_HOPS). 관통형이 아니거나 연쇄가 1이면 빈 목록.
+## UNIT_ATTACK에는 첫 대상만 있어 Sim 규칙(맞은 적에서 사거리 안 가장 가까운 적으로)을 적 노드 자리로 다시 돌린다 (PierceChain).
+## hp_filter: 후보를 "지난 프레임보다 HP가 줄었거나 없어진 적"으로 (다른 유닛 피해를 잘못 붙이지 않게). 이벤트 처리는
+## 동기화(_refresh) 전이라 노드의 HP는 지난 프레임 값, Sim 상태는 이번 틱 뒤 값이다. 캡처 도구는 false로 자리만 본다
+func pierce_chain(uv: UnitView, tv: EnemyView, hp_filter := true) -> Array:
+	var d: UnitDef = defs.unit_by_id.get(uv.def_id)
+	if d == null or d.attack_type != SimConst.AttackType.PIERCE or d.pierce_chain <= 1 or not ShotStyles.has_style(uv.def_id):
+		return []
+	var hp_now := {}
+	if hp_filter:
+		for e in session.sim.state.enemies:
+			hp_now[e.id] = e.hp
+	var cands := []
+	for v: EnemyView in enemy_layer.views():
+		if v == tv or v.is_queued_for_deletion():
+			continue
+		if hp_filter and int(hp_now.get(v.enemy_id, 0)) >= v.hp_raw():
+			continue
+		cands.append([v.enemy_id, v.position])
+	if cands.is_empty():
+		return []
+	var r := float(d.attack_range) / SimConst.TILE
+	var keys := PierceChain.pick(tv.position, cands, Vector2(r * ViewTransform.TILE_W, r * vt.tile_h), mini(d.pierce_chain - 1, ShotFx.MAX_HOPS))
+	return keys.map(func(id: int) -> EnemyView: return enemy_layer.view_of(id))
 
 
 ## 스킬 발동 연출 (121 §3, 242): 유닛·적·아군 노드와 위치, 지속 시간(실제 초)을 찾아 EffectLayer에 넘긴다

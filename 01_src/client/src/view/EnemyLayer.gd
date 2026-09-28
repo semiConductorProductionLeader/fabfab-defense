@@ -38,6 +38,11 @@ func view_of(enemy_id: int) -> EnemyView:
 	return _views.get(enemy_id)
 
 
+## 지금 있는 적 노드 모두 (관통 연쇄 추정, 236 §12)
+func views() -> Array:
+	return _views.values()
+
+
 func count() -> int:
 	return _views.size()
 

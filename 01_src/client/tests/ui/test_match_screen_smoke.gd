@@ -85,6 +85,70 @@ func test_attack_event_spawns_fx_at_body_centers() -> void:
 	assert_eq(String(screen.effect_layer.shots.style_of(0).get("sprite", "")), "shard")
 
 
+## 236 §12: 관통형 공격 → 짧은 탄 + 연쇄로 맞은 적에게 튐. 튄 적은 Sim이 실제로 친 적과 같고(HP가 준 적만),
+## 가까이 있어도 맞지 않은 적은 빠진다. 튄 적의 번쩍임은 튐이 닿는 때로 늦춘다
+func test_pierce_attack_hops_to_chained_enemies() -> void:
+	var sim := screen.session.sim
+	var d := TestSim.with_skills("conductor", [])
+	var u := TestSim.put_def(sim, 0, d, TestSim.tile(sim, 2, 6))
+	u.cooldown = 0
+	var es := []
+	for p in [500, 1300, 2100, 2900]:
+		es.append(TestSim.add_enemy(sim, "basic", 0, p))
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	var before := {}
+	for e: EnemyState in es:
+		before[e.id] = e.hp
+	sim.state.events.clear()
+	CombatSystem.step(sim.state, sim.defs)
+	var atk: Array = sim.state.events.filter(func(x: Dictionary) -> bool: return x["type"] == SimConst.Ev.UNIT_ATTACK)
+	assert_eq(atk.size(), 1)
+	var hit := []
+	for e: EnemyState in es:
+		if e.hp < before[e.id] and e.id != atk[0]["target_id"]:
+			hit.append(e.id)
+	assert_eq(hit.size(), d.pierce_chain - 1, "Sim 연쇄: 첫 대상 + %d" % (d.pierce_chain - 1))
+	screen._on_event(atk[0])
+	var fx := screen.effect_layer.shot_fx()
+	assert_eq(fx.shot_count(), 1)
+	assert_eq(String(fx.style_of(0)["motion"]), "travel", "선이 아니라 짧은 탄")
+	var chain: Array = fx._shots[0].chain
+	var ids := chain.map(func(v: EnemyView) -> int: return v.enemy_id)
+	ids.sort()
+	hit.sort()
+	assert_eq(ids, hit, "튄 적 = Sim이 연쇄로 친 적")
+	for k in chain.size():
+		assert_almost_eq((chain[k] as EnemyView).react_delay, ShotFx.hop_land_sec(k), 0.001, "튄 적 번쩍임은 튐이 닿을 때")
+	# 동기화 뒤에도 늦춘 때가 그대로 (update_from이 HIT_DELAY로 덮지 않음)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	assert_gt((chain[0] as EnemyView).react_delay, EnemyView.HIT_DELAY)
+
+
+## 236 §12: HP가 줄지 않은 적(다른 유닛도 안 침)은 가까워도 튀지 않는다. 없어진(죽은) 적은 튄다
+func test_pierce_chain_uses_hp_drop_only() -> void:
+	var sim := screen.session.sim
+	var u := TestSim.put(sim, 0, "supercomp", TestSim.tile(sim, 2, 6))
+	var t := TestSim.add_enemy(sim, "basic", 0, 500)
+	var a := TestSim.add_enemy(sim, "basic", 0, 1000)
+	var b := TestSim.add_enemy(sim, "basic", 0, 1500)
+	var c := TestSim.add_enemy(sim, "basic", 0, 2000)
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	var uv := screen.unit_layer.view_of(u.id)
+	var tv := screen.enemy_layer.view_of(t.id)
+	a.hp -= 5
+	sim.state.enemies.erase(c)  # 이번 틱에 죽어 치워짐 (노드는 아직 있음)
+	var ids := screen.pierce_chain(uv, tv).map(func(v: EnemyView) -> int: return v.enemy_id)
+	assert_true(ids.has(a.id), "HP가 준 적")
+	assert_true(ids.has(c.id), "죽은 적")
+	assert_false(ids.has(b.id), "HP가 그대로인 적은 빠짐")
+	assert_eq(screen.pierce_chain(uv, tv, false).size(), 3, "자리만 보면 셋 (캡처 도구)")
+	var single := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 3, 6))
+	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
+	assert_eq(screen.pierce_chain(screen.unit_layer.view_of(single.id), tv, false), [], "관통형이 아니면 튀지 않음")
+
+
 ## 33 §4-5: 보관함·버튼 줄 뒤 어두운 받침 (밝은 바닥 위 글자 대비)
 func test_bottom_dock_behind_bench() -> void:
 	assert_not_null(screen.dock)
