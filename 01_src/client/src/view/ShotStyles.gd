@@ -90,7 +90,7 @@ const STYLES := {
 		"hit": {"wide": 72.0, "parts": [{"s": "heart", "n": 4, "d": [36, 62], "col": "a", "grav": -60.0, "life": 0.34}, {"s": "glint", "n": 3, "d": [30, 52], "col": "b"}]}},
 	"drone": {"a": Color("f4f6fa"), "b": Color("ff4a4a"), "sprite": "missile", "orient": true, "arc": 0.0, "over": 40.0, "tail": "none", "glow": false,
 		"trail": {"s": "puff", "every": 0.018, "life": 0.24, "col": [Color("c8ccd4"), Color("e8eaef")], "drift": 8.0},
-		"hit": {"parts": [{"s": "puff", "n": 6, "d": [22, 44], "col": [Color("ff9a3a"), Color("ffd84a"), Color("9aa0aa")], "grav": -70.0, "life": 0.34}, {"s": "spark", "n": 4, "d": [40, 64], "col": [Color("ff9a3a"), "w"]}]}},
+		"hit": {"parts": [{"s": "puff", "n": 5, "d": [22, 44], "col": [Color("ff9a3a"), Color("ffd84a"), Color("9aa0aa")], "grav": -70.0, "life": 0.34}, {"s": "flame", "n": 3, "d": [30, 50], "col": [Color("ff7a2a")], "grav": -80.0, "life": 0.28}, {"s": "spark", "n": 3, "d": [40, 64], "col": [Color("ff9a3a"), "w"]}]}},
 	"cooling_sys": {"a": Color("8fe0ff"), "b": Color("ffffff"), "sprite": "snow", "spin": 8.0, "tail": "none",
 		"trail": {"s": "twinkle", "every": 0.03, "life": 0.2, "col": ["a", "w"], "drift": 10.0},
 		"hit": {"parts": [{"s": "puff", "n": 5, "d": [24, 46], "col": ["a", "w"], "grav": -40.0, "life": 0.36}, {"s": "snowlet", "n": 4, "d": [36, 60], "col": "a", "spin": 6.0}]}},
