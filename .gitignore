@@ -18,3 +18,24 @@ __pycache__/
 01_src/deploy/backups/
 # 애플 로그인 키 (244) — 어디에 두어도 저장소에 넣지 않는다
 *.p8
+
+# 비밀·로컬 파일은 어느 폴더에 두어도 저장소에 넣지 않는다 (GitHub 올리기 전 점검, 2026-09-29)
+.env
+.env.*
+!*.env.example
+!.env.example
+*.env
+*.keystore
+*.jks
+*.p12
+*.pem
+*.mobileprovision
+client_secret*.json
+*service-account*.json
+*serviceaccount*.json
+server-data/
+.idea/
+.superpowers/
+# 에이전트 작업 폴더·잠금 (저장소 밖 상태)
+.claude/worktrees/
+.claude/scheduled_tasks.lock
