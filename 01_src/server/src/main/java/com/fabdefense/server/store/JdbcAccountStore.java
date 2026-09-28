@@ -60,6 +60,10 @@ public final class JdbcAccountStore implements AccountStore {
                 + "updated_at BIGINT NOT NULL)");
         // 지운 계정 id (240 §2): 프로필이 다시 생기거나 같은 id가 다시 쓰이지 않게
         jdbc.execute("CREATE TABLE IF NOT EXISTS deleted_accounts (id VARCHAR(16) PRIMARY KEY, at BIGINT NOT NULL)");
+        // 로그인 nonce·계정 바꾸기 표 (248 §11-2): 여러 노드가 나눠 쓴다. 계정마다 kind 하나
+        jdbc.execute("CREATE TABLE IF NOT EXISTS auth_pending ("
+                + "kind VARCHAR(8) NOT NULL, account_id VARCHAR(16) NOT NULL, val VARCHAR(64) NOT NULL, "
+                + "target VARCHAR(16), expires_at BIGINT NOT NULL, PRIMARY KEY (kind, account_id))");
     }
 
     @Override
@@ -89,6 +93,7 @@ public final class JdbcAccountStore implements AccountStore {
             jdbc.update("DELETE FROM mails WHERE target = ?", id);
             jdbc.update("DELETE FROM match_audits WHERE account_id = ?", id);
             jdbc.update("DELETE FROM account_flags WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM auth_pending WHERE account_id = ? OR target = ?", id, id);
             // 구매 기록은 법령 기간 보관 — 누구 것인지만 지운다 (방침 §4)
             jdbc.update("UPDATE purchases SET account_id = ? WHERE account_id = ?", DELETED_ACCOUNT, id);
             jdbc.update("INSERT INTO deleted_accounts (id, at) VALUES (?, ?)", id, now);
@@ -332,6 +337,50 @@ public final class JdbcAccountStore implements AccountStore {
                 + "not_before = ?, recording = CASE WHEN ? THEN '' ELSE recording END, updated_at = ? "
                 + "WHERE match_id = ? AND seat = ? AND status = ?",
                 status, reason, reward, attempts, notBefore, clearRecording, now, matchId, seat, expect) > 0;
+    }
+
+    @Override
+    public boolean claimAudit(String matchId, int seat, String status, long notBefore, long newNotBefore) {
+        return jdbc.update("UPDATE match_audits SET not_before = ? WHERE match_id = ? AND seat = ? AND status = ? "
+                + "AND not_before = ?", newNotBefore, matchId, seat, status, notBefore) > 0;
+    }
+
+    @Override
+    public void putAuthPending(String kind, String account, String value, String target, long expiresAt, long now) {
+        jdbc.update("DELETE FROM auth_pending WHERE expires_at < ?", now);
+        for (int attempt = 0; ; attempt++) {
+            try {
+                tx.executeWithoutResult(st -> {
+                    jdbc.update("DELETE FROM auth_pending WHERE kind = ? AND account_id = ?", kind, account);
+                    jdbc.update("INSERT INTO auth_pending (kind, account_id, val, target, expires_at) "
+                            + "VALUES (?, ?, ?, ?, ?)", kind, account, value, target, expiresAt);
+                });
+                return;
+            } catch (DuplicateKeyException e) {
+                if (attempt >= 2) {
+                    throw e; // 같은 계정이 동시에 계속 넣는다 — 이 요청은 실패
+                }
+            }
+        }
+    }
+
+    @Override
+    public AuthPending authPending(String kind, String account) {
+        List<AuthPending> rows = jdbc.query("SELECT val, target, expires_at FROM auth_pending "
+                + "WHERE kind = ? AND account_id = ?",
+                (rs, n) -> new AuthPending(rs.getString(1), rs.getString(2), rs.getLong(3)), kind, account);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
+    public boolean removeAuthPending(String kind, String account, String value) {
+        return jdbc.update("DELETE FROM auth_pending WHERE kind = ? AND account_id = ? AND val = ?", kind, account,
+                value) > 0;
+    }
+
+    @Override
+    public void forgetAuthPending(String account) {
+        jdbc.update("DELETE FROM auth_pending WHERE account_id = ? OR target = ?", account, account);
     }
 
     @Override

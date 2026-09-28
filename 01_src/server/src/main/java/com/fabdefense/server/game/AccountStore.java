@@ -117,11 +117,38 @@ public interface AccountStore {
     boolean updateAudit(String matchId, int seat, String expect, String status, String reason, String reward,
             int attempts, long notBefore, boolean clearRecording, long now);
 
+    /**
+     * 재생 줄 선점 (248 §11-1): 상태가 status이고 not_before가 notBefore 그대로일 때만 not_before를 newNotBefore로 바꾼다.
+     * 바꿨으면 true — 이 노드가 재생한다 (여러 노드가 같은 줄을 두 번 재생하지 않게)
+     */
+    boolean claimAudit(String matchId, int seat, String status, long notBefore, long newNotBefore);
+
     /** not_before ≤ now이고 기다리는 상태(AUDIT_DUE)인 줄, not_before 순 limit개 */
     List<Audit> dueAudits(long now, int limit);
 
     /** 이 계정의 since(밀리초) 이후 줄 수 (하루 판 수) */
     int auditsSince(String account, long since);
+
+    // ---- 로그인 nonce·계정 바꾸기 표 (181 §4, 248 §11-2: 여러 노드가 나눠 쓰게 DB에) ----
+
+    /** nonce 또는 표. target은 표가 가리키는 계정 (nonce는 null) */
+    record AuthPending(String value, String target, long expiresAt) {
+    }
+
+    String PENDING_NONCE = "nonce";
+    String PENDING_TICKET = "ticket";
+
+    /** 계정마다 kind 하나: 앞의 것은 버린다. 만료된 줄(모든 계정)도 이때 지운다 */
+    void putAuthPending(String kind, String account, String value, String target, long expiresAt, long now);
+
+    /** 없으면 null */
+    AuthPending authPending(String kind, String account);
+
+    /** value가 그대로일 때만 지운다. 지웠으면 true (한 번만 쓰이게: 동시에 둘이 쓰면 하나만 true) */
+    boolean removeAuthPending(String kind, String account, String value);
+
+    /** 지운 계정 (240 §2-2): 그 계정의 줄과 그 계정을 가리키는 표 */
+    void forgetAuthPending(String account);
 
     /** 기다리는 줄 수 */
     int pendingAudits();

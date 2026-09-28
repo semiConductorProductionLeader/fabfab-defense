@@ -176,6 +176,42 @@ class JdbcAccountStoreTest {
         assertEquals(List.of(), store.keyHashes("C"));
     }
 
+    /** 248 §11-1: 재생 줄 선점은 한 노드만 */
+    @Test
+    void claimAuditOnce() {
+        store.addAudit(new com.fabdefense.server.game.AccountStore.Audit("m9", 0, "A", "queued", "sample", "{}",
+                "{}", "r", 0, 100, 50));
+        assertTrue(store.claimAudit("m9", 0, "queued", 100, 5000));
+        assertFalse(store.claimAudit("m9", 0, "queued", 100, 6000), "두 번째 노드는 못 잡는다");
+        assertEquals(5000, store.audit("m9", 0).notBefore());
+        assertTrue(store.dueAudits(4999, 10).isEmpty(), "선점 중에는 기다리는 줄이 아니다");
+        assertFalse(store.claimAudit("m9", 0, "held", 5000, 7000), "상태가 다르면 안 잡는다");
+        assertTrue(store.claimAudit("m9", 0, "queued", 5000, 100), "되돌리기");
+        assertEquals(1, store.dueAudits(200, 10).size());
+    }
+
+    /** 248 §11-2: 로그인 nonce·표 — 계정마다 하나, 한 번만 쓰임, 만료 줄 지우기, 지운 계정 */
+    @Test
+    void authPendingRows() {
+        String n = AccountStore.PENDING_NONCE;
+        String t = AccountStore.PENDING_TICKET;
+        store.putAuthPending(n, "A", "n1", null, 1000, 0);
+        store.putAuthPending(n, "A", "n2", null, 1000, 0);
+        assertEquals(new AccountStore.AuthPending("n2", null, 1000), store.authPending(n, "A"), "앞의 것은 버린다");
+        assertNull(store.authPending(t, "A"), "kind마다 따로");
+        assertFalse(store.removeAuthPending(n, "A", "n1"), "값이 다르면 안 지운다");
+        assertTrue(store.removeAuthPending(n, "A", "n2"));
+        assertFalse(store.removeAuthPending(n, "A", "n2"), "한 번만");
+        store.putAuthPending(t, "B", "tk", "C", 500, 0);
+        store.putAuthPending(t, "D", "tk2", "E", 5000, 0);
+        store.putAuthPending(n, "X", "x", null, 5000, 1000);
+        assertNull(store.authPending(t, "B"), "만료 줄은 넣을 때 지운다");
+        store.forgetAuthPending("E");
+        assertNull(store.authPending(t, "D"), "지운 계정을 가리키는 표");
+        store.forgetAuthPending("X");
+        assertNull(store.authPending(n, "X"));
+    }
+
     /** 224 §4-1: 재생 줄 넣기·상태 바꾸기(기대 상태일 때만)·기다리는 줄·하루 수, 계정 표시 */
     @Test
     void auditRowsAndFlags() {

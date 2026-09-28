@@ -635,10 +635,19 @@ public final class Economy {
                 inFlight.remove(key);
                 continue;
             }
+            // 여러 노드: DB에서 이 줄을 선점한 노드만 재생한다 (248 §11-1). 재생 중에 노드가 죽으면 lease 뒤 다른 노드가 잡는다
+            long lease = now + props.verifyTimeoutMs() + AUDIT_LEASE_SLACK_MS;
+            if (!store.claimAudit(a.matchId(), a.seat(), a.status(), a.notBefore(), lease)) {
+                n.decrementAndGet();
+                inFlight.remove(key);
+                continue;
+            }
+            AccountStore.Audit claimed = new AccountStore.Audit(a.matchId(), a.seat(), a.account(), a.status(),
+                    a.reason(), a.claim(), a.reward(), a.recording(), a.attempts(), lease, a.createdAt());
             try {
                 verifyExecutor.execute(() -> {
                     try {
-                        runAudit(a);
+                        runAudit(claimed);
                     } catch (RuntimeException ex) {
                         log.error("audit {} failed", key, ex);
                     } finally {
@@ -650,6 +659,7 @@ public final class Economy {
             } catch (RejectedExecutionException ex) {
                 n.decrementAndGet();
                 inFlight.remove(key);
+                store.claimAudit(a.matchId(), a.seat(), a.status(), lease, a.notBefore()); // 선점을 되돌린다
                 break; // 대기열이 찼다: 다음 번에 (줄은 DB에 그대로)
             }
         }
@@ -657,6 +667,8 @@ public final class Economy {
     }
 
     static final int AUDIT_BATCH = 64;
+    /** 재생 선점 시간 = 재생 제한 시간 + 이만큼 (248 §11-1) */
+    static final long AUDIT_LEASE_SLACK_MS = 60_000;
 
     /** 줄 하나 재생 → 비교 → ok·되돌림·보류 지급·거절 (224 §4-3) */
     private void runAudit(AccountStore.Audit a) {

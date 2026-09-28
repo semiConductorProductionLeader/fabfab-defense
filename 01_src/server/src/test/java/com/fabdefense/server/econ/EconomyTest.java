@@ -682,6 +682,25 @@ class EconomyTest {
         assertEquals(2, pending.size());
     }
 
+    /** 248 §11-1: 같은 DB를 쓰는 두 노드 — 재생 줄은 한 노드만 잡고, 잡은 노드가 죽으면 lease 뒤 다른 노드가 */
+    @Test
+    void auditRowIsReplayedByOneNodeOnly() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        Economy other = economy(TestEcon.props());
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(true, resultOn(c, id, 1).get("ok"));
+        manualExecutor = true;
+        assertEquals(1, eco.auditTick());
+        assertEquals(0, other.auditTick(), "다른 노드는 선점된 줄을 안 잡는다");
+        now += TestEcon.props().verifyTimeoutMs() + 60_001; // 잡은 노드가 끝내지 못함
+        assertEquals(1, other.auditTick(), "lease가 지나면 다른 노드가 잡는다");
+        pending.poll().run(); // 늦게 끝난 첫 노드
+        pending.poll().run();
+        assertEquals("ok", store.audit(id, 0).status());
+    }
+
     @Test
     void fullVerifyQueueKeepsRowsForLater() {
         audit = TestEcon.audit(1, 0);

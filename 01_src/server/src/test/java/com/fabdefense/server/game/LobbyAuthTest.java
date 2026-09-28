@@ -62,6 +62,35 @@ class LobbyAuthTest {
         return auth(c, "'op':'link','provider':'" + provider + "','id_token':'fake:" + sub + ":" + nonce(c) + "'");
     }
 
+    /** 248 §11-2: nonce를 받은 노드와 link를 받는 노드가 달라도 된다 (nonce는 DB), 표도 다른 노드에서 한 번 */
+    @Test
+    void nonceAndTicketWorkAcrossNodes() {
+        SocialLogin other = new SocialLogin(accounts, store, new OidcVerifier(Map.of(), true), new Random(9),
+                () -> now);
+        Lobby node2 = new Lobby(TestProps.props(), new Random(8), new FakeTimers(), accounts,
+                TestEcon.economy(store, () -> now), other);
+        FakeClient a = guest();
+        String n = nonce(a);
+        FakeClient a2 = new FakeClient();
+        node2.handle(a2, helloAs("p3-1", accountOf(a), (String) a.last("registered").get("secret")));
+        node2.handle(a2, j("{'t':'auth','id':1,'op':'link','provider':'google','id_token':'fake:g9:" + n + "'}"));
+        assertEquals(true, a2.last("auth_result").get("ok"), "다른 노드에서 받은 nonce로 연결");
+        node2.handle(a2, j("{'t':'auth','id':2,'op':'link','provider':'apple','id_token':'fake:ap:" + n + "'}"));
+        assertEquals("BAD_TOKEN", a2.last("auth_result").get("code"), "nonce는 한 번");
+
+        FakeClient b = guest();
+        Map<String, Object> r = link(b, "google", "g9");
+        assertEquals("LINKED_ELSEWHERE", r.get("code"));
+        String ticket = (String) r.get("ticket");
+        FakeClient b2 = new FakeClient();
+        node2.handle(b2, helloAs("p3-1", accountOf(b), (String) b.last("registered").get("secret")));
+        node2.handle(b2, j("{'t':'auth','id':3,'op':'switch','ticket':'" + ticket + "'}"));
+        assertEquals(true, b2.last("auth_result").get("ok"));
+        assertEquals(accountOf(a), b2.last("auth_result").get("account_id"));
+        auth(b, "'op':'switch','ticket':'" + ticket + "'");
+        assertEquals("BAD_TICKET", b.last("auth_result").get("code"), "표는 한 번 (다른 노드에서 썼다)");
+    }
+
     @Test
     void linkThenStatusShowsProvider() {
         FakeClient a = guest();

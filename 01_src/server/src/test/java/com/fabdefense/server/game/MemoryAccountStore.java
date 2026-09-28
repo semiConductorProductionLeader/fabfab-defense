@@ -38,6 +38,7 @@ public final class MemoryAccountStore implements AccountStore {
         audits.values().removeIf(a -> a.account().equals(id));
         flags.remove(id);
         flagReasons.remove(id);
+        forgetAuthPending(id);
         purchases.replaceAll((k, v) -> v.equals(id) ? DELETED_ACCOUNT : v);
         deleted.add(id);
         return new Deletion(true, tokens);
@@ -273,5 +274,48 @@ public final class MemoryAccountStore implements AccountStore {
         profiles.put(id, new StoredProfile(rev, data));
         updateAudit(matchId, seat, expect, status, reason, reward, a.attempts(), a.notBefore(), true, now);
         return true;
+    }
+
+    @Override
+    public synchronized boolean claimAudit(String matchId, int seat, String status, long notBefore,
+            long newNotBefore) {
+        Audit a = audits.get(akey(matchId, seat));
+        if (a == null || !a.status().equals(status) || a.notBefore() != notBefore) {
+            return false;
+        }
+        audits.put(akey(matchId, seat), new Audit(matchId, seat, a.account(), a.status(), a.reason(), a.claim(),
+                a.reward(), a.recording(), a.attempts(), newNotBefore, a.createdAt()));
+        return true;
+    }
+
+    // ---- 로그인 nonce·표 (248 §11-2) ----
+    public final Map<String, AuthPending> pending = new HashMap<>();
+
+    @Override
+    public synchronized void putAuthPending(String kind, String account, String value, String target,
+            long expiresAt, long now) {
+        pending.values().removeIf(p -> p.expiresAt() < now);
+        pending.put(kind + "/" + account, new AuthPending(value, target, expiresAt));
+    }
+
+    @Override
+    public synchronized AuthPending authPending(String kind, String account) {
+        return pending.get(kind + "/" + account);
+    }
+
+    @Override
+    public synchronized boolean removeAuthPending(String kind, String account, String value) {
+        AuthPending p = pending.get(kind + "/" + account);
+        if (p == null || !p.value().equals(value)) {
+            return false;
+        }
+        pending.remove(kind + "/" + account);
+        return true;
+    }
+
+    @Override
+    public synchronized void forgetAuthPending(String account) {
+        pending.keySet().removeIf(k -> k.endsWith("/" + account));
+        pending.values().removeIf(p -> account.equals(p.target()));
     }
 }
