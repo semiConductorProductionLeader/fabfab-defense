@@ -23,9 +23,12 @@ const GROUND_JITTER := 14.0
 ## 부품 옆 속도 최대 (px/초)
 const SPREAD := 300.0
 const SPREAD_BIG := 420.0
+## 튀어 오르는 위 속도 범위 px/초 (부채꼴 가운데 = 이 값, 가장자리 = 55%)
+const LAUNCH_VY := Vector2(800.0, 950.0)
+const LAUNCH_VY_BIG := Vector2(1000.0, 1150.0)
 const FADE_TAIL := 0.3
 const ROT_SNAP := PI / 8.0
-## 조각 그림 배율 (적 픽셀 3이면 폰 절반 화면에서 점으로만 보여 4, 큰 보스 5 — 254 §10)
+## 조각 그림 배율 (적 픽셀 3이면 폰 절반 화면에서 점으로만 보여 4, 큰 보스 5 — 254 §2-2)
 const PART_PX := 4.0
 const BIG_PART_PX := 5.0
 const FLASH_SEC := 0.07
@@ -236,7 +239,7 @@ func _pop(d: Dying) -> void:
 		var ang := PI + PI * (j + 0.5) / n + randf_range(-0.18, 0.18)
 		var side := signf(cos(ang)) if absf(cos(ang)) > 0.01 else 1.0
 		var vx := cos(ang) * randf_range(0.8, 1.0) * (SPREAD_BIG if big else SPREAD)
-		var vy := -(0.55 + 0.45 * absf(sin(ang))) * (randf_range(1000.0, 1150.0) if big else randf_range(800.0, 950.0))
+		var vy := -(0.55 + 0.45 * absf(sin(ang))) * (randf_range(LAUNCH_VY_BIG.x, LAUNCH_VY_BIG.y) if big else randf_range(LAUNCH_VY.x, LAUNCH_VY.y))
 		var start := at + Vector2(cos(ang) * 0.2 * body_h, randf_range(-0.15, 0.15) * body_h)
 		var b := _add(Kind.PART, ShotArt.col(String(parts[j][0])), start, Vector2(vx, vy),
 			randf_range(0.6, 0.7) if big else randf_range(0.5, 0.6), BIG_PART_PX if big else PART_PX, cols[0], cols[1])
