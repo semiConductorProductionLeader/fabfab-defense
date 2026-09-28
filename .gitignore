@@ -12,3 +12,5 @@ __pycache__/
 01_src/deploy/.env
 01_src/deploy/secrets/
 01_src/deploy/backups/
+# 애플 로그인 키 (244) — 어디에 두어도 저장소에 넣지 않는다
+*.p8

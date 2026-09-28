@@ -924,8 +924,8 @@ public final class Economy {
 
     // ---- 계정 삭제 (240 §2-1) ----
 
-    /** 계정 잠금 안에서 지운다: 같은 계정의 meta 요청이 읽고 쓰는 사이에 끼지 않게. 계정이 없었으면 false */
-    public boolean deleteAccount(String account) {
+    /** 계정 잠금 안에서 지운다: 같은 계정의 meta 요청이 읽고 쓰는 사이에 끼지 않게. 애플 토큰도 돌려준다 (244 §4-5) */
+    public AccountStore.Deletion deleteAccount(String account) {
         synchronized (lock(account)) {
             return store.deleteAccount(account, nowMs.getAsLong());
         }

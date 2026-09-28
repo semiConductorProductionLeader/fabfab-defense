@@ -197,7 +197,7 @@ public class Lobby {
             switch (a.op()) {
                 case "status" -> c.send(authOk(a, "linked", social.linked(account)));
                 case "nonce" -> c.send(authOk(a, "nonce", social.nonce(account)));
-                case "link" -> c.send(authOk(a, "linked", social.link(account, a.provider(), a.idToken())));
+                case "link" -> c.send(authOk(a, "linked", social.link(account, a.provider(), a.idToken(), a.authCode())));
                 case "switch" -> {
                     // 판 중에는 바꾸지 않는다: 나가기 제재·판 기록이 두 계정으로 갈라진다 (최종 리뷰 I3)
                     if (st.match != null) {
@@ -231,12 +231,18 @@ public class Lobby {
 
     /**
      * 계정 삭제 (240 §2-2, 관리자 요청도 부른다): DB·표는 잠금 밖, 이 계정으로 로그인한 모든 연결의 로그인을 잠금 안에서 푼다.
+     * 애플 리프레시 토큰은 뒤에서 폐기한다 — 삭제 결과는 애플과 무관 (244 §4-5).
      * 계정이 없었으면 false (그래도 연결은 푼다)
      */
     public boolean deleteAccount(String account) {
-        boolean existed = economy.deleteAccount(account);
+        AccountStore.Deletion d = economy.deleteAccount(account);
+        boolean existed = d.existed();
         if (social != null) {
             social.forget(account);
+            social.revokeApple(d.appleRefreshTokens());
+        } else if (!d.appleRefreshTokens().isEmpty()) {
+            log.warn("account deleted with {} apple token(s) but social login is off — not revoked",
+                    d.appleRefreshTokens().size());
         }
         logoutAll(account);
         log.info("account deleted {}{}", account, existed ? "" : " (none)");

@@ -155,4 +155,19 @@ class MessageValidationTest {
         bad("{'t':'meta','id':4,'op':'mail_claim','mail':''}");
         bad("{'t':'meta','id':4,'op':'mail_claim','mail':3}");
     }
+
+    /** 244 §4-1: link의 선택 값 auth_code (애플만, 1024자 이하, 빈 글자 = 없음) */
+    @Test
+    void authLinkAuthCode() throws BadRequest {
+        String base = "{'t':'auth','id':1,'op':'link','id_token':'x','provider':";
+        assertEquals("c1", Messages.auth(j(base + "'apple','auth_code':'c1'}")).authCode());
+        assertEquals("c".repeat(1024), Messages.auth(j(base + "'apple','auth_code':'" + "c".repeat(1024) + "'}")).authCode());
+        assertNull(Messages.auth(j(base + "'apple'}")).authCode());
+        assertNull(Messages.auth(j(base + "'apple','auth_code':''}")).authCode());
+        assertNull(Messages.auth(j(base + "'apple','auth_code':null}")).authCode());
+        assertNull(Messages.auth(j(base + "'google','auth_code':'c1'}")).authCode(), "구글이면 버린다");
+        assertThrows(BadRequest.class, () -> Messages.auth(j(base + "'apple','auth_code':'" + "c".repeat(1025) + "'}")));
+        assertThrows(BadRequest.class, () -> Messages.auth(j(base + "'apple','auth_code':7}")));
+        assertThrows(BadRequest.class, () -> Messages.auth(j(base + "'google','auth_code':['x']}")));
+    }
 }

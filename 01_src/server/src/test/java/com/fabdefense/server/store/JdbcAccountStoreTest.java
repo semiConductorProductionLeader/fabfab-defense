@@ -226,6 +226,48 @@ class JdbcAccountStoreTest {
         assertEquals("", store.audit("m", 0).recording());
     }
 
+    /** 244 §4-2: 애플 연결 줄에만 리프레시 토큰을 쓰고, 삭제가 지우기 전에 읽어 돌려준다 */
+    @Test
+    void appleRefreshStoredAndReturnedOnDelete() {
+        assertTrue(store.createAccount("A", "h", 1));
+        assertTrue(store.createAccount("B", "h", 1));
+        assertFalse(store.setAppleRefresh("a1", "r0"), "연결 줄이 없으면 false");
+        assertTrue(store.linkIdentity("apple", "a1", "A", 2));
+        assertTrue(store.linkIdentity("google", "a1", "A", 2));
+        assertTrue(store.linkIdentity("apple", "b1", "B", 2));
+        assertTrue(store.setAppleRefresh("a1", "r1"));
+        assertTrue(store.setAppleRefresh("a1", "r2"), "새 토큰으로 덮는다");
+        String longest = "x".repeat(AccountStore.MAX_APPLE_REFRESH);
+        assertTrue(store.setAppleRefresh("b1", longest));
+
+        AccountStore.Deletion d = store.deleteAccount("A", 3);
+        assertTrue(d.existed());
+        assertEquals(List.of("r2"), d.appleRefreshTokens(), "구글 줄의 같은 sub에는 쓰지 않았다");
+        assertNull(store.identityAccount("apple", "a1"));
+        assertFalse(store.setAppleRefresh("a1", "r3"), "삭제 뒤에는 줄이 없다 → 부르는 쪽이 폐기");
+        assertEquals(List.of(longest), store.deleteAccount("B", 4).appleRefreshTokens());
+        assertTrue(store.createAccount("C", "h", 5));
+        assertTrue(store.linkIdentity("apple", "c1", "C", 5));
+        assertEquals(List.of(), store.deleteAccount("C", 6).appleRefreshTokens(), "토큰 없는 옛 연결");
+    }
+
+    /** 244 §4-2: 열이 없는 옛 identities 표에 열을 더한다 */
+    @Test
+    void addsAppleRefreshColumnToOldSchema() throws Exception {
+        DataSource old = newDataSource();
+        try (var c = old.getConnection(); var st = c.createStatement()) {
+            st.execute("CREATE TABLE identities (provider VARCHAR(16) NOT NULL, subject VARCHAR(255) NOT NULL, "
+                    + "account_id VARCHAR(16) NOT NULL, created_at BIGINT NOT NULL, PRIMARY KEY (provider, subject))");
+            st.execute("INSERT INTO identities VALUES ('apple', 'a1', 'A', 1)");
+        }
+        JdbcAccountStore s = new JdbcAccountStore(old);
+        assertEquals("A", s.identityAccount("apple", "a1"), "옛 줄은 그대로");
+        assertTrue(s.setAppleRefresh("a1", "r1"));
+        new JdbcAccountStore(old);
+        assertTrue(s.createAccount("A", "h", 1));
+        assertEquals(List.of("r1"), s.deleteAccount("A", 2).appleRefreshTokens(), "두 번째 실행도 열을 지우지 않는다");
+    }
+
     /** 240 §2: 계정과 딸린 줄을 지우고 구매 기록은 가린다 */
     @Test
     void deleteAccountRemovesRowsAndMasksPurchases() {
@@ -244,9 +286,9 @@ class JdbcAccountStoreTest {
         store.addFlag("A", "x", 8);
         assertTrue(store.addPurchase("tx1", "A", "gems_s", 9));
 
-        assertTrue(store.deleteAccount("A", 10));
-        assertFalse(store.deleteAccount("A", 11), "두 번째는 없음");
-        assertFalse(store.deleteAccount("NOPE", 11));
+        assertTrue(store.deleteAccount("A", 10).existed());
+        assertEquals(AccountStore.Deletion.NONE, store.deleteAccount("A", 11), "두 번째는 없음");
+        assertFalse(store.deleteAccount("NOPE", 11).existed());
 
         assertNull(store.secretHash("A"));
         assertEquals(List.of(), store.keyHashes("A"));
