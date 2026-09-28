@@ -373,6 +373,10 @@ ACCOUNT_DELETE_CONFIRM2,정말 삭제할까요? 구글·애플 연결도 풀려�
 ACCOUNT_DELETED,계정을 삭제했어요,Account deleted,アカウントを削除しました
 ACCOUNT_DELETE_FAIL,계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요.,Couldn't delete the account. Please try again later.,アカウントを削除できませんでした。しばらくしてからもう一度お試しください。
 BUSY_DELETE,계정을 삭제하는 중…,Deleting account…,アカウントを削除中…
+LOGOUT,로그아웃,Log out,ログアウト
+LOGOUT_CONFIRM,로그아웃할까요? 같은 구글·애플로 다시 로그인하면 이어서 할 수 있어요.,Log out? Sign in again with the same Google or Apple account to pick up where you left off.,ログアウトしますか？同じGoogle・Appleで再びログインすると続きから遊べます。
+LOGGED_OUT,로그아웃했어요,Logged out,ログアウトしました
+LOGOUT_FAIL,지금은 로그아웃할 수 없어요. 잠시 뒤 다시 해 주세요.,Can't log out right now. Please try again in a moment.,今はログアウトできません。しばらくしてからもう一度お試しください。
 PASS_REWARDS,패스 보상,Pass rewards,パス報酬
 REWARD_XP_FIRST,패스 경험치 +{n} (오늘 첫 판 +{b}),Pass XP +{n} (first match today +{b}),パス経験値 +{n}（今日の初回 +{b}）
 REWARD_CARDS,카드 {n}장,Cards {n},カード {n}枚

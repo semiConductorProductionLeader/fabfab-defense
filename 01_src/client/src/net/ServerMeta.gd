@@ -82,6 +82,22 @@ func can_switch() -> bool:
 	return true
 
 
+## 로그아웃 (246 §3-1): 이 서버의 계정 정보를 지우고 연결을 닫는다. 남은 요청(설정의 status·우편 목록 등)은
+## 다시 보내지 않고 LOGGED_OUT으로 끝낸다 — 다시 보내면 곧바로 새 게스트가 생긴다. 다음 요청이 올 때까지 연결하지 않는다
+func logout() -> void:
+	accounts.clear()
+	if conn != null:
+		conn.close()
+		conn = null
+	var left := _waiting + _queue
+	_waiting = []
+	_queue = []
+	_retry_at = 0
+	_retry_ms = RETRY_MS
+	for q in left:
+		_call(q, false, {"code": "LOGGED_OUT"})
+
+
 func is_idle() -> bool:
 	return _queue.is_empty() and _waiting.is_empty()
 

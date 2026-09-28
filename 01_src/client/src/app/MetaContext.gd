@@ -545,11 +545,36 @@ func delete_account(cb: Callable) -> void:
 			_note_failure(m)
 			cb.call({"ok": false, "code": str(m.get("code", ""))})
 			return
-		_reset_after_delete()
+		_reset_to_new_guest()
 		cb.call({"ok": true, "code": ""}))
 
 
-func _reset_after_delete() -> void:
+## 로그아웃을 보일까 (246 §3-2): 로그인 제공자가 있는 서버 모드이고 이 계정에 구글·애플이 붙어 있다.
+## 게스트는 다시 들어올 길이 없어 숨긴다 (로그아웃 = 진행을 잃음). 제공자가 없으면 시작 로그인 판이 나오지 않는다
+func can_logout() -> bool:
+	return can_link() and not linked.is_empty()
+
+
+## 로그아웃 (246 §3-2). 서버 요청 없이 바로 cb({ok, code}). 성공이면 이 기기의 계정 정보·연결을 지우고
+## 계정 삭제 뒤처럼 새 프로필로 → 타이틀에서 시작 로그인 판이 다시 나온다.
+## 프로필을 싣고 올 요청이 남았거나 로그인 연결 중이면 BUSY (그 답이 새 게스트를 덮거나 연결이 풀리지 않는다)
+func logout(cb: Callable) -> void:
+	if server == null:
+		cb.call({"ok": false, "code": "OFFLINE"})
+		return
+	if linked.is_empty():
+		cb.call({"ok": false, "code": "NOT_LINKED"})
+		return
+	if not server.can_switch() or _linking or _login_cb.is_valid():
+		cb.call({"ok": false, "code": "BUSY"})
+		return
+	server.logout()
+	_reset_to_new_guest()
+	cb.call({"ok": true, "code": ""})
+
+
+## 계정 삭제·로그아웃 뒤 (240 §3-2, 246 §3-2): 새 프로필에 언어·사운드·진동·난이도만 남기고 연결·우편·재접속 정보를 비운다
+func _reset_to_new_guest() -> void:
 	var fresh := Profile.new_from(meta)
 	for k: String in KEEP_SETTINGS_ON_DELETE:
 		fresh.settings[k] = profile.settings.get(k, fresh.settings[k])

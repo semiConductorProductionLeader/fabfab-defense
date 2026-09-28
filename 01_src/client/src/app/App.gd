@@ -251,6 +251,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	l.play_requested.connect(start_match)
 	l.rejoined.connect(start_rejoined)
 	l.account_deleted.connect(func() -> void: show_title().toast.show_text(tr("ACCOUNT_DELETED")))
+	l.logged_out.connect(func() -> void: show_title().toast.show_text(tr("LOGGED_OUT")))
 	l.quit_requested.connect(func() -> void: quit_fn.call())
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
