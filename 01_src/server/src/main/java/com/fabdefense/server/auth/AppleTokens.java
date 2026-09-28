@@ -52,6 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class AppleTokens implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(AppleTokens.class);
+    /** 끌 때 남은 작업을 기다리는 최대 시간 */
+    private static final Duration CLOSE_WAIT = Duration.ofSeconds(20);
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     /** 애플 주소이자 client_secret의 aud (주소 설정을 바꿔도 aud는 이 값) */
@@ -337,10 +339,22 @@ public final class AppleTokens implements AutoCloseable {
         return s == null || s.isBlank();
     }
 
+    /** 끌 때: 남은 폐기를 잠깐 기다린다 (재배포 직전 삭제의 폐기가 사라지지 않게, 최종 리뷰 M1) */
     @Override
     public void close() {
         if (worker instanceof ExecutorService es) {
             es.shutdown();
+            try {
+                if (!es.awaitTermination(CLOSE_WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
+                    log.warn("apple tokens: {} jobs dropped at shutdown", es.shutdownNow().size());
+                }
+            } catch (InterruptedException e) {
+                es.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (http != null) {
+            http.close();
         }
     }
 }

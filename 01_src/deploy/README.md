@@ -40,7 +40,7 @@ VM에서 (처음 한 번):
 cd ~/fab/deploy
 cp prod.env.example .env && nano .env        # DOMAIN, DB_*(테스트는 그대로·출시는 관리형 DB), DB_PASSWORD(openssl rand -base64 24), ADMIN_TOKEN, 로그인 클라이언트 id
 mkdir -p secrets && chmod 755 secrets        # 구글 결제 서비스 계정 JSON과 애플 로그인 키 apple_signin.p8을 여기에 (scp로 따로 보낸다)
-chmod 644 secrets/*.json secrets/*.p8        # 서버는 fab 사용자(uid 10001)로 돈다
+find secrets -type f -exec chmod 644 {} +      # 서버는 fab 사용자(uid 10001)로 돈다
 docker compose -f compose.prod.yaml up -d --build
 ```
 다시 올릴 때: 맥에서 `upload.sh` → VM에서 `docker compose -f compose.prod.yaml up -d --build` (DB·인증서·.env는 그대로).
