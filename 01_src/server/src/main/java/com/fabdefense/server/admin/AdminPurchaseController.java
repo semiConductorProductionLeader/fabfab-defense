@@ -1,0 +1,144 @@
+package com.fabdefense.server.admin;
+
+import com.fabdefense.server.econ.Economy;
+import com.fabdefense.server.econ.GoogleVoidedPoller;
+import com.fabdefense.server.game.AccountStore;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 운영자 결제 회수·되돌림 (구현사항 246 §10). 보호는 우편 관리자와 같다 (179 §3: 토큰 없으면 404, 루프백 + X-Admin-Token).
+ * 스토어 알림을 놓쳤거나 문의로 확인한 환불, 개발 서버의 가짜 결제 시험에 쓴다.
+ */
+@RestController
+@RequestMapping("/admin/purchases")
+public class AdminPurchaseController {
+    private static final Logger log = LoggerFactory.getLogger(AdminPurchaseController.class);
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
+    static final int LIST_LIMIT = 100;
+    static final int MAX_BODY_BYTES = 4096;
+
+    private final Economy economy;
+    private final AccountStore store;
+    private final GoogleVoidedPoller poller;
+    private final byte[] token;
+
+    public AdminPurchaseController(Economy economy, AccountStore store, GoogleVoidedPoller poller,
+            AdminProperties props) {
+        this.economy = economy;
+        this.store = store;
+        this.poller = poller;
+        this.token = props.token() == null ? new byte[0] : props.token().getBytes(StandardCharsets.UTF_8);
+    }
+
+    @GetMapping
+    public ResponseEntity<Map<String, Object>> list(HttpServletRequest req, @RequestParam("account") String account) {
+        ResponseEntity<Map<String, Object>> denied = AdminMailController.guard(token, req);
+        if (denied != null) {
+            return denied;
+        }
+        if (!AdminAccountController.validId(account)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "account"));
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (AccountStore.StoredPurchase p : store.purchasesOf(account, LIST_LIMIT)) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("tx", p.receipt());
+            m.put("product", p.product());
+            m.put("at", p.at());
+            m.put("revoked_at", p.revokedAt());
+            m.put("revoke_reason", p.revokeReason());
+            m.put("revoke_detail", p.revokeDetail());
+            rows.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("account", account);
+        out.put("refunds", store.refundCount(account));
+        out.put("purchases", rows);
+        return ResponseEntity.ok(out);
+    }
+
+    @PostMapping("/revoke")
+    public ResponseEntity<Map<String, Object>> revoke(HttpServletRequest req) {
+        return txOp(req, true);
+    }
+
+    @PostMapping("/restore")
+    public ResponseEntity<Map<String, Object>> restore(HttpServletRequest req) {
+        return txOp(req, false);
+    }
+
+    /** 구글 무효 구매를 곧바로 한 번 (246 §9) */
+    @PostMapping("/google-poll")
+    public ResponseEntity<Map<String, Object>> googlePoll(HttpServletRequest req) {
+        ResponseEntity<Map<String, Object>> denied = AdminMailController.guard(token, req);
+        if (denied != null) {
+            return denied;
+        }
+        if (poller == null || !poller.enabled()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "google voided poll off"));
+        }
+        int n = poller.pollNow();
+        if (n < 0) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", "google api"));
+        }
+        return ResponseEntity.ok(Map.of("revoked", n));
+    }
+
+    private ResponseEntity<Map<String, Object>> txOp(HttpServletRequest req, boolean revoke) {
+        ResponseEntity<Map<String, Object>> denied = AdminMailController.guard(token, req);
+        if (denied != null) {
+            return denied;
+        }
+        JsonNode body;
+        try {
+            body = readJson(req);
+        } catch (IOException | RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "body"));
+        }
+        JsonNode tx = body == null ? null : body.get("tx");
+        if (tx == null || !tx.isString() || tx.asString().isEmpty() || tx.asString().length() > 200) {
+            return ResponseEntity.badRequest().body(Map.of("error", "tx"));
+        }
+        String reason = "admin";
+        JsonNode r = body.get("reason");
+        if (r != null) {
+            if (!r.isString() || r.asString().isEmpty() || r.asString().length() > 64) {
+                return ResponseEntity.badRequest().body(Map.of("error", "reason"));
+            }
+            reason = r.asString();
+        }
+        Economy.RefundResult result = revoke ? economy.revokePurchase(tx.asString(), reason)
+                : economy.restorePurchase(tx.asString());
+        log.info("admin purchase {} {} → {}", revoke ? "revoke" : "restore", tx.asString(), result);
+        return ResponseEntity.ok(Map.of("result", result.name()));
+    }
+
+    private static JsonNode readJson(HttpServletRequest req) throws IOException {
+        if (req.getContentLengthLong() > MAX_BODY_BYTES) {
+            return null;
+        }
+        try (InputStream in = req.getInputStream()) {
+            byte[] b = in.readNBytes(MAX_BODY_BYTES + 1);
+            return b.length > MAX_BODY_BYTES ? null : JSON.readTree(new String(b, StandardCharsets.UTF_8));
+        }
+    }
+}

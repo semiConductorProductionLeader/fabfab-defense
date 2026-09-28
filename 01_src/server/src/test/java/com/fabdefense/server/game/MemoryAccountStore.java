@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 테스트용 메모리 AccountStore. */
-public final class MemoryAccountStore implements AccountStore {
+public class MemoryAccountStore implements AccountStore {
     public final Map<String, String> accounts = new HashMap<>();
     public final Map<String, StoredProfile> profiles = new HashMap<>();
     public final Map<String, List<Long>> leaves = new HashMap<>();
