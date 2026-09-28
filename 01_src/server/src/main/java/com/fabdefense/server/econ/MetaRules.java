@@ -50,7 +50,9 @@ public final class MetaRules {
             return false;
         }
         UnitCost c = unitCost(d, unit, p.unitLevel(unitId));
-        if (c == null || p.gold < c.gold() || p.cardCount(unitId) < c.cards() || p.cores < c.cores()) {
+        // 비용 0인 재화는 보지 않는다: 환불 회수로 음수가 된 코어가 코어 안 드는 강화까지 막지 않게 (246 §4-2)
+        if (c == null || lacks(p.gold, c.gold()) || lacks(p.cardCount(unitId), c.cards())
+                || lacks(p.cores, c.cores())) {
             return false;
         }
         p.gold -= c.gold();
@@ -60,6 +62,11 @@ public final class MetaRules {
         }
         p.unitLevels.put(unitId, p.unitLevel(unitId) + 1);
         return true;
+    }
+
+    /** 필요 > 0 이고 가진 것 < 필요 */
+    static boolean lacks(long have, long need) {
+        return need > 0 && have < need;
     }
 
     // ---- 유물 (13 §6, 149 — 코드 이름은 설비, Facility) ----

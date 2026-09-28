@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
@@ -82,7 +83,7 @@ public final class Economy {
 
     /** 응답 한 가지: code가 null이면 ok. changed면 저장하고 rev +1 */
     /** 저장과 한 트랜잭션으로 넣을 결제 거래 (215 §6-5) */
-    private record Purchase(String txKey, String product) {
+    private record Purchase(String txKey, String product, List<Map<String, Object>> items) {
     }
 
     private record Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase) {
@@ -262,7 +263,7 @@ public final class Economy {
         }
         List<Map<String, Object>> items = MetaRules.grantProductItems(p, data, product, now, rng);
         log.info("purchase ok {} {} {}", account, product, tx.length() > 80 ? tx.substring(0, 80) : tx);
-        return new Outcome(null, true, Map.of("items", items), new Purchase(tx, product));
+        return new Outcome(null, true, Map.of("items", items), new Purchase(tx, product, items));
     }
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
@@ -847,6 +848,26 @@ public final class Economy {
                 body.put("en", "A match replay did not match the reward you received, so that reward was revoked.");
                 body.put("ja", "対戦記録を再確認した結果が受け取った報酬と異なったため、その報酬を回収しました。");
             }
+            case "refund_revoked" -> {
+                title.put("ko", "환불된 구매 회수");
+                title.put("en", "Refunded purchase revoked");
+                title.put("ja", "返金された購入の回収");
+                body.put("ko", "스토어에서 환불된 구매의 상품을 회수했어요. 이미 쓴 만큼은 잔액에서 빠져 음수가 될 수 있고, "
+                        + "그동안은 그 재화를 쓸 수 없어요.");
+                body.put("en", "A purchase was refunded by the store, so its items were revoked. Anything already spent "
+                        + "was deducted from your balance, which may be negative; you can't spend that currency until it "
+                        + "is positive again.");
+                body.put("ja", "ストアで返金された購入のアイテムを回収しました。すでに使った分は残高から差し引かれ、"
+                        + "マイナスになることがあります。その間はその通貨を使えません。");
+            }
+            case "refund_restored" -> {
+                title.put("ko", "환불 취소 — 상품 복구");
+                title.put("en", "Refund reversed — items restored");
+                title.put("ja", "返金取消 — アイテム復元");
+                body.put("ko", "스토어가 환불을 취소해 회수했던 상품을 다시 드렸어요.");
+                body.put("en", "The store reversed the refund, so the revoked items were given back.");
+                body.put("ja", "ストアが返金を取り消したため、回収したアイテムを戻しました。");
+            }
             case "rejected" -> {
                 title.put("ko", "보류된 보상 안내");
                 title.put("en", "About your held reward");
@@ -869,7 +890,7 @@ public final class Economy {
             store.addMail(account, JSON.writeValueAsString(title), JSON.writeValueAsString(body), "[]", at,
                     at + MAIL_DAYS * 86400L);
         } catch (RuntimeException ex) {
-            log.warn("audit mail to {} failed", account, ex);
+            log.warn("{} mail to {} failed", kind, account, ex);
         }
     }
 
@@ -925,6 +946,135 @@ public final class Economy {
     // ---- 계정 삭제 (240 §2-1) ----
 
     /** 계정 잠금 안에서 지운다: 같은 계정의 meta 요청이 읽고 쓰는 사이에 끼지 않게. 애플 토큰도 돌려준다 (244 §4-5) */
+    // ---- 환불 회수 (246 §3~§7) ----
+
+    public enum RefundResult { REVOKED, ALREADY, UNKNOWN, RESTORED, NOT_REVOKED }
+
+    private volatile BiConsumer<String, Map<String, Object>> profilePush;
+    private volatile int refundReviewThreshold = 3;
+
+    /** 계정의 연결 모두에 profile을 보내는 곳 (Lobby가 등록, 246 §7) */
+    public void onProfilePush(BiConsumer<String, Map<String, Object>> push) {
+        this.profilePush = push;
+    }
+
+    public void setRefundReviewThreshold(int n) {
+        this.refundReviewThreshold = n;
+    }
+
+    /**
+     * 스토어가 환불·취소한 거래를 회수한다 (246 §3). 같은 거래 두 번 → ALREADY. 저장 오류는 예외로 올린다
+     * (애플 끝점이 500으로 답해 다시 받는다).
+     */
+    public RefundResult revokePurchase(String txKey, String reason) {
+        AccountStore.StoredPurchase row = store.purchase(txKey);
+        if (row == null) {
+            log.info("refund: unknown purchase {} ({})", abbrev(txKey), reason);
+            return RefundResult.UNKNOWN;
+        }
+        if (row.revokedAt() != null) {
+            return RefundResult.ALREADY;
+        }
+        String account = row.account();
+        long now = nowMs.getAsLong();
+        if (AccountStore.DELETED_ACCOUNT.equals(account)) {
+            boolean marked = store.markPurchaseRevoked(txKey, now, reason);
+            log.warn("refund: purchase {} {} of a deleted account marked revoked ({})", row.product(), abbrev(txKey),
+                    reason);
+            return marked ? RefundResult.REVOKED : RefundResult.ALREADY;
+        }
+        Map<String, Object> profileMsg;
+        String detailJson;
+        synchronized (lock(account)) {
+            row = store.purchase(txKey); // 잠금 안에서 다시 (다른 쪽이 먼저 회수했거나 계정이 지워졌을 수 있다)
+            if (row == null || row.revokedAt() != null) {
+                return RefundResult.ALREADY;
+            }
+            if (!account.equals(row.account())) {
+                // 그 사이 계정 삭제(같은 잠금): 줄만 회수 표시
+                return store.markPurchaseRevoked(txKey, now, reason) ? RefundResult.REVOKED : RefundResult.ALREADY;
+            }
+            Loaded l = load(account);
+            ProfileDoc p = l.doc();
+            JsonNode items = row.items() == null ? null : JSON.readTree(row.items());
+            Map<String, Object> detail = RefundRules.revoke(p, data, row.product(), items,
+                    Math.floorDiv(row.at(), 1000), Math.floorDiv(now, 1000));
+            if (items == null) {
+                detail.put("from_definition", true); // 옛 줄: 정의의 고정 값만 (246 §2-1)
+            }
+            detailJson = JSON.writeValueAsString(detail);
+            long rev = l.rev() + 1;
+            String json = JSON.writeValueAsString(p.toMap());
+            if (!store.putProfileWithRevoke(account, rev, json, now, txKey, true, reason, detailJson)) {
+                return RefundResult.ALREADY;
+            }
+            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+        }
+        log.warn("purchase revoked: account {} product {} tx {} reason {} detail {}", account, row.product(),
+                abbrev(txKey), reason, detailJson);
+        afterRefund(account, 1, "refund_revoked", profileMsg);
+        return RefundResult.REVOKED;
+    }
+
+    /** 스토어가 환불을 취소했다 (애플 REFUND_REVERSED·운영자): 회수 때 뺀 것을 다시 더한다 (246 §5) */
+    public RefundResult restorePurchase(String txKey) {
+        AccountStore.StoredPurchase row = store.purchase(txKey);
+        if (row == null || AccountStore.DELETED_ACCOUNT.equals(row.account())) {
+            log.info("refund restore: unknown purchase {}", abbrev(txKey));
+            return RefundResult.UNKNOWN;
+        }
+        if (row.revokedAt() == null) {
+            return RefundResult.NOT_REVOKED;
+        }
+        String account = row.account();
+        long now = nowMs.getAsLong();
+        Map<String, Object> profileMsg;
+        synchronized (lock(account)) {
+            row = store.purchase(txKey);
+            if (row == null || row.revokedAt() == null || !account.equals(row.account())) {
+                return RefundResult.NOT_REVOKED;
+            }
+            Loaded l = load(account);
+            ProfileDoc p = l.doc();
+            RefundRules.restore(p, data, row.revokeDetail() == null ? null : JSON.readTree(row.revokeDetail()),
+                    Math.floorDiv(now, 1000));
+            long rev = l.rev() + 1;
+            String json = JSON.writeValueAsString(p.toMap());
+            if (!store.putProfileWithRevoke(account, rev, json, now, txKey, false, null, null)) {
+                return RefundResult.NOT_REVOKED;
+            }
+            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+        }
+        log.warn("purchase restored: account {} product {} tx {}", account, row.product(), abbrev(txKey));
+        afterRefund(account, -1, "refund_restored", profileMsg);
+        return RefundResult.RESTORED;
+    }
+
+    /** 잠금 밖: 환불 횟수·검토 로그·우편·밀어 주기. 회수는 이미 저장됐으므로 여기 실패는 로그만 */
+    private void afterRefund(String account, int delta, String mailKind, Map<String, Object> profileMsg) {
+        try {
+            int n = store.addRefund(account, delta, nowMs.getAsLong());
+            if (delta > 0 && n >= refundReviewThreshold) {
+                log.warn("refund review: account {} refunds {}", account, n);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("refund count for {} failed", account, ex);
+        }
+        mail(account, mailKind, null);
+        BiConsumer<String, Map<String, Object>> push = profilePush;
+        if (push != null) {
+            try {
+                push.accept(account, profileMsg);
+            } catch (RuntimeException ex) {
+                log.debug("profile push failed", ex);
+            }
+        }
+    }
+
+    private static String abbrev(String s) {
+        return s.length() > 80 ? s.substring(0, 80) : s;
+    }
+
     public AccountStore.Deletion deleteAccount(String account) {
         synchronized (lock(account)) {
             return store.deleteAccount(account, nowMs.getAsLong());
@@ -948,7 +1098,7 @@ public final class Economy {
                 // 거래 기록 + 프로필 저장 한 트랜잭션 (215 §6-5). 거래가 겹치면 둘 다 안 됨 → RECEIPT_USED
                 String json = JSON.writeValueAsString(shown.toMap());
                 if (store.putProfileWithPurchase(account, rev + 1, json, nowMs.getAsLong(), o.purchase().txKey(),
-                        o.purchase().product())) {
+                        o.purchase().product(), JSON.writeValueAsString(o.purchase().items()))) {
                     rev++;
                 } else {
                     o = Outcome.fail("RECEIPT_USED");

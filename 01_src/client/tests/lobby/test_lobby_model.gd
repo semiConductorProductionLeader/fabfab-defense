@@ -540,9 +540,22 @@ func test_pass_benefits() -> void:
 func test_short_amount() -> void:
 	var want := {0: "0", 500: "500", 9999: "9,999", 99999: "99,999", 100000: "100K", 123456: "123.4K",
 		999999: "999.9K", 1000000: "1M", 1234567: "1.23M", 1200000: "1.2M", 9999999: "9.99M",
-		12345678: "12.3M", 123456789: "123M", 999999999: "999M", 1000000000: "1B", 1234567890: "1.23B", -5: "0"}
+		12345678: "12.3M", 123456789: "123M", 999999999: "999M", 1000000000: "1B", 1234567890: "1.23B", -5: "-5", -1200: "-1,200",
+		-1234567: "-1.23M"}
 	for n in want:
 		assert_eq(LobbyModel.short_amount(n), want[n], str(n))
+
+
+## 246 §4-2: 환불 회수로 코어가 음수여도 코어 안 드는 강화는 된다, 골드 음수면 막힘
+func test_upgrade_button_negative_balance() -> void:
+	var p := Profile.new_from(meta)
+	p.gold = 100000
+	p.cards["silicon"] = 1000
+	p.cores = -5
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.READY)
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.NO_CORES)
+	p.gold = -1
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.NO_GOLD)
 
 
 ## 205 §4: 무작위 항목이 든 결제 상품 / 확률 줄 (확정 + 설비마다)

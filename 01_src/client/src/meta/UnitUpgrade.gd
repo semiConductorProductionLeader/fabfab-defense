@@ -22,7 +22,13 @@ static func cost(meta: MetaDefs, unit: UnitDef, level: int) -> Dictionary:
 
 static func can_upgrade(p: Profile, meta: MetaDefs, unit: UnitDef) -> bool:
 	var c := cost(meta, unit, p.unit_level(unit.id))
-	return not c.is_empty() and p.gold >= c["gold"] and p.card_count(unit.id) >= c["cards"] and p.cores >= c["cores"]
+	return not c.is_empty() and not lacks(p.gold, c["gold"]) and not lacks(p.card_count(unit.id), c["cards"]) \
+			and not lacks(p.cores, c["cores"])
+
+
+## 필요 > 0 이고 가진 것 < 필요. 비용 0인 재화는 음수여도 막지 않는다 (서버 MetaRules.lacks, 246 §4-2)
+static func lacks(have: int, need: int) -> bool:
+	return need > 0 and have < need
 
 
 static func upgrade(p: Profile, meta: MetaDefs, unit: UnitDef) -> bool:

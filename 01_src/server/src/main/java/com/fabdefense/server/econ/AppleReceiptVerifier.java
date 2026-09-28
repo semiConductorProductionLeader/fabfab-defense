@@ -87,8 +87,11 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         }
     }
 
-    /** 맞으면 transactionId, 아니면 null (까닭은 로그) */
-    private String check(List<StoreCatalog.Entry> entries, String jws) throws Exception {
+    /**
+     * 애플이 서명한 JWS(거래·서버 알림 모두)의 사슬·서명 확인 (215 §6-3, 246 §8-1). 맞으면 내용, 아니면 null (까닭은 로그).
+     * 내용 검사(번들·상품·환경)는 부른 쪽이 한다. 깨진 글자는 예외
+     */
+    public Map<String, Object> verifiedPayload(String jws) throws Exception {
         JWSObject obj = JWSObject.parse(jws);
         if (!JWSAlgorithm.ES256.equals(obj.getHeader().getAlgorithm())) {
             return reject("alg " + obj.getHeader().getAlgorithm());
@@ -122,6 +125,24 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         }
         if (!(leaf.getPublicKey() instanceof ECPublicKey key) || !obj.verify(new ECDSAVerifier(key))) {
             return reject("signature");
+        }
+        return payload;
+    }
+
+    public String bundleId() {
+        return bundleId;
+    }
+
+    /** 받는 환경인가 (Production·Sandbox, 설정) */
+    public boolean acceptsEnvironment(Object env) {
+        return env instanceof String e && environments.contains(e);
+    }
+
+    /** 맞으면 transactionId, 아니면 null (까닭은 로그) */
+    private String check(List<StoreCatalog.Entry> entries, String jws) throws Exception {
+        Map<String, Object> payload = verifiedPayload(jws);
+        if (payload == null) {
+            return null;
         }
         if (!bundleId.equals(payload.get("bundleId"))) {
             return reject("bundleId " + payload.get("bundleId"));
@@ -159,7 +180,7 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         return id;
     }
 
-    private static String reject(String why) {
+    private static <T> T reject(String why) {
         log.info("apple receipt invalid: {}", why);
         return null;
     }
