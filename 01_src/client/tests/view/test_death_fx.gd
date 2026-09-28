@@ -7,8 +7,8 @@ var _id := 0
 
 func before_each() -> void:
 	fx = DeathFx.new()
-	fx.set_process(false)
 	add_child_autofree(fx)
+	fx.set_process(false)
 
 
 func after_each() -> void:
@@ -30,9 +30,9 @@ func _view(def_id: String, boss := false, size := 48) -> EnemyView:
 	e.max_hp = 100
 	var v := EnemyView.new()
 	v.setup(e)
-	v.set_process(false)
 	v.position = Vector2(200, 400)
 	add_child_autofree(v)
+	v.set_process(false)
 	return v
 
 

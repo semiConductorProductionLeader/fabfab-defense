@@ -14,21 +14,28 @@ const MAX_BITS := 140
 ## 몰려 죽을 때 줄이기: 최근 RECENT_SEC 안에 핑 한 수
 const RECENT_SEC := 0.4
 ## 부품 움직임 (254 §2-2)
-const GRAVITY := 1500.0
+const GRAVITY := 5000.0
+## 큰 보스는 몸통 가운데가 발에서 멀어(150px 넘게) 더 무겁게 — 수명 안에 바닥에 닿아 튄다
+const BIG_GRAVITY := 6000.0
 const BOUNCE_K := 0.35
 const BOUNCE_VX := 0.6
 const GROUND_JITTER := 14.0
+## 부품 옆 속도 최대 (px/초)
+const SPREAD := 300.0
+const SPREAD_BIG := 420.0
 const FADE_TAIL := 0.3
 const ROT_SNAP := PI / 8.0
-## 조각 그림 배율 (적 픽셀과 같게 3, 큰 보스 4)
-const PART_PX := 3.0
-const BIG_PART_PX := 4.0
+## 조각 그림 배율 (적 픽셀 3이면 폰 절반 화면에서 점으로만 보여 4, 큰 보스 5 — 254 §10)
+const PART_PX := 4.0
+const BIG_PART_PX := 5.0
 const FLASH_SEC := 0.07
 const BIG_FLASH_SEC := 0.09
+## 핑 고리: 흰 고리가 톡 퍼진다
+const RING_SEC := 0.12
 const SMOKE_SEC := 0.34
 const BIG_SMOKE_SEC := 0.42
 const SPARK_SEC := 0.26
-const SMOKE := Color("ecebf0")
+const SMOKE := Color("e4e4ec")
 const SPARK := Color("fff4b0")
 ## 판 흔들림 (254 §5). 끄려면 SHAKE_ON = false (설정에 흔들림 항목이 생기면 shake_enabled에 잇는다)
 const SHAKE_ON := true
@@ -36,7 +43,7 @@ const SHAKE_SEC := 0.15
 const SHAKE_PX := 6.0
 const OVERLORD_SHAKE_PX := 8.0
 
-enum Kind { FLASH, SMOKE, PART, SPARK }
+enum Kind { FLASH, SMOKE, PART, SPARK, RING }
 
 ## false면 조각을 만들지 않는다 (적 노드는 바로 지운다)
 var enabled := true
@@ -69,6 +76,7 @@ class Bit:
 	var pos: Vector2
 	var vel: Vector2
 	var ground := 0.0
+	var grav := GRAVITY
 	var bounces := 0
 	var age := 0.0
 	var life := 0.3
@@ -168,7 +176,7 @@ func advance(delta: float) -> void:
 func _move_part(b: Bit, delta: float) -> void:
 	if b.bounces >= 2:
 		return
-	b.vel.y += GRAVITY * delta
+	b.vel.y += b.grav * delta
 	b.pos += b.vel * delta
 	b.rot += b.spin * delta
 	if b.vel.y > 0.0 and b.pos.y >= b.ground:
@@ -209,7 +217,10 @@ func _pop(d: Dying) -> void:
 	_recent.append(_now)
 	var st := DeathStyles.style(d.def_id, d.big)
 	var big := d.big
-	_add(Kind.FLASH, ShotArt.col("dot7"), at, Vector2.ZERO, BIG_FLASH_SEC if big else FLASH_SEC, 8.0 if big else 5.0, Color.WHITE, Color.WHITE)
+	_add(Kind.FLASH, ShotArt.col("dot7"), at, Vector2.ZERO, BIG_FLASH_SEC if big else FLASH_SEC, 12.0 if big else 8.0, Color.WHITE, Color.WHITE)
+	var ring := _add(Kind.RING, ShotArt.col("ring13"), at, Vector2.ZERO, RING_SEC, 5.0 if big else 3.0, Color.WHITE, Color.WHITE)
+	if ring != null:
+		ring.px2 = 9.0 if big else 6.0
 	_smoke(at, foot, maxi(1, int(round((5 if big else 3) * ck))), big)
 	last_parts = 0
 	var parts := []
@@ -221,15 +232,18 @@ func _pop(d: Dying) -> void:
 	var body_h := maxf(20.0, foot - at.y)
 	for j in mini(n, parts.size()):
 		var cols := DeathStyles.colors(st, String(parts[j][1]))
-		var side := -1.0 if j % 2 == 0 else 1.0
-		var vx := side * (randf_range(90.0, 260.0) if big else randf_range(60.0, 170.0))
-		var vy := -(randf_range(300.0, 480.0) if big else randf_range(250.0, 400.0))
-		var start := at + Vector2(randf_range(-0.25, 0.25) * body_h, randf_range(-0.2, 0.2) * body_h)
+		# 위쪽 부채꼴을 고르게 나눈 방향 (뭉치지 않게): 가운데는 높이, 가장자리는 옆으로 멀리
+		var ang := PI + PI * (j + 0.5) / n + randf_range(-0.18, 0.18)
+		var side := signf(cos(ang)) if absf(cos(ang)) > 0.01 else 1.0
+		var vx := cos(ang) * randf_range(0.8, 1.0) * (SPREAD_BIG if big else SPREAD)
+		var vy := -(0.55 + 0.45 * absf(sin(ang))) * (randf_range(1000.0, 1150.0) if big else randf_range(800.0, 950.0))
+		var start := at + Vector2(cos(ang) * 0.2 * body_h, randf_range(-0.15, 0.15) * body_h)
 		var b := _add(Kind.PART, ShotArt.col(String(parts[j][0])), start, Vector2(vx, vy),
-			randf_range(0.55, 0.65) if big else randf_range(0.5, 0.6), BIG_PART_PX if big else PART_PX, cols[0], cols[1])
+			randf_range(0.6, 0.7) if big else randf_range(0.5, 0.6), BIG_PART_PX if big else PART_PX, cols[0], cols[1])
 		if b == null:
 			break
 		b.ground = foot + randf_range(0.0, GROUND_JITTER)
+		b.grav = BIG_GRAVITY if big else GRAVITY
 		b.rot = randf() * TAU
 		b.spin = randf_range(6.0, 14.0) * (-side)
 		last_parts += 1
@@ -290,7 +304,7 @@ func _draw() -> void:
 	_drawn = not _bits.is_empty()
 	if not _drawn:
 		return
-	for kind in [Kind.SMOKE, Kind.FLASH, Kind.PART, Kind.SPARK]:
+	for kind in [Kind.SMOKE, Kind.FLASH, Kind.RING, Kind.PART, Kind.SPARK]:
 		for b in _bits:
 			if b.kind == kind and b.age >= 0.0:
 				_draw_bit(b)
@@ -303,6 +317,9 @@ func _draw_bit(b: Bit) -> void:
 		Kind.FLASH:
 			var px := b.px * (0.7 + 0.5 * t)
 			ShotArt.draw_shape(self, b.shape, b.pos, px, 0.0, Color.WHITE, Color.WHITE, 1.0 - t * t)
+		Kind.RING:
+			var e2 := 1.0 - pow(1.0 - t, 2)
+			ShotArt.draw_shape(self, b.shape, b.pos, snappedf(lerpf(b.px, b.px2, e2), 1.0), 0.0, Color.WHITE, Color.WHITE, 1.0 - t)
 		Kind.SMOKE:
 			# 빠르게 퍼졌다 느려지고, 커지며 뜬다
 			var e := 1.0 - pow(1.0 - t, 3)
