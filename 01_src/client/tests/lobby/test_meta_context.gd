@@ -1197,3 +1197,39 @@ func test_purchase_verifying_and_restore_finished() -> void:
 	c.restore_step(MetaContext.RESTORE_MAX)
 	assert_eq(ev, ["diamonds_s", "restored"], "20초면 끝")
 	assert_false(c.restoring)
+
+
+## 248 §7-4: 혼자 하기 판 노드(응답의 node)를 기억해 판 결과·광고 2배를 그 노드로 보낸다
+func test_server_match_requests_go_to_match_node() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	c.advance(0.016)
+	conns.back().push({"t": "welcome", "node": "n1"})
+	conns.back().push({"t": "profile", "rev": 1, "data": _json(Profile.new_from(c.meta).to_dict())})
+	c.advance(0.016)
+	c.start_solo(func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	var cfg := {"seed_value": 7, "difficulty": 0, "solo": true, "facility_bonus": [0, 0], "max_speed": [2, 2], "unit_meta_levels": [{}, {}]}
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"match_id": "S1", "config": cfg})
+	assert_eq(c.match_node("S1"), "n1", "응답에 node가 없으면 연결의 노드")
+	c.note_match_node("C1", "n2")
+	c.match_reward("C1", {"version": 1}, {"outcome": SimConst.Outcome.WIN, "wave_reached": 3}, false,
+		func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	assert_eq(conns.back().url, "ws://test/ws/n/n2", "판 노드로 연결을 바꾼다")
+	assert_eq(_last(conns)["op"], "match_result")
+	_answer(c, conns, true, Profile.new_from(c.meta), 3, {"reward": {"gold": 1, "xp": 1}})
+	c.double_reward("C1", {"gold": 1, "xp": 1}, func(_ok: bool, _res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	assert_eq(conns.back().url, "ws://test/ws/n/n2")
+	assert_eq(_last(conns)["op"], "ad_reward")
+
+
+func test_match_nodes_are_bounded() -> void:
+	var c := _ctx()
+	for i in MetaContext.MATCH_NODES_MAX + 3:
+		c.note_match_node("M%d" % i, "n1")
+	assert_eq(c.match_node("M0"), "", "오래된 것은 잊는다")
+	assert_eq(c.match_node("M%d" % (MetaContext.MATCH_NODES_MAX + 2)), "n1")
+	c.note_match_node("X", "")
+	assert_eq(c.match_node("X"), "")

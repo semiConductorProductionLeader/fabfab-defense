@@ -367,7 +367,7 @@ func _apply_height() -> void:
 func track_resume(info: Dictionary) -> void:
 	_resume_info = info
 	_alive_ms = 0.0
-	ctx.resume.save(info["url"], info["match_id"], info["token"], info["player"])
+	ctx.resume.save(info["url"], info["match_id"], info["token"], info["player"], str(info.get("node", "")))
 
 
 ## 앱이 멈출 때 (App이 부른다). 다시 연결하는 중이면 고치지 않는다 (마감은 끊긴 때부터)

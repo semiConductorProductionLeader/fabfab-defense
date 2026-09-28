@@ -1,6 +1,7 @@
 class_name ResumeStore
 extends RefCounted
-## 재접속 정보 (구현사항 27 §6). {url, match_id, token, player, alive_at(유닉스 초)}.
+## 재접속 정보 (구현사항 27 §6). {url, match_id, token, player, node, alive_at(유닉스 초)}.
+## url은 기본 서버 주소(비교용), node는 판이 사는 노드 (248 §7-5, 없으면 "").
 ## 프로필과 따로 둔다 (프로필은 6b-2에 서버로 간다).
 
 ## 서버 재접속 대기 (game.reconnect-wait-ms)와 같다
@@ -15,8 +16,9 @@ func _init(p_path := DEFAULT_PATH) -> void:
 	path = p_path
 
 
-func save(url: String, match_id: String, token: String, player: int) -> void:
-	_write({"url": url, "match_id": match_id, "token": token, "player": player, "alive_at": now_unix_fn.call()})
+func save(url: String, match_id: String, token: String, player: int, node := "") -> void:
+	_write({"url": url, "match_id": match_id, "token": token, "player": player, "node": node,
+		"alive_at": now_unix_fn.call()})
 
 
 ## 판이 살아 있음 (5초마다·앱이 멈출 때)
@@ -59,6 +61,9 @@ func _read() -> Dictionary:
 	for k in ["player", "alive_at"]:
 		if not d.get(k) is int:
 			return {}
+	# 옛 파일(노드 없음)·모양이 틀린 노드는 "" (기본 주소로 붙는다)
+	if not d.get("node") is String or not ServerProtocol.valid_node(d["node"]):
+		d["node"] = ""
 	return d
 
 

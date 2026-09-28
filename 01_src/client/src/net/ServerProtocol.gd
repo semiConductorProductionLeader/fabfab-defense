@@ -15,8 +15,9 @@ static func logic_version() -> String:
 
 ## 연결을 열고 처음 보낼 메시지 (29 §5). 계정이 있으면 로그인, 없고 register면 등록.
 ## 서버는 차례로 처리하므로 이어서 보낸 요청은 로그인된 상태로 처리된다.
+## route: redirect를 알아듣는다 (게이트웨이 뒤 여러 노드, 248 §5-2)
 static func greeting(creds: Dictionary, register: bool) -> Array:
-	var hello := {"t": "hello", "version": logic_version()}
+	var hello := {"t": "hello", "version": logic_version(), "route": 1}
 	if not creds.is_empty():
 		hello["account_id"] = creds["account_id"]
 		hello["secret"] = creds["secret"]
@@ -24,6 +25,23 @@ static func greeting(creds: Dictionary, register: bool) -> Array:
 	if register:
 		return [hello, {"t": "register"}]
 	return [hello]
+
+
+## 노드 주소 (248 §7-1): 기본 주소 + /n/<노드>. 노드가 비었거나 모양이 틀리면 기본 주소 (게이트웨이가 고른다)
+static func node_url(base: String, node: String) -> String:
+	if not valid_node(node):
+		return base
+	return base.rstrip("/") + "/n/" + node
+
+
+## 서버 노드 이름 모양 [a-z0-9][a-z0-9-]{0,31} (서버 Cluster.NODE_ID와 같다)
+static func valid_node(node: String) -> bool:
+	if node.is_empty() or node.length() > 32 or node[0] == "-":
+		return false
+	for ch in node:
+		if not ((ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch == "-"):
+			return false
+	return true
 
 
 static func config_from(d: Dictionary) -> MatchConfig:

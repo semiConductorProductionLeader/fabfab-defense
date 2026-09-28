@@ -617,6 +617,23 @@ func claim_tutorial(cb: Callable) -> void:
 	_local_done(not items.is_empty(), {"items": items}, cb)
 
 
+## 판이 사는 노드 (248 §7-4): 판 결과·광고 2배는 판 장부가 있는 그 노드로 보낸다. 이 기기에서 연 판만, 몇 개만 기억
+var _match_nodes := {}
+const MATCH_NODES_MAX := 16
+
+
+func note_match_node(match_id: String, node: String) -> void:
+	if match_id == "" or not ServerProtocol.valid_node(node):
+		return
+	if _match_nodes.size() >= MATCH_NODES_MAX and not _match_nodes.has(match_id):
+		_match_nodes.erase(_match_nodes.keys()[0])
+	_match_nodes[match_id] = node
+
+
+func match_node(match_id: String) -> String:
+	return _match_nodes.get(match_id, "")
+
+
 ## 혼자 하기 설정. res = {match_id (서버 없으면 ""), config: MatchConfig}
 func start_solo(cb: Callable) -> void:
 	if server == null:
@@ -632,6 +649,7 @@ func start_solo(cb: Callable) -> void:
 		if not ok or not m.get("config") is Dictionary:
 			_failed(cb, m)
 			return
+		note_match_node(str(m.get("match_id", "")), str(m.get("node", "")))
 		_reply(cb, true, {"match_id": str(m.get("match_id", "")), "config": ServerProtocol.config_from(m["config"])}))
 
 
@@ -688,7 +706,7 @@ func match_reward(match_id: String, recording: Dictionary, result: Dictionary, f
 		if not ok:
 			_note_failure(m)
 		_reply(cb, ok, ServerProtocol.ints(m))
-		match_reward_done.emit(match_id, ok, reward, "" if ok else str(m.get("code", ""))), true)
+		match_reward_done.emit(match_id, ok, reward, "" if ok else str(m.get("code", ""))), true, match_node(match_id))
 
 
 ## 결과 창에 바로 보일 추정 보상 (224 §7-1). 서버가 없으면 match_reward가 곧바로 확정하므로 쓰지 않아도 된다
@@ -722,14 +740,14 @@ func double_reward(match_id: String, reward: Dictionary, cb: Callable) -> void:
 		save()
 		_reply(cb, true, {"reward": extra})
 		return
-	_request("ad_reward", {"kind": "double_reward", "match_id": match_id}, cb, true)
+	_request("ad_reward", {"kind": "double_reward", "match_id": match_id}, cb, true, match_node(match_id))
 
 
-func _request(op: String, args: Dictionary, cb: Callable, retry := false) -> void:
+func _request(op: String, args: Dictionary, cb: Callable, retry := false, node := "") -> void:
 	server.request(op, args, func(ok: bool, m: Dictionary) -> void:
 		if not ok:
 			_note_failure(m)
-		_reply(cb, ok, ServerProtocol.ints(m)), retry)
+		_reply(cb, ok, ServerProtocol.ints(m)), retry, node)
 
 
 func _local_done(ok: bool, res: Dictionary, cb: Callable) -> void:

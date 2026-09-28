@@ -72,7 +72,8 @@ func cancel() -> void:
 
 func _connect() -> void:
 	conn = connection_factory.call()
-	conn.open(_url)
+	# 판이 사는 노드로 (248 §7-5). 노드를 모르면(한 대 서버·옛 정보) 기본 주소
+	conn.open(ServerProtocol.node_url(_url, str(_info.get("node", ""))))
 	conn.send({"t": "hello", "version": ServerProtocol.logic_version()})
 	conn.send({"t": "rejoin", "match_id": _info["match_id"], "token": _info["token"]})
 

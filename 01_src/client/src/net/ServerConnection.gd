@@ -71,6 +71,11 @@ func is_open() -> bool:
 	return not _closed and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN
 
 
+## 한 번이라도 열렸나 (열리기 전에 닫힘 = 그 주소에 닿지 못함, 248 §7-2)
+func was_opened() -> bool:
+	return _was_open
+
+
 ## 한 번 열렸다가 닫혔거나, 열기에 실패했다
 func is_closed() -> bool:
 	return _closed
