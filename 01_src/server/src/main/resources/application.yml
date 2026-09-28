@@ -72,3 +72,12 @@ auth:
     client-id: ${AUTH_APPLE_CLIENT_ID:}
     # 테스트가 가짜 서버로 바꾸는 값. 운영에서 바꾸지 않는다
     base-url: https://appleid.apple.com
+cluster:
+  # 게이트웨이 뒤 노드 이름 (248 §4-1). 비면 한 대 모드 (개발·테스트) — 운영 노드는 NODE_ID=n1 처럼 준다
+  node-id: ${NODE_ID:}
+  sweep-ms: 5000
+  claim-timeout-ms: 15000
+  stale-ms: 60000
+  max-hops: 2
+  # 드레인 때 "끝나지 않은 판 보상"으로 셀 판 (시작한 지 이 시간 안)
+  drain-result-window-ms: 3600000

@@ -13,8 +13,11 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +26,8 @@ import org.slf4j.LoggerFactory;
  * 연결 상태, 랜덤 대기열, 친구 방, 판 목록 (구현사항 25 §3).
  * 대기·방 변경은 자기 자신으로 잠그고, 판 안 릴레이는 Match가 잠근다.
  * 계정(DB) 호출은 잠금 밖에서만 한다 (29 §3). 한 연결의 메시지는 차례로 온다.
+ * 여러 노드 모드(cluster != null, 248 §5): 랜덤 대기표·방 코드를 ClusterStore(DB)에도 적고, 상대가 다른 노드에 있으면
+ * redirect로 그 노드에 다시 붙게 한다. 잠금 안에서 뺀 표·코드의 DB 지우기는 dbLater에 모아 잠금 밖에서 한다.
  */
 public class Lobby {
     private static final Logger log = LoggerFactory.getLogger(Lobby.class);
@@ -39,10 +44,29 @@ public class Lobby {
         Runnable afterLock;
         String queueKey;
         String roomCode;
+        /** 이 연결의 DB 대기표 (여러 노드 모드에서 기다릴 때) */
+        String ticket;
+        /** hello의 route: redirect를 알아듣는다 (248 §5-2) */
+        volatile boolean route;
     }
 
-    private record Waiting(Client client, int difficulty, Meta meta, String version, String account) {
+    /** ticket: DB 대기표 (여러 노드 모드 랜덤 대기만), hop: 이 요청이 옮겨 온 수 */
+    private record Waiting(Client client, int difficulty, Meta meta, String version, String account, String ticket,
+            boolean route, int hop) {
+        Waiting(Client client, int difficulty, Meta meta, String version, String account) {
+            this(client, difficulty, meta, version, account, null, false, 0);
+        }
     }
+
+    /** 드레인 상태 (248 §4-5) */
+    public record DrainStatus(String node, boolean draining, int matches, int openResults, int rooms, int waiting,
+            int clients) {
+    }
+
+    /** sweep에서 목록에 없는 이 노드 줄을 지우기 전 기다림: 표를 넣고 대기열에 올리기 전의 짧은 틈 */
+    static final long ORPHAN_MS = 30_000;
+    /** 랜덤 대기표 잡기 되풀이 (이 노드 표인데 기다리는 사람이 이미 떠난 경우) */
+    private static final int TAKE_TRIES = 4;
 
     private final GameProperties props;
     private final RandomGenerator rng;
@@ -54,6 +78,12 @@ public class Lobby {
     private final Map<String, Deque<Waiting>> queues = new HashMap<>();
     private final Map<String, Waiting> rooms = new HashMap<>();
     private final Map<String, Match> matches = new ConcurrentHashMap<>();
+    /** 여러 노드 모드 (없으면 한 대 모드) */
+    private final Cluster cluster;
+    /** 드레인 중 (248 §8-1): 새 랜덤 대기·새 방을 받지 않는다 */
+    private volatile boolean draining;
+    /** 잠금 안에서 모은 DB 일 (표·방 코드 지우기) — 잠금 밖에서 한다 */
+    private final ConcurrentLinkedQueue<Runnable> dbLater = new ConcurrentLinkedQueue<>();
 
     public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy) {
         this(props, rng, timers, accounts, economy, null);
@@ -62,6 +92,16 @@ public class Lobby {
     /** social null이면 auth 요청은 모두 PROVIDER_OFF */
     public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy,
             SocialLogin social) {
+        this(props, rng, timers, accounts, economy, social, null);
+    }
+
+    /** cluster null이면 한 대 모드. 있으면 이 노드 이름의 옛 DB 줄을 지우고 시작한다 */
+    public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy,
+            SocialLogin social, Cluster cluster) {
+        this.cluster = cluster;
+        if (cluster != null) {
+            cluster.store().clearNode(cluster.nodeId());
+        }
         this.social = social;
         this.props = props;
         this.rng = rng;
@@ -92,17 +132,19 @@ public class Lobby {
                         economy.meta(c, st.account, st.version, op);
                     }
                 }
-                case "find_random" -> findRandom(c, st, Messages.difficulty(m));
+                case "find_random" -> findRandom(c, st, Messages.difficulty(m), Messages.ticket(m), Messages.hop(m));
                 case "create_room" -> {
                     int difficulty = Messages.difficulty(m);
+                    int hop = Messages.hop(m);
                     if (loggedIn(c, st) && hasWafers(c, st)) {
-                        createRoom(c, st, difficulty, economy.matchMeta(st.account));
+                        createRoom(c, st, difficulty, hop, economy.matchMeta(st.account));
                     }
                 }
                 case "join_room" -> {
                     String code = Messages.code(m);
+                    int hop = Messages.hop(m);
                     if (loggedIn(c, st) && hasWafers(c, st)) {
-                        joinRoom(c, st, code, economy.matchMeta(st.account));
+                        joinRoom(c, st, code, hop, economy.matchMeta(st.account));
                     }
                 }
                 case "cancel" -> cancel(c, st);
@@ -119,6 +161,19 @@ public class Lobby {
             st.afterLock = null;
             if (r != null) {
                 r.run();
+            }
+            flushDb();
+        }
+    }
+
+    /** 잠금 밖: 모아 둔 DB 일. 실패해도 다른 일은 한다 (남은 줄은 sweep이 치운다) */
+    private void flushDb() {
+        Runnable r;
+        while ((r = dbLater.poll()) != null) {
+            try {
+                r.run();
+            } catch (RuntimeException e) {
+                log.warn("cluster store: {}", e.toString());
             }
         }
     }
@@ -155,14 +210,33 @@ public class Lobby {
                 failed = true;
             }
         }
-        helloLocked(c, st, h.version(), account, failed);
+        helloLocked(c, st, h.version(), account, failed, h.route());
     }
 
-    private synchronized void helloLocked(Client c, State st, String version, String account, boolean failed) {
+    private synchronized void helloLocked(Client c, State st, String version, String account, boolean failed,
+            boolean route) {
         detachWaiting(c, st);
         st.version = version;
         st.account = account;
-        c.send(failed ? Messages.error("AUTH_FAILED") : Messages.msg("welcome"));
+        st.route = route;
+        c.send(failed ? Messages.error("AUTH_FAILED") : welcome());
+    }
+
+    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3) */
+    private Map<String, Object> welcome() {
+        Map<String, Object> w = Messages.msg("welcome");
+        if (cluster != null) {
+            w.put("node", cluster.nodeId());
+            if (draining) {
+                w.put("draining", true);
+            }
+        }
+        return w;
+    }
+
+    /** 이 노드 이름, 한 대 모드면 null */
+    public String nodeId() {
+        return cluster == null ? null : cluster.nodeId();
     }
 
     private void register(Client c, State st) throws BadRequest {
@@ -245,6 +319,7 @@ public class Lobby {
                     d.appleRefreshTokens().size());
         }
         logoutAll(account);
+        flushDb();
         log.info("account deleted {}{}", account, existed ? "" : " (none)");
         return existed;
     }
@@ -276,6 +351,7 @@ public class Lobby {
             }
             detachWaiting(c, st);
         }
+        flushDb();
         Match match = st.match;
         if (match != null) {
             st.match = null;
@@ -355,7 +431,7 @@ public class Lobby {
     }
 
     /** 로그인·제재 확인·판 값(서버 프로필, 37 §4)은 잠금 밖에서 (29 §3). 친구 방은 막지 않는다. */
-    private void findRandom(Client c, State st, int difficulty) throws BadRequest {
+    private void findRandom(Client c, State st, int difficulty, String ticket, int hop) throws BadRequest {
         if (!loggedIn(c, st)) {
             return;
         }
@@ -367,11 +443,20 @@ public class Lobby {
         if (!hasWafers(c, st)) {
             return;
         }
-        findRandomLocked(c, st, difficulty, economy.matchMeta(st.account));
+        Meta meta = economy.matchMeta(st.account);
+        if (cluster == null) {
+            findRandomLocked(c, st, difficulty, meta);
+        } else {
+            findRandomCluster(c, st, difficulty, meta, ticket, hop);
+        }
     }
 
     private synchronized void findRandomLocked(Client c, State st, int difficulty, Meta meta) throws BadRequest {
         prepare(c, st);
+        if (draining) {
+            c.send(Messages.error("DRAINING"));
+            return;
+        }
         String key = st.version + "|" + difficulty;
         Deque<Waiting> q = queues.computeIfAbsent(key, k -> new ArrayDeque<>());
         Waiting me = new Waiting(c, difficulty, meta, st.version, st.account);
@@ -391,36 +476,407 @@ public class Lobby {
         st.afterLock = start(List.of(other, me), difficulty, false);
     }
 
-    private synchronized void createRoom(Client c, State st, int difficulty, Meta meta) throws BadRequest {
+    private void createRoom(Client c, State st, int difficulty, int hop, Meta meta) throws BadRequest {
+        if (cluster == null) {
+            createRoomLocked(c, st, difficulty, meta);
+            return;
+        }
+        prepareLocked(c, st);
+        flushDb();
+        if (draining) {
+            refuseDraining(c, st, hop);
+            return;
+        }
+        // 코드는 잠금 밖에서 DB에 잡는다: 여러 노드 사이에서도 코드가 하나 (248 §5-5)
+        long now = cluster.now();
+        for (int i = 0; i < 10; i++) {
+            String code = RoomCodes.next(Set.of(), rng);
+            if (cluster.store().reserveRoom(code, cluster.nodeId(), now)) {
+                openRoomLocked(c, st, difficulty, meta, code, hop);
+                return;
+            }
+        }
+        c.send(Messages.error("ROOM_BUSY"));
+    }
+
+    private synchronized void createRoomLocked(Client c, State st, int difficulty, Meta meta) throws BadRequest {
         prepare(c, st);
+        if (draining) {
+            c.send(Messages.error("DRAINING"));
+            return;
+        }
         String code = RoomCodes.next(rooms.keySet(), rng);
         rooms.put(code, new Waiting(c, difficulty, meta, st.version, st.account));
         st.roomCode = code;
         c.send(Messages.msg("room_created", "code", code));
     }
 
-    private synchronized void joinRoom(Client c, State st, String code, Meta meta) throws BadRequest {
+    /** 여러 노드 모드: DB에 잡은 코드로 방을 연다. 그사이 연결이 떠났거나 드레인이 시작됐으면 코드를 푼다 */
+    private synchronized void openRoomLocked(Client c, State st, int difficulty, Meta meta, String code, int hop) {
+        String node = cluster.nodeId();
+        if (!stillIdle(c, st) || rooms.containsKey(code) || draining) {
+            dbLater.add(() -> cluster.store().releaseRoom(code, node));
+            if (draining && clients.get(c) == st) {
+                refuseDraining(c, st, hop);
+            }
+            return;
+        }
+        rooms.put(code, new Waiting(c, difficulty, meta, st.version, st.account));
+        st.roomCode = code;
+        c.send(Messages.msg("room_created", "code", code));
+    }
+
+    private void joinRoom(Client c, State st, String code, int hop, Meta meta) throws BadRequest {
+        if (joinRoomLocked(c, st, code, meta)) {
+            return;
+        }
+        // 이 노드에 없는 방: 다른 노드에 있으면 그 노드로 (248 §5-5). 드레인 중에도 들어가기는 받는다
+        if (cluster != null && canMove(st, hop)) {
+            flushDb();
+            String node = cluster.store().roomNode(code, cluster.now());
+            if (node != null && !node.equals(cluster.nodeId())) {
+                redirect(c, node, null);
+                return;
+            }
+        }
+        c.send(Messages.error("ROOM_NOT_FOUND"));
+    }
+
+    /** 이 노드에서 처리했으면 true, 방이 이 노드에 없으면 false */
+    private synchronized boolean joinRoomLocked(Client c, State st, String code, Meta meta) throws BadRequest {
         prepare(c, st);
         Waiting host = rooms.get(code);
-        if (host == null || host.client() == c) {
+        if (host == null) {
+            return false;
+        }
+        if (host.client() == c) {
             c.send(Messages.error("ROOM_NOT_FOUND"));
-            return;
+            return true;
         }
         if (!host.version().equals(st.version)) {
             c.send(Messages.error("VERSION_MISMATCH"));
-            return;
+            return true;
         }
         rooms.remove(code);
         State hs = clients.get(host.client());
         if (hs != null) {
             hs.roomCode = null;
         }
+        if (cluster != null) {
+            String node = cluster.nodeId();
+            dbLater.add(() -> cluster.store().releaseRoom(code, node));
+        }
         st.afterLock = start(List.of(host, new Waiting(c, host.difficulty(), meta, st.version, st.account)),
                 host.difficulty(), true);
+        return true;
+    }
+
+    /**
+     * 여러 노드 랜덤 매칭 (248 §5-4). 이 노드에서 기다리는 사람이 있으면 바로 짝, 아니면 DB 대기표:
+     * 가장 오래된 열린 표를 잡아 이 노드 것이면 짝, 다른 노드 것이면 redirect, 없으면 내 표를 넣고 기다린다.
+     */
+    private void findRandomCluster(Client c, State st, int difficulty, Meta meta, String ticket, int hop)
+            throws BadRequest {
+        String key = st.version + "|" + difficulty;
+        Waiting me = new Waiting(c, difficulty, meta, st.version, st.account, null, st.route, hop);
+        if (pairLocked(c, st, key, me, ticket, true)) {
+            return;
+        }
+        flushDb(); // 앞서 뺀 표 지우기가 먼저: 떠난 사람(내 옛 표 포함)의 표를 잡지 않게
+        ClusterStore store = cluster.store();
+        String node = cluster.nodeId();
+        long now = cluster.now();
+        if (draining) {
+            moveAway(me); // 다른 노드의 열린 표로, 없으면 게이트웨이로
+            return;
+        }
+        ClusterStore.Scope scope = canMove(st, hop) ? ClusterStore.Scope.ANY : ClusterStore.Scope.SELF;
+        String mine = token();
+        for (int i = 0; i < TAKE_TRIES; i++) {
+            ClusterStore.Ticket t = store.takeOrPut(key, mine, node, true, scope, now);
+            if (t == null) {
+                enqueueLocked(c, st, key, new Waiting(c, difficulty, meta, st.version, st.account, mine, st.route,
+                        hop));
+                return;
+            }
+            if (!t.node().equals(node)) {
+                redirect(c, t.node(), t.ticket());
+                return;
+            }
+            if (pairLocked(c, st, key, me, t.ticket(), false)) {
+                return;
+            }
+            // 이 노드 표인데 기다리는 사람이 없다 (떠났고 지우기가 아직 안 됐다)
+            store.removeTicket(t.ticket());
+        }
+        c.send(Messages.error("SERVER_BUSY"));
+    }
+
+    /**
+     * 잠금 안: 이 노드 대기열(key)에서 짝을 찾아 판을 연다. ticket이 있으면 그 표의 사람을 먼저,
+     * anyLocal이면 그 밖에 이 노드에서 기다리는 아무나. prepare(대기·방·판에서 빼기)는 anyLocal(처음 부를 때)만.
+     */
+    private synchronized boolean pairLocked(Client c, State st, String key, Waiting me, String ticket,
+            boolean anyLocal) throws BadRequest {
+        if (anyLocal) {
+            prepare(c, st);
+        }
+        if (draining || !stillIdle(c, st)) {
+            return false;
+        }
+        Deque<Waiting> q = queues.get(key);
+        if (q == null) {
+            return false;
+        }
+        Waiting other = null;
+        if (ticket != null) {
+            other = q.stream().filter(w -> ticket.equals(w.ticket()) && w.client() != c).findFirst().orElse(null);
+        }
+        if (other == null && anyLocal) {
+            other = q.stream().filter(w -> w.client() != c).findFirst().orElse(null);
+        }
+        if (other == null) {
+            return false;
+        }
+        pairWithWaiting(q, key, other, me, st);
+        return true;
+    }
+
+    /** 잠금 안: 기다리던 other(자리 0)와 me를 짝짓는다. other의 표는 잠금 밖에서 지운다 */
+    private void pairWithWaiting(Deque<Waiting> q, String key, Waiting other, Waiting me, State st) {
+        q.remove(other);
+        if (q.isEmpty()) {
+            queues.remove(key);
+        }
+        State os = clients.get(other.client());
+        if (os != null) {
+            os.queueKey = null;
+            os.ticket = null;
+        }
+        removeTicketLater(other.ticket());
+        st.afterLock = start(List.of(other, me), other.difficulty(), false);
+    }
+
+    /** 잠금 안: DB에 넣은 표로 이 노드 대기열에 선다. 그사이 떠났거나 드레인이 시작됐으면 표를 지운다 */
+    private synchronized void enqueueLocked(Client c, State st, String key, Waiting me) {
+        if (!stillIdle(c, st) || !Objects.equals(st.account, me.account()) || draining) {
+            removeTicketLater(me.ticket());
+            if (draining && clients.get(c) == st) {
+                refuseDraining(c, st, me.hop());
+            }
+            return;
+        }
+        Deque<Waiting> q = queues.computeIfAbsent(key, k -> new ArrayDeque<>());
+        Waiting other = q.peekFirst();
+        if (other != null) {
+            // 둘이 동시에 표를 넣은 경합: 같은 노드면 바로 짝
+            removeTicketLater(me.ticket());
+            pairWithWaiting(q, key, other, me, st);
+            return;
+        }
+        q.addLast(me);
+        st.queueKey = key;
+        st.ticket = me.ticket();
+    }
+
+    /** 연결이 살아 있고 대기·방·판에 없다 */
+    private boolean stillIdle(Client c, State st) {
+        return clients.get(c) == st && st.match == null && st.queueKey == null && st.roomCode == null
+                && st.account != null;
+    }
+
+    private boolean canMove(State st, int hop) {
+        return cluster != null && st.route && hop < cluster.maxHops();
+    }
+
+    /** 이 요청은 그 노드에서 다시 (node "" = 게이트웨이 /ws) */
+    private static void redirect(Client c, String node, String ticket) {
+        Map<String, Object> m = Messages.msg("redirect", "node", node);
+        if (ticket != null) {
+            m.put("ticket", ticket);
+        }
+        log.info("redirect to {}", node.isEmpty() ? "gateway" : node);
+        c.send(m);
+    }
+
+    /** 드레인 중 새 대기·방: 옮길 수 있으면 게이트웨이로(드레인 안 한 노드), 아니면 DRAINING */
+    private void refuseDraining(Client c, State st, int hop) {
+        if (canMove(st, hop)) {
+            redirect(c, "", null);
+        } else {
+            c.send(Messages.error("DRAINING"));
+        }
+    }
+
+    /**
+     * 드레인 시작 (248 §8-1): 새 랜덤 대기·새 방을 받지 않는다. 이 노드에서 기다리던 랜덤 대기는 다른 노드로 보내고
+     * (옛 클라이언트는 DRAINING), 판 밖 연결에 draining을 알린다. 판·재접속·결과·방 들어가기는 그대로.
+     */
+    public DrainStatus startDrain(long resultWindowMs) {
+        List<Waiting> moved = new ArrayList<>();
+        List<Client> notify = new ArrayList<>();
+        synchronized (this) {
+            draining = true;
+            for (Deque<Waiting> q : queues.values()) {
+                moved.addAll(q);
+            }
+            queues.clear();
+            for (Waiting w : moved) {
+                State ws = clients.get(w.client());
+                if (ws != null) {
+                    ws.queueKey = null;
+                    ws.ticket = null;
+                }
+                removeTicketLater(w.ticket());
+            }
+            for (Map.Entry<Client, State> e : clients.entrySet()) {
+                State s = e.getValue();
+                if (s.match == null && s.route && moved.stream().noneMatch(w -> w.client() == e.getKey())) {
+                    notify.add(e.getKey());
+                }
+            }
+        }
+        flushDb();
+        for (Waiting w : moved) {
+            moveAway(w);
+        }
+        if (cluster != null) {
+            for (Client c : notify) {
+                c.send(Messages.msg("draining", "node", cluster.nodeId()));
+            }
+        }
+        log.info("drain started: {} waiting moved, {} matches", moved.size(), matches.size());
+        return drainStatus(resultWindowMs);
+    }
+
+    /** 드레인으로 대기열에서 뺀 사람: 다른 노드의 열린 표로, 없으면 게이트웨이로, 옛 클라이언트는 DRAINING */
+    private void moveAway(Waiting w) {
+        if (cluster == null || !w.route() || w.hop() >= cluster.maxHops()) {
+            w.client().send(Messages.error("DRAINING"));
+            return;
+        }
+        String key = w.version() + "|" + w.difficulty();
+        ClusterStore.Ticket t = null;
+        try {
+            t = cluster.store().takeOrPut(key, null, cluster.nodeId(), false, ClusterStore.Scope.OTHERS,
+                    cluster.now());
+        } catch (RuntimeException e) {
+            log.warn("cluster store: {}", e.toString());
+        }
+        if (t != null) {
+            redirect(w.client(), t.node(), t.ticket());
+        } else {
+            redirect(w.client(), "", null);
+        }
+    }
+
+    /** 드레인 끝 (배포를 그만둘 때) */
+    public DrainStatus stopDrain(long resultWindowMs) {
+        draining = false;
+        log.info("drain stopped");
+        return drainStatus(resultWindowMs);
+    }
+
+    public boolean draining() {
+        return draining;
+    }
+
+    public synchronized DrainStatus drainStatus(long resultWindowMs) {
+        int waiting = queues.values().stream().mapToInt(Deque::size).sum();
+        return new DrainStatus(nodeId(), draining, matches.size(), economy.book().openCount(resultWindowMs),
+                rooms.size(), waiting, clients.size());
+    }
+
+    /**
+     * 여러 노드 살려 두기 (248 §5-3, 주기 sweep-ms): 이 노드에서 같은 키로 둘 이상 기다리면 짝(경합으로 둘 다 표를 넣은 경우),
+     * DB 줄 살려 두기·잡혀 간 표 다시 열기·남은 줄 치우기, 늦게 온 기다리는 사람은 다른 노드의 더 오래된 표로 옮긴다.
+     */
+    public void sweep() {
+        if (cluster == null) {
+            return;
+        }
+        List<Runnable> after = new ArrayList<>();
+        List<String> tickets = new ArrayList<>();
+        List<String> codes;
+        List<Waiting> movable = new ArrayList<>();
+        synchronized (this) {
+            if (!draining) {
+                for (var it = queues.entrySet().iterator(); it.hasNext();) {
+                    Map.Entry<String, Deque<Waiting>> e = it.next();
+                    Deque<Waiting> q = e.getValue();
+                    while (q.size() >= 2) {
+                        Waiting first = q.pollFirst();
+                        Waiting second = q.pollFirst();
+                        for (Waiting w : List.of(first, second)) {
+                            State ws = clients.get(w.client());
+                            if (ws != null) {
+                                ws.queueKey = null;
+                                ws.ticket = null;
+                            }
+                            removeTicketLater(w.ticket());
+                        }
+                        after.add(start(List.of(first, second), first.difficulty(), false));
+                    }
+                    if (q.isEmpty()) {
+                        it.remove();
+                    }
+                }
+            }
+            for (Deque<Waiting> q : queues.values()) {
+                for (Waiting w : q) {
+                    tickets.add(w.ticket());
+                    if (w.route() && w.hop() < cluster.maxHops()) {
+                        movable.add(w);
+                    }
+                }
+            }
+            codes = new ArrayList<>(rooms.keySet());
+        }
+        for (Runnable r : after) {
+            r.run();
+        }
+        flushDb();
+        ClusterStore store = cluster.store();
+        long now = cluster.now();
+        try {
+            store.heartbeat(cluster.nodeId(), tickets, codes, now, cluster.claimTimeoutMs(), ORPHAN_MS);
+            if (!draining) {
+                for (Waiting w : movable) {
+                    ClusterStore.Ticket t = store.moveTo(w.version() + "|" + w.difficulty(), w.ticket(),
+                            cluster.nodeId(), false, now);
+                    if (t != null) {
+                        moveWaiting(w, t);
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("cluster sweep: {}", e.toString());
+        }
+    }
+
+    /** sweep: 표를 바꾼 기다리는 사람을 그 노드로 보낸다 (그사이 짝이 됐거나 떠났으면 잡은 표는 시간이 지나 다시 열린다) */
+    private void moveWaiting(Waiting w, ClusterStore.Ticket t) {
+        synchronized (this) {
+            State ws = clients.get(w.client());
+            Deque<Waiting> q = ws == null || ws.queueKey == null ? null : queues.get(ws.queueKey);
+            if (q == null || !q.remove(w)) {
+                return;
+            }
+            if (q.isEmpty()) {
+                queues.remove(ws.queueKey);
+            }
+            ws.queueKey = null;
+            ws.ticket = null;
+        }
+        redirect(w.client(), t.node(), t.ticket());
     }
 
     private synchronized void cancel(Client c, State st) {
         detachWaiting(c, st);
+    }
+
+    private synchronized void prepareLocked(Client c, State st) throws BadRequest {
+        prepare(c, st);
     }
 
     /** 요청 전: hello 확인, 한 연결 = 한 가지 (대기·방·판에서 먼저 뺀다). */
@@ -443,9 +899,29 @@ public class Lobby {
             }
             st.queueKey = null;
         }
+        forgetTicket(st);
         if (st.roomCode != null) {
-            rooms.remove(st.roomCode);
+            String code = st.roomCode;
+            rooms.remove(code);
             st.roomCode = null;
+            if (cluster != null) {
+                String node = cluster.nodeId();
+                dbLater.add(() -> cluster.store().releaseRoom(code, node));
+            }
+        }
+    }
+
+    /** 잠금 안: 이 연결의 DB 대기표를 잠금 밖에서 지우게 */
+    private void forgetTicket(State st) {
+        if (st.ticket != null) {
+            removeTicketLater(st.ticket);
+            st.ticket = null;
+        }
+    }
+
+    private void removeTicketLater(String ticket) {
+        if (ticket != null && cluster != null) {
+            dbLater.add(() -> cluster.store().removeTicket(ticket));
         }
     }
 
@@ -472,8 +948,12 @@ public class Lobby {
                 st.seat = s; // seat 먼저: 잠금 없이 읽는 relay가 새 판 + 옛 자리를 보지 않게 (25 §2)
                 st.match = match;
             }
-            cs[s].send(Messages.msg("matched", "match_id", id, "token", tokens[s], "player", s,
-                    "config", config, "delay", delay));
+            Map<String, Object> matched = Messages.msg("matched", "match_id", id, "token", tokens[s], "player", s,
+                    "config", config, "delay", delay);
+            if (cluster != null) {
+                matched.put("node", cluster.nodeId()); // 판 노드: 재접속·판 결과가 여기로 (248 §4-3)
+            }
+            cs[s].send(matched);
         }
         List<String> accs = List.of(seats.get(0).account(), seats.get(1).account());
         List<Client> clientsOf = List.of(cs);

@@ -159,6 +159,32 @@ public final class MatchBook {
         return entries.size();
     }
 
+    /**
+     * 끝나지 않은 판 보상 (248 §4-5 드레인): 시작한 지 windowMs 안이고, 계정이 있는 자리 중 보상을 아직 안 받은
+     * (보류·되돌림·판 나가기가 아닌) 자리가 있는 판 수. 이 노드를 다시 켜면 이 판들의 결과를 받을 수 없다.
+     */
+    public int openCount(long windowMs) {
+        long now = nowMs.getAsLong();
+        int n = 0;
+        for (Entry e : entries.values()) {
+            if (expired(e) || now - e.startedMs >= windowMs) {
+                continue;
+            }
+            boolean open = false;
+            synchronized (e) {
+                for (int s = 0; s < e.seats.length && !open; s++) {
+                    Seat seat = e.seats[s];
+                    boolean left = e.log != null && e.log.isLeft(s);
+                    open = seat.account != null && seat.reward == null && !seat.held && !seat.revoked && !left;
+                }
+            }
+            if (open) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     private boolean expired(Entry e) {
         return nowMs.getAsLong() - e.startedMs >= ttlMs;
     }
