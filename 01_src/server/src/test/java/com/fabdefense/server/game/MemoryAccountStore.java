@@ -14,6 +14,11 @@ public final class MemoryAccountStore implements AccountStore {
     public final Map<String, String> purchases = new HashMap<>();
     /** 시험: 거래 조회가 늘 없음 (확인과 저장 사이에 다른 계정이 넣은 경우를 흉내, 215 §6-5) */
     public boolean hidePurchases;
+    /** 거래 id → 결제 줄 (246 §2-1) */
+    public final Map<String, StoredPurchase> purchaseRows = new HashMap<>();
+    /** 환불 횟수 (246 §2-2) */
+    public final Map<String, Integer> refunds = new HashMap<>();
+    public final Map<String, Long> iapState = new HashMap<>();
 
     /** 지운 계정 id (240 §2) */
     public final java.util.Set<String> deleted = new java.util.HashSet<>();
@@ -39,6 +44,8 @@ public final class MemoryAccountStore implements AccountStore {
         flags.remove(id);
         flagReasons.remove(id);
         purchases.replaceAll((k, v) -> v.equals(id) ? DELETED_ACCOUNT : v);
+        purchaseRows.replaceAll((k, r) -> r.account().equals(id) ? withAccount(r, DELETED_ACCOUNT) : r);
+        refunds.remove(id);
         deleted.add(id);
         return new Deletion(true, tokens);
     }
@@ -89,7 +96,11 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized boolean addPurchase(String receipt, String accountId, String product, long at) {
-        return purchases.putIfAbsent(receipt, accountId) == null;
+        if (purchases.putIfAbsent(receipt, accountId) != null) {
+            return false;
+        }
+        purchaseRows.put(receipt, new StoredPurchase(receipt, accountId, product, at, null, null, null, null));
+        return true;
     }
 
     @Override
@@ -99,7 +110,7 @@ public final class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey,
-            String product) {
+            String product, String items) {
         if (purchases.containsKey(txKey)) {
             return false;
         }
@@ -111,8 +122,87 @@ public final class MemoryAccountStore implements AccountStore {
             throw new IllegalStateException("deleted account");
         }
         purchases.put(txKey, id);
+        purchaseRows.put(txKey, new StoredPurchase(txKey, id, product, now,
+                items != null && items.length() <= 4000 ? items : null, null, null, null));
         profiles.put(id, new StoredProfile(rev, data));
         return true;
+    }
+
+    private static StoredPurchase withAccount(StoredPurchase r, String account) {
+        return new StoredPurchase(r.receipt(), account, r.product(), r.at(), r.items(), r.revokedAt(), r.revokeReason(),
+                r.revokeDetail());
+    }
+
+    @Override
+    public synchronized StoredPurchase purchase(String txKey) {
+        StoredPurchase r = purchaseRows.get(txKey);
+        if (r == null && purchases.containsKey(txKey)) {
+            // 시험이 purchases에 바로 넣은 줄
+            r = new StoredPurchase(txKey, purchases.get(txKey), "", 0, null, null, null, null);
+        }
+        return r;
+    }
+
+    @Override
+    public synchronized List<StoredPurchase> purchasesOf(String account, int limit) {
+        return purchaseRows.values().stream().filter(r -> r.account().equals(account))
+                .sorted(java.util.Comparator.comparingLong(StoredPurchase::at).reversed()
+                        .thenComparing(StoredPurchase::receipt))
+                .limit(Math.max(0, limit)).toList();
+    }
+
+    @Override
+    public synchronized boolean putProfileWithRevoke(String id, long rev, String data, long now, String txKey,
+            boolean revoke, String reason, String detail) {
+        StoredPurchase r = purchase(txKey);
+        if (r == null || !r.account().equals(id) || (r.revokedAt() == null) != revoke) {
+            return false;
+        }
+        StoredProfile old = profiles.get(id);
+        if (old != null && old.rev() >= rev) {
+            throw new IllegalStateException("profile rev conflict");
+        }
+        profiles.put(id, new StoredProfile(rev, data));
+        purchaseRows.put(txKey, revoke
+                ? new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), now, reason, detail)
+                : new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), null, null, null));
+        return true;
+    }
+
+    @Override
+    public synchronized boolean markPurchaseRevoked(String txKey, long now, String reason) {
+        StoredPurchase r = purchase(txKey);
+        if (r == null || r.revokedAt() != null) {
+            return false;
+        }
+        purchaseRows.put(txKey, new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), now,
+                reason, null));
+        return true;
+    }
+
+    @Override
+    public synchronized int addRefund(String account, int delta, long now) {
+        if (deleted.contains(account)) {
+            return 0;
+        }
+        int n = Math.max(0, refunds.getOrDefault(account, 0) + delta);
+        refunds.put(account, n);
+        return n;
+    }
+
+    @Override
+    public synchronized int refundCount(String account) {
+        return refunds.getOrDefault(account, 0);
+    }
+
+    @Override
+    public synchronized Long iapCursor(String name) {
+        return iapState.get(name);
+    }
+
+    @Override
+    public synchronized void setIapCursor(String name, long value) {
+        iapState.put(name, value);
     }
 
     public final List<StoredMail> mails = new ArrayList<>();
