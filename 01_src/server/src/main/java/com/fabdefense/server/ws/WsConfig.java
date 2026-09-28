@@ -11,6 +11,7 @@ import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.AppleReceiptVerifier;
 import com.fabdefense.server.econ.FakeReceiptVerifier;
 import com.fabdefense.server.econ.GoogleReceiptVerifier;
+import com.fabdefense.server.econ.GoogleVoidedPoller;
 import com.fabdefense.server.econ.IapProperties;
 import com.fabdefense.server.econ.ReceiptVerifier;
 import com.fabdefense.server.econ.StoreCatalog;
@@ -113,10 +114,12 @@ public class WsConfig implements WebSocketConfigurer {
 
     @Bean
     public Economy economy() {
-        return new Economy(accountStore(), metaData(), new SecureRandom(),
+        Economy e = new Economy(accountStore(), metaData(), new SecureRandom(),
                 System::currentTimeMillis,
                 GodotReplayVerifier.fromConfig(econ.godotBin(), Path.of(econ.clientDir()), econ.verifyTimeoutMs()),
                 receiptVerifier(), verifyExecutor(), econ, audit);
+        e.setRefundReviewThreshold(iap.refundReviewThreshold());
+        return e;
     }
 
     /** 판 보상 뒤 재생 일꾼 (224 §4-2) */
@@ -132,12 +135,39 @@ public class WsConfig implements WebSocketConfigurer {
     @Bean
     public ReceiptVerifier receiptVerifier() {
         checkFakeReceipts(env.acceptsProfiles(Profiles.of("prod")), econ.fakeReceipts());
-        StoreCatalog catalog = StoreCatalog.load(Path.of(econ.dataDir()));
-        GoogleReceiptVerifier google = GoogleReceiptVerifier.fromProperties(iap, catalog);
+        GoogleReceiptVerifier google = googleReceiptVerifier();
         log.info("결제 검증: 가짜 영수증 {}, 애플 번들 {} 환경 {}, 구글 {} ({})", econ.fakeReceipts() ? "켬" : "끔",
                 iap.appleBundleId(), iap.appleEnvironments(), iap.googlePackage(), google.ready() ? "준비됨" : "키 없음");
-        return new StoreReceiptVerifier(new FakeReceiptVerifier(econ.fakeReceipts()),
-                AppleReceiptVerifier.fromProperties(iap, catalog), google, catalog);
+        return new StoreReceiptVerifier(new FakeReceiptVerifier(econ.fakeReceipts()), appleReceiptVerifier(), google,
+                storeCatalog());
+    }
+
+    @Bean
+    public StoreCatalog storeCatalog() {
+        return StoreCatalog.load(Path.of(econ.dataDir()));
+    }
+
+    /** 애플 JWS 확인: 영수증과 서버 알림(246 §8)이 같이 쓴다 */
+    @Bean
+    public AppleReceiptVerifier appleReceiptVerifier() {
+        return AppleReceiptVerifier.fromProperties(iap, storeCatalog());
+    }
+
+    /** 구글 Publisher API: 영수증 확인과 무효 구매 조회(246 §9)가 같은 서비스 계정·접근 토큰을 쓴다 */
+    @Bean
+    public GoogleReceiptVerifier googleReceiptVerifier() {
+        return GoogleReceiptVerifier.fromProperties(iap, storeCatalog());
+    }
+
+    /** 구글 무효 구매 주기 조회 (246 §9). 키가 없거나 간격 0이면 꺼짐 */
+    @Bean(destroyMethod = "close")
+    public GoogleVoidedPoller googleVoidedPoller() {
+        GoogleReceiptVerifier google = googleReceiptVerifier();
+        GoogleVoidedPoller p = new GoogleVoidedPoller(google.ready() ? google::voidedPage : null, economy(),
+                accountStore(), System::currentTimeMillis, iap.googleVoidedPollMs());
+        log.info("구글 무효 구매 조회: {}", p.scheduled() ? "켬 " + iap.googleVoidedPollMs() / 60000 + "분마다"
+                : google.ready() ? "끔 (간격 0)" : "끔 (서비스 계정 없음)");
+        return p;
     }
 
     /** 운영에서 가짜 영수증 금지 (215 §6-6) */

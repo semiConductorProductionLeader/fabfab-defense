@@ -55,7 +55,45 @@ public interface AccountStore {
      * 결제 지급 (215 §6-5): 거래 기록과 프로필 저장을 한 트랜잭션으로. 거래 키가 이미 있으면 둘 다 하지 않고 false.
      * 프로필 rev가 맞지 않으면(저장된 rev ≥ rev) 둘 다 되돌리고 IllegalStateException.
      */
-    boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product);
+    default boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product) {
+        return putProfileWithPurchase(id, rev, data, now, txKey, product, null);
+    }
+
+    /** 위와 같고 지급 항목 JSON도 거래 줄에 (246 §2-1). items null = 없음 */
+    boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product,
+            String items);
+
+    /** 결제 거래 한 줄 (246 §2-1). revokedAt null = 살아 있음 */
+    record StoredPurchase(String receipt, String account, String product, long at, String items, Long revokedAt,
+            String revokeReason, String revokeDetail) {
+    }
+
+    /** 거래 키의 결제 줄. 없으면 null */
+    StoredPurchase purchase(String txKey);
+
+    /** 계정의 결제 줄, 최근 것부터 limit개 */
+    List<StoredPurchase> purchasesOf(String account, int limit);
+
+    /**
+     * 프로필 조건부 저장 + 결제 줄 회수/되돌림 한 트랜잭션 (246 §2-4). revoke: 그 계정의 살아 있는 줄만 회수 표시.
+     * !revoke: 회수된 줄만 표시를 푼다. 줄이 안 바뀌면 둘 다 안 하고 false. rev가 맞지 않으면 되돌리고 IllegalStateException
+     */
+    boolean putProfileWithRevoke(String id, long rev, String data, long now, String txKey, boolean revoke,
+            String reason, String detail);
+
+    /** 프로필 없이 줄만 회수 표시 (지운 계정). 이미 회수면 false */
+    boolean markPurchaseRevoked(String txKey, long now, String reason);
+
+    /** 환불 횟수 += delta (0 아래로 안 감), 새 값. 계정 표시 count는 그대로 (246 §2-2) */
+    int addRefund(String account, int delta, long now);
+
+    /** 환불 횟수 (없으면 0) */
+    int refundCount(String account);
+
+    /** 결제 쪽 상태 값 (구글 무효 구매 커서, 246 §2-3). 없으면 null */
+    Long iapCursor(String name);
+
+    void setIapCursor(String name, long value);
 
     /** 운영자 우편 (179 §3). target null = 모두. title·body·items는 JSON 글자. expires 0 = 기한 없음 (유닉스 초) */
     record StoredMail(long id, String target, String title, String body, String items, long at, long expires) {

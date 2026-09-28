@@ -16,7 +16,9 @@ static func currency(p: Profile, wafers: int = 0) -> Array:
 
 ## 위 재화 줄의 수 (191 §2-1): 10만 아래는 쉼표 묶음, 위는 K·M·B로 줄여 쓴다. 내림이라 가진 것보다 크게 보이지 않는다
 static func short_amount(n: int) -> String:
-	n = maxi(0, n)
+	# 환불 회수로 음수가 된 잔액도 감추지 않는다 (246 §4-2): "-1,200", "-1.2M"
+	if n < 0:
+		return "-" + short_amount(-n)
 	if n < 100000:
 		return _grouped(n)
 	for unit in [[1000000000, "B"], [1000000, "M"], [1000, "K"]]:
@@ -254,11 +256,11 @@ static func upgrade_button(p: Profile, meta: MetaDefs, defs: Defs, unit_id: Stri
 	var state := READY
 	if c.is_empty():
 		state = MAX
-	elif p.card_count(unit_id) < c["cards"]:
+	elif UnitUpgrade.lacks(p.card_count(unit_id), c["cards"]):
 		state = NO_CARDS
-	elif p.cores < c["cores"]:
+	elif UnitUpgrade.lacks(p.cores, c["cores"]):
 		state = NO_CORES
-	elif p.gold < c["gold"]:
+	elif UnitUpgrade.lacks(p.gold, c["gold"]):
 		state = NO_GOLD
 	return {"state": state, "cost": c}
 

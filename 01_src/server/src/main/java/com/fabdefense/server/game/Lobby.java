@@ -108,6 +108,22 @@ public class Lobby {
         this.timers = timers;
         this.accounts = accounts;
         this.economy = economy;
+        if (economy != null) {
+            economy.onProfilePush(this::pushProfile);
+        }
+    }
+
+    /** 이 계정으로 로그인한 연결 모두에 (환불 회수 뒤 프로필, 246 §7). 로비 잠금 없이 */
+    public void pushProfile(String account, Map<String, Object> msg) {
+        for (Map.Entry<Client, State> e : clients.entrySet()) {
+            if (account.equals(e.getValue().account)) {
+                try {
+                    e.getKey().send(msg);
+                } catch (RuntimeException ex) {
+                    log.debug("profile push failed", ex);
+                }
+            }
+        }
     }
 
     public void handle(Client c, JsonNode m) {

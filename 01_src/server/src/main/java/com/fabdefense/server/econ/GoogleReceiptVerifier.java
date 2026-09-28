@@ -169,6 +169,29 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
         }
     }
 
+    /** 무효 구매 한 쪽 (246 §9): 성공한 응답 JSON. 키 없음·토큰 못 받음·HTTP 오류는 IOException */
+    public JsonNode voidedPage(long startMs, long endMs, String pageToken) throws IOException, InterruptedException {
+        if (credentials == null) {
+            throw new IOException("no service account");
+        }
+        String bearer = accessToken();
+        if (bearer == null) {
+            throw new IOException("no access token");
+        }
+        String url = apiBase + "/androidpublisher/v3/applications/" + enc(packageName)
+                + "/purchases/voidedpurchases?startTime=" + startMs + "&endTime=" + endMs + "&maxResults=1000"
+                + (pageToken == null ? "" : "&token=" + enc(pageToken));
+        HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(timeout)
+                .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() == 401) {
+            forgetToken();
+        }
+        if (res.statusCode() != 200) {
+            throw new IOException("voided purchases HTTP " + res.statusCode() + ": " + abbreviate(res.body()));
+        }
+        return JSON.readTree(res.body());
+    }
+
     /** ProductPurchase 응답 판정 */
     private Verdict judge(JsonNode p, String token, String storeId) {
         // 상품은 주소가 정하지만, 응답에 다른 상품·여러 개가 오면 받지 않는다 (최종 리뷰 M1 — 여러 개 사도 한 번만 주게 되므로)
@@ -259,7 +282,7 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
         return s == null ? "" : s.length() > 300 ? s.substring(0, 300) + "…" : s;
     }
 
-    static String sha256(String s) {
+    public static String sha256(String s) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

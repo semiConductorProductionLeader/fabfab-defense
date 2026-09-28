@@ -141,7 +141,15 @@ docker compose exec -T server sh -c 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" lo
 - **운영자 우편** (179): `docker compose exec -T server /app/send_mail.sh /dev/stdin < 우편.json` — 한 노드에서만 (DB에 쓴다).
 - **계정 삭제 요청** (240): `docker compose exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'`. 요청 메일 주소로 확인 답장을 받은 뒤 지우고, 7일 안에 끝냈다고 답장한다.
 - **애플 토큰 폐기** (244): 노드마다 `secrets/apple_signin.p8` (`chmod 644`) → 배포 또는 `docker compose up -d`. 로그 `애플 토큰 폐기: 켬`.
-- **환불 회수** (246): 앱스토어 커넥트의 App Store Server Notifications URL은 `https://api.<도메인>/iap/apple/notifications` (버전 2) — 게이트웨이가 노드 묶음으로 넘긴다.
+- **환불 회수** (246): 애플은 앱스토어 커넥트 → 앱 → 앱 정보 → App Store Server Notifications에서 **Production·Sandbox 서버 URL 모두** `https://api.<도메인>/iap/apple/notifications`, **버전 2** — 게이트웨이가 노드 묶음으로 넘긴다. 확인: 샌드박스 환불 또는 "테스트 알림" 뒤 로그 `apple notification TEST`. 구글은 서버가 `IAP_GOOGLE_VOIDED_POLL_MS`(기본 3시간)마다 무효 구매를 조회한다 — 로그 `구글 무효 구매 조회: 켬`, `google voided poll: n voided`. **노드가 둘 이상이면 조회는 n1만** (다른 노드 `.env`는 `IAP_GOOGLE_VOIDED_POLL_MS=0`, 250 §3-1). 회수는 `purchase revoked …`, 같은 계정 환불이 3번을 넘으면 `refund review …` 경고(자동 정지 없음 — 보고 판단).
+  운영자 도구 (한 노드에서, 토큰은 컨테이너 환경에 있다 — 명령줄에 나오지 않게 `sh -c` 안에서 쓴다):
+  ```bash
+  A='docker compose exec -T server sh -c'
+  $A 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" "localhost:8080/admin/purchases?account=<계정 ID>"'       # 결제·회수·환불 횟수
+  $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -d "{\"tx\":\"<거래 키>\",\"reason\":\"chargeback\"}" localhost:8080/admin/purchases/revoke'
+  $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -d "{\"tx\":\"<거래 키>\"}" localhost:8080/admin/purchases/restore'
+  $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/purchases/google-poll'  # 구글 조회 곧바로
+  ```
 - **정식 출시 뒤**: 노드마다 `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → 배포.
 - **드레인만 풀기** (배포를 멈췄을 때): `docker compose exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/drain'`.
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.

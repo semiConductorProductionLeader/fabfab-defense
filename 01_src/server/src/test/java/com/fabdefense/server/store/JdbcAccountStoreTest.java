@@ -360,4 +360,87 @@ class JdbcAccountStoreTest {
         assertEquals(0, store.addMail("A", "t", "b", "[]", 14, 0));
         assertEquals(1, store.mailsFor("A", 0).size());
     }
+    /** 246 §2: 지급 항목·회수 표시·되돌림 */
+    @Test
+    void purchaseRowsRevokeAndRestore() {
+        assertTrue(store.putProfile("A", 1, "{}", 1));
+        assertTrue(store.putProfileWithPurchase("A", 2, "{\"d\":120}", 5, "apple:1", "diamonds_s", "[{\"kind\":\"diamonds\"}]"));
+        assertTrue(store.putProfileWithPurchase("A", 3, "{\"d\":240}", 6, "apple:2", "diamonds_s"));
+        AccountStore.StoredPurchase p = store.purchase("apple:1");
+        assertEquals(new AccountStore.StoredPurchase("apple:1", "A", "diamonds_s", 5, "[{\"kind\":\"diamonds\"}]", null,
+                null, null), p);
+        assertNull(store.purchase("apple:2").items());
+        assertNull(store.purchase("nope"));
+        assertEquals(List.of("apple:2", "apple:1"),
+                store.purchasesOf("A", 10).stream().map(AccountStore.StoredPurchase::receipt).toList(), "최근 것부터");
+        assertEquals(1, store.purchasesOf("A", 1).size());
+
+        assertFalse(store.putProfileWithRevoke("B", 4, "{}", 7, "apple:1", true, "r", "{}"), "다른 계정의 줄");
+        assertThrows(IllegalStateException.class,
+                () -> store.putProfileWithRevoke("A", 3, "{}", 7, "apple:1", true, "r", "{}"), "rev가 안 맞으면 예외");
+        assertNull(store.purchase("apple:1").revokedAt(), "예외면 줄도 되돌린다");
+        assertFalse(store.putProfileWithRevoke("A", 4, "{}", 7, "apple:1", false, null, null), "살아 있는 줄은 되돌림 없음");
+        assertTrue(store.putProfileWithRevoke("A", 4, "{\"d\":120}", 7, "apple:1", true, "apple_refund", "{\"x\":1}"));
+        p = store.purchase("apple:1");
+        assertEquals(7L, p.revokedAt());
+        assertEquals("apple_refund", p.revokeReason());
+        assertEquals("{\"x\":1}", p.revokeDetail());
+        assertEquals(new StoredProfile(4, "{\"d\":120}"), store.loadProfile("A"));
+        assertFalse(store.putProfileWithRevoke("A", 5, "{}", 8, "apple:1", true, "r", "{}"), "두 번 회수 안 됨");
+        assertEquals(4, store.loadProfile("A").rev(), "프로필도 그대로");
+        assertTrue(store.putProfileWithRevoke("A", 5, "{\"d\":240}", 9, "apple:1", false, null, null));
+        assertNull(store.purchase("apple:1").revokedAt());
+        assertNull(store.purchase("apple:1").revokeDetail());
+
+        assertTrue(store.markPurchaseRevoked("apple:2", 10, "apple_refund"));
+        assertFalse(store.markPurchaseRevoked("apple:2", 11, "apple_refund"));
+        assertEquals(10L, store.purchase("apple:2").revokedAt());
+    }
+
+    /** 246 §2-2·§2-3: 환불 횟수는 표시 count와 따로, 커서 */
+    @Test
+    void refundCountAndCursor() {
+        assertEquals(0, store.refundCount("A"));
+        assertEquals(0, store.addRefund("A", -1, 1), "0 아래로 안 감·줄을 만들지 않음");
+        assertEquals(1, store.addRefund("A", 1, 2));
+        assertEquals(0, store.flagCount("A"), "판 보상 보류 표시는 그대로");
+        assertEquals(2, store.addRefund("A", 1, 3));
+        store.addFlag("A", "mismatch", 4);
+        assertEquals(1, store.flagCount("A"));
+        assertEquals(2, store.refundCount("A"));
+        assertEquals(1, store.addRefund("A", -1, 5));
+        store.addFlag("B", "mismatch", 4);
+        assertEquals(1, store.addRefund("B", 1, 5));
+        assertEquals(1, store.flagCount("B"));
+
+        assertNull(store.iapCursor("c"));
+        store.setIapCursor("c", 5);
+        store.setIapCursor("c", 7);
+        assertEquals(7L, store.iapCursor("c"));
+
+        assertTrue(store.createAccount("A", "h", 1));
+        store.deleteAccount("A", 9);
+        assertEquals(0, store.refundCount("A"));
+        assertEquals(0, store.addRefund("A", 1, 10), "지운 계정에는 줄을 만들지 않는다");
+    }
+
+    @Test
+    void addsRefundColumnsToOldSchema() throws Exception {
+        DataSource old = newDataSource();
+        try (var c = old.getConnection(); var st = c.createStatement()) {
+            st.execute("CREATE TABLE purchases (receipt VARCHAR(200) PRIMARY KEY, account_id VARCHAR(16) NOT NULL, "
+                    + "product VARCHAR(64) NOT NULL, at BIGINT NOT NULL)");
+            st.execute("INSERT INTO purchases VALUES ('apple:9', 'A', 'ad_free', 3)");
+            st.execute("CREATE TABLE account_flags (account_id VARCHAR(16) PRIMARY KEY, count INT NOT NULL, "
+                    + "last_reason VARCHAR(64), updated_at BIGINT NOT NULL)");
+            st.execute("INSERT INTO account_flags VALUES ('A', 2, 'mismatch', 1)");
+        }
+        JdbcAccountStore s = new JdbcAccountStore(old);
+        new JdbcAccountStore(old);
+        assertEquals(new AccountStore.StoredPurchase("apple:9", "A", "ad_free", 3, null, null, null, null),
+                s.purchase("apple:9"));
+        assertEquals(0, s.refundCount("A"), "옛 줄은 0");
+        assertEquals(1, s.addRefund("A", 1, 4));
+        assertEquals(2, s.flagCount("A"));
+    }
 }
