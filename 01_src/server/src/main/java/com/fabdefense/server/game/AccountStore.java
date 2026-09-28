@@ -19,9 +19,15 @@ public interface AccountStore {
 
     /**
      * 계정 삭제 (240 §2): 계정·기기 키·외부 연결·프로필·이탈·개인 우편·재생 줄·표시를 지우고, 구매 기록은 계정 칸을
-     * DELETED_ACCOUNT로 가리고, 지운 id를 남긴다. 한 트랜잭션. 계정이 없었으면 아무것도 안 하고 false
+     * DELETED_ACCOUNT로 가리고, 지운 id를 남긴다. 한 트랜잭션. 계정이 없었으면 아무것도 안 하고 Deletion.NONE.
+     * 지우기 전에 연결 줄을 잠가 애플 리프레시 토큰을 읽어 돌려준다 (244 §4-2)
      */
-    boolean deleteAccount(String id, long now);
+    Deletion deleteAccount(String id, long now);
+
+    /** 계정 삭제 결과 (244 §4-2). appleRefreshTokens: 지운 연결 줄에 있던 애플 리프레시 토큰들 (폐기할 것) */
+    record Deletion(boolean existed, List<String> appleRefreshTokens) {
+        public static final Deletion NONE = new Deletion(false, List.of());
+    }
 
     /** 없으면 null */
     String secretHash(String id);
@@ -75,6 +81,12 @@ public interface AccountStore {
 
     /** 이 계정에 붙은 제공자들 (이름순) */
     List<String> identities(String accountId);
+
+    /** identities.apple_refresh 최대 길이 (244 §4-2) */
+    int MAX_APPLE_REFRESH = 1024;
+
+    /** 애플 연결 줄(provider = apple, subject)에 리프레시 토큰을 쓴다 (244 §4-2). 줄이 없으면(그사이 삭제) false */
+    boolean setAppleRefresh(String subject, String refreshToken);
 
     /** 추가 기기 키 (181 §3). 넣은 뒤 최근 keep개만 남긴다 */
     void addKey(String accountId, String secretHash, long now, int keep);

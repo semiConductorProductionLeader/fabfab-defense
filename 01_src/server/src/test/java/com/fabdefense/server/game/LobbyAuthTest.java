@@ -175,6 +175,8 @@ class LobbyAuthTest {
                 "{'t':'auth','id':1,'op':'link','provider':'facebook','id_token':'x'}",
                 "{'t':'auth','id':1,'op':'link','provider':'google'}",
                 "{'t':'auth','id':1,'op':'link','provider':'google','id_token':'" + "x".repeat(8193) + "'}",
+                "{'t':'auth','id':1,'op':'link','provider':'apple','id_token':'x','auth_code':3}",
+                "{'t':'auth','id':1,'op':'link','provider':'apple','id_token':'x','auth_code':'" + "c".repeat(1025) + "'}",
                 "{'t':'auth','id':1,'op':'switch'}")) {
             a.sent.clear();
             lobby.handle(a, j(bad));

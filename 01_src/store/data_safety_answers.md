@@ -8,7 +8,7 @@
 | 무엇 | 언제 | 서버에 남나 | 코드 |
 |---|---|---|---|
 | 계정 id(서버가 만든 무작위 16자) + 기기 접속 키(서버에는 SHA-256 해시) | 처음 서버에 붙을 때 자동 (게스트) | `accounts`·`account_keys` 표, 계정이 있는 동안 | 서버 `game/Accounts.java`, `store/JdbcAccountStore.java` |
-| 애플·구글 로그인 연결: ID 토큰 → 서버가 서명·`aud`·`nonce` 확인 뒤 **`sub`만** 저장 | 설정·시작 화면에서 연결할 때만 (선택) | `identities` 표 (제공자, sub, 계정 id) | `auth/OidcVerifier.java`(102행 `getSubject`), `auth/SocialLogin.java` |
+| 애플·구글 로그인 연결: ID 토큰 → 서버가 서명·`aud`·`nonce` 확인 뒤 **`sub`** 저장. 애플은 인가 코드를 교환한 **리프레시 토큰**도 (계정 삭제 때 애플에 폐기 요청, 244) | 설정·시작 화면에서 연결할 때만 (선택) | `identities` 표 (제공자, sub, 계정 id, `apple_refresh`) | `auth/OidcVerifier.java`(`getSubject`), `auth/SocialLogin.java`, `auth/AppleTokens.java` |
 | └ 안드로이드 구글 ID 토큰 안의 **이메일·이름·사진 주소** | 안드로이드에서 구글 연결할 때 | **남지 않음** (토큰 확인에만, 저장·로그 없음) | `android_plugins/social_auth/.../FabSocialAuthPlugin.kt`(Credential Manager `GetSignInWithGoogleOption` — 토큰에 이메일이 들어온다) |
 | └ iOS: 애플 로그인은 범위 없음(`requestedScopes = @[]`), 구글은 `openid`만 → 토큰에 이메일 없음 | iOS에서 연결할 때 | — | `ios_plugins/social_auth/src/fab_social_auth.mm` 190·218행 |
 | 게임 진행(재화·유닛·설비·패스·출석·설정 JSON) | 로비·판 결과·구매마다 | `profiles` 표 | `econ/Economy.java`, `ProfileDoc.java` |
@@ -69,7 +69,7 @@
 ## 3. 출시 전에 고칠 것 (막히는 것)
 
 1. **운영 서버 + TLS(`wss://`) + 출시 빌드 서버 주소** — 지금 출시 빌드는 서버 주소가 비어 로그인·온라인 협동·실제 결제가 모두 꺼지고 **가짜 결제로 무료 지급**된다. 서버를 TLS 뒤에 올리고 `fabdefense/network/server_url`에 `wss://…/ws`를 넣어 빌드한다. "전송 중 암호화 = 예"와 방침 §5가 이것을 전제로 한다.
-2. **계정 삭제 (두 스토어 모두 필수)** — **240에서 만듦**: 앱 설정 → 계정 삭제(두 번 확인, 바로 삭제), 사이트 `/delete/`(메일 요청 안내), 운영자 삭제 `DELETE /admin/accounts/{id}`, 구매 기록은 `-deleted-`로 가려 보관. 남은 것: 애플 토큰 폐기(아래 첫 줄, 240 §7-2 이월 — 인가 코드 교환을 하지 않아 폐기할 토큰이 없다), 사이트 올리기(`publish_site.sh`).
+2. **계정 삭제 (두 스토어 모두 필수)** — **240에서 만듦**: 앱 설정 → 계정 삭제(두 번 확인, 바로 삭제), 사이트 `/delete/`(메일 요청 안내), 운영자 삭제 `DELETE /admin/accounts/{id}`, 구매 기록은 `-deleted-`로 가려 보관. 애플 토큰 폐기는 **244에서 만듦** (연결 때 인가 코드 → 리프레시 토큰, 삭제 때 `/auth/revoke`. 서버에 `.p8` 키 파일을 두어야 켜진다). 남은 것: 사이트 올리기(`publish_site.sh`).
    - 애플 심사 지침 5.1.1(v): 앱에서 계정을 만들 수 있으면 **앱 안에서 삭제 시작**이 가능해야 한다. 애플 로그인을 연결한 계정은 삭제 때 **Sign in with Apple REST API로 토큰 폐기**(`/auth/revoke`).
    - Google Play 계정 삭제 정책: 앱 안 삭제 경로 + **앱 밖 웹 삭제 요청 URL**(데이터 보안 양식에 적는다). 사이트에 `/delete/` 쪽(메일 요청 안내라도)을 둔다.
    - 서버: 계정·키·연결·프로필·이탈 기록·우편 삭제, 구매 기록은 방침 §4대로 분리 보관(계정 id 대신 가린 값) 뒤 파기.

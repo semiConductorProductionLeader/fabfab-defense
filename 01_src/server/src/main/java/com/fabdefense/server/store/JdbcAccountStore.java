@@ -41,6 +41,8 @@ public final class JdbcAccountStore implements AccountStore {
                 + "provider VARCHAR(16) NOT NULL, subject VARCHAR(255) NOT NULL, account_id VARCHAR(16) NOT NULL, "
                 + "created_at BIGINT NOT NULL, PRIMARY KEY (provider, subject))");
         jdbc.execute("CREATE UNIQUE INDEX IF NOT EXISTS identities_account ON identities (account_id, provider)");
+        // 애플 리프레시 토큰 (244 §4-2): 계정 삭제 때 폐기한다. 옛 DB에는 열을 더한다 (H2·PostgreSQL 공통 문법)
+        jdbc.execute("ALTER TABLE identities ADD COLUMN IF NOT EXISTS apple_refresh VARCHAR(" + MAX_APPLE_REFRESH + ")");
         jdbc.execute("CREATE TABLE IF NOT EXISTS account_keys ("
                 + "account_id VARCHAR(16) NOT NULL, secret_hash VARCHAR(64) NOT NULL, created_at BIGINT NOT NULL, "
                 + "PRIMARY KEY (account_id, secret_hash))");
@@ -71,11 +73,15 @@ public final class JdbcAccountStore implements AccountStore {
     }
 
     @Override
-    public boolean deleteAccount(String id, long now) {
-        Boolean done = tx.execute(st -> {
+    public Deletion deleteAccount(String id, long now) {
+        Deletion done = tx.execute(st -> {
             if (jdbc.update("DELETE FROM accounts WHERE id = ?", id) == 0) {
-                return false;
+                return Deletion.NONE;
             }
+            // 연결 줄을 잠가 읽는다: 동시에 끝난 토큰 교환의 UPDATE는 삭제 뒤 줄이 없어 false → 곧바로 폐기 (244 §4-2)
+            List<String> tokens = jdbc.queryForList(
+                    "SELECT apple_refresh FROM identities WHERE account_id = ? FOR UPDATE", String.class, id)
+                    .stream().filter(t -> t != null && !t.isEmpty()).toList();
             jdbc.update("DELETE FROM account_keys WHERE account_id = ?", id);
             jdbc.update("DELETE FROM identities WHERE account_id = ?", id);
             jdbc.update("DELETE FROM profiles WHERE account_id = ?", id);
@@ -86,9 +92,9 @@ public final class JdbcAccountStore implements AccountStore {
             // 구매 기록은 법령 기간 보관 — 누구 것인지만 지운다 (방침 §4)
             jdbc.update("UPDATE purchases SET account_id = ? WHERE account_id = ?", DELETED_ACCOUNT, id);
             jdbc.update("INSERT INTO deleted_accounts (id, at) VALUES (?, ?)", id, now);
-            return true;
+            return new Deletion(true, tokens);
         });
-        return Boolean.TRUE.equals(done);
+        return done == null ? Deletion.NONE : done;
     }
 
     /** INSERT … SELECT 뒤에 붙인다: 마지막 인자 = 계정 id. 지운 계정이면 넣지 않는다 (240 §2) */
@@ -266,6 +272,12 @@ public final class JdbcAccountStore implements AccountStore {
     public List<String> identities(String accountId) {
         return jdbc.queryForList("SELECT provider FROM identities WHERE account_id = ? ORDER BY provider",
                 String.class, accountId);
+    }
+
+    @Override
+    public boolean setAppleRefresh(String subject, String refreshToken) {
+        return jdbc.update("UPDATE identities SET apple_refresh = ? WHERE provider = 'apple' AND subject = ?",
+                refreshToken, subject) > 0;
     }
 
     @Override

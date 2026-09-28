@@ -406,7 +406,12 @@ func link_social(provider: String, cb: Callable) -> void:
 				var code := token_or_code if token_or_code != "" else "CANCELLED"
 				cb.call({"ok": false, "code": code, "ticket": ""})
 				return
-			server.auth("link", {"provider": provider, "id_token": token_or_code}, func(ok2: bool, m2: Dictionary) -> void:
+			var args := {"provider": provider, "id_token": token_or_code}
+			# 애플 인가 코드: 서버가 리프레시 토큰으로 바꿔 두고 계정 삭제 때 폐기한다 (244 §3). 애플이고 값이 있을 때만
+			var auth_code := social.last_auth_code()
+			if provider == "apple" and auth_code != "":
+				args["auth_code"] = auth_code
+			server.auth("link", args, func(ok2: bool, m2: Dictionary) -> void:
 				if ok2 and m2.get("linked") is Array:
 					linked = m2["linked"]
 					account_changed.emit()

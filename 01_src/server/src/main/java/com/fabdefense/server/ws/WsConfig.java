@@ -1,5 +1,6 @@
 package com.fabdefense.server.ws;
 
+import com.fabdefense.server.auth.AppleTokens;
 import com.fabdefense.server.auth.AuthProperties;
 import com.fabdefense.server.auth.OidcVerifier;
 import com.fabdefense.server.auth.SocialLogin;
@@ -139,11 +140,17 @@ public class WsConfig implements WebSocketConfigurer {
         }
     }
 
+    /** 애플 토큰 교환·폐기 (244 §4-3). 키가 없으면 꺼진 채로 (시작 로그 한 번) */
+    @Bean(destroyMethod = "close")
+    public AppleTokens appleTokens() {
+        return AppleTokens.fromProperties(auth, accountStore());
+    }
+
     /** 구글·애플 로그인 연결 (181) */
     @Bean
     public SocialLogin socialLogin() {
         return new SocialLogin(accounts(), accountStore(), OidcVerifier.fromProperties(auth), new SecureRandom(),
-                System::currentTimeMillis);
+                System::currentTimeMillis, appleTokens());
     }
 
     @Bean

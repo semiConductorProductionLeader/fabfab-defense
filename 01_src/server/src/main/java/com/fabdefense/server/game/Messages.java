@@ -49,11 +49,12 @@ public final class Messages {
         return new Hello(version, shortString(m, "account_id"), shortString(m, "secret"));
     }
 
-    /** auth 요청 (181 §4). 쓰지 않는 값은 null */
-    public record Auth(long id, String op, String provider, String idToken, String ticket) {
+    /** auth 요청 (181 §4). 쓰지 않는 값은 null. authCode: link의 애플 인가 코드 (244 §4-1) */
+    public record Auth(long id, String op, String provider, String idToken, String ticket, String authCode) {
     }
 
     public static final int MAX_ID_TOKEN = 8192;
+    public static final int MAX_AUTH_CODE = 1024;
 
     public static Auth auth(JsonNode m) throws BadRequest {
         JsonNode idNode = m.get("id");
@@ -62,7 +63,7 @@ public final class Messages {
         }
         String op = shortString(m, "op");
         return switch (op) {
-            case "status", "nonce", "delete" -> new Auth(idNode.longValue(), op, null, null, null);
+            case "status", "nonce", "delete" -> new Auth(idNode.longValue(), op, null, null, null, null);
             case "link" -> {
                 String provider = shortString(m, "provider");
                 if (!provider.equals("google") && !provider.equals("apple")) {
@@ -73,9 +74,20 @@ public final class Messages {
                         || tok.asString().length() > MAX_ID_TOKEN) {
                     throw new BadRequest("id_token");
                 }
-                yield new Auth(idNode.longValue(), op, provider, tok.asString(), null);
+                // 선택 값: 애플 인가 코드. 빈 글자 = 없음, 애플이 아니면 버린다 (244 §4-1)
+                JsonNode code = m.get("auth_code");
+                String authCode = null;
+                if (code != null && !code.isNull()) {
+                    if (!code.isString() || code.asString().length() > MAX_AUTH_CODE) {
+                        throw new BadRequest("auth_code");
+                    }
+                    if (!code.asString().isEmpty() && provider.equals("apple")) {
+                        authCode = code.asString();
+                    }
+                }
+                yield new Auth(idNode.longValue(), op, provider, tok.asString(), null, authCode);
             }
-            case "switch" -> new Auth(idNode.longValue(), op, null, null, shortString(m, "ticket"));
+            case "switch" -> new Auth(idNode.longValue(), op, null, null, shortString(m, "ticket"), null);
             default -> throw new BadRequest("op");
         };
     }

@@ -27,11 +27,19 @@ public final class SocialLogin {
     private final IdTokenVerifier verifier;
     private final RandomGenerator rng;
     private final LongSupplier nowMs;
+    private final AppleTokens apple;
     private final Map<String, Pending> nonces = new ConcurrentHashMap<>();
     private final Map<String, Pending> tickets = new ConcurrentHashMap<>();
 
     public SocialLogin(Accounts accounts, AccountStore store, IdTokenVerifier verifier, RandomGenerator rng,
             LongSupplier nowMs) {
+        this(accounts, store, verifier, rng, nowMs, AppleTokens.off("not configured"));
+    }
+
+    /** apple: 애플 토큰 교환·폐기 (244 §4-3) */
+    public SocialLogin(Accounts accounts, AccountStore store, IdTokenVerifier verifier, RandomGenerator rng,
+            LongSupplier nowMs, AppleTokens apple) {
+        this.apple = apple;
         this.accounts = accounts;
         this.store = store;
         this.verifier = verifier;
@@ -50,8 +58,15 @@ public final class SocialLogin {
         return n;
     }
 
-    /** 붙이고 붙은 제공자들을 돌려준다. 다른 계정에 붙어 있으면 LINKED_ELSEWHERE(표와 함께) */
     public List<String> link(String account, String provider, String idToken) throws AuthFailure {
+        return link(account, provider, idToken, null);
+    }
+
+    /**
+     * 붙이고 붙은 제공자들을 돌려준다. 다른 계정에 붙어 있으면 LINKED_ELSEWHERE(표와 함께).
+     * authCode: 애플 인가 코드 (없으면 null). 그 애플 사용자의 연결 줄이 있으면(이 계정·다른 계정) 뒤에서 교환해 리프레시 토큰을 둔다 (244 §4-4)
+     */
+    public List<String> link(String account, String provider, String idToken, String authCode) throws AuthFailure {
         Pending n = nonces.remove(account);
         IdTokenVerifier.Verified v = verifier.verify(provider, idToken);
         if (n == null || n.expires() < nowMs.getAsLong() || v.nonce() == null || !same(n.value(), v.nonce())) {
@@ -60,9 +75,11 @@ public final class SocialLogin {
         for (int attempt = 0; attempt < 2; attempt++) {
             String owner = store.identityAccount(provider, v.subject());
             if (account.equals(owner)) {
+                appleLinked(provider, v.subject(), authCode);
                 return linked(account);
             }
             if (owner != null) {
+                appleLinked(provider, v.subject(), authCode);
                 String t = randomHex(16);
                 put(tickets, account, new Pending(t, owner, nowMs.getAsLong() + TTL_MS));
                 throw new AuthFailure("LINKED_ELSEWHERE", t);
@@ -71,6 +88,7 @@ public final class SocialLogin {
                 throw new AuthFailure("ALREADY_LINKED");
             }
             if (store.linkIdentity(provider, v.subject(), account, nowMs.getAsLong())) {
+                appleLinked(provider, v.subject(), authCode);
                 return linked(account);
             }
             // 동시에 다른 기기가 붙였다: 다시 읽어 판정한다
@@ -93,6 +111,17 @@ public final class SocialLogin {
         nonces.remove(account);
         tickets.remove(account);
         tickets.values().removeIf(t -> account.equals(t.target()));
+    }
+
+    /** 지운 계정의 애플 리프레시 토큰 폐기 (244 §4-5). 대기열에 넣기만 */
+    public void revokeApple(List<String> refreshTokens) {
+        apple.revoke(refreshTokens);
+    }
+
+    private void appleLinked(String provider, String subject, String authCode) {
+        if (OidcVerifier.APPLE.equals(provider) && authCode != null) {
+            apple.linked(subject, authCode);
+        }
     }
 
     private void put(Map<String, Pending> map, String account, Pending p) {

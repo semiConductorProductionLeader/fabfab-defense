@@ -32,6 +32,11 @@ class ProdProfileTest {
         assertEquals(List.of("web-1.apps.googleusercontent.com", "web-2.apps.googleusercontent.com"),
                 auth.googleClientIds().stream().map(String::trim).toList());
         assertTrue(auth.appleClientIds().stream().allMatch(String::isBlank));
+        // 244 §4-6: 애플 토큰 폐기 설정 (키 파일이 없어 꺼진 채로 뜬다)
+        assertEquals("DSA4DYT4R4", auth.apple().teamId());
+        assertEquals("H63J7UCGSY", auth.apple().keyId(), "Key ID는 비밀이 아니라 기본값");
+        assertEquals("", auth.apple().keyFile(), "키 파일 경로는 기본값 없음 (환경 변수로만)");
+        assertEquals(AppleTokens.APPLE_ORIGIN, auth.apple().baseUrl());
     }
 
     /** 215 §6-6: 운영 설정에서 가짜 영수증을 켜면 서버가 뜨지 않는다 */

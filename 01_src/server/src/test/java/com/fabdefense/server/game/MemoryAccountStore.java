@@ -24,11 +24,13 @@ public final class MemoryAccountStore implements AccountStore {
     }
 
     @Override
-    public synchronized boolean deleteAccount(String id, long now) {
+    public synchronized Deletion deleteAccount(String id, long now) {
         if (accounts.remove(id) == null) {
-            return false;
+            return Deletion.NONE;
         }
         keys.remove(id);
+        List<String> tokens = identities.entrySet().stream().filter(e -> e.getValue().equals(id))
+                .map(e -> appleRefresh.remove(e.getKey())).filter(t -> t != null).toList();
         identities.values().removeIf(id::equals);
         profiles.remove(id);
         leaves.remove(id);
@@ -38,7 +40,7 @@ public final class MemoryAccountStore implements AccountStore {
         flagReasons.remove(id);
         purchases.replaceAll((k, v) -> v.equals(id) ? DELETED_ACCOUNT : v);
         deleted.add(id);
-        return true;
+        return new Deletion(true, tokens);
     }
 
     @Override
@@ -143,6 +145,18 @@ public final class MemoryAccountStore implements AccountStore {
 
     /** "provider/subject" → 계정 */
     public final Map<String, String> identities = new HashMap<>();
+    /** "apple/subject" → 리프레시 토큰 (244 §4-2) */
+    public final Map<String, String> appleRefresh = new HashMap<>();
+
+    @Override
+    public synchronized boolean setAppleRefresh(String subject, String refreshToken) {
+        if (!identities.containsKey("apple/" + subject)) {
+            return false;
+        }
+        appleRefresh.put("apple/" + subject, refreshToken);
+        return true;
+    }
+
     /** 계정 → 추가 기기 키 (넣은 순서) */
     public final Map<String, List<String>> keys = new HashMap<>();
 
