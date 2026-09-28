@@ -4,6 +4,14 @@ extends Node2D
 
 const WALK_FPS := 8.0
 const FLASH_SEC := 0.08
+## 맞은 반응 (234 §4): HP가 줄고 구슬 비행 시간만큼 뒤에 흰 번쩍임 + 찌그러짐. 반응 사이 최소 간격
+const HIT_DELAY := ShotFx.FLIGHT_SEC
+const REACT_GAP := 0.14
+const SQUASH_SEC := 0.16
+const SQUASH_AMP := 0.14
+const BOSS_SQUASH_AMP := 0.07
+## 번쩍임 중 modulate: 테두리 셰이더가 1을 넘는 만큼(0.8)을 흰 섞기로 읽는다 — 흰 실루엣에 생김새가 살짝 비친다 (234 §4)
+const FLASH_TINT := Color(1.8, 1.8, 1.8)
 ## 발(시트의 가장 아래 불투명 행)이 길 가운데(그림자)보다 이만큼 아래에 오게 스프라이트를 올린다.
 ## 시트마다 발 높이가 달라 고정 비율(전 0.15)이면 정찰병 발이 길 밖으로 90px 내려갔다
 const FOOT_DROP := 8.0
@@ -22,6 +30,13 @@ var is_boss := false
 var sprite: Sprite2D
 var dir: int = EnemyArt.Dir.SOUTH
 var flash_left := 0.0
+## 반응까지 남은 시간 (<0 = 기다리는 반응 없음) / 찌그러짐 진행 (<0 = 없음)
+var react_delay := -1.0
+var squash_t := -1.0
+var _react_cd := 0.0
+## 찌그러짐 없는 스프라이트 y, 스프라이트 가운데 → 발까지 (배율 1일 때)
+var _base_y := 0.0
+var _foot_off := 0.0
 ## 시트 1px → 화면 px (228 §3: 64px 보스 4, 나머지 3)
 var px_scale := EnemyArt.PIXEL_SCALE
 
@@ -53,6 +68,8 @@ func setup(e: EnemyState) -> void:
 		_ghost.modulate = Color(1, 1, 1, 0.3)
 		_ghost.visible = false
 		sprite = _make_sprite(tex, lift, fs)
+		_base_y = -lift
+		_foot_off = lift + FOOT_DROP
 		_top = -lift - fs * px_scale * 0.5 + fs * px_scale * 0.15
 	# 자식 중 마지막 → 스프라이트 위에 그려진다
 	stun_fx = StunStars.new()
@@ -91,8 +108,8 @@ func move_to(pos: Vector2) -> void:
 
 func update_from(e: EnemyState) -> void:
 	# 과열 중에는 매 틱 HP가 줄어 번쩍임이 색조를 덮으므로 번쩍이지 않는다 (141 §5)
-	if e.hp < _hp_raw and e.burn_ticks <= 0:
-		flash_left = FLASH_SEC
+	if e.hp < _hp_raw and e.burn_ticks <= 0 and react_delay < 0.0:
+		react_delay = HIT_DELAY
 	_hp_raw = e.hp
 	var hp := clampf(float(e.hp) / maxf(1.0, e.max_hp), 0.0, 1.0)
 	var f := 0
@@ -121,6 +138,16 @@ func _process(delta: float) -> void:
 ## 걷기 프레임·번쩍임 시간을 진행한다 (테스트가 직접 부른다).
 func advance(delta: float) -> void:
 	flash_left = maxf(0.0, flash_left - delta)
+	_react_cd = maxf(0.0, _react_cd - delta)
+	if squash_t >= 0.0:
+		squash_t += delta
+		if squash_t >= SQUASH_SEC:
+			squash_t = -1.0
+	if react_delay >= 0.0:
+		react_delay -= delta
+		if react_delay <= 0.0:
+			react_delay = -1.0
+			hit_react()
 	var stunned := (_flags & F_STUN) != 0
 	if stun_fx != null:
 		stun_fx.visible = stunned
@@ -134,11 +161,37 @@ func advance(delta: float) -> void:
 	var f := dir * n + int(_anim_t * WALK_FPS) % n
 	sprite.frame = f
 	sprite.modulate = _tint()
+	_apply_squash()
 	_ghost.visible = (_flags & F_DASH) != 0
 	if _ghost.visible:
 		_ghost.frame = f
 		var back := -_dir_vec() * ViewTransform.TILE_W * 0.25
-		_ghost.position = sprite.position + back
+		_ghost.position = Vector2(0, _base_y) + back
+
+
+## 맞은 반응: 흰 번쩍임 + 찌그러짐. REACT_GAP 안이면 건너뛴다 (몰아쳐도 떨지 않게)
+func hit_react() -> void:
+	if _react_cd > 0.0:
+		return
+	_react_cd = REACT_GAP
+	flash_left = FLASH_SEC
+	squash_t = 0.0
+
+
+## 찌그러짐 양 k: 가로 1 + k, 세로 1 − k. 맞는 순간 납작 → 1/3에 제자리 → 2/3에 살짝 길쭉 → 1
+func squash_k() -> float:
+	if squash_t < 0.0:
+		return 0.0
+	var t := clampf(squash_t / SQUASH_SEC, 0.0, 1.0)
+	var amp := BOSS_SQUASH_AMP if is_boss else SQUASH_AMP
+	return amp * (1.0 - t) * (1.0 - t) * cos(1.5 * PI * t)
+
+
+## 발밑 고정: 스프라이트 가운데를 옮겨 발 높이(FOOT_DROP)가 그대로
+func _apply_squash() -> void:
+	var k := squash_k()
+	sprite.scale = Vector2(px_scale * (1.0 + k), px_scale * (1.0 - k))
+	sprite.position.y = FOOT_DROP - _foot_off * (1.0 - k)
 
 
 func _tint() -> Color:
@@ -154,7 +207,7 @@ func _tint() -> Color:
 	if _flags & F_STUN:
 		c = c.lerp(ViewPalette.STUN, 0.5)
 	if flash_left > 0.0:
-		c = Color(2.5, 2.5, 2.5)
+		c = FLASH_TINT
 	return c
 
 

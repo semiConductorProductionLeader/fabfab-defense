@@ -111,16 +111,87 @@ func test_stun_stars_without_sheet() -> void:
 	assert_true(v.stun_fx.visible, "원으로 그리는 적도")
 
 
-func test_hp_drop_flashes() -> void:
+## 234 §4: HP가 줄면 구슬 비행 시간만큼 뒤에 번쩍임 + 찌그러짐
+func test_hp_drop_flashes_after_hit_delay() -> void:
 	_fake_sheet("fake")
 	var e := _enemy("fake")
 	var v := _view(e)
 	assert_eq(v.flash_left, 0.0)
 	e.hp = 90
 	v.update_from(e)
-	assert_gt(v.flash_left, 0.0)
+	assert_eq(v.flash_left, 0.0, "구슬이 닿기 전에는 아직")
+	v.advance(EnemyView.HIT_DELAY * 0.5)
+	assert_eq(v.flash_left, 0.0)
+	v.advance(EnemyView.HIT_DELAY * 0.5 + 0.001)
+	assert_gt(v.flash_left, 0.0, "닿는 때 번쩍")
+	assert_ne(v.squash_k(), 0.0, "찌그러짐")
 	v.advance(EnemyView.FLASH_SEC + 0.01)
 	assert_eq(v.flash_left, 0.0)
+	assert_eq(EnemyView.HIT_DELAY, ShotFx.FLIGHT_SEC)
+
+
+## 234 §4: 번쩍임은 흰 실루엣(1을 넘는 modulate), 끝나면 상태 색조로 돌아온다 (modulate를 영구히 바꾸지 않음)
+func test_flash_restores_status_tint() -> void:
+	_fake_sheet("fake")
+	var e := _enemy("fake")
+	e.slow_ticks = 50
+	var v := _view(e)
+	v.advance(0.0)
+	var slow_tint := v.sprite.modulate
+	assert_ne(slow_tint, Color.WHITE)
+	v.hit_react()
+	v.advance(0.0)
+	assert_gt(v.sprite.modulate.r, 1.0, "흰 번쩍임")
+	v.advance(EnemyView.FLASH_SEC + 0.01)
+	assert_eq(v.sprite.modulate, slow_tint, "감속 색조로 돌아온다")
+	e.slow_ticks = 0
+	v.update_from(e)
+	v.advance(EnemyView.SQUASH_SEC)
+	assert_eq(v.sprite.modulate, Color.WHITE)
+
+
+## 234 §4: 찌그러져도 발밑 높이는 그대로, 끝나면 처음 배율·자리
+func test_squash_keeps_feet_and_restores() -> void:
+	_fake_sheet("fake")
+	var v := _view(_enemy("fake"))
+	v.advance(0.0)
+	var sc0 := v.sprite.scale
+	var pos0 := v.sprite.position
+	var foot := func() -> float:
+		return v.sprite.position.y + (pos0.y * -1.0 + EnemyView.FOOT_DROP) * v.sprite.scale.y / sc0.y
+	var foot0: float = foot.call()
+	v.hit_react()
+	v.advance(0.01)
+	assert_gt(v.sprite.scale.x, sc0.x, "가로로 넓게")
+	assert_lt(v.sprite.scale.y, sc0.y, "세로로 낮게")
+	assert_almost_eq(foot.call(), foot0, 0.01, "발 높이 그대로")
+	v.advance(EnemyView.SQUASH_SEC)
+	assert_eq(v.sprite.scale, sc0)
+	assert_eq(v.sprite.position, pos0)
+
+
+## 234 §4: 반응 사이 REACT_GAP 안의 반응은 건너뛴다 (몰아쳐도 떨지 않게)
+func test_react_throttled_per_enemy() -> void:
+	_fake_sheet("fake")
+	var v := _view(_enemy("fake"))
+	v.hit_react()
+	v.advance(EnemyView.FLASH_SEC + 0.005)
+	assert_eq(v.flash_left, 0.0)
+	v.hit_react()
+	assert_eq(v.flash_left, 0.0, "간격 안이라 건너뜀")
+	v.advance(EnemyView.REACT_GAP)
+	v.hit_react()
+	assert_gt(v.flash_left, 0.0, "간격이 지나면 다시")
+
+
+func test_boss_squashes_less() -> void:
+	_fake_sheet("fake_boss")
+	var b := _view(_enemy("fake_boss", true))
+	b.hit_react()
+	_fake_sheet("fake")
+	var n := _view(_enemy("fake"))
+	n.hit_react()
+	assert_lt(b.squash_k(), n.squash_k())
 
 
 func test_regen_does_not_flash() -> void:

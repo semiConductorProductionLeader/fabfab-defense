@@ -1,8 +1,8 @@
 class_name EffectLayer
 extends Node2D
-## 이벤트 연출 (구현사항 09 §5, 31 §5). Sim에 영향 없음.
+## 이벤트 연출 (구현사항 09 §5, 31 §5). Sim에 영향 없음. 보통 공격 구슬·터짐은 자식 ShotFx 하나 (234).
 
-## 동시에 도는 시트 연출(불꽃·폭발) 최대 개수. 글자 연출은 세지 않는다
+## 동시에 도는 시트 연출(불꽃·폭발) 최대 개수. 글자 연출·구슬(ShotFx가 따로 센다, 234 §5)은 세지 않는다
 const MAX_FX := 60
 const FX_ROOT := "res://assets/sprites/fx/"
 const SPARK_SEC := 0.2
@@ -12,6 +12,8 @@ const FX_SCALE := 3.0
 static var _tex := {}
 
 var _fx := 0
+## 보통 공격 구슬·터짐 (234). 처음 쏠 때 만든다 (shot_fx)
+var shots: ShotFx
 
 
 static func fx_texture(name: String) -> Texture2D:
@@ -25,15 +27,25 @@ func fx_count() -> int:
 	return _fx
 
 
-func attack_line(from: Vector2, to: Vector2, color: Color = Color(1, 1, 0.8, 0.9)) -> void:
-	var l := Line2D.new()
-	l.width = 4
-	l.default_color = color
-	l.points = PackedVector2Array([from, to])
-	add_child(l)
-	var tw := l.create_tween()
-	tw.tween_property(l, "modulate:a", 0.0, 0.12)
-	tw.tween_callback(l.queue_free)
+## 보통 공격 구슬 (234 §2). target = 대상 EnemyView (날아가는 동안 따라간다). 만들었으면 true
+func shoot(from: Vector2, to: Vector2, grade: int, target: Node2D = null, unit_id := -1, target_id := -1) -> bool:
+	return shot_fx().shoot(from, to, grade, target, unit_id, target_id)
+
+
+## 구슬·터짐 노드 (234 §5): 처음 쏠 때 하나 만든다
+func shot_fx() -> ShotFx:
+	if shots == null or not is_instance_valid(shots) or shots.is_queued_for_deletion():
+		shots = ShotFx.new()
+		add_child(shots)
+	return shots
+
+
+func shot_count() -> int:
+	return shots.shot_count() if shots != null and is_instance_valid(shots) and not shots.is_queued_for_deletion() else 0
+
+
+func bit_count() -> int:
+	return shots.bit_count() if shots != null and is_instance_valid(shots) and not shots.is_queued_for_deletion() else 0
 
 
 func hit_spark(pos: Vector2) -> void:
@@ -109,6 +121,9 @@ func skill_fx(ev: Dictionary, where: Dictionary) -> void:
 	# 범위 가운데: 주기 스킬(대상 −1)은 유닛, 대상이 있으면 대상 자리 (hit_ids는 적 배열 순이라 첫째가 대상이 아닐 수 있다)
 	var target: int = ev.get("target_id", -1)
 	var area: Variant = unit if target < 0 else enemies.get(target, pts[0] if not pts.is_empty() else null)
+	# 치명타: 같은 틱에 막 쏜 구슬을 키운다 (234 §3-1)
+	if effect == E.CRIT and shots != null and is_instance_valid(shots):
+		shots.mark_crit(ev.get("unit_id", -1), target)
 	match effect:
 		E.BURST_DAMAGE, E.CRIT, E.EXECUTE, E.SLOW, E.VULN, E.BURN:
 			for p in pts:
@@ -250,3 +265,6 @@ func clear() -> void:
 			remove_child(c)
 		c.queue_free()
 	_fx = 0
+	if shots != null and is_instance_valid(shots):
+		shots.clear()
+	shots = null

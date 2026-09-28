@@ -508,8 +508,8 @@ func _on_event(ev: Dictionary) -> void:
 			if uv != null:
 				uv.play_attack()
 				if tv != null:
-					effect_layer.attack_line(uv.body_center(), tv.body_center(), ViewPalette.grade_color(uv.grade).lightened(0.5))
-					effect_layer.hit_spark(tv.body_center())
+					# 등급색 구슬 → 닿으면 별 터짐 (234). 적 번쩍임은 EnemyView가 HP로 (234 §4)
+					effect_layer.shoot(uv.body_center(), tv.body_center(), uv.grade, tv, ev["unit_id"], ev["target_id"])
 		E.ENEMY_KILLED:
 			var ekv := enemy_layer.view_of(ev["enemy_id"])
 			if ekv != null:

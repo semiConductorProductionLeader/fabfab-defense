@@ -75,7 +75,7 @@ func test_actors_are_y_sorted_together() -> void:
 	assert_true(screen.enemy_layer.y_sort_enabled)
 
 
-## 최종 리뷰 I-1: 공격 이벤트 → 공격선·불꽃이 유닛·적 몸통 기준으로 생긴다 (33 §3)
+## 최종 리뷰 I-1: 공격 이벤트 → 연출이 유닛·적 몸통 기준으로 생긴다 (33 §3, 234: 구슬)
 func test_attack_event_spawns_fx_at_body_centers() -> void:
 	var sim := screen.session.sim
 	var u := TestSim.put(sim, 0, "silicon", TestSim.tile(sim, 2, 6))
@@ -86,17 +86,11 @@ func test_attack_event_spawns_fx_at_body_centers() -> void:
 	var ev := screen.enemy_layer.view_of(e.id)
 	assert_not_null(uv)
 	assert_not_null(ev)
-	var before := screen.effect_layer.get_child_count()
 	screen._on_event({"type": SimConst.Ev.UNIT_ATTACK, "unit_id": u.id, "target_id": e.id})
-	assert_gt(screen.effect_layer.get_child_count(), before)
-	var line: Line2D = null
-	for c in screen.effect_layer.get_children():
-		if c is Line2D:
-			line = c
-	assert_not_null(line)
-	if line:
-		assert_eq(line.points[0], uv.body_center())
-		assert_eq(line.points[1], ev.body_center())
+	# 234: 직선 대신 등급색 구슬 하나 (유닛 몸통 → 적 몸통)
+	assert_eq(screen.effect_layer.shot_count(), 1)
+	assert_eq(screen.effect_layer.shots.shot_pos(0), uv.body_center())
+	assert_eq(screen.effect_layer.shots.shot_to(0), ev.body_center())
 
 
 ## 33 §4-5: 보관함·버튼 줄 뒤 어두운 받침 (밝은 바닥 위 글자 대비)

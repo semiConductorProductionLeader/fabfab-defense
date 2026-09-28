@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot --path . --resolution 540x960 -s tools/capture_match.gd -- --out=<폴더>
 ## 혼자 하기 판(6×6, 구현사항 75)을 띄우고 적 11종을 루프에 놓고 유닛을 배치한 뒤 몇 장 찍는다. 상태(감속·기절·2페이즈·대시)도 섞는다.
 ## 마지막으로 로비(임시 저장 경로, 실제 프로필은 건드리지 않음)와 타이틀을 한 장씩 찍는다.
-## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 출석 창도 띄우지 않고(오늘 받은 것으로), 찍으려면 `--attendance=N`(지금까지 받은 횟수 N, 217). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 30단계 뒤 보너스 상자(막대·판, 219)는 `--pass-demo=bonus`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 설정 창은 `--settings` (223), 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 안전 영역 높이로 편다 (169 §5, 203 §12). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 상점 확률 창은 `--odds=starter_pack`(상품) 또는 `--odds=normal`(상자), 가짜 결제 직후(다이아 바로 지급·결과 창)는 `--buy=diamonds_s`, 상자 10개 열고 모두 열기 직후는 `--open-all=rare` (205). 노치 흉내(199 §6-5)는 `--safe-top=110 --safe-bottom=60`(가상 px, 로비·판 모두 SafeArea 여백 + 맨 위 검은 섬), 로비 재화를 큰 수로는 `--rich`, 일일 상점 오늘 새로 고친 횟수는 `--daily-refresh=N` (221). 판 화면 점검(203 §10): 보스 웨이브로 `--wave=10`, 내 보관함 앞 N칸에 유닛 `--bench=2`(5보다 크면 보관함을 그만큼(최대 10) 늘린다, 226), match_c에서 보관함을 끝까지 민 모습은 `--bench-scroll`, 동료 구역까지 조작(이어받기 두 구역 줄) `--takeover`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선. 판 강화창은 `--upgrade` (45번째 프레임에 열어 match_b에, 232 §6), 여러 상태(강화 가능·칩 부족 빨강·MAX 도장)는 `--upgrade=demo` (내 구역 칩 19·코인 60·등급 단계 [2,1,0,5,0]).
+## 로컬 1(반전 없음) 판은 `-- --out=<폴더> --fake-coop --local=1`. 배치할 유닛을 바꾸려면 `--units=gaming_pc,server,...` (최대 4개, 모르는 id는 경고하고 뺀다). 로비 캡처 탭은 `--tab=0` (0 상점 1 유닛 2 전투 3 패스), 탭 스크롤 위치 몇 곳을 더 찍으려면 `--scroll=600,1400,2200` (최대 3곳, lobby_s0…), 언어는 `--locale=en`, 로비 위에 유닛 상세를 띄우려면 `--detail=gaming_pc`, 유닛 탭 하위 탭은 `--sub=1`(유물), 유물 상세는 `--relic=gold_wire`, 첫 판 안내 말풍선 없이(스토어 스크린샷, 147) `--no-guide`. 로비 패치노트 창은 띄우지 않고, 찍으려면 `--patch-notes` (183). 출석 창도 띄우지 않고(오늘 받은 것으로), 찍으려면 `--attendance=N`(지금까지 받은 횟수 N, 217). 패스 탭 여러 상태(경험치·받을 칸·받은 칸·프리미엄 보유)는 `--pass-demo`, 프리미엄 안 산 채로는 `--pass-demo=free` (183), 도달한 칸을 다 받은 채로(모두 받기 숨김)는 `--pass-demo=claimed`, 30단계 뒤 보너스 상자(막대·판, 219)는 `--pass-demo=bonus`, 모두 받기를 눌러 결과 창까지는 `--pass-claim-all` (189 §6). 로비 위에 프리미엄 혜택 창을 띄우려면 `--pass-benefits`, 설정 창은 `--settings` (223), 패스 전용 이모트를 가진 프로필은 `--emotes=cheer,crown` (185 §9, 이모트 창에도 적용). 첫 웨이브 "반짝 팹 방어 시작!" 띠는 숨기고, 찍으려면 `--start-banner` (167). 창이 1080×1920보다 길면(예: 540×1170) 판을 App처럼 안전 영역 높이로 편다 (169 §5, 203 §12). 판에서 내 첫 유닛을 골라 상단 정보 띠를 match_c에 찍으려면 `--select` (153), 거기서 스킬 아이콘을 눌러 설명까지 찍으려면 `--select --skill=0` (155, 내 유닛 스킬을 모두 켠다). 상점 확률 창은 `--odds=starter_pack`(상품) 또는 `--odds=normal`(상자), 가짜 결제 직후(다이아 바로 지급·결과 창)는 `--buy=diamonds_s`, 상자 10개 열고 모두 열기 직후는 `--open-all=rare` (205). 노치 흉내(199 §6-5)는 `--safe-top=110 --safe-bottom=60`(가상 px, 로비·판 모두 SafeArea 여백 + 맨 위 검은 섬), 로비 재화를 큰 수로는 `--rich`, 일일 상점 오늘 새로 고친 횟수는 `--daily-refresh=N` (221). 판 화면 점검(203 §10): 보스 웨이브로 `--wave=10`, 내 보관함 앞 N칸에 유닛 `--bench=2`(5보다 크면 보관함을 그만큼(최대 10) 늘린다, 226), match_c에서 보관함을 끝까지 민 모습은 `--bench-scroll`, 동료 구역까지 조작(이어받기 두 구역 줄) `--takeover`. 로비 배경 움직임을 몇 시각 더 찍으려면 `--lobby-t=3.5,5.5,7,8.5` (최대 4곳, 타이틀 뒤 로비를 다시 띄워 lobby_t0…). 이모트 창·말풍선은 `--emote=N` (177): match_b에 이모트 창을 열어 두고, match_c에 두 사람(나·동료)이 N번 이모트를 보낸 말풍선. 판 강화창은 `--upgrade` (45번째 프레임에 열어 match_b에, 232 §6), 여러 상태(강화 가능·칩 부족 빨강·MAX 도장)는 `--upgrade=demo` (내 구역 칩 19·코인 60·등급 단계 [2,1,0,5,0]). 공격 구슬·터짐(234 §7)은 `--fx-demo`(유닛은 `--units`가 없으면 커먼·레어·유니크·전설 하나씩): 88번째 프레임에 판을 멈추고 유닛 → 적 구슬 여럿(날아가는 중·터지는 중·치명타)과 흰 번쩍·찌그러진 적 하나를 만들어 match_c에, 이어 구슬 한 발을 0.04초씩 진행한 8장 `fx_seq_0`…`fx_seq_7` (자른 자리는 출력의 `fx_seq_rect`).
 
 var _screen: MatchScreen
 var _out := "user://capture"
@@ -65,6 +65,13 @@ var _takeover := false
 var _odds := ""
 var _buy := ""
 var _open_all := ""
+## 234 §7: 공격 구슬 캡처 (멈춘 장면 + 한 발 8장)
+var _fx_demo := false
+const FX_SEQ_DT := 0.04
+var _seq_target: EnemyView
+## --units가 없으면 등급이 섞이게 (커먼·레어·유니크·전설 → 구슬 색 넷)
+const FX_DEMO_UNITS := ["copper", "transistor", "cpu", "gaming_pc"]
+var _units_given := false
 
 
 func _initialize() -> void:
@@ -135,6 +142,10 @@ func _initialize() -> void:
 			_bench_scroll = true
 		if a == "--takeover":
 			_takeover = true
+		if a == "--fx-demo":
+			_fx_demo = true
+			if not _units_given:
+				_units = FX_DEMO_UNITS.duplicate()
 		if a.begins_with("--odds="):
 			_odds = a.substr(7)
 		if a.begins_with("--buy="):
@@ -142,6 +153,7 @@ func _initialize() -> void:
 		if a.begins_with("--open-all="):
 			_open_all = a.substr(11)
 		if a.begins_with("--units="):
+			_units_given = true
 			_units = []
 			for u in a.substr(8).split(",", false):
 				_units.append(u.strip_edges())
@@ -189,6 +201,13 @@ func _process(_delta: float) -> bool:
 		_screen.action_bar.upgrade_button.pressed.emit()
 	if _frame == 70 and _bench_scroll:
 		_screen.bench_bar.scroll_to(_screen.bench_bar.max_scroll())
+	if _fx_demo and _frame == 88:
+		_fx_demo_scene()
+	if _fx_demo and _frame == 91:
+		_fx_seq_start()
+	if _fx_demo and _frame >= 92 and _frame <= 99:
+		_shots[_frame] = "fx_seq_%d" % (_frame - 92)  # 앞 프레임 그림 = 그때까지 진행한 모습
+		_fx_seq_step()
 	if _frame < 100 and not _start_banner:
 		_screen.start_banner.visible = false
 	if _frame == 100:
@@ -228,6 +247,114 @@ func _process(_delta: float) -> bool:
 		img.save_png(path)
 		print("saved ", path)
 	return _frame > (135 if _lobby_t.is_empty() else 142 + (_lobby_t.size() - 1) * 3)
+
+
+## 234 §7: 판을 멈추고(처리 끔) 유닛마다 가까운 적으로 시차를 둔 구슬 — 나이 = 날아가는 중·터지는 중이 섞이게
+func _fx_demo_scene() -> void:
+	_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	var pairs := _fx_pairs()
+	var fx := _screen.effect_layer.shot_fx()
+	# (쌍 번호, 나이 초, 치명타). 비행 0.14초: 0.26·0.19·0.2는 터지는 중, 나머지는 날아가는 중
+	var plan := [[0, 0.26, false], [1, 0.2, true], [2, 0.19, false], [3, 0.13, false], [4, 0.085, false], [5, 0.045, false]]
+	plan.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	var now := 0.0
+	var t_end: float = plan[0][1]
+	for p in plan:
+		if pairs.is_empty():
+			break
+		var pr: Array = pairs[int(p[0]) % pairs.size()]
+		fx.advance(t_end - float(p[1]) - now)
+		now = t_end - float(p[1])
+		var uv: UnitView = pr[0]
+		var ev: EnemyView = pr[1]
+		fx.shoot(uv.body_center(), ev.body_center(), uv.grade, ev, uv.unit_id, ev.enemy_id)
+		if p[2]:
+			fx.mark_crit(uv.unit_id, ev.enemy_id)
+		uv.play_attack()
+	fx.advance(t_end - now)
+	print("fx_demo shots=%d bits=%d pairs=%d" % [fx.shot_count(), fx.bit_count(), pairs.size()])
+	# 구슬을 받지 않은 적 하나: 흰 번쩍 + 가장 납작한 순간 (터짐에 가리지 않게 따로)
+	var hit := _fx_free_enemy(pairs)
+	if hit != null:
+		hit.hit_react()
+		hit.advance(0.0)
+
+
+## 한 발 순서: 첫 쌍의 구슬만 남기고 처음부터
+func _fx_seq_start() -> void:
+	var pairs := _fx_pairs()
+	if pairs.is_empty():
+		return
+	var fx := _screen.effect_layer.shot_fx()
+	fx.clear()
+	var uv: UnitView = pairs[0][0]
+	var ev: EnemyView = pairs[0][1]
+	_seq_target = ev
+	ev.flash_left = 0.0
+	ev.squash_t = -1.0
+	ev.advance(EnemyView.REACT_GAP)
+	fx.shoot(uv.body_center(), ev.body_center(), uv.grade, ev, uv.unit_id, ev.enemy_id)
+	var a := uv.body_center()
+	var b := ev.body_center()
+	var r := Rect2(a, Vector2.ZERO).expand(b).grow(150)
+	print("fx_seq_rect ", r)
+
+
+func _fx_seq_step() -> void:
+	var fx := _screen.effect_layer.shot_fx()
+	var had := fx.shot_count()
+	fx.advance(FX_SEQ_DT)
+	if _seq_target != null:
+		_seq_target.advance(FX_SEQ_DT)
+		if had > 0 and fx.shot_count() == 0:
+			_seq_target.hit_react()  # 게임에서는 HP 줄어듦 + HIT_DELAY (= 비행 시간)
+			_seq_target.advance(0.0)
+
+
+## 구슬을 받지 않은 보스 아닌 적 중 다른 적과 가장 떨어진 것 (겹치지 않아 번쩍임이 잘 보인다)
+func _fx_free_enemy(pairs: Array) -> EnemyView:
+	var used := pairs.map(func(p: Array) -> EnemyView: return p[1])
+	var all: Array = []
+	for e in _screen.session.sim.state.enemies:
+		var v := _screen.enemy_layer.view_of(e.id)
+		if v != null:
+			all.append(v)
+	var best: EnemyView = null
+	var best_d := -1.0
+	for e in _screen.session.sim.state.enemies:
+		var v := _screen.enemy_layer.view_of(e.id)
+		if v == null or used.has(v) or e.def.is_boss:
+			continue
+		var d := INF
+		for o: EnemyView in all:
+			if o != v:
+				d = minf(d, o.position.distance_to(v.position))
+		if d > best_d:
+			best_d = d
+			best = v
+	return best
+
+
+## 내 유닛마다 화면에서 가장 가까운, 아직 고르지 않은 적 [UnitView, EnemyView] (유닛 순)
+func _fx_pairs() -> Array:
+	var st := _screen.session.sim.state
+	var evs: Array = []
+	for e in st.enemies:
+		var v := _screen.enemy_layer.view_of(e.id)
+		if v != null:
+			evs.append(v)
+	var out: Array = []
+	for u in st.placed_units_by_id():
+		var uv := _screen.unit_layer.view_of(u.id)
+		if uv == null or evs.is_empty():
+			continue
+		var best: EnemyView = evs[0]
+		for v: EnemyView in evs:
+			if v.body_center().distance_to(uv.body_center()) < best.body_center().distance_to(uv.body_center()):
+				best = v
+		out.append([uv, best])
+		evs.erase(best)
+	return out
 
 
 ## 긴 창(1080×1920보다 길면): App처럼 판 화면을 안전 영역 높이로 펴고 뒤를 판 바탕색으로 (169 §5, 17 §5a, 203 §12)
