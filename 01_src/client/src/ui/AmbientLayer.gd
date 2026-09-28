@@ -64,7 +64,7 @@ const TITLE := {
 	],
 }
 const LOBBY_ROOT := "res://assets/sprites/bg/lobby/"
-## 로비 (45 §3-3, 71 §2-1·§2-3, 139): 위 컨베이어(왼쪽 벽 구멍에서 나옴), 초록 기계 표정
+## 로비 (45 §3-3, 71 §2-1·§2-3·§2-4, 139): 위 컨베이어(왼쪽 벽 구멍에서 나옴)·아래 벨트 다섯, 초록 기계 표정
 ## (belts.json의 faces와 같아야 함). 71 §2-3에서 노란 기계와 그 깜빡임을 지움.
 const LOBBY := {
 	"belts": LOBBY_ROOT + "belts.json",
@@ -76,7 +76,8 @@ const LOBBY := {
 			[6.6, 7.8, 2], [7.8, 8.2, 0], [8.2, 9.4, 3]],
 	},
 	"puffs": [Vector2(44, 338), Vector2(316, 368)],
-	"sparkles": [Vector2(44, 510), Vector2(316, 525), Vector2(44, 470), Vector2(316, 480)],
+	# 71 §2-4: (44, 510)은 왼쪽 경사 동전 자리 — 동전이 움직이게 되어 뺌
+	"sparkles": [Vector2(316, 525), Vector2(44, 470), Vector2(316, 480)],
 }
 
 var time := 0.0
