@@ -17,7 +17,7 @@
 <body>
 <!-- 구현사항 147 §4, 223 §2. 연락처 = Play Console 개발자 연락처 이메일. 사업자 정보는 맨 아래 한 곳(id="biz"). -->
 <h1>FabFab Defense — 개인정보처리방침 / Privacy Policy / プライバシーポリシー</h1>
-<p class="date">시행일 / Effective / 施行日: 2026-09-27</p>
+<p class="date">시행일 / Effective / 施行日: 2026-09-28</p>
 <p><a href="../">← FabFab Defense</a></p>
 <nav><a href="#ko">한국어</a><a href="#en">English</a><a href="#ja">日本語</a></nav>
 
@@ -28,7 +28,7 @@
 <p>게임은 온라인 기능(협동 매칭, 진행 저장, 구매 확인)을 위해 개발자의 게임 서버에 다음 정보를 저장합니다. 이름·전화번호·이메일·위치·연락처·광고 ID는 수집하지 않습니다.</p>
 <ul>
   <li><b>계정 식별자:</b> 처음 실행할 때 서버가 만든 무작위 계정 id와 이 기기의 접속 키(서버에는 해시 값만 저장).</li>
-  <li><b>로그인 연결 정보:</b> Apple 또는 Google 계정을 연결하면, 그 서비스가 발급한 계정 고유 식별자만 저장합니다. 이메일 주소·이름은 저장하지 않습니다.</li>
+  <li><b>로그인 연결 정보:</b> Apple 또는 Google 계정을 연결하면, 그 서비스가 발급한 계정 고유 식별자를 저장합니다. Apple 로그인은 계정을 삭제할 때 Apple에 연결 해제를 요청하는 데 쓰는 토큰도 함께 저장합니다. 이메일 주소·이름은 저장하지 않습니다.</li>
   <li><b>게임 진행 정보:</b> 재화, 유닛·설비 레벨, 패스·출석 진행, 설정 등.</li>
   <li><b>판 기록:</b> 협동·혼자 하기 판의 조작 기록과 판 이탈 시각 (매칭, 보상 확인, 부정행위 방지용).</li>
   <li><b>구매 기록:</b> 인앱 구매를 하면 스토어 거래·주문 번호(Apple 거래 id, Google 구매 토큰에서 만든 값), 구매한 상품, 구매 시각, 계정 id.</li>
@@ -39,7 +39,7 @@
 <h3>3. 결제·로그인과 제3자</h3>
 <ul>
   <li><b>결제:</b> 인앱 구매는 Apple App Store 또는 Google Play가 처리합니다. 개발자는 카드 번호 등 결제 수단 정보를 받지 않으며, 스토어가 보낸 구매 증명을 확인해 아이템을 지급합니다. 결제 정보 처리는 각 스토어의 개인정보처리방침을 따릅니다.</li>
-  <li><b>로그인:</b> Apple 로그인·Google 로그인은 각 회사가 처리하며, 개발자는 로그인 확인에 필요한 계정 식별자만 받습니다.</li>
+  <li><b>로그인:</b> Apple 로그인·Google 로그인은 각 회사가 처리하며, 개발자는 로그인 확인에 필요한 계정 식별자(와 Apple 로그인의 연결 해제용 토큰)만 받습니다. 계정을 삭제하면 Apple에 그 토큰의 폐기를 요청합니다.</li>
   <li>게임에는 광고·분석 SDK가 들어 있지 않으며, 위의 경우 말고는 정보를 제3자에게 제공하지 않습니다.</li>
 </ul>
 <h3>4. 보관과 삭제</h3>
@@ -61,7 +61,7 @@
 <p>For its online features (co-op matchmaking, saving progress, verifying purchases) the game stores the following on the developer's game server. We do not collect your name, phone number, email address, location, contacts or advertising ID.</p>
 <ul>
   <li><b>Account identifier:</b> a random account ID created by the server on first launch, and an access key for this device (the server stores only its hash).</li>
-  <li><b>Sign-in link:</b> if you link an Apple or Google account, we store only the unique account identifier issued by that service. We do not store your email address or name.</li>
+  <li><b>Sign-in link:</b> if you link an Apple or Google account, we store the unique account identifier issued by that service. For Sign in with Apple we also store a token used to ask Apple to remove the link when you delete your account. We do not store your email address or name.</li>
   <li><b>Game progress:</b> currencies, unit and equipment levels, pass and attendance progress, settings, etc.</li>
   <li><b>Match records:</b> in-match input records of co-op and solo matches and the time you left a match (for matchmaking, verifying rewards and preventing cheating).</li>
   <li><b>Purchase records:</b> when you make an in-app purchase, the store transaction/order number (derived from the Apple transaction ID or Google purchase token), the product, the time of purchase and your account ID.</li>
@@ -72,7 +72,7 @@
 <h3>3. Payments, sign-in and third parties</h3>
 <ul>
   <li><b>Payments:</b> in-app purchases are processed by the Apple App Store or Google Play. We never receive your card number or other payment details; we verify the proof of purchase sent by the store and deliver the item. Payment data is handled under each store's privacy policy.</li>
-  <li><b>Sign-in:</b> Sign in with Apple and Google Sign-In are handled by those companies; we receive only the account identifier needed to verify the sign-in.</li>
+  <li><b>Sign-in:</b> Sign in with Apple and Google Sign-In are handled by those companies; we receive only the account identifier needed to verify the sign-in (and, for Sign in with Apple, the token used to remove the link). When you delete your account we ask Apple to revoke that token.</li>
   <li>The game contains no advertising or analytics SDKs, and we share no information with third parties other than as described above.</li>
 </ul>
 <h3>4. Retention and deletion</h3>
@@ -94,7 +94,7 @@
 <p>本ゲームはオンライン機能（協力プレイのマッチング、進行状況の保存、購入の確認）のため、開発者のゲームサーバーに以下の情報を保存します。氏名・電話番号・メールアドレス・位置情報・連絡先・広告IDは収集しません。</p>
 <ul>
   <li><b>アカウント識別子:</b> 初回起動時にサーバーが作成するランダムなアカウントIDと、この端末の接続キー（サーバーにはハッシュ値のみ保存）。</li>
-  <li><b>ログイン連携情報:</b> AppleまたはGoogleのアカウントを連携すると、そのサービスが発行するアカウント固有の識別子のみを保存します。メールアドレス・氏名は保存しません。</li>
+  <li><b>ログイン連携情報:</b> AppleまたはGoogleのアカウントを連携すると、そのサービスが発行するアカウント固有の識別子を保存します。Appleでサインインの場合は、アカウント削除時にAppleへ連携解除を依頼するためのトークンもあわせて保存します。メールアドレス・氏名は保存しません。</li>
   <li><b>ゲーム進行情報:</b> 通貨、ユニット・設備のレベル、パス・出席の進行状況、設定など。</li>
   <li><b>対戦記録:</b> 協力・ソロ対戦の操作記録と対戦から退出した時刻（マッチング、報酬の確認、不正行為の防止のため）。</li>
   <li><b>購入記録:</b> アプリ内購入をされた場合、ストアの取引・注文番号（AppleのトランザクションID、Googleの購入トークンから作成した値）、購入した商品、購入日時、アカウントID。</li>
@@ -105,7 +105,7 @@
 <h3>3. 決済・ログインと第三者</h3>
 <ul>
   <li><b>決済:</b> アプリ内購入はApple App StoreまたはGoogle Playが処理します。開発者はカード番号などの決済情報を受け取らず、ストアから送られた購入の証明を確認してアイテムを付与します。決済情報の取り扱いは各ストアのプライバシーポリシーに従います。</li>
-  <li><b>ログイン:</b> Appleでサインイン・Googleログインは各社が処理し、開発者はログインの確認に必要なアカウント識別子のみを受け取ります。</li>
+  <li><b>ログイン:</b> Appleでサインイン・Googleログインは各社が処理し、開発者はログインの確認に必要なアカウント識別子（とAppleでサインインの連携解除用トークン）のみを受け取ります。アカウントを削除すると、Appleにそのトークンの失効を依頼します。</li>
   <li>本ゲームには広告・分析SDKは含まれておらず、上記の場合を除き第三者への情報提供は行いません。</li>
 </ul>
 <h3>4. 保存と削除</h3>

@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS account_keys (
   PRIMARY KEY (account_id, secret_hash));
 ```
 
+- **244에서 더함:** `identities.apple_refresh VARCHAR(1024)` (애플 리프레시 토큰, 계정 삭제 때 폐기 — `ALTER TABLE … ADD COLUMN IF NOT EXISTS`로 옛 DB에도). `link`에 선택 값 `auth_code`(애플 인가 코드, 1024자 이하) — 244 §4.
 - `hello` 로그인(29 §4)은 `accounts.secret_hash` **또는** `account_keys`의 어느 키와 맞으면 된다 (상수 시간 비교).
 - 기기 키는 계정마다 **최근 10개**만 둔다. 더 들어오면 오래된 것부터 지운다 (그 기기는 다음 접속에 `AUTH_FAILED` → 새 게스트, 29 §5).
 - SQL은 H2·PostgreSQL 공통 문법만 쓴다. 테스트가 실제 PostgreSQL(내장 PostgreSQL)에서도 같은 저장소 테스트를 돌린다.
