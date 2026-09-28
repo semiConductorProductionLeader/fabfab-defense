@@ -19,6 +19,7 @@ const MIN_MOVE := 0.5
 
 static var _cache := {}
 ## 프레임 크기 → 테두리 머티리얼 (같은 크기 적끼리 나눠 쓴다)
+static var _foot := {}
 static var _rim := {}
 ## 테스트가 가짜 시트를 넣는 자리
 static var _override := {}
@@ -48,6 +49,29 @@ static func clear_overrides() -> void:
 
 static func frame_size(tex: Texture2D) -> int:
 	return tex.get_height() / DIRS
+
+
+## 시트의 발 줄: 모든 프레임에서 가장 아래 불투명 픽셀 행 + 1 (프레임 안 y, 시트마다 발 높이가 다르다). 빈 시트면 프레임 높이
+static func foot_row(tex: Texture2D) -> int:
+	var key := tex.get_instance_id()
+	if _foot.has(key):
+		return _foot[key]
+	var fs := frame_size(tex)
+	var img := tex.get_image()
+	var foot := fs
+	if img != null:
+		if img.is_compressed():
+			img.decompress()
+		foot = 0
+		for r in DIRS:
+			for c in frame_count(tex):
+				var used := img.get_region(Rect2i(c * fs, r * fs, fs, fs)).get_used_rect()
+				if used.size.y > 0:
+					foot = maxi(foot, used.end.y)
+		if foot == 0:
+			foot = fs  # 빈 시트(테스트)는 프레임 바닥
+	_foot[key] = foot
+	return foot
 
 
 static func frame_count(tex: Texture2D) -> int:

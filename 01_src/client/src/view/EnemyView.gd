@@ -4,8 +4,9 @@ extends Node2D
 
 const WALK_FPS := 8.0
 const FLASH_SEC := 0.08
-## 탑다운 캐릭터의 발이 캔버스 아래쪽에 있어 스프라이트를 이만큼(프레임 높이 비율) 올린다
-const FOOT_LIFT := 0.15
+## 발(시트의 가장 아래 불투명 행)이 길 가운데(그림자)보다 이만큼 아래에 오게 스프라이트를 올린다.
+## 시트마다 발 높이가 달라 고정 비율(전 0.15)이면 정찰병 발이 길 밖으로 90px 내려갔다
+const FOOT_DROP := 8.0
 
 const F_SLOW := 1
 const F_STUN := 2
@@ -47,7 +48,7 @@ func setup(e: EnemyState) -> void:
 	if tex:
 		var fs := EnemyArt.frame_size(tex)
 		px_scale = EnemyArt.pixel_scale(is_boss, fs)
-		var lift := fs * px_scale * FOOT_LIFT
+		var lift := (EnemyArt.foot_row(tex) - fs * 0.5) * px_scale - FOOT_DROP
 		_ghost = _make_sprite(tex, lift, fs)
 		_ghost.modulate = Color(1, 1, 1, 0.3)
 		_ghost.visible = false

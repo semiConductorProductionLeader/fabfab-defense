@@ -208,3 +208,16 @@ func test_enemy_sprite_has_rim() -> void:
 	assert_eq(m.shader.resource_path, EnemyArt.RIM_SHADER)
 	assert_almost_eq(float(m.get_shader_parameter("frame_px")), 64.0, 0.001)
 	assert_eq(v._ghost.material, m, "같은 크기 적은 머티리얼을 나눠 쓴다")
+
+
+## 발 맞춤: 실제 시트마다 발(가장 아래 불투명 행)이 길 가운데 바로 아래(FOOT_DROP)에 온다
+func test_real_sheets_feet_on_path() -> void:
+	for d in DataFiles.load_raw()["enemies"]:
+		var tex := EnemyArt.load_sheet(d["id"])
+		if tex == null:
+			continue
+		var v := _view(_enemy(d["id"], d["is_boss"]))
+		var fs := EnemyArt.frame_size(tex)
+		var foot_y := v.sprite.position.y + (EnemyArt.foot_row(tex) - fs * 0.5) * v.px_scale
+		assert_gt(EnemyArt.foot_row(tex), fs / 2, d["id"] + " 발 줄을 읽음")
+		assert_almost_eq(foot_y, EnemyView.FOOT_DROP, 0.5, d["id"])
