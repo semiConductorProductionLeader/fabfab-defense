@@ -10,9 +10,14 @@ OUT="build/ios/fabdefense.ipa"
 mkdir -p build/ios
 touch build/.gdignore  # 캡처 PNG 등을 Godot가 가져오지 않게
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
-rm -f dev_server.txt
+# 에디터용 dev_server.txt(127.0.0.1 등)는 치워 두었다가 끝나면 되돌린다
+held=""
+if [ -f dev_server.txt ]; then
+	held=$(mktemp)
+	mv dev_server.txt "$held"
+fi
+trap 'rm -f dev_server.txt; if [ -n "$held" ]; then mv "$held" dev_server.txt; fi' EXIT
 if [ -n "${SERVER_URL:-}" ]; then
-	trap 'rm -f dev_server.txt' EXIT
 	printf '%s\n' "$SERVER_URL" > dev_server.txt
 	echo "서버 주소: $SERVER_URL"
 fi
