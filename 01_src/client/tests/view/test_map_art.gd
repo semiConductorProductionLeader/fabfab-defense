@@ -57,7 +57,7 @@ func test_zone_tiles_have_no_direction() -> void:
 
 
 func test_factory_strips_frame_the_board() -> void:
-	# 43 §4: 위 = 공장 벽, 아래 = 컨베이어 (소품 대신)
+	# 43 §4: 위 = 공장 벽, 아래 = 같은 로봇 줄 (전 칩 컨베이어)
 	var vt := ViewTransform.new(_map(), false)
 	var board := vt.map_rect()
 	var area := ViewTransform.MAP_AREA
@@ -69,18 +69,14 @@ func test_factory_strips_frame_the_board() -> void:
 	assert_eq(MapArt.BELT_RECT.end.y, area.end.y, "받침 바로 위까지")
 	assert_eq(MapArt.BELT_RECT.size.x, 1080.0)
 	var wall := MapArt.bg_texture(MapArt.WALL)
-	var belt := MapArt.bg_texture(MapArt.BELT)
 	assert_not_null(wall)
-	assert_not_null(belt)
 	if wall:
 		# 79 §3: 흐르는 벽 한 바퀴 = 그림 폭 × 3, 높이 = 벽 자리
 		assert_eq(MapArt.WALL, "match_wall_loop")
 		assert_eq(wall.get_width() * 3.0, MapArt.WALL_PERIOD)
 		assert_eq(wall.get_height() * 3.0, MapArt.WALL_RECT.size.y)
 		assert_eq(MapArt.WALL_SPEED, 20.0)
-	if belt:
-		assert_eq(belt.get_width() * 3.0, MapArt.BELT_PERIOD)
-		assert_eq(belt.get_height() * 3.0, MapArt.BELT_RECT.size.y)
+		assert_eq((wall.get_height() - MapArt.BOTTOM_CROP) * 3.0, MapArt.BELT_RECT.size.y, "아래 줄 = 위를 잘라낸 벽")
 	assert_null(MapArt.bg_texture("nope"))
 
 

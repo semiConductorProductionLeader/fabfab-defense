@@ -139,10 +139,40 @@ func test_wall_faces_ride_with_wall() -> void:
 		assert_eq(fs[k]["src"].position.x, i * (v._faces["cell"] as Vector2).x)
 
 
+## 아래 여백도 같은 로봇 줄: 왼쪽으로 흐르고, 판 앞면 바로 아래, 긴 화면이면 내려간다
+func test_bottom_row_mirrors_wall() -> void:
+	var v := _view(1)
+	for off in [0.0, 0.4, 20.0, 433.5, MapArt.WALL_PERIOD - 0.01]:
+		v.wall_offset = off
+		var xs := v.bottom_xs()
+		assert_lte(xs[0], 0.0, "왼쪽 끝 덮음 %s" % off)
+		assert_gte(xs[-1] + MapArt.WALL_PERIOD, MapArt.WALL_RECT.end.x, "오른쪽 끝 덮음 %s" % off)
+		for x in xs:
+			assert_eq(x, roundf(x), "정수 px")
+	v.wall_offset = 100.0
+	var a := v.bottom_xs()[0]
+	v.wall_offset = 120.0
+	assert_eq(v.bottom_xs()[0], a - 20.0, "왼쪽으로 흐름")
+	assert_eq(v.bottom_rect(), MapArt.BELT_RECT)
+	assert_eq((MapArt.WALL_TEX_H - MapArt.BOTTOM_CROP) * 3.0, MapArt.BELT_RECT.size.y, "잘라낸 그림 = 자리 높이")
+	if v._faces.is_empty():
+		return
+	var fs := v.bottom_face_draws()
+	var n: int = (v._faces["faces"] as Array).size()
+	assert_eq(fs.size(), v.bottom_xs().size() * n)
+	var face0: Vector2 = v._faces["faces"][0]
+	assert_eq(fs[0]["rect"].position,
+			Vector2(v.bottom_xs()[0], MapArt.BELT_RECT.position.y + (face0.y - MapArt.BOTTOM_CROP) * 3.0) + Vector2(face0.x * 3.0, 0))
+	for f in fs:
+		assert_gte(f["rect"].position.y, MapArt.BELT_RECT.position.y, "얼굴이 자리 안")
+		assert_lte(f["rect"].end.y, MapArt.BELT_RECT.end.y)
+
+
 func test_wall_without_faces_still_draws() -> void:
 	var v := _view(1)
 	v._faces = {}
 	assert_eq(v.wall_face_draws().size(), 0)
+	assert_eq(v.bottom_face_draws().size(), 0)
 	v.advance(0.5)
 	await wait_process_frames(2)
 	assert_true(is_instance_valid(v))

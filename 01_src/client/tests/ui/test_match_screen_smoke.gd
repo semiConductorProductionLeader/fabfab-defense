@@ -48,22 +48,12 @@ func test_board_belt_flows_in_process() -> void:
 	assert_gt(screen.map_view.belt_phase, 0.0)
 
 
-## 43 §4: 판 아래 컨베이어가 오른쪽으로 흐른다 (보드 위, 개체 아래)
-func test_factory_belt_scrolls() -> void:
-	var b := screen.belt
-	assert_not_null(b)
-	assert_eq(b.get_index(), screen.map_view.get_index() + 1, "맵 바로 위")
-	assert_lt(b.get_index(), screen.actors.get_index(), "개체 아래")
-	assert_eq(b.stretch_mode, TextureRect.STRETCH_TILE)
-	assert_eq(b.scale, Vector2(3, 3))
-	assert_eq(b.position, Vector2(-MapArt.BELT_PERIOD, MapArt.BELT_RECT.position.y))
-	assert_eq(b.size * b.scale, Vector2(1080.0 + MapArt.BELT_PERIOD, MapArt.BELT_RECT.size.y))
-	screen.advance_belt(1.0)
-	assert_almost_eq(b.position.x, -MapArt.BELT_PERIOD + MapArt.BELT_SPEED, 0.01)
-	for i in 50:
-		screen.advance_belt(0.37)
-		assert_between(b.position.x, -MapArt.BELT_PERIOD, 0.0)
-		assert_eq(b.position.x, roundf(b.position.x), "정수 픽셀 (최종 리뷰 M-7: 떨림 방지)")
+## 43 §4: 판 아래는 위 벽과 같은 로봇 줄 (전 칩 컨베이어 TextureRect는 없다), 연출은 _process로 흐른다
+func test_bottom_robot_row_flows() -> void:
+	assert_false("belt" in screen, "칩 컨베이어 없음")
+	var x0: float = screen.map_view.bottom_xs()[0]
+	screen.advance_decor(1.0)
+	assert_ne(screen.map_view.bottom_xs()[0], x0)
 
 
 ## 33 §3: 유닛과 적이 한 무리로 발밑 y 정렬
@@ -301,10 +291,8 @@ func test_control_panel_decor() -> void:
 	assert_gt(l.get_index(), screen.dock.get_index())
 	assert_lt(l.get_index(), screen.overlay_root.get_index(), "오버레이 아래")
 	var t0 := l.time
-	var b0 := screen.belt_offset
 	screen.advance_decor(0.5)
 	assert_almost_eq(l.time - t0, 0.5, 0.001)
-	assert_almost_eq(screen.belt_offset, fmod(b0 + MapArt.BELT_SPEED * 0.5, MapArt.BELT_PERIOD), 0.001, "컨베이어도 같이")
 
 
 ## 203 §5: 진행 줄이 지금 웨이브·보스 웨이브를 따른다

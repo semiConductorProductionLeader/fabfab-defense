@@ -2,7 +2,7 @@ class_name MapView
 extends Node2D
 ## 맵 쿼터뷰, 반짝 팹 작업장 보드 (구현사항 33 §4, 43 §4, 77, 167, 169). 판 뒤 안쪽 벽 → 위 공장 벽 띠 → 판 틀(크림 윗테·코랄 앞면·민트 띠)
 ## → 컨베이어 벨트(강철 틀·놋쇠 롤러·흐르는 판 이음과 V자)·회전판(틀 + 벨트 폭에 맞춘 원판·칩) → 스폰 문 → 구역 클린룸 바닥판 → 선택 칸.
-## (아래 컨베이어는 MatchScreen.belt) 넓은 면 + 적은 수의 굵은 모양, 무늬는 밝기 차이를 작게 (깔끔하게, 33 판단).
+## 아래 여백도 같은 로봇 얼굴 줄 (위와 반대로 흐른다). 넓은 면 + 적은 수의 굵은 모양, 무늬는 밝기 차이를 작게 (깔끔하게, 33 판단).
 
 ## 사거리 타원 점 수 (구현사항 123 §3)
 const RANGE_POINTS := 48
@@ -267,27 +267,50 @@ func _tile_rect(t: int) -> Rect2:
 
 ## 벽 조각 왼쪽 x들 (정수 px, 한 바퀴 간격). 벽 자리 폭을 모두 덮는다.
 func wall_xs() -> Array[float]:
+	return _row_xs(roundf(wall_offset) - MapArt.WALL_PERIOD)
+
+
+## 아래 줄 조각 왼쪽 x들: 위 벽과 반대(왼쪽)로 흐르고, 반 바퀴 어긋나 같은 얼굴이 위아래로 겹치지 않는다
+func bottom_xs() -> Array[float]:
+	return _row_xs(-fmod(roundf(wall_offset) + roundf(MapArt.WALL_PERIOD / 2.0), MapArt.WALL_PERIOD))
+
+
+func _row_xs(x: float) -> Array[float]:
 	var xs: Array[float] = []
-	var x := roundf(wall_offset) - MapArt.WALL_PERIOD
 	while x < MapArt.WALL_RECT.end.x:
 		xs.append(x)
 		x += MapArt.WALL_PERIOD
 	return xs
 
 
+## 아래 로봇 줄 자리 (판 앞면 바로 아래 ~ 받침 위, 긴 화면이면 판이 길어진 만큼 내려간다)
+func bottom_rect() -> Rect2:
+	return Rect2(MapArt.BELT_RECT.position + Vector2(0, vt.grow()), MapArt.BELT_RECT.size)
+
+
 ## 벽 얼굴 그리기 목록 [{rect: 화면, src: 시트 칸}] — 벽 조각마다 얼굴 전부
 func wall_face_draws() -> Array[Dictionary]:
+	return _face_draws(wall_xs(), MapArt.WALL_RECT.position.y, 0.0, wall_time)
+
+
+## 아래 줄 얼굴 (그림 위를 잘라낸 만큼 올라가고, 표정은 위 줄과 다른 때에 바뀐다)
+func bottom_face_draws() -> Array[Dictionary]:
+	var scale := MapArt.WALL_RECT.size.y / MapArt.WALL_TEX_H
+	return _face_draws(bottom_xs(), bottom_rect().position.y, MapArt.BOTTOM_CROP * scale, wall_time + MapArt.BOTTOM_TIME_SHIFT)
+
+
+func _face_draws(xs: Array[float], y: float, crop: float, t: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _faces.is_empty():
 		return out
 	var cell: Vector2 = _faces["cell"]
 	var faces: Array = _faces["faces"]
 	var scale := MapArt.WALL_RECT.size.y / MapArt.WALL_TEX_H
-	for x in wall_xs():
+	for x in xs:
 		for i in faces.size():
-			var at: Vector2 = Vector2(x, MapArt.WALL_RECT.position.y) + (faces[i] as Vector2) * scale
+			var at: Vector2 = Vector2(x, y - crop) + (faces[i] as Vector2) * scale
 			out.append({"rect": Rect2(at, cell * scale),
-				"src": Rect2(Vector2(i * cell.x, WallFaces.expr_at(i, wall_time) * cell.y), cell)})
+				"src": Rect2(Vector2(i * cell.x, WallFaces.expr_at(i, t) * cell.y), cell)})
 	return out
 
 
@@ -298,10 +321,16 @@ func _draw_wall() -> void:
 	var r := MapArt.WALL_RECT
 	for x in wall_xs():
 		draw_texture_rect(wall, Rect2(x, r.position.y, MapArt.WALL_PERIOD, r.size.y), false)
+	# 아래 줄: 그림 위(파이프 끝)를 잘라 자리 높이에 맞춘다
+	var b := bottom_rect()
+	var src_y := MapArt.BOTTOM_CROP
+	var src := Rect2(0, src_y, wall.get_width(), wall.get_height() - src_y)
+	for x in bottom_xs():
+		draw_texture_rect_region(wall, Rect2(x, b.position.y, MapArt.WALL_PERIOD, b.size.y), src)
 	if _faces.is_empty():
 		return
 	var sheet: Texture2D = _faces["sheet"]
-	for f in wall_face_draws():
+	for f in wall_face_draws() + bottom_face_draws():
 		draw_texture_rect_region(sheet, f["rect"], f["src"])
 
 
