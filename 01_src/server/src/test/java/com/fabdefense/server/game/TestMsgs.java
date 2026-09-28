@@ -4,9 +4,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-final class TestMsgs {
-    static final ObjectMapper JSON = JsonMapper.builder().build();
-    static JsonNode j(String s) {
+public final class TestMsgs {
+    public static final ObjectMapper JSON = JsonMapper.builder().build();
+    public static JsonNode j(String s) {
         try {
             return JSON.readTree(s.replace('\'', '"'));
         } catch (Exception e) {
@@ -14,43 +14,43 @@ final class TestMsgs {
         }
     }
 
-    static JsonNode hello(String version) {
+    public static JsonNode hello(String version) {
         return j("{'t':'hello','version':'" + version + "'}");
     }
 
-    static JsonNode helloAs(String version, String accountId, String secret) {
+    public static JsonNode helloAs(String version, String accountId, String secret) {
         return j("{'t':'hello','version':'" + version + "','account_id':'" + accountId + "','secret':'" + secret + "'}");
     }
 
-    static JsonNode register() {
+    public static JsonNode register() {
         return j("{'t':'register'}");
     }
 
-    static JsonNode profileGet() {
+    public static JsonNode profileGet() {
         return j("{'t':'profile_get'}");
     }
 
-    static JsonNode leave() {
+    public static JsonNode leave() {
         return j("{'t':'leave'}");
     }
 
-    static JsonNode turn(int n) {
+    public static JsonNode turn(int n) {
         return j("{'t':'turn','n':" + n + ",'c':[]}");
     }
 
-    static JsonNode findRandom(int difficulty) {
+    public static JsonNode findRandom(int difficulty) {
         return j("{'t':'find_random','difficulty':" + difficulty + "}");
     }
 
-    static JsonNode createRoom(int difficulty) {
+    public static JsonNode createRoom(int difficulty) {
         return j("{'t':'create_room','difficulty':" + difficulty + "}");
     }
 
-    static JsonNode joinRoom(String code) {
+    public static JsonNode joinRoom(String code) {
         return j("{'t':'join_room','code':'" + code + "'}");
     }
 
-    static JsonNode meta(long id, String opFields) {
+    public static JsonNode meta(long id, String opFields) {
         return j("{'t':'meta','id':" + id + "," + opFields + "}");
     }
 

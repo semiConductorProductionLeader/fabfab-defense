@@ -66,6 +66,7 @@ cd 01_src/server && tools/load_test.sh relay --pairs 5 --turns 200 --url wss://<
   되살리기: `docker compose -f compose.prod.yaml exec -T db pg_restore -U fab -d fabdefense --clean < backups/<파일>.dump`
   백업은 가끔 맥으로도 받아 둔다 (`scp`): VM 디스크가 망가지면 같이 사라진다.
 - **운영자 우편** (179): `docker compose -f compose.prod.yaml exec -T server /app/send_mail.sh /dev/stdin < 우편.json`
+- **계정 삭제 요청** (240, 메일로 온 앱 밖 요청): `docker compose -f compose.prod.yaml exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'` → `{"deleted":…}`면 끝, 404면 없는 계정. 먼저 요청 메일 주소로 확인 답장을 받은 뒤 지우고(계정 ID만으로 남이 요청하는 것을 막는다), 7일 안에 끝냈다고 답장한다.
   (`--list`, `--delete <id>`도 같은 식. 토큰은 컨테이너 환경에 이미 있다)
 - **정식 출시 뒤**: `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → `up -d`.
 - **테스트 DB → 출시 관리형 DB** (238 §13): `.env`에서 `COMPOSE_PROFILES` 줄을 지우고 `DB_URL`을 관리형 DB 엔드포인트로 바꾼 뒤 `up -d`. 테스트 데이터는 옮기지 않는 것이 기본(새로 시작). 옮겨야 하면 `backup.sh` 덤프를 `pg_restore`로 관리형 DB에 넣는다.

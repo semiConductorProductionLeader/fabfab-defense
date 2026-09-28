@@ -209,4 +209,91 @@ class LobbyAuthTest {
         assertEquals("IN_MATCH", r.get("code"));
         assertEquals(List.of(), store.keyHashes(accountOf(old)), "새 기기 키를 만들지 않는다");
     }
+
+    // ---- 계정 삭제 (240 §2-2) ----
+
+    @Test
+    void deleteRemovesAccountAndLogsOutEveryConnection() {
+        FakeClient a = guest();
+        String account = accountOf(a);
+        String secret = (String) a.last("registered").get("secret");
+        link(a, "google", "g1");
+        lobby.handle(a, profileGet());
+        assertNotNull(store.loadProfile(account));
+        FakeClient other = new FakeClient();
+        lobby.handle(other, helloAs("p3-1", account, secret));
+        assertNotNull(other.last("welcome"));
+
+        Map<String, Object> r = auth(a, "'op':'delete'");
+        assertEquals(true, r.get("ok"));
+        assertEquals(true, r.get("deleted"));
+        assertNull(store.secretHash(account));
+        assertNull(store.loadProfile(account));
+        assertNull(store.identityAccount("google", "g1"));
+
+        lobby.handle(a, profileGet());
+        assertEquals("AUTH_REQUIRED", a.last("error").get("code"), "이 연결은 로그인이 풀린다");
+        lobby.handle(other, profileGet());
+        assertEquals("AUTH_REQUIRED", other.last("error").get("code"), "같은 계정의 다른 기기도");
+        assertNull(store.loadProfile(account), "프로필이 다시 생기지 않는다");
+        FakeClient again = new FakeClient();
+        lobby.handle(again, helloAs("p3-1", account, secret));
+        assertEquals("AUTH_FAILED", again.last("error").get("code"), "옛 키로는 들어올 수 없다");
+
+        FakeClient fresh = guest();
+        assertEquals(true, link(fresh, "google", "g1").get("ok"), "풀린 외부 계정은 다른 계정에 다시 붙는다");
+    }
+
+    @Test
+    void deleteWorksWithoutSocialLogin() {
+        Lobby plain = new Lobby(TestProps.props(), new Random(7), new FakeTimers(), accounts,
+                TestEcon.economy(store, () -> now));
+        FakeClient c = new FakeClient();
+        plain.handle(c, hello("p3-1"));
+        plain.handle(c, register());
+        String account = accountOf(c);
+        plain.handle(c, j("{'t':'auth','id':3,'op':'delete'}"));
+        assertEquals(true, c.last("auth_result").get("ok"));
+        assertNull(store.secretHash(account));
+    }
+
+    @Test
+    void deleteRefusedInMatchAndNeedsLogin() {
+        FakeClient a = guest();
+        FakeClient b = guest();
+        lobby.handle(a, findRandom(0));
+        lobby.handle(b, findRandom(0));
+        assertNotNull(a.last("matched"));
+        Map<String, Object> r = auth(a, "'op':'delete'");
+        assertEquals("IN_MATCH", r.get("code"));
+        assertNotNull(store.secretHash(accountOf(a)), "지우지 않는다");
+
+        FakeClient anon = new FakeClient();
+        lobby.handle(anon, hello("p3-1"));
+        lobby.handle(anon, j("{'t':'auth','id':9,'op':'delete'}"));
+        assertEquals("AUTH_REQUIRED", anon.last("error").get("code"));
+    }
+
+    @Test
+    void ticketToDeletedAccountIsDropped() {
+        FakeClient old = guest();
+        link(old, "google", "g1");
+        FakeClient fresh = guest();
+        String ticket = (String) link(fresh, "google", "g1").get("ticket");
+        auth(old, "'op':'delete'");
+        Map<String, Object> r = auth(fresh, "'op':'switch','ticket':'" + ticket + "'");
+        assertEquals("BAD_TICKET", r.get("code"));
+        assertEquals(List.of(), store.keyHashes(accountOf(old)), "지운 계정에 기기 키가 생기지 않는다");
+    }
+
+    @Test
+    void deleteLeavesQueue() {
+        FakeClient a = guest();
+        lobby.handle(a, findRandom(0));
+        auth(a, "'op':'delete'");
+        lobby.handle(a, register());
+        FakeClient b = guest();
+        lobby.handle(b, findRandom(0));
+        assertNull(b.last("matched"), "지운 계정의 대기는 빠졌다");
+    }
 }

@@ -363,6 +363,13 @@ ACCOUNT_LINK_OK,계정을 연결했어요,Account linked,アカウントを連�
 ACCOUNT_LINK_FAIL,연결하지 못했어요,Couldn't link the account,連携できませんでした
 ACCOUNT_SWITCH_CONFIRM,이 계정에 저장된 진행이 있어요. 그 진행으로 바꿀까요? 지금 기기의 게스트 진행은 사라져요.,This account already has saved progress. Switch to it? The guest progress on this device will be lost.,このアカウントには保存された進行があります。切り替えますか？この端末のゲスト進行は失われます。
 ACCOUNT_SWITCH_OK,계정을 바꿨어요,Switched account,アカウントを切り替えました
+ACCOUNT_ID,계정 ID: %s,Account ID: %s,アカウントID: %s
+ACCOUNT_DELETE,계정 삭제,Delete account,アカウント削除
+ACCOUNT_DELETE_CONFIRM,계정을 삭제할까요? 모든 진행·재화·구매한 상품이 사라지고 되돌릴 수 없어요.,"Delete your account? All progress, currencies and purchased items will be lost. This can't be undone.",アカウントを削除しますか？すべての進行・通貨・購入したアイテムが失われ、元に戻せません。
+ACCOUNT_DELETE_CONFIRM2,정말 삭제할까요? 구글·애플 연결도 풀려요.,Really delete? Google and Apple links will be removed too.,本当に削除しますか？Google・Appleの連携も解除されます。
+ACCOUNT_DELETED,계정을 삭제했어요,Account deleted,アカウントを削除しました
+ACCOUNT_DELETE_FAIL,계정을 삭제하지 못했어요. 잠시 뒤 다시 해 주세요.,Couldn't delete the account. Please try again later.,アカウントを削除できませんでした。しばらくしてからもう一度お試しください。
+BUSY_DELETE,계정을 삭제하는 중…,Deleting account…,アカウントを削除中…
 PASS_REWARDS,패스 보상,Pass rewards,パス報酬
 REWARD_XP_FIRST,패스 경험치 +{n} (오늘 첫 판 +{b}),Pass XP +{n} (first match today +{b}),パス経験値 +{n}（今日の初回 +{b}）
 REWARD_CARDS,카드 {n}장,Cards {n},カード {n}枚
