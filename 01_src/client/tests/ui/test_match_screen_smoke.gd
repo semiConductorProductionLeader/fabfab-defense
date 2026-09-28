@@ -564,3 +564,55 @@ func test_bench_scrolls_sideways_with_ten_slots() -> void:
 	screen.debug_drag(b.slot_center(0), screen.vt.tile_center_px(tile))
 	_steps(1)
 	assert_true(_state().players[0].tiles.has(tile), "세로로 끌면 배치")
+
+
+## 254 §2: 처치 → 적 노드가 동기화 뒤에도 남아(죽는 중) 핑 때 지워진다. 옛 폭발 시트는 없다
+func test_kill_keeps_node_until_pop() -> void:
+	var sim := screen.session.sim
+	var e := TestSim.add_enemy(sim, "basic", 0, 500)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	var v := screen.enemy_layer.view_of(e.id)
+	assert_not_null(v)
+	sim.state.enemies.erase(e)
+	screen._on_event({"type": SimConst.Ev.ENEMY_KILLED, "enemy_id": e.id, "def_id": "basic", "loop": 0, "reward": 1})
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	assert_true(is_instance_valid(v) and not v.is_queued_for_deletion(), "핑 전에는 남는다")
+	assert_true(v.dying)
+	assert_null(screen.enemy_layer.view_of(e.id), "죽은 적은 다시 겨누지 않는다")
+	assert_eq(screen.effect_layer.fx_count(), 0, "옛 폭발 시트 없음")
+	var d := screen.effect_layer.death_fx()
+	for i in 20:
+		d.advance(1.0 / 60.0)
+	assert_true(v.is_queued_for_deletion())
+	assert_gt(d.part_count(), 0)
+
+
+## 254 §4: 분열 부모가 죽으면 자식이 핑 할 때까지 숨는다
+func test_split_children_wait_for_pop() -> void:
+	var sim := screen.session.sim
+	var e := TestSim.add_enemy(sim, "carrier", 0, 500)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	e.hp = 0
+	sim.state.events.clear()
+	EconomySystem.cleanup_kills(sim.state, sim.defs)
+	for ev in sim.state.events:
+		screen._on_event(ev)
+	screen.enemy_layer.sync(screen.session, screen.vt)
+	var kids := []
+	for c in sim.state.enemies:
+		if c.def.id == "fast":
+			kids.append(screen.enemy_layer.view_of(c.id))
+	assert_eq(kids.size(), 2)
+	for k: EnemyView in kids:
+		assert_false(k.visible, "부모 핑 전에는 숨음")
+	for k: EnemyView in kids:
+		k.advance(EnemyView.HIT_DELAY + DeathFx.PUFF_SEC + 0.01)
+		assert_true(k.visible)
+
+
+## 254 §5: 흔들 노드는 판 Node2D만
+func test_shake_targets_board_only() -> void:
+	var s := screen.effect_layer.death_fx().shake
+	assert_eq(s._nodes.size(), 4)
+	for n in s._nodes:
+		assert_true(n is Node2D)

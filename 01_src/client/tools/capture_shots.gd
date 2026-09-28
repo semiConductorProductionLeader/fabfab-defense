@@ -6,6 +6,9 @@ extends SceneTree
 ## 칸마다 ShotFx를 따로 둔다 (한 판의 개수 제한 64·240은 30칸을 한꺼번에 담지 못한다).
 ## `--skills` (구현사항 242 §9): 스킬 한 장 보기 — skills.json의 스킬마다 한 칸(4열 × 5줄 = 20칸씩 skills_gallery_0…3),
 ## 칸마다 유닛·과녁 적 셋·아군 둘, 위에 유닛 이름 + 스킬 id. 연출 0.12초(_a)·0.3초(_b)에 멈춘 장. 범위는 칸에 맞게 최대 120px.
+## `--deaths` (구현사항 254 §8): 적 죽음 한 장 보기 — 적 12종(4열 × 3줄, 칸 위에 이름 + id), 처치 틱부터 DEATH_TIMES에 멈춘 장
+## deaths_gallery_0…3 (부풂 끝·핑 +0.06·+0.16·+0.32초), 이어 스파이·사령관을 0.04초씩 16장 deaths_seq_00…15 (도구 밖에서 잘라 한 줄로).
+## 칸마다 DeathFx를 따로 둔다 (한 판의 개수 제한은 한 판 몫).
 
 const COLS := 3
 const ROWS := 10
@@ -38,6 +41,20 @@ var _sk_views: Array[SkillFxView] = []
 var _defs: Defs
 var _vd: ViewData
 
+# ── 죽음 한 장 보기 (254 §8) ──
+const DEATH_IDS := ["basic", "fast", "tank", "elite", "overheat", "carrier", "boss_mini", "boss_scout", "boss_splitter", "boss_commander", "boss_hacker", "boss_overlord"]
+const D_COLS := 4
+const D_CELL := Vector2(270, 640)
+const D_FEET := 520.0
+const DEATH_TIMES := [0.21, 0.28, 0.38, 0.54]
+const SEQ_IDS := ["basic", "boss_commander"]
+const SEQ_N := 16
+const SEQ_DT := 0.04
+var _deaths := false
+var _d_board: Node2D
+var _d_fx: Array[DeathFx] = []
+var _d_now := 0.0
+
 
 ## 과녁·아군 자리 노드: body_center()·is_buffed()·set_buff_color()가 있어 SkillFxView가 따라간다
 class Stand:
@@ -69,6 +86,11 @@ func _initialize() -> void:
 			_out = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(_out)
 	var raw := DataFiles.load_raw()
+	if OS.get_cmdline_user_args().has("--deaths"):
+		_deaths = true
+		_defs = DefsLoader.build(raw)
+		_vd = ViewData.new(raw)
+		return
 	if OS.get_cmdline_user_args().has("--skills"):
 		_skills = true
 		_defs = DefsLoader.build(raw)
@@ -162,6 +184,8 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _skills:
 		return _skills_process()
+	if _deaths:
+		return _deaths_process()
 	for k in _phases.size():
 		var ph: Array = _phases[k]
 		if _frame == 4 + k * 4:
@@ -318,3 +342,91 @@ func _skills_process() -> bool:
 
 
 var _sk_now := 0.0
+
+
+# ── 죽음 한 장 보기 (254 §8) ────────────────────────────
+
+## 칸마다 적 하나 + DeathFx 하나를 만들고 곧바로 처치한다. seq면 두 칸(스파이·사령관)만 크게
+func _d_build(ids: Array, cols: int, cell: Vector2, feet: float) -> void:
+	if _d_board != null:
+		_d_board.free()
+	_d_fx.clear()
+	_d_now = 0.0
+	seed(254)
+	_d_board = Node2D.new()
+	root.add_child(_d_board)
+	var bg := ColorRect.new()
+	bg.color = Color("f4ecd8")
+	bg.size = Vector2(1080, 1920)
+	_d_board.add_child(bg)
+	for i in ids.size():
+		var id: String = ids[i]
+		var o := Vector2((i % cols) * cell.x, (i / cols) * cell.y)
+		_rect(_d_board, Rect2(o + Vector2(6, 40), cell - Vector2(12, 46)), FLOOR)
+		_rect(_d_board, Rect2(o + Vector2(6, feet - 50), Vector2(cell.x - 12, 100)), BELT)
+		var lb := Label.new()
+		lb.text = "%s  %s" % [_vd.name_of("enemies", id), id]
+		lb.position = o + Vector2(10, 4)
+		lb.add_theme_font_size_override("font_size", 22)
+		lb.add_theme_color_override("font_color", LINE)
+		_d_board.add_child(lb)
+		var e := EnemyState.new()
+		e.id = i + 1
+		e.def = _defs.enemy_by_id[id]
+		e.hp = 100
+		e.max_hp = 100
+		var v := EnemyView.new()
+		v.setup(e)
+		v.position = o + Vector2(cell.x / 2.0, feet)
+		_d_board.add_child(v)
+		v.set_process(false)  # 트리에 넣은 뒤 (넣을 때 _process가 다시 켜진다)
+		var fx := DeathFx.new()
+		_d_board.add_child(fx)
+		fx.set_process(false)
+		fx.kill(v, id)
+		_d_fx.append(fx)
+
+
+func _d_advance_to(want: float) -> void:
+	while _d_now < want - 0.0001:
+		var dt := minf(1.0 / 60.0, want - _d_now)
+		for fx in _d_fx:
+			fx.advance(dt)
+		_d_now += dt
+
+
+func _d_save(name: String) -> void:
+	var img := root.get_viewport().get_texture().get_image()
+	var path := "%s/%s.png" % [_out, name]
+	img.save_png(path)
+	print("saved ", path, " t=%.2f" % _d_now)
+
+
+## 만들기(3) → 때마다 (진행 → 두 프레임 뒤 찍기) → 한 줄 순서(진행 → 찍기 16번)
+func _deaths_process() -> bool:
+	var f := _frame - 3
+	if f < 0:
+		return false
+	if f == 0:
+		_d_build(DEATH_IDS, D_COLS, D_CELL, D_FEET)
+		return false
+	var g := f - 1
+	var n := DEATH_TIMES.size()
+	if g < n * 2:
+		if g % 2 == 0:
+			_d_advance_to(DEATH_TIMES[g / 2])
+		else:
+			_d_save("deaths_gallery_%d" % (g / 2))
+		return false
+	var h := g - n * 2
+	if h == 0:
+		_d_build(SEQ_IDS, 2, Vector2(540, 700), 560.0)
+		return false
+	var k := h - 1
+	if k < SEQ_N * 2:
+		if k % 2 == 0:
+			_d_advance_to(SEQ_DT * (k / 2))
+		else:
+			_d_save("deaths_seq_%02d" % (k / 2))
+		return false
+	return true
