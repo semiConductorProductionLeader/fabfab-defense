@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS account_keys (
 ## 7. 판단 기록
 
 - **PostgreSQL (MongoDB 아님):** 지금 스키마가 관계형이다. 영수증 한 번만, 외부 계정 하나에 계정 하나, 조건부 프로필 저장이 DB 제약·트랜잭션에 기댄다. SQL은 이미 PostgreSQL과 같이 쓸 수 있게 썼다 (29 §3).
-- **클라우드는 정하지 않는다:** 코드는 `DB_URL`만 본다.
+- **클라우드는 정하지 않는다:** 코드는 `DB_URL`만 본다. (**238에서 더함:** 처음에는 서버와 같은 VM의 PostgreSQL 컨테이너 + 매일 백업, 사용자가 늘면 관리형으로 — 238 §1)
   - D7(출시 AWS Lightsail 서울)을 다시 볼 후보: 네이버 클라우드 (Cloud DB for PostgreSQL, 원화·한국어 지원, 도쿄 리전), AWS 서울 (RDS·Aurora PostgreSQL).
   - Aurora는 PostgreSQL 호환판이 있어 MySQL로 바꿀 까닭이 되지 않는다.
   - 구성: 공개 게임 서버 1대 + 비공개 서브넷의 관리형 DB (서버에서만 접속).

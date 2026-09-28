@@ -1,0 +1,41 @@
+# 게임 서버 이미지 (구현사항 238 §2). 빌드 맥락은 01_src/:
+#   docker build -f deploy/Dockerfile -t fabdefense-server .
+# 판 끝 보상 검증이 클라이언트 코드를 헤드리스 Godot으로 재생하므로(37 §3) Godot과 클라이언트 프로젝트를 함께 넣는다.
+# x86_64(Lightsail)·arm64(Oracle 무료 티어) 둘 다 빌드된다 (TARGETARCH로 Godot 빌드를 고른다).
+ARG GODOT_VERSION=4.7.2
+
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /src
+COPY server/gradlew server/settings.gradle server/build.gradle ./
+COPY server/gradle ./gradle
+RUN ./gradlew --no-daemon -q help
+COPY server/src ./src
+RUN ./gradlew --no-daemon -q bootJar -x test && cp build/libs/$(ls build/libs | grep -v plain | head -1) /app.jar
+
+FROM debian:bookworm-slim AS godot
+ARG GODOT_VERSION
+ARG TARGETARCH
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN set -eux; case "$TARGETARCH" in amd64) a=x86_64 ;; arm64) a=arm64 ;; *) echo "지원하지 않는 아키텍처 $TARGETARCH" >&2; exit 1 ;; esac; \
+    curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.$a.zip"; \
+    unzip -q /tmp/godot.zip -d /tmp/g; mv /tmp/g/Godot_v* /godot; chmod +x /godot
+
+FROM eclipse-temurin:25-jre
+RUN apt-get update && apt-get install -y --no-install-recommends curl fontconfig && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 10001 fab
+COPY --from=godot /godot /usr/local/bin/godot
+COPY --from=build /app.jar /app/server.jar
+COPY --chown=fab:fab client /app/client
+COPY server/tools/send_mail.sh /app/send_mail.sh
+USER fab
+# 가져오기를 한 번 해 두면(.godot/) 재생 때마다 하지 않는다. 경고(안드로이드·iOS 전용 플러그인 등)는 괜찮다
+RUN godot --headless --path /app/client --import >/tmp/import.log 2>&1 || (tail -30 /tmp/import.log; exit 1)
+WORKDIR /app
+ENV GODOT=/usr/local/bin/godot \
+    ECON_CLIENTDIR=/app/client \
+    ECON_DATADIR=/app/client/data \
+    SPRING_PROFILES_ACTIVE=prod \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50"
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --start-period=40s CMD curl -fs http://127.0.0.1:8080/healthz || exit 1
+ENTRYPOINT ["java", "-jar", "/app/server.jar"]

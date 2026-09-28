@@ -1,0 +1,58 @@
+# 운영 compose (구현사항 238 §3). VM에서 이 폴더(01_src/deploy)에서:
+#   cp prod.env.example .env   # 값 채우기 (저장소에 넣지 않는다)
+#   docker compose -f compose.prod.yaml up -d --build
+# 밖에 열리는 것은 caddy 80·443뿐이다. server(8080)·db(5432)는 compose 안에서만 보인다.
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN이 필요하다 (.env)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: fabdefense-server
+    env_file: ${SERVER_ENV_FILE:-.env}
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/fabdefense
+      DB_USER: fab
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 필요하다 (.env)}
+    volumes:
+      # 구글 결제 검증 서비스 계정 키 (215 §8-3). IAP_GOOGLE_SERVICE_ACCOUNT_FILE=/run/secrets/<파일 이름>
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fabdefense
+      POSTGRES_USER: fab
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 필요하다 (.env)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fab -d fabdefense"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:

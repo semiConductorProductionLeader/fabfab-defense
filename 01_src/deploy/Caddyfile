@@ -1,0 +1,15 @@
+# HTTPS·WebSocket 프록시 (구현사항 238 §4). DOMAIN은 .env에서. 인증서는 Caddy가 자동으로 받는다 (80·443이 열려 있고 DNS가 이 기계를 가리켜야 한다)
+{$DOMAIN} {
+	# 운영자 우편은 서버 컨테이너 안에서만 (238 §5). 밖에서는 없는 주소처럼
+	@admin path /admin /admin/*
+	respond @admin 404
+
+	# 게임 WebSocket(/ws)과 /healthz. WebSocket 업그레이드는 그대로 넘어간다
+	reverse_proxy server:8080
+
+	encode gzip
+	log {
+		output stdout
+		format console
+	}
+}
