@@ -986,9 +986,13 @@ public final class Economy {
         Map<String, Object> profileMsg;
         String detailJson;
         synchronized (lock(account)) {
-            row = store.purchase(txKey); // 잠금 안에서 다시 (다른 쪽이 먼저 회수했을 수 있다)
-            if (row == null || row.revokedAt() != null || !account.equals(row.account())) {
+            row = store.purchase(txKey); // 잠금 안에서 다시 (다른 쪽이 먼저 회수했거나 계정이 지워졌을 수 있다)
+            if (row == null || row.revokedAt() != null) {
                 return RefundResult.ALREADY;
+            }
+            if (!account.equals(row.account())) {
+                // 그 사이 계정 삭제(같은 잠금): 줄만 회수 표시
+                return store.markPurchaseRevoked(txKey, now, reason) ? RefundResult.REVOKED : RefundResult.ALREADY;
             }
             Loaded l = load(account);
             ProfileDoc p = l.doc();
