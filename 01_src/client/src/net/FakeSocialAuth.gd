@@ -5,6 +5,12 @@ extends SocialAuth
 var sub := "dev"
 ## 참이면 로그인 창을 닫은 것처럼
 var cancel := false
+## 성공 때 넘길 애플 인가 코드 (244 §3, 테스트)
+var auth_code := ""
+
+
+func last_auth_code() -> String:
+	return auth_code
 
 
 func providers() -> Array:

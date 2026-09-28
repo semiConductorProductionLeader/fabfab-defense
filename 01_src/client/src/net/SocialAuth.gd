@@ -16,6 +16,11 @@ func sign_in(_provider: String, _nonce: String, cb: Callable) -> void:
 	cb.call(false, "SIGN_IN_FAILED")
 
 
+## 마지막으로 성공한 로그인 창의 애플 인가 코드 (244 §3). 없으면 "". 서버가 애플 토큰을 받아 두었다가 계정 삭제 때 폐기한다
+func last_auth_code() -> String:
+	return ""
+
+
 ## 앱 기본: FabSocialAuth 플러그인이 있으면 그 플랫폼 것, 없으면 디버그 빌드는 가짜, 아니면 없음
 static func for_platform() -> SocialAuth:
 	var plugin: Object = Engine.get_singleton("FabSocialAuth") if Engine.has_singleton("FabSocialAuth") else null

@@ -1047,6 +1047,36 @@ func test_link_social_cancelled_and_conflict() -> void:
 	assert_eq(got[1], {"ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
 
 
+## 244 §3: 애플이고 인가 코드가 있을 때만 link에 auth_code를 싣는다
+func _link_message(provider: String, code: String) -> Dictionary:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fake := FakeSocialAuth.new()
+	fake.auth_code = code
+	c.social = fake
+	c.link_social(provider, func(_res: Dictionary) -> void: pass)
+	c.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last(conns)["id"], "ok": true, "nonce": "n1"})
+	c.advance(0.016)
+	c.advance(0.016)
+	var link := _last(conns)
+	assert_eq(link["op"], "link")
+	return link
+
+
+func test_link_apple_sends_auth_code() -> void:
+	var link := _link_message("apple", "code-1")
+	assert_eq(link["provider"], "apple")
+	assert_eq(link["id_token"], "fake:dev:n1")
+	assert_eq(link["auth_code"], "code-1")
+
+
+func test_link_without_auth_code_for_google_or_empty() -> void:
+	assert_false(_link_message("google", "code-1").has("auth_code"), "구글은 코드가 있어도 싣지 않는다")
+	assert_false(_link_message("apple", "").has("auth_code"), "빈 코드는 싣지 않는다")
+
+
 ## 181 §5: 계정 바꾸기 → 계정 정보 저장, 프로필·우편·연결 상태를 다시 받는다
 func test_switch_account_reloads() -> void:
 	var conns := []

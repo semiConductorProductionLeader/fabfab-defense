@@ -13,6 +13,18 @@ class FakePlugin extends Object:
 		calls.append(["google", client_id, nonce])
 
 
+## 244 §2: 새 플러그인은 네 번째 인자로 애플 인가 코드를 준다
+class FakePlugin4 extends Object:
+	signal sign_in_done(ok: bool, token: String, code: String, auth_code: String)
+	var calls: Array = []
+
+	func signInApple(nonce: String) -> void:
+		calls.append(["apple", nonce])
+
+	func signInGoogle(client_id: String, nonce: String) -> void:
+		calls.append(["google", client_id, nonce])
+
+
 const CID := "123-abc.apps.googleusercontent.com"
 
 var plugin: FakePlugin
@@ -73,3 +85,33 @@ func test_pick_by_platform() -> void:
 	var none := SocialAuth.pick(null, "iOS", false)
 	assert_false(none is FakeSocialAuth)
 	assert_eq(none.providers(), [], "플러그인 없는 출시 빌드")
+
+
+## 244 §3: 새 플러그인(인자 넷)의 인가 코드를 last_auth_code로, 실패·새 로그인이면 비운다
+func test_new_plugin_passes_auth_code() -> void:
+	var p4 := FakePlugin4.new()
+	var a := IosSocialAuth.new(p4, CID)
+	assert_eq(a.last_auth_code(), "")
+	a.sign_in("apple", "n1", _cb)
+	p4.sign_in_done.emit(true, "jwt-a", "", "code-a")
+	assert_eq(got, [[true, "jwt-a"]], "콜백 모양은 그대로")
+	assert_eq(a.last_auth_code(), "code-a")
+	a.sign_in("apple", "n2", _cb)
+	assert_eq(a.last_auth_code(), "", "새 로그인을 시작하면 비운다")
+	p4.sign_in_done.emit(false, "", "CANCELLED", "")
+	assert_eq(got[1], [false, "CANCELLED"])
+	assert_eq(a.last_auth_code(), "")
+	a.sign_in("google", "n3", _cb)
+	p4.sign_in_done.emit(true, "jwt-g", "", "")
+	assert_eq(a.last_auth_code(), "", "구글은 코드 없음")
+	p4.free()
+
+
+## 옛 플러그인(인자 셋)도 그대로 받는다 — 코드 없음
+func test_old_plugin_without_auth_code() -> void:
+	var a := IosSocialAuth.new(plugin, CID)
+	a.sign_in("apple", "n1", _cb)
+	plugin.sign_in_done.emit(true, "jwt-a", "")
+	assert_eq(got, [[true, "jwt-a"]])
+	assert_eq(a.last_auth_code(), "")
+	assert_eq(SocialAuth.new().last_auth_code(), "", "기본 구현은 코드 없음")
