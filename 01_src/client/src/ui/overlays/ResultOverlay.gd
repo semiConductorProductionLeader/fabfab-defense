@@ -217,5 +217,5 @@ static func card_total(items: Array) -> int:
 
 ## 결과 화면은 바깥을 눌러도 닫히지 않는다.
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if Pointer.is_button(event):
 		accept_event()

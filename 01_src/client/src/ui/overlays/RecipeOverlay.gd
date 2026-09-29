@@ -225,9 +225,9 @@ func _name(id: String) -> String:
 
 
 func _on_sub_root_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
-		if not _sub_panel.get_rect().has_point(ev.position):
-			pop_recipe()
+	if Pointer.press(ev) == Pointer.UP and not _sub_panel.get_rect().has_point(ev.position):
+		pop_recipe()
+	if Pointer.is_button(ev):
 		_sub_root.accept_event()
 
 
@@ -286,7 +286,7 @@ func craft_band(recipe_index: int, j: int) -> Control:
 ## 재료 칸 누름 → 그 재료의 레시피 창을 쌓는다 (레시피 없는 커먼·언커먼은 그대로)
 ## from_row = 누른 칸이 있던 레시피북 줄의 레시피 (쌓인 창 안의 칸이면 −1) — 길 글자의 처음
 func _on_material_input(ev: InputEvent, id: String, from_row: int) -> void:
-	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+	if Pointer.press(ev) != Pointer.DOWN:
 		return
 	if _defs == null:
 		return

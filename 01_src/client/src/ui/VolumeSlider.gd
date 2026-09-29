@@ -60,17 +60,17 @@ func _has_point(p: Vector2) -> bool:
 
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		if e.pressed:
-			dragging = true
-			_drag_to(e.position.x)
-		elif dragging:
-			dragging = false
-			queue_redraw()
-			drag_ended.emit(value)
-		accept_event()
-	elif e is InputEventMouseMotion and dragging:
+	var k := Pointer.press(e)
+	if k == Pointer.DOWN:
+		dragging = true
 		_drag_to(e.position.x)
+	elif k == Pointer.UP and dragging:
+		dragging = false
+		queue_redraw()
+		drag_ended.emit(value)
+	elif dragging and (e is InputEventScreenDrag or (e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION)):
+		_drag_to(e.position.x)
+	if Pointer.is_button(e) or (dragging and (e is InputEventMouseMotion or e is InputEventScreenDrag)):
 		accept_event()
 
 

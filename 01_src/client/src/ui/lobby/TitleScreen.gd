@@ -300,6 +300,6 @@ func tap() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+	if Pointer.press(event) == Pointer.UP:
 		accept_event()
 		tap()

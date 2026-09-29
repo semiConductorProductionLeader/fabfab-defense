@@ -161,5 +161,5 @@ func _on_close() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if Pointer.is_button(event):
 		accept_event()
