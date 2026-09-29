@@ -1,6 +1,7 @@
 class_name SettingsOverlay
 extends Overlay
-## 설정 (구현사항 15 §5): 언어(자동/한국어/English/日本語), 사운드, 진동. 값은 프로필에 저장.
+## 설정 (구현사항 15 §5): 언어(자동/한국어/English/日本語), 효과음·배경음 크기, 진동. 값은 프로필에 저장.
+## 소리 크기 (15 §5 바뀜 1): 옛 "사운드: 켜기/끄기" 자리에 효과음·배경음 슬라이더 두 줄 (VolumeRow)
 ## 화면 흔들림 (254 §5-1): 진동 줄을 반으로 나눠 오른쪽 — settings["shake"], 기본 켬
 ## 라이선스 버튼 (구현사항 41 §4a), 패치노트 버튼 (179 §4)
 ## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
@@ -40,7 +41,9 @@ const LOCALE_NAMES := {"": "LANG_AUTO", "ko": "한국어", "en": "English", "ja"
 var ctx: MetaContext
 ## "" | "ko" | "en" | "ja" → Button
 var locale_buttons := {}
-var sound_button: Button
+## 효과음·배경음 크기 줄 (15 §5 바뀜 1)
+var sfx_row: VolumeRow
+var bgm_row: VolumeRow
 var vibration_button: Button
 var shake_button: Button
 var license_button: Button
@@ -76,11 +79,11 @@ func setup(p_ctx: MetaContext) -> void:
 		b.pressed.connect(_set_locale.bind(k))
 		locale_buttons[k] = b
 		i += 1
-	sound_button = UiKit.button(panel, Vector2(30, 540), Vector2(840, 120), "", 38)
-	vibration_button = UiKit.button(panel, Vector2(30, 690), Vector2(410, 120), "", 34)
-	shake_button = UiKit.button(panel, Vector2(460, 690), Vector2(410, 120), "", 34)
+	sfx_row = _volume_row("sfx_volume", 470)
+	bgm_row = _volume_row("bgm_volume", 590)
+	vibration_button = UiKit.button(panel, Vector2(30, 710), Vector2(410, 110), "", 34)
+	shake_button = UiKit.button(panel, Vector2(460, 710), Vector2(410, 110), "", 34)
 	shake_button.pressed.connect(_toggle.bind("shake"))
-	sound_button.pressed.connect(_toggle.bind("sound"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
 	var n := providers.size()
 	for k in n:
@@ -124,7 +127,8 @@ func refresh() -> void:
 	var s := ctx.profile.settings
 	for k: String in locale_buttons:
 		locale_buttons[k].set_pressed_no_signal(s.get("locale", "") == k)
-	sound_button.text = "%s: %s" % [tr("SOUND"), tr("ON" if s.get("sound", true) else "OFF")]
+	sfx_row.refresh()
+	bgm_row.refresh()
 	vibration_button.text = "%s: %s" % [tr("VIBRATION"), tr("ON" if s.get("vibration", true) else "OFF")]
 	shake_button.text = "%s: %s" % [tr("SCREEN_SHAKE"), tr("ON" if s.get("shake", true) else "OFF")]
 	for p: String in account_buttons:
@@ -159,6 +163,14 @@ func open() -> void:
 	refresh()  # 계정 ID는 처음 등록 뒤에 생긴다 (240 §3-3)
 	if not account_buttons.is_empty():
 		ctx.refresh_account()
+
+
+func _volume_row(key: String, y: float) -> VolumeRow:
+	var r := VolumeRow.new(key)
+	r.position = Vector2(30, y)
+	panel.add_child(r)
+	r.setup(ctx)
+	return r
 
 
 func _set_locale(k: String) -> void:

@@ -229,7 +229,7 @@ func test_currency_icons_exist() -> void:
 
 ## 57 §2·59 §2: HUD·아래 버튼 줄 새 아이콘 — 32×32, 네 모서리 투명
 func test_hud_icons() -> void:
-	for n in Hud.NEW_ICONS + ActionBar.NEW_ICONS + LobbyScreen.NEW_ICONS + MatchScreen.NEW_ICONS + Overlay.NEW_ICONS + PassTab.NEW_ICONS:
+	for n in Hud.NEW_ICONS + ActionBar.NEW_ICONS + LobbyScreen.NEW_ICONS + MatchScreen.NEW_ICONS + Overlay.NEW_ICONS + PassTab.NEW_ICONS + VolumeRow.NEW_ICONS:
 		var path: String = UiKit.ICON_DIR + n + ".png"
 		assert_true(ResourceLoader.exists(path), n)
 		if not ResourceLoader.exists(path):
@@ -725,8 +725,11 @@ func test_ui_kit_skins() -> void:
 	var path := UiTheme.KIT_DIR + "kit.json"
 	assert_true(FileAccess.file_exists(path))
 	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28, 165 §2: 노란 카드 → 29, 171 §2: 검은 뒷면 카드 → 30
-	assert_eq(m.size(), 30)
+	# 159 §2: 젤리 버튼 8색 + 눌린 그림 8 + 꺼짐 btn_off → 22, 161 §3: 칩 카드 5장 → 27, 163 §3: PCB 판 → 28, 165 §2: 노란 카드 → 29, 171 §2: 검은 뒷면 카드 → 30,
+	# 15 §5 바뀜 1: 소리 크기 슬라이더 홈 + 채움 2색 → 33
+	assert_eq(m.size(), 33)
+	for n in ["slider_track", "slider_fill_green", "slider_fill_orange"]:
+		assert_true(m.has(n), n)
 	assert_true(m.has("card_yellow"))
 	assert_true(m.has("card_black"))
 	assert_true(m.has("pcb_board"))
@@ -897,6 +900,22 @@ func test_card_back_mark() -> void:
 	var img := tex.get_image()
 	assert_lt(img.get_pixel(0, 0).a, 0.5, "모서리 투명")
 	assert_gt(img.get_pixel(48, 48).a, 0.5, "가운데 불투명")
+
+
+## 15 §5 바뀜 1: 슬라이더 손잡이 — 68×68 동그라미, 네 모서리 투명, 가운데 불투명
+func test_volume_knob() -> void:
+	var path := UiTheme.KIT_DIR + "slider_knob.png"
+	assert_true(ResourceLoader.exists(path))
+	var img: Image = load(path).get_image()
+	assert_eq(img.get_size(), Vector2i(VolumeSlider.KNOB, VolumeSlider.KNOB))
+	for q in [Vector2i(0, 0), Vector2i(67, 0), Vector2i(0, 67), Vector2i(67, 67)]:
+		assert_eq(img.get_pixelv(q).a, 0.0, str(q))
+	assert_eq(img.get_pixel(34, 34).a, 1.0)
+	var t: Image = load(UiTheme.KIT_DIR + "slider_track.png").get_image()
+	assert_eq(t.get_height(), VolumeSlider.TRACK_H, "홈 높이 = 그리는 높이 (세로로 늘리지 않음)")
+	var f: Image = load(UiTheme.KIT_DIR + "slider_fill_green.png").get_image()
+	assert_eq(f.get_height(), VolumeSlider.FILL_H)
+	assert_eq(VolumeSlider.TRACK_H - 2 * VolumeSlider.TRACK_OL, VolumeSlider.FILL_H, "채움 = 홈 안쪽")
 
 
 ## 183 §4: 패스 단계 동그라미 — 44×44, 네 모서리 투명, 가운데 불투명, 켜진 것이 더 밝다

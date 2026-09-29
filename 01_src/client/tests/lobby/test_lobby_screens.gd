@@ -559,13 +559,33 @@ func test_settings_language_saved_and_applied() -> void:
 	assert_eq(_lobby_now().tab_buttons[LobbyScreen.TAB_BATTLE].tooltip_text, "Battle", "다시 그림")
 
 
-func test_settings_sound_toggle_saved() -> void:
+func test_settings_volume_saved_on_release() -> void:
 	var l := _lobby()
 	l.settings_button.pressed.emit()
-	l.settings.sound_button.pressed.emit()
-	assert_false(_saved().settings["sound"])
+	var r := l.settings.sfx_row
+	assert_eq(r.slider.value, 80, "기본 80")
+	r.slider.value_changed.emit(30)
+	assert_eq(app.ctx.profile.settings["sfx_volume"], 30, "끄는 중에는 값만")
+	assert_eq(_saved().settings["sfx_volume"], 80, "끄는 틱마다 저장하지 않는다")
+	assert_eq(r.percent_label.text, "30%")
+	r.slider.drag_ended.emit(30)
+	assert_eq(_saved().settings["sfx_volume"], 30, "손을 떼면 저장")
+	assert_eq(_saved().settings["bgm_volume"], 80, "배경음은 그대로")
+	l.settings.bgm_row.mute_button.pressed.emit()
+	assert_eq(_saved().settings["bgm_volume"], 0, "배경음 아이콘 → 끔, 바로 저장")
 	l.settings.vibration_button.pressed.emit()
 	assert_false(_saved().settings["vibration"])
+
+
+func test_settings_rows_do_not_overlap() -> void:
+	var l := _lobby()
+	var s := l.settings
+	var rows: Array[Rect2] = []
+	for c: Control in [s.locale_buttons["ja"], s.sfx_row, s.bgm_row, s.vibration_button, s.patch_notes_button]:
+		rows.append(Rect2(c.position, c.size))
+	for i in rows.size() - 1:
+		assert_lt(rows[i].end.y, rows[i + 1].position.y, "줄 %d 아래가 다음 줄 위" % i)
+	assert_lt(s.bgm_row.position.x + s.bgm_row.size.x, s.panel.size.x, "창 안")
 
 
 func test_settings_shake_toggle_saved() -> void:

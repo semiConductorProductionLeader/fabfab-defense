@@ -528,9 +528,9 @@ func account_id() -> String:
 	return str(accounts.creds(server_url).get("account_id", ""))
 
 
-## 계정 삭제 (240 §3-2). cb({ok, code}). 성공이면 새 프로필(언어·사운드·진동만 남김)로 바꾸고 연결·우편을 비운다.
+## 계정 삭제 (240 §3-2). cb({ok, code}). 성공이면 새 프로필(언어·소리 크기·진동·흔들림만 남김)로 바꾸고 연결·우편을 비운다.
 ## 프로필을 싣고 올 요청이 남아 있으면 BUSY: 그 답(지운 계정 프로필)이 새 게스트를 덮는다
-const KEEP_SETTINGS_ON_DELETE := ["locale", "sound", "vibration", "shake"]
+const KEEP_SETTINGS_ON_DELETE := ["locale", "sfx_volume", "bgm_volume", "sfx_restore", "bgm_restore", "vibration", "shake"]
 
 
 func delete_account(cb: Callable) -> void:
@@ -573,7 +573,7 @@ func logout(cb: Callable) -> void:
 	cb.call({"ok": true, "code": ""})
 
 
-## 계정 삭제·로그아웃 뒤 (240 §3-2, 252 §3-2): 새 프로필에 언어·사운드·진동·난이도만 남기고 연결·우편·재접속 정보를 비운다
+## 계정 삭제·로그아웃 뒤 (240 §3-2, 252 §3-2): 새 프로필에 언어·소리 크기·진동·흔들림·난이도만 남기고 연결·우편·재접속 정보를 비운다
 func _reset_to_new_guest() -> void:
 	# 스토어 거래는 다음 로비(계정을 고른 뒤)까지 붙들어 둔다 — 타이틀에서 임시 게스트로 들어가지 않게 (252 최종 리뷰 L1)
 	_lobby_ready = false

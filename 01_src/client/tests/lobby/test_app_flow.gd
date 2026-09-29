@@ -385,16 +385,38 @@ func test_title_fills_tall_screen() -> void:
 
 # ---- 인게임 메뉴 (구현사항 19) ----
 
-func test_menu_sound_toggle_saved() -> void:
+func test_menu_volume_mute_saved_and_applied() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	var m := _match().menu
 	_match().hud.menu_button.pressed.emit()
-	assert_true(m.sound_button.visible)
-	m.sound_button.pressed.emit()
-	assert_false(app.ctx.profile.settings["sound"])
-	assert_false(_saved().settings["sound"])
+	assert_true(m.sfx_row.visible)
+	m.sfx_row.mute_button.pressed.emit()
+	assert_eq(app.ctx.profile.settings["sfx_volume"], 0)
+	assert_eq(_saved().settings["sfx_volume"], 0)
+	assert_true(AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioSettings.BUS_SFX)), "판 안에서 바로 버스에")
+	m.sfx_row.mute_button.pressed.emit()
+	assert_eq(_saved().settings["sfx_volume"], 80, "다시 누르면 전 값")
+	assert_false(AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioSettings.BUS_SFX)))
 	m.vibration_button.pressed.emit()
 	assert_false(_saved().settings["vibration"])
+
+
+func test_boot_applies_saved_volumes_to_buses() -> void:
+	var a := App.new()
+	a.ctx = _ctx()
+	a.ctx.profile.settings["sfx_volume"] = 0
+	a.ctx.profile.settings["bgm_volume"] = 50
+	a.auto_boot = false
+	a.auto_process = false
+	a.splash_enabled = false
+	add_child_autofree(a)
+	a.boot(PackedStringArray())
+	var sfx := AudioServer.get_bus_index(AudioSettings.BUS_SFX)
+	var bgm := AudioServer.get_bus_index(AudioSettings.BUS_BGM)
+	assert_true(AudioServer.is_bus_mute(sfx), "15 §5 바뀜 1: 효과음 0 → 버스 끔")
+	assert_false(AudioServer.is_bus_mute(bgm))
+	assert_almost_eq(AudioServer.get_bus_volume_db(bgm), AudioSettings.volume_db(50), 0.01)
+	AudioSettings.apply({})  # 다른 테스트를 위해 기본으로
 
 
 func test_menu_shake_toggle_reaches_death_fx() -> void:

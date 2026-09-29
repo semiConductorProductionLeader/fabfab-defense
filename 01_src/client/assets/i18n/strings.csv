@@ -199,7 +199,8 @@ RELIC_EACH,설비 부품은 설비 {k}종 중 하나 (각 {p}),Parts go to one o
 SETTINGS,설정,Settings,設定
 LANGUAGE,언어,Language,言語
 LANG_AUTO,자동,Auto,自動
-SOUND,사운드,Sound,サウンド
+SFX_VOLUME,효과음,SFX,効果音
+BGM_VOLUME,배경음,Music,BGM
 VIBRATION,진동,Vibration,振動
 SCREEN_SHAKE,화면 흔들림,Screen shake,画面の揺れ
 ON,켜기,On,オン
