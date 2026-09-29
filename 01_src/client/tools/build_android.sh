@@ -2,6 +2,7 @@
 # arm64 디버그 APK를 만든다 (구현사항 17 §4).
 # 사용: [SERVER_URL=ws://192.168.x.x:8080/ws] tools/build_android.sh [device|emulator]
 #   SERVER_URL이 있으면 그 서버에 붙는 APK (dev_server.txt에 잠깐 써서 넣고 지운다, 구현사항 25 §6)
+#   없으면 운영 서버 (project.godot server_url.template). SERVER_URL=offline 이면 서버 없이 (가짜 매칭)
 #   device (기본)  → build/android/fabdefense-debug.apk    (Vulkan Mobile 렌더러)
 #   emulator       → build/android/fabdefense-emulator.apk (기능 태그 emulator = OpenGL Compatibility,
 #                    창 없는 에뮬레이터에서 Vulkan 화면 표시가 실패하므로 확인용)

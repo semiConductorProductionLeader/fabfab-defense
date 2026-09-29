@@ -2,6 +2,7 @@
 # 아이폰 디버그 IPA를 만든다 (구현사항 17 §4-1). 팀 DSA4DYT4R4, 번들 ID는 안드로이드 패키지와 같다.
 # 사용: [SERVER_URL=ws://192.168.x.x:8080/ws] tools/build_ios.sh
 #   SERVER_URL이 있으면 그 서버에 붙는 빌드 (dev_server.txt에 잠깐 써서 넣고 지운다, 구현사항 25 §6)
+#   없으면 운영 서버 (project.godot server_url.template). SERVER_URL=offline 이면 서버 없이 (가짜 매칭)
 #   설치: xcrun devicectl device install app --device <기기> build/ios/fabdefense.ipa
 set -euo pipefail
 cd "$(dirname "$0")/.."

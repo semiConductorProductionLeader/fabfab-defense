@@ -54,3 +54,4 @@ enabled=PackedStringArray("res://addons/fab_billing/plugin.cfg", "res://addons/f
 [fabdefense]
 
 network/server_url=""
+network/server_url.template="wss://api.factoryjamgames.com/ws"

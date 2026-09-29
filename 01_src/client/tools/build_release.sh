@@ -1,15 +1,15 @@
 #!/bin/bash
 # 플레이스토어용 서명된 AAB를 만든다 (구현사항 147 §3).
 # 사용: tools/build_release.sh [--bump]
-#   project.godot의 서버 주소(fabdefense/network/server_url)가 비면 멈춘다 (238 §7)
+#   project.godot의 내보낸 앱 서버 주소(fabdefense/network/server_url.template)가 비면 멈춘다 (238 §7, 25 §6)
 #   --bump  올리기 전 버전 코드를 1 늘린다 (Android·Android Emulator·Android Release 프리셋 모두)
 # 업로드 키는 tools/make_upload_key.sh 로 먼저 만든다. 키·비밀번호는 환경 변수로만 Godot에 넘긴다 (저장소에 비밀 없음).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # 서버 주소 없이 출시 빌드 금지 (238 §7): 비면 가짜 결제·가짜 매칭·계정 없음이 된다. 일부러 오프라인이면 ALLOW_NO_SERVER=1
-URL="$(sed -n 's/^network\/server_url="\(.*\)"$/\1/p' project.godot)"
+URL="$(sed -n 's/^network\/server_url\.template="\(.*\)"$/\1/p' project.godot)"
 if [ -z "$URL" ] && [ "${ALLOW_NO_SERVER:-}" != "1" ]; then
-	echo "project.godot의 fabdefense/network/server_url이 비었다 — wss://<도메인>/ws를 넣고 빌드한다 (238 §7, 01_src/deploy/README.md)" >&2
+	echo "project.godot의 fabdefense/network/server_url.template이 비었다 — wss://<도메인>/ws를 넣고 빌드한다 (238 §7, 01_src/deploy/README.md)" >&2
 	exit 1
 fi
 echo "서버 주소: ${URL:-(없음, ALLOW_NO_SERVER=1)}"

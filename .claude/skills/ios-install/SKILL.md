@@ -15,13 +15,14 @@ description: 팹팹 디펜스를 연결된 아이폰(또는 아이패드)에 최
    다른 세션의 커밋 안 된 변경이 본 폴더에 있으면 그것도 빌드에 들어간다는 점을 알린다.
 2. **실행:**
    ```bash
-   cd <폴더>/01_src/client && tools/run_ios.sh            # 아이폰
+   cd <폴더>/01_src/client && tools/run_ios.sh            # 아이폰, 운영 서버 (wss://api.factoryjamgames.com/ws)
    cd <폴더>/01_src/client && tools/run_ios.sh iPad       # 아이패드
+   LOCAL=1 tools/run_ios.sh                              # 맥에서 켠 서버 (ws://<맥 LAN IP>:8080/ws)
    NO_SERVER=1 tools/run_ios.sh                          # 서버 없이 (가짜 매칭)
    SERVER_URL=ws://<ip>:8080/ws tools/run_ios.sh         # 서버 주소 직접
    ```
-   - 기기 ID와 맥 LAN IP(`en0`)는 스크립트가 찾는다. 빌드 1~2분 → timeout 600000으로 돌린다.
-   - 8080에 서버가 없으면 경고만 한다. 서버를 대신 켜거나 끄지 않는다 (사용자·다른 세션의 프로세스일 수 있다).
+   - 기기 ID와 (LOCAL=1일 때) 맥 LAN IP(`en0`)는 스크립트가 찾는다. 서버 쪽 변경을 폰에서 보려면 main을 origin에 푸시해 배포된 뒤이거나 LOCAL=1. 빌드 1~2분 → timeout 600000으로 돌린다.
+   - LOCAL=1인데 8080에 서버가 없으면 경고만 한다. 서버를 대신 켜거나 끄지 않는다 (사용자·다른 세션의 프로세스일 수 있다).
 3. **실패할 때:**
    - 기기를 못 찾음 → USB 연결·잠금 해제·"이 컴퓨터 신뢰"를 사용자에게 부탁한다.
    - 실행만 실패 (설치는 됨) → 폰이 잠겨 있다. 잠금을 풀고 앱을 직접 열라고 한다.

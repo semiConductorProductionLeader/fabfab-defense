@@ -132,7 +132,7 @@ docker compose logs -f server
 ```
 
 ## 6. 클라이언트
-`01_src/client/project.godot`의 `network/server_url`에 `wss://api.<도메인>/ws`를 넣고 커밋한다 (노드 주소는 앱이 서버 답을 보고 스스로 붙인다).
+`01_src/client/project.godot`의 `network/server_url.template`(내보낸 앱만 — 에디터·테스트는 빈 `server_url`)에 `wss://api.<도메인>/ws`를 넣고 커밋한다 (노드 주소는 앱이 서버 답을 보고 스스로 붙인다, 25 §6). 지금 값: `wss://api.factoryjamgames.com/ws`.
 `tools/build_release.sh`는 이 값이 비면 멈춘다.
 
 ## 7. 운영 (노드 안, `~/fab/node`)

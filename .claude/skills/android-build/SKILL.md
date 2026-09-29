@@ -50,7 +50,7 @@ tools/run_android.sh [캡처 폴더] [APK]              # 설치 → 실행 → 
 ```
 
 - 캡처는 `build/android/captures/launch.png`에 남는다. 사용자에게 보일 때는 SendUserFile로 보낸다.
-- 서버 주소 설정(`fabdefense/network/server_url`)이 비어 있으면 온라인 매칭 대신 가짜 매칭(녹화된 동료)으로 협동·튜토리얼·혼자 하기가 된다. 에뮬레이터에서 호스트 서버는 `ws://10.0.2.2:<포트>/ws`. 8080은 사용자의 다른 프로세스가 쓰고 있으니 건드리지 않는다.
+- 내보낸 APK는 기본으로 운영 서버(`server_url.template`, `wss://api.factoryjamgames.com/ws`)에 붙는다. `SERVER_URL=offline`이면 가짜 매칭(녹화된 동료)으로 협동·튜토리얼·혼자 하기가 된다. 에뮬레이터에서 호스트 서버는 `ws://10.0.2.2:<포트>/ws`. 8080은 사용자의 다른 프로세스가 쓰고 있으니 건드리지 않는다.
 
 ## 스토어 자료
 

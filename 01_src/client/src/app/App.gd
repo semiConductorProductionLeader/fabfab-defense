@@ -81,15 +81,20 @@ func recheck_insets() -> void:
 
 ## 개발 주소 파일: tools/build_android.sh가 SERVER_URL 환경변수로 만들고 내보낸 뒤 지운다 (커밋하지 않음, 25 §6)
 const DEV_SERVER_FILE := "res://dev_server.txt"
+## 개발 주소 파일에 이 값이면 서버 없이 (내보낸 디버그 앱에서 가짜 매칭 보기, run_ios.sh NO_SERVER=1)
+const DEV_OFFLINE := "offline"
 
 
 ## 서버 주소 (구현사항 25 §6): 실행 인자 --server=… > 개발 주소 파일(디버그 빌드만) > 프로젝트 설정 fabdefense/network/server_url
+## 프로젝트 설정은 내보낸 앱(기능 태그 template)에서 운영 주소, 에디터·헤드리스 테스트에서 빈 값 (가짜 매칭)
 static func server_url(args: PackedStringArray, dev_file: String = DEV_SERVER_FILE) -> String:
 	for a in args:
 		if a.begins_with("--server="):
 			return a.trim_prefix("--server=")
 	if OS.is_debug_build() and FileAccess.file_exists(dev_file):
 		var dev := FileAccess.get_file_as_string(dev_file).strip_edges()
+		if dev == DEV_OFFLINE:
+			return ""
 		if dev != "":
 			return dev
 	return str(ProjectSettings.get_setting("fabdefense/network/server_url", ""))
