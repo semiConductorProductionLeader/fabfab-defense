@@ -568,6 +568,15 @@ func test_settings_sound_toggle_saved() -> void:
 	assert_false(_saved().settings["vibration"])
 
 
+func test_settings_shake_toggle_saved() -> void:
+	var l := _lobby()
+	l.settings_button.pressed.emit()
+	assert_true(l.settings.shake_button.text.ends_with(tr("ON")), "기본 켬")
+	l.settings.shake_button.pressed.emit()
+	assert_false(_saved().settings["shake"])
+	assert_true(l.settings.shake_button.text.ends_with(tr("OFF")))
+
+
 # ---- 작업 5: 상점 ----
 
 func _shop() -> ShopTab:

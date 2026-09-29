@@ -530,7 +530,7 @@ func account_id() -> String:
 
 ## 계정 삭제 (240 §3-2). cb({ok, code}). 성공이면 새 프로필(언어·사운드·진동만 남김)로 바꾸고 연결·우편을 비운다.
 ## 프로필을 싣고 올 요청이 남아 있으면 BUSY: 그 답(지운 계정 프로필)이 새 게스트를 덮는다
-const KEEP_SETTINGS_ON_DELETE := ["locale", "sound", "vibration"]
+const KEEP_SETTINGS_ON_DELETE := ["locale", "sound", "vibration", "shake"]
 
 
 func delete_account(cb: Callable) -> void:

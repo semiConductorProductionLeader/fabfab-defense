@@ -56,7 +56,7 @@ static func _default_settings() -> Dictionary:
 	# guide_*: 첫 판 안내 (구현사항 89 §3) — 기기 값. tutorial_claim: 튜토리얼 보상을 아직 못 받음 (93 §4)
 	# patch_seen: 마지막으로 본 패치노트 버전 (179 §4)
 	# start_login_done: 첫 실행 시작 로그인을 골랐다 (로그인 또는 게스트, 201 §2) — 기기 값
-	return {"locale": "", "sound": true, "vibration": true, "guide_done": false, "guide_steps": [], "tutorial_claim": false,
+	return {"locale": "", "sound": true, "vibration": true, "shake": true, "guide_done": false, "guide_steps": [], "tutorial_claim": false,
 		"patch_seen": "", "start_login_done": false}
 
 
@@ -167,6 +167,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.settings["locale"] = str(st.get("locale", ""))
 		p.settings["sound"] = st.get("sound", true) == true
 		p.settings["vibration"] = st.get("vibration", true) == true
+		p.settings["shake"] = st.get("shake", true) == true  # 254 §5-1
 		var gd: Variant = st.get("guide_done", false)
 		p.settings["guide_done"] = gd is bool and gd
 		p.settings["tutorial_claim"] = st.get("tutorial_claim", false) == true

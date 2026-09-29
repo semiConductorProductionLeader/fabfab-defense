@@ -397,6 +397,23 @@ func test_menu_sound_toggle_saved() -> void:
 	assert_false(_saved().settings["vibration"])
 
 
+func test_menu_shake_toggle_reaches_death_fx() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	assert_true(s.effect_layer.death_fx().shake_enabled, "기본 켬")
+	s.hud.menu_button.pressed.emit()
+	s.menu.shake_button.pressed.emit()
+	assert_false(_saved().settings["shake"])
+	assert_false(s.effect_layer.death_fx().shake_enabled, "판에 바로")
+
+
+func test_shake_setting_off_applies_at_match_start() -> void:
+	var l := _lobby()
+	app.ctx.profile.settings["shake"] = false
+	l.battle_tab.solo_button.pressed.emit()
+	assert_false(_match().effect_layer.death_fx().shake_enabled)
+
+
 func test_solo_leave_goes_lobby_with_forfeit_reward() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	var s := _match()
