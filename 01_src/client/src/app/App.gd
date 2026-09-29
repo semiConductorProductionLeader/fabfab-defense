@@ -38,6 +38,7 @@ const INSET_POLL_SEC := 3.0
 
 
 func _ready() -> void:
+	Sfx.instance()  # 소리 노드를 미리 뿌리에 (256 §3)
 	_ensure_bg()
 	fit_screen(get_viewport_rect().size)
 	get_viewport().size_changed.connect(func() -> void: fit_screen(get_viewport_rect().size))
@@ -222,6 +223,7 @@ func show_title() -> TitleScreen:
 		ctx.finish_start_login()
 		show_lobby())
 	_swap(t)
+	Sfx.bgm(&"lobby")  # 타이틀·로비 배경음 (256 §2-4)
 	return t
 
 
@@ -263,6 +265,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 		apply_locale()
 		show_lobby(false).settings.open())
 	_swap(l)
+	Sfx.bgm(&"lobby")
 	ctx.refresh_profile()
 	ctx.refresh_mail()
 	ctx.lobby_ready() # 시작 때 찾은 끝나지 않은 결제를 서버로 (215 §3-2)
@@ -295,6 +298,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 		(l if l != null else show_lobby(false)).open_wafers()
 		return
 	var s := _new_match_screen()
+	Sfx.play(&"match_found")  # 협동 판이 잡혔다 (256 §5)
 	if not m.is_empty():
 		s.server_match_id = m["match_id"]
 		s.start(m["config"], m["player"], m["transport"], m["delay"])

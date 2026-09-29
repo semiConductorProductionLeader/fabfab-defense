@@ -27,6 +27,8 @@ var close_button: Button
 var _panel_y := 0.0
 var _title_font := UiTheme.fs(TITLE_FONT)
 var _dim: ColorRect
+## 열릴 때 소리 (256 §5). 빈 값 = 없음 (자기 소리가 있는 창)
+var open_sfx := &"ui_open"
 
 
 func _init() -> void:
@@ -85,6 +87,8 @@ func set_title(text: String) -> void:
 
 func open() -> void:
 	fit_to_parent()
+	if not visible:
+		Sfx.play(open_sfx)
 	visible = true
 
 

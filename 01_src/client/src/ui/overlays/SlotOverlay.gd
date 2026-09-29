@@ -28,6 +28,7 @@ var _spin_i := 0
 
 func _init() -> void:
 	super()
+	open_sfx = &""  # 자기 소리 (256 §5: 승리·패배 / 슬롯 돌림)
 	build_panel(Vector2(60, 560), Vector2(960, 560), tr("SLOT_TITLE"))
 	for i in 3:
 		var b := UiKit.button(panel, Vector2(40 + i * (REEL.x + 30), 130), REEL)

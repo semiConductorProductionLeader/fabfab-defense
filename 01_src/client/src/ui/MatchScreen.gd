@@ -126,6 +126,8 @@ var _bg: ColorRect
 const DOCK_BLEED := 400.0
 ## 판 가운데 띠 y (1920 기준, 긴 화면이면 판이 길어진 만큼의 반 내려간다)
 const START_BANNER_Y := 820.0
+## 카운터 경고 소리 (256 §5): 지난 프레임의 HudModel.counter_level
+var _counter_level := 0
 const WAITING_BANNER_Y := 860.0
 
 
@@ -242,6 +244,8 @@ func _begin(transport: Transport, local_player: int) -> void:
 	map_view.setup(mdefs.map, vt, local_player)
 	map_view.set_active_zone(active_zone)
 	_on_started()
+	_counter_level = 0
+	Sfx.bgm(&"match")  # 판 배경음 (256 §2-4)
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
 	effect_layer.death_fx().shake_enabled = shake_setting(ctx)  # 254 §5-1
 	tutorial_over = false
@@ -481,6 +485,17 @@ func _refresh() -> void:
 	_refresh_overlays()
 	_check_selection()
 	_refresh_range()
+	# 카운터가 주의(80%)로 오를 때 한 번 (256 §5)
+	var cl := HudModel.counter_level(st)
+	if cl > _counter_level and _counter_level == 0 and st.outcome == SimConst.Outcome.NONE:
+		Sfx.play(&"counter_warn")
+	_counter_level = cl
+
+
+## 이 구역을 내가 조작하나 (이어받기 포함, 256 §5)
+func _mine(p: int) -> bool:
+	var ps := session.sim.state.players
+	return p >= 0 and p < ps.size() and ps[p].controlled_by == session.local_player
 
 
 func submit(cmd: PackedInt32Array) -> void:
@@ -503,6 +518,7 @@ func _on_event(ev: Dictionary) -> void:
 					# 관통형은 닿은 뒤 연쇄로 맞은 적에게 작은 호로 튀고, 그 적의 번쩍임은 튐이 닿는 때로 (236 §12)
 					var chain := pierce_chain(uv, tv)
 					if effect_layer.shoot(uv.body_center(), tv.body_center(), uv.grade, tv, ev["unit_id"], ev["target_id"], uv.def_id, chain):
+						Sfx.play(SoundList.shot_for(uv.def_id))  # 탄을 만들 때만 (256 §5)
 						for k in chain.size():
 							(chain[k] as EnemyView).delay_react(ShotFx.hop_land_sec(k))
 		E.ENEMY_KILLED:
@@ -513,6 +529,17 @@ func _on_event(ev: Dictionary) -> void:
 			var huv := unit_layer.view_of(ev["unit_id"])
 			if huv != null:
 				effect_layer.float_text(huv.body_center() - Vector2(0, 60), tr("HACKED"), ViewPalette.HACK, 0.8)
+		E.UNIT_PLACED, E.UNIT_MOVED, E.UNIT_UNPLACED:
+			Sfx.play(&"unit_place", {} if _mine(ev["player"]) else {"db": -8.0})  # 동료 것은 작게 (256 §5)
+		E.COMBINED:
+			if _mine(ev["player"]):
+				Sfx.play(&"unit_merge")
+		E.UNIT_SOLD:
+			if _mine(ev["player"]):
+				Sfx.play(&"coin")
+		E.GRADE_UPGRADED:
+			if _mine(ev["player"]):
+				Sfx.play(&"level_up")
 		E.ENEMY_SUMMONED:
 			var sev := enemy_layer.view_of(ev["enemy_id"])
 			if sev != null:
@@ -566,6 +593,7 @@ func _skill_fx(ev: Dictionary) -> void:
 	var suv := unit_layer.view_of(ev["unit_id"])
 	if suv == null:
 		return
+	Sfx.play(SoundList.skill_for(int(ev.get("effect", -1))))  # 발동 틱, 연출과 같은 때 (256 §5)
 	var enemies := {}
 	var enemy_nodes := {}
 	for id in ev.get("hit_ids", []):
@@ -978,13 +1006,24 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			# 내가 조작하는 지금 구역의 뽑기만 (129 §3)
 			if upgrade_overlay.visible and ev["player"] == active_zone and session.sim.state.players[active_zone].controlled_by == lp:
 				upgrade_overlay.show_draw(ev["chips"], ev["best"])
+			if _mine(ev["player"]):
+				Sfx.play(&"reward_get")
 		E.WAVE_STARTED:
 			if ev["boss"]:
 				# 마지막 웨이브는 최종 보스 (230 §5)
 				var last: bool = ev["wave"] == session.sim.defs.rules.wave_count
 				banner.show_text(tr("FINAL_BOSS_WARNING" if last else "BOSS_WARNING"))
-			elif ev["wave"] == 1 and not tutorial:
-				start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (167 §4)
+				Sfx.play(&"boss_appear")
+				Sfx.bgm(&"boss")
+			elif ev["wave"] == 1:
+				Sfx.play(&"match_start")
+				if not tutorial:
+					start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (167 §4)
+			else:
+				Sfx.play(&"wave_start")
+		E.BOSS_CLEARED:
+			if session.sim.state.outcome == SimConst.Outcome.NONE:
+				Sfx.bgm(&"match")  # 보스를 다 잡으면 판 배경음으로 (256 §2-4)
 		E.SPEED_CHANGED:
 			var key := "SPEED_SELF" if ev["player"] == lp else "SPEED_PARTNER"
 			toast.show_text(tr(key).format({"n": ev["speed"]}))
@@ -1006,11 +1045,14 @@ func _on_overlay_event(ev: Dictionary) -> void:
 				last_bubble_text = EmotePicker.EMOTES[e]
 				last_bubble_emote = e
 				_bubbles[p].show_icon(EmotePicker.icon(e))
+				Sfx.play(&"emote_pop")
 		E.OUTCOME:
 			# 튜토리얼: 판이 먼저 끝나면 완료로 친다 (93 §1)
 			if tutorial:
 				_finish_tutorial()
 				return
+			Sfx.bgm(&"")
+			Sfx.play(&"victory" if session.sim.state.outcome == SimConst.Outcome.WIN else &"defeat")  # 256 §5
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, confirm]:
 				n.visible = false
 			info_bar.hide_bar()
@@ -1133,6 +1175,7 @@ func _on_slot() -> void:
 	match action_bar.slot_state:
 		HudModel.SLOT_READY:
 			submit(Cmd.make(Cmd.SPIN_SLOT, session.local_player, active_zone))
+			Sfx.play(&"slot_spin")
 			slot_overlay.open_spinning(active_zone)
 		HudModel.SLOT_PENDING:
 			slot_overlay.open_result(active_zone, st.players[active_zone].pending_slot)

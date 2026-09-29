@@ -89,6 +89,7 @@ var _press_pos: Array[Vector2] = []
 
 
 func setup(p_ctx: MetaContext) -> void:
+	open_sfx = &""  # 상자·카드 소리가 따로 있다 (256 §5)
 	ctx = p_ctx
 	build_panel(PANEL_POS, PANEL_SIZE, tr("BOX_RESULT"))
 	scroll = TouchScroll.new()
@@ -193,6 +194,7 @@ func show_items(items: Array, title_key: String = "BOX_RESULT", box_id: String =
 	_apply()
 	if face_up:
 		skip()
+		Sfx.play(&"reward_get")  # 뒤집기 없이 바로 보이는 보상 (우편·출석, 256 §5)
 
 
 ## 카드 단계(깔기)가 시작하는 시각 (상자가 없으면 0)
@@ -207,8 +209,21 @@ func intro_end() -> float:
 
 ## 시간을 민다 (테스트, _process)
 func advance(sec: float) -> void:
+	var t0 := _t
 	_t += sec
+	_box_sfx(t0, _t)
 	_apply()
+
+
+## 상자 흔들림·열림 소리: 시간이 그 시각을 넘을 때 (256 §5). 건너뛴 시간(skip_intro)은 소리 없음
+func _box_sfx(t0: float, t1: float) -> void:
+	if not _has_box:
+		return
+	for at: float in SHAKES:
+		if t0 < at and t1 >= at:
+			Sfx.play(&"box_shake")
+	if t0 < BURST and t1 >= BURST:
+		Sfx.play(&"box_open")
 
 
 ## 상자·깔기를 건너뛰어 모두 뒷면으로 깔린 상태 (171 §1-6)
@@ -605,6 +620,7 @@ func _scroll_to(i: int) -> void:
 
 ## 뒤집힐 때 등급 색 반짝이 (171 §1-3). 좋은 것은 두 배
 func _burst(i: int) -> void:
+	Sfx.play(&"card_rare" if _rarity[i] >= RARE else &"card_flip")
 	var p := CPUParticles2D.new()
 	p.position = tiles[i].position + TILE / 2.0
 	p.texture = _load(SPARKLE)

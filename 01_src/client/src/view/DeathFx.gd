@@ -214,6 +214,7 @@ func _pop(d: Dying) -> void:
 	var at := v.body_center()
 	var foot := v.position.y
 	v.queue_free()
+	Sfx.play(&"boss_down" if d.big else &"enemy_pop")  # 핑 때 (256 §5)
 	_trim_recent()
 	var ck := 1.0 if d.big else crowd_k()
 	var busy := _recent.size() > 4

@@ -95,6 +95,7 @@ func _init() -> void:
 	skill_frame.visible = false
 	for i in MAX_SKILLS:
 		var b := Button.new()
+		Sfx.hook_button(b)  # 256 §5
 		b.position = Vector2(COL_X + i * SKILL_STEP, SKILL_Y)
 		b.size = Vector2(SKILL_SIZE, SKILL_SIZE)
 		b.focus_mode = Control.FOCUS_NONE

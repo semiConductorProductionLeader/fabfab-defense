@@ -1,0 +1,63 @@
+{
+  "_doc": "효과음·배경음 목록 (구현사항 256). 게임(src/audio/SoundList.gd)과 만드는 도구(tools/gen_sfx.py)가 함께 읽는 한 곳. 파일은 assets/audio/sfx/<id>.mp3, assets/audio/bgm/<id>.mp3 (없으면 소리 없이 넘어간다). 보기 전용 — Sim·서버가 읽는 data/에 두지 않는다. 키: prompt 영어 생성 글, sec 길이(초), db 기본 크기, voices 동시에 나는 수, gap 같은 소리 사이 최소 초, pitch 높낮이 흔들림(±비율), prio 0 잦은 전투 소리 · 1 보통 · 2 조작·알림, influence 생성 글을 따르는 정도(0~1). bgm의 prompt는 Suno에 넣을 안내 글이다 — 도구는 배경음을 만들지 않는다 (256 §0: Eleven Music 약관이 Studio Games를 뺌)",
+  "style": "cute soft pixel-art mobile game, short and clean, gentle not harsh, no voice, no music unless stated",
+  "sfx": {
+    "ui_tap": {"prompt": "soft cute bubbly pop click of a squishy jelly button, tiny and clean, dry, mobile game UI", "sec": 0.5, "db": -10, "voices": 3, "gap": 0.04, "pitch": 0.06, "prio": 2},
+    "ui_tab": {"prompt": "soft plastic toggle click with a tiny rising blip, cute mobile game tab switch, dry", "sec": 0.5, "db": -10, "voices": 2, "gap": 0.05, "pitch": 0.04, "prio": 2},
+    "ui_open": {"prompt": "gentle airy whoosh with a soft pop, cartoon panel window opening, light and cute mobile game UI", "sec": 0.6, "db": -13, "voices": 1, "gap": 0.12, "pitch": 0.03, "prio": 2},
+    "ui_error": {"prompt": "soft low cartoon boop, gentle nope buzz, short and rounded, not harsh, cute mobile game", "sec": 0.5, "db": -11, "voices": 1, "gap": 0.25, "pitch": 0.03, "prio": 2},
+    "reward_get": {"prompt": "bright cheerful coin and sparkle chime, short reward collect jingle, cute pixel game, soft", "sec": 1.0, "db": -9, "voices": 1, "gap": 0.3, "pitch": 0.0, "prio": 2},
+    "level_up": {"prompt": "happy short ascending glockenspiel arpeggio with a sparkle, level up success, cute pixel game, soft", "sec": 1.2, "db": -9, "voices": 1, "gap": 0.3, "pitch": 0.0, "prio": 2},
+    "coin": {"prompt": "single small coin clink, soft and cute, pixel game pickup", "sec": 0.5, "db": -15, "voices": 2, "gap": 0.08, "pitch": 0.08, "prio": 1},
+    "box_shake": {"prompt": "small toy box rattling and wobbling on a table, cute, short, soft", "sec": 0.5, "db": -11, "voices": 1, "gap": 0.15, "pitch": 0.05, "prio": 2},
+    "box_open": {"prompt": "magical toy box popping open with a soft sparkle burst and airy whoosh, cute gacha reveal", "sec": 1.5, "db": -9, "voices": 1, "gap": 0.5, "pitch": 0.0, "prio": 2},
+    "card_flip": {"prompt": "quick light paper card flip swish, soft and short", "sec": 0.5, "db": -12, "voices": 2, "gap": 0.05, "pitch": 0.08, "prio": 2},
+    "card_rare": {"prompt": "card flip followed by a bright magical shimmer chime, rare item reveal, exciting but soft, cute", "sec": 1.5, "db": -9, "voices": 1, "gap": 0.2, "pitch": 0.0, "prio": 2},
+    "match_found": {"prompt": "friendly two-note ding-dong chime, soft doorbell, partner found notification, cute game", "sec": 1.0, "db": -9, "voices": 1, "gap": 1.0, "pitch": 0.0, "prio": 2},
+    "match_start": {"prompt": "short cheerful toy trumpet and xylophone fanfare, cute factory game start, soft and bright", "sec": 2.0, "db": -9, "voices": 1, "gap": 1.0, "pitch": 0.0, "prio": 2},
+    "wave_start": {"prompt": "soft factory bell ding with a tiny conveyor whir, gentle cue, cute pixel game", "sec": 1.0, "db": -15, "voices": 1, "gap": 1.0, "pitch": 0.0, "prio": 1},
+    "boss_appear": {"prompt": "two soft cartoon alarm beeps, playful warning siren, a big friendly robot is coming, not scary", "sec": 2.0, "db": -10, "voices": 1, "gap": 1.0, "pitch": 0.0, "prio": 2},
+    "boss_down": {"prompt": "big cartoon robot breaking apart with a pop, springs and bolts clattering, satisfying and cute", "sec": 1.5, "db": -9, "voices": 1, "gap": 0.3, "pitch": 0.04, "prio": 2},
+    "victory": {"prompt": "short happy victory jingle with xylophone and toy horns, cute pixel game win", "sec": 3.0, "db": -7, "voices": 1, "gap": 1.0, "pitch": 0.0, "prio": 2},
+    "defeat": {"prompt": "short gentle descending toy piano jingle, soft and a little sad, cute game over, not dramatic", "sec": 2.5, "db": -9, "voices": 1, "gap": 1.0, "pitch": 0.0, "prio": 2},
+    "counter_warn": {"prompt": "soft double beep alert, gentle warning chime of a cute robot factory", "sec": 0.8, "db": -13, "voices": 1, "gap": 3.0, "pitch": 0.0, "prio": 2},
+    "emote_pop": {"prompt": "cute bubbly speech bubble pop with a tiny squeak", "sec": 0.5, "db": -12, "voices": 1, "gap": 0.3, "pitch": 0.05, "prio": 2},
+    "unit_place": {"prompt": "soft plastic toy piece set down on a board with a tiny thump and click, cute", "sec": 0.5, "db": -12, "voices": 2, "gap": 0.06, "pitch": 0.07, "prio": 1},
+    "unit_merge": {"prompt": "magical merging whoosh with twinkling sparkles, combining parts, cute pixel game", "sec": 1.2, "db": -9, "voices": 1, "gap": 0.2, "pitch": 0.0, "prio": 2},
+    "slot_spin": {"prompt": "short toy slot machine reel spin with light ratcheting clicks, cute", "sec": 1.0, "db": -12, "voices": 1, "gap": 0.2, "pitch": 0.03, "prio": 2},
+    "enemy_pop": {"prompt": "tiny cartoon robot pop with little metal bits and a spring boing, cute, very short", "sec": 0.5, "db": -17, "voices": 3, "gap": 0.06, "pitch": 0.1, "prio": 0},
+    "hit_soft": {"prompt": "very soft tiny tap impact, muted little pop, subtle", "sec": 0.5, "db": -22, "voices": 2, "gap": 0.07, "pitch": 0.12, "prio": 0},
+    "shot_pop": {"prompt": "soft tiny magic pew of a small glowing orb shot, cute, very short", "sec": 0.5, "db": -21, "voices": 2, "gap": 0.08, "pitch": 0.1, "prio": 0},
+    "shot_toss": {"prompt": "light whoosh of a small spinning toy object being thrown, cute, very short", "sec": 0.5, "db": -21, "voices": 2, "gap": 0.08, "pitch": 0.1, "prio": 0},
+    "shot_zap": {"prompt": "tiny soft electric zap crackle, cute, very short", "sec": 0.5, "db": -22, "voices": 2, "gap": 0.08, "pitch": 0.1, "prio": 0},
+    "shot_splash": {"prompt": "small bubbly liquid bloop, cute, very short", "sec": 0.5, "db": -21, "voices": 2, "gap": 0.08, "pitch": 0.1, "prio": 0},
+    "shot_blast": {"prompt": "soft small toy rocket fwoosh, muffled, cute, very short", "sec": 0.5, "db": -20, "voices": 2, "gap": 0.1, "pitch": 0.08, "prio": 0},
+    "skill_strike": {"prompt": "punchy cartoon bonk impact with a small sparkle, cute", "sec": 0.8, "db": -14, "voices": 2, "gap": 0.15, "pitch": 0.08, "prio": 1},
+    "skill_blast": {"prompt": "soft round puffy cartoon boom, not loud, cute", "sec": 1.0, "db": -14, "voices": 1, "gap": 0.2, "pitch": 0.06, "prio": 1},
+    "skill_zap": {"prompt": "chain of quick soft electric zaps bouncing along, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.2, "pitch": 0.06, "prio": 1},
+    "skill_debuff": {"prompt": "magical frosty shimmer with a gentle downward wobble tone, slowing spell, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.2, "pitch": 0.05, "prio": 1},
+    "skill_buff": {"prompt": "gentle rising power-up shimmer, soft sparkle, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.25, "pitch": 0.05, "prio": 1}
+  },
+  "shot_families": {
+    "shot_pop": ["silicon", "germanium", "tungsten", "capacitor", "diode", "transistor", "supercomp", "ssd", "server", "smartphone"],
+    "shot_toss": ["gold", "silicon_wafer", "alloy", "substrate", "resistor", "ic", "pcb", "ram", "mainboard"],
+    "shot_zap": ["copper", "conductor", "cpu", "gpu", "psu"],
+    "shot_splash": ["indium", "doping", "etching", "cooling_sys"],
+    "shot_blast": ["gaming_pc", "drone"]
+  },
+  "shot_default": "shot_pop",
+  "skill_families": {
+    "skill_strike": ["BURST_DAMAGE", "CRIT", "EXECUTE"],
+    "skill_blast": ["AOE_BURST", "GLOBAL_DAMAGE", "BURN"],
+    "skill_zap": ["CHAIN"],
+    "skill_debuff": ["SLOW", "STUN", "VULN"],
+    "skill_buff": ["SELF_HASTE", "ALLY_BUFF"],
+    "coin": ["LIFESTEAL"]
+  },
+  "skill_default": "skill_strike",
+  "bgm": {
+    "lobby": {"prompt": "Cute cozy chiptune-flavored lofi for a pixel-art factory game lobby. Soft marimba melody, warm synth pads, light bouncy bass, gentle toy percussion, 90 BPM, calm and cheerful, not busy. Instrumental. Seamless loop: no intro, no ending, no fade.", "sec": 90, "db": -8, "loop": true},
+    "match": {"prompt": "Light upbeat chiptune for a cute robot factory tower defense battle. Soft marimba and plucky square-wave synths, steady groove, 110 BPM, focused but not busy, leaves room for sound effects. Instrumental. Seamless loop: no intro, no ending, no fade.", "sec": 90, "db": -10, "loop": true},
+    "boss": {"prompt": "Playful slightly tense chiptune boss theme for a cute robot factory game. Bouncy bass, soft drums, light minor-key melody on toy synths, 125 BPM, exciting but never harsh. Instrumental. Seamless loop: no intro, no ending, no fade.", "sec": 75, "db": -10, "loop": true}
+  }
+}
