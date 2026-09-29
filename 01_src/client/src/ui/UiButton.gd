@@ -57,12 +57,24 @@ func _init() -> void:
 	button_down.connect(_sink)
 	button_down.connect(_press_to.bind(PRESS_SCALE, PRESS_IN))
 	button_up.connect(_press_to.bind(1.0, PRESS_OUT))
-	pressed.connect(_play_press_sfx)
+	button_down.connect(_play_press_sfx.bind(false))
+	pressed.connect(_play_press_sfx.bind(true))
 
 
-## 모든 젤리 버튼의 누름 소리 한 곳 (256 §5). 확정(pressed)에서 — 끌어 스크롤할 때는 나지 않는다
-func _play_press_sfx() -> void:
-	Sfx.play(press_sfx())
+## 모든 젤리 버튼의 누름 소리 한 곳 (256 §5). 손가락이 닿자마자(button_down) 낸다 (256 바뀜 2 — 뗄 때 나면 늦게 들린다).
+## 스크롤 목록 안의 버튼만 확정(pressed)에서 — 끌어 스크롤하려고 닿았을 때는 나지 않게
+func _play_press_sfx(confirmed: bool) -> void:
+	if confirmed == _in_scroll():
+		Sfx.play(press_sfx())
+
+
+func _in_scroll() -> bool:
+	var n := get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			return true
+		n = n.get_parent()
+	return false
 
 
 func press_sfx() -> StringName:

@@ -54,6 +54,7 @@ func _ready() -> void:
 func boot(args: PackedStringArray) -> void:
 	apply_locale()
 	AudioSettings.apply(ctx.profile.settings)  # 효과음·배경음 버스 크기 (15 §5 바뀜 1)
+	Sfx.warm_up()  # 첫 누름부터 바로 나게: 재생 노드를 미리 붙이고 효과음을 모두 읽어 둔다 (256 바뀜 2)
 	ctx.use_server(server_url(args))
 	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
 		ctx.match_reward_done.connect(_on_match_reward_done)

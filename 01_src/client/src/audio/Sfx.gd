@@ -65,6 +65,16 @@ static func bgm(slot: StringName) -> void:
 		s.play_bgm(slot)
 
 
+## 앱 시작 때 (256 바뀜 2): 재생 노드를 바로 붙이고 효과음 파일을 모두 읽어 둔다.
+## 그러지 않으면 처음 누를 때 노드를 만들어 한 박자 늦게 붙으니 첫 소리가 빠지고, 소리마다 처음 한 번은 디스크에서 읽느라 늦다
+static func warm_up() -> void:
+	var s := instance()  # 다음 틈에 뿌리에 붙는다 — 사람이 처음 누르기 전
+	if s == null:
+		return
+	for id: String in SoundList.sfx_ids():
+		s._stream(SoundList.sfx_path(StringName(id)))
+
+
 ## UiButton이 아닌 버튼에 누름 소리를 단다 (256 §5)
 static func hook_button(b: BaseButton, id: StringName = &"ui_tap") -> void:
 	b.pressed.connect(func() -> void: Sfx.play(id))
