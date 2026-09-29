@@ -130,7 +130,9 @@ func play_id(id: StringName, opts: Dictionary = {}) -> bool:
 		if v["prio"] == 0:
 			low += 1
 	if same >= int(row["voices"]):
-		return false
+		# 조작·알림(prio 2)은 빠지면 "눌렀는데 소리가 안 난다" — 같은 소리 중 가장 오래된 것을 끊고 새로 낸다 (256 바뀜 3)
+		if prio < 2 or not _restart_oldest(id):
+			return false
 	if prio == 0 and low >= LOW_VOICES:
 		return false
 	if _voices.size() >= POOL and not _steal(prio):
@@ -178,6 +180,19 @@ func _steal(prio: int) -> bool:
 	var pick := -1
 	for i in _voices.size():
 		if _voices[i]["prio"] < prio and (pick < 0 or _voices[i]["start"] < _voices[pick]["start"]):
+			pick = i
+	if pick < 0:
+		return false
+	_players[_voices[pick]["p"]].stop()
+	_voices.remove_at(pick)
+	return true
+
+
+## 같은 id 중 가장 오래된 목소리를 끊는다
+func _restart_oldest(id: StringName) -> bool:
+	var pick := -1
+	for i in _voices.size():
+		if _voices[i]["id"] == id and (pick < 0 or _voices[i]["start"] < _voices[pick]["start"]):
 			pick = i
 	if pick < 0:
 		return false
