@@ -67,6 +67,15 @@ func test_voice_limit_per_id() -> void:
 	assert_true(s.play_id(&"enemy_pop"), "앞 소리가 끝나면 다시")
 
 
+func test_ui_sound_restarts_instead_of_dropping() -> void:
+	# 256 바뀜 3: 탭을 빠르게 연달아 눌러도 매번 소리 (가장 오래된 같은 소리를 끊고)
+	var r := SoundList.sfx(&"ui_tab")
+	for i in int(r["voices"]) + 3:
+		assert_true(s.play_id(&"ui_tab"), "누름 %d" % i)
+		t += float(r["gap"]) + 0.001
+	assert_eq(s.voice_count(&"ui_tab"), int(r["voices"]), "동시 수는 그대로")
+
+
 func test_low_priority_total_cap() -> void:
 	var ids := [&"shot_pop", &"shot_toss", &"shot_zap", &"shot_splash", &"shot_blast", &"enemy_pop", &"hit_soft"]
 	var ok := 0
