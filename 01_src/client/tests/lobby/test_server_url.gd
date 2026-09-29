@@ -25,12 +25,12 @@ func test_arg_beats_dev_file() -> void:
 
 
 func test_no_dev_file_uses_project_setting() -> void:
-	assert_eq(App.server_url(PackedStringArray(), DEV), str(ProjectSettings.get_setting("fabdefense/network/server_url", "")))
+	assert_eq(App.server_url(PackedStringArray(), DEV), "")  # 에디터·테스트: template 덮어쓰기가 적용되지 않는다
 
 
 func test_blank_dev_file_is_ignored() -> void:
 	_write("  \n")
-	assert_eq(App.server_url(PackedStringArray(), DEV), str(ProjectSettings.get_setting("fabdefense/network/server_url", "")))
+	assert_eq(App.server_url(PackedStringArray(), DEV), "")  # 에디터·테스트: template 덮어쓰기가 적용되지 않는다
 
 
 func test_offline_dev_file_means_no_server() -> void:
@@ -41,6 +41,7 @@ func test_offline_dev_file_means_no_server() -> void:
 func test_exported_apps_use_production_server() -> void:
 	# 에디터·테스트는 빈 값(가짜 매칭), 내보낸 앱만 운영 주소 (기능 태그 template)
 	assert_eq(str(ProjectSettings.get_setting("fabdefense/network/server_url", "x")), "")
+	assert_eq(str(ProjectSettings.get_setting_with_override("fabdefense/network/server_url")), "")
 	var cfg := ConfigFile.new()
 	assert_eq(cfg.load("res://project.godot"), OK)
 	assert_string_starts_with(str(cfg.get_value("fabdefense", "network/server_url.template", "")), "wss://")

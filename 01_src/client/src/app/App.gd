@@ -98,7 +98,8 @@ static func server_url(args: PackedStringArray, dev_file: String = DEV_SERVER_FI
 			return ""
 		if dev != "":
 			return dev
-	return str(ProjectSettings.get_setting("fabdefense/network/server_url", ""))
+	# get_setting은 기능 태그 덮어쓰기(server_url.template)를 보지 않는다 — 내보낸 앱이 빈 주소로 가짜 매칭이 됐다
+	return str(ProjectSettings.get_setting_with_override("fabdefense/network/server_url"))
 
 
 ## 저장된 언어 (빈 값 = 기기 언어, 지원하지 않으면 영어)
