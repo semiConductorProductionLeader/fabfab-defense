@@ -1,5 +1,6 @@
 package com.fabdefense.server.admin;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,13 +28,16 @@ public class AdminPortFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         if (guard.onAdminPort(req) && !adminPath(req)) {
-            res.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            // 오류 디스패치(/error)는 원래 상태(405·400·500 등)를 두고 몸만 비운다 — 관리 요청의 답을 404로 덮지 않게 (최종 리뷰)
+            if (req.getDispatcherType() != DispatcherType.ERROR) {
+                res.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            }
             return;
         }
         chain.doFilter(req, res);
     }
 
-    /** 오류 디스패치(/error)도 거른다 — 관리 포트에서 게임 쪽 오류 쪽을 보이지 않게 */
+    /** 오류 디스패치(/error)도 거친다 — 관리 포트에서 /error 몸을 보이지 않게 (상태는 그대로) */
     @Override
     protected boolean shouldNotFilterErrorDispatch() {
         return false;

@@ -45,6 +45,10 @@ public final class AdminGuard {
         return ok ? null : ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
+    /**
+     * 주의: server.forward-headers-strategy를 켜면(RemoteIpValve) 사설 대역 홉의 X-Forwarded-For로 getRemoteAddr가 127.0.0.1이 될 수 있다.
+     * 지금은 끔 — 켜려면 이 검사를 다시 본다. 관리 포트 검사(getLocalPort)는 헤더로 바뀌지 않는다.
+     */
     static boolean loopback(String addr) {
         if (addr == null || addr.isEmpty()) {
             return false;

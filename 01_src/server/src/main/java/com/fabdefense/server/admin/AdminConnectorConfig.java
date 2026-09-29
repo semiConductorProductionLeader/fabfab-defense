@@ -1,6 +1,7 @@
 package com.fabdefense.server.admin;
 
 import org.apache.catalina.connector.Connector;
+import org.apache.coyote.AbstractProtocol;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
@@ -45,6 +46,11 @@ public class AdminConnectorConfig implements WebServerFactoryCustomizer<TomcatSe
         }
         Connector c = new Connector(TomcatServletWebServerFactory.DEFAULT_PROTOCOL);
         c.setPort(adminPort);
+        // 운영자 한 명 — 스레드를 적게 (기본 200은 작은 노드에 과하다, 최종 리뷰)
+        if (c.getProtocolHandler() instanceof AbstractProtocol<?> p) {
+            p.setMaxThreads(4);
+            p.setMinSpareThreads(1);
+        }
         return c;
     }
 

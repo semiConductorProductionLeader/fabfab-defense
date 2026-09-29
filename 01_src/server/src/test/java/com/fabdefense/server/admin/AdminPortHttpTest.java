@@ -74,6 +74,9 @@ class AdminPortHttpTest {
         assertEquals(404, call(ADMIN_PORT, "GET", "/", null, null).statusCode());
         // 기본 포트는 그대로
         assertEquals(200, call(port, "GET", "/healthz", null, null).statusCode());
+        // 관리 경로의 오류 답(405·400)은 오류 디스패치에서 404로 덮지 않는다 (최종 리뷰)
+        assertEquals(405, call(ADMIN_PORT, "PUT", "/admin/mail", "port-token", "{}").statusCode());
+        assertEquals(400, call(ADMIN_PORT, "GET", "/admin/purchases", "port-token", null).statusCode());
     }
 
     @Test
@@ -85,6 +88,8 @@ class AdminPortHttpTest {
         assertTrue(o.body().contains("\"id\":\"normal\""), o.body());
         assertTrue(o.body().contains("일반 상자"), o.body());
         assertTrue(o.body().contains("\"max_items\":10"), o.body());
+        assertEquals(7, o.body().split("\"id\":\"", -1).length - 1 - 3, "설비 7 (상자 3 빼고)");
+        assertTrue(o.body().contains("{\"grade\":4,\"name\":\"전설\"}") || o.body().contains("\"name\":\"전설\",\"grade\":4"), o.body());
         // 보호는 포트와 상관없이 같다: 8080 + 루프백 + 토큰이면 된다
         assertEquals(200, call(port, "GET", "/admin/mail/options", "port-token", null).statusCode());
     }
