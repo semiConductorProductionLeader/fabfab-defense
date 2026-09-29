@@ -1,6 +1,7 @@
 class_name SettingsOverlay
 extends Overlay
 ## 설정 (구현사항 15 §5): 언어(자동/한국어/English/日本語), 사운드, 진동. 값은 프로필에 저장.
+## 화면 흔들림 (254 §5-1): 진동 줄을 반으로 나눠 오른쪽 — settings["shake"], 기본 켬
 ## 라이선스 버튼 (구현사항 41 §4a), 패치노트 버튼 (179 §4)
 ## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
 ## 약관 줄 (223 §4-2): 이용약관·개인정보처리방침·환불 정책 — 사이트 쪽을 브라우저로 연다
@@ -41,6 +42,7 @@ var ctx: MetaContext
 var locale_buttons := {}
 var sound_button: Button
 var vibration_button: Button
+var shake_button: Button
 var license_button: Button
 var patch_notes_button: Button
 ## 구매 복원 (스토어 결제일 때만, 없으면 null). 패치노트와 한 줄을 반씩 (215 §3-5)
@@ -75,7 +77,9 @@ func setup(p_ctx: MetaContext) -> void:
 		locale_buttons[k] = b
 		i += 1
 	sound_button = UiKit.button(panel, Vector2(30, 540), Vector2(840, 120), "", 38)
-	vibration_button = UiKit.button(panel, Vector2(30, 690), Vector2(840, 120), "", 38)
+	vibration_button = UiKit.button(panel, Vector2(30, 690), Vector2(410, 120), "", 34)
+	shake_button = UiKit.button(panel, Vector2(460, 690), Vector2(410, 120), "", 34)
+	shake_button.pressed.connect(_toggle.bind("shake"))
 	sound_button.pressed.connect(_toggle.bind("sound"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
 	var n := providers.size()
@@ -122,6 +126,7 @@ func refresh() -> void:
 		locale_buttons[k].set_pressed_no_signal(s.get("locale", "") == k)
 	sound_button.text = "%s: %s" % [tr("SOUND"), tr("ON" if s.get("sound", true) else "OFF")]
 	vibration_button.text = "%s: %s" % [tr("VIBRATION"), tr("ON" if s.get("vibration", true) else "OFF")]
+	shake_button.text = "%s: %s" % [tr("SCREEN_SHAKE"), tr("ON" if s.get("shake", true) else "OFF")]
 	for p: String in account_buttons:
 		var linked := ctx.linked.has(p)
 		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())

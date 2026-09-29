@@ -139,6 +139,11 @@ func _ready() -> void:
 
 
 ## 실행 인자 (로비 전 임시, 구현사항 11 §8): --fake-coop --local=1 --latency=N --loss=BP --drop-at=T --back-at=T
+## 설정의 화면 흔들림 (254 §5-1): 단독 실행(ctx 없음)이면 기본값
+static func shake_setting(c: MetaContext) -> bool:
+	return DeathFx.SHAKE_ON if c == null else bool(c.profile.settings.get("shake", DeathFx.SHAKE_ON))
+
+
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var keys := {"--local": "local", "--latency": "latency", "--loss": "loss", "--drop-at": "drop_at", "--back-at": "back_at"}
 	var o := {}
@@ -238,6 +243,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	map_view.set_active_zone(active_zone)
 	_on_started()
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
+	effect_layer.death_fx().shake_enabled = shake_setting(ctx)  # 254 §5-1
 	tutorial_over = false
 	_tutorial_wave = -1
 	if tutorial and ctx != null:
@@ -747,6 +753,7 @@ func _build_overlays() -> void:
 	menu = MatchMenuOverlay.new()
 	menu.setup(ctx)
 	menu.leave_pressed.connect(leave)
+	menu.shake_changed.connect(func(on: bool) -> void: effect_layer.death_fx().shake_enabled = on)
 	confirm = ConfirmOverlay.new()
 	tutorial_done = TutorialDoneOverlay.new()
 	tutorial_done.go_pressed.connect(func() -> void: exit_requested.emit("tutorial_done"))

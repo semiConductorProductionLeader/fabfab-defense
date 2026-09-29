@@ -201,6 +201,7 @@ LANGUAGE,언어,Language,言語
 LANG_AUTO,자동,Auto,自動
 SOUND,사운드,Sound,サウンド
 VIBRATION,진동,Vibration,振動
+SCREEN_SHAKE,화면 흔들림,Screen shake,画面の揺れ
 ON,켜기,On,オン
 OFF,끄기,Off,オフ
 OK,확인,OK,OK

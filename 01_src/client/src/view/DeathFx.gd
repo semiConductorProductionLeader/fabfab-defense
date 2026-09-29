@@ -40,7 +40,7 @@ const BIG_SMOKE_SEC := 0.42
 const SPARK_SEC := 0.26
 const SMOKE := Color("e4e4ec")
 const SPARK := Color("fff4b0")
-## 판 흔들림 (254 §5). 끄려면 SHAKE_ON = false (설정에 흔들림 항목이 생기면 shake_enabled에 잇는다)
+## 판 흔들림 (254 §5). 기본값. 판에서는 설정 settings["shake"]가 shake_enabled를 정한다 (§5-1)
 const SHAKE_ON := true
 const SHAKE_SEC := 0.15
 const SHAKE_PX := 6.0
