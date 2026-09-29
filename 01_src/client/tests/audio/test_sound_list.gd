@@ -25,7 +25,7 @@ func test_every_sfx_row_is_complete() -> void:
 		assert_gte(float(r.get("gap", -1)), 0.0, "간격 %s" % id)
 		assert_between(float(r.get("pitch", -1)), 0.0, 0.3, "높낮이 흔들림 %s" % id)
 		assert_between(int(r.get("prio", -1)), 0, 2, "prio %s" % id)
-		assert_eq(SoundList.sfx_path(id), "res://assets/audio/sfx/%s.mp3" % id)
+		assert_eq(SoundList.sfx_path(id), "res://assets/audio/sfx/%s.wav" % id)
 
 
 func test_frequent_sounds_are_quiet() -> void:
@@ -106,3 +106,12 @@ func test_list_not_in_data_folder() -> void:
 	# 서버가 client/data/를 읽는다 — 보기 전용 목록은 거기 두지 않는다 (256 §1)
 	assert_false(FileAccess.file_exists("res://data/sound_list.json"))
 	assert_true(SoundList.LIST_PATH.begins_with("res://assets/"))
+
+
+func test_every_sfx_has_a_file() -> void:
+	# 256 바뀜 1: 만든 소리가 모두 들어왔다 (크기 맞춘 wav)
+	var missing: Array = []
+	for id: String in SoundList.sfx_ids():
+		if not ResourceLoader.exists(SoundList.sfx_path(StringName(id))):
+			missing.append(id)
+	assert_eq(missing, [])
