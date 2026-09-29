@@ -59,6 +59,8 @@ iap:
 admin:
   # 운영자 우편 (179 §3). 환경 변수 ADMIN_TOKEN으로만 준다. 비면 /admin/** 은 모두 404
   token: ${ADMIN_TOKEN:}
+  # 관리 포트 (258 §3-1). 0 = 끔. 켜면 이 포트에 커넥터를 더하고 /admin/**만 받는다 (운영자 페이지 /admin/). 노드 compose는 8081을 호스트 127.0.0.1에만 공개
+  port: ${ADMIN_PORT:0}
 auth:
   # 구글·애플 로그인 연결 (181 §6). 클라이언트 id는 환경 변수로(쉼표로 여럿). 비면 그 제공자는 꺼진다
   # fake-tokens: 개발용 fake:<sub>:<nonce> 토큰을 받는다. 운영(prod)은 끈다

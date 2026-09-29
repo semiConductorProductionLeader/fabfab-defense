@@ -3,6 +3,7 @@
 #   docker compose up -d
 # 이미지는 CI가 GHCR에 올린 것 (여기서 빌드하지 않는다). rollout.sh가 SERVER_IMAGE를 바꾸고 드레인 → 다시 만든다.
 # 8080은 사설 IP(NODE_BIND)에만 묶는다: 공인 주소로는 닿지 않고, 같은 리전의 게이트웨이만 닿는다.
+# 관리 포트(ADMIN_PORT, 기본 8081)는 127.0.0.1에만: 운영자 페이지를 맥에서 SSH 터널로 연다 (258).
 # DB: 노드 둘 이상은 관리형 PostgreSQL (248 §2-3). 노드 하나(비공개 테스트)는 COMPOSE_PROFILES=local-db로 이 기계 db 컨테이너.
 services:
   server:
@@ -10,8 +11,12 @@ services:
     env_file: .env
     environment:
       NODE_ID: ${NODE_ID:?NODE_ID가 필요하다 (.env, 게이트웨이 NODES의 이름과 같게)}
+      # 관리 포트 (258 §5): /admin/**만 받는다. 맥에서 SSH 터널로만 닿는다 (deploy/admin.sh)
+      ADMIN_PORT: ${ADMIN_PORT:-8081}
     ports:
       - "${NODE_BIND:?NODE_BIND가 필요하다 (.env, 이 노드의 사설 IP)}:8080:8080"
+      # 관리 포트는 이 기계 127.0.0.1에만 — 게이트웨이(사설 IP)·인터넷에서 닿지 않는다
+      - "127.0.0.1:${ADMIN_PORT:-8081}:${ADMIN_PORT:-8081}"
     volumes:
       # 구글 결제 서비스 계정 키 (215 §8-3)·애플 토큰 폐기 키 (244 §4-6)
       - ./secrets:/run/secrets:ro

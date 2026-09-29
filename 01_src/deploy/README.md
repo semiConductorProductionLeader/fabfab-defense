@@ -70,6 +70,7 @@ chmod 600 .env
 - `NODE_BIND`: **이 노드의 사설 IP**
 - `DB_PASSWORD`(`openssl rand -base64 24`), `ADMIN_TOKEN`(`openssl rand -hex 24` — **비우면 드레인을 못 해서 배포가 멈춘다**), 로그인 클라이언트 id는 예시 그대로
 - `SERVER_IMAGE`는 비워 두거나 예시 그대로 — 첫 배포가 채운다
+- `ADMIN_PORT=8081` — 운영자 페이지용 관리 포트 (258, 이 기계 `127.0.0.1`에만 공개). 없어도 8081
 - `secrets/`: 구글 결제 서비스 계정 JSON·애플 로그인 키 `apple_signin.p8` (맥에서 `scp -J` 로 보낸다, `chmod 644` — 서버는 uid 10001로 돈다)
 - 노드 폴더의 `compose.yaml`은 배포가 올린다.
 
@@ -129,6 +130,7 @@ cd 01_src/server && tools/load_test.sh relay --pairs 5 --turns 200 --url wss://a
 ```bash
 docker compose logs -f server
 ./drain.sh GET   # 드레인 상태·판 수 (rollout.sh가 올려 둔다. 토큰은 컨테이너 안에서만 — ps에 안 나온다)
+sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공인 IP에 없어야 한다, 258)
 ```
 
 ## 6. 클라이언트
@@ -140,7 +142,24 @@ docker compose logs -f server
   `15 4 * * * cd $HOME/fab/node && ./backup.sh >> backups/backup.log 2>&1` (`backup.sh`는 배포가 노드 폴더에 올린다).
   되살리기: `docker compose exec -T db pg_restore -U fab -d fabdefense --clean < backups/<파일>.dump`. 백업은 가끔 맥으로도 받아 둔다.
   관리형 DB는 Lightsail 자동 백업(7일, 시점 복구).
-- **운영자 우편** (179): `docker compose exec -T server /app/send_mail.sh /dev/stdin < 우편.json` — 한 노드에서만 (DB에 쓴다).
+- **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다. **Ctrl-C로 터널을 닫는다.**
+  - 하는 일: `ssh -L 127.0.0.1:9080:127.0.0.1:8081 fab-n1`(터널) → 노드 `.env`의 `ADMIN_TOKEN`을 셸 변수로만 읽음(화면에 안 나온다) → `http://127.0.0.1:9080/admin/#t=…`를 연다 (페이지가 주소에서 토큰을 곧바로 지우고 이 탭에만 둔다).
+  - 노드 관리 포트 `ADMIN_PORT`(기본 8081)는 노드 compose가 **그 기계 `127.0.0.1`에만** 공개한다 — 게이트웨이·인터넷에서는 닿지 않는다. `/admin/**`만 받고 토큰도 필요하다. 노드 `.env`에 `ADMIN_PORT`가 없어도 compose가 8081을 쓴다 (배포 한 번이면 켜진다).
+  - SSH 설정은 `~/.ssh/fab_config`의 `fab-n1` (바꾸려면 `SSH_CONFIG`·`ADMIN_HOST`, 맥 쪽 포트 `LOCAL_PORT`, 노드 포트 `REMOTE_PORT`). 없으면 이렇게 만든다:
+    ```
+    Host fab-gateway
+      HostName <게이트웨이 고정 IP>
+      User ubuntu
+      IdentityFile ~/.ssh/fab_deploy
+    Host fab-n1
+      HostName <n1 사설 IP>
+      User ubuntu
+      IdentityFile ~/.ssh/fab_deploy
+      ProxyJump fab-gateway
+    ```
+  - 노드가 여럿이어도 한 노드면 된다 (우편은 DB). 다른 노드로: `ADMIN_HOST=fab-n2`.
+  - 개발 서버에서: `cd 01_src/server && ADMIN_TOKEN=dev-token ADMIN_PORT=8081 ./gradlew bootRun` 다음 `LOCAL=1 01_src/deploy/admin.sh` (토큰은 `ADMIN_TOKEN` 환경 변수나 `01_src/server/.env`).
+- **운영자 우편 (셸)** (179): `docker compose exec -T server /app/send_mail.sh /dev/stdin < 우편.json` — 한 노드에서만 (DB에 쓴다).
 - **계정 삭제 요청** (240): `docker compose exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'`. 요청 메일 주소로 확인 답장을 받은 뒤 지우고, 7일 안에 끝냈다고 답장한다.
 - **애플 토큰 폐기** (244): 노드마다 `secrets/apple_signin.p8` (`chmod 644`) → 배포 또는 `docker compose up -d`. 로그 `애플 토큰 폐기: 켬`.
 - **환불 회수** (246): 애플은 앱스토어 커넥트 → 앱 → 앱 정보 → App Store Server Notifications에서 **Production·Sandbox 서버 URL 모두** `https://api.<도메인>/iap/apple/notifications`, **버전 2** — 게이트웨이가 노드 묶음으로 넘긴다. 확인: 샌드박스 환불 또는 "테스트 알림" 뒤 로그 `apple notification TEST`. 구글은 플레이 콘솔 → 사용자 및 권한에서 서비스 계정에 **"재무 데이터 보기"** 권한이 있어야 하고(246 §9, 없으면 401), 서버가 `IAP_GOOGLE_VOIDED_POLL_MS`(기본 3시간)마다 무효 구매를 조회한다 — 로그 `구글 무효 구매 조회: 켬`, `google voided poll: n voided`. **노드가 둘 이상이면 조회는 n1만** (다른 노드 `.env`는 `IAP_GOOGLE_VOIDED_POLL_MS=0`, 250 §3-1). 회수는 `purchase revoked …`, 같은 계정 환불이 3번을 넘으면 `refund review …` 경고(자동 정지 없음 — 보고 판단).

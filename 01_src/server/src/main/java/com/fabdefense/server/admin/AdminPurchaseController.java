@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 운영자 결제 회수·되돌림 (구현사항 246 §10). 보호는 우편 관리자와 같다 (179 §3: 토큰 없으면 404, 루프백 + X-Admin-Token).
+ * 운영자 결제 회수·되돌림 (구현사항 246 §10). 보호는 AdminGuard (179 §3·258 §3-2: 토큰 없으면 404, 루프백 또는 관리 포트 + X-Admin-Token).
  * 스토어 알림을 놓쳤거나 문의로 확인한 환불, 개발 서버의 가짜 결제 시험에 쓴다.
  */
 @RestController
@@ -39,19 +39,19 @@ public class AdminPurchaseController {
     private final Economy economy;
     private final AccountStore store;
     private final GoogleVoidedPoller poller;
-    private final byte[] token;
+    private final AdminGuard guard;
 
     public AdminPurchaseController(Economy economy, AccountStore store, GoogleVoidedPoller poller,
             AdminProperties props) {
         this.economy = economy;
         this.store = store;
         this.poller = poller;
-        this.token = props.token() == null ? new byte[0] : props.token().getBytes(StandardCharsets.UTF_8);
+        this.guard = new AdminGuard(props);
     }
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> list(HttpServletRequest req, @RequestParam("account") String account) {
-        ResponseEntity<Map<String, Object>> denied = AdminMailController.guard(token, req);
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         if (denied != null) {
             return denied;
         }
@@ -89,7 +89,7 @@ public class AdminPurchaseController {
     /** 구글 무효 구매를 곧바로 한 번 (246 §9) */
     @PostMapping("/google-poll")
     public ResponseEntity<Map<String, Object>> googlePoll(HttpServletRequest req) {
-        ResponseEntity<Map<String, Object>> denied = AdminMailController.guard(token, req);
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         if (denied != null) {
             return denied;
         }
@@ -104,7 +104,7 @@ public class AdminPurchaseController {
     }
 
     private ResponseEntity<Map<String, Object>> txOp(HttpServletRequest req, boolean revoke) {
-        ResponseEntity<Map<String, Object>> denied = AdminMailController.guard(token, req);
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         if (denied != null) {
             return denied;
         }

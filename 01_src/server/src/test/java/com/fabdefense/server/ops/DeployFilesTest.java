@@ -170,4 +170,34 @@ class DeployFilesTest {
         assertTrue(gw.contains("\"80:80\"") && gw.contains("\"443:443\""));
         assertFalse(gw.contains("8080"));
     }
+
+    /** 258 §5·§6: 관리 포트는 노드 호스트 127.0.0.1에만, 게이트웨이는 모른다. 실행기는 토큰을 쓰지 않는다 */
+    @Test
+    void adminPortOnlyOnNodeLoopback() throws Exception {
+        String node = read(DEPLOY.resolve("node/compose.yaml"));
+        assertTrue(node.contains("ADMIN_PORT: ${ADMIN_PORT:-8081}"), "컨테이너도 같은 포트로 연다");
+        assertTrue(node.contains("\"127.0.0.1:${ADMIN_PORT:-8081}:${ADMIN_PORT:-8081}\""));
+        // 관리 포트가 나오는 포트 줄은 모두 127.0.0.1
+        for (String line : node.split("\n")) {
+            String t = line.trim();
+            if (t.startsWith("- \"") && t.contains("ADMIN_PORT")) {
+                assertTrue(t.startsWith("- \"127.0.0.1:"), line);
+            }
+        }
+        assertTrue(read(DEPLOY.resolve("node/node.env.example")).contains("\nADMIN_PORT=8081\n"));
+        String caddy = read(DEPLOY.resolve("gateway/Caddyfile")) + read(DEPLOY.resolve("gateway/gen_nodes.sh"));
+        assertFalse(caddy.contains("8081") || caddy.contains("ADMIN_PORT"), "게이트웨이는 관리 포트를 모른다");
+        String sh = read(DEPLOY.resolve("admin.sh"));
+        assertTrue(sh.contains("ExitOnForwardFailure=yes"));
+        assertTrue(sh.contains("-L \"127.0.0.1:$LOCAL_PORT:127.0.0.1:$REMOTE_PORT\""), "터널은 양쪽 127.0.0.1에만");
+        assertTrue(sh.contains("trap cleanup EXIT"));
+        assertTrue(sh.contains("#t=$(urlencode \"$tok\")"), "토큰은 주소 조각으로");
+        for (String line : sh.split("\n")) {
+            String t = line.trim();
+            if (t.startsWith("echo") || t.contains("printf '%s\\n'")) {
+                assertFalse(t.contains("$token") || t.contains("$tok"), "토큰을 화면에 쓰지 않는다: " + line);
+            }
+        }
+        assertTrue(Files.isExecutable(DEPLOY.resolve("admin.sh")));
+    }
 }

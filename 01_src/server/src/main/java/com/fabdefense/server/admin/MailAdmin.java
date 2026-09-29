@@ -1,6 +1,7 @@
 package com.fabdefense.server.admin;
 
 import com.fabdefense.server.econ.MetaData;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 import tools.jackson.databind.JsonNode;
@@ -20,6 +21,14 @@ public final class MailAdmin {
     public static final long MAX_AMOUNT = 1_000_000;
     public static final int MAX_DAYS = 365;
     static final Set<String> LOCALES = Set.of("ko", "en", "ja");
+
+    /** 운영자가 쓰는 항목 종류와 한국어 이름 (운영자 페이지 선택지, 258 §3-5). 검사(items)가 받는 여섯 */
+    public record Kind(String kind, String name) {
+    }
+
+    public static final List<Kind> KINDS = List.of(new Kind("gold", "골드"), new Kind("diamonds", "다이아"),
+            new Kind("cores", "퀀텀 코어"), new Kind("cards", "유닛 카드"), new Kind("relic_shards", "설비 부품"),
+            new Kind("box", "상자"));
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     /** 검사를 통과한 우편. target null = 모두 */

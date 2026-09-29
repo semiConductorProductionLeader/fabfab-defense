@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>팹팹 운영자</title>
+<!-- 운영자 페이지 (구현사항 258 §4). 비밀 없음: 토큰은 주소 조각(#t=)으로 받아 sessionStorage에만 둔다 -->
+<style>
+  :root { --navy: #1f2a4a; --bg: #f2f3f7; --line: #d6d9e3; --text: #1b1e27; --muted: #5d6475; --red: #c62828; --ok: #2e7d32; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; }
+  header h1 { font-size: 17px; margin: 0; }
+  header span { font-size: 13px; opacity: .8; }
+  main { max-width: 860px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, textarea { font: inherit; width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+  textarea { min-height: 70px; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row > * { flex: 1 1 140px; min-width: 0; }
+  .radio { display: flex; gap: 16px; flex-wrap: wrap; }
+  .radio label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--text); font-size: 15px; }
+  .radio input { width: auto; }
+  .count { font-size: 12px; color: var(--muted); text-align: right; }
+  .err { color: var(--red); font-size: 13px; min-height: 1em; white-space: pre-wrap; word-break: break-all; }
+  .ok { color: var(--ok); font-size: 14px; }
+  .item { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
+  .item .row + .row { margin-top: 8px; }
+  .item .row > button { flex: 0 0 auto; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--navy); background: #fff; color: var(--navy); cursor: pointer; }
+  button.primary { background: var(--navy); color: #fff; }
+  button.danger { border-color: var(--red); color: var(--red); }
+  button:disabled { opacity: .45; cursor: default; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .mail { border-top: 1px solid var(--line); padding: 10px 0; display: flex; gap: 10px; align-items: flex-start; }
+  .mail .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .mail .meta { font-size: 12px; color: var(--muted); }
+  .all { color: var(--red); font-weight: 700; }
+  .notice { padding: 24px 16px; text-align: center; }
+  #overlay { position: fixed; inset: 0; background: rgba(15, 20, 35, .55); display: none; align-items: center; justify-content: center; padding: 16px; }
+  #overlay.show { display: flex; }
+  #confirm { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; overflow-wrap: anywhere; }
+  #confirm dl { margin: 0; }
+  #confirm dt { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  #confirm dd { margin: 2px 0 0; white-space: pre-wrap; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header><h1>팹팹 디펜스 운영자</h1><span id="status">연결 확인 중…</span></header>
+<main>
+  <section id="notoken" class="notice hidden">
+    <p><b>토큰이 없습니다.</b></p>
+    <p>맥에서 <code>01_src/deploy/admin.sh</code>로 여세요 (개발 서버는 <code>LOCAL=1 01_src/deploy/admin.sh</code>).</p>
+  </section>
+
+  <section id="compose" class="hidden">
+    <h2>우편 보내기</h2>
+    <label>받는 사람</label>
+    <div class="radio">
+      <label><input type="radio" name="to" value="all" checked> 모든 유저</label>
+      <label><input type="radio" name="to" value="one"> 계정 하나</label>
+    </div>
+    <input id="account" class="hidden" placeholder="계정 ID (예: ABCD2345EF)" maxlength="16" autocomplete="off" spellcheck="false">
+    <div class="err" id="e-to"></div>
+
+    <div id="texts"></div>
+
+    <label>아이템 <span id="itemcount"></span></label>
+    <div id="items"></div>
+    <button type="button" id="additem">+ 아이템 더하기</button>
+    <div class="err" id="e-items"></div>
+
+    <label for="days">기한 (일, 0 = 기한 없음)</label>
+    <input id="days" type="number" min="0" step="1" value="7" inputmode="numeric">
+    <div class="err" id="e-days"></div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="review">보내기 전 확인</button>
+    </div>
+    <div class="err" id="e-send"></div>
+    <div class="ok" id="sent"></div>
+  </section>
+
+  <section id="listbox" class="hidden">
+    <h2><span>보낸 우편 (최근 100통)</span><button type="button" id="reload">새로 고침</button></h2>
+    <div class="err" id="e-list"></div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<div id="overlay">
+  <div id="confirm" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <h2 id="c-title">이 우편을 보냅니다</h2>
+    <dl id="summary"></dl>
+    <div class="actions">
+      <button type="button" class="primary" id="send">보내기</button>
+      <button type="button" id="cancel">고치기</button>
+    </div>
+    <div class="err" id="e-confirm"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+(function () {
+  var KEY = "fabAdminToken";
+  var LANGS = [["ko", "한국어 (필수)"], ["en", "영어"], ["ja", "일본어"]];
+  var token = "";
+  var opt = null;
+  var pending = null;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) { Object.keys(props).forEach(function (k) {
+      if (k === "text") n.textContent = props[k];
+      else if (k === "cls") n.className = props[k];
+      else n.setAttribute(k, props[k]);
+    }); }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function show(id, on) { $(id).classList.toggle("hidden", !on); }
+  function setText(id, t) { $(id).textContent = t || ""; }
+
+  // 토큰: 주소 조각 → sessionStorage, 조각은 곧바로 지운다 (258 §4-1)
+  function takeToken() {
+    var h = location.hash;
+    if (h.indexOf("#t=") === 0) {
+      token = decodeURIComponent(h.slice(3));
+      history.replaceState(null, "", location.pathname + location.search);
+      try { sessionStorage.setItem(KEY, token); } catch (e) { /* 저장 못 해도 이 탭에서는 쓴다 */ }
+    } else {
+      try { token = sessionStorage.getItem(KEY) || ""; } catch (e) { token = ""; }
+    }
+  }
+  function dropToken() {
+    token = "";
+    try { sessionStorage.removeItem(KEY); } catch (e) { /* 없음 */ }
+  }
+
+  function api(method, path, body) {
+    var init = { method: method, headers: { "X-Admin-Token": token }, cache: "no-store", credentials: "omit" };
+    if (body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
+    return fetch(path, init).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+        if (r.status === 403) {
+          dropToken();
+          setText("status", "토큰이 맞지 않습니다 (admin.sh로 다시 여세요)");
+        }
+        return { ok: r.ok, status: r.status, text: t, json: j };
+      });
+    }, function (e) { return { ok: false, status: 0, text: String(e), json: null }; });
+  }
+  function errText(r) { return "서버 답 " + r.status + (r.text ? ": " + r.text : ""); }
+
+  function nameOf(list, key, val) {
+    for (var i = 0; i < list.length; i++) if (list[i][key] === val) return list[i].name;
+    return String(val);
+  }
+  function kindName(k) { return nameOf(opt.kinds, "kind", k); }
+  function num(v) { return Number(v).toLocaleString("ko-KR"); }
+
+  // 아이템 한 줄을 사람 글로
+  function itemText(it) {
+    var n = it.amount !== undefined ? it.amount : it.min;
+    switch (it.kind) {
+      case "cards": return kindName("cards") + " " + nameOf(opt.grades, "grade", it.grade) + " ×" + num(it.count);
+      case "box": return nameOf(opt.boxes, "id", it.id);
+      case "relic_shards": return kindName("relic_shards") + " ×" + num(n) + " (" + (it.facility_id ? nameOf(opt.facilities, "id", it.facility_id) : "무작위") + ")";
+      default: return kindName(it.kind) + " ×" + num(n);
+    }
+  }
+
+  // ---------- 쓰기 ----------
+  function buildTexts() {
+    var box = $("texts");
+    [["title", "제목", opt.limits.max_title], ["body", "본문", opt.limits.max_body]].forEach(function (f) {
+      LANGS.forEach(function (l) {
+        var id = f[0] + "-" + l[0];
+        var input = f[0] === "title"
+          ? el("input", { id: id, maxlength: String(f[2]), autocomplete: "off" })
+          : el("textarea", { id: id, maxlength: String(f[2]) });
+        var cnt = el("div", { cls: "count", id: id + "-n", text: "0 / " + f[2] });
+        input.addEventListener("input", function () { cnt.textContent = input.value.length + " / " + f[2]; });
+        box.appendChild(el("label", { "for": id, text: f[1] + " — " + l[1] }));
+        box.appendChild(input);
+        box.appendChild(cnt);
+      });
+      box.appendChild(el("div", { cls: "err", id: "e-" + f[0] }));
+    });
+  }
+
+  function select(options, value) {
+    var s = el("select");
+    options.forEach(function (o) {
+      var op = el("option", { value: String(o[0]), text: o[1] });
+      if (String(o[0]) === String(value)) op.selected = true;
+      s.appendChild(op);
+    });
+    return s;
+  }
+  function numberInput(ph) { return el("input", { type: "number", min: "1", max: String(opt.limits.max_amount), step: "1", placeholder: ph, inputmode: "numeric" }); }
+
+  function addItem() {
+    var items = $("items");
+    if (items.children.length >= opt.limits.max_items) return;
+    var row = el("div", { cls: "item" });
+    var kind = select(opt.kinds.map(function (k) { return [k.kind, k.name]; }), "gold");
+    var fields = el("div", { cls: "row" });
+    var remove = el("button", { type: "button", cls: "danger", text: "빼기" });
+    row.appendChild(el("div", { cls: "row" }, [kind, remove]));
+    row.appendChild(fields);
+    function redraw() {
+      fields.textContent = "";
+      var k = kind.value;
+      row.dataset.kind = k;
+      if (k === "cards") {
+        fields.appendChild(select(opt.grades.map(function (g) { return [g.grade, g.name]; }), opt.grades.length ? opt.grades[0].grade : 0));
+        fields.appendChild(numberInput("장 수"));
+      } else if (k === "box") {
+        fields.appendChild(select(opt.boxes.map(function (b) { return [b.id, b.name]; }), opt.boxes.length ? opt.boxes[0].id : ""));
+      } else if (k === "relic_shards") {
+        fields.appendChild(numberInput("수량"));
+        fields.appendChild(select([["", "설비 무작위"]].concat(opt.facilities.map(function (f) { return [f.id, f.name]; })), ""));
+      } else {
+        fields.appendChild(numberInput("수량"));
+      }
+    }
+    kind.addEventListener("change", redraw);
+    remove.addEventListener("click", function () { row.remove(); itemCount(); });
+    redraw();
+    items.appendChild(row);
+    itemCount();
+  }
+  function itemCount() {
+    var n = $("items").children.length;
+    setText("itemcount", "(" + n + " / " + opt.limits.max_items + ")");
+    $("additem").disabled = n >= opt.limits.max_items;
+  }
+
+  function intIn(v, lo, hi) {
+    if (!/^\d+$/.test(String(v).trim())) return null;
+    var n = Number(v);
+    return Number.isSafeInteger(n) && n >= lo && n <= hi ? n : null;
+  }
+
+  // 서버 검사(179 §3)와 같은 규칙. 틀리면 null
+  function collect() {
+    var bad = false;
+    ["e-to", "e-title", "e-body", "e-items", "e-days", "e-send"].forEach(function (id) { setText(id, ""); });
+    setText("sent", "");
+    var mail = {};
+    if (document.querySelector("input[name=to]:checked").value === "all") {
+      mail.to = "*";
+    } else {
+      var a = $("account").value.trim();
+      if (!a || a.length > 16 || a === "*") { setText("e-to", "계정 ID를 넣으세요 (16자 이하)"); bad = true; }
+      mail.to = a;
+    }
+    [["title", opt.limits.max_title], ["body", opt.limits.max_body]].forEach(function (f) {
+      var t = {};
+      LANGS.forEach(function (l) {
+        var v = $(f[0] + "-" + l[0]).value;
+        if (v.trim() === "") return;
+        if (v.length > f[1]) { setText("e-" + f[0], l[1] + " " + f[1] + "자 넘음"); bad = true; }
+        t[l[0]] = v;
+      });
+      if (!t.ko) { setText("e-" + f[0], (f[0] === "title" ? "제목" : "본문") + " 한국어는 꼭 넣어야 합니다"); bad = true; }
+      mail[f[0]] = t;
+    });
+    var items = [];
+    var rows = $("items").children;
+    if (rows.length > opt.limits.max_items) { setText("e-items", "아이템은 " + opt.limits.max_items + "개까지"); bad = true; }
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i], k = r.dataset.kind, f = r.querySelectorAll(".row")[1].children, it = { kind: k };
+      if (k === "cards") {
+        it.grade = Number(f[0].value);
+        it.count = intIn(f[1].value, 1, opt.limits.max_amount);
+        if (it.count === null) { setText("e-items", (i + 1) + "번째 아이템: 장 수는 1 ~ " + num(opt.limits.max_amount)); bad = true; }
+      } else if (k === "box") {
+        it.id = f[0].value;
+        if (!it.id) { setText("e-items", (i + 1) + "번째 아이템: 상자를 고르세요"); bad = true; }
+      } else {
+        it.amount = intIn(f[0].value, 1, opt.limits.max_amount);
+        if (it.amount === null) { setText("e-items", (i + 1) + "번째 아이템: 수량은 1 ~ " + num(opt.limits.max_amount)); bad = true; }
+        if (k === "relic_shards" && f[1].value) it.facility_id = f[1].value;
+      }
+      items.push(it);
+    }
+    mail.items = items;
+    mail.days = intIn($("days").value, 0, opt.limits.max_days);
+    if (mail.days === null) { setText("e-days", "기한은 0 ~ " + opt.limits.max_days + "일 정수"); bad = true; }
+    return bad ? null : mail;
+  }
+
+  function review() {
+    var mail = collect();
+    if (!mail) return;
+    pending = mail;
+    var dl = $("summary");
+    dl.textContent = "";
+    function pair(k, v) { dl.appendChild(el("dt", { text: k })); dl.appendChild(v instanceof Node ? v : el("dd", { text: v })); }
+    pair("받는 사람", mail.to === "*"
+      ? el("dd", {}, [el("span", { cls: "all", text: "모든 유저에게" }), " (지금 있는 계정과 나중에 만들 계정 모두)"])
+      : el("dd", { text: "계정 " + mail.to }));
+    LANGS.forEach(function (l) {
+      if (mail.title[l[0]] || mail.body[l[0]]) {
+        pair("제목·본문 — " + l[1], (mail.title[l[0]] || "(제목 없음 — 한국어로 보임)") + "\n\n" + (mail.body[l[0]] || "(본문 없음 — 한국어로 보임)"));
+      }
+    });
+    pair("아이템", mail.items.length ? mail.items.map(itemText).join("\n") : "없음 (글만 있는 우편)");
+    pair("기한", mail.days === 0 ? "기한 없음" : mail.days + "일");
+    setText("e-confirm", "");
+    $("send").disabled = false;
+    $("overlay").classList.add("show");
+    $("send").focus();
+  }
+  function closeConfirm() { $("overlay").classList.remove("show"); pending = null; }
+
+  function send() {
+    if (!pending) return;
+    var mail = pending;
+    $("send").disabled = true;
+    $("cancel").disabled = true;
+    api("POST", "/admin/mail", mail).then(function (r) {
+      $("cancel").disabled = false;
+      if (r.ok) {
+        closeConfirm();
+        setText("sent", "보냄: " + (r.json && r.json.id ? r.json.id : "?") + (mail.to === "*" ? " (모든 유저)" : " (계정 " + mail.to + ")"));
+        loadList();
+      } else {
+        $("send").disabled = false;
+        setText("e-confirm", errText(r));
+      }
+    });
+  }
+
+  // ---------- 목록 ----------
+  function parse(v) {
+    if (typeof v !== "string") return v;
+    try { return JSON.parse(v); } catch (e) { return v; }
+  }
+  function when(sec) { return new Date(sec * 1000).toLocaleString("ko-KR", { hour12: false }); }
+
+  function loadList() {
+    setText("e-list", "");
+    api("GET", "/admin/mail").then(function (r) {
+      var list = $("list");
+      list.textContent = "";
+      if (!r.ok) { setText("e-list", errText(r)); return; }
+      var mails = (r.json && r.json.mails) || [];
+      if (!mails.length) { list.appendChild(el("p", { cls: "meta", text: "보낸 우편이 없습니다." })); return; }
+      mails.forEach(function (m) {
+        var title = parse(m.title), items = parse(m.items);
+        var t = title && typeof title === "object" ? (title.ko || "") : String(title);
+        var itemLine = Array.isArray(items) && items.length ? items.map(itemText).join(", ") : "아이템 없음";
+        var to = m.to === "*" ? el("span", { cls: "all", text: "모두" }) : el("span", { text: "계정 " + m.to });
+        var del = el("button", { type: "button", cls: "danger", text: "지우기" });
+        del.addEventListener("click", function () { remove(m.id, del); });
+        list.appendChild(el("div", { cls: "mail" }, [
+          el("div", { cls: "body" }, [
+            el("div", {}, [el("b", { text: m.id }), " · ", to, " · ", t]),
+            el("div", { text: itemLine }),
+            el("div", { cls: "meta", text: "보냄 " + when(m.at) + " · " + (m.expires ? "기한 " + when(m.expires) : "기한 없음") })
+          ]),
+          del
+        ]));
+      });
+    });
+  }
+
+  function remove(id, btn) {
+    if (!confirm(id + "를 지웁니다. 아직 받지 않은 사람은 못 받습니다 (이미 받은 보상은 그대로).")) return;
+    btn.disabled = true;
+    api("DELETE", "/admin/mail/" + encodeURIComponent(id)).then(function (r) {
+      if (!r.ok) { btn.disabled = false; setText("e-list", id + " 지우기 실패 — " + errText(r)); return; }
+      loadList();
+    });
+  }
+
+  // ---------- 시작 ----------
+  function start() {
+    takeToken();
+    if (!token) { setText("status", "토큰 없음"); show("notoken", true); return; }
+    api("GET", "/admin/mail/options").then(function (r) {
+      if (!r.ok || !r.json) {
+        if (r.status !== 403) setText("status", "선택지를 못 받음 — " + errText(r));
+        if (!token) show("notoken", true);
+        return;
+      }
+      opt = r.json;
+      setText("status", "연결됨 · " + location.host);
+      buildTexts();
+      itemCount();
+      show("compose", true);
+      show("listbox", true);
+      loadList();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("input[name=to]"), function (r) {
+      r.addEventListener("change", function () { show("account", document.querySelector("input[name=to]:checked").value === "one"); });
+    });
+    $("additem").addEventListener("click", addItem);
+    $("review").addEventListener("click", review);
+    $("send").addEventListener("click", send);
+    $("cancel").addEventListener("click", closeConfirm);
+    $("reload").addEventListener("click", loadList);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("overlay").classList.contains("show") && !$("cancel").disabled) closeConfirm(); });
+  }
+  start();
+})();
+</script>
+</body>
+</html>
