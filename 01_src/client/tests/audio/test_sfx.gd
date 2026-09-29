@@ -159,3 +159,11 @@ func test_hook_button_plays_tap() -> void:
 	assert_eq(Sfx.recorded, [&"ui_tap"] as Array[StringName])
 	Sfx.record = false
 	inst.reset()
+
+
+func test_warm_up_loads_every_sound_before_first_tap() -> void:
+	# 256 바뀜 2: 처음 누를 때 디스크에서 읽느라 늦지 않게
+	Sfx.warm_up()
+	var inst := Sfx.instance()
+	for id: String in SoundList.sfx_ids():
+		assert_true(inst._streams.has(SoundList.sfx_path(StringName(id))), id)

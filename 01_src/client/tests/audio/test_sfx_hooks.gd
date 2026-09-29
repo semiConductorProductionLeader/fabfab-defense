@@ -39,17 +39,40 @@ func test_jelly_button_tap_tab_none() -> void:
 	var root := Control.new()
 	add_child_autofree(root)
 	var b := UiKit.button(root, Vector2.ZERO, Vector2(200, 100), "OK") as UiButton
-	b.pressed.emit()
+	# 256 바뀜 2: 닿자마자(button_down) 난다
+	b.button_down.emit()
 	assert_eq(_heard(&"ui_tap"), 1, "보통 버튼")
 	b.toggle_mode = true
-	b.pressed.emit()
+	b.button_down.emit()
 	assert_eq(_heard(&"ui_tab"), 1, "토글(탭)")
 	b.sfx = Sfx.NONE
-	b.pressed.emit()
+	b.button_down.emit()
 	assert_eq(Sfx.recorded.size(), 2, "소리 없음")
 	b.sfx = &"reward_get"
-	b.pressed.emit()
+	b.button_down.emit()
 	assert_eq(_heard(&"reward_get"), 1, "버튼마다 바꿈")
+
+
+func test_tap_sound_on_touch_down_not_on_release() -> void:
+	var root := Control.new()
+	add_child_autofree(root)
+	var b := UiKit.button(root, Vector2.ZERO, Vector2(200, 100), "OK") as UiButton
+	b.button_down.emit()
+	b.pressed.emit()
+	assert_eq(_heard(&"ui_tap"), 1, "닿을 때 한 번, 뗄 때(확정)는 또 나지 않는다")
+
+
+func test_button_in_scroll_list_sounds_on_release() -> void:
+	# 목록을 끌려고 닿은 것일 수 있어 확정에서만
+	var s := TouchScroll.new()
+	add_child_autofree(s)
+	var content := Control.new()
+	s.add_child(content)
+	var b := UiKit.button(content, Vector2.ZERO, Vector2(200, 100), "OK") as UiButton
+	b.button_down.emit()
+	assert_eq(_heard(&"ui_tap"), 0, "닿기만 하면 없음")
+	b.pressed.emit()
+	assert_eq(_heard(&"ui_tap"), 1)
 
 
 func test_disabled_button_release_inside_plays_error() -> void:
