@@ -5,10 +5,7 @@ import com.fabdefense.server.game.AccountStore;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,18 +24,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 운영자 우편 (구현사항 179 §3): POST 보내기, DELETE 지우기, GET 최근 100통.
- * 토큰 설정이 비면 404. 루프백에서 온 요청이고 X-Admin-Token이 맞아야 한다 (틀리면 403).
+ * 보호는 AdminGuard (258 §3-2): 토큰 설정이 비면 404, 루프백 또는 관리 포트 + X-Admin-Token (틀리면 403).
  */
 @RestController
 @RequestMapping("/admin/mail")
 public class AdminMailController {
-    public static final String HEADER = "X-Admin-Token";
+    public static final String HEADER = AdminGuard.HEADER;
     static final int LIST_LIMIT = 100;
     private static final Logger log = LoggerFactory.getLogger(AdminMailController.class);
 
     private final AccountStore store;
     private final MetaData data;
-    private final byte[] token;
+    private final AdminGuard guard;
     private final LongSupplier nowMs;
 
     @Autowired
@@ -49,7 +46,7 @@ public class AdminMailController {
     AdminMailController(AccountStore store, MetaData data, AdminProperties props, LongSupplier nowMs) {
         this.store = store;
         this.data = data;
-        this.token = props.token() == null ? new byte[0] : props.token().getBytes(StandardCharsets.UTF_8);
+        this.guard = new AdminGuard(props);
         this.nowMs = nowMs;
     }
 
@@ -58,7 +55,7 @@ public class AdminMailController {
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> send(HttpServletRequest req) {
-        ResponseEntity<Map<String, Object>> denied = guard(req);
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         if (denied != null) {
             return denied;
         }
@@ -86,7 +83,7 @@ public class AdminMailController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> delete(HttpServletRequest req, @PathVariable String id) {
-        ResponseEntity<Map<String, Object>> denied = guard(req);
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         if (denied != null) {
             return denied;
         }
@@ -105,7 +102,7 @@ public class AdminMailController {
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> list(HttpServletRequest req) {
-        ResponseEntity<Map<String, Object>> denied = guard(req);
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         if (denied != null) {
             return denied;
         }
@@ -130,37 +127,6 @@ public class AdminMailController {
         try (InputStream in = req.getInputStream()) {
             byte[] b = in.readNBytes(MAX_BODY_BYTES + 1);
             return b.length > MAX_BODY_BYTES ? null : new String(b, StandardCharsets.UTF_8);
-        }
-    }
-
-    /** null = 통과 */
-    private ResponseEntity<Map<String, Object>> guard(HttpServletRequest req) {
-        return guard(token, req);
-    }
-
-    /** 관리자 요청 보호 (179 §3, 240 §2-3도 같이 쓴다): 토큰 설정이 비면 404, 루프백 + 토큰이 아니면 403. null = 통과 */
-    static ResponseEntity<Map<String, Object>> guard(byte[] token, HttpServletRequest req) {
-        if (token.length == 0) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-        }
-        String given = req.getHeader(HEADER);
-        boolean ok = loopback(req.getRemoteAddr()) && given != null
-                && MessageDigest.isEqual(token, given.getBytes(StandardCharsets.UTF_8));
-        return ok ? null : ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-    }
-
-    static boolean loopback(String addr) {
-        if (addr == null || addr.isEmpty()) {
-            return false;
-        }
-        try {
-            // 숫자 주소만 (이름 조회를 하지 않는다)
-            if (!addr.matches("[0-9a-fA-F:.%]+")) {
-                return false;
-            }
-            return InetAddress.getByName(addr).isLoopbackAddress();
-        } catch (UnknownHostException e) {
-            return false;
         }
     }
 }
