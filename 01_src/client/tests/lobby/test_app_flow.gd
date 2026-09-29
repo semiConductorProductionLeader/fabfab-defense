@@ -679,11 +679,12 @@ func test_wafer_overlay_ad_and_refill() -> void:
 	o.ad_button.pressed.emit()
 	assert_eq(p.wafers, 14)
 	assert_true(o.ad_button.disabled, "하루 2번")
-	p.diamonds = 49
+	p.diamonds = 29
 	o.refresh()
 	assert_true(o.refill_button.disabled)
-	p.diamonds = 50
+	p.diamonds = 30
 	o.refresh()
+	assert_eq(o.refill_button.text, "다이아 30", "가격만 (→ +30 없음)")
 	assert_false(o.refill_button.disabled)
 	o.refill_button.pressed.emit()
 	assert_eq(p.wafers, 44)

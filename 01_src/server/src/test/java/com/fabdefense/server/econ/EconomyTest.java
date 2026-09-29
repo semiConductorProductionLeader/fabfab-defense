@@ -1405,11 +1405,12 @@ class EconomyTest {
         Map<String, Object> r = send("A", "{'id':1,'op':'wafer_refill'}");
         assertEquals(true, r.get("ok"));
         assertEquals(60L, data(r).get("wafers"), "가득 30 + 30 (상한 넘김)");
-        assertEquals(50L, data(r).get("diamonds"));
+        assertEquals(70L, data(r).get("diamonds"), "100 − 30");
         send("A", "{'id':2,'op':'wafer_refill'}");
-        Map<String, Object> no = send("A", "{'id':3,'op':'wafer_refill'}");
-        assertEquals("DENIED", no.get("code"));
-        assertEquals(90L, data(no).get("wafers"));
+        send("A", "{'id':3,'op':'wafer_refill'}");
+        Map<String, Object> no = send("A", "{'id':4,'op':'wafer_refill'}");
+        assertEquals("DENIED", no.get("code"), "다이아 10 < 30");
+        assertEquals(120L, data(no).get("wafers"));
     }
 
     @Test
