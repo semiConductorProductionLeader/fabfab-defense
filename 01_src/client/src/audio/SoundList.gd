@@ -1,12 +1,14 @@
 class_name SoundList
 extends RefCounted
 ## 효과음·배경음 목록 (구현사항 256 §2). assets/audio/sound_list.json 한 곳 — 만드는 도구(tools/gen_sfx.py)도 같은 파일을 읽는다.
-## 보기 전용: Sim·서버가 읽는 data/에 두지 않는다. 파일 자리는 id로 정한다 (sfx/<id>.mp3, bgm/<id>.mp3).
+## 보기 전용: Sim·서버가 읽는 data/에 두지 않는다. 파일 자리는 id로 정한다 (sfx/<id>.wav — 크기 맞춘 것, 256 바뀜 1 / bgm/<id>.mp3).
 
 const LIST_PATH := "res://assets/audio/sound_list.json"
 const SFX_DIR := "res://assets/audio/sfx/"
 const BGM_DIR := "res://assets/audio/bgm/"
-const EXT := ".mp3"
+## 효과음은 도구가 크기를 맞춰 wav로 쓴다 (256 바뀜 1), 배경음은 Suno mp3 그대로
+const SFX_EXT := ".wav"
+const BGM_EXT := ".mp3"
 ## 줄에 없는 키의 기본
 const SFX_DEFAULT := {"sec": 0.5, "db": -12.0, "voices": 1, "gap": 0.05, "pitch": 0.0, "prio": 1}
 const BGM_DEFAULT := {"sec": 60.0, "db": -10.0, "loop": true}
@@ -65,11 +67,11 @@ static func bgm(id: StringName) -> Dictionary:
 
 
 static func sfx_path(id: StringName) -> String:
-	return SFX_DIR + String(id) + EXT
+	return SFX_DIR + String(id) + SFX_EXT
 
 
 static func bgm_path(id: StringName) -> String:
-	return BGM_DIR + String(id) + EXT
+	return BGM_DIR + String(id) + BGM_EXT
 
 
 ## 유닛 종류 → 탄 소리 무리 (256 §2-2). 모르는 유닛은 shot_default
