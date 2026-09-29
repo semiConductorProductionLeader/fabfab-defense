@@ -35,7 +35,9 @@ func _lobby(server: bool = true) -> LobbyScreen:
 	c.profile.settings["guide_done"] = true
 	c.profile.settings["start_login_done"] = true
 	c.profile.settings["locale"] = "ko"
-	c.profile.settings["sound"] = false
+	c.profile.settings["sfx_volume"] = 0
+	c.profile.settings["bgm_volume"] = 35
+	c.profile.settings["sfx_restore"] = 60
 	c.social = FakeSocialAuth.new()
 	c.connection_factory = func() -> ServerConnection:
 		var fc := FakeServerConnection.new()
@@ -142,7 +144,9 @@ func test_logout_goes_to_title_with_start_login_panel() -> void:
 	assert_eq(ctx.mails, [])
 	assert_ne(ctx.profile.gold, 12345, "새 프로필")
 	assert_eq(ctx.profile.settings["locale"], "ko", "언어는 남긴다")
-	assert_eq(ctx.profile.settings["sound"], false, "사운드는 남긴다")
+	assert_eq(ctx.profile.settings["sfx_volume"], 0, "효과음 크기는 남긴다")
+	assert_eq(ctx.profile.settings["bgm_volume"], 35, "배경음 크기도")
+	assert_eq(ctx.profile.settings["sfx_restore"], 60, "다시 켤 값도")
 	assert_false(ctx.profile.settings["start_login_done"])
 	t.tap()
 	assert_true(app.current is TitleScreen, "로비로 가지 않고")

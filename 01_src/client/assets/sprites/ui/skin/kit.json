@@ -165,5 +165,20 @@
   "bottom": 36,
   "side": 36,
   "top": 36
+ },
+ "slider_fill_green": {
+  "bottom": 14,
+  "side": 16,
+  "top": 14
+ },
+ "slider_fill_orange": {
+  "bottom": 14,
+  "side": 16,
+  "top": 14
+ },
+ "slider_track": {
+  "bottom": 20,
+  "side": 22,
+  "top": 20
  }
 }

@@ -52,6 +52,7 @@ func _ready() -> void:
 ## 실행 인자 --fake-coop이면 로비를 건너뛰고 가짜 협동 판 (구현사항 11 §8)
 func boot(args: PackedStringArray) -> void:
 	apply_locale()
+	AudioSettings.apply(ctx.profile.settings)  # 효과음·배경음 버스 크기 (15 §5 바뀜 1)
 	ctx.use_server(server_url(args))
 	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
 		ctx.match_reward_done.connect(_on_match_reward_done)

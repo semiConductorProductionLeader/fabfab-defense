@@ -30,7 +30,9 @@ func _lobby(server: bool) -> LobbyScreen:
 	c.profile.settings["guide_done"] = true
 	c.profile.settings["start_login_done"] = true
 	c.profile.settings["locale"] = "ko"
-	c.profile.settings["sound"] = false
+	c.profile.settings["sfx_volume"] = 0
+	c.profile.settings["bgm_volume"] = 35
+	c.profile.settings["sfx_restore"] = 60
 	c.social = FakeSocialAuth.new()
 	c.connection_factory = func() -> ServerConnection: return FakeServerConnection.new()
 	app = App.new()
@@ -121,7 +123,9 @@ func test_delete_confirmed_twice_goes_to_title_as_new_guest() -> void:
 	assert_eq(ctx.linked, [])
 	assert_ne(ctx.profile.gold, 12345, "새 프로필")
 	assert_eq(ctx.profile.settings["locale"], "ko", "언어는 남긴다")
-	assert_eq(ctx.profile.settings["sound"], false, "사운드는 남긴다")
+	assert_eq(ctx.profile.settings["sfx_volume"], 0, "효과음 크기는 남긴다")
+	assert_eq(ctx.profile.settings["bgm_volume"], 35, "배경음 크기도")
+	assert_eq(ctx.profile.settings["sfx_restore"], 60, "다시 켤 값도")
 	assert_false(ctx.profile.settings["guide_done"], "안내는 처음부터")
 	assert_false(ctx.profile.settings["start_login_done"], "시작 로그인 판이 다시 나온다")
 	assert_true(c.is_closed(), "옛 연결은 닫았다")

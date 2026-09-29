@@ -352,7 +352,8 @@ func test_menu_button_opens_menu() -> void:
 
 func test_standalone_menu_hides_settings() -> void:
 	screen.hud.menu_button.pressed.emit()
-	assert_false(screen.menu.sound_button.visible, "단독 실행은 프로필이 없다")
+	assert_false(screen.menu.sfx_row.visible, "단독 실행은 프로필이 없다")
+	assert_false(screen.menu.bgm_row.visible)
 	assert_false(screen.menu.vibration_button.visible)
 	_steps(2)
 	screen.menu.leave_button.pressed.emit()

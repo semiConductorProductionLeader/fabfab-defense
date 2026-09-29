@@ -56,7 +56,10 @@ static func _default_settings() -> Dictionary:
 	# guide_*: 첫 판 안내 (구현사항 89 §3) — 기기 값. tutorial_claim: 튜토리얼 보상을 아직 못 받음 (93 §4)
 	# patch_seen: 마지막으로 본 패치노트 버전 (179 §4)
 	# start_login_done: 첫 실행 시작 로그인을 골랐다 (로그인 또는 게스트, 201 §2) — 기기 값
-	return {"locale": "", "sound": true, "vibration": true, "shake": true, "guide_done": false, "guide_steps": [], "tutorial_claim": false,
+	# sfx_volume·bgm_volume: 효과음·배경음 크기 0~100, *_restore: 끈 것을 다시 켤 때 돌아갈 크기 (15 §5 바뀜 1, 옛 "sound" 켜기/끄기를 바꿈)
+	return {"locale": "", "sfx_volume": AudioSettings.DEFAULT_VOLUME, "bgm_volume": AudioSettings.DEFAULT_VOLUME,
+		"sfx_restore": AudioSettings.DEFAULT_VOLUME, "bgm_restore": AudioSettings.DEFAULT_VOLUME,
+		"vibration": true, "shake": true, "guide_done": false, "guide_steps": [], "tutorial_claim": false,
 		"patch_seen": "", "start_login_done": false}
 
 
@@ -165,7 +168,13 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))
-		p.settings["sound"] = st.get("sound", true) == true
+		# 소리 크기 (15 §5 바뀜 1): 옛 저장의 "sound": false(끔)는 둘 다 0으로 옮긴다. "sound" 키는 더 쓰지 않아 남기지 않는다
+		var muted_old: bool = st.get("sound", true) == false
+		for k: String in AudioSettings.BUSES:
+			p.settings[k] = AudioSettings.clamp_volume(st[k]) if st.has(k) else (0 if muted_old else AudioSettings.DEFAULT_VOLUME)
+			var rk := AudioSettings.restore_key(k)
+			var rv := AudioSettings.clamp_volume(st.get(rk, AudioSettings.DEFAULT_VOLUME))
+			p.settings[rk] = rv if rv > 0 else AudioSettings.DEFAULT_VOLUME
 		p.settings["vibration"] = st.get("vibration", true) == true
 		p.settings["shake"] = st.get("shake", true) == true  # 254 §5-1
 		var gd: Variant = st.get("guide_done", false)
