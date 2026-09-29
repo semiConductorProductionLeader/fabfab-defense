@@ -5,6 +5,8 @@ extends Overlay
 ## 글꼴 라이선스 원문 (내보내기 include_filter에 넣는다)
 const FONT_LICENSES := ["res://assets/fonts/LICENSE_MPLUSRounded1c.txt", "res://assets/fonts/LICENSE_NanumSquareRound.txt"]
 const LOGO_CREDIT := "Godot logo by Andrea Calabró, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Unmodified."
+## 효과음 출처 (256 §6)
+const SFX_CREDIT := "Sound effects: generated with ElevenLabs Sound Effects (https://elevenlabs.io)."
 
 var text_label: Label
 
@@ -28,6 +30,7 @@ static func text() -> String:
 	var parts: PackedStringArray = [
 		"Godot Engine\n\n" + Engine.get_license_text(),
 		LOGO_CREDIT,
+		SFX_CREDIT,
 		"Third-party components in Godot Engine:",
 	]
 	for c: Dictionary in Engine.get_copyright_info():

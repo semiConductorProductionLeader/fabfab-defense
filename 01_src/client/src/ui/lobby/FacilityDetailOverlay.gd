@@ -109,5 +109,7 @@ func _on_action() -> void:
 	ctx.level_up_facility(facility_id, _on_done)
 
 
-func _on_done(_ok: bool, _res: Dictionary) -> void:
+func _on_done(ok: bool, _res: Dictionary) -> void:
+	if ok:
+		Sfx.play(&"level_up")  # 256 §5
 	refresh()

@@ -61,6 +61,7 @@ var lobby_button: Button
 
 func _init() -> void:
 	super()
+	open_sfx = &""  # 자기 소리 (256 §5: 승리·패배 / 슬롯 돌림)
 	build_panel(Vector2(90, 335), Vector2(900, 1250), "")
 	close_button.visible = false
 	ribbon.position.y = -40

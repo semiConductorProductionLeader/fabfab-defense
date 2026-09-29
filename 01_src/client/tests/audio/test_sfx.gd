@@ -1,0 +1,161 @@
+extends GutTest
+## 구현사항 256 §3: 효과음 판정(간격·동시 수·잦은 소리 합·끊기·높낮이)·파일 없음·배경음 흐리기
+
+var s: Sfx
+var t := 100.0
+
+
+func before_each() -> void:
+	Sfx.enabled = true
+	t = 100.0
+	s = Sfx.new()
+	s.now_fn = func() -> float: return t
+	add_child_autofree(s)
+
+
+func after_each() -> void:
+	Sfx.enabled = true
+
+
+## 짧은 조용한 WAV (파일 대신 끼움)
+func _wav(sec: float = 1.0) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	var d := PackedByteArray()
+	d.resize(int(22050 * sec) * 2)
+	w.data = d
+	return w
+
+
+func test_missing_file_is_silent_noop_and_cached() -> void:
+	s.set_stream(SoundList.sfx_path(&"ui_tap"), null)  # 파일이 있어도 없는 것으로
+	assert_true(s.play_id(&"ui_tap"), "판정은 통과")
+	for i in Sfx.POOL:
+		assert_false(s.player(i).playing, "소리는 없음")
+	var n := s._streams.size()
+	t += 1.0
+	s.play_id(&"ui_tap")
+	assert_eq(s._streams.size(), n, "다시 찾지 않는다")
+
+
+func test_unknown_id_and_disabled() -> void:
+	assert_false(s.play_id(&"no_such_sound"))
+	Sfx.enabled = false
+	assert_false(s.play_id(&"ui_tap"))
+	assert_false(Sfx.play(&"ui_tap"))
+
+
+func test_gap_blocks_repeat() -> void:
+	var gap := float(SoundList.sfx(&"enemy_pop")["gap"])
+	assert_true(s.play_id(&"enemy_pop"))
+	t += gap * 0.5
+	assert_false(s.play_id(&"enemy_pop"), "간격 안")
+	t += gap
+	assert_true(s.play_id(&"enemy_pop"), "간격 지남")
+
+
+func test_voice_limit_per_id() -> void:
+	var r := SoundList.sfx(&"enemy_pop")
+	var n := int(r["voices"])
+	for i in n:
+		assert_true(s.play_id(&"enemy_pop"), "목소리 %d" % i)
+		t += float(r["gap"]) + 0.001
+	assert_false(s.play_id(&"enemy_pop"), "동시 수를 넘음")
+	assert_eq(s.voice_count(&"enemy_pop"), n)
+	t += float(r["sec"]) * 1.5
+	assert_true(s.play_id(&"enemy_pop"), "앞 소리가 끝나면 다시")
+
+
+func test_low_priority_total_cap() -> void:
+	var ids := [&"shot_pop", &"shot_toss", &"shot_zap", &"shot_splash", &"shot_blast", &"enemy_pop", &"hit_soft"]
+	var ok := 0
+	for id in ids:
+		if s.play_id(id):
+			ok += 1
+		t += 0.001
+	assert_eq(ok, Sfx.LOW_VOICES, "잦은 소리는 합쳐 LOW_VOICES까지")
+
+
+func test_steal_rules() -> void:
+	for id in [&"shot_pop", &"shot_toss", &"shot_zap", &"shot_splash", &"shot_blast"]:
+		s.play_id(id)
+	for id in [&"coin", &"unit_place", &"skill_strike", &"wave_start", &"skill_blast"]:
+		s.play_id(id)
+	assert_eq(s.voice_count(), Sfx.POOL)
+	assert_true(s.play_id(&"ui_tap"), "prio 2는 가장 오래된 낮은 것을 끊는다")
+	assert_eq(s.voice_count(&"shot_pop"), 0, "가장 오래된 것(shot_pop)이 끊겼다")
+	assert_eq(s.voice_count(), Sfx.POOL)
+	assert_false(s.play_id(&"enemy_pop"), "prio 0은 끊을 것이 없다")
+
+
+func test_pitch_jitter_range() -> void:
+	var j := float(SoundList.sfx(&"ui_tap")["pitch"])
+	for i in 20:
+		t += 1.0
+		s.play_id(&"ui_tap")
+		assert_between(s.last_pitch(), 1.0 - j - 0.0001, 1.0 + j + 0.0001)
+	t += 1.0
+	s.play_id(&"victory", {"pitch": 0.5})
+	assert_almost_eq(s.last_pitch(), 0.5, 0.0001, "흔들림 0 × 요청 0.5")
+
+
+func test_real_stream_plays_on_sfx_bus() -> void:
+	s.set_stream(SoundList.sfx_path(&"level_up"), _wav())
+	assert_true(s.play_id(&"level_up", {"db": -2.0}))
+	var p := s.player(0)
+	assert_true(p.playing)
+	assert_eq(p.bus, AudioSettings.BUS_SFX)
+	assert_almost_eq(p.volume_db, float(SoundList.sfx(&"level_up")["db"]) - 2.0, 0.001)
+
+
+func test_bgm_missing_file_is_silent() -> void:
+	s.set_stream(SoundList.bgm_path(&"lobby"), null)
+	s.play_bgm(&"lobby")
+	assert_eq(s.bgm_slot, &"lobby")
+	assert_eq(s.bgm_player_index(), -1, "파일이 없으면 조용")
+	assert_false(s.bgm_player(0).playing)
+	assert_false(s.bgm_player(1).playing)
+
+
+func test_bgm_loops_and_crossfades() -> void:
+	var a := _wav(2.0)
+	var b := _wav(2.0)
+	s.set_stream(SoundList.bgm_path(&"lobby"), a)
+	s.set_stream(SoundList.bgm_path(&"match"), b)
+	s.play_bgm(&"lobby")
+	var i := s.bgm_player_index()
+	assert_eq(i, 0)
+	assert_true(s.bgm_player(i).playing)
+	assert_eq(s.bgm_player(i).bus, AudioSettings.BUS_BGM)
+	assert_eq(a.loop_mode, AudioStreamWAV.LOOP_FORWARD, "반복")
+	assert_almost_eq(s.bgm_player(i).volume_db, Sfx.BGM_FLOOR_DB, 0.01, "작게 시작")
+	s.advance_bgm(Sfx.FADE_SEC)
+	assert_almost_eq(s.bgm_player(i).volume_db, float(SoundList.bgm(&"lobby")["db"]), 0.01)
+	s.play_bgm(&"lobby")
+	assert_eq(s.bgm_player_index(), i, "같은 자리는 그대로")
+	s.play_bgm(&"match")
+	assert_eq(s.bgm_player_index(), 1, "다른 플레이어로 엇갈린다")
+	s.advance_bgm(Sfx.FADE_SEC / 2.0)
+	assert_true(s.bgm_player(0).playing, "흐려 나가는 중")
+	s.advance_bgm(Sfx.FADE_SEC)
+	assert_false(s.bgm_player(0).playing, "옛 것은 멈춤")
+	assert_almost_eq(s.bgm_player(1).volume_db, float(SoundList.bgm(&"match")["db"]), 0.01)
+	s.play_bgm(&"")
+	s.advance_bgm(Sfx.FADE_SEC)
+	assert_false(s.bgm_player(1).playing, "멈춤")
+	assert_eq(s.bgm_player_index(), -1)
+
+
+func test_hook_button_plays_tap() -> void:
+	Sfx.record = true
+	var inst := Sfx.instance()
+	inst.reset()
+	inst.now_fn = func() -> float: return t
+	var b := Button.new()
+	add_child_autofree(b)
+	Sfx.hook_button(b)
+	b.pressed.emit()
+	assert_eq(Sfx.recorded, [&"ui_tap"] as Array[StringName])
+	Sfx.record = false
+	inst.reset()

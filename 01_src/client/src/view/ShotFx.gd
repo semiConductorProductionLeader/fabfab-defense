@@ -305,6 +305,7 @@ func shot_to(i: int) -> Vector2:
 
 
 func _burst(s: Shot) -> void:
+	Sfx.play(&"hit_soft")  # 맞음 그림과 같은 때 (256 §5)
 	var at := s.to
 	var px := CRIT_PIX if s.crit else PIX
 	_add_bit(Kind.DISC, ROW_WHITE, at, Vector2.ZERO, POP_SEC, px)
@@ -436,6 +437,7 @@ func _burst_style(s: Shot) -> void:
 	var at := s.to
 	var st := s.st
 	var hit: Dictionary = st["hit"]
+	Sfx.play(&"hit_soft", {"pitch": 0.85} if float(hit["wide"]) > 0.0 else {})  # 넓은 맞음은 낮게 (256 §5)
 	var k := 1.4 if s.crit else 1.0
 	if hit["flash"]:
 		_add_bit(Kind.DISC, ROW_WHITE, at, Vector2.ZERO, POP_SEC, CRIT_PIX if s.crit else PIX)
@@ -732,6 +734,7 @@ func hop_at(i: int) -> Hop:
 ## 튐이 닿을 때 작은 터짐: 흰 번쩍(작게) · 작은 고리 · 첫 조각 무리에서 HOP_PARTS개
 func _hop_pop(h: Hop) -> void:
 	var at := h.to
+	Sfx.play(&"hit_soft", {"db": -4.0})
 	_add_bit(Kind.DISC, ROW_WHITE, at, Vector2.ZERO, POP_SEC, HOP_PX)
 	var r := _add_bit(Kind.SHAPE, 0, at, Vector2.ZERO, RING_SEC * 0.8, HOP_PX)
 	if r != null:

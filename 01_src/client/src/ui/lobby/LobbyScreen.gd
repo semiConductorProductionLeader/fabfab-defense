@@ -350,6 +350,7 @@ func currency_gain(kind: String, n: int) -> void:
 		return
 	if _gain_t >= 0.0 and _gain_kind != kind:
 		currency_chips[LobbyModel.CURRENCIES.find(_gain_kind)].scale = Vector2.ONE
+	Sfx.play(&"reward_get")  # 256 §5
 	_gain_kind = kind
 	_gain_to = _amount(kind)
 	_gain_from = maxi(0, _gain_to - n)
@@ -436,6 +437,7 @@ func _chip_button(r: Rect2, chip: Panel) -> Button:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	b.position = r.position
 	b.size = r.size
+	Sfx.hook_button(b)  # 투명 버튼도 누름 소리 (256 §5)
 	b.button_down.connect(func() -> void: chip.scale = Vector2(PRESS_SCALE, PRESS_SCALE))
 	b.button_up.connect(func() -> void: chip.scale = Vector2.ONE)
 	top_bar.add_child(b)

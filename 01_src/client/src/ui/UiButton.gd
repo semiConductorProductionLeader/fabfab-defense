@@ -45,6 +45,8 @@ var text_tint := Color.TRANSPARENT:
 	set(v):
 		text_tint = v
 		queue_redraw()
+## 누름 소리 (256 §5): 빈 값 = 자동 (토글이면 ui_tab, 아니면 ui_tap), Sfx.NONE = 소리 없음
+var sfx := &""
 var _squish: Tween
 ## 누를 때 끼운 같은 색 눌린 스타일 (159 §3) — 내 것만 지운다
 var _own_press := false
@@ -55,6 +57,25 @@ func _init() -> void:
 	button_down.connect(_sink)
 	button_down.connect(_press_to.bind(PRESS_SCALE, PRESS_IN))
 	button_up.connect(_press_to.bind(1.0, PRESS_OUT))
+	pressed.connect(_play_press_sfx)
+
+
+## 모든 젤리 버튼의 누름 소리 한 곳 (256 §5). 확정(pressed)에서 — 끌어 스크롤할 때는 나지 않는다
+func _play_press_sfx() -> void:
+	Sfx.play(press_sfx())
+
+
+func press_sfx() -> StringName:
+	if sfx != &"":
+		return sfx
+	return &"ui_tab" if toggle_mode else &"ui_tap"
+
+
+## 꺼진 버튼 위에서 손을 떼면 "안 돼요" (재화 부족·가득 참 등, 256 §5). 꺼진 버튼도 입력은 받는다
+func _gui_input(event: InputEvent) -> void:
+	if disabled and sfx != Sfx.NONE and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
+			and not event.pressed and _has_point(event.position):
+		Sfx.play(&"ui_error")
 
 
 func _notification(what: int) -> void:
