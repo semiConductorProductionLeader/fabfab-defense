@@ -85,8 +85,7 @@ func press_sfx() -> StringName:
 
 ## 꺼진 버튼 위에서 손을 떼면 "안 돼요" (재화 부족·가득 참 등, 256 §5). 꺼진 버튼도 입력은 받는다
 func _gui_input(event: InputEvent) -> void:
-	if disabled and sfx != Sfx.NONE and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
-			and not event.pressed and _has_point(event.position):
+	if disabled and sfx != Sfx.NONE and Pointer.press(event) == Pointer.UP and _has_point(event.position):
 		Sfx.play(&"ui_error")
 
 

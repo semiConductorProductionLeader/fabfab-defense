@@ -124,9 +124,9 @@ func close() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if not _hits_panel(event.position):
-			close()
+	if Pointer.press(event) == Pointer.UP and not _hits_panel(event.position):
+		close()
+	if Pointer.is_button(event):
 		accept_event()
 
 

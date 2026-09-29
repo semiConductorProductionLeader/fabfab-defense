@@ -634,15 +634,22 @@ func _skill_fx(ev: Dictionary) -> void:
 
 # ── 조작 ────────────────────────────────────────────────────
 
+## 판 조작 손가락 (-1 = 없음). 새로 누르면 그 손가락이 이어받는다 (앞 손가락의 뗌이 빠졌어도 — 17 §5 바뀜 2)
+var _finger := -1
+
+
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_press(event.position)
-		else:
-			_release(event.position)
-		accept_event()
-	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+	var k := Pointer.press(event)
+	if k == Pointer.DOWN:
+		_finger = Pointer.index(event)
+		_press(event.position)
+	elif k == Pointer.UP and Pointer.index(event) == _finger:
+		_finger = -1
+		_release(event.position)
+	elif Pointer.is_drag(event) and Pointer.index(event) == _finger:
 		_motion(event.position)
+	if Pointer.is_button(event):
+		accept_event()
 
 
 ## 화면 좌표 → 위치 딕셔너리 (InputMapper 형식)

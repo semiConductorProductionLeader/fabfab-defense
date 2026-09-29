@@ -298,14 +298,11 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
-		super._gui_input(event)
-		return
-	if not playing:
+	if not playing or not Pointer.is_button(event):
 		super._gui_input(event)
 		return
 	accept_event()
-	if event.pressed:
+	if Pointer.press(event) != Pointer.UP:
 		return
 	# 바깥 누름: 연출 중 = 깔기 끝, 뒷면이 남았으면 = 모두 열기, 다 뒤집기 시작했으면 = 끝으로
 	if _t < intro_end():
@@ -317,16 +314,15 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _on_catcher_input(event: InputEvent) -> void:
-	if playing and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+	if playing and Pointer.press(event) == Pointer.UP:
 		skip_intro()
 
 
 func _on_tile_input(event: InputEvent, i: int) -> void:
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
-		return
-	if event.pressed:
+	var k := Pointer.press(event)
+	if k == Pointer.DOWN:
 		_press_pos[i] = event.position
-	elif event.position.distance_to(_press_pos[i]) <= TAP_SLOP:
+	elif k == Pointer.UP and event.position.distance_to(_press_pos[i]) <= TAP_SLOP:
 		flip(i)
 
 
