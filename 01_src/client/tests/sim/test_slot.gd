@@ -90,3 +90,41 @@ func test_pick_waits_when_bench_filled_after_spin() -> void:
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SELL, 0, 0, Cmd.bench_location(2))))
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 0)))
 	assert_not_null(p.bench[2])
+
+
+# ── 11j: 혼자 하기는 오름폭 절반 (260 §2) ──
+
+func _spin_costs(s: Simulation, n: int) -> Array:
+	var p := s.state.players[0]
+	p.coins = 10000
+	var out := []
+	for i in n:
+		var c := SlotSystem.cost(s.defs, p)
+		assert_eq(SlotSystem.cost(TestSim.defs(), p), c, "공통 defs로 불러도 같은 값 (화면)")
+		var before := p.coins
+		assert_true(TestSim.apply(s, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
+		assert_eq(before - p.coins, c, "실제로 빠지는 코인 = 값")
+		p.pending_slot.clear()
+		out.append(c)
+	return out
+
+
+func test_solo_slot_cost_rises_half_step_rounded_down() -> void:
+	var s := TestSim.make(7, true)
+	assert_eq(s.state.players[0].cost_step_div, 2)
+	assert_eq(_spin_costs(s, 6), [10, 11, 13, 14, 16, 17])  # 10 + (n × 3) / 2
+
+
+func test_coop_slot_cost_unchanged() -> void:
+	assert_eq(sim.state.players[0].cost_step_div, 1)
+	assert_eq(sim.state.players[1].cost_step_div, 1)
+	assert_eq(_spin_costs(sim, 4), [10, 13, 16, 19])
+
+
+func test_solo_slot_cost_at_many_spins() -> void:
+	var s := TestSim.make(7, true)
+	var p := s.state.players[0]
+	p.spin_count = 50
+	assert_eq(SlotSystem.cost(s.defs, p), 85)
+	p.spin_count = 100
+	assert_eq(SlotSystem.cost(s.defs, p), 160)

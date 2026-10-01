@@ -140,3 +140,35 @@ func test_slot_pick_gives_no_chips() -> void:
 	TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0))
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 1)))
 	assert_eq(p.chips, 0)
+
+
+# ── 11j: 혼자 하기는 오름폭 절반 (260 §2) ──
+
+func test_solo_draw_cost_rises_half_step_rounded_down() -> void:
+	var s := TestSim.make(7, true)
+	var q := s.state.players[0]
+	q.coins = 10000
+	var got := []
+	for i in 5:
+		var c := ChipSystem.cost(s.defs, q)
+		assert_eq(ChipSystem.cost(TestSim.defs(), q), c, "공통 defs로 불러도 같은 값 (화면)")
+		var before := q.coins
+		assert_true(TestSim.apply(s, Cmd.make(Cmd.DRAW_CHIPS, 0, 0)))
+		assert_eq(before - q.coins, c)
+		got.append(c)
+	assert_eq(got, [20, 22, 25, 27, 30])  # 20 + (n × 5) / 2
+	q.draw_count = 100
+	assert_eq(ChipSystem.cost(s.defs, q), 270)
+
+
+func test_coop_draw_cost_unchanged() -> void:
+	p.draw_count = 100
+	assert_eq(ChipSystem.cost(sim.defs, p), 520)
+
+
+func test_cost_step_div_is_in_hash() -> void:
+	var a := TestSim.make(7, true)
+	var b := TestSim.make(7, true)
+	assert_eq(a.compute_hash(), b.compute_hash())
+	b.state.players[0].cost_step_div = 1
+	assert_ne(a.compute_hash(), b.compute_hash())

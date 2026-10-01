@@ -64,6 +64,7 @@
   ],
   "chip_draw_cost_base": 20,
   "chip_draw_cost_step": 5,
+  "solo_cost_step_div": 2,
   "chip_draw_table": [
     [
       6,
