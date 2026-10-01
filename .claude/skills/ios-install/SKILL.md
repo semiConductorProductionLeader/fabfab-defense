@@ -28,6 +28,16 @@ description: 팹팹 디펜스를 연결된 아이폰(또는 아이패드)에 최
    - 실행만 실패 (설치는 됨) → 폰이 잠겨 있다. 잠금을 풀고 앱을 직접 열라고 한다.
    - 서명 오류 → Xcode 계정 로그인 상태를 사용자에게 확인하게 한다. 인증서·프로필을 대신 지우지 않는다.
 
+## 원격 설치 (TestFlight)
+
+폰이 맥에 연결돼 있지 않으면 (밖에 들고 나감 등) TestFlight로 올린다:
+```bash
+cd 01_src/client && tools/upload_testflight.sh   # 정식 빌드(운영 서버) → App Store Connect 업로드, 10~30분 뒤 폰 TestFlight 앱에서 설치
+```
+- App Store Connect API 키(`~/.appstoreconnect/private_keys/AuthKey_Q6775K4M2W.p8`)를 쓴다. 키 파일 내용은 절대 열지 않는다.
+- 정식 빌드라 `dev_server.txt`를 읽지 않는다 → 항상 운영 서버. 서버 변경이 있으면 먼저 푸시(배포)한다.
+- 앱 스토어에 올리는 외부 작업이다: 사용자가 원할 때만.
+
 ## 끝나고
 
 사용자에게 한국어로: 어느 브랜치(커밋)를 넣었는지, 서버 주소, 서버가 켜져 있었는지를 짧게 알린다.
