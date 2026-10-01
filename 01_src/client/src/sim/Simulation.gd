@@ -37,6 +37,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		# 혼자 하기: 구역이 없는 플레이어는 아무도 조작하지 않는다 (구현사항 75)
 		p.controlled_by = (0 if i < defs.map.zone_tiles.size() else -1) if config.solo else i
 		p.coins = r.start_coins
+		p.cost_step_div = maxi(1, r.solo_cost_step_div) if config.solo else 1  # 260 §2
 		p.relic_dmg_bp = RelicMath.total(defs.relics, relics[i], "dmg_bp")
 		p.relic_boss_bp = RelicMath.total(defs.relics, relics[i], "boss_dmg_bp")
 		p.bench.resize(r.bench_size + RelicMath.total(defs.relics, relics[i], "bench"))
@@ -99,7 +100,7 @@ func compute_hash() -> int:
 		for b in p.meta_bonus:
 			h.add_ints(b)
 		h.add_ints(p.unlock_counts)
-		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size()])
+		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size(), p.cost_step_div])
 		h.add_ints(p.slot_rng.state())
 		h.add_ints(p.chip_rng.state())
 		h.add_int(p.pending_slot.size())

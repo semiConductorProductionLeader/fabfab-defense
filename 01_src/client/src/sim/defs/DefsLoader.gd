@@ -116,6 +116,7 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.grade_upgrade_chip_costs = d["grade_upgrade_chip_costs"]
 	r.chip_draw_cost_base = d["chip_draw_cost_base"]
 	r.chip_draw_cost_step = d["chip_draw_cost_step"]
+	r.solo_cost_step_div = d["solo_cost_step_div"]
 	r.chip_draw_table = d["chip_draw_table"]
 	r.default_speed = d["default_speed"]
 	r.turn_ticks_per_speed = d["turn_ticks_per_speed"]

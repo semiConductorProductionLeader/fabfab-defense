@@ -20,6 +20,8 @@ var grade_upgrade_chip_costs: Array = []
 ## 칩 뽑기 값 = base + 뽑은 횟수 × step (구현사항 129)
 var chip_draw_cost_base: int
 var chip_draw_cost_step: int
+## 혼자 하기: 슬롯·칩 뽑기 값의 오름폭(횟수 × step)을 이 수로 나눈다 (내림, 구현사항 260 §2)
+var solo_cost_step_div: int
 ## [[칩 수, 확률 bp], ...] 칩 수 오름차순, 확률 합 10000 (구현사항 129)
 var chip_draw_table: Array = []
 var default_speed: int

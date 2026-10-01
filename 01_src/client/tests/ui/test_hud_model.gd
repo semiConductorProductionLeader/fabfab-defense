@@ -59,6 +59,16 @@ func test_slot_button_states() -> void:
 	assert_eq(HudModel.slot_button(sim.state, sim.defs, 0)["state"], HudModel.SLOT_FULL)
 
 
+## 11j (260 §2): 혼자 하기 판은 공통 defs로 불러도 혼자 하기 값 (화면은 판 정의가 아닌 공통 defs를 넘긴다)
+func test_slot_button_solo_cost_with_shared_defs() -> void:
+	var s := TestSim.make(7, true)
+	s.state.players[0].spin_count = 3
+	assert_eq(HudModel.slot_button(s.state, TestSim.defs(), 0)["cost"], 14)
+	var c := TestSim.make(7, false)
+	c.state.players[0].spin_count = 3
+	assert_eq(HudModel.slot_button(c.state, TestSim.defs(), 0)["cost"], 19, "협동 그대로")
+
+
 func test_slot_button_pending_state() -> void:
 	var p := sim.state.players[0]
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))

@@ -47,6 +47,7 @@ func test_wave_conversion() -> void:
 	assert_eq(defs.waves[28].hp_bp, 133000, "68200 × 1.95")
 	assert_eq(defs.waves[29].hp_bp, 66000, "30웨이브 보스 사령관")
 	assert_eq(defs.waves[30].hp_bp, 146600, "133000 × 1.05²")
+	assert_eq(defs.waves[39].hp_bp, 70000, "40웨이브 해커 (260 §1, 전 85000)")
 	assert_eq(defs.waves[48].hp_bp, 352900, "133000 × 1.05²⁰")
 	assert_eq(defs.waves[49].hp_bp, 90000, "최종 보스 (보스는 기본 HP가 커서 hp_bp가 낮다, 115 §2)")
 	assert_eq(defs.waves.size(), 50)
@@ -60,6 +61,10 @@ func test_rules_times_in_ticks() -> void:
 	assert_eq(defs.rules.normal_wave_ticks, 1200)
 	assert_eq(defs.rules.boss_time_limit_ticks, 2400)
 	assert_eq(defs.rules.boss_fast_kill_ticks, 1200)
+
+
+func test_solo_cost_step_div() -> void:
+	assert_eq(defs.rules.solo_cost_step_div, 2, "혼자 하기 슬롯·칩 뽑기 오름폭 절반 (260 §2)")
 
 
 func test_recipes() -> void:

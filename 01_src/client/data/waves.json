@@ -1131,7 +1131,7 @@
     "wave": 40,
     "source_wave": 40,
     "is_boss": true,
-    "hp_bp": 85000,
+    "hp_bp": 70000,
     "entries": [
       {
         "enemy": "boss_hacker",

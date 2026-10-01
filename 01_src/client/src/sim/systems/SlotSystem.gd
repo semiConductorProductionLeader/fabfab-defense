@@ -8,8 +8,9 @@ const TUTORIAL_SPINS := 3
 const TUTORIAL_RECIPE := "transistor"
 
 
+## 값 = base + (횟수 × step) / cost_step_div (정수 내림 — 혼자 하기는 오름폭 절반, 구현사항 260 §2)
 static func cost(defs: Defs, p: PlayerState) -> int:
-	return defs.rules.slot_cost_base + p.spin_count * defs.rules.slot_cost_step
+	return defs.rules.slot_cost_base + p.spin_count * defs.rules.slot_cost_step / p.cost_step_div
 
 
 static func spin(state: MatchState, defs: Defs, p: PlayerState) -> bool:
