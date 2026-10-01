@@ -144,7 +144,7 @@ class EconomyTest {
         assertEquals(true, r.get("ok"));
         assertEquals(2L, r.get("rev"));
         assertEquals(40L, data(r).get("diamonds"));
-        assertEquals(3, ((List<?>) r.get("items")).size());
+        assertEquals(4, ((List<?>) r.get("items")).size()); // 골드 확정 1 + 뽑기 3
         assertEquals(2, storedRev("A"));
         assertTrue(store.profiles.get("A").data().contains("\"diamonds\":40"));
     }

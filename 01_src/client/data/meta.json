@@ -203,32 +203,30 @@
     {
       "id": "normal",
       "price_diamonds": 60,
-      "guaranteed": [],
+      "guaranteed": [
+        {
+          "kind": "gold",
+          "min": 200,
+          "max": 200
+        }
+      ],
       "rolls": 3,
       "table": [
-        {
-          "item": {
-            "kind": "gold",
-            "min": 100,
-            "max": 300
-          },
-          "bp": 4500
-        },
         {
           "item": {
             "kind": "cards",
             "grade": 0,
             "count": 3
           },
-          "bp": 3000
+          "bp": 6000
         },
         {
           "item": {
             "kind": "cards",
             "grade": 1,
-            "count": 2
+            "count": 1
           },
-          "bp": 1500
+          "bp": 2700
         },
         {
           "item": {
@@ -236,7 +234,15 @@
             "grade": 2,
             "count": 1
           },
-          "bp": 500
+          "bp": 700
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 3,
+            "count": 1
+          },
+          "bp": 100
         },
         {
           "item": {
@@ -251,16 +257,30 @@
     {
       "id": "rare",
       "price_diamonds": 180,
-      "guaranteed": [],
-      "rolls": 4,
+      "guaranteed": [
+        {
+          "kind": "gold",
+          "min": 800,
+          "max": 800
+        }
+      ],
+      "rolls": 5,
       "table": [
         {
           "item": {
-            "kind": "gold",
-            "min": 300,
-            "max": 800
+            "kind": "cards",
+            "grade": 0,
+            "count": 5
           },
-          "bp": 4375
+          "bp": 3500
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 1,
+            "count": 3
+          },
+          "bp": 3000
         },
         {
           "item": {
@@ -268,7 +288,7 @@
             "grade": 2,
             "count": 2
           },
-          "bp": 3125
+          "bp": 2000
         },
         {
           "item": {
@@ -276,7 +296,7 @@
             "grade": 3,
             "count": 1
           },
-          "bp": 1875
+          "bp": 1000
         },
         {
           "item": {
@@ -284,7 +304,7 @@
             "min": 1,
             "max": 1
           },
-          "bp": 625
+          "bp": 500
         }
       ]
     },
@@ -293,28 +313,62 @@
       "price_diamonds": 480,
       "guaranteed": [
         {
+          "kind": "gold",
+          "min": 3500,
+          "max": 3500
+        },
+        {
           "kind": "cores",
           "min": 3,
           "max": 3
+        },
+        {
+          "kind": "cards",
+          "grade": 3,
+          "count": 1
         }
       ],
-      "rolls": 4,
+      "rolls": 6,
       "table": [
         {
           "item": {
-            "kind": "gold",
-            "min": 1500,
-            "max": 3000
+            "kind": "cards",
+            "grade": 0,
+            "count": 12
           },
-          "bp": 4615
+          "bp": 2700
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 1,
+            "count": 7
+          },
+          "bp": 2500
+        },
+        {
+          "item": {
+            "kind": "cards",
+            "grade": 2,
+            "count": 3
+          },
+          "bp": 2300
         },
         {
           "item": {
             "kind": "cards",
             "grade": 3,
-            "count": 3
+            "count": 1
           },
-          "bp": 5385
+          "bp": 1800
+        },
+        {
+          "item": {
+            "kind": "cores",
+            "min": 1,
+            "max": 1
+          },
+          "bp": 700
         }
       ]
     }

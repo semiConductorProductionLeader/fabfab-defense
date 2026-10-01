@@ -293,15 +293,15 @@ class MetaRulesTest {
             ProfileDoc p = ProfileDoc.start(D);
             List<Map<String, Object>> items = MetaRules.openBox(p, D, "normal", rng, true);
             assertEquals(40, p.diamonds);
-            assertEquals(3, items.size());
+            assertEquals(4, items.size()); // 골드 확정 1 + 뽑기 3
             long gold = 500;
             long cores = 0;
             for (Map<String, Object> it : items) {
                 if (it.get("kind").equals("cards")) {
                     MetaData.Unit u = D.unit((String) it.get("unit_id"));
                     long count = (Long) it.get("amount");
-                    assertTrue(u.grade() <= 2);
-                    assertEquals(new long[] {3, 2, 1}[u.grade()], count);
+                    assertTrue(u.grade() <= 3);
+                    assertEquals(new long[] {3, 1, 1, 1}[u.grade()], count);
                 } else if (it.get("kind").equals("cores")) {
                     assertEquals(1L, it.get("amount"));
                     cores += 1;
@@ -309,7 +309,7 @@ class MetaRulesTest {
                 } else {
                     assertEquals("gold", it.get("kind"));
                     long n = (Long) it.get("amount");
-                    assertTrue(n >= 100 && n <= 300);
+                    assertEquals(200, n); // 13 §7: 골드는 확정
                     gold += n;
                 }
             }
@@ -323,8 +323,10 @@ class MetaRulesTest {
     void legendaryBoxHasGuaranteedCores() {
         ProfileDoc p = rich();
         List<Map<String, Object>> items = MetaRules.openBox(p, D, "legendary", TestEcon.rng(), true);
-        assertEquals(Map.of("kind", "cores", "amount", 3L), items.get(0));
-        assertEquals(5, items.size());
+        assertEquals(Map.of("kind", "gold", "amount", 3500L), items.get(0));
+        assertEquals(Map.of("kind", "cores", "amount", 3L), items.get(1));
+        assertEquals(3, D.unit((String) items.get(2).get("unit_id")).grade()); // 유니크 카드 확정
+        assertEquals(9, items.size()); // 확정 3 + 뽑기 6
         assertEquals(100_000 - 480, p.diamonds);
     }
 
@@ -357,7 +359,7 @@ class MetaRulesTest {
         assertNull(MetaRules.openMany(p, D, "normal", TestEcon.rng(), 10));
         assertEquals(before, json(p));
         p.diamonds = 600;
-        assertEquals(30, MetaRules.openMany(p, D, "normal", TestEcon.rng(), 10).size());
+        assertEquals(40, MetaRules.openMany(p, D, "normal", TestEcon.rng(), 10).size());
         assertEquals(0, p.diamonds);
     }
 
@@ -366,7 +368,7 @@ class MetaRulesTest {
         ProfileDoc p = ProfileDoc.start(D);
         List<Map<String, Object>> items = MetaRules.grantItem(p, D,
                 TestJson.tree("{\"kind\":\"box\",\"id\":\"normal\"}"), TestEcon.rng());
-        assertEquals(3, items.size());
+        assertEquals(4, items.size());
         assertEquals(100, p.diamonds);
     }
 
@@ -751,7 +753,7 @@ class MetaRulesTest {
         assertNull(MetaRules.grantAd(p, D, "gold", "2026-09-25", TestEcon.rng()));
         assertNotNull(MetaRules.grantAd(p, D, "gold", "2026-09-26", TestEcon.rng()));
         assertEquals(1L, p.adCounts.get("gold"));
-        assertEquals(3, MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()).size());
+        assertEquals(4, MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()).size());
         assertEquals(100, p.diamonds); // 공짜
         assertNull(MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()));
         assertNull(MetaRules.grantAd(p, D, "nope", "2026-09-26", TestEcon.rng()));
@@ -812,7 +814,7 @@ class MetaRulesTest {
 
     @Test
     void finalBundleGrantsAll() {
-        // 185 §3-2: 전설 상자(확정 코어 + 뽑기 4) + 골드 5000 + 다이아 150 + 이모트
+        // 185 §3-2: 전설 상자(확정 골드·코어·유니크 + 뽑기 6) + 골드 5000 + 다이아 150 + 이모트
         long now = EPOCH + 100;
         ProfileDoc p = ProfileDoc.start(D);
         MetaRules.addXp(p, D, now, 3000);
@@ -820,7 +822,7 @@ class MetaRulesTest {
         long g0 = p.gold;
         long d0 = p.diamonds;
         List<Map<String, Object>> got = MetaRules.claimPass(p, D, now, 30, true, TestEcon.rng());
-        assertEquals(5 + 3, got.size());
+        assertEquals(9 + 3, got.size());
         assertEquals(Map.of("kind", "emote", "id", "crown"), got.get(got.size() - 1));
         assertTrue(p.gold >= g0 + 5000);
         assertEquals(d0 + 150, p.diamonds);

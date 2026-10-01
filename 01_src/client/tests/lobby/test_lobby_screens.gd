@@ -636,7 +636,7 @@ func test_open_box_shows_result_and_charges() -> void:
 	assert_eq(app.ctx.profile.diamonds, 40)
 	assert_eq(_saved().diamonds, 40)
 	assert_true(l.box_result.visible)
-	assert_eq(l.box_result.rows.size(), 3, "뽑기 3회")
+	assert_eq(l.box_result.rows.size(), 4, "골드 확정 1 + 뽑기 3회")
 	assert_true(l.box_result.box_art.visible, "상자 단계부터 (165 §1)")
 	assert_eq(l.box_result.box_art.texture.resource_path, ShopLayout.ART_DIR + "box_normal.png")
 	assert_true(s.box_open_buttons["normal"].disabled, "남은 다이아 40 < 60")
@@ -711,8 +711,8 @@ func test_probability_rows_rendered() -> void:
 	assert_true(l.probability.visible)
 	assert_eq(l.probability.rows.size(), rows.size())
 	assert_eq(l.probability.value_labels[0].text, tr("GUARANTEED"), "확정 항목")
-	assert_eq(l.probability.value_labels[1].text, rows[1]["percent_text"])
-	assert_eq(l.probability.name_labels[1].text, LobbyModel.item_text(rows[1]["item"], app.ctx.vd))
+	assert_eq(l.probability.value_labels[3].text, rows[3]["percent_text"], "확정 3줄 다음이 뽑기 표")
+	assert_eq(l.probability.name_labels[3].text, LobbyModel.item_text(rows[3]["item"], app.ctx.vd))
 	# 표 모양: 확률은 오른쪽 알약, 줄마다 그림
 	assert_gt(l.probability.value_labels[1].get_parent().position.x, l.probability.name_labels[1].position.x + l.probability.name_labels[1].size.x - 1, "확률은 이름 오른쪽")
 	for r: Control in l.probability.rows:
@@ -734,7 +734,7 @@ func test_ad_free_box_flow() -> void:
 	assert_true(s.ad_buttons["free_box"].disabled, "광고 보는 중 잠금")
 	ads.resolve(true)
 	assert_true(l.box_result.visible)
-	assert_eq(l.box_result.rows.size(), 3)
+	assert_eq(l.box_result.rows.size(), 4)
 	assert_eq(l.box_result.box_art.texture.resource_path, ShopLayout.ART_DIR + "box_%s.png" % app.ctx.meta.raw["ads"]["free_box_id"], "무료 상자 그림 (165 §4)")
 	assert_true(s.ad_buttons["free_box"].disabled, "오늘 남은 0")
 	assert_eq(s.ad_buttons["free_box"].text, tr("AD_DONE_TODAY"))

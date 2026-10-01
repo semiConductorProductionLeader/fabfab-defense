@@ -35,7 +35,7 @@ func _total(kind: String) -> int:
 func test_open_charges_diamonds() -> void:
 	p.diamonds = 100
 	var got := BoxOpener.open(p, meta, defs, "normal", _rng())
-	assert_eq(got.size(), 3)
+	assert_eq(got.size(), 4, "골드 확정 1 + 뽑기 3")
 	assert_eq(p.diamonds, 40)
 
 
@@ -50,8 +50,11 @@ func test_not_enough_diamonds_changes_nothing() -> void:
 func test_guaranteed_items_and_roll_count() -> void:
 	p.diamonds = 480
 	var got := BoxOpener.open(p, meta, defs, "legendary", _rng(3))
-	assert_eq(got.size(), 5, "확정 1 + 뽑기 4")
-	assert_eq(got[0], {"kind": "cores", "amount": 3})
+	assert_eq(got.size(), 9, "확정 3 (골드·코어·유니크 카드) + 뽑기 6")
+	assert_eq(got[0], {"kind": "gold", "amount": 3500})
+	assert_eq(got[1], {"kind": "cores", "amount": 3})
+	assert_eq(got[2]["kind"], "cards")
+	assert_eq((defs.unit_by_id[got[2]["unit_id"]] as UnitDef).grade, 3, "유니크 카드 확정")
 	assert_gte(p.cores, 3)
 
 
@@ -79,7 +82,7 @@ func test_same_seed_same_result() -> void:
 
 
 func test_distribution_close_to_table() -> void:
-	var counts := {"gold": 0, "cores": 0, 0: 0, 1: 0, 2: 0}
+	var counts := {"gold": 0, "cores": 0, 0: 0, 1: 0, 2: 0, 3: 0}
 	var r := _rng(7)
 	var n := 20000
 	for i in n:
@@ -88,10 +91,11 @@ func test_distribution_close_to_table() -> void:
 			counts[it["kind"]] += 1
 		else:
 			counts[it["grade"]] += 1
-	assert_almost_eq(counts["gold"] * 100.0 / n, 45.0, 1.5)
-	assert_almost_eq(counts[0] * 100.0 / n, 30.0, 1.5)
-	assert_almost_eq(counts[1] * 100.0 / n, 15.0, 1.5)
-	assert_almost_eq(counts[2] * 100.0 / n, 5.0, 1.5)
+	assert_eq(counts["gold"], 0, "골드는 뽑기가 아니라 확정")
+	assert_almost_eq(counts[0] * 100.0 / n, 60.0, 1.5)
+	assert_almost_eq(counts[1] * 100.0 / n, 27.0, 1.5)
+	assert_almost_eq(counts[2] * 100.0 / n, 7.0, 1.5)
+	assert_almost_eq(counts[3] * 100.0 / n, 1.0, 1.0)
 	assert_almost_eq(counts["cores"] * 100.0 / n, 5.0, 1.5, "133 §3: 광고 상자(일반)에서 코어 5%")
 
 
@@ -104,12 +108,17 @@ func test_cards_are_of_grade() -> void:
 
 func test_probability_rows_text() -> void:
 	var rows := BoxOpener.probability_rows(meta, "normal")
-	assert_eq(rows.size(), 5)
-	assert_eq(rows[0]["percent_text"], "45.00%")
-	assert_eq(rows[3]["percent_text"], "5.00%")
+	assert_eq(rows.size(), 6, "골드 확정 + 뽑기 표 5줄")
+	assert_eq(rows[0]["item"], {"kind": "gold", "min": 200, "max": 200})
+	assert_eq(rows[0]["guaranteed"], true)
+	assert_eq(rows[0]["percent_text"], "100.00%")
+	assert_eq(rows[1]["percent_text"], "60.00%")
+	assert_eq(rows[3]["percent_text"], "7.00%")
 	assert_eq(rows[3]["item"], {"kind": "cards", "grade": 2, "count": 1})
-	assert_eq(rows[4]["item"], {"kind": "cores", "min": 1, "max": 1})
-	assert_eq(rows[4]["percent_text"], "5.00%")
+	assert_eq(rows[4]["item"], {"kind": "cards", "grade": 3, "count": 1})
+	assert_eq(rows[4]["percent_text"], "1.00%")
+	assert_eq(rows[5]["item"], {"kind": "cores", "min": 1, "max": 1})
+	assert_eq(rows[5]["percent_text"], "5.00%")
 	var leg := BoxOpener.probability_rows(meta, "legendary")
 	assert_eq(leg[0]["guaranteed"], true)
 	assert_eq(leg[0]["percent_text"], "100.00%")
@@ -120,13 +129,13 @@ func test_probability_rows_text() -> void:
 func test_free_open_does_not_charge() -> void:
 	p.diamonds = 0
 	var got := BoxOpener.open(p, meta, defs, "normal", _rng(), false)
-	assert_eq(got.size(), 3)
+	assert_eq(got.size(), 4)
 	assert_eq(p.diamonds, 0)
 
 
 func test_box_item_opens_nested_box() -> void:
 	var got := BoxOpener.grant_item(p, meta, defs, {"kind": "box", "id": "normal"}, _rng())
-	assert_eq(got.size(), 3, "상자 항목은 공짜로 열어 내용물을 돌려준다")
+	assert_eq(got.size(), 4, "상자 항목은 공짜로 열어 내용물을 돌려준다")
 
 
 # ── 10개 열기 (구현사항 23 §2) ───────────────────────────────
@@ -134,7 +143,7 @@ func test_box_item_opens_nested_box() -> void:
 func test_open_many_charges_ten_times() -> void:
 	p.diamonds = 700
 	var got := BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10)
-	assert_eq(got.size(), 30, "뽑기 3회 × 10")
+	assert_eq(got.size(), 40, "(골드 확정 1 + 뽑기 3) × 10")
 	assert_eq(p.diamonds, 100)
 
 
@@ -144,7 +153,7 @@ func test_open_many_not_enough_changes_nothing() -> void:
 	assert_eq(BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10), [])
 	assert_eq(p.to_dict(), before, "일부만 열지 않는다")
 	p.diamonds = 600
-	assert_eq(BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10).size(), 30, "딱 맞으면 열린다")
+	assert_eq(BoxOpener.open_many(p, meta, defs, "normal", _rng(), 10).size(), 40, "딱 맞으면 열린다")
 	assert_eq(p.diamonds, 0)
 
 
@@ -237,6 +246,21 @@ func test_paid_and_pass_relic_items_are_fixed() -> void:
 				assert_ne(sub.get("kind"), "relic_shards", "175 §1: 패스에는 부품이 없다")
 
 
+## 2026-10-01 (13 §7 바뀜): 상자마다 골드는 확정, 커먼~유니크가 다 나온다
+func test_every_box_has_all_card_grades_and_fixed_gold() -> void:
+	for b in meta.raw["boxes"]:
+		var grades := {}
+		for row in b["table"]:
+			assert_ne(row["item"]["kind"], "gold", "%s: 골드는 표가 아니라 확정" % b["id"])
+			if row["item"]["kind"] == "cards":
+				grades[int(row["item"]["grade"])] = true
+		assert_eq(grades.keys().size(), 4, "%s: 커먼~유니크 모두" % b["id"])
+		var has_gold := false
+		for g in b["guaranteed"]:
+			has_gold = has_gold or g["kind"] == "gold"
+		assert_true(has_gold, "%s: 골드 확정" % b["id"])
+
+
 ## 173 §1: 설비 부품은 설비 뽑기로. 상자에는 부품이 없고, 각 상자 확률 합은 10000
 func test_boxes_have_no_facility_parts() -> void:
 	for b in meta.raw["boxes"]:
@@ -251,11 +275,11 @@ func test_boxes_have_no_facility_parts() -> void:
 	var texts := []
 	for r in rare:
 		texts.append(r["percent_text"])
-	assert_eq(texts, ["43.75%", "31.25%", "18.75%", "6.25%"])
+	assert_eq(texts, ["100.00%", "35.00%", "30.00%", "20.00%", "10.00%", "5.00%"])
 	var leg := BoxOpener.probability_rows(meta, "legendary")
-	assert_eq(leg.size(), 3)
-	assert_eq(leg[1]["percent_text"], "46.15%")
-	assert_eq(leg[2]["percent_text"], "53.85%")
+	assert_eq(leg.size(), 8, "확정 3 + 뽑기 표 5줄")
+	assert_eq(leg[3]["percent_text"], "27.00%")
+	assert_eq(leg[7]["percent_text"], "7.00%")
 
 
 

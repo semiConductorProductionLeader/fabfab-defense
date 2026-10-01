@@ -126,7 +126,7 @@ class GameSocketIntegrationTest {
         assertTrue(res.get("ok").asBoolean());
         assertEquals(2, res.get("rev").asInt());
         assertEquals(40, res.get("data").get("diamonds").asInt());
-        assertEquals(3, res.get("items").size());
+        assertEquals(4, res.get("items").size()); // 골드 확정 1 + 뽑기 3
         c.send("{'t':'hello','version':'it-1','account_id':'" + id + "','secret':'" + "0".repeat(64) + "'}");
         assertEquals("AUTH_FAILED", c.next("error").get("code").asString());
         c.session.close();

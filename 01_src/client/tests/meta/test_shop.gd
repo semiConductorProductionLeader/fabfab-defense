@@ -51,7 +51,7 @@ func test_ad_gold_and_free_box() -> void:
 	assert_eq(Shop.grant_ad(p, meta, defs, "gold", "d", _rng()), [{"kind": "gold", "amount": 200}])
 	assert_eq(p.gold, g0 + 200)
 	var d0 := p.diamonds
-	assert_eq(Shop.grant_ad(p, meta, defs, "free_box", "d", _rng()).size(), 3, "일반 상자 공짜")
+	assert_eq(Shop.grant_ad(p, meta, defs, "free_box", "d", _rng()).size(), 4, "일반 상자 공짜 (골드 확정 + 뽑기 3)")
 	assert_eq(p.diamonds, d0)
 	assert_false(Shop.ad_available(p, meta, "free_box", "d"))
 

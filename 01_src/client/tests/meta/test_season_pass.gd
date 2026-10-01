@@ -87,7 +87,7 @@ func test_claim_rules() -> void:
 func test_claim_box_reward_opens_box() -> void:
 	SeasonPass.add_xp(p, meta, E, 500)
 	var got := SeasonPass.claim(p, meta, defs, E, 5, false, _rng())
-	assert_eq(got.size(), 3, "5단계 무료 = 일반 상자 (뽑기 3)")
+	assert_eq(got.size(), 4, "5단계 무료 = 일반 상자 (골드 확정 1 + 뽑기 3)")
 
 
 ## 185 §2-2: 프리미엄 30단계를 하나씩 — 10·20 전설 상자, 15 전용 이모트, 30 최종 묶음
@@ -172,7 +172,7 @@ func test_grant_bundle() -> void:
 	var got := BoxOpener.grant_item(p, meta, defs, it, _rng())
 	assert_eq(got[0], {"kind": "gold", "amount": 5000})
 	assert_eq(got[got.size() - 1], {"kind": "emote", "id": "crown"})
-	assert_eq(got.size(), 1 + 5 + 1, "골드 1 + 전설 상자(확정 코어 1 + 뽑기 4) + 이모트 1")
+	assert_eq(got.size(), 1 + 9 + 1, "골드 1 + 전설 상자(확정 골드·코어·유니크 3 + 뽑기 6) + 이모트 1")
 	assert_gte(p.gold, g0 + 5000)
 	assert_true(p.emotes.has("crown"))
 
