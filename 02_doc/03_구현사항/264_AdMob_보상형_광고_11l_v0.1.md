@@ -58,16 +58,29 @@
 
 `project.godot [editor_plugins]`에 `res://addons/fab_ads/plugin.cfg`를 더한다 (fab_billing·fab_social_auth와 나란히). Poing의 `admob.gd`는 켜지 않는다.
 
-### 3-1. 프로젝트 설정 (새 `[fabdefense]` 키, 지금은 모두 빈 값)
+### 3-1. 프로젝트 설정 (새 `[fabdefense]` 키)
 
-| 키 | 뜻 |
-|---|---|
-| `fabdefense/ads/android_app_id` | 출시 안드로이드 앱 id `ca-app-pub-…~…` |
-| `fabdefense/ads/ios_app_id` | 출시 iOS 앱 id |
-| `fabdefense/ads/android_rewarded` | 출시 안드로이드 보상형 광고 단위 id `ca-app-pub-…/…` |
-| `fabdefense/ads/ios_rewarded` | 출시 iOS 보상형 광고 단위 id |
+| 키 | 뜻 | 지금 값 |
+|---|---|---|
+| `fabdefense/ads/android_app_id` | 출시 안드로이드 앱 id `ca-app-pub-…~…` | `ca-app-pub-8624014654298499~6171455353` |
+| `fabdefense/ads/android_rewarded` | 출시 안드로이드 보상형 광고 단위 id `ca-app-pub-…/…` | `ca-app-pub-8624014654298499/1749080332` |
+| `fabdefense/ads/ios_app_id` | 출시 iOS 앱 id | `ca-app-pub-8624014654298499~2295875244` |
+| `fabdefense/ads/ios_rewarded` | 출시 iOS 보상형 광고 단위 id | `ca-app-pub-8624014654298499/3417385227` |
 
-디버그 빌드는 이 값을 보지 않고 **구글 테스트 id**를 쓴다 (`FabAdsConfig`, 코드 상수 — 구글이 공개한 값이라 비밀이 아니다):
+> 2026-10-03 바뀜 (개발자가 AdMob 안드로이드 앱·보상형 단위를 만듦): 안드로이드 출시 id를 넣었다. 앱 id·단위 id는 앱 안에 그대로 들어가는 공개 값이라 비밀이 아니다. 안드로이드 앱은 "지원되는 스토어에 등록되지 않음"(아직 게시 전)으로 만들었고 파트너 입찰은 꺼져 있다. 같은 날 iOS 앱·단위도 만들어 넣었다 (마찬가지로 스토어 미등록·파트너 입찰 꺼짐). 값을 다시 비우면 §3-2 규칙대로 그 플랫폼 출시 빌드에는 SDK가 들어가지 않고 "광고 없음"이 된다 (테스트로 확인).
+
+어느 빌드가 어느 id를 쓰나:
+
+| 빌드 | 내보내기 | id |
+|---|---|---|
+| 편집기 실행·헤드리스 테스트 | — | SDK 없음 → FakeAds (서버 없으면 늘 FakeAds) |
+| 안드로이드 `build_android.sh`·`run_android.sh` (Gradle 디버그) | `--export-debug` | 구글 테스트 id |
+| 안드로이드 에뮬레이터 프리셋 | `--export-debug` (Gradle 아님) | SDK 없음 → FakeAds |
+| 안드로이드 `build_release.sh` (aab) | `--export-release` | 진짜 id |
+| iOS `build_ios.sh`·`run_ios.sh` | `--export-debug` | 구글 테스트 id |
+| iOS `upload_testflight.sh` (TestFlight·App Store) | `--export-release` | 진짜 id |
+
+디버그 빌드는 이 값을 보지 않고 **구글 테스트 id**를 쓴다 (개발자 폰에서 자기 진짜 광고를 보지 않게 — 출시 id가 있어도 디버그는 늘 테스트 id) (`FabAdsConfig`, 코드 상수 — 구글이 공개한 값이라 비밀이 아니다):
 
 | | 앱 id | 보상형 단위 |
 |---|---|---|
@@ -80,8 +93,8 @@
 
 `export_plugin.gd`가 세 개를 등록한다:
 1. Poing `main_export_plugin.gd` 그대로 (`plugin.cfg`를 pck에 넣음 — Poing 런타임이 버전을 읽는다).
-2. `AndroidExport` (Poing 안드로이드 내보내기를 상속): 앱 id를 §3-1 규칙으로 바꾸고(`_get_setting` 덮어씀), **이 내보내기에 SDK를 넣을지**를 정한다 — Gradle 빌드가 아니거나(에뮬레이터 프리셋) 출시인데 앱 id가 비면 라이브러리·의존성·매니페스트·Gradle 고치기를 모두 빈 것으로.
-3. `IosExport` (Poing iOS 내보내기를 상속): 같은 규칙. 넣지 않을 때는 `_export_begin`을 그냥 끝낸다 (프레임워크·C++ 초기화·plist·SPM 모두 없음).
+2. `AndroidExport` (Poing 안드로이드 내보내기를 상속): 앱 id를 §3-1 규칙으로 바꾸고(`_get_setting` 덮어씀 — 매니페스트 `APPLICATION_ID` 메타데이터는 내보내기 때 정해지므로, 그 내보내기의 디버그/출시 값을 보고 디버그 내보내기는 테스트 앱 id, 출시 내보내기는 진짜 앱 id를 넣는다. 테스트로 확인), **이 내보내기에 SDK를 넣을지**를 정한다 — Gradle 빌드가 아니거나(에뮬레이터 프리셋) 출시인데 앱 id가 비면 라이브러리·의존성·매니페스트·Gradle 고치기를 모두 빈 것으로.
+3. `IosExport` (Poing iOS 내보내기를 상속): 같은 규칙. `Info.plist`의 `GADApplicationIdentifier`도 내보내기 때 정해지므로 디버그 내보내기는 테스트 앱 id, 출시 내보내기는 진짜 앱 id (테스트로 확인). 넣지 않을 때는 `_export_begin`을 그냥 끝낸다 (프레임워크·C++ 초기화·plist·SPM 모두 없음).
 
 "넣지 않음"이면 앱에 AdMob 싱글턴이 없다 → 런타임이 `UnavailableAds`를 고른다 (§4-2). 그래서 출시 id가 비어도 앱은 죽지 않는다.
 
@@ -161,7 +174,7 @@ func tick(delta_sec) -> void                    # MetaContext.advance가 매 프
 
 ### 5-2. 기다림·실패 안내
 
-- 로비: `ad_loading(true)`면 `BusyOverlay`("광고 불러오는 중…" `BUSY_AD`, 닫기 버튼 있음, 다시 시도 없음). 닫기 = `ads.cancel_load()`. `ad_loading(false)`면 닫는다.
+- 로비: `ad_loading(true)`면 `BusyOverlay`("광고 불러오는 중…" `BUSY_AD`, 다른 기다림 창처럼 10초 뒤 닫기 버튼, 다시 시도 없음). 닫기 = `ads.cancel_load()`. `ad_loading(false)`면 닫는다.
 - 판 결과 화면: 지금처럼 2배 버튼이 기다림 모양 (결과 창 `waiting`) — 기다림 창을 따로 띄우지 않는다.
 - 실패 안내(토스트), 까닭에 따라:
 
@@ -277,7 +290,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 
 - **D1 플러그인**: Poing v5.1.0 (§2). 바이너리는 저장소에 넣는다 (내려받기 없음). 올릴 때는 `addons/admob`을 통째로 새 릴리스로 바꾸고 §2 "넣는 것만"을 다시 따른다.
 - **D2 광고 단위 하나**: 플랫폼마다 보상형 단위 하나. 자리별 보고가 필요하면 단위를 나누고 `fabdefense/ads/*_rewarded`를 자리별 표로 바꾼다 (다시 볼 수 있음).
-- **D3 출시 id가 빈 출시 빌드**: SDK를 넣지 않고 버튼을 "광고 없음"으로 잠근다. 광고 건너뛰기 보유자만 받을 수 있다. 이 상태로 스토어에 내면 안 된다 (§11 체크리스트).
+- **D3 출시 id가 빈 출시 빌드**: SDK를 넣지 않고 버튼을 "광고 없음"으로 잠근다. 광고 건너뛰기 보유자만 받을 수 있다. 이 상태로 스토어에 내면 안 된다 (§11 체크리스트). 지금은 두 플랫폼 모두 id가 있어 이 상태가 아니다 (§3-1). 비우면 다시 이 상태 — 테스트로 지킨다.
 - **D4 디버그 빌드**: 기기에 SDK가 있으면 테스트 광고(구글 테스트 id)로 진짜 흐름, SDK가 없으면 FakeAds.
 - **D5 SSV 기본 `log`**: 옛 앱(nonce 없음)과 콜백 지연을 깨지 않으려고. 강제는 §7-5 규칙대로 나중에.
 - **D6 ATT 없음**: 262와 같은 방침 (추적 없음). 다시 볼 때: `NSUserTrackingUsageDescription` + ATT 요청을 동의 뒤에, App Store 추적 답 바꿈.
@@ -294,18 +307,18 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 - 계정 삭제 안내 (`delete_account.html`): 지우는 것에 "광고 확인 기록(30일 보관)" 더함, 구글이 가진 광고 자료는 구글 정책을 따름.
 - 플레이 콘솔 안내 (`play_console_guide.md`): 광고 "예", AD_ID 권한 "예 — 광고".
 - 스토어 글 (`listing_*.md`): "광고 보상은 지금은 광고를 보지 않고 바로 받아요" 줄을 고침.
-- `app-ads.txt` (`01_src/store/app-ads.txt`): `google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0` — 게시자 id를 넣고 factoryjamgames.com 루트에 올린다.
+- `app-ads.txt` (`01_src/store/app-ads.txt`): `google.com, pub-8624014654298499, DIRECT, f08c47fec0942fa0` — factoryjamgames.com 루트에 올린다.
 
 ## 11. 사용자가 할 일 (체크리스트)
 
-1. **AdMob 계정·앱**: admob.google.com에 가입 → 앱 두 개 추가 (안드로이드 `com.factoryjam.fabfabdefense`, iOS) — 스토어 등록 전이면 "아직 게시 안 됨"으로 만들고 나중에 연결.
-2. **광고 단위**: 앱마다 "보상형" 단위 하나 (보상 1개, 이름 예 `rewarded_main`). 각 단위 → "서버 측 확인" → URL `https://api.factoryjamgames.com/ads/admob/ssv` → "확인" 눌러 200을 봄.
+1. **AdMob 계정·앱**: 안드로이드·iOS 앱 — **끝남** (2026-10-03, 둘 다 스토어 미등록으로 만듦 → 게시 뒤 AdMob에서 스토어 연결, 파트너 입찰 꺼짐).
+2. **광고 단위**: 안드로이드·iOS 보상형 단위 — **끝남**. 배포 뒤 각 단위 → "서버 측 확인" → URL `https://api.factoryjamgames.com/ads/admob/ssv` → "확인" 눌러 200을 봄 (남음).
 3. **id 넣기** (`01_src/client/project.godot` `[fabdefense]`):
-   - 앱 id → `ads/android_app_id`, `ads/ios_app_id` (`~`가 있는 값)
-   - 단위 id → `ads/android_rewarded`, `ads/ios_rewarded` (`/`가 있는 값)
-   - 서버 `prod.env`: `ADS_SSV_AD_UNITS=<안드로이드 단위>,<iOS 단위>` (지금은 `ADS_SSV_MODE=log`)
+   - 안드로이드 `ads/android_app_id`·`ads/android_rewarded` — **끝남**
+   - iOS `ads/ios_app_id`·`ads/ios_rewarded` — **끝남**
+   - 서버 `prod.env`: `ADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1749080332,ca-app-pub-8624014654298499/3417385227` (`prod.env.example`에 넣어 둠, 지금은 `ADS_SSV_MODE=log`)
 4. **결제·세금**: AdMob "결제" → 지급 정보·세금 정보(미국 세금 W-8BEN 등), 지급 기준액.
-5. **app-ads.txt**: AdMob "앱" → app-ads.txt에서 게시자 id 확인 → `01_src/store/app-ads.txt`의 `pub-…`를 바꿈 → `https://factoryjamgames.com/app-ads.txt`로 올림 (Cloudflare Pages 또는 Worker) → 두 스토어의 개발자 웹사이트를 `https://factoryjamgames.com`으로.
+5. **app-ads.txt**: 게시자 id `pub-8624014654298499`를 `01_src/store/app-ads.txt`에 넣어 둠 → `https://factoryjamgames.com/app-ads.txt`로 올림 (Cloudflare Pages 또는 Worker) → 두 스토어의 개발자 웹사이트를 `https://factoryjamgames.com`으로.
 6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 언어 ko·en·ja, 처리방침 주소), 게시. (미국 주 법 메시지는 선택.)
 7. **스토어 양식**: 플레이 콘솔 — 광고 포함 "예", 광고 ID 선언 "예", 데이터 보안 다시 제출. App Store Connect — 앱 개인정보 다시 (§10). 처리방침 사이트 올리기 (`publish_site.sh`).
 8. **폰에서 테스트 광고**: 디버그 빌드(`build_ios.sh`·`build_android.sh`)는 구글 테스트 id로 "Test Ad" 표시 광고가 나온다. 다섯 자리 모두 끝까지 보기·중간에 닫기, 비행기 모드(불러오기 실패), EEA 동의 창은 VPN 또는 테스트 기기 설정으로. 출시 id를 넣은 뒤 자기 광고를 누르지 않는다 (계정 정지 위험) — 테스트 기기 등록 후 확인.
@@ -315,6 +328,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 | 무엇 | 어디 |
 |---|---|
 | `FakeAds` 새 기능·`UnavailableAds`·고르기 규칙 | `test_ads.gd` (새) |
+| 내보내기 앱 id — 안드로이드 매니페스트·iOS plist: 디버그 내보내기 = 테스트 앱 id, 출시 = 진짜 앱 id, 안드로이드 Gradle 아님 = 아무것도 없음, 출시 id가 비면 아무것도 안 넣음 | `test_ads.gd` |
 | `AdMobAds` 흐름 — 미리 불러오기·기다림·시간 넘김·보상 신호 순서·소리 끄기·nonce 싣기 (가짜 sdk) | `test_ads.gd` |
 | `MetaContext` — "볼 수 없음"이면 `show_ad` false, nonce 실음, `AD_PENDING` 다시 보내기, 실패 까닭, `ad` 이벤트 | `test_meta_context.gd` |
 | 화면 — 버튼 "광고 없음"·잠김, 로비 기다림 창, 실패 안내 글자 | `test_lobby_screens.gd` 등 |

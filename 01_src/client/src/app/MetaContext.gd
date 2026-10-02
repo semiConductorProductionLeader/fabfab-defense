@@ -8,6 +8,8 @@ signal profile_changed
 signal purchase_finished(id: String, granted: bool, items: Array, code: String)
 ## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward는 items 빈 배열
 signal ad_finished(kind: String, rewarded: bool, items: Array)
+## 광고를 불러오는 동안 true (로비 기다림 창, 264 §5-2)
+signal ad_loading(on: bool)
 ## 판 보상 응답 (구현사항 37 §7). 포기처럼 결과 화면이 없을 때 로비가 알린다
 signal match_reward_done(match_id: String, ok: bool, reward: Dictionary, code: String)
 ## 결제 창이 닫히고 서버에 영수증을 보낸다 (224 §8: 로비가 "결제 확인 중…"을 띄운다 → purchase_finished)
@@ -68,6 +70,19 @@ var _used_told := false # 찾은 거래의 "다른 계정" 알림을 이미 했�
 var _lobby_ready := false
 ## 결과를 기다리는 광고 종류 ("" = 없음) (4b 최종 리뷰 I2)
 var ad_pending := ""
+## 마지막 광고 실패 까닭 (AdService 코드 또는 서버 거절 AD_UNVERIFIED_CODE, 264 §4-4). "" = 성공
+var ad_fail_code := ""
+## 서버가 광고 확인으로 거절한 코드들 → ad_fail_code = AD_UNVERIFIED_CODE (264 §7-5)
+const AD_SERVER_CODES := ["AD_PENDING", "AD_UNVERIFIED", "AD_USED"]
+const AD_UNVERIFIED_CODE := "UNVERIFIED"
+## AD_PENDING이면 이만큼 뒤에 다시, 이만큼 번 (264 §4-4)
+const AD_PENDING_WAIT_SEC := 2.0
+const AD_PENDING_TRIES := 5
+## 광고 자리 → 이번 광고의 확인 번호 (서버 측 확인 custom_data, 264 §7-1). 광고 건너뛰기면 없음
+var _ad_nonce := {}
+var _ad_started_ms := 0
+## AD_PENDING 다시 보내기 줄 [{t, op, args, cb, retry, node, left}]
+var _ad_retries: Array = []
 ## 기다리는 일일 상점 새로 고침 {day, seen, cb} (221 바뀜: 광고 전용). 없으면 {}
 var _refresh_req := {}
 ## 보이는 우편 (179 §4). refresh_mail로 채운다
@@ -108,14 +123,13 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	clock = p_clock
 	rng = p_rng
 	profile = store.load_profile(meta)
-	ads = FakeAds.new()
+	_set_ads(FakeAds.new())
 	_set_iap(FakeIap.new())
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
 	accounts = AccountStore.new()
 	telemetry = Telemetry.new()
 	resume.now_unix_fn = func() -> int: return now()
-	ads.finished.connect(_on_ad_finished)
 
 
 ## 서버 매칭을 쓴다 (구현사항 25 §6). 빈 주소면 가짜 매칭 그대로
@@ -137,6 +151,8 @@ func use_server(url: String) -> void:
 	if store_iap is StoreIap:
 		_set_iap(store_iap)
 		iap.start()
+	# 진짜 광고는 서버가 있어야 한다 (지급·서버 측 확인, 264 §4-2). 출시 빌드에 광고가 없으면 "볼 수 없음"
+	_set_ads(AdService.for_platform(true))
 	# 광고 하루 = 서버 기준 (KST 자정). 화면의 "오늘 남은 횟수"가 서버와 같은 날로 센다
 	utc_offset_sec = ServerProtocol.AD_DAY_OFFSET_SEC
 
@@ -151,6 +167,8 @@ func advance(delta_sec: float) -> void:
 		server.advance(delta_sec)
 	telemetry.advance(delta_sec)
 	CrashReport.advance(delta_sec, self)
+	ads.tick(delta_sec)
+	_advance_ad_retries(delta_sec)
 	if _login_wait > 0.0:
 		_login_wait -= delta_sec
 		if _login_wait <= 0.0:
@@ -296,11 +314,15 @@ func _do_refresh(by_ad: bool) -> void:
 	var cb: Callable = req["cb"]
 	var kind := DailyShop.AD_KIND
 	if server != null:
-		_request("daily_refresh", {"day": req["day"], "refresh": req["seen"]}, func(ok: bool, res: Dictionary) -> void:
+		var args := {"day": req["day"], "refresh": req["seen"]}
+		if by_ad:
+			_put_nonce(args, kind)
+		_ad_request("daily_refresh", args, func(ok: bool, res: Dictionary) -> void:
 			if by_ad:
 				ad_pending = ""
 				profile_changed.emit()
-				ad_finished.emit(kind, true, [])
+				var refused := _ad_refused(ok, res)
+				ad_finished.emit(kind, not refused, [])
 			_reply(cb, ok, res))
 		return
 	if by_ad:
@@ -748,7 +770,83 @@ func double_reward(match_id: String, reward: Dictionary, cb: Callable) -> void:
 		save()
 		_reply(cb, true, {"reward": extra})
 		return
-	_request("ad_reward", {"kind": "double_reward", "match_id": match_id}, cb, true, match_node(match_id))
+	var args := {"kind": "double_reward", "match_id": match_id}
+	_put_nonce(args, "double_reward")
+	_ad_request("ad_reward", args, func(ok: bool, res: Dictionary) -> void:
+		_ad_refused(ok, res)
+		_reply(cb, ok, res), true, match_node(match_id))
+
+
+## 광고 뒤 서버 요청 (264 §4-4): 서버가 AD_PENDING(서버 측 확인 콜백이 아직)이면 잠깐 뒤 다시, AD_PENDING_TRIES번까지
+func _ad_request(op: String, args: Dictionary, cb: Callable, retry := false, node := "", left := AD_PENDING_TRIES) -> void:
+	server.request(op, args, func(ok: bool, m: Dictionary) -> void:
+		if not ok and m.get("code") == "AD_PENDING" and left > 0:
+			_ad_retries.append({"t": AD_PENDING_WAIT_SEC, "op": op, "args": args, "cb": cb, "retry": retry,
+				"node": node, "left": left - 1})
+			return
+		if not ok:
+			_note_failure(m)
+		_reply(cb, ok, ServerProtocol.ints(m)), retry, node)
+
+
+func _advance_ad_retries(delta_sec: float) -> void:
+	if _ad_retries.is_empty() or server == null:
+		return
+	var due := []
+	for r: Dictionary in _ad_retries:
+		r["t"] = float(r["t"]) - delta_sec
+		if float(r["t"]) <= 0.0:
+			due.append(r)
+	for r: Dictionary in due:
+		_ad_retries.erase(r)
+		_ad_request(r["op"], r["args"], r["cb"], r["retry"], r["node"], r["left"])
+
+
+## 이번 광고의 확인 번호를 요청에 싣고 지운다 (한 번만 쓴다)
+func _put_nonce(args: Dictionary, kind: String) -> void:
+	var n: String = _ad_nonce.get(kind, "")
+	_ad_nonce.erase(kind)
+	if n != "":
+		args["nonce"] = n
+
+
+## 서버가 광고 확인으로 거절했나 → ad_fail_code (264 §5-2 "광고 확인이 늦어지고 있어요")
+func _ad_refused(ok: bool, res: Dictionary) -> bool:
+	if ok or not AD_SERVER_CODES.has(res.get("code")):
+		return false
+	ad_fail_code = AD_UNVERIFIED_CODE
+	return true
+
+
+## 실패 안내 글자 키 (264 §5-2)
+func ad_fail_text() -> String:
+	match ad_fail_code:
+		AdService.NO_FILL, AdService.FAILED, AdService.TIMEOUT:
+			return "AD_LOAD_FAILED"
+		AdService.UNAVAILABLE:
+			return "AD_UNAVAILABLE"
+		AD_UNVERIFIED_CODE:
+			return "AD_CHECK_FAILED"
+	return "AD_NOT_FINISHED"
+
+
+## 플레이 기록 `ad` (264 §8): 자리, 결과, 누름부터 ms
+func _track_ad(kind: String, result: String) -> void:
+	telemetry.track("ad", kind, result, maxi(0, Time.get_ticks_msec() - _ad_started_ms))
+
+
+func _set_ads(a: AdService) -> void:
+	if ads != null:
+		for c in [[ads.finished, _on_ads_finished], [ads.loading, _on_ads_loading]]:
+			if (c[0] as Signal).is_connected(c[1]):
+				(c[0] as Signal).disconnect(c[1])
+	ads = a
+	ads.finished.connect(_on_ads_finished)
+	ads.loading.connect(_on_ads_loading)
+
+
+func _on_ads_loading(on: bool) -> void:
+	ad_loading.emit(on)
 
 
 func _request(op: String, args: Dictionary, cb: Callable, retry := false, node := "") -> void:
@@ -921,18 +1019,46 @@ func _on_products_changed() -> void:
 	profile_changed.emit()
 
 
-## 보상형 광고 요청 (15 §7). 다른 광고를 기다리는 중이거나 오늘 끝났으면 false.
-## ad_free면 광고 없이 바로 끝난 것으로 처리한다
+## 광고 자리를 쓸 수 있나 (264 §5-1): 광고 건너뛰기 보유자이거나 이 기기에서 광고를 보여 줄 수 있다
+func ad_usable() -> bool:
+	return profile.ad_free or ads.available()
+
+
+## 보상형 광고 요청 (15 §7). 다른 광고를 기다리는 중이거나 오늘 끝났거나 광고를 쓸 수 없으면 false.
+## ad_free면 광고 없이 바로 끝난 것으로 처리한다. 진짜 광고면 확인 번호를 만들어 싣는다 (264 §4-4)
 func show_ad(kind: String) -> bool:
-	if ad_pending != "" or not Shop.ad_available(profile, meta, kind, day()):
+	if ad_pending != "" or not Shop.ad_available(profile, meta, kind, day()) or not ad_usable():
 		return false
 	ad_pending = kind
+	ad_fail_code = ""
+	_ad_started_ms = Time.get_ticks_msec()
 	if profile.ad_free:
+		_ad_nonce.erase(kind)
+		_track_ad(kind, "skip")
 		_on_ad_finished(kind, true)
 		return true
+	var nonce := new_ad_nonce()
+	_ad_nonce[kind] = nonce
+	ads.set_verification(account_id(), "%s.%s" % [kind, nonce])
 	profile_changed.emit()
 	ads.show_rewarded(kind)
 	return true
+
+
+## 광고 확인 번호: 16바이트 난수 → 32자 16진수 (264 §7-1)
+static func new_ad_nonce() -> String:
+	return Crypto.new().generate_random_bytes(16).hex_encode()
+
+
+## 광고 서비스가 끝냄: 기록·까닭을 남기고 흐름으로
+func _on_ads_finished(kind: String, rewarded: bool) -> void:
+	if kind != ad_pending:
+		return
+	if not rewarded:
+		ad_fail_code = ads.last_code if ads.last_code != "" else AdService.CANCELLED
+		_ad_nonce.erase(kind)
+	_track_ad(kind, "rewarded" if rewarded else ad_fail_code.to_lower())
+	_on_ad_finished(kind, rewarded)
 
 
 func _on_ad_finished(kind: String, rewarded: bool) -> void:
@@ -943,13 +1069,14 @@ func _on_ad_finished(kind: String, rewarded: bool) -> void:
 		return
 	if rewarded and kind != "double_reward" and server != null:
 		# 서버가 하루 횟수를 보고 지급한다. 응답까지 ad_pending을 둔다 (두 번 요청 막기)
-		server.request("ad_reward", {"kind": kind}, func(ok: bool, m: Dictionary) -> void:
+		var args := {"kind": kind}
+		_put_nonce(args, kind)
+		_ad_request("ad_reward", args, func(ok: bool, m: Dictionary) -> void:
 			ad_pending = ""
-			if not ok:
-				_note_failure(m)
 			profile_changed.emit()
-			var got: Array = ServerProtocol.ints(m.get("items", [])) if ok else []
-			ad_finished.emit(kind, true, got))
+			var refused := _ad_refused(ok, m)
+			var got: Array = m.get("items", []) if ok else []
+			ad_finished.emit(kind, not refused, got))
 		return
 	ad_pending = ""
 	var items := []

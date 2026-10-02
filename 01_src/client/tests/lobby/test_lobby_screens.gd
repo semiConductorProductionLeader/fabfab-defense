@@ -2865,3 +2865,70 @@ func test_unit_cards_three_per_row_centered() -> void:
 	assert_gt(b3.position.y, b0.position.y, "넷째는 다음 줄")
 	assert_eq(b3.position.x, b0.position.x)
 	assert_almost_eq(b0.position.x, 1080.0 - (b2.position.x + b2.size.x), 0.5, "가운데 맞춤")
+
+
+# ---- 264 §5: 진짜 광고 — 쓸 수 없는 빌드·불러오는 중·까닭별 안내·개인정보 설정 ----
+
+func test_ad_unavailable_buttons() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	(app.ctx.ads as FakeAds).unavailable = true
+	s.refresh()
+	for kind in ["free_box", "gold"]:
+		var b := s.ad_buttons[kind] as UiButton
+		assert_true(b.disabled, kind)
+		assert_eq(b.text, tr("AD_UNAVAILABLE_SHORT"), kind)
+		assert_null(b.icon_tex, "광고 아이콘 없음 " + kind)
+	l.wafer_overlay.refresh()
+	assert_true(l.wafer_overlay.ad_button.disabled)
+	assert_eq(l.wafer_overlay.ad_button.text, tr("AD_UNAVAILABLE_SHORT"))
+	app.ctx.profile.ad_free = true
+	s.refresh()
+	assert_false(s.ad_buttons["gold"].disabled, "광고 건너뛰기면 광고 없이 받는다")
+	assert_eq(s.ad_buttons["gold"].text, tr("CLAIM"))
+
+
+func test_ad_loading_busy_and_close_cancels() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var ads := app.ctx.ads as FakeAds
+	ads.hold = true
+	ads.emit_loading = true
+	s.ad_buttons["gold"].pressed.emit()
+	assert_true(l.busy.is_showing(), "불러오는 동안 기다림 창")
+	assert_true(l.busy.text_label.text.begins_with(tr("BUSY_AD").trim_suffix("…")))
+	l.step(BusyOverlay.SLOW_SEC + 0.1)
+	assert_true(l.busy.close_button.visible, "10초 뒤 닫기")
+	l.busy.close_button.pressed.emit()
+	assert_false(l.busy.is_showing())
+	assert_eq(ads.cancelled, 1, "닫기 = 불러오기 그만")
+	assert_eq(app.ctx.ad_pending, "")
+	assert_eq(l.toast.text_label.text, tr("AD_NOT_FINISHED"))
+	assert_false(s.ad_buttons["gold"].disabled, "다시 누를 수 있다")
+
+
+func test_ad_no_fill_toast() -> void:
+	var s := _shop()
+	var l := _lobby_now()
+	var ads := app.ctx.ads as FakeAds
+	ads.fail_next = true
+	ads.fail_code = AdService.NO_FILL
+	s.ad_buttons["gold"].pressed.emit()
+	assert_eq(l.toast.text_label.text, tr("AD_LOAD_FAILED"))
+	assert_false(l.busy.is_showing())
+
+
+func test_settings_ad_privacy_button() -> void:
+	var l := _lobby()
+	assert_null(l.settings.ad_privacy_button, "요구하지 않는 지역은 없음")
+	assert_eq(l.settings.license_button.size.x, 840.0)
+	var ads := app.ctx.ads as FakeAds
+	ads.privacy_required = true
+	var o := SettingsOverlay.new()
+	add_child_autofree(o)
+	o.setup(app.ctx)
+	assert_not_null(o.ad_privacy_button)
+	assert_eq(o.ad_privacy_button.text, tr("AD_PRIVACY"))
+	assert_false(o.ad_privacy_button.get_rect().intersects(o.license_button.get_rect()), "라이선스와 반씩")
+	o.ad_privacy_button.pressed.emit()
+	assert_eq(ads.privacy_shown, 1)

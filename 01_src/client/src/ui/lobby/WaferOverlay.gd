@@ -40,8 +40,11 @@ func refresh() -> void:
 	help_label.text = tr("WAFER_HELP").format({"cost": w["cost"], "min": int(w["regen_sec"]) / 60})
 	UiKit.fit_wrap(help_label, 26, 110)
 	var ads_left := LobbyModel.ad_left(ctx.profile, ctx.meta, "wafers", ctx.day())
-	ad_button.disabled = ads_left <= 0 or ctx.ad_pending != ""
-	ad_button.text = tr("WAFER_AD").format({"n": w["ad_amount"], "left": ads_left}) if ads_left > 0 else tr("AD_DONE_TODAY")
+	var usable := ctx.ad_usable()
+	ad_button.disabled = ads_left <= 0 or ctx.ad_pending != "" or not usable
+	# 광고를 쓸 수 없는 빌드면 "광고 없음" (264 §5-1)
+	ad_button.text = tr("AD_DONE_TODAY") if ads_left <= 0 else tr("AD_UNAVAILABLE_SHORT") if not usable \
+			else tr("WAFER_AD").format({"n": w["ad_amount"], "left": ads_left})
 	var enough: bool = ctx.profile.diamonds >= int(w["refill_diamonds"])
 	refill_button.disabled = not enough
 	refill_button.text = tr("WAFER_REFILL").format({"d": w["refill_diamonds"]}) if enough \

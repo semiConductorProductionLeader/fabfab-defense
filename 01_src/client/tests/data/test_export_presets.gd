@@ -37,7 +37,7 @@ func test_release_preset_matches_debug_identity() -> void:
 		assert_eq(cfg.get_value(r, k), cfg.get_value(d, k), k)
 	# 넣는 파일(JSON 데이터)·빼는 파일이 세 프리셋 모두 같다 — 한쪽에만 넣으면 출시 AAB에서 데이터가 빠진다
 	# 다른 점은 개발 주소 파일 dev_server.txt 하나: 디버그 둘은 넣고 출시는 뺀다 (25 §6)
-	# Gradle이 아닌 에뮬레이터는 Sentry 확장(262 §6-1)도 뺀다
+	# Gradle이 아닌 에뮬레이터는 Sentry 확장(262 §6-1)과 AdMob 안드로이드 바이너리(264 §3-2)도 뺀다
 	for n in ["Android Emulator", "Android Release"]:
 		for k in ["export_filter", "include_filter", "exclude_filter"]:
 			assert_eq(_without_dev(cfg.get_value(_section(n), k)), _without_dev(cfg.get_value(_section("Android"), k)), "%s %s" % [n, k])
@@ -61,7 +61,7 @@ func _without_dev(v: Variant) -> Variant:
 	if not (v is String):
 		return v
 	var fs := _filters(v)
-	for f in ["dev_server.txt", SENTRY_EXT]:
+	for f in ["dev_server.txt", SENTRY_EXT, ADMOB_ANDROID]:
 		var i := fs.find(f)
 		if i >= 0:
 			fs.remove_at(i)
@@ -69,6 +69,21 @@ func _without_dev(v: Variant) -> Variant:
 
 
 const SENTRY_EXT := "addons/sentry/*"
+const ADMOB_ANDROID := "addons/admob/android/*"
+const ADMOB_IOS := "addons/admob/ios/*"
+
+
+## 264 §3-2: AdMob 바이너리는 자기 플랫폼만. 안드로이드 셋은 iOS 것을 빼고, Gradle이 아닌 에뮬레이터는 안드로이드 것도 뺀다
+func test_admob_binaries_per_platform() -> void:
+	for n in ["Android", "Android Release"]:
+		var ex := _filters(cfg.get_value(_section(n), "exclude_filter"))
+		assert_true(ex.has(ADMOB_IOS), n)
+		assert_false(ex.has(ADMOB_ANDROID), n)
+	var emu := _filters(cfg.get_value(_section("Android Emulator"), "exclude_filter"))
+	assert_true(emu.has(ADMOB_IOS) and emu.has(ADMOB_ANDROID), "에뮬레이터는 광고 SDK 없음 → FakeAds")
+	var ios := _filters(cfg.get_value(_section("iOS"), "exclude_filter"))
+	assert_true(ios.has(ADMOB_ANDROID))
+	assert_false(ios.has(ADMOB_IOS))
 
 
 ## 262 §6-1: Sentry 안드로이드는 Gradle 빌드가 필요하다 — Gradle 프리셋·iOS는 넣고, Gradle이 아닌 에뮬레이터만 뺀다
@@ -152,7 +167,10 @@ func test_ios_preset_matches_android_debug() -> void:
 	assert_false(ios_ex.has(IOS_EXT), "iOS는 확장을 넣는다")
 	assert_true(ios_ex.has("addons/fab_billing/*"), "iOS는 안드로이드 결제 플러그인을 뺀다")
 	ios_ex.remove_at(ios_ex.find("addons/fab_billing/*"))
+	# AdMob 바이너리는 서로 반대 (264 §3-2)
+	ios_ex.remove_at(ios_ex.find(ADMOB_ANDROID))
 	ios_ex.append(IOS_EXT)
+	ios_ex.append(ADMOB_IOS)
 	for n in ["Android", "Android Emulator", "Android Release"]:
 		var ex := _filters(cfg.get_value(_section(n), "exclude_filter"))
 		assert_true(ex.has(IOS_EXT), "%s는 iOS 확장을 뺀다" % n)

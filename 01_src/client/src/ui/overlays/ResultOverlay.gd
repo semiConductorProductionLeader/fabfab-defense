@@ -202,8 +202,9 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 			reward_cards_label.text = tr(key).format({"n": cards})
 			UiKit.fit(reward_cards_label, 38)
 	UiKit.fit_wrap(reward_label, 38, 128)
-	double_button.disabled = waiting or not m.can_double()
-	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD")
+	double_button.disabled = waiting or not m.can_double() or not m.ad_usable
+	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD") if m.ad_usable else tr("AD_UNAVAILABLE_SHORT")
+	(double_button as UiButton).icon_tex = UiKit.icon("ad") if m.doubled or m.ad_usable else null
 
 
 ## 받은 카드 장수 (213 §6)

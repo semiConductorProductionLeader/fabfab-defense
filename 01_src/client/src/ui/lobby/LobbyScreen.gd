@@ -240,6 +240,7 @@ func _init(p_ctx: MetaContext) -> void:
 	ctx.purchase_finished.connect(_on_purchase_finished)
 	ctx.purchase_verifying.connect(_on_purchase_verifying)
 	ctx.restore_finished.connect(_on_restore_finished)
+	ctx.ad_loading.connect(_on_ad_loading)
 	ctx.request_failed.connect(_on_request_failed)
 	select_tab(TAB_BATTLE)
 
@@ -683,6 +684,25 @@ func _on_purchase_finished(_id: String, granted: bool, items: Array, code: Strin
 func _on_purchase_verifying(_id: String) -> void:
 	if not ctx.restoring:
 		busy.show_busy(tr("BUSY_PURCHASE"), Callable(), busy.hide_busy)
+
+
+## 264 §5-2: 광고를 불러오는 동안 기다림 창. 10초 뒤 닫기 = 불러오기 그만 (광고는 실패로 끝난다)
+var _ad_busy := false
+
+
+func _on_ad_loading(on: bool) -> void:
+	if on:
+		_ad_busy = true
+		busy.show_busy(tr("BUSY_AD"), Callable(), _cancel_ad_load)
+	elif _ad_busy:
+		_ad_busy = false
+		busy.hide_busy()
+
+
+func _cancel_ad_load() -> void:
+	_ad_busy = false
+	busy.hide_busy()
+	ctx.ads.cancel_load()
 
 
 func _on_restore_finished() -> void:

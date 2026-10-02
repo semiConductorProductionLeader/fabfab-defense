@@ -47,6 +47,8 @@ var bgm_row: VolumeRow
 var vibration_button: Button
 var shake_button: Button
 var license_button: Button
+## 광고 개인정보 설정 (UMP가 요구하는 지역만, 없으면 null). 라이선스와 한 줄을 반씩 (264 §6-1)
+var ad_privacy_button: Button
 var patch_notes_button: Button
 ## 구매 복원 (스토어 결제일 때만, 없으면 null). 패치노트와 한 줄을 반씩 (215 §3-5)
 var restore_button: Button
@@ -118,8 +120,13 @@ func setup(p_ctx: MetaContext) -> void:
 		delete_button.pressed.connect(func() -> void: delete_account_requested.emit())
 		logout_button = UiKit.button(panel, Vector2(315, 1060 + extra), Vector2(270, 90), tr("LOGOUT"), 34)
 		logout_button.pressed.connect(func() -> void: logout_requested.emit())
-	license_button = UiKit.button(panel, Vector2(30, 1060 + extra + del_h), Vector2(840, 90), tr("LICENSES"), 34)
+	var privacy := ctx.ads.privacy_options_required()
+	license_button = UiKit.button(panel, Vector2(30, 1060 + extra + del_h), Vector2(410 if privacy else 840, 90),
+			tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
+	if privacy:
+		ad_privacy_button = UiKit.button(panel, Vector2(460, 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
+		ad_privacy_button.pressed.connect(func() -> void: ctx.ads.show_privacy_options())
 	refresh()
 
 

@@ -57,6 +57,7 @@ func boot(args: PackedStringArray) -> void:
 	Sfx.warm_up()  # 첫 누름부터 바로 나게: 재생 노드를 미리 붙이고 효과음을 모두 읽어 둔다 (256 바뀜 2)
 	ctx.use_server(server_url(args))
 	CrashReport.start(ctx)  # 오류 보고 (262 §6): 출시 빌드·DSN이 있을 때만
+	ctx.ads.start()  # 광고 (264 §4-3): 동의 → SDK 시작 → 미리 불러오기 (가짜·볼 수 없음이면 아무것도)
 	ctx.telemetry.app_open(TranslationServer.get_locale())  # 플레이 기록 (262 §3): 서버 모드만
 	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
 		ctx.match_reward_done.connect(_on_match_reward_done)

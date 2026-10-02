@@ -368,10 +368,13 @@ func _refresh_refresh_button() -> void:
 	elif p.ad_free:
 		b.text = tr("DAILY_REFRESH")
 		b.icon_tex = UiKit.icon("retry")
+	elif not ctx.ad_usable():
+		b.text = tr("AD_UNAVAILABLE_SHORT")  # 광고를 쓸 수 없는 빌드 (264 §5-1)
+		b.icon_tex = null
 	else:
 		b.text = tr("AD_WATCH_SHORT")
 		b.icon_tex = UiKit.icon("ad")
-	b.disabled = _refresh_waiting or not can or (not free and ctx.ad_pending != "")
+	b.disabled = _refresh_waiting or not can or (not free and (ctx.ad_pending != "" or not ctx.ad_usable()))
 	daily_refresh_label.text = tr("DAILY_REFRESH_LEFT").format({"n": maxi(0, most - n), "max": most})
 	UiKit.fit(daily_refresh_label, 28)
 
@@ -501,10 +504,12 @@ func refresh() -> void:
 	for kind: String in ad_buttons:
 		var left := LobbyModel.ad_left(p, ctx.meta, kind, ctx.day())
 		var b: Button = ad_buttons[kind]
-		b.disabled = left == 0 or ctx.ad_pending != ""
-		# 광고 제거를 샀으면 광고 없이 바로 받는다 → "받기", 광고 아이콘 없음
-		b.text = tr("AD_DONE_TODAY") if left == 0 else tr("CLAIM") if p.ad_free else tr("AD_WATCH_SHORT")
-		b.icon_tex = null if p.ad_free else UiKit.icon("ad")
+		var usable := ctx.ad_usable()
+		b.disabled = left == 0 or ctx.ad_pending != "" or not usable
+		# 광고 제거를 샀으면 광고 없이 바로 받는다 → "받기", 광고 아이콘 없음. 광고를 쓸 수 없으면 "광고 없음" (264 §5-1)
+		b.text = tr("AD_DONE_TODAY") if left == 0 else tr("CLAIM") if p.ad_free \
+				else tr("AD_WATCH_SHORT") if usable else tr("AD_UNAVAILABLE_SHORT")
+		b.icon_tex = null if p.ad_free or not usable else UiKit.icon("ad")
 		ad_badges[kind].visible = left > 0
 		ad_badge_labels[kind].text = tr("AD_LEFT").format({"n": left})
 		_shrink_to_fit(ad_badge_labels[kind])
@@ -551,7 +556,7 @@ func _on_ad_finished(kind: String, rewarded: bool, items: Array) -> void:
 	if kind == "double_reward" or (kind == DailyShop.AD_KIND and rewarded):
 		return
 	if not rewarded:
-		lobby.toast.show_text(tr("AD_NOT_FINISHED"))
+		lobby.toast.show_text(tr(ctx.ad_fail_text()))  # 까닭별 안내 (264 §5-2)
 	elif kind == "free_box":
 		lobby.box_result.show_items(items, "BOX_RESULT", ctx.meta.raw["ads"]["free_box_id"])
 	elif items.size() > 0:
