@@ -1044,3 +1044,20 @@ func test_unit_info_lists_only_active_skills() -> void:
 	_state().players[0].unlock_counts[u.def.index] = 1
 	screen.info_bar.show_unit(u, 0, true, _state(), screen.defs, screen.vd)
 	assert_eq(screen.info_bar.skill_ids, ["silicon_refine"])
+
+
+## 264 §5-1: 광고를 쓸 수 없는 빌드면 2배 버튼은 "광고 없음"으로 잠기고 광고 아이콘이 없다
+func test_result_double_ad_unusable() -> void:
+	var o := ResultOverlay.new()
+	add_child_autofree(o)
+	var m := ResultRewardModel.new({"gold": 28, "xp": 2, "bonus_xp": 0, "cards": 0, "first_win": false, "items": []})
+	m.confirmed = true
+	m.reward = {"gold": 30, "xp": 2}
+	o.show_reward(m)
+	assert_false(o.double_button.disabled)
+	assert_eq(o.double_button.text, tr("DOUBLE_AD"))
+	m.ad_usable = false
+	o.show_reward(m)
+	assert_true(o.double_button.disabled)
+	assert_eq(o.double_button.text, tr("AD_UNAVAILABLE_SHORT"))
+	assert_null((o.double_button as UiButton).icon_tex)

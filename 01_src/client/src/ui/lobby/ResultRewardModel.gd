@@ -14,6 +14,8 @@ var held := false
 var failed := false
 ## 2배 요청을 보내고 응답을 기다리는 중
 var double_busy := false
+## 이 기기에서 2배 광고를 쓸 수 있나 (광고 건너뛰기이거나 광고가 있음, 264 §5-1). false면 버튼 "광고 없음"·잠김
+var ad_usable := true
 
 
 func _init(p_reward: Dictionary) -> void:

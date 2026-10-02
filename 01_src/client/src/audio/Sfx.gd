@@ -69,6 +69,27 @@ static func bgm(slot: StringName) -> void:
 		s.play_bgm(slot)
 
 
+## 광고가 화면을 덮는 동안 (264 §5-3): 마스터 버스를 끄고 배경음을 멈춘다. 끄면 전의 마스터 상태로 되돌린다
+static var ad_paused := false
+static var _master_mute_before := false
+
+
+static func ad_pause(on: bool) -> void:
+	if on == ad_paused:
+		return
+	ad_paused = on
+	var master := AudioServer.get_bus_index(&"Master")
+	if master >= 0:
+		if on:
+			_master_mute_before = AudioServer.is_bus_mute(master)
+			AudioServer.set_bus_mute(master, true)
+		else:
+			AudioServer.set_bus_mute(master, _master_mute_before)
+	if _inst != null and is_instance_valid(_inst):
+		for b in _inst._bgm:
+			b.stream_paused = on
+
+
 ## 앱 시작 때 (256 바뀜 2): 재생 노드를 바로 붙이고 효과음 파일을 모두 읽어 둔다.
 ## 그러지 않으면 처음 누를 때 노드를 만들어 한 박자 늦게 붙으니 첫 소리가 빠지고, 소리마다 처음 한 번은 디스크에서 읽느라 늦다
 static func warm_up() -> void:

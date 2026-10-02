@@ -1233,3 +1233,182 @@ func test_match_nodes_are_bounded() -> void:
 	assert_eq(c.match_node("M%d" % (MetaContext.MATCH_NODES_MAX + 2)), "n1")
 	c.note_match_node("X", "")
 	assert_eq(c.match_node("X"), "")
+
+
+# ── 264: 진짜 광고 — 쓸 수 있나·확인 번호·실패 까닭·AD_PENDING·기록 ─────────────
+
+func test_ad_unusable_blocks_show_ad() -> void:
+	var c := _ctx()
+	var ads := c.ads as FakeAds
+	ads.unavailable = true
+	assert_false(c.ad_usable())
+	assert_false(c.show_ad("gold"), "광고를 쓸 수 없는 빌드")
+	assert_eq(c.ad_pending, "")
+	assert_eq(ads.shown_verifications.size(), 0)
+	c.profile.ad_free = true
+	assert_true(c.ad_usable(), "광고 건너뛰기는 광고를 보지 않는다")
+	assert_true(c.show_ad("gold"))
+	assert_eq(ads.shown_verifications.size(), 0, "광고 서비스를 부르지 않는다")
+
+
+func test_show_ad_carries_nonce() -> void:
+	var c := _ctx()
+	var ads := c.ads as FakeAds
+	assert_true(c.show_ad("gold"))
+	var v: Dictionary = ads.shown_verifications[0]
+	assert_eq(v["user_id"], "", "서버 없음 = 계정 없음")
+	var parts: PackedStringArray = str(v["custom_data"]).split(".")
+	assert_eq(parts[0], "gold")
+	assert_eq(parts[1].length(), 32)
+	assert_true(parts[1].is_valid_hex_number(), "16바이트 난수 16진수")
+	c.show_ad("gold")
+	assert_ne(ads.shown_verifications[1]["custom_data"], v["custom_data"], "광고마다 새 번호")
+
+
+func test_ad_fail_code_and_text() -> void:
+	var c := _ctx()
+	var ads := c.ads as FakeAds
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, _items: Array) -> void: fin.append([kind, rewarded]))
+	ads.fail_next = true
+	ads.fail_code = AdService.NO_FILL
+	c.show_ad("gold")
+	assert_eq(fin, [["gold", false]])
+	assert_eq([c.ad_fail_code, c.ad_fail_text()], [AdService.NO_FILL, "AD_LOAD_FAILED"])
+	for pair in [[AdService.TIMEOUT, "AD_LOAD_FAILED"], [AdService.FAILED, "AD_LOAD_FAILED"],
+			[AdService.UNAVAILABLE, "AD_UNAVAILABLE"], [AdService.CANCELLED, "AD_NOT_FINISHED"],
+			[MetaContext.AD_UNVERIFIED_CODE, "AD_CHECK_FAILED"]]:
+		c.ad_fail_code = pair[0]
+		assert_eq(c.ad_fail_text(), pair[1], pair[0])
+	c.show_ad("gold")
+	assert_eq(c.ad_fail_code, "", "성공하면 비운다")
+
+
+func test_ad_loading_forwarded() -> void:
+	var c := _ctx()
+	var ads := c.ads as FakeAds
+	ads.hold = true
+	ads.emit_loading = true
+	var got := []
+	c.ad_loading.connect(func(on: bool) -> void: got.append(on))
+	c.show_ad("gold")
+	ads.cancel_load()
+	assert_eq(got, [true, false])
+	assert_eq([c.ad_pending, c.ad_fail_code], ["", AdService.CANCELLED])
+
+
+func test_server_ad_reward_sends_nonce_and_tracks() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var ads := c.ads as FakeAds
+	assert_true(c.show_ad("gold"))
+	c.advance(0.016)
+	var m := _last(conns)
+	var v: Dictionary = ads.shown_verifications[0]
+	assert_eq(v["user_id"], c.account_id())
+	assert_eq(str(v["custom_data"]), "gold." + str(m["nonce"]), "광고에 실은 번호를 서버에 보낸다")
+	var events: Array = c.telemetry._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "ad")
+	assert_eq(events.size(), 1)
+	assert_eq([events[0]["k"], events[0]["k2"]], ["gold", "rewarded"])
+	ads.fail_next = true
+	ads.fail_code = AdService.TIMEOUT
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"items": []})
+	var n: int = conns.back().sent.size()
+	c.show_ad("gold")
+	c.advance(0.016)
+	assert_eq(conns.back().sent.size(), n, "못 봤으면 보내지 않는다")
+	events = c.telemetry._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "ad")
+	assert_eq(events[1]["k2"], "timeout")
+
+
+func test_server_ad_free_sends_no_nonce() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	c.profile.ad_free = true
+	c.show_ad("wafers")
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq(m["kind"], "wafers")
+	assert_false(m.has("nonce"))
+	var events: Array = c.telemetry._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "ad")
+	assert_eq(events[0]["k2"], "skip")
+
+
+## 264 §4-4: AD_PENDING이면 2초마다 같은 번호로 다시, 5번까지. 끝내 안 되면 "광고 확인이 늦어요"
+func test_server_ad_pending_retries_then_fails() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, _items: Array) -> void: fin.append([kind, rewarded]))
+	c.show_ad("gold")
+	c.advance(0.016)
+	var nonce: String = _last(conns)["nonce"]
+	for i in MetaContext.AD_PENDING_TRIES:
+		var n: int = conns.back().sent.size()
+		_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "AD_PENDING"})
+		c.advance(1.0)
+		assert_eq(conns.back().sent.size(), n, "2초 전에는 다시 보내지 않는다")
+		c.advance(1.1)
+		c.advance(0.016)
+		assert_eq(_last(conns)["nonce"], nonce, "같은 번호로 다시")
+		assert_eq(c.ad_pending, "gold", "기다리는 동안 다른 광고 없음")
+	_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "AD_PENDING"})
+	assert_eq(fin, [["gold", false]])
+	assert_eq([c.ad_pending, c.ad_fail_code, c.ad_fail_text()], ["", MetaContext.AD_UNVERIFIED_CODE, "AD_CHECK_FAILED"])
+
+
+func test_server_ad_pending_then_granted() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, items: Array) -> void: fin.append([kind, rewarded, items]))
+	c.show_ad("gold")
+	c.advance(0.016)
+	_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "AD_PENDING"})
+	c.advance(2.1)
+	c.advance(0.016)
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"items": [{"kind": "gold", "amount": 200}]})
+	assert_eq(fin, [["gold", true, [{"kind": "gold", "amount": 200}]]])
+
+
+func test_server_double_reward_sends_nonce() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var ads := c.ads as FakeAds
+	c.show_ad("double_reward")
+	var got := []
+	c.double_reward("M1", {"gold": 70, "xp": 5}, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq(str(ads.shown_verifications[0]["custom_data"]), "double_reward." + str(m["nonce"]))
+	_answer(c, conns, false, Profile.new_from(c.meta), 1, {"code": "AD_USED"})
+	assert_eq(got[0][0], false)
+	assert_eq(c.ad_fail_code, MetaContext.AD_UNVERIFIED_CODE)
+
+
+func test_server_refresh_by_ad_sends_nonce_free_does_not() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var today := DailyShop.day_index(c.now(), c.utc_offset_sec)
+	var cb := func(_ok: bool, _res: Dictionary) -> void: pass
+	c.refresh_daily(today, 0, cb)
+	c.advance(0.016)
+	assert_false(_last(conns).has("nonce"), "무료 차례")
+	var server := Profile.new_from(c.meta)
+	server.daily = {"day": c.day(), "bought": [], "refresh": 1}
+	_answer(c, conns, true, server, 2)
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, _items: Array) -> void: fin.append([kind, rewarded]))
+	c.refresh_daily(today, 1, cb)
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq(str((c.ads as FakeAds).shown_verifications[0]["custom_data"]), DailyShop.AD_KIND + "." + str(m["nonce"]))
+	_answer(c, conns, false, server, 2, {"code": "AD_UNVERIFIED"})
+	assert_eq(fin, [[DailyShop.AD_KIND, false]], "서버 확인 거절은 안내가 뜨게 끝나지 않은 광고로")
+	assert_eq(c.ad_fail_text(), "AD_CHECK_FAILED")

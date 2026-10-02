@@ -155,6 +155,12 @@ DOUBLE_AD,광고 보고 골드 2배,Watch ad: double gold,広告を見てゴー�
 DOUBLED,2배 받음,Doubled,2倍受け取り済み
 TO_LOBBY,로비로,Lobby,ロビーへ
 AD_NOT_FINISHED,광고를 끝까지 보지 않았습니다,The ad was not finished,広告を最後まで視聴していません
+BUSY_AD,광고 불러오는 중…,Loading ad…,広告を読み込み中…
+AD_LOAD_FAILED,광고를 불러오지 못했어요. 잠시 뒤 다시 해 주세요,Couldn't load an ad. Please try again later.,広告を読み込めませんでした。しばらくしてからもう一度お試しください
+AD_UNAVAILABLE,지금은 광고를 볼 수 없어요,Ads aren't available right now,現在、広告はご利用いただけません
+AD_UNAVAILABLE_SHORT,광고 없음,No ads,広告なし
+AD_CHECK_FAILED,광고 확인이 늦어지고 있어요. 잠시 뒤 다시 해 주세요,Ad check is taking a while. Please try again shortly.,広告の確認に時間がかかっています。しばらくしてからもう一度お試しください
+AD_PRIVACY,광고 개인정보 설정,Ad privacy settings,広告のプライバシー設定
 SUB_UNITS,유닛,Units,ユニット
 SUB_FACILITIES,설비,Equipment,設備
 OWNED_CARDS,카드 {n},Cards {n},カード {n}

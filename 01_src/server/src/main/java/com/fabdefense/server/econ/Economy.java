@@ -196,7 +196,7 @@ public final class Economy {
             case "pass_claim_all" -> locked(account, op.id(), p -> items(MetaRules.claimPassAll(p, data, now, rng)));
             case "attendance_claim" -> locked(account, op.id(), p -> items(MetaRules.claimAttendance(p, data, day(now), rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
-                    : locked(account, op.id(), p -> items(MetaRules.grantAd(p, data, op.name(), day(now), rng, now)));
+                    : locked(account, op.id(), p -> adReward(account, p, op, now));
             case "purchase" -> {
                 // 스토어 확인(구글은 네트워크)은 계정 잠금 밖에서 (215 §6-5)
                 ReceiptVerifier.Verdict v = receipts.verify(op.name(), op.receipt());
@@ -211,8 +211,7 @@ public final class Economy {
             case "daily_buy" -> locked(account, op.id(), p -> !dailySeen(p, op, now)
                     ? Outcome.fail("DENIED")
                     : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
-            case "daily_refresh" -> locked(account, op.id(), p -> dailySeen(p, op, now)
-                    && MetaRules.dailyRefresh(p, data, now, dayOffset()) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
+            case "daily_refresh" -> locked(account, op.id(), p -> dailyRefresh(account, p, op, now));
             case "mail_list" -> locked(account, op.id(),
                     p -> Outcome.same(Map.of("mails", Mailbox.visible(p, mails(account, now), now))));
             case "mail_claim" -> locked(account, op.id(),
@@ -239,6 +238,55 @@ public final class Economy {
 
     private static Outcome items(List<Map<String, Object>> got) {
         return got == null ? Outcome.fail("DENIED") : Outcome.ok(Map.of("items", got));
+    }
+
+    // ---- 광고 확인 문 (264 §7-4) ----
+
+    private volatile AdGate adGate = AdGate.OPEN;
+
+    /** 광고 지급 문 (WsConfig·AdsConfig가 SSV 기록 문을 건다). 기본은 문 없음 */
+    public void setAdGate(AdGate gate) {
+        this.adGate = gate == null ? AdGate.OPEN : gate;
+    }
+
+    /** 광고 보상 (free_box·gold·wafers): 하루 횟수가 남았으면 문 → 지급 → 썼다고 적음. 광고 건너뛰기는 문 없음 */
+    private Outcome adReward(String account, ProfileDoc p, MetaOp op, long now) {
+        String kind = op.name();
+        String day = day(now);
+        boolean gated = !p.adFree && !kind.equals(MetaRules.SHOP_REFRESH_AD) && MetaRules.adAvailable(p, data, kind, day);
+        if (gated) {
+            String code = adGate.check(account, kind, op.nonce());
+            if (code != null) {
+                return Outcome.fail(code);
+            }
+        }
+        Outcome o = items(MetaRules.grantAd(p, data, kind, day, rng, now));
+        if (gated && o.code() == null && !adGate.claim(account, kind, op.nonce())) {
+            return Outcome.fail("AD_USED"); // 실패라 locked가 바뀐 프로필을 버린다
+        }
+        return o;
+    }
+
+    /** 일일 상점 새로 고침 (221 §3): 이번이 광고 차례(무료 다 씀·광고 건너뛰기 아님)일 때만 문 */
+    private Outcome dailyRefresh(String account, ProfileDoc p, MetaOp op, long now) {
+        if (!dailySeen(p, op, now)) {
+            return Outcome.fail("DENIED");
+        }
+        long count = MetaRules.dailyRefreshCount(p, day(now));
+        boolean adTurn = !p.adFree && count >= MetaRules.dailyRefreshFree(data) && count < MetaRules.dailyRefreshMax(data);
+        if (adTurn) {
+            String code = adGate.check(account, MetaRules.SHOP_REFRESH_AD, op.nonce());
+            if (code != null) {
+                return Outcome.fail(code);
+            }
+        }
+        if (!MetaRules.dailyRefresh(p, data, now, dayOffset())) {
+            return Outcome.fail("DENIED");
+        }
+        if (adTurn && !adGate.claim(account, MetaRules.SHOP_REFRESH_AD, op.nonce())) {
+            return Outcome.fail("AD_USED");
+        }
+        return Outcome.ok(Map.of());
     }
 
     /**
@@ -957,8 +1005,16 @@ public final class Economy {
                         || (st.equals("error") && s.reward == null)) {
                     return Outcome.fail("DENIED");
                 }
+                // 264 §7-4: 판·보상 검사를 지난 뒤, 지급 전에 광고 확인 문
+                String gate = p.adFree ? null : adGate.check(account, "double_reward", op.nonce());
+                if (gate != null) {
+                    return Outcome.fail(gate);
+                }
                 if (MetaRules.grantAd(p, data, "double_reward", day, rng) == null) {
                     return Outcome.fail("DENIED");
+                }
+                if (!p.adFree && !adGate.claim(account, "double_reward", op.nonce())) {
+                    return Outcome.fail("AD_USED");
                 }
                 MetaRules.Reward extra = new MetaRules.Reward(base, 0);
                 MetaRules.applyReward(p, data, nowSec(), extra, false);

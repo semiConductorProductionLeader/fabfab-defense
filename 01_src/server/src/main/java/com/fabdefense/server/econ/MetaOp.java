@@ -2,6 +2,7 @@ package com.fabdefense.server.econ;
 
 import com.fabdefense.server.game.BadRequest;
 import java.util.Set;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -9,9 +10,10 @@ import tools.jackson.databind.JsonNode;
  * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, box_open → n, relic_draw → n(1·10, 149 §4),
  * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도)·flag(첫 판 슬롯 tutorial), match_result → matchId·recording·flag(포기)·claim(result, 224 §3-1),
  * tutorial_reward·wafer_refill·mail_list·pass_claim_all·attendance_claim → 인자 없음 (93 §4, 119 §3, 179 §3, 189 §4-2, 217 §4), mail_claim → name(우편 id 또는 "*"), ad_reward double_reward → matchId, purchase → receipt, daily_buy → n(칸)·day(화면이 본 날짜 번호, 85·리뷰 I-1)·refresh(본 새로 고침 횟수, 선택 — 없으면 0, 221 §3), daily_refresh → day·refresh (221 §3).
+ * ad_reward·daily_refresh → nonce(선택, 광고 확인 번호 16~32자리 16진수 — 264 §4-4·§7. 옛 앱은 없음 → null).
  */
 public record MetaOp(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
-        JsonNode recording, int day, int refresh, JsonNode claim) {
+        JsonNode recording, int day, int refresh, JsonNode claim, String nonce) {
     public static final Set<String> OPS = Set.of("unit_upgrade", "facility_up", "box_open", "pass_claim",
             "ad_reward", "purchase", "solo_start", "match_result", "daily_buy", "tutorial_reward",
             "wafer_refill", "relic_draw", "mail_list", "mail_claim", "pass_claim_all", "attendance_claim",
@@ -19,6 +21,8 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
     public static final int MAX_STRING = 64;
     /** 영수증은 스토어마다 길다: 애플 JWS는 인증서 3장을 실어 4~6KB (215 §6-1). purchases 표에는 짧은 거래 키만 넣는다 */
     public static final int MAX_RECEIPT = 16384;
+    /** 광고 확인 번호 (264 §4-4): 클라이언트는 16바이트 난수를 16진수 32자리로 */
+    static final Pattern NONCE = Pattern.compile("[0-9a-f]{16,32}");
 
     public static MetaOp parse(JsonNode m) throws BadRequest {
         JsonNode idNode = m.get("id");
@@ -51,7 +55,7 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
             case "ad_reward" -> {
                 String kind = string(m, "kind", MAX_STRING);
                 String matchId = kind.equals("double_reward") ? string(m, "match_id", MAX_STRING) : null;
-                yield of(id, op, kind, 0, false, matchId, null, null);
+                yield new MetaOp(id, op, kind, 0, false, matchId, null, null, 0, 0, null, nonce(m));
             }
             case "purchase" -> of(id, op, string(m, "product", MAX_STRING), 0, false, null,
                     string(m, "receipt", MAX_RECEIPT), null);
@@ -67,9 +71,9 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
             case "tutorial_reward", "wafer_refill", "mail_list", "pass_claim_all", "attendance_claim" -> of(id, op, null, 0, false, null, null, null);
             case "mail_claim" -> of(id, op, string(m, "mail", MAX_STRING), 0, false, null, null, null);
             case "daily_buy" -> new MetaOp(id, op, null, integer(m, "slot"), false, null, null, null,
-                    integer(m, "day"), m.has("refresh") ? integer(m, "refresh") : 0, null);
+                    integer(m, "day"), m.has("refresh") ? integer(m, "refresh") : 0, null, null);
             case "daily_refresh" -> new MetaOp(id, op, null, 0, false, null, null, null, integer(m, "day"),
-                    integer(m, "refresh"), null);
+                    integer(m, "refresh"), null, nonce(m));
             default -> {
                 JsonNode rec = m.get("recording");
                 if (rec == null || !rec.isObject()) {
@@ -78,14 +82,26 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
                 // 224 §3-1: 기기가 계산한 결과(청구). 없으면 null (옛 형식 → 보류), 형식은 Claim.parse가 본다
                 JsonNode claim = m.get("result");
                 yield new MetaOp(id, op, null, 0, bool(m, "forfeit"), string(m, "match_id", MAX_STRING), null, rec, 0, 0,
-                        claim);
+                        claim, null);
             }
         };
     }
 
     private static MetaOp of(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
             JsonNode recording) {
-        return new MetaOp(id, op, name, n, flag, matchId, receipt, recording, 0, 0, null);
+        return new MetaOp(id, op, name, n, flag, matchId, receipt, recording, 0, 0, null, null);
+    }
+
+    /** 선택 필드 nonce: 없으면 null, 있는데 형식이 틀리면 BadRequest */
+    private static String nonce(JsonNode m) throws BadRequest {
+        JsonNode v = m.get("nonce");
+        if (v == null || v.isNull()) {
+            return null;
+        }
+        if (!v.isString() || !NONCE.matcher(v.asString()).matches()) {
+            throw new BadRequest("nonce");
+        }
+        return v.asString();
     }
 
     private static String string(JsonNode m, String key, int max) throws BadRequest {

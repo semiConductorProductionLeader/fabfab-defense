@@ -18,4 +18,7 @@ client/export_presets.cfg
 client/ios
 client/ios_plugins
 client/addons/sentry
+# AdMob 바이너리(AAR·xcframework, 264 §3-3) — 서버는 GDScript만 쓴다
+client/addons/admob/android
+client/addons/admob/ios
 tools

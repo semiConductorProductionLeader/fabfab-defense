@@ -832,6 +832,7 @@ func _grant_reward() -> void:
 	result["seat"] = session.local_player  # 213 §3: 내 자리의 쓴 유닛
 	var rec := session.finalize_recording().to_dict()
 	var model := ResultRewardModel.new(ctx.estimate_reward(rec, result, forfeited))
+	model.ad_usable = ctx.ad_usable()
 	model.pending = true
 	reward_model = model
 	ctx.match_reward(server_match_id, rec, result, forfeited, Callable(self, "_on_reward_done").bind(model))
@@ -884,7 +885,7 @@ func _on_double_ad_finished(kind: String, rewarded: bool, _items: Array) -> void
 	if rewarded:
 		_grant_double()
 	else:
-		toast.show_text(tr("AD_NOT_FINISHED"))
+		toast.show_text(tr(ctx.ad_fail_text()))  # 까닭별 안내 (264 §5-2)
 		result_overlay.show_reward(reward_model)
 
 
@@ -901,6 +902,8 @@ func _on_double_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> voi
 		model.mark_doubled()
 	elif res.get("code") == "OFFLINE":
 		toast.show_text(tr("SERVER_UNREACHABLE"))
+	elif MetaContext.AD_SERVER_CODES.has(res.get("code")):
+		toast.show_text(tr("AD_CHECK_FAILED"))  # 서버 측 확인 거절 (264 §5-2)
 	if model == reward_model:
 		result_overlay.show_reward(model)
 
