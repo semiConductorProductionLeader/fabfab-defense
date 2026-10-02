@@ -1,5 +1,5 @@
 # Store listing — English (en-US)
-> 출시 빌드(운영 서버 `wss://` — 온라인 매칭·실제 결제·로그인) 기준 (223 §1). 테스트 빌드 안내 문단은 뺐다. 광고 SDK가 없어 광고 보상은 광고 없이 바로 — AdMob을 붙이면 "■ Play your way"의 광고 줄을 고친다.
+> 출시 빌드(운영 서버 `wss://` — 온라인 매칭·실제 결제·로그인) 기준 (223 §1). 테스트 빌드 안내 문단은 뺐다. 광고 줄은 264(AdMob 보상형 광고)에서 고쳤다.
 > Play Console → Grow → Store presence → Main store listing → Manage translations → English. Copy only the body under each `##`.
 > Length check: `python3 01_src/client/tools/check_store.py`
 
@@ -36,7 +36,7 @@ Defend it together with a friend — or on your own.
 ■ Play your way
 • Free to play. Some items, such as diamonds, can be bought with in-app purchases.
 • Box drop rates are shown in the game under "Odds".
-• No forced ads. Ad rewards are currently granted right away without watching an ad.
+• No forced ads — only optional rewarded ads you choose to watch. "Skip Ads" gives the rewards without ads.
 • Link your Apple or Google account to continue on another device.
 
 Cute pixel art, one-handed portrait play.
