@@ -773,6 +773,16 @@ class EconomyTest {
         return log;
     }
 
+    /** 262 §4-5: 청구 JSON의 판 종류 */
+    @Test
+    void auditModeNamesMatchKind() {
+        assertEquals("solo", Economy.mode(new MatchBook.Entry("a", VERSION, Map.of(), true, 0, 0, null, List.of(), false)));
+        assertEquals("random", Economy.mode(new MatchBook.Entry("b", VERSION, Map.of(), false, 0, 0, null, List.of(), false)));
+        assertEquals("friend", Economy.mode(new MatchBook.Entry("c", VERSION, Map.of(), false, 0, 0, null, List.of(), true)));
+        assertEquals("tutorial", Economy.mode(new MatchBook.Entry("d", VERSION, Map.of("tutorial", true), true, 0, 0, null,
+                List.of(), false)));
+    }
+
     @Test
     void coopRecordingMustMatchRelay() {
         MatchLog log = coop("M");
@@ -789,6 +799,7 @@ class EconomyTest {
         Map<String, Object> ok = result("A", "M", rec(TURNS, "[[3,0,1,0,2,3,4],[5,1,1,1,2,3,4]]"), false);
         assertEquals(true, ok.get("ok"));
         assertTrue(store.audit("M", 0).recording().contains("\"seed_value\":77"), "짝 기다림 줄에 서버 녹화");
+        assertTrue(store.audit("M", 0).claim().contains("\"mode\":\"random\""), "지표용 판 종류 (262 §4-5)");
         // 판이 끝난 뒤 기록된 입력(final_turn 밖)은 빠져도 된다
         MatchLog log2 = coop("M2");
         log2.add(0, 3, List.of(1, 0, 2, 3, 4));

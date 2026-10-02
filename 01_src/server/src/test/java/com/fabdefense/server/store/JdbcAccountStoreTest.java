@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.AccountStore.StoredProfile;
+import com.fabdefense.server.telemetry.PlayEventStore;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -319,6 +320,22 @@ class JdbcAccountStoreTest {
         new JdbcAccountStore(old);
         assertTrue(s.createAccount("A", "h", 1));
         assertEquals(List.of("r1"), s.deleteAccount("A", 2).appleRefreshTokens(), "두 번째 실행도 열을 지우지 않는다");
+    }
+
+    /** 262 §4-1: 계정 삭제가 플레이 기록을 지우고, 지운 계정의 늦은 줄은 넣지 않는다 */
+    @Test
+    void deleteAccountRemovesPlayEvents() {
+        PlayEventStore events = new PlayEventStore(ds);
+        assertTrue(store.createAccount("A", "h", 1));
+        assertTrue(store.createAccount("B", "h", 1));
+        PlayEventStore.Row a = new PlayEventStore.Row("A", 5, "app_open", "ko", "", 0, "ab", "1.0", "iOS", 6);
+        PlayEventStore.Row b = new PlayEventStore.Row("B", 5, "app_open", "ko", "", 0, "ab", "1.0", "iOS", 6);
+        assertEquals(2, events.insert(List.of(a, b)));
+        assertTrue(store.deleteAccount("A", 10).existed());
+        var jdbc = new org.springframework.jdbc.core.JdbcTemplate(ds);
+        assertEquals(List.of("B"), jdbc.queryForList("SELECT account_id FROM play_events", String.class));
+        assertEquals(1, events.insert(List.of(a, b)), "지운 계정 줄은 넣지 않는다");
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE account_id = 'A'", Integer.class));
     }
 
     /** 240 §2: 계정과 딸린 줄을 지우고 구매 기록은 가린다 */

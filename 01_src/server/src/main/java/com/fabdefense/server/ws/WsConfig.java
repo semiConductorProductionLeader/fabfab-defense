@@ -26,6 +26,9 @@ import com.fabdefense.server.game.GameProperties;
 import com.fabdefense.server.game.Lobby;
 import com.fabdefense.server.store.JdbcAccountStore;
 import com.fabdefense.server.store.JdbcClusterStore;
+import com.fabdefense.server.telemetry.PlayEventStore;
+import com.fabdefense.server.telemetry.PlayEvents;
+import com.fabdefense.server.telemetry.TelemetryProperties;
 import javax.sql.DataSource;
 import tools.jackson.databind.json.JsonMapper;
 import java.nio.file.Path;
@@ -66,9 +69,12 @@ public class WsConfig implements WebSocketConfigurer {
     private final Environment env;
     private final AuditProperties audit;
     private final ClusterProperties cluster;
+    private final TelemetryProperties telemetry;
 
     public WsConfig(GameProperties props, EconProperties econ, DataSource dataSource, AuthProperties auth,
-            IapProperties iap, Environment env, AuditProperties audit, ClusterProperties cluster) {
+            IapProperties iap, Environment env, AuditProperties audit, ClusterProperties cluster,
+            TelemetryProperties telemetry) {
+        this.telemetry = telemetry;
         this.cluster = cluster;
         this.audit = audit;
         this.props = props;
@@ -202,7 +208,18 @@ public class WsConfig implements WebSocketConfigurer {
                     cluster.claimTimeoutMs(), System::currentTimeMillis);
             log.info("여러 노드 모드: 노드 {}", cluster.nodeId());
         }
-        return new Lobby(props, new SecureRandom(), timers(), accounts(), economy(), socialLogin(), cl);
+        Lobby lobby = new Lobby(props, new SecureRandom(), timers(), accounts(), economy(), socialLogin(), cl);
+        lobby.setTelemetry(playEvents());
+        return lobby;
+    }
+
+    /** 플레이 기록 받기 (262 §4-2): 쓰기 스레드·매일 지우기. 끌 때 남은 줄을 쓴다 */
+    @Bean(destroyMethod = "close")
+    public PlayEvents playEvents() {
+        accountStore(); // deleted_accounts 표가 먼저 있어야 한다
+        PlayEvents p = new PlayEvents(telemetry, new PlayEventStore(dataSource), System::currentTimeMillis).start();
+        log.info("플레이 기록: {}", telemetry.enabled() ? "켬 (보관 " + telemetry.retentionDays() + "일)" : "끔");
+        return p;
     }
 
     /** 여러 노드 살려 두기 (248 §5-3): sweep-ms마다. 한 대 모드는 아무것도 걸지 않는다 */

@@ -526,7 +526,19 @@ public final class Economy {
         m.put("forfeit", forfeit);
         m.put("difficulty", e.difficulty);
         m.put("coop", !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")));
+        m.put("mode", mode(e)); // 운영자 지표만 읽는다 (262 §4-5)
         return m;
+    }
+
+    /** 판 종류: tutorial · friend · solo · random (262 §4-5) */
+    static String mode(MatchBook.Entry e) {
+        if (Boolean.TRUE.equals(e.config.get("tutorial"))) {
+            return "tutorial";
+        }
+        if (e.friend) {
+            return "friend";
+        }
+        return e.solo ? "solo" : "random";
     }
 
     private static String rewardJson(MetaRules.Reward r, long season, long doubled) {
