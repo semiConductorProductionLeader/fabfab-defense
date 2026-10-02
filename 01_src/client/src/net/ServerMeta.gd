@@ -46,6 +46,11 @@ var _node_fail := 0
 var _probe_for := ""
 ## 확인 연결이 게이트웨이에 닿았다 (다음 노드 실패는 노드 쪽 문제로 센다)
 var _gateway_ok := false
+## 플레이 기록 (262 §3-1): welcome에 events:true를 준 연결 (null = 없음). 그 연결에만 보낸다
+var _events_conn: ServerConnection = null
+## 답을 기다리는 기록 묶음 {id: {cb, sent_at, conn}}
+var _events_pending := {}
+const EVENTS_TIMEOUT_MS := 15000
 
 
 func _init(p_url: String, p_accounts: AccountStore) -> void:
@@ -120,6 +125,39 @@ func logout() -> void:
 		_call(q, false, {"code": "LOGGED_OUT"})
 
 
+## 플레이 기록을 보낼 수 있나 (262 §3-1): 이미 열린 연결이 welcome에 events를 줬고, 저장된 계정이 있다.
+## 기록 때문에 연결을 열지 않는다 (계정 없이 열면 새 게스트가 등록된다)
+func events_ready() -> bool:
+	return conn != null and conn == _events_conn and not conn.is_closed() and not accounts.creds(url).is_empty()
+
+
+## 기록 묶음을 지금 연결로 보낸다. 보냈으면 true. cb(ok, m)는 한 번: events_result를 받으면 true(서버가 거절했어도),
+## 연결이 바뀌거나 끊기거나 EVENTS_TIMEOUT_MS 답이 없으면 false. 연결 활동으로 치지 않는다 (쉬면 닫힘 그대로)
+func send_events(payload: Dictionary, cb: Callable) -> bool:
+	if not events_ready():
+		return false
+	var msg := payload.duplicate()
+	msg["t"] = "events"
+	msg["id"] = _next_id
+	_next_id += 1
+	conn.send(msg)
+	_events_pending[msg["id"]] = {"cb": cb, "sent_at": _now, "conn": conn}
+	return true
+
+
+## 기다리는 기록 묶음 중 연결이 바뀌었거나 오래된 것을 실패로 끝낸다
+func _expire_events() -> void:
+	if _events_pending.is_empty():
+		return
+	for id in _events_pending.keys():
+		var p: Dictionary = _events_pending[id]
+		if p["conn"] != conn or conn == null or conn.is_closed() or _now - int(p["sent_at"]) >= EVENTS_TIMEOUT_MS:
+			_events_pending.erase(id)
+			var cb: Callable = p["cb"]
+			if cb.is_valid():
+				cb.call(false, {})
+
+
 func is_idle() -> bool:
 	return _queue.is_empty() and _waiting.is_empty()
 
@@ -140,6 +178,7 @@ func advance(delta_sec: float) -> void:
 	elif _timed_out():
 		_fail()
 	_act()
+	_expire_events()
 
 
 func _timed_out() -> bool:
@@ -191,13 +230,14 @@ func _node_unreachable(node: String) -> void:
 
 func _poll() -> void:
 	for m in conn.poll():
-		# 연결 유지 pong·welcome은 활동이 아니다 (ServerConnection이 5초마다 ping)
-		if m.get("t") != "pong" and m.get("t") != "welcome":
+		# 연결 유지 pong·welcome·기록 답은 활동이 아니다 (ServerConnection이 5초마다 ping)
+		if m.get("t") != "pong" and m.get("t") != "welcome" and m.get("t") != "events_result":
 			_last_activity = _now
 		match m.get("t"):
 			"registered":
 				accounts.save(url, str(m["account_id"]), str(m["secret"]))
 			"welcome":
+				_events_conn = conn if m.get("events") == true else null
 				_welcome_node = str(m.get("node", ""))
 				if _conn_node != "" or (_probe_for != "" and _welcome_node == _probe_for):
 					_node_fail = 0  # 그 노드가 열렸다
@@ -208,6 +248,14 @@ func _poll() -> void:
 					_sticky = ""
 				elif ServerProtocol.valid_node(_welcome_node):
 					_sticky = _welcome_node
+			"events_result":
+				var id := int(m.get("id", -1))
+				if _events_pending.has(id):
+					var p: Dictionary = _events_pending[id]
+					_events_pending.erase(id)
+					var cb: Callable = p["cb"]
+					if cb.is_valid():
+						cb.call(true, m)
 			"draining":
 				# 이 노드가 곧 바뀐다: 다음 연결은 기본 주소로 (게이트웨이가 다른 노드를 고른다)
 				_sticky = ""

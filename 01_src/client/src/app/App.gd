@@ -56,6 +56,8 @@ func boot(args: PackedStringArray) -> void:
 	AudioSettings.apply(ctx.profile.settings)  # 효과음·배경음 버스 크기 (15 §5 바뀜 1)
 	Sfx.warm_up()  # 첫 누름부터 바로 나게: 재생 노드를 미리 붙이고 효과음을 모두 읽어 둔다 (256 바뀜 2)
 	ctx.use_server(server_url(args))
+	CrashReport.start(ctx)  # 오류 보고 (262 §6): 출시 빌드·DSN이 있을 때만
+	ctx.telemetry.app_open(TranslationServer.get_locale())  # 플레이 기록 (262 §3): 서버 모드만
 	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
 		ctx.match_reward_done.connect(_on_match_reward_done)
 	var o := MatchScreen.parse_args(args)
@@ -127,9 +129,12 @@ func _notification(what: int) -> void:
 				back()
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			_inset_poll = 0.0  # 복귀 뒤 몇 초 다시 본다 (몰입 모드가 다시 걸리며 여백이 바뀜)
+			if what == NOTIFICATION_APPLICATION_RESUMED and ctx != null:
+				ctx.telemetry.resume(TranslationServer.get_locale())
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
+				ctx.telemetry.pause()
 			if current is MatchScreen:
 				(current as MatchScreen).touch_resume()
 
@@ -217,6 +222,7 @@ func show_title() -> TitleScreen:
 	# 서버에 붙고 아직 고르지 않았으면 시작 로그인 판부터 (201 §2)
 	t.start_pressed.connect(func() -> void:
 		if ctx.needs_start_login():
+			ctx.telemetry.screen("login")
 			t.show_login(ctx.social.providers())
 		else:
 			show_lobby())
@@ -226,6 +232,7 @@ func show_title() -> TitleScreen:
 		show_lobby())
 	_swap(t)
 	Sfx.bgm(&"lobby")  # 타이틀·로비 배경음 (256 §2-4)
+	ctx.telemetry.screen("title")
 	return t
 
 
@@ -268,6 +275,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 		show_lobby(false).settings.open())
 	_swap(l)
 	Sfx.bgm(&"lobby")
+	ctx.telemetry.screen("lobby")
 	ctx.refresh_profile()
 	ctx.refresh_mail()
 	ctx.lobby_ready() # 시작 때 찾은 끝나지 않은 결제를 서버로 (215 §3-2)
@@ -301,6 +309,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 		return
 	var s := _new_match_screen()
 	Sfx.play(&"match_found")  # 협동 판이 잡혔다 (256 §5)
+	ctx.telemetry.track("match_start", mode)
 	if not m.is_empty():
 		s.server_match_id = m["match_id"]
 		s.start(m["config"], m["player"], m["transport"], m["delay"])
@@ -322,6 +331,8 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 ## 협동 튜토리얼 판 (93 §2): 녹화 동료 + 설정 tutorial. 서버에 올리지 않는다
 func _start_tutorial() -> void:
 	var s := _new_match_screen()
+	ctx.telemetry.track("match_start", "tutorial")
+	ctx.telemetry.track("tutorial", "start", "", MatchScreen.tutorial_steps_done(ctx.profile.settings))
 	s.tutorial = true
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
 	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
@@ -347,6 +358,7 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return
 	var s := _new_match_screen()
+	ctx.telemetry.track("match_start", "solo")
 	s.server_match_id = res["match_id"]
 	s.start(res["config"])
 

@@ -17,6 +17,9 @@ var _choose: Control
 var _host: Control
 var _join: Control
 var _active := false
+## 플레이 기록 (262 §3): 기다리는 종류 ("" = 안 기다림·이미 적음), 시작 시각 (ms)
+var _wait_kind := ""
+var _wait_started := 0
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -78,6 +81,7 @@ func begin() -> void:
 func _on_create() -> void:
 	_active = true
 	_show(_host)
+	_begin_wait("friend_host")
 	ctx.matchmaker.create_room(ctx.profile.difficulty)
 
 
@@ -102,6 +106,7 @@ func _on_join() -> void:
 	if _active:
 		ctx.matchmaker.cancel()
 	_active = true
+	_begin_wait("friend_join")
 	ctx.matchmaker.join_room(code_edit.text.strip_edges().to_upper())
 
 
@@ -109,6 +114,7 @@ func _on_failed(reason: String) -> void:
 	if not _active:
 		return
 	_active = false
+	_end_wait("fail")
 	error_label.text = tr(reason).format(ctx.matchmaker.fail_args)
 
 
@@ -116,11 +122,28 @@ func _on_matched(lp: int) -> void:
 	if not _active:
 		return
 	_active = false
+	_end_wait("matched")
 	close()
 	matched.emit(lp)
 
 
+## 새 기다림 (앞 기다림이 열려 있으면 취소로 적는다)
+func _begin_wait(kind: String) -> void:
+	_end_wait("cancel")
+	_wait_kind = kind
+	_wait_started = Time.get_ticks_msec()
+
+
+## 기다림이 끝났다: 한 번만 적는다 (matched · cancel · fail)
+func _end_wait(result: String) -> void:
+	if _wait_kind == "":
+		return
+	ctx.telemetry.track("match_wait", _wait_kind, result, Time.get_ticks_msec() - _wait_started)
+	_wait_kind = ""
+
+
 func close() -> void:
+	_end_wait("cancel")
 	if _active:
 		_active = false
 		ctx.matchmaker.cancel()
