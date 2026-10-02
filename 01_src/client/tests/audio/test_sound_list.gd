@@ -87,8 +87,11 @@ func test_bgm_slots() -> void:
 		assert_false(r.is_empty(), id)
 		assert_true(bool(r["loop"]), "반복 %s" % id)
 		assert_between(float(r["sec"]), 3.0, 600.0, id)
-		assert_true((r.get("prompt", "") as String).contains("Instrumental"), "Suno 안내 글 %s" % id)
-		assert_eq(SoundList.bgm_path(StringName(id)), "res://assets/audio/bgm/%s.mp3" % id)
+		assert_true((r.get("prompt", "") as String).containsn("instrumental"), "Suno 안내 글 %s" % id)
+		assert_eq(SoundList.bgm_path(StringName(id)), "res://assets/audio/bgm/%s.ogg" % id)
+	# 곡이 여럿인 자리 (256 바뀜 4): 판은 두 곡을 번갈아, 로비·보스는 하나
+	assert_eq(SoundList.bgm_paths(&"match"), ["res://assets/audio/bgm/match_1.ogg", "res://assets/audio/bgm/match_2.ogg"] as Array[String])
+	assert_eq(SoundList.bgm_paths(&"lobby"), ["res://assets/audio/bgm/lobby.ogg"] as Array[String])
 
 
 func test_list_is_exported() -> void:

@@ -39,3 +39,4 @@ server-data/
 # 에이전트 작업 폴더·잠금 (저장소 밖 상태)
 .claude/worktrees/
 .claude/scheduled_tasks.lock
+01_src/client/tools/bgm_raw/*.wav

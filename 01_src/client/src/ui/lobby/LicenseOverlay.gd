@@ -7,6 +7,8 @@ const FONT_LICENSES := ["res://assets/fonts/LICENSE_MPLUSRounded1c.txt", "res://
 const LOGO_CREDIT := "Godot logo by Andrea Calabró, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Unmodified."
 ## 효과음 출처 (256 §6)
 const SFX_CREDIT := "Sound effects: generated with ElevenLabs Sound Effects (https://elevenlabs.io)."
+## 배경음 출처 (256 바뀜 4): Suno 유료 요금제로 만든 곡 — 상업 사용 가능, 표기 의무는 없지만 적어 둔다
+const BGM_CREDIT := "Music: generated with Suno (https://suno.com)."
 
 var text_label: Label
 
@@ -31,6 +33,7 @@ static func text() -> String:
 		"Godot Engine\n\n" + Engine.get_license_text(),
 		LOGO_CREDIT,
 		SFX_CREDIT,
+		BGM_CREDIT,
 		"Third-party components in Godot Engine:",
 	]
 	for c: Dictionary in Engine.get_copyright_info():

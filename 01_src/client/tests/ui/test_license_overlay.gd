@@ -19,3 +19,10 @@ func test_font_license_files_are_exported() -> void:
 	for sec in cfg.get_sections():
 		if cfg.has_section_key(sec, "include_filter"):
 			assert_string_contains(str(cfg.get_value(sec, "include_filter")), "assets/fonts/LICENSE_*.txt", sec)
+
+
+func test_includes_sound_credits() -> void:
+	# 효과음 ElevenLabs·배경음 Suno 출처 (256 §6·바뀜 4)
+	var t := LicenseOverlay.text()
+	assert_string_contains(t, "ElevenLabs")
+	assert_string_contains(t, "Suno")

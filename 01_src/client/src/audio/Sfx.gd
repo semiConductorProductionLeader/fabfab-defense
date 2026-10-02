@@ -35,6 +35,10 @@ var _bgm: Array[AudioStreamPlayer] = []
 var _bgm_fade: Array[Dictionary] = [{}, {}]
 var _bgm_cur := -1
 var bgm_slot := &""
+## 곡이 여럿인 자리 (256 바뀜 4): 지금 자리의 곡들, 지금 곡 번호, 자리 → 다음에 시작할 곡 번호
+var _bgm_list: Array[AudioStream] = []
+var _bgm_track := 0
+var _track_next := {}
 
 
 ## 하나뿐인 재생 노드 (없으면 만들어 뿌리에 미뤄 붙인다). 씬 트리가 없으면 null
@@ -90,6 +94,7 @@ func _init() -> void:
 	for i in 2:
 		var b := AudioStreamPlayer.new()
 		b.bus = AudioSettings.BUS_BGM
+		b.finished.connect(_on_bgm_finished.bind(i))
 		add_child(b)
 		_bgm.append(b)
 
@@ -229,13 +234,22 @@ func play_bgm(slot: StringName) -> void:
 		_bgm_cur = -1
 	if slot == &"" or not enabled:
 		return
+	_bgm_list.clear()
 	var row := SoundList.bgm(slot)
 	if row.is_empty():
 		return
-	var stream := _stream(SoundList.bgm_path(slot))
-	if stream == null:
+	for path in SoundList.bgm_paths(slot):
+		var st := _stream(path)
+		if st != null:
+			_bgm_list.append(st)
+	if _bgm_list.is_empty():
 		return  # 파일이 아직 없다: 조용히
-	_set_loop(stream, bool(row["loop"]))
+	# 곡이 여럿이면 하나씩 끝까지 틀고 다음 곡으로 (반복 없이). 자리에 들 때마다 시작 곡이 하나씩 밀린다 — 판마다 다른 곡부터
+	var many := _bgm_list.size() > 1
+	_bgm_track = int(_track_next.get(slot, 0)) % _bgm_list.size()
+	_track_next[slot] = _bgm_track + 1
+	var stream := _bgm_list[_bgm_track]
+	_set_loop(stream, bool(row["loop"]) and not many)
 	# 흐려 나가는 쪽이 아닌 플레이어로 (둘이 엇갈린다)
 	var i := 1 - old if old >= 0 else (1 if not _bgm_fade[0].is_empty() else 0)
 	var b := _bgm[i]
@@ -254,6 +268,23 @@ func bgm_player_index() -> int:
 
 func bgm_player(i: int) -> AudioStreamPlayer:
 	return _bgm[i]
+
+
+## 지금 자리에서 도는 곡 번호 (테스트)
+func bgm_track() -> int:
+	return _bgm_track
+
+
+## 곡 하나가 끝남: 곡이 여럿인 자리면 같은 플레이어로 다음 곡 (256 바뀜 4). 곡이 저마다 끝맺음이 있어 흐리지 않는다
+func _on_bgm_finished(i: int) -> void:
+	if i != _bgm_cur or _bgm_list.size() < 2:
+		return
+	_bgm_track = (_bgm_track + 1) % _bgm_list.size()
+	var stream := _bgm_list[_bgm_track]
+	_set_loop(stream, false)
+	_bgm[i].stream = stream
+	if is_inside_tree():
+		_bgm[i].play()
 
 
 static func _set_loop(stream: AudioStream, on: bool) -> void:

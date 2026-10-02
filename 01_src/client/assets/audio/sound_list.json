@@ -56,8 +56,8 @@
   },
   "skill_default": "skill_strike",
   "bgm": {
-    "lobby": {"prompt": "Cute cozy chiptune-flavored lofi for a pixel-art factory game lobby. Soft marimba melody, warm synth pads, light bouncy bass, gentle toy percussion, 90 BPM, calm and cheerful, not busy. Instrumental. Seamless loop: no intro, no ending, no fade.", "sec": 90, "db": -8, "loop": true},
-    "match": {"prompt": "Light upbeat chiptune for a cute robot factory tower defense battle. Soft marimba and plucky square-wave synths, steady groove, 110 BPM, focused but not busy, leaves room for sound effects. Instrumental. Seamless loop: no intro, no ending, no fade.", "sec": 90, "db": -10, "loop": true},
-    "boss": {"prompt": "Playful slightly tense chiptune boss theme for a cute robot factory game. Bouncy bass, soft drums, light minor-key melody on toy synths, 125 BPM, exciting but never harsh. Instrumental. Seamless loop: no intro, no ending, no fade.", "sec": 75, "db": -10, "loop": true}
+    "lobby": {"prompt": "cute cozy chiptune lofi, pixel-art factory game lobby, soft marimba melody, warm synth pads, light bouncy bass, gentle toy percussion, 90 BPM, calm, cheerful, relaxed, instrumental, video game loop", "sec": 110, "db": -8, "loop": true},
+    "match": {"prompt": "light upbeat chiptune, cute robot factory tower defense, soft marimba, plucky square-wave synths, steady groove, 110 BPM, focused, not busy, sparse arrangement, instrumental, video game loop", "sec": 120, "db": -10, "loop": true, "tracks": ["match_1", "match_2"]},
+    "boss": {"prompt": "playful tense chiptune boss battle, cute robot factory game, bouncy bass, soft punchy drums, minor-key toy synth melody, 125 BPM, exciting but not harsh, instrumental, video game loop", "sec": 100, "db": -10, "loop": true}
   }
 }
