@@ -150,6 +150,13 @@ class DeployFilesTest {
         assertTrue(caddy.contains("handle /ws {"));
         assertTrue(caddy.contains("handle /healthz {"));
         assertTrue(caddy.contains("handle /iap/apple/notifications {"), "애플 서버 알림 (246)");
+        assertTrue(caddy.contains("handle /ads/admob/ssv {"), "AdMob 서버 측 확인 (264 §7-6)");
+        for (String env : new String[] {"prod.env.example", "node/node.env.example"}) {
+            String e = read(DEPLOY.resolve(env));
+            assertTrue(e.contains("\nADS_SSV_MODE=log\n"), env);
+            assertTrue(e.contains("\nADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1749080332,"
+                    + "ca-app-pub-8624014654298499/3417385227\n"), env);
+        }
         assertFalse(caddy.contains("/admin {"), "관리자 경로는 넘기지 않는다");
         assertTrue(caddy.contains("respond 404"));
         String gen = read(DEPLOY.resolve("gateway/gen_nodes.sh"));

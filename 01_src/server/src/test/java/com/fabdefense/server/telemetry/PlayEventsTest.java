@@ -174,4 +174,14 @@ class PlayEventsTest {
         assertEquals(1, events.drain());
         assertEquals(List.of("ACC"), jdbc.queryForList("SELECT account_id FROM play_events", String.class));
     }
+
+    /** 264 §8: 광고 이벤트 ad (자리·결과·걸린 ms) */
+    @Test
+    void acceptsAdEvent() {
+        Map<String, Object> r = events.accept("ACC", batch(ev("ad", "gold", "rewarded", 8200, now)));
+        assertEquals(1, r.get("stored"));
+        assertEquals(1, events.drain());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'ad' AND k = 'gold' "
+                + "AND k2 = 'rewarded' AND v = 8200", Integer.class));
+    }
 }

@@ -95,3 +95,11 @@ telemetry:
   max-batch: 50
   hourly-limit: 600
   queue: 10000
+ads:
+  # AdMob 서버 측 확인 (264 §7-5): off | log | enforce. 기본 log (옛 앱 ≤ 0.9.0은 nonce가 없다 — 지급하고 로그만)
+  ssv-mode: ${ADS_SSV_MODE:log}
+  # 받는 광고 단위 id (쉼표). 비면 모두 받는다. enforce에는 꼭 필요 (비면 서버가 시작하지 않는다)
+  ssv-ad-units: ${ADS_SSV_AD_UNITS:}
+  ssv-keys-url: https://www.gstatic.com/admob/reward/verifier-keys.json
+  # 이보다 오래된 ad_views 줄을 매일 지운다
+  retention-days: ${ADS_RETENTION_DAYS:30}

@@ -699,8 +699,7 @@ public final class MetaRules {
 
     /**
      * 무료 차례(횟수 < free)거나 광고를 본 뒤 (또는 광고 건너뛰기): 횟수 +1, 골드 칸 산 표시를 지운다 (무료·코어 칸은 남김).
-     * 값은 없다. 오늘 최대면 false (안 바뀜). 다른 광고 보상처럼 서버는 하루 횟수만 센다 (광고 시청 자체는 확인하지 않으므로
-     * 무료 차례와 광고 차례는 같은 요청이다)
+     * 값은 없다. 오늘 최대면 false (안 바뀜). 여기서는 하루 횟수만 센다 — 광고 차례의 시청 확인(SSV 문)은 Economy가 (264 §7-4)
      */
     public static boolean dailyRefresh(ProfileDoc p, MetaData d, long now, long offsetSec) {
         String key = dayKey(now, offsetSec);

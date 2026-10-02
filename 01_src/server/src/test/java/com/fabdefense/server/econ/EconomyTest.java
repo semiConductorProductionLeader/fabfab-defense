@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fabdefense.server.game.AccountStore;
@@ -12,6 +13,7 @@ import com.fabdefense.server.game.FakeClient;
 import com.fabdefense.server.game.Meta;
 import com.fabdefense.server.game.MemoryAccountStore;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import tools.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
@@ -1510,5 +1512,133 @@ class EconomyTest {
                 "기한 지난 우편은 받지 않는다");
         assertEquals("DENIED", send("B", "{'id':1,'op':'mail_claim','mail':'m" + id + "'}").get("code"),
                 "남의 우편");
+    }
+
+    // ---- 264 §7-4: 광고 확인 문 ----
+
+    /** 가짜 문: check는 next를 답하고, claim은 claimOk. 부른 것을 적는다 */
+    static final class FakeGate implements AdGate {
+        String next;
+        boolean claimOk = true;
+        final List<String> calls = new ArrayList<>();
+
+        @Override
+        public String check(String account, String kind, String nonce) {
+            calls.add("check " + account + " " + kind + " " + nonce);
+            return next;
+        }
+
+        @Override
+        public boolean claim(String account, String kind, String nonce) {
+            calls.add("claim " + account + " " + kind + " " + nonce);
+            return claimOk;
+        }
+    }
+
+    static final String NONCE = "0123456789abcdef0123456789abcdef";
+
+    @Test
+    void adRewardPassesGateThenClaims() {
+        FakeGate g = new FakeGate();
+        eco.setAdGate(g);
+        long g0 = gold(send("A", "{'id':1,'op':'mail_list'}"));
+        g.next = "AD_PENDING";
+        Map<String, Object> r = send("A", "{'id':2,'op':'ad_reward','kind':'gold','nonce':'" + NONCE + "'}");
+        assertEquals("AD_PENDING", r.get("code"));
+        assertEquals(g0, gold(r), "지급 없음");
+        assertEquals(List.of("check A gold " + NONCE), g.calls);
+        g.next = null;
+        g.calls.clear();
+        r = send("A", "{'id':3,'op':'ad_reward','kind':'gold','nonce':'" + NONCE + "'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(g0 + 200, gold(r));
+        assertEquals(List.of("check A gold " + NONCE, "claim A gold " + NONCE), g.calls);
+        // 그사이 다른 요청이 같은 nonce를 썼다: 지급 취소
+        g.claimOk = false;
+        long rev = storedRev("A");
+        r = send("A", "{'id':4,'op':'ad_reward','kind':'gold','nonce':'" + NONCE + "'}");
+        assertEquals("AD_USED", r.get("code"));
+        assertEquals(g0 + 200, gold(r));
+        assertEquals(rev, storedRev("A"), "저장하지 않는다");
+        // 옛 앱: nonce 없음 → 문에 null
+        g.claimOk = true;
+        g.calls.clear();
+        assertEquals(true, send("A", "{'id':5,'op':'ad_reward','kind':'gold'}").get("ok"));
+        assertEquals(List.of("check A gold null", "claim A gold null"), g.calls);
+        // 하루 횟수(3번)가 끝났으면 문을 보지 않고 DENIED (nonce를 쓰지 않는다)
+        assertEquals(true, send("A", "{'id':6,'op':'ad_reward','kind':'gold'}").get("ok"));
+        g.calls.clear();
+        assertEquals("DENIED", send("A", "{'id':6,'op':'ad_reward','kind':'gold','nonce':'" + NONCE + "'}").get("code"));
+        assertEquals(List.of(), g.calls);
+    }
+
+    @Test
+    void adFreeSkipsGate() {
+        FakeGate g = new FakeGate();
+        g.next = "AD_UNVERIFIED";
+        eco.setAdGate(g);
+        assertEquals(true, send("A", "{'id':1,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}").get("ok"));
+        assertEquals(true, send("A", "{'id':2,'op':'ad_reward','kind':'wafers'}").get("ok"));
+        assertEquals(true, send("A", "{'id':3,'op':'daily_refresh','day':20717,'refresh':0}").get("ok"));
+        assertEquals(true, send("A", "{'id':4,'op':'daily_refresh','day':20717,'refresh':1}").get("ok"));
+        assertEquals(List.of(), g.calls, "광고 건너뛰기는 문을 보지 않는다");
+    }
+
+    @Test
+    void dailyRefreshGateOnlyOnAdTurn() {
+        FakeGate g = new FakeGate();
+        eco.setAdGate(g);
+        assertEquals(true, send("A", "{'id':1,'op':'daily_refresh','day':20717,'refresh':0}").get("ok"));
+        assertEquals(List.of(), g.calls, "무료 차례");
+        g.next = "AD_UNVERIFIED";
+        Map<String, Object> r = send("A", "{'id':2,'op':'daily_refresh','day':20717,'refresh':1,'nonce':'" + NONCE + "'}");
+        assertEquals("AD_UNVERIFIED", r.get("code"));
+        assertEquals(1L, ((Map<?, ?>) data(r).get("daily")).get("refresh"), "안 바뀜");
+        g.next = null;
+        g.calls.clear();
+        r = send("A", "{'id':3,'op':'daily_refresh','day':20717,'refresh':1,'nonce':'" + NONCE + "'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(List.of("check A shop_refresh " + NONCE, "claim A shop_refresh " + NONCE), g.calls);
+        g.calls.clear();
+        assertEquals("DENIED", send("A", "{'id':4,'op':'daily_refresh','day':20717,'refresh':1}").get("code"));
+        assertEquals(List.of(), g.calls, "본 횟수가 틀리면 문 앞에서 거절");
+    }
+
+    @Test
+    void doubleRewardGate() {
+        FakeGate g = new FakeGate();
+        eco.setAdGate(g);
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        String dbl = "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "','nonce':'" + NONCE + "'}";
+        g.next = "AD_PENDING";
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        Map<String, Object> d = send("A", dbl);
+        assertEquals("AD_PENDING", d.get("code"));
+        assertEquals(g0, gold(d));
+        g.next = null;
+        g.calls.clear();
+        d = send("A", dbl);
+        assertEquals(true, d.get("ok"));
+        assertTrue(gold(d) > g0);
+        assertEquals(List.of("check A double_reward " + NONCE, "claim A double_reward " + NONCE), g.calls);
+        g.calls.clear();
+        assertEquals(true, send("A", dbl).get("ok"), "이미 2배: 같은 답");
+        assertEquals(List.of(), g.calls);
+    }
+
+    @Test
+    void metaOpNonce() throws BadRequest {
+        MetaOp op = MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"ad_reward\",\"kind\":\"gold\",\"nonce\":\"" + NONCE + "\"}"));
+        assertEquals(NONCE, op.nonce());
+        assertNull(MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"ad_reward\",\"kind\":\"gold\"}")).nonce());
+        assertEquals("0123456789abcdef", MetaOp.parse(TestJson.tree(
+                "{\"id\":1,\"op\":\"daily_refresh\",\"day\":1,\"refresh\":1,\"nonce\":\"0123456789abcdef\"}")).nonce());
+        assertNull(MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"unit_upgrade\",\"unit\":\"x\",\"nonce\":\"" + NONCE + "\"}"))
+                .nonce(), "다른 op는 읽지 않는다");
+        for (String bad : new String[] {"\"ABCDEF0123456789\"", "\"0123\"", "12", "\"" + NONCE + "0\""}) {
+            assertThrows(BadRequest.class, () -> MetaOp.parse(TestJson.tree(
+                    "{\"id\":1,\"op\":\"ad_reward\",\"kind\":\"gold\",\"nonce\":" + bad + "}")), bad);
+        }
     }
 }
