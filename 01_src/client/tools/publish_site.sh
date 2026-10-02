@@ -1,7 +1,8 @@
 #!/bin/bash
 # 게임 소개 페이지 + 개인정보처리방침을 GitHub Pages 저장소에 올린다 (구현사항 147 §4).
 #   / → 01_src/store/site_index.html, /privacy/ → privacy_policy.html, /terms/ → terms.html, /refund/ → refund_policy.html (223 §3), /delete/ → delete_account.html (240 §4),
-#   /img/ → 아이콘·대표 그래픽·스크린샷
+#   /img/ → 아이콘·대표 그래픽·스크린샷, /app-ads.txt → AdMob 판매자 선언 (264 §11)
+# 사이트 도메인은 factoryjamgames.com (CNAME — 옛 github.io 주소는 GitHub가 새 도메인으로 넘긴다). Cloudflare 루트 A 레코드 4개(GitHub Pages)
 # 게임 저장소는 올리지 않는다. 페이지 저장소만 따로 clone해서 바꾼다.
 # 사용: tools/publish_site.sh [--dry-run]   (--dry-run: 올리지 않고 만든 폴더만 알려 준다)
 set -euo pipefail
@@ -19,6 +20,8 @@ cp "$STORE/refund_policy.html" "$TMP/refund/index.html"
 cp "$STORE/delete_account.html" "$TMP/delete/index.html"
 cp "$STORE/icon_512.png" "$STORE"/feature_*.png "$TMP/img/"
 cp -R "$STORE/screens" "$TMP/img/screens"
+cp "$STORE/app-ads.txt" "$TMP/app-ads.txt"
+echo "${SITE_DOMAIN:-factoryjamgames.com}" > "$TMP/CNAME"
 if [ "${1:-}" = "--dry-run" ]; then
 	echo "만든 폴더: $TMP"
 	exit 0
@@ -30,6 +33,6 @@ if git diff --cached --quiet; then
 else
 	git -c user.name="factoryjam" -c user.email="rlaxodn5235@gmail.com" commit -q -m "사이트 갱신 $(date +%Y-%m-%d)"
 	git push -q origin HEAD
-	echo "올림 → https://$(echo "${REPO%%/*}" | tr '[:upper:]' '[:lower:]').github.io/${REPO#*/}/"
+	echo "올림 → https://${SITE_DOMAIN:-factoryjamgames.com}/ (옛 https://$(echo "${REPO%%/*}" | tr '[:upper:]' '[:lower:]').github.io/${REPO#*/}/ 는 넘어감)"
 fi
 rm -rf "$TMP"
