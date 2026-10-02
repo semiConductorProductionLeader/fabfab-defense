@@ -11,8 +11,11 @@ func test_enable_only_for_release_template_with_dsn_and_sdk() -> void:
 	assert_false(CrashReport.should_enable(true, false, false, "https://k@o.ingest.sentry.io/1", false), "SDK 없음")
 
 
-func test_dsn_is_empty_in_repo() -> void:
-	assert_eq(CrashReport.dsn(), "", "DSN은 개발자가 넣는다 (262 §8)")
+func test_dsn_is_us_sentry_ingest() -> void:
+	# 262 §8: 개발자가 넣은 DSN. 처리방침의 국외 이전(미국)과 맞게 US 저장소
+	var d := CrashReport.dsn()
+	assert_true(d.begins_with("https://"), d)
+	assert_string_contains(d, ".ingest.us.sentry.io/")
 
 
 func test_start_in_tests_does_nothing() -> void:

@@ -42,7 +42,7 @@ enabled=PackedStringArray("res://addons/fab_billing/plugin.cfg", "res://addons/f
 
 network/server_url=""
 network/server_url.template="wss://api.factoryjamgames.com/ws"
-crash/sentry_dsn=""
+crash/sentry_dsn="https://2c81db1b6062cfcd1ddddf77effcedc5@o4512187252146176.ingest.us.sentry.io/4512187257192448"
 
 [gui]
 

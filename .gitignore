@@ -40,3 +40,4 @@ server-data/
 .claude/worktrees/
 .claude/scheduled_tasks.lock
 01_src/client/tools/bgm_raw/*.wav
+02_doc/sentry-recovery-codes.txt
