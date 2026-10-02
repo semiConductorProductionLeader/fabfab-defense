@@ -21,6 +21,9 @@ var cancel_button: Button
 var solo_button: Button
 var _active := false
 var _elapsed := 0.0
+## 플레이 기록 (262 §3): 기다림을 아직 적지 않았나, 시작 시각 (ms)
+var _wait_open := false
+var _wait_started := 0
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -37,6 +40,7 @@ func setup(p_ctx: MetaContext) -> void:
 	solo_button = UiKit.button(panel, Vector2(470, 480), Vector2(370, 130), tr("START_SOLO"), 42)
 	cancel_button.pressed.connect(close)
 	solo_button.pressed.connect(func() -> void:
+		_end_wait("solo")
 		close()
 		solo_requested.emit())
 	ctx.matchmaker.matched.connect(_on_matched)
@@ -50,6 +54,8 @@ func begin() -> void:
 	error_label.text = ""
 	_show_elapsed()
 	open()
+	_wait_open = true
+	_wait_started = Time.get_ticks_msec()
 	ctx.matchmaker.find_random(ctx.profile.difficulty)
 
 
@@ -65,7 +71,16 @@ func _show_elapsed() -> void:
 	elapsed_label.text = "%d:%02d" % [s / 60, s % 60]
 
 
+## 기다림이 끝났다: 한 번만 적는다 (matched · cancel · solo · fail)
+func _end_wait(result: String) -> void:
+	if not _wait_open:
+		return
+	_wait_open = false
+	ctx.telemetry.track("match_wait", "random", result, Time.get_ticks_msec() - _wait_started)
+
+
 func close() -> void:
+	_end_wait("cancel")
 	if _active:
 		_active = false
 		ctx.matchmaker.cancel()
@@ -76,6 +91,7 @@ func _on_matched(lp: int) -> void:
 	if not _active:
 		return
 	_active = false
+	_end_wait("matched")
 	close()
 	matched.emit(lp)
 
@@ -85,4 +101,5 @@ func _on_failed(reason: String) -> void:
 	if not _active:
 		return
 	_active = false
+	_end_wait("fail")
 	error_label.text = tr(reason).format(ctx.matchmaker.fail_args)

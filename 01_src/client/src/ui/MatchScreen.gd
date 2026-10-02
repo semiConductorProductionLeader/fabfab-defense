@@ -1302,6 +1302,9 @@ func _save_guide() -> void:
 	for s in fresh:
 		if not steps.has(s):
 			steps.append(s)
+	if tutorial:
+		for st: String in fresh:
+			ctx.telemetry.track("tutorial", st, "", maxi(0, MatchGuide.TUTORIAL_STEPS.find(st)))
 	if guide.finished():
 		ctx.profile.settings["guide_done"] = true
 		guide = null
@@ -1412,10 +1415,17 @@ func _mark_guide_done() -> void:
 	ctx.finish_guide()
 
 
+## 플레이 기록 (262 §3): 끝낸 튜토리얼 단계 수
+static func tutorial_steps_done(settings: Dictionary) -> int:
+	var steps: Array = settings.get("guide_steps", [])
+	return MatchGuide.TUTORIAL_STEPS.filter(func(st: String) -> bool: return steps.has(st)).size()
+
+
 ## 모든 단계 끝 (또는 판이 먼저 끝남): 판을 멈추고 보상 → 완료 창
 func _finish_tutorial() -> void:
 	if tutorial_over:
 		return
+	ctx.telemetry.track("tutorial", "done", "", tutorial_steps_done(ctx.profile.settings))
 	_finish_tutorial_ui()
 	_claim_tutorial()
 
@@ -1454,6 +1464,7 @@ func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
 func _quit_tutorial() -> void:
 	if tutorial_over:
 		return
+	ctx.telemetry.track("tutorial", "skip", "", tutorial_steps_done(ctx.profile.settings))
 	guide = null
 	guide_view.hide_step()
 	_mark_guide_done()

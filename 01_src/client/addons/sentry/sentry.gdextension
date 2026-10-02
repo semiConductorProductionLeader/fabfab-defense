@@ -1,0 +1,33 @@
+; getsentry/sentry-godot 2.3.0 (sentry-godot-2.3.0+8ec9083.zip), 우리가 내보내는 대상만 남김 (262 §6):
+; macOS 편집기(debug)·안드로이드 arm32/arm64·iOS. 윈도우·리눅스·웹·안드로이드 x86·macOS release·dotnet·user_feedback은 뺐다.
+; 리눅스(CI·서버 컨테이너)에서는 확장이 안 올라온다 — CrashReport.gd는 SDK가 없어도 돈다.
+[configuration]
+
+entry_symbol = "sentry_gdextension_init"
+compatibility_minimum = "4.5"
+
+[libraries]
+
+macos.debug = "res://addons/sentry/bin/macos/libsentry.macos.debug.dylib"
+
+android.debug.arm64 = "res://addons/sentry/bin/android/libsentry.android.debug.arm64.so"
+android.release.arm64 = "res://addons/sentry/bin/android/libsentry.android.release.arm64.so"
+android.debug.arm32 = "res://addons/sentry/bin/android/libsentry.android.debug.arm32.so"
+android.release.arm32 = "res://addons/sentry/bin/android/libsentry.android.release.arm32.so"
+
+ios.debug = "res://addons/sentry/bin/ios/libsentry.ios.debug.xcframework"
+ios.release = "res://addons/sentry/bin/ios/libsentry.ios.release.xcframework"
+
+[dependencies]
+
+macos.debug = {
+	"res://addons/sentry/bin/macos/libSentry.dylib" : ""
+}
+
+ios.debug = {
+  "res://addons/sentry/bin/ios/Sentry.xcframework": "",
+}
+
+ios.release = {
+  "res://addons/sentry/bin/ios/Sentry.xcframework": "",
+}

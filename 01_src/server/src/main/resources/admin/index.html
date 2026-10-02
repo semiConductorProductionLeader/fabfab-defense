@@ -47,6 +47,14 @@
   #confirm dt { font-size: 13px; color: var(--muted); margin-top: 10px; }
   #confirm dd { margin: 2px 0 0; white-space: pre-wrap; }
   .hidden { display: none !important; }
+  .tbl { width: 100%; overflow-x: auto; margin: 6px 0 14px; }
+  .tbl table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+  .tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: right; white-space: nowrap; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .tbl th { color: var(--muted); font-weight: 600; }
+  h3 { font-size: 14px; margin: 12px 0 2px; }
+  .note { font-size: 12px; color: var(--muted); }
+  #stats-days { width: auto; }
 </style>
 </head>
 <body>
@@ -83,6 +91,13 @@
     </div>
     <div class="err" id="e-send"></div>
     <div class="ok" id="sent"></div>
+  </section>
+
+  <section id="statsbox" class="hidden">
+    <h2><span>지표 (KST, 구현사항 262 §5)</span>
+      <span class="row"><select id="stats-days"><option value="7">7일</option><option value="14" selected>14일</option><option value="30">30일</option><option value="60">60일</option></select><button type="button" id="stats-load">불러오기</button></span></h2>
+    <div class="err" id="e-stats"></div>
+    <div id="stats"><p class="note">불러오기를 누르세요.</p></div>
   </section>
 
   <section id="listbox" class="hidden">
@@ -385,6 +400,60 @@
     });
   }
 
+  // ---------- 지표 (262 §5) ----------
+  function table(head, rows) {
+    var t = el("table");
+    t.appendChild(el("tr", {}, head.map(function (h) { return el("th", { text: h }); })));
+    rows.forEach(function (r) { t.appendChild(el("tr", {}, r.map(function (c) { return el("td", { text: c === null || c === undefined ? "–" : String(c) }); }))); });
+    return el("div", { cls: "tbl" }, [t]);
+  }
+  function pct(n, d) { return d ? Math.round(n * 1000 / d) / 10 + "%" : "–"; }
+  var MODE_NAMES = { solo: "혼자", random: "랜덤 협동", friend: "친구 방", tutorial: "튜토리얼", coop: "협동(옛 기록)" };
+  function modeName(m) { return MODE_NAMES[m] || m; }
+  function waveLine(o) {
+    var ks = Object.keys(o || {});
+    return ks.length ? ks.map(function (k) { return k + ":" + o[k]; }).join(" ") : "";
+  }
+
+  function loadStats() {
+    setText("e-stats", "");
+    var box = $("stats");
+    box.textContent = "";
+    box.appendChild(el("p", { cls: "note", text: "계산 중…" }));
+    api("GET", "/admin/stats?days=" + encodeURIComponent($("stats-days").value)).then(function (r) {
+      box.textContent = "";
+      if (!r.ok || !r.json) { setText("e-stats", errText(r)); return; }
+      var s = r.json;
+      box.appendChild(el("p", { cls: "note", text: s.from + " ~ " + s.to + " (" + s.days + "일)" + (s.truncated ? " · 줄이 많아 일부만 셈" : "") }));
+      box.appendChild(el("h3", { text: "날마다" }));
+      box.appendChild(table(["날짜", "DAU", "새 계정", "세션", "평균 세션(초)", "끝난 판"], s.daily.slice().reverse().map(function (d) {
+        var m = d.matches || {};
+        return [d.day, d.dau, d.new_accounts, d.sessions, d.avg_session_sec, Object.keys(m).map(function (k) { return modeName(k) + " " + m[k]; }).join(", ")];
+      })));
+      box.appendChild(el("h3", { text: "잔존 (가입일 묶음)" }));
+      box.appendChild(table(["가입일", "가입", "D1", "D1 %", "D7", "D7 %"], s.retention.slice().reverse().map(function (d) {
+        return [d.day, d.cohort, d.d1, d.d1 === null ? null : pct(d.d1, d.cohort), d.d7, d.d7 === null ? null : pct(d.d7, d.cohort)];
+      })));
+      var first = s.funnel.length ? s.funnel[0].accounts : 0;
+      box.appendChild(el("h3", { text: "튜토리얼 깔때기 (기간 안 새 설치)" }));
+      box.appendChild(table(["단계", "계정", "첫 실행 대비"], s.funnel.map(function (f) { return [f.step, f.accounts, pct(f.accounts, first)]; })));
+      box.appendChild(el("h3", { text: "모드" }));
+      box.appendChild(table(["모드", "시작", "시작 계정", "끝남", "이김", "짐", "포기"], s.modes.map(function (m) {
+        return [modeName(m.mode), m.starts, m.start_accounts, m.finished, m.wins, m.losses, m.forfeits];
+      })));
+      box.appendChild(el("h3", { text: "진 웨이브 (웨이브:판 수)" }));
+      box.appendChild(table(["모드", "이김", "진 웨이브", "포기한 웨이브"], s.waves.map(function (w) {
+        return [modeName(w.mode), w.wins, waveLine(w.lost_at), waveLine(w.forfeit_at)];
+      })));
+      box.appendChild(el("h3", { text: "매칭 기다림" }));
+      box.appendChild(table(["종류", "결과", "수", "중앙값(초)", "90%(초)"], s.matching.map(function (m) {
+        return [m.kind, m.result, m.count, m.p50_sec, m.p90_sec];
+      })));
+      box.appendChild(el("h3", { text: "앱 버전·플랫폼 (최근 7일 계정)" }));
+      box.appendChild(table(["버전", "플랫폼", "계정"], s.versions.map(function (v) { return [v.app, v.os, v.accounts]; })));
+    });
+  }
+
   // ---------- 시작 ----------
   function start() {
     takeToken();
@@ -401,6 +470,7 @@
       itemCount();
       show("compose", true);
       show("listbox", true);
+      show("statsbox", true);
       loadList();
     });
     Array.prototype.forEach.call(document.querySelectorAll("input[name=to]"), function (r) {
@@ -411,6 +481,7 @@
     $("send").addEventListener("click", send);
     $("cancel").addEventListener("click", closeConfirm);
     $("reload").addEventListener("click", loadList);
+    $("stats-load").addEventListener("click", loadStats);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("overlay").classList.contains("show") && !$("cancel").disabled) closeConfirm(); });
   }
   start();

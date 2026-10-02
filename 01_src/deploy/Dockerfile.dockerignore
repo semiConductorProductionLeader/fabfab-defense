@@ -17,4 +17,5 @@ client/dev_server.txt
 client/export_presets.cfg
 client/ios
 client/ios_plugins
+client/addons/sentry
 tools

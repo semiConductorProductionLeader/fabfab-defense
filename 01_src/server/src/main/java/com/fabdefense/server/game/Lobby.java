@@ -5,6 +5,7 @@ import com.fabdefense.server.auth.SocialLogin;
 import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.MatchLog;
 import com.fabdefense.server.econ.MetaOp;
+import com.fabdefense.server.telemetry.PlayEvents;
 import tools.jackson.databind.JsonNode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -93,6 +94,8 @@ public class Lobby {
     private Set<String> stuckTickets = Set.of();
     /** 잠금 안에서 모은 DB 일 (표·방 코드 지우기) — 잠금 밖에서 한다 */
     private final ConcurrentLinkedQueue<Runnable> dbLater = new ConcurrentLinkedQueue<>();
+    /** 플레이 기록 받기 (262 §4-2). 없으면 welcome에 깃발이 없고 events는 OFF */
+    private volatile PlayEvents telemetry;
 
     public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy) {
         this(props, rng, timers, accounts, economy, null);
@@ -121,6 +124,11 @@ public class Lobby {
             economy.onProfilePush(this::pushProfile);
         }
         refreshNode(false);
+    }
+
+    /** 플레이 기록 받기를 붙인다 (WsConfig). 꺼진 것이면 붙이지 않은 것과 같다 */
+    public void setTelemetry(PlayEvents t) {
+        this.telemetry = t;
     }
 
     /** 이 계정으로 로그인한 연결 모두에 (환불 회수 뒤 프로필, 246 §7). 로비 잠금 없이 */
@@ -179,6 +187,7 @@ public class Lobby {
                 case "leave" -> leave(c, st);
                 case "rejoin" -> rejoin(c, st, Messages.matchId(m), Messages.token(m));
                 case "snapshot" -> snapshot(c, st, Messages.snapshot(m));
+                case "events" -> c.send(events(st, m));
                 default -> throw new BadRequest("t");
             }
         } catch (BadRequest e) {
@@ -252,9 +261,13 @@ public class Lobby {
         c.send(failed ? Messages.error("AUTH_FAILED") : welcome());
     }
 
-    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3) */
+    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3). 플레이 기록을 받으면 events (262 §3-2) */
     private Map<String, Object> welcome() {
         Map<String, Object> w = Messages.msg("welcome");
+        PlayEvents t = telemetry;
+        if (t != null && t.enabled()) {
+            w.put("events", true);
+        }
         if (cluster != null) {
             w.put("node", cluster.nodeId());
             if (draining) {
@@ -262,6 +275,20 @@ public class Lobby {
             }
         }
         return w;
+    }
+
+    /** 플레이 기록 (262 §4-2): 늘 events_result로 답한다 (BadRequest를 던지지 않는다 — id 없는 error가 다른 요청을 끝내지 않게) */
+    private Map<String, Object> events(State st, JsonNode m) {
+        PlayEvents t = telemetry;
+        if (t == null) {
+            Map<String, Object> out = Messages.msg("events_result", "ok", false, "code", "OFF");
+            JsonNode id = m.get("id");
+            if (id != null && id.isIntegralNumber() && id.canConvertToLong()) {
+                out.put("id", id.asLong());
+            }
+            return out;
+        }
+        return t.accept(st.version == null ? null : st.account, m);
     }
 
     /** 이 노드 이름, 한 대 모드면 null */

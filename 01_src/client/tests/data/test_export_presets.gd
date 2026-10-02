@@ -37,6 +37,7 @@ func test_release_preset_matches_debug_identity() -> void:
 		assert_eq(cfg.get_value(r, k), cfg.get_value(d, k), k)
 	# 넣는 파일(JSON 데이터)·빼는 파일이 세 프리셋 모두 같다 — 한쪽에만 넣으면 출시 AAB에서 데이터가 빠진다
 	# 다른 점은 개발 주소 파일 dev_server.txt 하나: 디버그 둘은 넣고 출시는 뺀다 (25 §6)
+	# Gradle이 아닌 에뮬레이터는 Sentry 확장(262 §6-1)도 뺀다
 	for n in ["Android Emulator", "Android Release"]:
 		for k in ["export_filter", "include_filter", "exclude_filter"]:
 			assert_eq(_without_dev(cfg.get_value(_section(n), k)), _without_dev(cfg.get_value(_section("Android"), k)), "%s %s" % [n, k])
@@ -60,10 +61,33 @@ func _without_dev(v: Variant) -> Variant:
 	if not (v is String):
 		return v
 	var fs := _filters(v)
-	var i := fs.find("dev_server.txt")
-	if i >= 0:
-		fs.remove_at(i)
+	for f in ["dev_server.txt", SENTRY_EXT]:
+		var i := fs.find(f)
+		if i >= 0:
+			fs.remove_at(i)
 	return ", ".join(fs)
+
+
+const SENTRY_EXT := "addons/sentry/*"
+
+
+## 262 §6-1: Sentry 안드로이드는 Gradle 빌드가 필요하다 — Gradle 프리셋·iOS는 넣고, Gradle이 아닌 에뮬레이터만 뺀다
+func test_sentry_only_in_gradle_and_ios_presets() -> void:
+	for n in ["Android", "Android Release", "iOS"]:
+		assert_false(_filters(cfg.get_value(_section(n), "exclude_filter")).has(SENTRY_EXT), n)
+	for n in ["Android", "Android Release"]:
+		assert_true(cfg.get_value(_section(n) + ".options", "gradle_build/use_gradle_build"), n)
+	assert_false(cfg.get_value(_section("Android Emulator") + ".options", "gradle_build/use_gradle_build"))
+	assert_true(_filters(cfg.get_value(_section("Android Emulator"), "exclude_filter")).has(SENTRY_EXT))
+
+
+## 262 §3: 기록·오류 보고의 앱 버전(application/config/version)이 스토어 버전과 같다 — 버전을 올릴 때 같이
+func test_app_version_matches_store_versions() -> void:
+	var v := str(ProjectSettings.get_setting("application/config/version", ""))
+	assert_ne(v, "")
+	for n in ["Android", "Android Emulator", "Android Release"]:
+		assert_eq(cfg.get_value(_section(n) + ".options", "version/name"), v, n)
+	assert_eq(cfg.get_value(_section("iOS") + ".options", "application/short_version"), v, "iOS")
 
 
 ## 147 §2: 키 경로·비밀번호는 저장소에 없다. Godot 4는 키 칸을 .godot/export_credentials.cfg에 두므로 .godot/와 키 폴더가 git에서 빠져야 한다

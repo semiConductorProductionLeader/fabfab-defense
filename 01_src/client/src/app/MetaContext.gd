@@ -51,6 +51,8 @@ var resume: ResumeStore
 var accounts: AccountStore
 ## 서버 메타 연결 (구현사항 37 §7). 서버 주소가 있을 때만 (use_server). 있으면 재화는 서버만 바꾼다
 var server: ServerMeta
+## 플레이 기록 (262 §3). 서버 모드에서만 모은다. setup은 메모리, create_default만 파일
+var telemetry: Telemetry
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
 var connection_factory: Callable = func() -> ServerConnection: return ServerConnection.new()
 var rng: RandomNumberGenerator
@@ -89,6 +91,7 @@ static func create_default() -> MetaContext:
 	c.setup(LocalMetaStore.new(), func() -> int: return int(Time.get_unix_time_from_system()), rng)
 	c.utc_offset_sec = int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 	c.accounts = AccountStore.new(AccountStore.DEFAULT_PATH)
+	c.telemetry = Telemetry.new(Telemetry.DEFAULT_PATH)
 	c.social = SocialAuth.for_platform()
 	return c
 
@@ -110,6 +113,7 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
 	accounts = AccountStore.new()
+	telemetry = Telemetry.new()
 	resume.now_unix_fn = func() -> int: return now()
 	ads.finished.connect(_on_ad_finished)
 
@@ -127,6 +131,7 @@ func use_server(url: String) -> void:
 	server.connection_factory = func() -> ServerConnection: return connection_factory.call()
 	server.adopted.connect(_on_adopted)
 	server.start()
+	telemetry.server = server
 	# 실제 결제는 서버가 있어야 한다 (영수증 확인·지급, 215 §3-1). 네이티브 결제가 없으면 가짜 그대로
 	var store_iap := IapService.for_platform(true)
 	if store_iap is StoreIap:
@@ -144,6 +149,8 @@ func is_server() -> bool:
 func advance(delta_sec: float) -> void:
 	if server != null:
 		server.advance(delta_sec)
+	telemetry.advance(delta_sec)
+	CrashReport.advance(delta_sec, self)
 	if _login_wait > 0.0:
 		_login_wait -= delta_sec
 		if _login_wait <= 0.0:
@@ -586,6 +593,7 @@ func _reset_to_new_guest() -> void:
 	linked = []
 	mails = []
 	resume.clear()
+	telemetry.clear()  # 지운·나간 계정의 기록이 새 게스트로 가지 않게 (262 §3-1)
 	if not store.save_profile(profile):
 		printerr("profile save failed")
 	profile_changed.emit()

@@ -11,17 +11,19 @@ config_version=5
 [application]
 
 config/name="FabFab Defense"
+config/version="0.9.0"
 run/main_scene="res://scenes/Main.tscn"
-boot_splash/show_image=false
-boot_splash/bg_color=Color(1, 1, 1, 1)
-config/quit_on_go_back=false
-config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://assets/sprites/ui/app_icon.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Realtime Defense"
+config/quit_on_go_back=false
+config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(1, 1, 1, 1)
+boot_splash/show_image=false
+config/icon="res://assets/sprites/ui/app_icon.png"
 
 [debug]
 
+settings/gdscript/always_track_call_stacks=true
 gdscript/warnings/integer_division=0
 
 [display]
@@ -31,6 +33,16 @@ window/size/viewport_height=1920
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep_width"
 window/handheld/orientation=1
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/fab_billing/plugin.cfg", "res://addons/fab_social_auth/plugin.cfg")
+
+[fabdefense]
+
+network/server_url=""
+network/server_url.template="wss://api.factoryjamgames.com/ws"
+crash/sentry_dsn=""
 
 [gui]
 
@@ -47,11 +59,7 @@ renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method.emulator="gl_compatibility"
 
-[editor_plugins]
+[sentry]
 
-enabled=PackedStringArray("res://addons/fab_billing/plugin.cfg", "res://addons/fab_social_auth/plugin.cfg")
-
-[fabdefense]
-
-network/server_url=""
-network/server_url.template="wss://api.factoryjamgames.com/ws"
+options/auto_init=false
+schema_version=5
