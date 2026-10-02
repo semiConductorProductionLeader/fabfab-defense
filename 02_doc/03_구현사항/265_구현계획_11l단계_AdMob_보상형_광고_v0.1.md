@@ -19,4 +19,16 @@
 
 ## 결과
 
-(끝나면 적는다)
+- 끝남 (2026-10-03, `feat/admob` 브랜치에 병합 커밋까지). 원격에 올리지 않았다.
+- 테스트: 클라이언트 GUT 1972 (142 스크립트, 전부 통과 — 전 1933에서 +39), 서버 JUnit 561 (전부 통과, `--rerun`, 전 539에서 +22), e2e `e2e_coop.sh` 통과 (헤드리스라 FakeAds).
+- 내보내기 확인:
+  - 안드로이드 Gradle 디버그 APK: 매니페스트 앱 id = 구글 테스트 id, `AD_ID` 권한, dex에 `PoingGodotAdMob`·GMA Next-Gen·UMP.
+  - 안드로이드 출시 AAB: 버리는 임시 키로 서명해 내보냄 → 매니페스트 앱 id = 진짜 id (`…~6171455353`), iOS 바이너리 없음. 에뮬레이터 APK: 앱 id·`AD_ID` 없음 (FakeAds).
+  - iOS Xcode 프로젝트(복사본에서 `export_project_only`): 디버그 plist = 테스트 id, 출시 plist = 진짜 id (`…~2295875244`), SKAdNetwork 50개, `NSUserTrackingUsageDescription` 없음, `admob_spm` SPM 패키지. 출시 프로젝트를 서명 없이 `xcodebuild` → BUILD SUCCEEDED (앱 Info.plist·바이너리에 GoogleMobileAds).
+- 계획과 달라진 것:
+  - 실제 id가 중간에 와서 넣었다 (안드로이드·iOS 앱·보상형 단위, 스토어 미등록·파트너 입찰 꺼짐). 디버그 내보내기는 늘 테스트 id — 내보내기 규칙을 `addons/fab_ads/export_rules.gd`로 빼서 테스트한다 (`EditorExportPlugin`은 편집기 밖에서 만들 수 없음).
+  - 서버 연결은 `WsConfig`가 아니라 새 `ads/AdsConfig`(@Configuration)가 `Economy.setAdGate`를 부른다 (WsConfig를 키우지 않으려고). `AdGate` 인터페이스는 `econ` 쪽에 둔다 (econ이 ads를 모르게).
+  - 지급 문은 `check`(지급 전) + `claim`(지급 뒤, 같은 계정 잠금 안, 실패면 `AD_USED`로 프로필을 버림) 둘로 나눴다 — 하루 횟수가 끝나 DENIED인 요청은 nonce를 쓰지 않는다.
+  - 처리방침: 광고를 미리 불러오므로 "광고를 보지 않으면 구글로 안 간다"고 쓰지 않았다 (§10에 적음).
+  - 노드 env 예시(`node/node.env.example`)에도 `ADS_SSV_*`를 넣었다 (게이트웨이 노드 배포가 이것을 쓴다).
+- 확인 못 한 것: 실제 기기에서 테스트 광고 보기·UMP 동의 창(기기 없음/사람 확인 필요), 실제 구글 SSV 콜백(배포 뒤 AdMob 콘솔 "확인"), 진짜 서명 키로 만든 출시 빌드, 스토어 양식 입력·app-ads.txt 올리기 (사용자 할 일 264 §11).

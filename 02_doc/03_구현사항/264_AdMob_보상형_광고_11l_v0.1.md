@@ -302,7 +302,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 
 ## 10. 스토어·개인정보 (223을 고침)
 
-- 개인정보 처리방침 (`privacy_policy.html`, ko·en·ja): "광고 없음" → Google AdMob 보상형 광고. 구글이 모으는 것 (IP 주소로 대략적 위치, 광고 id(안드로이드 광고 ID·앱 세트 ID), 기기 정보, 광고 상호작용, 진단), 목적 (광고 보여 주기·측정·부정 방지), 우리 서버가 받는 것 (구글이 보내는 SSV 콜백: 계정 id·일회용 번호·광고 단위·거래 id, 30일 보관), EEA 동의·설정의 "광고 개인정보 설정", 국외 이전(미국, Google LLC), 처리 위탁 표에 Google. 시행일 2026-10-03.
+- 개인정보 처리방침 (`privacy_policy.html`, ko·en·ja): "광고 없음" → Google AdMob 보상형 광고. 구글이 모으는 것 (IP 주소로 대략적 위치, 광고 id(안드로이드 광고 ID·앱 세트 ID), 기기 정보, 광고 상호작용, 진단), 목적 (광고 보여 주기·측정·부정 방지), 앱 시작 때 광고 하나를 미리 불러오므로 광고를 보지 않아도 구글로 갈 수 있음(§9 D10), 우리 서버가 받는 것 (구글이 보내는 SSV 콜백: 계정 id·일회용 번호·광고 단위·거래 id, 30일 보관), EEA 동의·설정의 "광고 개인정보 설정", 국외 이전(미국, Google LLC), 처리 위탁 표에 Google. 시행일 2026-10-03.
 - 데이터 보안 답 (`data_safety_answers.md`): 광고 포함 "예", AD_ID "예". 플레이: 기기 또는 기타 ID·대략적 위치·앱 상호작용·진단 — 수집·**공유**(광고·분석·부정 방지), 전송 중 암호화. App Store: 대략적 위치·기기 ID·제품 상호작용·광고 데이터·기타 진단 — 제3자 광고·분석, 사용자와 연결 안 됨(기기 ID는 연결 안 됨), **추적 안 함**.
 - 계정 삭제 안내 (`delete_account.html`): 지우는 것에 "광고 확인 기록(30일 보관)" 더함, 구글이 가진 광고 자료는 구글 정책을 따름.
 - 플레이 콘솔 안내 (`play_console_guide.md`): 광고 "예", AD_ID 권한 "예 — 광고".
@@ -333,6 +333,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 | `MetaContext` — "볼 수 없음"이면 `show_ad` false, nonce 실음, `AD_PENDING` 다시 보내기, 실패 까닭, `ad` 이벤트 | `test_meta_context.gd` |
 | 화면 — 버튼 "광고 없음"·잠김, 로비 기다림 창, 실패 안내 글자 | `test_lobby_screens.gd` 등 |
 | 내보내기 프리셋 걸러내기·`fab_ads` 켜짐 | `test_export_presets.gd` |
-| 서버 — 서명 확인(만든 EC 키), 형식·허용 단위, 표, 문 세 방식, Economy 세 op, MetaOp nonce, 계정 삭제 | `ads/*Test`, `EconomyTest`, `MetaOpTest` |
+| 서버 — 서명 확인(만든 EC 키)·키 받기, 형식·허용 단위, 표, 문 세 방식, 계정 삭제, 공개 주소·설정 | `ads/AdMobSsvTest`·`AdViewGateTest`·`AdMobSsvHttpTest` |
+| 서버 — Economy 세 op 문(가짜 문)·광고 건너뛰기·MetaOp nonce, 이벤트 `ad`, 게이트웨이 경로·env 예시 | `EconomyTest`, `PlayEventsTest`, `DeployFilesTest` |
 | 끝에서 끝 | `e2e_coop.sh` (광고는 헤드리스라 FakeAds) |
 | 내보내기 확인 | 안드로이드 `--export-pack` + Gradle 디버그 APK, iOS Xcode 프로젝트 내보내기 + 서명 없는 `xcodebuild` |
