@@ -262,7 +262,7 @@ func _on_start_login(t: TitleScreen, res: Dictionary) -> void:
 			t.toast.show_text(tr("ACCOUNT_LINK_FAIL"))
 
 
-## offers = 패치노트·출석 자동 창. 로비를 열자마자 다른 창(설정·매칭·웨이퍼)을 띄우는 길은 false (217 최종 리뷰 I-1)
+## offers = 이름 정하기·패치노트·출석 자동 창. 로비를 열자마자 다른 창(설정·매칭·웨이퍼)을 띄우는 길은 false (217 최종 리뷰 I-1)
 func show_lobby(offers: bool = true) -> LobbyScreen:
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
@@ -283,6 +283,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	l.offer_resume()
 	l.retry_tutorial_claim()
 	if offers:
+		l.offer_nickname_intro()  # 이름 → 패치노트 → 출석 (274 §2)
 		l.offer_patch_notes()
 		l.offer_attendance()
 	return l

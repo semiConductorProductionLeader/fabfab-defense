@@ -652,6 +652,18 @@ func needs_tutorial() -> bool:
 	return not profile.settings.get("guide_done", false) and not profile.tutorial_rewarded
 
 
+## 처음 이름 정하기 창을 띄울까 (274 §1): 튜토리얼이 끝났고(건너뛰기 포함), 이 기기에서 아직 안 봤고, 닉네임이 있다
+func needs_nick_intro() -> bool:
+	return not needs_tutorial() and not profile.settings.get("nick_intro_done", false) \
+		and not Nickname.parse(profile.nickname).is_empty()
+
+
+## 처음 이름 정하기 창을 봤다 (열 때 저장, 274 §1)
+func finish_nick_intro() -> void:
+	profile.settings["nick_intro_done"] = true
+	save()
+
+
 ## 안내·튜토리얼을 끝으로 저장 (완료·건너뛰기 모두, 93 §4·95 §3)
 func finish_guide() -> void:
 	profile.settings["guide_done"] = true

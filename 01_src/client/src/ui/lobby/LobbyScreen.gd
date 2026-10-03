@@ -120,6 +120,8 @@ var facility_detail: FacilityDetailOverlay
 var settings: SettingsOverlay
 ## 이름 바꾸기 (272 §4-5), 설정 위
 var nickname_overlay: NicknameOverlay
+## 처음 이름 정하기 (274 §3). 직접 고르기 창(nickname_overlay)이 이 위에 뜬다
+var nickname_intro: NicknameIntroOverlay
 var licenses: LicenseOverlay
 ## 메시지 함·패치노트 (179 §4)
 var mail_overlay: MailOverlay
@@ -178,6 +180,8 @@ func _init(p_ctx: MetaContext) -> void:
 	settings.setup(ctx)
 	nickname_overlay = NicknameOverlay.new()
 	nickname_overlay.setup(ctx)
+	nickname_intro = NicknameIntroOverlay.new()
+	nickname_intro.setup(ctx)
 	licenses = LicenseOverlay.new()
 	licenses.setup()
 	mail_overlay = MailOverlay.new()
@@ -211,7 +215,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -237,6 +241,11 @@ func _init(p_ctx: MetaContext) -> void:
 	battle_tab.nickname_pressed.connect(nickname_overlay.open)
 	nickname_overlay.saved.connect(battle_tab.refresh_nickname)
 	ctx.profile_changed.connect(battle_tab.refresh_nickname)
+	nickname_intro.pick_requested.connect(nickname_overlay.open_with)
+	nickname_overlay.saved.connect(nickname_intro.on_picked_saved)
+	nickname_intro.saved.connect(battle_tab.refresh_nickname)
+	nickname_intro.saved.connect(settings.refresh)
+	nickname_intro.save_failed.connect(func() -> void: toast.show_text(tr("NICK_SAVE_FAIL")))
 	attendance.rewarded.connect(func(items: Array) -> void:
 		box_result.show_items(BoxOpener.merge(items, ctx.defs), "ATTENDANCE_REWARD", "", true))
 	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD", "", true))
@@ -771,10 +780,27 @@ func _on_tutorial_claim(ok: bool, res: Dictionary) -> void:
 		refresh()
 
 
-## 로비가 열릴 때 (App, 179 §4): 새 패치노트를 한 번 연다. 첫 실행은 본 것으로만, 다른 창이 떠 있으면 다음에
+## 로비가 열릴 때 (App, 274 §1·§2): 튜토리얼이 끝났고 이 기기에서 처음이면 "이름이 정해졌어요!" 창을 한 번.
+## 다른 창(돌아가기 등)이 떠 있으면 이번에는 띄우지 않는다 (다음 로비). 열 때 본 것으로 저장
+func offer_nickname_intro() -> void:
+	if not ctx.needs_nick_intro():
+		return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			return
+	ctx.finish_nick_intro()
+	nickname_intro.open()
+
+
+## 로비가 열릴 때 (App, 179 §4): 새 패치노트를 한 번 연다. 첫 실행은 본 것으로만, 다른 창이 떠 있으면 다음에.
+## 이름 정하기 창이 떠 있으면 그 창을 닫을 때 (274 §2)
 func offer_patch_notes() -> void:
 	var latest := PatchNotes.latest_version()
 	if latest == "" or ctx.profile.settings.get("patch_seen", "") == latest:
+		return
+	if nickname_intro.visible:
+		if not nickname_intro.closed.is_connected(offer_patch_notes):
+			nickname_intro.closed.connect(offer_patch_notes, CONNECT_ONE_SHOT)
 		return
 	if not ctx.needs_tutorial():
 		for n in overlay_root.get_children():
@@ -786,9 +812,13 @@ func offer_patch_notes() -> void:
 
 
 ## 로비가 열릴 때 (App, 217 §5): 오늘 출석을 받을 수 있으면 출석 창. 튜토리얼 전·다른 창이 떠 있으면 안 열고,
-## 패치노트 창이 떠 있으면 그 창을 닫을 때. 자동으로는 하루 한 번
+## 패치노트 창(또는 이름 정하기 창, 274 §2)이 떠 있으면 그 창을 닫을 때. 자동으로는 하루 한 번
 func offer_attendance() -> void:
 	if ctx.needs_tutorial() or not Attendance.can_claim(ctx.profile, ctx.day()) or ctx.attendance_offered_day == ctx.day():
+		return
+	if nickname_intro.visible:
+		if not nickname_intro.closed.is_connected(offer_attendance):
+			nickname_intro.closed.connect(offer_attendance, CONNECT_ONE_SHOT)
 		return
 	if patch_notes.visible:
 		if not patch_notes.closed.is_connected(offer_attendance):
@@ -920,6 +950,7 @@ func _update_guide(delta: float) -> void:
 func _skip_tutorial() -> void:
 	ctx.finish_guide()
 	guide_view.hide_step()
+	offer_nickname_intro()  # 건너뛴 사람도 이름은 지금 (274 §1)
 
 
 ## 아이콘이 있으면 숫자만, 없으면 이름도 (61 §3 — 에셋이 빠져도 뜻이 남게). text가 있으면 숫자 대신 (웨이퍼 n/최대)

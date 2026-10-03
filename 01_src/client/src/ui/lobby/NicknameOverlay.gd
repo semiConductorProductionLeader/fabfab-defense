@@ -86,8 +86,13 @@ func setup(p_ctx: MetaContext) -> void:
 
 ## 지금 내 이름으로 연다 (없으면 무작위 하나를 고른 채)
 func open() -> void:
+	open_with(ctx.profile.nickname)
+
+
+## 주어진 이름에서 연다 (처음 이름 정하기 창의 직접 고르기 — 다시 뽑은 화면 값, 274 §3). 저장 비교는 늘 프로필 이름과
+func open_with(nick: Dictionary) -> void:
 	busy = false
-	picked = Nickname.parse(ctx.profile.nickname)
+	picked = Nickname.parse(nick)
 	if not Nickname.valid(picked):
 		picked = Nickname.reroll(picked, _rng) if not picked.is_empty() else Nickname.random(_rng)
 	_refresh()

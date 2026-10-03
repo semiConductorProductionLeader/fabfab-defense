@@ -28,6 +28,7 @@ func _app(guide_done: bool) -> LobbyScreen:
 	rng.seed = 5
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
 	c.profile.settings["guide_done"] = guide_done
+	c.profile.settings["nick_intro_done"] = true  # 처음 이름 정하기 창은 274 테스트가 본다
 	app = App.new()
 	app.ctx = c
 	app.auto_boot = false

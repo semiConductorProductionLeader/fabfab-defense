@@ -141,6 +141,17 @@ func test_guide_settings_round_trip() -> void:
 	assert_eq(r.settings["guide_steps"], ["place"], "글자만")
 
 
+## 274 §1: 처음 이름 정하기 창을 본 표시 왕복, 옛 저장·틀린 값은 안 봄
+func test_nick_intro_done_round_trip() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.settings["nick_intro_done"], false)
+	p.settings["nick_intro_done"] = true
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.settings["nick_intro_done"], true)
+	assert_eq(Profile.from_dict({"settings": {"locale": "ko"}}, meta).settings["nick_intro_done"], false, "옛 저장")
+	assert_eq(Profile.from_dict({"settings": {"nick_intro_done": "yes"}}, meta).settings["nick_intro_done"], false)
+
+
 ## 113 §2: 첫 버전은 보통만 — 옛 저장의 어려움(1)은 보통으로 읽는다
 func test_old_hard_difficulty_loads_as_normal() -> void:
 	var d := Profile.new_from(meta).to_dict()

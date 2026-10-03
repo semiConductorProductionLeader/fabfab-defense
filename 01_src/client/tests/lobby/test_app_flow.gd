@@ -358,6 +358,7 @@ func test_back_request_debounced() -> void:
 	var lobby := _lobby()
 	var now := [1000]
 	app.now_ms_fn = func() -> int: return now[0]
+	lobby.nickname_intro.close()  # 처음 이름 정하기 창 (274)
 	lobby.patch_notes.close()  # 새 버전 패치노트 자동 창 (179 §4)
 	lobby.attendance.close()  # 그다음 출석 자동 창 (217 §5)
 	lobby.settings.open()
