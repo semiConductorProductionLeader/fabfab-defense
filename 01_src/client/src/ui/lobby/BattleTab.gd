@@ -9,6 +9,8 @@ signal mail_pressed
 signal notes_pressed
 ## 출석 버튼 (217 §5)
 signal attendance_pressed
+## 위 내 이름표를 눌렀다 (이름 바꾸기 창, 272)
+signal nickname_pressed
 
 const HERO_PATH := "res://assets/sprites/bg/battle_hero.png"
 const HERO_SCALE := 4.0
@@ -24,6 +26,9 @@ const SIDE_SIZE := Vector2(130, 110)
 const SIDE_GAP := 16.0
 const BADGE := 52.0
 const DOT := 36.0
+## 위 가운데 내 이름표 (272 바뀜): 왼쪽 아이콘 줄(x 146까지) 오른쪽
+const NICK_POS := Vector2(170, 16)
+const NICK_SIZE := Vector2(740, 96)
 
 var ctx: MetaContext
 ## 공장 그림 (없으면 null)
@@ -43,6 +48,9 @@ var attendance_dot: Panel
 ## 받을 우편 수 빨간 동그라미 (0이면 숨김)
 var mail_badge: Panel
 var mail_badge_label: Label
+## 내 닉네임 (누르면 바꾸기 창)
+var nick_button: Button
+var nick_tag: NameTag
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -89,6 +97,7 @@ func setup(p_ctx: MetaContext) -> void:
 	mail_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	mail_badge_label.add_theme_color_override("font_color", Color.WHITE)
 	set_mail_count(ctx.mails.size() if ctx != null else 0)
+	_build_nick()
 	size = Vector2(1080, 1580)
 	_layout()
 	resized.connect(_layout)
@@ -105,6 +114,35 @@ func _layout() -> void:
 	random_button.position.y = h - BOTTOM_GROUP
 	friend_button.position.y = h - ROW_H - 20
 	solo_button.position.y = h - ROW_H - 20
+
+
+func _build_nick() -> void:
+	nick_button = Button.new()
+	nick_button.position = NICK_POS
+	nick_button.size = NICK_SIZE
+	nick_button.focus_mode = Control.FOCUS_NONE
+	for st: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = NicknameOverlay.PREVIEW_BG.darkened(0.08 if st == "pressed" else 0.0)
+		sb.border_color = NicknameOverlay.PREVIEW_EDGE
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(int(NICK_SIZE.y / 2))
+		nick_button.add_theme_stylebox_override(st, sb)
+	add_child(nick_button)
+	UiKit.icon_rect(nick_button, Vector2(20, (NICK_SIZE.y - 64) / 2.0), Vector2(64, 64), "partner")
+	nick_tag = NameTag.make(nick_button, Vector2(96, 0), Vector2(NICK_SIZE.x - 130, NICK_SIZE.y), 40, false)
+	# 로비 테마의 기본 글자는 밝다 — 크림 바탕 위는 짙은 글자
+	for l: Label in [nick_tag.name_label, nick_tag.num_label]:
+		l.add_theme_color_override("font_color", UiTheme.INK)
+		l.add_theme_constant_override("outline_size", 0)
+	nick_button.pressed.connect(func() -> void: nickname_pressed.emit())
+	refresh_nickname()
+
+
+## 내 닉네임을 다시 그린다 (바꾼 뒤·프로필이 바뀐 뒤)
+func refresh_nickname() -> void:
+	if nick_tag != null and ctx != null:
+		nick_tag.set_nick(ctx.profile.nickname, "-")
 
 
 ## 무대를 진행한다 (로비가 전투 탭이 보일 때만 부른다, 71 §3). 웨이퍼는 위 재화 줄로 옮겼다 (149 §6)

@@ -234,6 +234,9 @@ func _init(p_ctx: MetaContext) -> void:
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	battle_tab.attendance_pressed.connect(attendance.open)
+	battle_tab.nickname_pressed.connect(nickname_overlay.open)
+	nickname_overlay.saved.connect(battle_tab.refresh_nickname)
+	ctx.profile_changed.connect(battle_tab.refresh_nickname)
 	attendance.rewarded.connect(func(items: Array) -> void:
 		box_result.show_items(BoxOpener.merge(items, ctx.defs), "ATTENDANCE_REWARD", "", true))
 	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD", "", true))

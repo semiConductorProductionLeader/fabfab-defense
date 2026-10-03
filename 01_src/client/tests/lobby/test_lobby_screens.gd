@@ -2932,3 +2932,19 @@ func test_settings_ad_privacy_button() -> void:
 	assert_false(o.ad_privacy_button.get_rect().intersects(o.license_button.get_rect()), "라이선스와 반씩")
 	o.ad_privacy_button.pressed.emit()
 	assert_eq(ads.privacy_shown, 1)
+
+
+## 272 바뀜: 로비 전투 탭 위에 내 닉네임, 누르면 이름 바꾸기 창, 바꾸면 다시 그림
+func test_battle_tab_shows_my_nickname() -> void:
+	var l := _lobby()
+	var b := l.battle_tab
+	l.ctx.profile.nickname = {"a": 1, "n": 2, "num": 42}
+	b.refresh_nickname()
+	assert_eq(b.nick_tag.text(), Nickname.name_text(l.ctx.profile.nickname) + " #0042")
+	assert_true(Rect2(0, 0, 1080, 400).encloses(Rect2(b.nick_button.position, b.nick_button.size)), "위쪽")
+	assert_gte(b.nick_button.position.x, BattleTab.SIDE_POS.x + BattleTab.SIDE_SIZE.x, "왼쪽 아이콘 줄과 겹치지 않음")
+	b.nick_button.pressed.emit()
+	assert_true(l.nickname_overlay.visible, "누르면 바꾸기 창")
+	l.ctx.profile.nickname = {"a": 3, "n": 4, "num": 42}
+	l.nickname_overlay.saved.emit()
+	assert_eq(b.nick_tag.text(), Nickname.name_text(l.ctx.profile.nickname) + " #0042")
