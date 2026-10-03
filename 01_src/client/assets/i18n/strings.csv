@@ -423,7 +423,7 @@ COUPON_CODE,쿠폰 코드,Coupon code,クーポンコード
 COUPON_REDEEM,받기,Redeem,受け取る
 COUPON_OK,쿠폰 보상을 메시지 함으로 보냈어요!,Coupon reward sent to your mailbox!,クーポン報酬をメッセージボックスに送りました！
 COUPON_NOT_FOUND,없는 쿠폰 코드예요.,That coupon code doesn't exist.,存在しないクーポンコードです。
-COUPON_EXPIRED,지금은 쓸 수 없는 쿠폰이에요 (기간이 아니에요).,This coupon can't be used now (outside its period).,このクーポンは現在使えません（期間外です）。
+COUPON_EXPIRED,지금은 쓸 수 없는 쿠폰이에요.,This coupon can't be used right now.,このクーポンは現在使えません。
 COUPON_USED,이미 쓴 쿠폰이에요.,You've already used this coupon.,すでに使用したクーポンです。
 COUPON_LIMIT,쿠폰이 모두 소진됐어요.,This coupon has run out.,このクーポンはすべて使用されました。
 COUPON_TOO_MANY,시도가 너무 많아요. 잠시 뒤 다시 해 주세요.,Too many attempts. Please try again later.,試行回数が多すぎます。しばらくしてからもう一度お試しください。

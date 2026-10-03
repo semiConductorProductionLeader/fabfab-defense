@@ -138,7 +138,7 @@ func test_redeem_failures_show_toasts() -> void:
 	var l := _lobby(true)
 	var cases := {
 		"NOT_FOUND": "없는 쿠폰 코드예요.",
-		"EXPIRED": "지금은 쓸 수 없는 쿠폰이에요 (기간이 아니에요).",
+		"EXPIRED": "지금은 쓸 수 없는 쿠폰이에요.",
 		"USED": "이미 쓴 쿠폰이에요.",
 		"LIMIT": "쿠폰이 모두 소진됐어요.",
 		"TOO_MANY": "시도가 너무 많아요. 잠시 뒤 다시 해 주세요.",

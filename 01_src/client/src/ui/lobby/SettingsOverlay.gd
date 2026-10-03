@@ -176,6 +176,19 @@ func _build_coupon_row(y: float) -> void:
 	coupon_edit.placeholder_text = tr("COUPON_CODE")
 	coupon_edit.add_theme_font_size_override("font_size", UiTheme.fs(34))
 	coupon_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
+	# 크림 창에 맞춘 칸 (기본 회색 칸이 튀었다) — 이름 미리보기 판과 같은 색
+	for st: String in ["normal", "focus", "read_only"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = NicknameOverlay.PREVIEW_BG
+		sb.border_color = UiTheme.ACCENT if st == "focus" else NicknameOverlay.PREVIEW_EDGE
+		sb.set_border_width_all(4)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 22
+		sb.content_margin_right = 22
+		coupon_edit.add_theme_stylebox_override(st, sb)
+	coupon_edit.add_theme_color_override("font_color", UiTheme.INK)
+	coupon_edit.add_theme_color_override("font_placeholder_color", UiTheme.INK.lerp(NicknameOverlay.PREVIEW_BG, 0.55))
+	coupon_edit.add_theme_color_override("caret_color", UiTheme.INK)
 	panel.add_child(coupon_edit)
 	coupon_button = UiKit.button(panel, Vector2(630, y), Vector2(240, 90), tr("COUPON_REDEEM"), 34)
 	coupon_button.pressed.connect(_on_coupon)
