@@ -1,5 +1,7 @@
 package com.fabdefense.server.econ;
 
+import com.fabdefense.server.coupon.CouponStore;
+import com.fabdefense.server.coupon.Coupons;
 import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.Client;
 import com.fabdefense.server.game.Meta;
@@ -241,6 +243,8 @@ public final class Economy {
                     p -> Outcome.same(Map.of("mails", Mailbox.visible(p, mails(account, now), now))));
             case "mail_claim" -> locked(account, op.id(),
                     p -> items(Mailbox.claim(p, data, mails(account, now), op.name(), now, rng)));
+            // 280 §3-5: 우편함으로 보낸다 — 프로필은 그대로. 계정 잠금 안이라 같은 계정 요청끼리 차례
+            case "coupon" -> locked(account, op.id(), p -> coupon(account, op.name()));
             default -> throw new IllegalArgumentException(op.op());
         };
     }
@@ -259,6 +263,25 @@ public final class Economy {
             out.add(m);
         }
         return out;
+    }
+
+    // ---- 쿠폰 (280 §3-5) ----
+
+    private volatile Coupons coupons;
+
+    /** 쿠폰 연결 (CouponConfig). 없으면 coupon 요청은 UNAVAILABLE */
+    public void setCoupons(Coupons c) {
+        this.coupons = c;
+    }
+
+    private Outcome coupon(String account, String code) {
+        Coupons c = coupons;
+        if (c == null) {
+            return Outcome.fail("UNAVAILABLE");
+        }
+        CouponStore.Redeemed r = c.redeem(account, code, "app", null);
+        return r.code() == CouponStore.Code.OK ? Outcome.same(Map.of("mail", "m" + r.mailId()))
+                : Outcome.fail(r.code().name());
     }
 
     private static Outcome items(List<Map<String, Object>> got) {

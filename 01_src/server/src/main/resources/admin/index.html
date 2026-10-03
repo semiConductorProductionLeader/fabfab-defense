@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>팹팹 운영자</title>
-<!-- 운영자 페이지 (구현사항 258 §4, 탭 §4-0, 지표 그래프 §4-6 · 지표 262 §5 · 결제·환불 268 §2).
+<!-- 운영자 페이지 (구현사항 258 §4, 탭 §4-0, 지표 그래프 §4-6 · 지표 262 §5 · 결제·환불 268 §2 · 쿠폰 280 §4).
      비밀 없음: 토큰은 주소 조각(#t=)으로 받아 sessionStorage에만 둔다. 탭 이름만 localStorage -->
 <style>
   :root {
@@ -84,6 +84,10 @@
   .mail .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .pill { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 999px; background: var(--line-2); color: var(--muted); margin-right: 6px; font-weight: 600; }
   .pill.all { background: var(--red-bg); color: var(--red); }
+  .pill.on { background: var(--ok-bg); color: var(--ok); }
+  .pill.soon { background: #e7f0fb; color: var(--accent); }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; letter-spacing: .04em; }
+  .ok .code { font-size: 17px; }
   .all { color: var(--red); font-weight: 700; }
 
   /* 표 */
@@ -145,6 +149,7 @@
     <button type="button" role="tab" id="tab-sent" data-tab="sent" aria-controls="p-sent">보낸 우편</button>
     <button type="button" role="tab" id="tab-stats" data-tab="stats" aria-controls="p-stats">지표</button>
     <button type="button" role="tab" id="tab-pay" data-tab="pay" aria-controls="p-pay">결제·환불</button>
+    <button type="button" role="tab" id="tab-coupons" data-tab="coupons" aria-controls="p-coupons">쿠폰</button>
   </nav>
 </div>
 <main>
@@ -236,6 +241,47 @@
     </section>
     <section class="card" id="pay-card"><div id="pay"><p class="empty">불러오는 중…</p></div></section>
   </div>
+
+  <!-- 쿠폰 (280 §4). 지우기·고치기 없음 — 끄고 새로 만든다 (258 §8) -->
+  <div id="p-coupons" class="panel hidden" role="tabpanel" aria-labelledby="tab-coupons">
+    <section class="card">
+      <div class="card-head"><h2>쿠폰 만들기</h2><span class="note">만든 뒤엔 고칠 수 없습니다 (끄고 새로 만들기)</span></div>
+      <div class="seg">
+        <label><input type="radio" name="cpcode" value="auto" checked> 코드 자동 (12자)</label>
+        <label><input type="radio" name="cpcode" value="manual"> 코드 직접</label>
+      </div>
+      <input id="cp-code" class="hidden" style="margin-top:10px" placeholder="예: FABFAB2026 (영문·숫자 4~20자, 하이픈·띄어쓰기는 무시)" maxlength="32" autocomplete="off" spellcheck="false">
+      <div class="err" id="e-cp-code"></div>
+      <label for="cp-memo">메모 (운영자만 봄, 100자까지)</label>
+      <input id="cp-memo" maxlength="100" autocomplete="off" placeholder="예: 출시 기념 유튜브 이벤트">
+      <div class="err" id="e-cp-memo"></div>
+
+      <h3>보상 <span class="muted" id="cp-itemcount" style="font-weight:400;font-size:13px"></span></h3>
+      <div id="cp-items"></div>
+      <p class="note" id="cp-noitems">보상을 하나 이상 넣으세요. 받은 사람의 우편함으로 갑니다 (30일 기한).</p>
+      <button type="button" id="cp-additem" class="small">+ 보상 더하기</button>
+      <div class="err" id="e-cp-items"></div>
+
+      <div class="row" style="margin-top:6px">
+        <div><label for="cp-starts">시작 (비우면 지금)</label><input id="cp-starts" type="datetime-local"></div>
+        <div><label for="cp-ends">끝 (비우면 끝 없음)</label><input id="cp-ends" type="datetime-local"></div>
+        <div><label for="cp-max">전체 사용 한도 (0 = 없음)</label><input id="cp-max" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
+      </div>
+      <p class="note" style="margin-top:8px">시각은 이 컴퓨터 시각 기준. 한 계정은 한 번만 받습니다 (앱·웹 합쳐서).</p>
+      <div class="err" id="e-cp-time"></div>
+      <div class="actions" style="justify-content:flex-end;margin-top:8px">
+        <button type="button" class="primary" id="cp-review">만들기 전 확인</button>
+      </div>
+      <div class="err" id="e-cp-send"></div>
+      <div class="ok hidden" id="cp-made-box"><span>만듦: <span class="code" id="cp-made"></span></span><button type="button" class="small" id="cp-copy">코드 복사</button></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>쿠폰 목록 <span class="muted" style="font-weight:400;font-size:13px">최근 200개</span></h2>
+        <button type="button" id="cp-reload" class="small">새로 고침</button></div>
+      <div class="err" id="e-cp-list"></div>
+      <div id="cp-list"></div>
+    </section>
+  </div>
 </main>
 
 <div id="overlay">
@@ -255,7 +301,7 @@
 (function () {
   var KEY = "fabAdminToken";
   var TAB_KEY = "fabAdminTab";
-  var TABS = ["compose", "sent", "stats", "pay"];
+  var TABS = ["compose", "sent", "stats", "pay", "coupons"];
   var LANGS = [["ko", "한국어", "필수"], ["en", "영어", ""], ["ja", "일본어", ""]];
   var token = "";
   var opt = null;
@@ -344,6 +390,7 @@
       if (name === "sent") loadList();
       else if (name === "stats") loadStats();
       else if (name === "pay") loadRefunds();
+      else if (name === "coupons") loadCoupons();
     } else if (name === "stats" && lastStats) {
       drawStats(lastStats); // 숨어 있는 동안 폭이 바뀌었을 수 있다
     }
@@ -391,8 +438,12 @@
   }
   function numberInput(ph) { return el("input", { type: "number", min: "1", max: String(opt.limits.max_amount), step: "1", placeholder: ph, inputmode: "numeric" }); }
 
-  function addItem() {
-    var items = $("items");
+  // 아이템 줄 묶음: 우편 쓰기와 쿠폰 만들기가 같은 종류·검사를 쓴다 (280 §4)
+  var MAIL_ITEMS = { list: "items", count: "itemcount", add: "additem", none: "noitems" };
+  var COUPON_ITEMS = { list: "cp-items", count: "cp-itemcount", add: "cp-additem", none: "cp-noitems" };
+
+  function addItem(g) {
+    var items = $(g.list);
     if (items.children.length >= opt.limits.max_items) return;
     var row = el("div", { cls: "item" });
     var kind = select(opt.kinds.map(function (k) { return [k.kind, k.name]; }), "gold");
@@ -417,16 +468,40 @@
       }
     }
     kind.addEventListener("change", redraw);
-    remove.addEventListener("click", function () { row.remove(); itemCount(); });
+    remove.addEventListener("click", function () { row.remove(); itemCount(g); });
     redraw();
     items.appendChild(row);
-    itemCount();
+    itemCount(g);
   }
-  function itemCount() {
-    var n = $("items").children.length;
-    setText("itemcount", n + " / " + opt.limits.max_items);
-    $("additem").disabled = n >= opt.limits.max_items;
-    show("noitems", n === 0);
+  function itemCount(g) {
+    var n = $(g.list).children.length;
+    setText(g.count, n + " / " + opt.limits.max_items);
+    $(g.add).disabled = n >= opt.limits.max_items;
+    show(g.none, n === 0);
+  }
+
+  // 아이템 줄을 서버 모양으로 (179 §3 검사와 같은 규칙). 틀리면 errId에 쓰고 null
+  function readItems(g, errId) {
+    var items = [], bad = false;
+    var rows = $(g.list).children;
+    if (rows.length > opt.limits.max_items) { setText(errId, "아이템은 " + opt.limits.max_items + "개까지"); bad = true; }
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i], k = r.dataset.kind, f = r.querySelectorAll(".row")[1].children, it = { kind: k };
+      if (k === "cards") {
+        it.grade = Number(f[0].value);
+        it.count = intIn(f[1].value, 1, opt.limits.max_amount);
+        if (it.count === null) { setText(errId, (i + 1) + "번째 아이템: 장 수는 1 ~ " + num(opt.limits.max_amount)); bad = true; }
+      } else if (k === "box") {
+        it.id = f[0].value;
+        if (!it.id) { setText(errId, (i + 1) + "번째 아이템: 상자를 고르세요"); bad = true; }
+      } else {
+        it.amount = intIn(f[0].value, 1, opt.limits.max_amount);
+        if (it.amount === null) { setText(errId, (i + 1) + "번째 아이템: 수량은 1 ~ " + num(opt.limits.max_amount)); bad = true; }
+        if (k === "relic_shards" && f[1].value) it.facility_id = f[1].value;
+      }
+      items.push(it);
+    }
+    return bad ? null : items;
   }
 
   function intIn(v, lo, hi) {
@@ -459,26 +534,9 @@
       if (!t.ko) { setText("e-" + f[0], (f[0] === "title" ? "제목" : "본문") + " 한국어는 꼭 넣어야 합니다"); bad = true; }
       mail[f[0]] = t;
     });
-    var items = [];
-    var rows = $("items").children;
-    if (rows.length > opt.limits.max_items) { setText("e-items", "아이템은 " + opt.limits.max_items + "개까지"); bad = true; }
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i], k = r.dataset.kind, f = r.querySelectorAll(".row")[1].children, it = { kind: k };
-      if (k === "cards") {
-        it.grade = Number(f[0].value);
-        it.count = intIn(f[1].value, 1, opt.limits.max_amount);
-        if (it.count === null) { setText("e-items", (i + 1) + "번째 아이템: 장 수는 1 ~ " + num(opt.limits.max_amount)); bad = true; }
-      } else if (k === "box") {
-        it.id = f[0].value;
-        if (!it.id) { setText("e-items", (i + 1) + "번째 아이템: 상자를 고르세요"); bad = true; }
-      } else {
-        it.amount = intIn(f[0].value, 1, opt.limits.max_amount);
-        if (it.amount === null) { setText("e-items", (i + 1) + "번째 아이템: 수량은 1 ~ " + num(opt.limits.max_amount)); bad = true; }
-        if (k === "relic_shards" && f[1].value) it.facility_id = f[1].value;
-      }
-      items.push(it);
-    }
-    mail.items = items;
+    var items = readItems(MAIL_ITEMS, "e-items");
+    if (items === null) bad = true;
+    mail.items = items || [];
     mail.days = intIn($("days").value, 0, opt.limits.max_days);
     if (mail.days === null) { setText("e-days", "기한은 0 ~ " + opt.limits.max_days + "일 정수"); bad = true; }
     return bad ? null : mail;
@@ -502,12 +560,20 @@
     });
     pair("아이템", mail.items.length ? mail.items.map(itemText).join("\n") : "없음 (글만 있는 우편)");
     pair("기한", mail.days === 0 ? "기한 없음" : mail.days + "일");
+    openConfirm("이 우편을 보냅니다", "보내기", send);
+  }
+  // 확인 창 (우편 보내기·쿠폰 만들기가 같이 쓴다). go = 확인 단추가 부를 함수
+  var confirmGo = null;
+  function openConfirm(title, label, go) {
+    confirmGo = go;
+    setText("c-title", title);
+    setText("send", label);
     setText("e-confirm", "");
     $("send").disabled = false;
     $("overlay").classList.add("show");
     $("send").focus();
   }
-  function closeConfirm() { $("overlay").classList.remove("show"); pending = null; }
+  function closeConfirm() { $("overlay").classList.remove("show"); pending = null; confirmGo = null; }
 
   function send() {
     if (!pending) return;
@@ -987,6 +1053,150 @@
     return el("div", { cls: "tbl" }, [t]);
   }
 
+  // ---------- 쿠폰 (280 §4) ----------
+  var CP_ALPHA = /^[A-Z0-9]{4,20}$/;
+  // 서버 정규화(280 §3-2)와 같은 규칙: NFKC, 공백·하이픈 무리·밑줄 빼기, 대문자
+  function cpNormalize(v) { return v.normalize("NFKC").replace(/[\s\-‐-―−ーｰ_]/g, "").toUpperCase(); }
+  // 자동 코드 길이(12자)만 4자마다 하이픈 (서버 CouponCodes.display와 같다)
+  function cpShow(code) { code = String(code); return code.length === 12 ? code.replace(/(.{4})(?=.)/g, "$1-") : code; }
+  function localSec(v) {
+    if (!v) return 0;
+    var t = new Date(v).getTime();
+    return isNaN(t) ? null : Math.floor(t / 1000);
+  }
+  function setMade(code) { setText("cp-made", code ? cpShow(code) : ""); show("cp-made-box", !!code); }
+
+  // 서버 검사(280 §3-7)와 같은 규칙. 틀리면 null
+  function collectCoupon() {
+    var bad = false;
+    ["e-cp-code", "e-cp-memo", "e-cp-items", "e-cp-time", "e-cp-send"].forEach(function (id) { setText(id, ""); });
+    setMade("");
+    var c = { code: "" };
+    if (document.querySelector("input[name=cpcode]:checked").value === "manual") {
+      var code = cpNormalize($("cp-code").value);
+      if (!CP_ALPHA.test(code)) { setText("e-cp-code", "코드는 영문·숫자 4~20자 (하이픈·띄어쓰기 빼고)"); bad = true; }
+      c.code = code;
+    }
+    c.memo = $("cp-memo").value.trim();
+    if (c.memo.length > 100) { setText("e-cp-memo", "메모는 100자까지"); bad = true; }
+    var items = readItems(COUPON_ITEMS, "e-cp-items");
+    if (items === null) bad = true;
+    else if (!items.length) { setText("e-cp-items", "보상을 하나 이상 넣으세요"); bad = true; }
+    c.items = items || [];
+    c.starts = localSec($("cp-starts").value);
+    c.ends = localSec($("cp-ends").value);
+    if (c.starts === null || c.ends === null) { setText("e-cp-time", "시각을 다시 고르세요"); bad = true; }
+    else if (c.ends && c.ends <= (c.starts || Math.floor(Date.now() / 1000))) { setText("e-cp-time", "끝은 시작보다 뒤여야 합니다"); bad = true; }
+    c.max_uses = intIn($("cp-max").value, 0, 10000000);
+    if (c.max_uses === null) { setText("e-cp-time", "한도는 0 ~ 10,000,000 정수"); bad = true; }
+    return bad ? null : c;
+  }
+
+  function reviewCoupon() {
+    var c = collectCoupon();
+    if (!c) return;
+    pending = c;
+    var dl = $("summary");
+    dl.textContent = "";
+    function pair(k, v) { dl.appendChild(el("dt", { text: k })); dl.appendChild(el("dd", { text: v })); }
+    pair("코드", c.code ? cpShow(c.code) + " (" + c.code + ")" : "자동으로 만듦 (12자)");
+    if (c.memo) pair("메모", c.memo);
+    pair("보상 (우편함으로, 30일)", c.items.map(itemText).join("\n"));
+    pair("기간", (c.starts ? when(c.starts) : "지금") + " ~ " + (c.ends ? when(c.ends) : "끝 없음"));
+    pair("전체 한도", c.max_uses ? num(c.max_uses) + "명" : "없음");
+    pair("한 계정", "한 번만 (앱·웹 합쳐서)");
+    openConfirm("이 쿠폰을 만듭니다", "만들기", createCoupon);
+  }
+
+  function createCoupon() {
+    if (!pending) return;
+    var c = pending;
+    $("send").disabled = true;
+    $("cancel").disabled = true;
+    api("POST", "/admin/coupons", c).then(function (r) {
+      $("cancel").disabled = false;
+      if (r.ok && r.json) {
+        closeConfirm();
+        setMade(r.json.code);
+        loaded.coupons = true;
+        loadCoupons();
+      } else {
+        $("send").disabled = false;
+        setText("e-confirm", r.status === 409 ? "이미 있는 코드입니다" : errText(r));
+      }
+    });
+  }
+
+  function copyCoupon() {
+    var t = $("cp-made").textContent;
+    if (!t) return;
+    var done = function () { setText("cp-copy", "복사함"); setTimeout(function () { setText("cp-copy", "코드 복사"); }, 1500); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(done, selectMade);
+    } else {
+      selectMade();
+    }
+  }
+  function selectMade() {
+    var range = document.createRange();
+    range.selectNodeContents($("cp-made"));
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  // 상태 (280 §4): 꺼짐 > 예정 > 끝남 > 한도 참 > 켜짐
+  function couponState(c, now) {
+    if (!c.active) return ["꺼짐", "pill"];
+    if (now < c.starts) return ["예정", "pill soon"];
+    if (c.ends && now >= c.ends) return ["끝남", "pill"];
+    if (c.max_uses && c.used >= c.max_uses) return ["한도 참", "pill all"];
+    return ["켜짐", "pill on"];
+  }
+
+  function loadCoupons() {
+    setText("e-cp-list", "");
+    $("cp-reload").disabled = true;
+    var list = $("cp-list");
+    if (!list.children.length) list.appendChild(el("p", { cls: "empty", text: "불러오는 중…" }));
+    api("GET", "/admin/coupons").then(function (r) {
+      $("cp-reload").disabled = false;
+      list.textContent = "";
+      if (!r.ok) { setText("e-cp-list", errText(r)); return; }
+      var cs = (r.json && r.json.coupons) || [];
+      var now = (r.json && r.json.now) || Math.floor(Date.now() / 1000);
+      if (!cs.length) { list.appendChild(el("p", { cls: "empty", text: "만든 쿠폰이 없습니다." })); return; }
+      cs.forEach(function (c) {
+        var items = parse(c.items);
+        var st = couponState(c, now);
+        var btn = el("button", { type: "button", cls: c.active ? "danger small" : "small", text: c.active ? "끄기" : "켜기" });
+        btn.addEventListener("click", function () { toggleCoupon(c, btn); });
+        list.appendChild(el("div", { cls: "mail" }, [
+          el("div", { cls: "body" }, [
+            el("div", { cls: "title" }, [el("span", { cls: st[1], text: st[0] }), el("span", { cls: "code", text: cpShow(c.code) }),
+              c.memo ? el("span", { cls: "muted", text: " · " + c.memo }) : null]),
+            el("div", { text: Array.isArray(items) && items.length ? items.map(itemText).join(", ") : "–" }),
+            el("div", { cls: "meta", text: "사용 " + num(c.used) + " / " + (c.max_uses ? num(c.max_uses) : "∞")
+              + " · " + when(c.starts) + " ~ " + (c.ends ? when(c.ends) : "끝 없음") + " · " + c.id + " · 만듦 " + when(c.created) })
+          ]),
+          btn
+        ]));
+      });
+    });
+  }
+
+  function toggleCoupon(c, btn) {
+    var on = !c.active;
+    var msg = on ? cpShow(c.code) + " 쿠폰을 다시 켭니다."
+      : cpShow(c.code) + " 쿠폰을 끕니다. 이제부터 아무도 못 씁니다 (이미 받은 보상은 그대로, 다시 켤 수 있음).";
+    if (!confirm(msg)) return;
+    btn.disabled = true;
+    api("POST", "/admin/coupons/" + encodeURIComponent(c.id) + "/active", { active: on }).then(function (r) {
+      if (!r.ok) { btn.disabled = false; setText("e-cp-list", c.id + " 바꾸기 실패 — " + errText(r)); return; }
+      loadCoupons();
+    });
+  }
+
   // ---------- 시작 ----------
   function start() {
     var wanted = tabFromHash(); // 토큰 조각보다 먼저 읽는다 (토큰 조각이면 null)
@@ -1001,7 +1211,8 @@
       opt = r.json;
       setStatus("연결됨 · " + location.host);
       buildTexts();
-      itemCount();
+      itemCount(MAIL_ITEMS);
+      itemCount(COUPON_ITEMS);
       show("tabs", true);
       openTab(wanted || storedTab() || "compose");
     });
@@ -1031,9 +1242,16 @@
         if (current === "stats" && lastStats) drawStats(lastStats);
       }, 150);
     });
-    $("additem").addEventListener("click", addItem);
+    $("additem").addEventListener("click", function () { addItem(MAIL_ITEMS); });
     $("review").addEventListener("click", review);
-    $("send").addEventListener("click", send);
+    $("send").addEventListener("click", function () { if (confirmGo) confirmGo(); });
+    $("cp-additem").addEventListener("click", function () { addItem(COUPON_ITEMS); });
+    $("cp-review").addEventListener("click", reviewCoupon);
+    $("cp-reload").addEventListener("click", loadCoupons);
+    $("cp-copy").addEventListener("click", copyCoupon);
+    Array.prototype.forEach.call(document.querySelectorAll("input[name=cpcode]"), function (r) {
+      r.addEventListener("change", function () { show("cp-code", document.querySelector("input[name=cpcode]:checked").value === "manual"); });
+    });
     $("cancel").addEventListener("click", closeConfirm);
     $("reload").addEventListener("click", loadList);
     $("goto-sent").addEventListener("click", function () { openTab("sent"); });

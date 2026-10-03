@@ -124,7 +124,7 @@ SQL
   ready && ok "새 DB로 준비" || bad "새 DB로 준비 안 됨"
   local tables
   tables=$(tq "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
-  check "서버가 빈 DB에 표를 모두 만듦" "$tables" "18"
+  check "서버가 빈 DB에 표를 모두 만듦" "$tables" "20"
   check "새 DB 계정 0 (데이터 안 옮김)" "$(tq "SELECT count(*) FROM accounts")" "0"
   local jdbc
   jdbc=$(tq "SELECT count(*) FROM pg_stat_ssl s JOIN pg_stat_activity a USING (pid) WHERE a.application_name='PostgreSQL JDBC Driver' AND s.ssl")

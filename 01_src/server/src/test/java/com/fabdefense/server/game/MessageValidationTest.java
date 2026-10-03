@@ -181,6 +181,19 @@ class MessageValidationTest {
         bad("{'t':'meta','id':4,'op':'mail_claim','mail':3}");
     }
 
+    /** 280 §3-5: 쿠폰 요청 — code 글자 1~64자 */
+    @Test
+    void couponOp() throws Exception {
+        var op = MetaOp.parse(j("{'t':'meta','id':1,'op':'coupon','code':'fab-fab 2026'}"));
+        assertEquals("coupon", op.op());
+        assertEquals("fab-fab 2026", op.name());
+        MetaOp.parse(j("{'t':'meta','id':2,'op':'coupon','code':'" + "a".repeat(64) + "'}"));
+        bad("{'t':'meta','id':3,'op':'coupon'}");
+        bad("{'t':'meta','id':3,'op':'coupon','code':''}");
+        bad("{'t':'meta','id':3,'op':'coupon','code':7}");
+        bad("{'t':'meta','id':3,'op':'coupon','code':'" + "a".repeat(65) + "'}");
+    }
+
     /** 244 §4-1: link의 선택 값 auth_code (애플만, 1024자 이하, 빈 글자 = 없음) */
     @Test
     void authLinkAuthCode() throws BadRequest {

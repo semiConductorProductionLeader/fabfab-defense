@@ -103,3 +103,8 @@ ads:
   ssv-keys-url: https://www.gstatic.com/admob/reward/verifier-keys.json
   # 이보다 오래된 ad_views 줄을 매일 지운다
   retention-days: ${ADS_RETENTION_DAYS:30}
+coupon:
+  # 웹 쿠폰 쪽 요청 POST /coupon/redeem (280 §3-6). 끄면 404 (앱 meta coupon은 그대로)
+  web-enabled: ${COUPON_WEB_ENABLED:true}
+  # CORS로 받는 출처 (쉼표). 사이트 factoryjamgames.com
+  web-origins: ${COUPON_WEB_ORIGINS:https://factoryjamgames.com,https://www.factoryjamgames.com}

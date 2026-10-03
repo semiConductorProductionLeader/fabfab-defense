@@ -85,6 +85,11 @@ public final class MailAdmin {
         return JSON.writeValueAsString(t);
     }
 
+    /** 항목 목록 검사·정리 (쿠폰도 같이 쓴다, 280 §3-7). 0~MAX_ITEMS개 */
+    public static String parseItems(JsonNode list, MetaData d) throws Invalid {
+        return items(list, d);
+    }
+
     private static String items(JsonNode list, MetaData d) throws Invalid {
         if (list == null || !list.isArray() || list.size() > MAX_ITEMS) {
             throw new Invalid("items");

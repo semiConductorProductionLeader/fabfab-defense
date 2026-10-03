@@ -21,7 +21,7 @@
 
 ## 1. 지금 확인한 것 (코드는 이미 됨)
 - 서버는 `DB_URL`·`DB_USER`·`DB_PASSWORD`만 본다 (`application-prod.yml`, 181 §6). 주소·포트·DB 이름·`sslmode`는 모두 `DB_URL` 안: `jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require`. PostgreSQL JDBC 드라이버는 이미 실행 의존성. **서버 코드는 바꾸지 않는다.**
-- **스키마는 서버가 켜질 때 만든다:** 마이그레이션 도구(Flyway 등)는 없고, 저장소 빈의 생성자(`JdbcAccountStore`·`JdbcClusterStore`·`AdViewStore`·`PlayEventStore`)가 `CREATE TABLE IF NOT EXISTS`·`CREATE INDEX IF NOT EXISTS`·`ALTER TABLE … ADD COLUMN IF NOT EXISTS`를 차례로 실행한다. 빈 DB면 표 18개(`accounts`·`profiles`·`purchases`·`mails`·`identities`·`account_keys`·`match_audits`·`match_queue`·`cluster_nodes` 등)가 생기고, 이미 있으면 그대로 쓴다. 실패하면 서버가 뜨지 않아 `/readyz`가 200이 되지 않는다.
+- **스키마는 서버가 켜질 때 만든다:** 마이그레이션 도구(Flyway 등)는 없고, 저장소 빈의 생성자(`JdbcAccountStore`·`JdbcClusterStore`·`AdViewStore`·`PlayEventStore`)가 `CREATE TABLE IF NOT EXISTS`·`CREATE INDEX IF NOT EXISTS`·`ALTER TABLE … ADD COLUMN IF NOT EXISTS`를 차례로 실행한다. 빈 DB면 표 18개(280 쿠폰 뒤로는 20개 — `coupons`·`coupon_redemptions`, `switch_db_check.sh`도 20)(`accounts`·`profiles`·`purchases`·`mails`·`identities`·`account_keys`·`match_audits`·`match_queue`·`cluster_nodes` 등)가 생기고, 이미 있으면 그대로 쓴다. 실패하면 서버가 뜨지 않아 `/readyz`가 200이 되지 않는다.
   - 그래서 새 DB에 필요한 것은 **붙는 사용자가 `public` 스키마에 표를 만들 수 있는 것**뿐이다. Lightsail 마스터 사용자로 마스터 DB(`fabdefense`, 그 사용자가 소유자)에 붙으면 된다 (PostgreSQL 15부터 `public`의 CREATE는 DB 소유자만 — 소유자이므로 됨). 스크립트가 미리 `has_schema_privilege`로 본다.
   - 리허설(§6)에서 슈퍼유저가 아닌 소유자 사용자 + 빈 DB로 서버가 표 18개를 만들고 뜨는 것을 17·16 둘 다 확인.
 - 노드 compose: `db`는 `local-db` 프로필에만, `server`는 `db`에 `required: false` (238 §12). `.env`의 `COMPOSE_PROFILES=local-db` 줄을 지우면 `db`를 띄우지 않고 기다리지도 않는다.

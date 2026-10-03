@@ -6,7 +6,7 @@
 - listing_<lang>.md: 앱 이름 ≤30자, 짧은 설명 ≤80자, 자세한 설명 ≤4000자, 출시 노트 ≤500자 (비어 있으면 안 됨)
 - icon_512.png 512×512, feature_<lang>.png 1024×500
 - screens/<lang>/: 2~8장, 모두 1080×1920 (Play 폰 비율 제한 2:1 이하)
-- privacy_policy.html·terms.html·refund_policy.html·delete_account.html: 세 언어 절이 있다 (CONTACT_EMAIL·[[자리표시]]는 경고만, 223 §3)
+- privacy_policy.html·terms.html·refund_policy.html·delete_account.html·coupon.html: 세 언어 절이 있다 (CONTACT_EMAIL·[[자리표시]]는 경고만, 223 §3)
 - 세 쪽 맨 아래 사업자 정보(id="biz")의 사업자 줄이 모두 같다 (주소를 바꿀 때 한 쪽만 고치지 않게)
 - app_store_guide.md (앱 스토어, 구현사항 270 §2): 언어 절(`## ko —` …)마다 이름 2~30자, 부제 ≤30자, 프로모션 텍스트 ≤170자,
   설명 ≤4000자, 키워드 ≤100자(쉼표 구분·공백 없음·겹침 없음·이름 단어를 품지 않음), 이 버전의 새로운 기능 ≤4000자.
@@ -24,8 +24,8 @@ from PIL import Image
 LANGS = ["ko", "en", "ja"]
 LIMITS = {"앱 이름": 30, "짧은 설명": 80, "자세한 설명": 4000, "출시 노트": 500}
 SCREEN = (1080, 1920)
-## 사이트에 올리는 법적 고지 쪽 (publish_site.sh: /privacy/ /terms/ /refund/ /delete/ — 240 §4)
-PAGES = ["privacy_policy.html", "terms.html", "refund_policy.html", "delete_account.html"]
+## 사이트에 올리는 쪽 (publish_site.sh: /privacy/ /terms/ /refund/ /delete/ — 240 §4, /coupon/ — 280 §6)
+PAGES = ["privacy_policy.html", "terms.html", "refund_policy.html", "delete_account.html", "coupon.html"]
 ## 앱 스토어 칸 (270 §2): (최소, 최대) 글자
 APPLE_LIMITS = {"이름": (2, 30), "부제": (0, 30), "프로모션 텍스트": (0, 170), "설명": (10, 4000),
                 "키워드": (1, 100), "이 버전의 새로운 기능": (1, 4000)}

@@ -1,6 +1,7 @@
 package com.fabdefense.server.store;
 
 import com.fabdefense.server.ads.AdViewStore;
+import com.fabdefense.server.coupon.CouponStore;
 import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.telemetry.PlayEventStore;
 import java.sql.PreparedStatement;
@@ -81,6 +82,8 @@ public final class JdbcAccountStore implements AccountStore {
         PlayEventStore.createSchema(jdbc);
         // 광고 확인 기록 (264 §7-3): 계정 삭제가 지우므로 여기서도 만든다
         AdViewStore.createSchema(jdbc);
+        // 쿠폰 (280 §3-1): 계정 삭제가 사용 기록을 지우므로 여기서도 만든다
+        CouponStore.createSchema(jdbc);
     }
 
     @Override
@@ -113,6 +116,7 @@ public final class JdbcAccountStore implements AccountStore {
             jdbc.update("DELETE FROM auth_pending WHERE account_id = ? OR target = ?", id, id);
             jdbc.update("DELETE FROM play_events WHERE account_id = ?", id);
             jdbc.update("DELETE FROM ad_views WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM coupon_redemptions WHERE account_id = ?", id);
             // 구매 기록은 법령 기간 보관 — 누구 것인지만 지운다 (방침 §4)
             jdbc.update("UPDATE purchases SET account_id = ? WHERE account_id = ?", DELETED_ACCOUNT, id);
             jdbc.update("INSERT INTO deleted_accounts (id, at) VALUES (?, ?)", id, now);

@@ -9,6 +9,7 @@ extends Overlay
 ## 계정 삭제 줄 (240 §3-3): 서버 모드일 때만. 계정 ID(앱 밖 삭제 요청에 적는 값) + 계정 삭제 버튼
 ## 로그아웃 (252 §3-3): 삭제 줄 안, 구글·애플을 붙인 계정일 때만 (ID · 로그아웃 · 삭제 세 칸)
 ## 내 이름 줄 (272 §4-5): 맨 위 — 닉네임 + 바꾸기 버튼. 창이 NICK_ROW만큼 커진다
+## 쿠폰 줄 (280 §5-2): 서버 모드이고 iOS가 아닐 때만, 패치노트 줄 아래 — 코드 칸 + 받기. 창이 COUPON_ROW만큼 커진다
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -27,6 +28,8 @@ signal logout_requested
 
 ## 이름 바꾸기 창을 열어 달라 (272 §4-5)
 signal nickname_requested
+## 쿠폰 받기를 눌렀다 (280 §5-2). code = 칸 글 그대로
+signal coupon_requested(code: String)
 
 ## 내 이름 줄 높이 (272 §4-5)
 const NICK_ROW := 120
@@ -34,6 +37,10 @@ const NICK_ROW := 120
 const ACCOUNT_ROW := 120
 ## 계정 삭제 줄이 있을 때 더하는 높이
 const DELETE_ROW := 110
+## 쿠폰 줄이 있을 때 더하는 높이 (280 §5-2)
+const COUPON_ROW := 110
+## 쿠폰 칸 최대 글자 (하이픈 넣은 코드도 들어가게)
+const COUPON_MAX_LEN := 32
 ## 계정 삭제 버튼 글자 색 (위험 동작)
 const DANGER_COLOR := Color(0.85, 0.2, 0.2)
 
@@ -70,6 +77,9 @@ var account_id_label: Label
 var delete_button: Button
 ## 로그아웃 (삭제 줄이 없으면 null, 연결된 계정이 아니면 숨김)
 var logout_button: Button
+## 쿠폰 줄 (없으면 null, 280 §5-2)
+var coupon_edit: LineEdit
+var coupon_button: Button
 ## 주소 열기 (테스트가 바꾼다)
 var open_url: Callable = func(url: String) -> void: OS.shell_open(url)
 
@@ -80,7 +90,10 @@ func setup(p_ctx: MetaContext) -> void:
 	var extra := 0 if providers.is_empty() else ACCOUNT_ROW
 	var deletable := ctx.can_delete_account()
 	var del_h := DELETE_ROW if deletable else 0
-	build_panel(Vector2(90, 345 - (NICK_ROW + extra + del_h) / 2), Vector2(900, NICK_ROW + 1180 + extra + del_h), tr("SETTINGS"))
+	var coupon_h := COUPON_ROW if ctx.can_redeem_coupon() else 0
+	# 아래 줄들(약관·삭제·라이선스)은 쿠폰 줄만큼 내려간다: extra에 더해 같이 민다
+	build_panel(Vector2(90, 345 - (NICK_ROW + extra + coupon_h + del_h) / 2),
+			Vector2(900, NICK_ROW + 1180 + extra + coupon_h + del_h), tr("SETTINGS"))
 	_build_nick_row()
 	var l := UiKit.label(panel, Vector2(30, NICK_ROW + 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
@@ -114,6 +127,9 @@ func setup(p_ctx: MetaContext) -> void:
 	if restorable:
 		restore_button = UiKit.button(panel, Vector2(460, NICK_ROW + 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
 		restore_button.pressed.connect(func() -> void: restore_requested.emit())
+	if coupon_h > 0:
+		_build_coupon_row(NICK_ROW + 950 + extra)
+	extra += coupon_h
 	var li := 0
 	for k: String in LEGAL_PAGES:
 		var b := UiKit.button(panel, Vector2(30 + li * 285, NICK_ROW + 950 + extra), Vector2(270, 90), tr(k), 30)
@@ -149,6 +165,42 @@ func _build_nick_row() -> void:
 	nick_tag = NameTag.make(panel, Vector2(200, 130), Vector2(410, 90), 38, false, HORIZONTAL_ALIGNMENT_LEFT)
 	nick_button = UiKit.button(panel, Vector2(630, 135), Vector2(240, 80), tr("NICK_CHANGE"), 34)
 	nick_button.pressed.connect(func() -> void: nickname_requested.emit())
+
+
+## 쿠폰 줄 (280 §5-2): 코드 칸 590×90 + 받기 젤리 버튼 240×90 (이름 줄 바꾸기 버튼과 같은 칸). 엔터도 받기
+func _build_coupon_row(y: float) -> void:
+	coupon_edit = LineEdit.new()
+	coupon_edit.position = Vector2(30, y)
+	coupon_edit.size = Vector2(590, 90)
+	coupon_edit.max_length = COUPON_MAX_LEN
+	coupon_edit.placeholder_text = tr("COUPON_CODE")
+	coupon_edit.add_theme_font_size_override("font_size", UiTheme.fs(34))
+	coupon_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
+	panel.add_child(coupon_edit)
+	coupon_button = UiKit.button(panel, Vector2(630, y), Vector2(240, 90), tr("COUPON_REDEEM"), 34)
+	coupon_button.pressed.connect(_on_coupon)
+	coupon_edit.text_submitted.connect(func(_t: String) -> void: _on_coupon())
+
+
+func _on_coupon() -> void:
+	if coupon_button.disabled:
+		return
+	coupon_requested.emit(coupon_edit.text)
+
+
+## 받는 동안 버튼을 막는다 (로비가 부른다)
+func set_coupon_busy(on: bool) -> void:
+	if coupon_button != null:
+		coupon_button.disabled = on
+
+
+## 쿠폰 답이 왔다: 버튼을 풀고, 성공이면 칸을 비운다
+func coupon_finished(ok: bool) -> void:
+	if coupon_button == null:
+		return
+	coupon_button.disabled = false
+	if ok:
+		coupon_edit.text = ""
 
 
 func refresh() -> void:

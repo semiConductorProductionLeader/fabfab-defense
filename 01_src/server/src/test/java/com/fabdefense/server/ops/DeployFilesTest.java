@@ -151,6 +151,7 @@ class DeployFilesTest {
         assertTrue(caddy.contains("handle /healthz {"));
         assertTrue(caddy.contains("handle /iap/apple/notifications {"), "애플 서버 알림 (246)");
         assertTrue(caddy.contains("handle /ads/admob/ssv {"), "AdMob 서버 측 확인 (264 §7-6)");
+        assertTrue(caddy.contains("handle /coupon/redeem {"), "웹 쿠폰 (280 §3-6)");
         for (String env : new String[] {"prod.env.example", "node/node.env.example"}) {
             String e = read(DEPLOY.resolve(env));
             assertTrue(e.contains("\nADS_SSV_MODE=log\n"), env);
