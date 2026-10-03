@@ -115,7 +115,7 @@ Contact: rlaxodn5235@gmail.com
 
 | 기기 칸 | 크기 | 파일 |
 |---|---|---|
-| iPhone 6.9" 디스플레이 | 1320×2868 | `screens_ios/iphone/<lang>/01_title.png` … `05_shop.png` |
+| iPhone 6.5" 디스플레이 | 1242×2688 (개발자 요청 2026-10-03) | `screens_ios/iphone/<lang>/01_title.png` … `05_shop.png` |
 | iPad 13" 디스플레이 | 2064×2752 | `screens_ios/ipad/<lang>/01_title.png` … `05_shop.png` |
 
 - 다시 만들기: `01_src/client/tools/store_screens.sh --ios [ko en ja]` (270 §3). 작은 기기 칸(6.5"·11" 등)은 애플이 큰 칸에서 줄여 쓰므로 비워 둔다.

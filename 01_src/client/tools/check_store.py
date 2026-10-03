@@ -11,7 +11,7 @@
 - app_store_guide.md (앱 스토어, 구현사항 270 §2): 언어 절(`## ko —` …)마다 이름 2~30자, 부제 ≤30자, 프로모션 텍스트 ≤170자,
   설명 ≤4000자, 키워드 ≤100자(쉼표 구분·공백 없음·겹침 없음·이름 단어를 품지 않음), 이 버전의 새로운 기능 ≤4000자.
   다른 플랫폼 이름(구글·안드로이드·Play 스토어 …)이 없다 (지침 2.3.10)
-- screens_ios/iphone/<lang>/ 1320×2868(또는 1290×2796), screens_ios/ipad/<lang>/ 2064×2752(또는 2048×2732), 1~10장
+- screens_ios/iphone/<lang>/ 1242×2688 (6.5", 개발자 요청), screens_ios/ipad/<lang>/ 2064×2752(또는 2048×2732), 1~10장
 - iap_review/<상품 id>.png 8장 (640×920 이상)
 문제가 있으면 모두 적고 종료 코드 1. `--counts`면 앱 스토어 칸 글자 수 표(마크다운)만 찍는다.
 """
@@ -32,7 +32,7 @@ APPLE_LIMITS = {"이름": (2, 30), "부제": (0, 30), "프로모션 텍스트": 
 APPLE_ONE_LINE = ("이름", "부제", "키워드")
 ## 다른 플랫폼 이름 (App Store 심사 지침 2.3.10)
 OTHER_PLATFORM = re.compile(r"google|android|play\s*store|구글|안드로이드|플레이\s*스토어|グーグル|アンドロイド|プレイストア", re.I)
-IOS_SCREENS = {"iphone": [(1320, 2868), (1290, 2796)], "ipad": [(2064, 2752), (2048, 2732)]}
+IOS_SCREENS = {"iphone": [(1242, 2688)], "ipad": [(2064, 2752), (2048, 2732)]}
 IAP_IDS = ["starter_pack", "diamonds_s", "diamonds_m", "diamonds_l", "diamonds_xl", "diamonds_xxl", "ad_free", "pass_premium"]
 
 

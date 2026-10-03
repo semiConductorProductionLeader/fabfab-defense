@@ -617,7 +617,8 @@ func _show_lobby() -> void:
 		c.profile.settings["start_login_done"] = true
 		app.boot(PackedStringArray(["--server=" + CAPTURE_SERVER]))
 	else:
-		app.boot(PackedStringArray())
+		# 빈 --server=: 개발 주소 파일(dev_server.txt, 휴대폰 시험용)이 있어도 서버 없이 — 없으면 "서버에 연결할 수 없습니다"가 찍힌다
+		app.boot(PackedStringArray(["--server="]))
 	if _no_guide:
 		c.finish_guide()
 	# 패치노트 창은 기본으로 띄우지 않는다 (탭을 가림, 183 §6). 찍으려면 --patch-notes

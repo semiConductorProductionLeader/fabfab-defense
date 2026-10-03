@@ -2,7 +2,7 @@
 # 스토어 스크린샷 (구현사항 147 §4, 앱 스토어 270 §3): 언어마다 5장
 # capture_match.gd를 창 모드로 세 번 띄운다 (전투 탭+판+타이틀 / 유닛 상세 / 상점). 실제 프로필은 건드리지 않는다.
 # 사용: tools/store_screens.sh [ko en ja]        → 플레이 1080×1920 → 01_src/store/screens/<lang>/ (기본, 전과 같다)
-#       tools/store_screens.sh --ios [ko en ja]  → 앱 스토어 아이폰 6.9" 1320×2868 → 01_src/store/screens_ios/iphone/<lang>/
+#       tools/store_screens.sh --ios [ko en ja]  → 앱 스토어 아이폰 6.5" 1242×2688 → 01_src/store/screens_ios/iphone/<lang>/
 #                                                   아이패드 13" 2064×2752 → 01_src/store/screens_ios/ipad/<lang>/
 # 환경 변수 (--ios가 쓰는 것, 따로도 쓸 수 있다):
 #   SIZE=WxH    캡처 창 크기 (기본 1080x1920). 다르면 capture_match.gd --window=WxH (화면보다 큰 창은 테두리 없이)
@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 if [ "${1:-}" = "--ios" ]; then
 	shift
 	IOS="$(cd .. && pwd)/store/screens_ios"
-	SIZE=1320x2868 PAD_TO="" DEST="$IOS/iphone" "$0" "$@"
+	SIZE=1242x2688 PAD_TO="" DEST="$IOS/iphone" "$0" "$@"
 	# 아이패드(3:4): 게임은 9:16을 높이에 맞추고 좌우 여백(keep_width) → 9:16 1548×2752로 찍고 양옆을 채워 2064×2752
 	SIZE=1548x2752 PAD_TO=2064x2752 DEST="$IOS/ipad" "$0" "$@"
 	exit 0
