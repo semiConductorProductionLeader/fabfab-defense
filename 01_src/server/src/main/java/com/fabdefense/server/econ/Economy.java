@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -596,6 +597,7 @@ public final class Economy {
         m.put("season", season);
         m.put("items", r.items());
         m.put("doubled", doubled);
+        m.put("double_cards", r.doubleCards());
         return JSON.writeValueAsString(m);
     }
 
@@ -672,9 +674,11 @@ public final class Economy {
         MetaRules.applyReward(p, data, t, b, false);
         List<Map<String, Object>> items = new ArrayList<>(MetaRules.pickCards(data, g.cards(), g.used(), rng));
         MetaRules.grantCards(p, items);
+        // 266 §4: 광고 보상 2배의 보너스 카드는 상자 아이템을 붙이기 전에 판 카드로 정한다
+        List<Map<String, Object>> doubleCards = MetaRules.doubleCards(data, items);
         List<Map<String, Object>> box = MetaRules.firstWinItems(p, data, g.win(), day(t), rng);
         items.addAll(box);
-        return b.withItems(items, !box.isEmpty());
+        return b.withItems(items, !box.isEmpty()).withDoubleCards(doubleCards);
     }
 
     /** 포기 보상의 최소 깬 웨이브 (클라이언트 MatchScreen.FORFEIT_MIN_CLEARED) */
@@ -869,7 +873,11 @@ public final class Economy {
             Loaded l = load(account);
             ProfileDoc p = l.doc();
             long gold = rw.path("gold").asLong(0) + rw.path("doubled").asLong(0);
-            for (JsonNode it : rw.path("items")) {
+            // 266 §4: 광고 보상 2배로 더 준 카드(doubled_items)도 뺀다
+            List<JsonNode> given = new ArrayList<>();
+            rw.path("items").forEach(given::add);
+            rw.path("doubled_items").forEach(given::add);
+            for (JsonNode it : given) {
                 long n = it.path("amount").asLong(0);
                 switch (it.path("kind").asString("")) {
                     case "gold" -> gold += n;
@@ -979,7 +987,10 @@ public final class Economy {
 
     static final long MAIL_DAYS = 30;
 
-    /** 광고 2배 (37 §4): 보상이 있고 골드 > 0, 한 번만 (두 번째는 같은 값으로 ok, 지급 없음) */
+    /**
+     * 광고 보상 2배 (37 §4, 266 §4): 보상이 있고 골드 > 0, 한 번만 (두 번째는 같은 값으로 ok, 지급 없음), 하루 횟수 안.
+     * 골드 한 번 더 + 판 카드 전부 한 번 더 (지급 때 정해 둔 doubleCards)
+     */
     private Map<String, Object> doubleReward(String account, MetaOp op) {
         MatchBook.Entry e = book.get(op.matchId());
         int seat = e == null ? -1 : e.seatOf(account);
@@ -989,17 +1000,21 @@ public final class Economy {
         MatchBook.Seat s = e.seats[seat];
         String day = day(nowSec());
         long[] extraGold = {0};
+        List<List<Map<String, Object>>> extraCards = new ArrayList<>(List.of(List.of()));
         Map<String, Object> reply = locked(account, op.id(), p -> {
             // 재생 줄이 DB의 진실 (248 §11-1): 다른 노드가 되돌리거나 보류를 지급했을 수 있다 — 메모리 자리만 믿지 않는다
             AccountStore.Audit row = store.audit(e.id, seat);
             String st = row == null ? "" : row.status();
             synchronized (e) {
                 if (s.doubled != null) {
-                    return Outcome.same(Map.of("reward", s.doubled.toMap(), "items", List.of()));
+                    return Outcome.same(Map.of("reward", s.doubled.toMap(), "items", s.doubled.items()));
                 }
                 long base = s.reward == null ? 0 : s.reward.gold();
+                List<Map<String, Object>> cards = s.reward == null ? List.of() : s.reward.doubleCards();
                 if (s.reward == null && st.equals("granted")) {
-                    base = JSON.readTree(row.reward()).path("gold").asLong(0);
+                    JsonNode rw = JSON.readTree(row.reward());
+                    base = rw.path("gold").asLong(0);
+                    cards = cardsOf(rw.path("double_cards"));  // 옛 줄은 없음 = 골드만
                 }
                 if (base <= 0 || s.revoked || st.equals("revoked") || st.equals("rejected") || st.equals("held")
                         || (st.equals("error") && s.reward == null)) {
@@ -1016,30 +1031,60 @@ public final class Economy {
                 if (!p.adFree && !adGate.claim(account, "double_reward", op.nonce())) {
                     return Outcome.fail("AD_USED");
                 }
-                MetaRules.Reward extra = new MetaRules.Reward(base, 0);
+                MetaRules.Reward extra = new MetaRules.Reward(base, 0, 0, cards, false);
                 MetaRules.applyReward(p, data, nowSec(), extra, false);
+                MetaRules.grantCards(p, cards);
                 s.doubled = extra;
                 extraGold[0] = extra.gold();
+                extraCards.set(0, extra.items());
             }
-            // 계정 잠금 안에서 적는다: 되돌리기(같은 잠금)가 이 골드를 놓치지 않게 (최종 리뷰 C1)
-            noteDoubled(e.id, seat, extraGold[0]);
-            return Outcome.ok(Map.of("reward", new MetaRules.Reward(extraGold[0], 0).toMap(), "items", List.of()));
+            // 계정 잠금 안에서 적는다: 되돌리기(같은 잠금)가 이 골드·카드를 놓치지 않게 (최종 리뷰 C1)
+            noteDoubled(e.id, seat, extraGold[0], extraCards.get(0));
+            return Outcome.ok(Map.of("reward", new MetaRules.Reward(extraGold[0], 0, 0, extraCards.get(0), false).toMap(),
+                    "items", extraCards.get(0)));
         });
         return reply;
     }
 
-    /** 2배로 더 준 골드를 재생 줄에 적는다 (224 §5: 되돌리기 대상) */
-    private void noteDoubled(String matchId, int seat, long gold) {
+    /** 2배로 더 준 골드·카드를 재생 줄에 적는다 (224 §5, 266 §4: 되돌리기 대상) */
+    private void noteDoubled(String matchId, int seat, long gold, List<Map<String, Object>> cards) {
         AccountStore.Audit a = store.audit(matchId, seat);
         if (a == null) {
             return;
         }
         ObjectNode rw = (ObjectNode) JSON.readTree(a.reward());
         rw.put("doubled", rw.path("doubled").asLong(0) + gold);
+        if (!cards.isEmpty()) {
+            ArrayNode di = rw.has("doubled_items") && rw.get("doubled_items").isArray()
+                    ? (ArrayNode) rw.get("doubled_items") : rw.putArray("doubled_items");
+            for (Map<String, Object> it : cards) {
+                di.add(JSON.valueToTree(it));
+            }
+        }
         if (!store.updateAudit(matchId, seat, a.status(), a.status(), a.reason(), JSON.writeValueAsString(rw),
                 a.attempts(), a.notBefore(), false, nowMs.getAsLong())) {
             log.warn("audit {} seat {} doubled gold not noted (status changed)", matchId, seat);
         }
+    }
+
+    /** 재생 줄의 카드 목록(JSON) → 지급 모양 {kind: cards, amount(Long), unit_id}. 배열이 아니면 빈 목록 */
+    static List<Map<String, Object>> cardsOf(JsonNode arr) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (arr == null || !arr.isArray()) {
+            return out;
+        }
+        for (JsonNode it : arr) {
+            String id = it.path("unit_id").asString("");
+            long n = it.path("amount").asLong(0);
+            if (it.path("kind").asString("").equals("cards") && !id.isEmpty() && n > 0) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("kind", "cards");
+                m.put("amount", n);
+                m.put("unit_id", id);
+                out.add(m);
+            }
+        }
+        return out;
     }
 
     // ---- 계정 삭제 (240 §2-1) ----

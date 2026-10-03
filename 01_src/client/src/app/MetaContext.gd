@@ -756,19 +756,28 @@ func _local_cards(recording: Dictionary, result: Dictionary, forfeit: bool, rewa
 	var used: Array = units[seat] if seat < units.size() else []
 	var items := MatchRewards.pick_cards(meta, defs, MatchRewards.card_count(meta, result, coop, forfeit), used, rng)
 	MatchRewards.grant_cards(profile, items)
+	# 266 §3-2: 광고 보상 2배의 보너스 카드는 상자 아이템과 합치기 전에 판 카드로 정한다
+	reward["double_cards"] = MatchRewards.double_cards(defs, items)
 	var win: bool = not forfeit and result["outcome"] == SimConst.Outcome.WIN
 	var box := MatchRewards.first_win_items(profile, meta, defs, win, day(), rng)
 	reward["items"] = BoxOpener.merge(items + box, defs)
 	reward["first_win"] = not box.is_empty()
 
 
-## 광고 2배 지급 (광고는 이미 봤다). res.reward = {gold: 더 받은 골드}
+## 광고 보상 2배 지급 (광고는 이미 봤다, 266 §3-2): 골드 한 번 더 + 판 카드 전부 한 번 더.
+## res.reward = {gold: 더 받은 골드, xp: 0, items: 보너스 카드}, res.items = 보너스 카드. 하루 횟수를 넘으면 DENIED
 func double_reward(match_id: String, reward: Dictionary, cb: Callable) -> void:
 	if server == null:
+		if not Shop.ad_available(profile, meta, "double_reward", day()):
+			_reply(cb, false, {"code": "DENIED"})
+			return
 		Shop.grant_ad(profile, meta, defs, "double_reward", day(), rng)
 		var extra := MatchRewards.apply(profile, meta, now(), {"gold": reward["gold"], "xp": 0}, false)
+		var cards: Array = reward.get("double_cards", [])
+		MatchRewards.grant_cards(profile, cards)
+		extra["items"] = cards.duplicate(true)
 		save()
-		_reply(cb, true, {"reward": extra})
+		_reply(cb, true, {"reward": extra, "items": cards.duplicate(true)})
 		return
 	var args := {"kind": "double_reward", "match_id": match_id}
 	_put_nonce(args, "double_reward")

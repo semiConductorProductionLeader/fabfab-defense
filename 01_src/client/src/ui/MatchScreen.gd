@@ -833,6 +833,7 @@ func _grant_reward() -> void:
 	var rec := session.finalize_recording().to_dict()
 	var model := ResultRewardModel.new(ctx.estimate_reward(rec, result, forfeited))
 	model.ad_usable = ctx.ad_usable()
+	model.ads_left = LobbyModel.ad_left(ctx.profile, ctx.meta, "double_reward", ctx.day())  # 266 §3-3
 	model.pending = true
 	reward_model = model
 	ctx.match_reward(server_match_id, rec, result, forfeited, Callable(self, "_on_reward_done").bind(model))
@@ -860,11 +861,12 @@ func _open_items() -> void:
 		items_overlay.setup(ctx)
 		overlay_root.add_child(items_overlay)
 	var r: Dictionary = reward_model.reward
-	items_overlay.show_items(BoxOpener.merge(r.get("items", []), ctx.defs), "RESULT_ITEMS_TITLE",
+	# 266 §3-3: 광고 보상 2배로 더 받은 카드도 함께
+	items_overlay.show_items(BoxOpener.merge(r.get("items", []) + reward_model.extra_items, ctx.defs), "RESULT_ITEMS_TITLE",
 		"normal" if r.get("first_win", false) else "")
 
 
-## 광고 보고 2배: 판마다 한 번, 추가분은 골드만. 광고 제거 보유자는 광고 없이
+## 광고 보고 보상 2배: 판마다 한 번, 하루 5번, 추가분은 골드 + 판 카드 전부 (266). 광고 건너뛰기 보유자는 광고 없이
 func _on_double() -> void:
 	if reward_model == null or not reward_model.can_double() or _ad_waiting:
 		return
@@ -899,11 +901,14 @@ func _grant_double() -> void:
 func _on_double_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> void:
 	model.double_busy = false
 	if ok:
-		model.mark_doubled()
+		var rw: Dictionary = res.get("reward", {})
+		model.mark_doubled(rw.get("items", res.get("items", [])))
 	elif res.get("code") == "OFFLINE":
 		toast.show_text(tr("SERVER_UNREACHABLE"))
 	elif MetaContext.AD_SERVER_CODES.has(res.get("code")):
 		toast.show_text(tr("AD_CHECK_FAILED"))  # 서버 측 확인 거절 (264 §5-2)
+	# 266 §3-3: 받은 프로필 기준 남은 횟수 (서버 하루 기준이 달라 거절됐으면 "오늘 끝"으로)
+	model.ads_left = LobbyModel.ad_left(ctx.profile, ctx.meta, "double_reward", ctx.day())
 	if model == reward_model:
 		result_overlay.show_reward(model)
 

@@ -534,10 +534,13 @@ func test_server_double_reward_goes_to_server() -> void:
 	app.ctx.advance(0.016)
 	var m: Dictionary = _metas(mc).back()
 	assert_eq([m["op"], m["kind"], m["match_id"]], ["ad_reward", "double_reward", "S1"])
-	_reply(mc, true, {"reward": {"gold": 123, "xp": 0}}, 123)
+	var extra := [{"kind": "cards", "amount": 2, "unit_id": "silicon"}]
+	_reply(mc, true, {"reward": {"gold": 123, "xp": 0, "items": extra}, "items": extra}, 123)
 	assert_eq(app.ctx.profile.gold, g1 + 123)
 	assert_eq(s.result_overlay.double_button.text, tr("DOUBLED"))
 	assert_true(s.result_overlay.reward_gold_label.text.contains("246"))
+	assert_eq(s.reward_model.extra_items, extra, "266: 더 받은 카드")
+	assert_eq(s.result_overlay.reward_cards_label.text, tr("REWARD_CARDS").format({"n": 2}), "카드 줄에 보인다")
 
 
 func test_server_solo_forfeit_toasts_after_reply() -> void:

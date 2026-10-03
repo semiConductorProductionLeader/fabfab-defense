@@ -394,6 +394,7 @@ func _gold_xp(res: Dictionary) -> Dictionary:
 	var r: Dictionary = res["reward"].duplicate()
 	r.erase("items")
 	r.erase("first_win")
+	r.erase("double_cards")
 	return {"reward": r}
 
 
@@ -508,8 +509,56 @@ func test_local_double_reward() -> void:
 	var g := c.profile.gold
 	var got := []
 	c.double_reward("", {"gold": 70, "xp": 5}, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
-	assert_eq(got[0], [true, {"reward": {"gold": 70, "xp": 0}}])
+	assert_eq(got[0], [true, {"reward": {"gold": 70, "xp": 0, "items": []}, "items": []}])
 	assert_eq(c.profile.gold, g + 70)
+
+
+## 266 §3-2: 서버 없는 보상 2배 = 골드 + 판 카드 전부(유니크 포함) 한 번 더 (지급·저장), 하루 5번
+func test_local_double_reward_gives_match_cards_and_daily_limit() -> void:
+	var c := _ctx()
+	var used: Array = [c.defs.units_by_grade[0][0].id, c.defs.units_by_grade[3][0].id]
+	var result := {"outcome": SimConst.Outcome.LOSE_COUNTER, "wave_reached": 40, "fast_boss_kills": 0, "difficulty": 0,
+		"units": [used, []], "seat": 0}
+	var got := []
+	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append(res))
+	var reward: Dictionary = got[0]["reward"]
+	var want: Array = reward["items"]  # 진 판: items = 판 카드만 → 전부 한 번 더
+	assert_eq(reward["double_cards"], want)
+	var unique := false
+	for it in want:
+		unique = unique or c.defs.unit_by_id[it["unit_id"]].grade == 3
+	assert_true(unique, "쓴 유니크 카드도 2배에 든다")
+	var before := c.profile.cards.duplicate()
+	var g := c.profile.gold
+	var dbl := []
+	c.double_reward("", reward, func(ok: bool, res: Dictionary) -> void: dbl.append([ok, res]))
+	assert_true(dbl[0][0])
+	assert_eq(dbl[0][1]["items"], want)
+	assert_eq(dbl[0][1]["reward"]["items"], want)
+	assert_eq(c.profile.gold, g + int(reward["gold"]))
+	for it in want:
+		assert_eq(c.profile.card_count(it["unit_id"]), int(before.get(it["unit_id"], 0)) + int(it["amount"]))
+	assert_eq(c.store.load_profile(c.meta).gold, c.profile.gold, "저장")
+	c.profile.ads = {"day": c.day(), "counts": {"double_reward": 5}}
+	var g2 := c.profile.gold
+	c.double_reward("", reward, func(ok: bool, res: Dictionary) -> void: dbl.append([ok, res]))
+	assert_eq(dbl[1], [false, {"code": "DENIED"}], "하루 5번을 넘으면 거절")
+	assert_eq(c.profile.gold, g2, "지급 없음")
+
+
+## 266 §1: 하루 첫 승리 상자 카드는 보너스 카드에 들지 않는다 (판 카드 장수를 넘지 않음)
+func test_local_double_cards_skip_first_win_box() -> void:
+	var c := _ctx()
+	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 50, "fast_boss_kills": 0, "difficulty": 0,
+		"units": [[c.defs.units_by_grade[0][0].id], []], "seat": 0}
+	var got := []
+	c.match_reward("", {}, result, false, func(ok: bool, res: Dictionary) -> void: got.append(res))
+	var reward: Dictionary = got[0]["reward"]
+	assert_true(reward["first_win"])
+	var n := 0
+	for it in reward["double_cards"]:
+		n += int(it["amount"])
+	assert_lte(n, MatchRewards.card_count(c.meta, result, false), "판 카드 25장 안")
 
 
 # ── 서버 있음: 요청만 보내고, 응답의 프로필로 바뀐다 ─────────────────
@@ -631,8 +680,10 @@ func test_server_double_reward() -> void:
 	c.advance(0.016)
 	var m := _last(conns)
 	assert_eq([m["op"], m["kind"], m["match_id"]], ["ad_reward", "double_reward", "M1"])
-	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"reward": {"gold": 70, "xp": 0}})
-	assert_eq(got[0][1]["reward"], {"gold": 70, "xp": 0})
+	var cards := [{"kind": "cards", "amount": 2, "unit_id": "silicon"}]
+	_answer(c, conns, true, Profile.new_from(c.meta), 2, {"reward": {"gold": 70, "xp": 0, "items": cards}, "items": cards})
+	assert_eq(got[0][1]["reward"], {"gold": 70, "xp": 0, "items": cards})
+	assert_eq(got[0][1]["items"], cards, "266: 더 받은 카드")
 
 
 func test_server_purchase_finishes_after_reply() -> void:

@@ -14,6 +14,7 @@ import com.fabdefense.server.game.Meta;
 import com.fabdefense.server.game.MemoryAccountStore;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import tools.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
@@ -1014,6 +1015,7 @@ class EconomyTest {
         long gAfter = gold(d);
         long xpAfter = (Long) ((Map<?, ?>) data(d).get("pass")).get("xp");
         assertEquals(1200L, TestJson.tree(store.audit(id, 0).reward()).path("doubled").asLong(), "2배를 적는다");
+        assertTrue(TestJson.tree(store.audit(id, 0).reward()).path("doubled_items").size() > 0, "2배 카드도 적는다 (266 §4)");
         eco.auditTick();
         assertEquals("revoked", store.audit(id, 0).status());
         assertEquals(1, store.flagCount("A"));
@@ -1074,10 +1076,16 @@ class EconomyTest {
         long g0 = gold(send("A", "{'id':4,'op':'mail_list'}"));
         AccountStore.Audit a = store.audit(id, 0);
         assertTrue(store.updateAudit(id, 0, "held", "granted", a.reason(),
-                "{\"gold\":700,\"xp\":10,\"season\":0,\"items\":[],\"doubled\":0}", 1, a.notBefore(), true, now));
+                "{\"gold\":700,\"xp\":10,\"season\":0,\"items\":[],\"doubled\":0,"
+                        + "\"double_cards\":[{\"kind\":\"cards\",\"amount\":2,\"unit_id\":\"silicon\"}]}",
+                1, a.notBefore(), true, now));
+        Object s0v = ((Map<?, ?>) data(send("A", "{'id':6,'op':'mail_list'}")).get("cards")).get("silicon");
+        long s0 = s0v == null ? 0 : (Long) s0v;
         Map<String, Object> d = send("A", "{'id':5,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
         assertEquals(true, d.get("ok"));
         assertEquals(g0 + 700, gold(d));
+        assertEquals(List.of(Map.of("kind", "cards", "amount", 2L, "unit_id", "silicon")), d.get("items"), "줄의 double_cards (266 §4)");
+        assertEquals(s0 + 2, ((Map<?, ?>) data(d).get("cards")).get("silicon"));
     }
 
     /** 248 §11-1: 재생 줄은 판을 연 노드가 먼저, 주인이 AUDIT_ORPHAN_MS 넘게 안 집으면 다른 노드도 */
@@ -1315,6 +1323,75 @@ class EconomyTest {
             }
         }
         return 0;
+    }
+
+    /** 266 §1·§4: 보상 2배 = 골드 + 판 카드 전부(유니크 포함)를 같은 카드로 한 번 더, 다시 요청은 같은 답 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void doubleRewardAddsAllMatchCards() {
+        verifier.next = new ReplayVerifier.Result(2, 40, 0, HASH, 0, 0, List.of(List.of("silicon", "cpu"), List.of()));
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);  // 진 판: 첫 승리 상자 없음 → items = 판 카드
+        List<Map<String, Object>> matchCards = (List<Map<String, Object>>) ((Map<String, Object>) r.get("reward")).get("items");
+        assertEquals(16L, cardsIn(r), "패배 40웨이브 16장");
+        List<Map<String, Object>> want = matchCards;
+        assertTrue(cardOf(r, "cpu") > 0, "쓴 유니크 카드가 판 카드에 있다");
+        Map<String, Object> before = new LinkedHashMap<>((Map<String, Object>) data(r).get("cards"));
+        String dbl = "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}";
+        Map<String, Object> d = send("A", dbl);
+        assertEquals(true, d.get("ok"));
+        assertEquals(want, d.get("items"));
+        assertEquals(want, ((Map<String, Object>) d.get("reward")).get("items"));
+        Map<String, Object> after = (Map<String, Object>) data(d).get("cards");
+        for (Map<String, Object> it : matchCards) {
+            String u = (String) it.get("unit_id");
+            assertEquals((Long) before.get(u) + (Long) it.get("amount"), after.get(u), u);
+        }
+        Map<String, Object> again = send("A", dbl);
+        assertEquals(want, again.get("items"), "다시 요청은 같은 답");
+        assertEquals(d.get("rev"), again.get("rev"), "지급 없음");
+    }
+
+    /** 266 §1: 하루 첫 승리 상자의 카드는 2배에 들지 않는다 — 판 카드(앞 25장)만 본다 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void doubleRewardSkipsFirstWinBox() {
+        verifier.next = new ReplayVerifier.Result(MetaRules.OUTCOME_WIN, 50, 0, HASH, 0, 0, List.of(List.of("silicon"), List.of()));
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);
+        assertEquals(true, ((Map<String, Object>) r.get("reward")).get("first_win"));
+        List<Map<String, Object>> prefix = new ArrayList<>();
+        long n = 0;
+        for (Map<String, Object> it : (List<Map<String, Object>>) ((Map<String, Object>) r.get("reward")).get("items")) {
+            if (n >= 25) {
+                break;
+            }
+            prefix.add(it);
+            n += (Long) it.get("amount");
+        }
+        assertEquals(25L, n, "판 카드 25장이 앞에 (213 §5)");
+        Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(MetaRules.doubleCards(TestEcon.DATA, prefix), d.get("items"));
+    }
+
+    /** 266 §1: 보상 2배는 하루 5번, 여섯 번째 판은 DENIED */
+    @Test
+    void doubleRewardFivePerDay() {
+        now = START_MS + 2 * HOUR;  // KST 00:46 — 여섯 판(판마다 한 시간)이 같은 날
+        for (int i = 0; i < 6; i++) {
+            verifier.next = FakeReplayVerifier.result(2, 10, 0, HASH);
+            String id = (String) soloStart("A").get("match_id");
+            now += HOUR;
+            assertEquals(true, result("A", id, rec(TURNS, "[]"), false).get("ok"), "판 " + i);
+            Map<String, Object> d = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+            if (i < 5) {
+                assertEquals(true, d.get("ok"), "2배 " + i);
+            } else {
+                assertEquals("DENIED", d.get("code"), "여섯 번째");
+            }
+        }
     }
 
     @Test

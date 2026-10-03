@@ -115,6 +115,25 @@ func test_pick_cards_merged_no_legend() -> void:
 	assert_eq(MatchRewards.pick_cards(meta, defs, 0, [], rng), [])
 
 
+## 266 §1: 보상 2배 보너스 카드 = 판 카드 전부(유니크 포함)를 같은 수·순서로 (전설·모르는 id·카드 아닌 것 뺌)
+func test_double_cards_copies_all_match_cards() -> void:
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	var c: String = defs.units_by_grade[0][0].id
+	var u: String = defs.units_by_grade[1][0].id
+	var r: String = defs.units_by_grade[2][0].id
+	var q: String = defs.units_by_grade[3][0].id
+	var lg: String = defs.units_by_grade[4][0].id
+	var cards := [{"kind": "cards", "amount": 3, "unit_id": r}, {"kind": "cards", "amount": 2, "unit_id": q},
+		{"kind": "cards", "amount": 4, "unit_id": c}, {"kind": "cards", "amount": 1, "unit_id": "nope"},
+		{"kind": "cards", "amount": 1, "unit_id": lg}, {"kind": "gold", "amount": 200},
+		{"kind": "cards", "amount": 1, "unit_id": u}]
+	assert_eq(MatchRewards.double_cards(defs, cards), [{"kind": "cards", "amount": 3, "unit_id": r},
+		{"kind": "cards", "amount": 2, "unit_id": q}, {"kind": "cards", "amount": 4, "unit_id": c},
+		{"kind": "cards", "amount": 1, "unit_id": u}])
+	assert_eq(MatchRewards.double_cards(defs, []), [])
+	assert_eq(cards.size(), 7, "받은 목록은 그대로")
+
+
 func test_pick_cards_prefers_used_units() -> void:
 	var defs := DefsLoader.build(DataFiles.load_raw())
 	var rng := RandomNumberGenerator.new()

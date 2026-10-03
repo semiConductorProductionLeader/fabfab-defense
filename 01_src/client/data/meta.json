@@ -630,10 +630,10 @@
     "coop_cards_bp": 2000,
     "used_unit_bp": 6000,
     "card_grade_bp": [
-      6000,
-      2500,
-      1100,
-      400
+      6100,
+      2600,
+      1200,
+      100
     ],
     "first_win": {
       "rolls": 3,
@@ -672,7 +672,7 @@
   },
   "ads": {
     "daily": {
-      "double_reward": -1,
+      "double_reward": 5,
       "free_box": 1,
       "gold": 3,
       "wafers": 2,

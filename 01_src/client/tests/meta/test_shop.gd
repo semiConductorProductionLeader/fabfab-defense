@@ -42,7 +42,12 @@ func test_ad_daily_limits_and_reset_next_day() -> void:
 	assert_false(Shop.ad_available(p, meta, "gold", "2026-09-01"))
 	assert_eq(Shop.grant_ad(p, meta, defs, "gold", "2026-09-01", _rng()), [])
 	assert_true(Shop.ad_available(p, meta, "gold", "2026-09-02"), "다음 날 초기화")
-	assert_true(Shop.ad_available(p, meta, "double_reward", "2026-09-01"), "2배는 제한 없음")
+	# 266 §1: 보상 2배는 하루 5번
+	for i in 5:
+		assert_true(Shop.ad_available(p, meta, "double_reward", "2026-09-01"))
+		assert_eq(Shop.grant_ad(p, meta, defs, "double_reward", "2026-09-01", _rng()), [])
+	assert_false(Shop.ad_available(p, meta, "double_reward", "2026-09-01"), "여섯 번째는 없음")
+	assert_true(Shop.ad_available(p, meta, "double_reward", "2026-09-02"))
 	assert_false(Shop.ad_available(p, meta, "no_such", "2026-09-01"))
 
 

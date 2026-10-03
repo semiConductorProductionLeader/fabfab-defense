@@ -757,9 +757,33 @@ class MetaRulesTest {
         assertEquals(100, p.diamonds); // 공짜
         assertNull(MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()));
         assertNull(MetaRules.grantAd(p, D, "nope", "2026-09-26", TestEcon.rng()));
-        for (int i = 0; i < 10; i++) {
+        // 266 §1: 보상 2배는 하루 5번 (횟수만, 지급은 applyReward·grantCards)
+        for (int i = 0; i < 5; i++) {
             assertEquals(List.of(), MetaRules.grantAd(p, D, "double_reward", "2026-09-26", TestEcon.rng()));
         }
+        assertNull(MetaRules.grantAd(p, D, "double_reward", "2026-09-26", TestEcon.rng()), "여섯 번째는 거절");
+        assertEquals(List.of(), MetaRules.grantAd(p, D, "double_reward", "2026-09-27", TestEcon.rng()), "다음 날 다시");
+    }
+
+    @Test
+    void doubleCardsCopiesAllMatchCards() {
+        // 266 §1: 판 카드 전부(유니크 포함)를 같은 수·순서로, 전설·모르는 id·카드 아닌 항목은 뺀다
+        String common = D.unitsOfGrade(0).get(0).id();
+        String rare = D.unitsOfGrade(2).get(0).id();
+        String unique = D.unitsOfGrade(3).get(0).id();
+        String legend = D.unitsOfGrade(4).get(0).id();
+        List<Map<String, Object>> cards = List.of(
+                Map.of("kind", "cards", "amount", 3L, "unit_id", rare),
+                Map.of("kind", "cards", "amount", 2L, "unit_id", unique),
+                Map.of("kind", "cards", "amount", 4L, "unit_id", common),
+                Map.of("kind", "cards", "amount", 1L, "unit_id", "nope"),
+                Map.of("kind", "cards", "amount", 1L, "unit_id", legend),
+                Map.of("kind", "gold", "amount", 200L));
+        assertEquals(List.of(
+                Map.of("kind", "cards", "amount", 3L, "unit_id", rare),
+                Map.of("kind", "cards", "amount", 2L, "unit_id", unique),
+                Map.of("kind", "cards", "amount", 4L, "unit_id", common)), MetaRules.doubleCards(D, cards));
+        assertEquals(List.of(), MetaRules.doubleCards(D, List.of()));
     }
 
     @Test

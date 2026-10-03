@@ -145,7 +145,7 @@ func test_box_button_states() -> void:
 
 func test_ad_left_and_new_day() -> void:
 	assert_eq(LobbyModel.ad_left(p, meta, "gold", "d1"), 3)
-	assert_eq(LobbyModel.ad_left(p, meta, "double_reward", "d1"), -1)
+	assert_eq(LobbyModel.ad_left(p, meta, "double_reward", "d1"), 5, "266: 보상 2배 하루 5번")
 	p.ads = {"day": "d1", "counts": {"gold": 2}}
 	assert_eq(LobbyModel.ad_left(p, meta, "gold", "d1"), 1)
 	assert_eq(LobbyModel.ad_left(p, meta, "gold", "d2"), 3, "다음 날은 전체")
@@ -250,6 +250,22 @@ func test_double_only_once() -> void:
 	assert_eq(m.extra_gold(), 300)
 	var z := ResultRewardModel.new({"gold": 0, "xp": 10})
 	assert_false(z.can_double(), "골드 0이면 2배 없음")
+
+
+## 266 §3-3: 2배로 더 받은 카드, 하루 횟수를 다 쓰면 2배 없음
+func test_double_extra_cards_and_daily_left() -> void:
+	var m := ResultRewardModel.new({"gold": 300, "xp": 40})
+	m.ads_left = 0
+	assert_false(m.can_double(), "오늘 끝")
+	m.ads_left = 2
+	assert_true(m.can_double())
+	assert_eq(m.extra_cards(), 0)
+	var got := [{"kind": "cards", "amount": 3, "unit_id": "silicon"}, {"kind": "cards", "amount": 2, "unit_id": "copper"}]
+	m.mark_doubled(got)
+	assert_eq(m.extra_cards(), 5)
+	assert_eq(m.extra_items, got)
+	got.clear()
+	assert_eq(m.extra_items.size(), 2, "사본을 둔다")
 
 
 ## 117 §3: 스탯 줄 — 아이콘·이름·값, 피해는 다음 레벨 차이를 초록 +d로

@@ -406,9 +406,11 @@ public final class MetaRules {
 
     /**
      * bonusXp = xp 안에 든 하루 첫 판 보너스 (189 §2-1, 결과 화면 표시용). items = 판 카드 + 하루 첫 승리 상자 (213 §5, 이미 지급),
-     * firstWin = 상자를 받았나
+     * firstWin = 상자를 받았나, doubleCards = 광고 보상 2배로 한 번 더 줄 판 카드 (266 §4, 판 카드 전부) — 답(toMap)에는 넣지 않고
+     * 재생 줄에만 적는다
      */
-    public record Reward(long gold, long xp, long bonusXp, List<Map<String, Object>> items, boolean firstWin) {
+    public record Reward(long gold, long xp, long bonusXp, List<Map<String, Object>> items, boolean firstWin,
+            List<Map<String, Object>> doubleCards) {
         public Reward(long gold, long xp) {
             this(gold, xp, 0);
         }
@@ -417,8 +419,16 @@ public final class MetaRules {
             this(gold, xp, bonusXp, List.of(), false);
         }
 
+        public Reward(long gold, long xp, long bonusXp, List<Map<String, Object>> items, boolean firstWin) {
+            this(gold, xp, bonusXp, items, firstWin, List.of());
+        }
+
         public Reward withItems(List<Map<String, Object>> items, boolean firstWin) {
-            return new Reward(gold, xp, bonusXp, List.copyOf(items), firstWin);
+            return new Reward(gold, xp, bonusXp, List.copyOf(items), firstWin, doubleCards);
+        }
+
+        public Reward withDoubleCards(List<Map<String, Object>> cards) {
+            return new Reward(gold, xp, bonusXp, items, firstWin, List.copyOf(cards));
         }
 
         public Map<String, Object> toMap() {
@@ -435,12 +445,12 @@ public final class MetaRules {
     /** 하루 첫 판 보너스 (189 §2-1, MatchRewards.first_match_bonus): xp > 0이고 오늘 아직이면 + first_match_xp, 날을 적는다 */
     public static Reward firstMatchBonus(ProfileDoc p, MetaData d, String dayKey, Reward r) {
         if (r.xp() <= 0 || dayKey.equals(p.firstMatchDay)) {
-            return new Reward(r.gold(), r.xp(), 0, r.items(), r.firstWin());
+            return new Reward(r.gold(), r.xp(), 0, r.items(), r.firstWin(), r.doubleCards());
         }
         JsonNode b = d.matchRewards().get("first_match_xp");
         long bonus = b == null ? 0 : b.longValue();
         p.firstMatchDay = dayKey;
-        return new Reward(r.gold(), r.xp() + bonus, bonus, r.items(), r.firstWin());
+        return new Reward(r.gold(), r.xp() + bonus, bonus, r.items(), r.firstWin(), r.doubleCards());
     }
 
     public static Reward computeReward(MetaData d, int outcome, long wave, long fastBossKills, int difficulty) {
@@ -456,14 +466,14 @@ public final class MetaRules {
     /** 유물 보너스 (149 §3, 151 §2, MatchRewards.boosted): 골드 × (10000 + goldBp) / 10000 (내림), 경험치는 그대로 */
     public static Reward boostReward(ProfileDoc p, MetaData d, Reward reward) {
         return new Reward(reward.gold() * (10000 + goldBp(p, d)) / 10000, reward.xp(), reward.bonusXp(), reward.items(),
-                reward.firstWin());
+                reward.firstWin(), reward.doubleCards());
     }
 
     public static Reward applyReward(ProfileDoc p, MetaData d, long now, Reward reward, boolean doubled) {
         long gold = reward.gold() * (doubled ? 2 : 1);
         p.gold += gold;
         addXp(p, d, now, reward.xp());
-        return new Reward(gold, reward.xp(), reward.bonusXp(), reward.items(), reward.firstWin());
+        return new Reward(gold, reward.xp(), reward.bonusXp(), reward.items(), reward.firstWin(), reward.doubleCards());
     }
 
     // ---- 판 보상 카드 (213, MatchRewards.card_count·pick_cards·first_win_items) ----
@@ -519,6 +529,24 @@ public final class MetaRules {
             }
         }
         return gradeBp.size() - 1;
+    }
+
+    /**
+     * 광고 보상 2배의 보너스 카드 (266 §1, MatchRewards.double_cards): 판 카드(pickCards 결과) 전부를 같은 유닛·같은 수로
+     * (유니크 포함, 전설은 판 카드에 없다). 순서 그대로, 모르는 유닛 id는 뺀다. 난수 없음
+     */
+    public static List<Map<String, Object>> doubleCards(MetaData d, List<Map<String, Object>> cards) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> it : cards) {
+            if (!"cards".equals(it.get("kind")) || !(it.get("unit_id") instanceof String id)) {
+                continue;
+            }
+            MetaData.Unit u = d.unit(id);
+            if (u != null && u.grade() < LEGENDARY) {
+                out.add(item("cards", ((Number) it.get("amount")).longValue(), id));
+            }
+        }
+        return out;
     }
 
     public static void grantCards(ProfileDoc p, List<Map<String, Object>> items) {

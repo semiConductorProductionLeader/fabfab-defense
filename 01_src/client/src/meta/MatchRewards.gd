@@ -154,7 +154,18 @@ static func first_win_items(p: Profile, meta: MetaDefs, defs: Defs, win: bool, d
 	return out
 
 
-## 지급. doubled(광고 2배)는 골드만 두 배. 경험치는 패스에 더한다. 실제 지급한 값을 돌려준다
+## 광고 보상 2배의 보너스 카드 (266 §1): 판 카드(pick_cards 결과, 첫 승리 상자 아이템 아님) 전부를
+## 같은 유닛·같은 수로 (유니크 포함, 전설은 판 카드에 없다). 순서 그대로, 모르는 유닛 id는 뺀다. 난수 없음
+static func double_cards(defs: Defs, cards: Array) -> Array:
+	var out := []
+	for it in cards:
+		var id: String = str(it.get("unit_id", ""))
+		if it.get("kind") == "cards" and defs.unit_by_id.has(id) and defs.unit_by_id[id].grade < LEGEND_GRADE:
+			out.append({"kind": "cards", "amount": int(it["amount"]), "unit_id": id})
+	return out
+
+
+## 지급. doubled = 골드 두 배 (광고 보상 2배 흐름은 쓰지 않는다 — 266 §3-1). 경험치는 패스에 더한다. 실제 지급한 값을 돌려준다
 static func apply(p: Profile, meta: MetaDefs, now: int, reward: Dictionary, doubled: bool) -> Dictionary:
 	var gold: int = reward["gold"] * (2 if doubled else 1)
 	p.gold += gold

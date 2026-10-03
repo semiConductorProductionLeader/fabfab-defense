@@ -151,7 +151,7 @@ BUSY_RETRY,다시 시도,Retry,再試行
 BUSY_CLOSE,닫기,Close,閉じる
 RESTORE_DONE,구매 복원을 마쳤어요,Purchases restored,購入の復元が完了しました
 REWARD_FAILED,보상을 확인하지 못했습니다,Couldn't verify the reward,報酬を確認できませんでした
-DOUBLE_AD,광고 보고 골드 2배,Watch ad: double gold,広告を見てゴールド2倍
+DOUBLE_AD,광고 보고 보상 2배,Watch ad: Double Rewards,広告を見て報酬2倍
 DOUBLED,2배 받음,Doubled,2倍受け取り済み
 TO_LOBBY,로비로,Lobby,ロビーへ
 AD_NOT_FINISHED,광고를 끝까지 보지 않았습니다,The ad was not finished,広告を最後まで視聴していません

@@ -1046,6 +1046,26 @@ func test_unit_info_lists_only_active_skills() -> void:
 	assert_eq(screen.info_bar.skill_ids, ["silicon_refine"])
 
 
+## 266 §3-3: 2배 뒤 카드 줄은 더 받은 카드까지 합한 장수, 하루 횟수를 다 쓰면 "오늘 끝"·잠김·아이콘 없음
+func test_result_double_adds_cards_and_done_today() -> void:
+	var o := _result(SimConst.Outcome.WIN, false)
+	var items := [{"kind": "cards", "amount": 3, "unit_id": "silicon"}, {"kind": "cards", "amount": 2, "unit_id": "cpu"}]
+	var m := ResultRewardModel.new({"gold": 120, "xp": 13, "items": items, "first_win": false})
+	o.show_reward(m)
+	assert_eq(o.double_button.text, tr("DOUBLE_AD"))
+	m.mark_doubled([{"kind": "cards", "amount": 3, "unit_id": "silicon"}])
+	o.show_reward(m)
+	assert_eq(o.reward_cards_label.text, tr("REWARD_CARDS").format({"n": 8}), "5 + 더 받은 3")
+	assert_eq(o.reward_gold_label.text, tr("REWARD_GOLD").format({"n": 240}))
+	assert_eq(o.double_button.text, tr("DOUBLED"))
+	var d := ResultRewardModel.new({"gold": 120, "xp": 13, "items": items, "first_win": false})
+	d.ads_left = 0
+	o.show_reward(d)
+	assert_true(o.double_button.disabled)
+	assert_eq(o.double_button.text, tr("AD_DONE_TODAY"))
+	assert_null((o.double_button as UiButton).icon_tex)
+
+
 ## 264 §5-1: 광고를 쓸 수 없는 빌드면 2배 버튼은 "광고 없음"으로 잠기고 광고 아이콘이 없다
 func test_result_double_ad_unusable() -> void:
 	var o := ResultOverlay.new()

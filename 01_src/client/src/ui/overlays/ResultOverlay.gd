@@ -1,7 +1,7 @@
 class_name ResultOverlay
 extends Overlay
 ## 결과 (구현사항 69 §3, 09 §8, 15 §8): 리본(승리 빨강·패배 회색), 둘이 함께/혼자 줄, 사유,
-## 줄 칸 셋(도달 웨이브·처치·빠른 보스 처치). 로비에서 연 판이면 보상 칸, 보라 광고 2배, 로비로 버튼이 함께 보인다.
+## 줄 칸 셋(도달 웨이브·처치·빠른 보스 처치). 로비에서 연 판이면 보상 칸, 보라 광고 보상 2배(266), 로비로 버튼이 함께 보인다.
 
 signal retry_pressed
 signal lobby_pressed
@@ -179,10 +179,13 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	var items: Array = m.reward.get("items", []) if decided else []
 	# 추정은 items가 없고 cards(장수)만 있다
 	var cards := card_total(items) if not items.is_empty() else int(m.reward.get("cards", 0))
+	# 266 §3-3: 2배로 더 받은 카드도 합한 장수로 (골드 줄과 같게)
+	if decided:
+		cards += m.extra_cards()
 	var card_line: bool = decided and (cards > 0 or (m.reward.get("first_win", false) and m.pending))
 	for c: Control in [reward_cards_icon, reward_cards_label, open_items_button]:
 		c.visible = card_line
-	open_items_button.disabled = m.pending or items.is_empty()
+	open_items_button.disabled = m.pending or (items.is_empty() and m.extra_items.is_empty())
 	if m.held:
 		reward_label.text = tr("REWARD_HELD")
 	elif m.failed:
@@ -203,8 +206,11 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 			UiKit.fit(reward_cards_label, 38)
 	UiKit.fit_wrap(reward_label, 38, 128)
 	double_button.disabled = waiting or not m.can_double() or not m.ad_usable
-	double_button.text = tr("DOUBLED") if m.doubled else tr("DOUBLE_AD") if m.ad_usable else tr("AD_UNAVAILABLE_SHORT")
-	(double_button as UiButton).icon_tex = UiKit.icon("ad") if m.doubled or m.ad_usable else null
+	# 받음 → 오늘 끝(하루 횟수 다 씀, 상점·웨이퍼 창과 같은 글자, 266 §3-3) → 광고 없음 → 보상 2배
+	var done_today := not m.doubled and m.ads_left == 0
+	double_button.text = tr("DOUBLED") if m.doubled else tr("AD_DONE_TODAY") if done_today \
+			else tr("DOUBLE_AD") if m.ad_usable else tr("AD_UNAVAILABLE_SHORT")
+	(double_button as UiButton).icon_tex = UiKit.icon("ad") if m.doubled or (m.ad_usable and not done_today) else null
 
 
 ## 받은 카드 장수 (213 §6)
