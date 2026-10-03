@@ -207,4 +207,38 @@ class DeployFilesTest {
         }
         assertTrue(Files.isExecutable(DEPLOY.resolve("admin.sh")));
     }
+
+    /** 276 §3·§4·§9: DB 옮기기·백업 스크립트는 비밀번호를 명령줄·화면에 싣지 않고, 한 트랜잭션 복원·행 수 비교·되돌리기 덫이 있다 */
+    @Test
+    void switchDbKeepsPasswordOffArgvAndChecksTls() throws Exception {
+        // 276: 컨테이너 DB → 관리형(빈 DB, 데이터 이전 없음)
+        String sw = read(DEPLOY.resolve("switch_db.sh"));
+        String backup = read(DEPLOY.resolve("backup.sh"));
+        assertTrue(Files.isExecutable(DEPLOY.resolve("switch_db.sh")));
+        assertTrue(Files.isExecutable(DEPLOY.resolve("switch_db_check.sh")));
+        for (String sh : new String[] {sw, backup}) {
+            assertFalse(sh.contains("set -x"));
+            assertTrue(sh.contains("-e PGPASSWORD "), "비밀번호는 환경 변수 이름만 docker에 넘긴다");
+            assertFalse(sh.contains("-e PGPASSWORD="), "값을 명령줄에 싣지 않는다");
+            for (String line : sh.split("\n")) {
+                String t = line.trim();
+                if (t.startsWith("log ") || t.startsWith("echo ") || t.startsWith("die ") || t.contains("&& log ")) {
+                    assertFalse(t.contains("PGPASSWORD") || t.contains("PASSWORD)") || t.contains("PW_RAW"),
+                            "비밀번호를 화면에 쓰지 않는다: " + line);
+                }
+            }
+        }
+        assertTrue(sw.contains("require|verify-ca|verify-full)"), "관리형 DB로 평문 연결 금지");
+        assertTrue(sw.contains("pg_stat_ssl"), "붙은 연결이 TLS인지 본다");
+        assertTrue(sw.contains("has_schema_privilege"), "빈 DB에 서버가 표를 만들 수 있나");
+        assertTrue(sw.contains("trap cleanup EXIT") && sw.contains("STAGE=switched"), "실패하면 옛 DB로 되돌린다");
+        assertTrue(sw.contains(".env.before-switch-"));
+        assertTrue(sw.contains("to_regclass('public.accounts')"), "서버가 빈 DB에 표를 만들었나");
+        assertFalse(sw.contains("pg_restore") || sw.contains("pg_dump"), "데이터는 옮기지 않는다 (276 §0)");
+        assertTrue(read(DEPLOY.resolve("rollout.sh")).contains("\"$HERE/switch_db.sh\""), "배포가 노드 폴더에 올린다");
+        assertTrue(backup.contains("url=$(val DB_URL)"), "백업할 DB는 DB_URL로 고른다 (컨테이너가 있는지가 아니라)");
+        String env = read(DEPLOY.resolve("node/node.env.example"));
+        assertTrue(env.contains("NEW_DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require"));
+        assertTrue(env.contains("#  DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require"));
+    }
 }

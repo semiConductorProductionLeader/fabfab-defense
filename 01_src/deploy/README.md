@@ -1,4 +1,4 @@
-# 서버 배포 (구현사항 248 — 238을 바꿈)
+# 서버 배포 (구현사항 248 — 238을 바꿈, 276 관리형 DB로 바꾸기)
 
 **게이트웨이 한 대(Caddy) → 노드 여러 대(게임 서버 + 보상 검증용 헤드리스 Godot)**, AWS Lightsail 서울.
 배포는 **GitHub Actions**: `main`에 푸시하면 테스트 → 서버 이미지(GHCR) → 노드마다 드레인 뒤 새 이미지로 (판을 끊지 않는다).
@@ -18,6 +18,7 @@
 ```bash
 01_src/deploy/local_check.sh           # 한 대: 이미지 → healthz·HTTPS·/admin 막힘·릴레이·맥=리눅스 재생
 01_src/deploy/local_cluster_check.sh   # 게이트웨이 + 노드 둘 + PostgreSQL: 라우팅·노드를 넘는 협동 판·릴레이·드레인·rollout
+01_src/deploy/switch_db_check.sh       # 노드 컨테이너 DB → TLS 빈 PostgreSQL(17·16)로 바꾸기·되돌리기·백업 (276, §8 연습)
 ```
 둘 다 끝나면 모두 내리고 볼륨을 지운다. 호스트 8080은 쓰지 않는다.
 
@@ -38,7 +39,7 @@ A 레코드 `api.<도메인>` → **게이트웨이 고정 IP**. 인증서는 �
 
 ### 1-3. DB (248 §2-3)
 - **노드 하나(비공개 테스트):** `fab-n1`의 `db` 컨테이너 (`.env`의 `COMPOSE_PROFILES=local-db`). 따로 만들 것 없음.
-- **노드 둘 이상·출시:** **관리형 데이터베이스** PostgreSQL 17, 서울, Standard 가장 작은 것($15, 이중화 $30), 마스터 사용자 `fab`, 첫 DB `fabdefense`, **공개 모드 끔**. 모든 노드 `.env`의 `DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require`, `COMPOSE_PROFILES` 줄은 지운다.
+- **노드 둘 이상·출시:** **관리형 데이터베이스** PostgreSQL(17이 있으면 17, 없으면 16), 서울, Standard 가장 작은 것($15, 이중화 $30), 마스터 사용자 `fab`, 첫 DB `fabdefense`, **공개 모드 끔**. 모든 노드 `.env`의 `DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require`, `COMPOSE_PROFILES` 줄은 지운다. **이미 컨테이너 DB로 돌고 있으면 §8 순서대로 바꾼다** (빈 DB로 시작, 데이터는 옮기지 않음. `.env`는 스크립트가 바꾼다).
 
 ### 1-4. Docker (게이트웨이·노드 모두, 사용자 `ubuntu`)
 ```bash
@@ -114,7 +115,7 @@ mkdir -p ~/fab/gateway && printf 'DOMAIN=api.<도메인>\n' > ~/fab/gateway/.env
   게이트웨이 설정만: `… 01_src/deploy/rollout.sh gateway`.
 
 ## 4. 노드 더하기 (수평 확장)
-1. 관리형 PostgreSQL로 옮긴다 (노드 둘부터, 1-3). 옮기는 날: 모든 노드 `.env`의 `DB_URL`을 바꾸고 `COMPOSE_PROFILES` 줄을 지운 뒤 배포(또는 `docker compose up -d`). 테스트 데이터를 옮기려면 `backup.sh` 덤프를 `pg_restore`로.
+1. 관리형 PostgreSQL로 바꾼다 (노드 둘부터, 1-3) — **§8** (`switch_db.sh`). 노드를 큰 것으로 바꾸는 것은 **§9**.
 2. 새 인스턴스 `fab-n2` → 1-4·1-5(키·호스트 키 줄 더함)·1-6 (`NODE_ID=n2`).
 3. GitHub 비밀값 `DEPLOY_NODES`에 `n2=<사설 IP>`를 더하고, `DEPLOY_KNOWN_HOSTS`에 호스트 키 줄을 더한다.
 4. Actions → Deploy → Run workflow. 게이트웨이는 설정을 **다시 읽기만** 한다 (열린 판은 끊기지 않는다).
@@ -141,7 +142,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 - **백업** (노드 하나·`db` 컨테이너일 때, 하루 한 번): `crontab -e` →
   `15 4 * * * cd $HOME/fab/node && ./backup.sh >> backups/backup.log 2>&1` (`backup.sh`는 배포가 노드 폴더에 올린다).
   되살리기: `docker compose exec -T db pg_restore -U fab -d fabdefense --clean < backups/<파일>.dump`. 백업은 가끔 맥으로도 받아 둔다.
-  관리형 DB는 Lightsail 자동 백업(7일, 시점 복구).
+  관리형 DB도 같은 cron으로 덤프한다 (`backup.sh`가 `.env`의 `DB_URL`을 보고 고른다 — 노드가 여럿이면 한 노드에서만). Lightsail 자동 백업(7일, 시점 복구)은 **DB를 지우면 같이 지워지므로** 따로 둔다 (276 §4, §8-4).
 - **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다 (지표 칸(262), 결제·환불 보기 칸 — 최근 회수·계정 결제(268), 보기만). **Ctrl-C로 터널을 닫는다.**
   - 하는 일: `ssh -L 127.0.0.1:9080:127.0.0.1:8081 fab-n1`(터널) → 노드 `.env`의 `ADMIN_TOKEN`을 셸 변수로만 읽음(화면에 안 나온다) → `http://127.0.0.1:9080/admin/#t=…`를 연다 (페이지가 주소에서 토큰을 곧바로 지우고 이 탭에만 둔다).
   - 노드 관리 포트 `ADMIN_PORT`(기본 8081)는 노드 compose가 **그 기계 `127.0.0.1`에만** 공개한다 — 게이트웨이·인터넷에서는 닿지 않는다. `/admin/**`만 받고 토큰도 필요하다. 노드 `.env`에 `ADMIN_PORT`가 없어도 compose가 8081을 쓴다 (배포 한 번이면 켜진다).
@@ -176,3 +177,76 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 - **정식 출시 뒤**: 노드마다 `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → 배포.
 - **드레인만 풀기** (배포가 드레인을 남겼을 때): `./drain.sh DELETE`.
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.
+
+## 8. 관리형 DB로 바꾸기 (276 — 노드 안 컨테이너 DB → Lightsail 관리형 PostgreSQL, 빈 DB로 시작)
+지금 `fab-n1`의 `db` 컨테이너를 쓰고 있을 때 한 번. **노드를 4GB로 바꾸기(§9) 전에 먼저** 한다 — 새 노드가 처음부터 관리형 DB를 쓰면 노드 바꾸기는 멈춤 없이 된다.
+**데이터는 옮기지 않는다** (출시 전, 2026-10-03 결정): 새 DB는 비어 있고 표는 서버가 켜질 때 만든다. 바꾼 뒤 기기는 **새 게스트**가 된다 (테스터 진행·재화·로그인 연결이 처음부터).
+맥에서 미리 연습해 볼 수 있다: `01_src/deploy/switch_db_check.sh` (도커, 이미지 빌드 포함 5~10분 — 같은 스크립트로 바꾸기·되돌리기·백업까지 PostgreSQL 17·16 둘 다).
+
+### 8-1. 콘솔에서 (내 몫)
+1. Lightsail → **데이터베이스 → 만들기**: 서울(`ap-northeast-2`), PostgreSQL **가장 높은 메이저**(17이 있으면 17, 없으면 16), **Standard 가장 작은 것($15)**, 이름 `fab-db`.
+   - 로그인: 마스터 사용자 이름 `fab`, 비밀번호는 **직접 정한다** — `openssl rand -hex 20` (Lightsail은 `/ " @`·공백을 못 쓰고, compose는 `$`를 바꿔 읽는다).
+   - 마스터 데이터베이스 이름 `fabdefense`.
+   - **공개 모드는 끈 채로** (기본). 같은 리전 Lightsail 인스턴스만 닿는다.
+2. 다 만들어지면 **엔드포인트**(예: `ls-…….ap-northeast-2.rds.amazonaws.com`)를 적는다. 자동 백업이 켜져 있는지(기본), 유지 관리 창이 새벽인지 본다 (예: 한국 04:00 = UTC 19:00).
+
+### 8-2. 노드에서 — 넣기와 검사 (바꾸는 것 없음)
+배포가 노드 폴더에 `switch_db.sh`를 올려 둔다 (§3 배포 한 번 뒤. 없으면 맥에서 `scp -J ubuntu@<게이트웨이> 01_src/deploy/switch_db.sh ubuntu@<n1 사설 IP>:fab/node/`).
+```bash
+ssh -J ubuntu@<게이트웨이 IP> ubuntu@<n1 사설 IP>
+cd ~/fab/node
+nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
+#   NEW_DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require
+#   NEW_DB_USER=fab
+#   NEW_DB_PASSWORD=<8-1에서 정한 비밀번호>
+./switch_db.sh check
+```
+`check`가 보이는 것: 새 DB에 TLS로 붙음, 새 DB 버전(15 이상), `public`에 표 만들기 권한, 새 DB가 비었는지. 비밀번호는 보이지 않는다. 멈추면 글을 보고 고친 뒤 다시 (엔드포인트·비밀번호·공개 모드·리전).
+
+### 8-3. 바꾸기 (손님이 적은 때)
+```bash
+./switch_db.sh run          # 'switch'를 쳐서 시작
+```
+1. 드레인 — 새 판을 안 받고, 지금 판·끝난 판의 결과·친구 방이 0이 될 때까지 기다린다 (최대 `DRAIN_TIMEOUT` 3600초, 판이 없으면 20초).
+2. `.env` 바꿈 (전 것은 `.env.before-switch-<시각>`): `COMPOSE_PROFILES` 줄 지움, `DB_URL`·`DB_USER`·`DB_PASSWORD` = 새 값, `NEW_DB_*` 줄 지움.
+3. 서버 다시 만듦 → 빈 DB에 표를 만들고 `/readyz` 200 → 새 DB에 서버 연결·표가 보임. **여기서 안 되면 저절로 옛 DB로 되돌린다.**
+- 서버가 꺼져 있는 시간은 몇십 초. 앱은 잠깐 끊겼다가 다시 붙고 새 게스트가 된다.
+- `DOMAIN=api.factoryjamgames.com ./switch_db.sh run`이면 끝에 밖에서 `/healthz`도 본다. 맥에서 따로: `curl https://api.<도메인>/healthz`.
+- `db` 컨테이너와 볼륨은 그대로 남는다 (되돌리기용 — 서버는 더 쓰지 않는다).
+- 손으로 해도 같다: `.env`를 위처럼 고침 → `./drain.sh POST`, 판이 0이 될 때까지 → `docker compose up -d --force-recreate server` → `docker compose exec -T server curl -fs localhost:8080/readyz`.
+
+### 8-4. 바꾼 뒤
+- 앱으로 한 판 (새 게스트로 시작, 로그인 연결, 판 보상). 운영자 페이지(`admin.sh`)가 열리는지 (지표는 0부터).
+- 하루쯤 지나 콘솔 → `fab-db` → 스냅샷 → **수동 스냅샷** 하나 (`fab-db-first`). 수동 스냅샷은 지울 때까지 남는다 (GB·월 $0.05).
+- 백업 cron은 그대로 둔다 — `backup.sh`가 이제 관리형 DB를 덤프한다 (`.env`의 `DB_URL`로 고름). 한 번 손으로 `./backup.sh` 돌려 `백업 (관리형 …)` 줄을 본다.
+- (선택, 더 단단히) 인증서 검증: `curl -fsSo secrets/rds-global-bundle.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem && chmod 644 secrets/rds-global-bundle.pem` → `.env`의 `DB_URL` 끝을 `?sslmode=verify-full&sslrootcert=/run/secrets/rds-global-bundle.pem`로 → 배포(또는 판이 없을 때 `docker compose up -d`). 안 붙으면 `require`로 되돌린다.
+
+### 8-5. 되돌리기 · 옛 DB 치우기
+- **곧바로 문제가 보이면:** `./switch_db.sh rollback` ('rollback'을 친다) — 드레인 → `.env`를 바꾸기 전으로(지금 것은 `.env.after-switch-<시각>`) → `db` 컨테이너로 다시 켬. **바꾼 뒤 새 DB에 쓰인 것(새 계정·보상·결제)은 옛 DB에 없다** — 바꾼 직후에만 쓴다. 새 DB는 그대로 남으므로, 고친 뒤 다시 `./switch_db.sh run` 하면 그 데이터로 이어진다.
+- **관리형 DB 되살리기:** 콘솔의 시점 복구(7일 안, 새 DB가 생긴다 → 엔드포인트가 바뀌므로 노드마다 `.env` `DB_URL` → 배포), 또는 `backup.sh` 덤프를 빈 새 DB에 `docker run … pg_restore --no-owner --no-acl -d '<새 DB 주소>'`.
+- **옛 컨테이너 DB는 바로 지우지 않는다.** 한동안(권장 2주, 적어도 §9 노드 바꾸기 때까지) 두고 되돌리기·테스터 기록 확인에 쓴다. 치울 때:
+  1. 마지막 덤프: `docker compose --profile local-db exec -T db pg_dump -U fab -d fabdefense -Fc > backups/old-container-db.dump` → 맥으로 받아 둔다 (`scp -F ~/.ssh/fab_config fab-n1:fab/node/backups/old-container-db.dump .`).
+  2. `docker compose --profile local-db stop db && docker compose --profile local-db rm -f db`
+  3. 며칠 뒤 문제없으면 볼륨: `docker volume ls`에서 `node_pgdata`를 보고 `docker volume rm node_pgdata` (지우면 되돌릴 수 없다). 노드를 §9로 바꾸고 `fab-n1`을 지우면 인스턴스와 함께 사라지므로 1만 하면 된다.
+
+## 9. 노드 2GB → 4GB 바꾸기 (§8 뒤에, 멈춤 없이)
+새 4GB 인스턴스를 **노드로 더하고**(§4 흐름), 옛 `n1`을 **드레인해 뺀다**. 새 노드 이름은 `n2` (겹치는 동안 이름이 달라야 게이트웨이가 가른다 — 이름에 뜻은 없다).
+1. **콘솔 (내 몫):** 인스턴스 `fab-n2` — 서울, Ubuntu 24.04, **4GB $24**, 방화벽 22만. 사설 IP를 적는다.
+2. **노드 준비** — §1-4 Docker, §1-5 배포 키(`authorized_keys`에 더하고 호스트 키 줄을 `DEPLOY_KNOWN_HOSTS`·맥 `~/.ssh/known_hosts`에), §1-6:
+   - 맥 `~/.ssh/fab_config`에 `fab-n2` 항목(§7 운영자 페이지의 `fab-n1`과 같은 모양, `HostName <n2 사설 IP>`)을 먼저 더한다. 그러면 `.env`·`secrets/`를 화면에 띄우지 않고 n1 → n2로 바로 복사할 수 있다:
+     ```bash
+     ssh -F ~/.ssh/fab_config fab-n2 'mkdir -p ~/fab/node/secrets'
+     scp -3 -F ~/.ssh/fab_config fab-n1:fab/node/.env fab-n2:fab/node/.env
+     scp -3 -F ~/.ssh/fab_config 'fab-n1:fab/node/secrets/*' fab-n2:fab/node/secrets/
+     ```
+   - n2에서 `.env`의 **`NODE_ID=n2`, `NODE_BIND=<n2 사설 IP>`** 만 고친다 (`nano`, `chmod 600 .env`, `chmod 644 secrets/*`). `DB_*`는 n1과 같은 관리형 값, `COMPOSE_PROFILES` 줄이 없는지 본다.
+   - 구글 무효 구매 조회는 `n2`에서 켠다 (`IAP_GOOGLE_VOIDED_POLL_MS` 그대로) — `n1`을 곧 뺀다. 겹치는 동안 두 노드가 같은 구매를 보더라도 회수는 한 번만 된다 (조건부 저장, 276 §5).
+3. **GitHub 비밀값:** `DEPLOY_NODES="n1=<n1 사설 IP> n2=<n2 사설 IP>"`, `DEPLOY_KNOWN_HOSTS`에 n2 줄.
+4. **배포:** Actions → Deploy → Run workflow → 게이트웨이가 n1·n2 목록으로 다시 읽고(열린 판은 그대로), n1·n2 차례로 새 이미지. 확인: `curl https://api.<도메인>/healthz`, 노드 n2 안에서 `./drain.sh GET`, 밖에서 `/ws/n/n2` 악수는 배포 로그의 `게이트웨이 → n2 악수 101`.
+5. **n1 빼기:**
+   - n1에서 `./drain.sh POST` → `./drain.sh GET`을 가끔 보며 `matches`·`open_results`·`rooms`가 0이 될 때까지 (최대 약 1시간, 새 판·새 연결은 n2로 간다).
+   - 비밀값 `DEPLOY_NODES="n2=<n2 사설 IP>"` → Deploy 한 번 (게이트웨이 목록에서 n1이 빠진다. 앱이 기억한 `n1`은 248 §7-3 규칙으로 잊히고 `/ws`로 간다).
+   - n1에서 `docker compose stop server` (드레인이 끝났으므로 잃는 것 없음). 백업 cron은 n2로 옮긴다 (`crontab -e`, §7).
+   - 맥의 `~/.ssh/fab_config`에 `fab-n2`를 더하고 운영자 페이지는 `ADMIN_HOST=fab-n2 01_src/deploy/admin.sh` (또는 설정의 `fab-n1` 항목을 n2 IP로).
+6. **며칠 뒤:** n1의 `backups/`와 옛 컨테이너 DB 덤프(§8-5의 1)를 맥으로 받아 두고, 콘솔에서 n1 스냅샷 하나 → 인스턴스 `fab-n1` 지우기 (내 몫).
+- 겹치는 동안(드레인 시간)은 250의 여러 노드 한계(계정 잠금이 노드마다, 다른 노드 연결 로그아웃 안 됨)가 잠깐 있다 — 잃는 쓰기는 없다. 노드를 계속 둘로 쓸 거면 250을 먼저 한다.
