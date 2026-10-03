@@ -26,6 +26,9 @@ func _app(args: PackedStringArray, before_boot := Callable()) -> App:
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
 	# 튜토리얼 판은 test_tutorial_flow가 본다 (93): 타이틀 → 로비
 	c.profile.settings["guide_done"] = true
+	# 처음 이름 정하기 창(274·278)은 test_nickname_intro가 본다: 기기 값·계정 값 모두 본 것으로
+	c.profile.settings["nick_intro_done"] = true
+	c.profile.nick_intro_seen = true
 	c.resume.path = RESUME
 	c.connection_factory = func() -> ServerConnection:
 		var fc := FakeServerConnection.new()

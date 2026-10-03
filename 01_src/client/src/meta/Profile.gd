@@ -48,6 +48,8 @@ var attendance_day := ""
 var attendance_count := 0
 ## 단어 조합 닉네임 {a, n, num} (구현사항 272 §2). 없으면 {}. 서버 모드면 서버가 정한다
 var nickname: Dictionary = {}
+## 처음 이름 정하기 창을 이 계정이 봤다 (구현사항 278 §1, 계정 값 — 서버 프로필에도). 기기 값 settings.nick_intro_done과 따로
+var nick_intro_seen := false
 
 
 static func _default_pass() -> Dictionary:
@@ -110,6 +112,7 @@ func to_dict() -> Dictionary:
 		"attendance_day": attendance_day,
 		"attendance_count": attendance_count,
 		"nickname": nickname.duplicate(),
+		"nick_intro_seen": nick_intro_seen,
 	}
 
 
@@ -170,6 +173,8 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	p.attendance_day = atd if atd is String else ""
 	p.attendance_count = maxi(_int(d, "attendance_count"), 0)
 	p.nickname = Nickname.parse(d.get("nickname"))
+	var nis: Variant = d.get("nick_intro_seen")
+	p.nick_intro_seen = nis is bool and nis
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

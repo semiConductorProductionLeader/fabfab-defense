@@ -641,6 +641,7 @@ func _show_lobby() -> void:
 	c.profile.settings["nick_intro_done"] = not _nick_intro
 	if _nick_intro:
 		c.profile.nickname = {"a": 10, "n": 20, "num": 7}
+		c.profile.nick_intro_seen = false  # 278: 계정 값도 안 본 것으로
 	# 패치노트 창은 기본으로 띄우지 않는다 (탭을 가림, 183 §6). 찍으려면 --patch-notes
 	if not _patch_notes:
 		c.profile.settings["patch_seen"] = PatchNotes.latest_version()

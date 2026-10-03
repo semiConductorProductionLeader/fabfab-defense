@@ -229,6 +229,14 @@ public final class Economy {
                     : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
             case "daily_refresh" -> locked(account, op.id(), p -> dailyRefresh(account, p, op, now));
             case "nickname" -> locked(account, op.id(), p -> setNickname(p, op.adj(), op.noun()));
+            // 278 §4: 이름 창을 봤다 — 참으로만, 여러 번 와도 같다
+            case "nick_intro_seen" -> locked(account, op.id(), p -> {
+                if (p.nickIntroSeen) {
+                    return Outcome.same(Map.of());
+                }
+                p.nickIntroSeen = true;
+                return Outcome.ok(Map.of());
+            });
             case "mail_list" -> locked(account, op.id(),
                     p -> Outcome.same(Map.of("mails", Mailbox.visible(p, mails(account, now), now))));
             case "mail_claim" -> locked(account, op.id(),

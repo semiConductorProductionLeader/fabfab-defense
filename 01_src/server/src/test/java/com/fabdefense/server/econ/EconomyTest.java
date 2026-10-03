@@ -485,6 +485,22 @@ class EconomyTest {
         assertEquals(before, nickOf(store.profiles.get("A").data()));
     }
 
+    /** 278 §4: 처음 거짓 → 참으로 저장(rev + 1), 두 번째는 ok·rev 그대로 */
+    @Test
+    void nickIntroSeen() {
+        eco.profile("A");
+        assertTrue(store.profiles.get("A").data().contains("\"nick_intro_seen\":false"), "새 계정은 거짓");
+        Map<String, Object> r = send("A", "{'id':1,'op':'nick_intro_seen'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(2L, r.get("rev"));
+        assertEquals(true, data(r).get("nick_intro_seen"));
+        assertTrue(store.profiles.get("A").data().contains("\"nick_intro_seen\":true"), "저장");
+        Map<String, Object> again = send("A", "{'id':2,'op':'nick_intro_seen'}");
+        assertEquals(true, again.get("ok"));
+        assertEquals(2L, again.get("rev"), "이미 참이면 저장하지 않는다");
+        assertEquals(true, data(again).get("nick_intro_seen"));
+    }
+
     @Test
     void nicknameText() {
         assertNull(eco.nicknameText("A")); // 프로필이 없으면 만들지 않고 null

@@ -30,6 +30,7 @@ func _ctx(guide_done: bool = true) -> MetaContext:
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
 	c.profile.settings["guide_done"] = guide_done
 	c.profile.settings["nick_intro_done"] = false
+	c.profile.nick_intro_seen = false  # 278: 계정 값 (같은 파일을 다시 읽어도 처음처럼)
 	c.profile.settings["patch_seen"] = PatchNotes.latest_version()
 	c.profile.attendance_day = c.day()
 	c.profile.nickname = {"a": 1, "n": 2, "num": 42}
@@ -232,6 +233,18 @@ func _server_lobby(conns: Array) -> LobbyScreen:
 	return l
 
 
+func _server_lobby_with(c: MetaContext, conns: Array) -> LobbyScreen:
+	c.connection_factory = func() -> ServerConnection:
+		var fc := FakeServerConnection.new()
+		conns.append(fc)
+		return fc
+	c.use_server("ws://test/ws")
+	var l := LobbyScreen.new(c)
+	l.auto_process = false
+	add_child_autofree(l)
+	return l
+
+
 func _json(d: Dictionary) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(d))
 
@@ -272,6 +285,12 @@ func test_server_ok_sends_meta_and_waits() -> void:
 	ov.reroll_button.pressed.emit()
 	ov.ok_button.pressed.emit()
 	c.advance(0.016)
+	# 창을 열 때 보낸 "봤음"(278 §4)이 먼저 — 그 답 뒤에 이름 저장이 간다
+	var seen: Dictionary = conns.back().sent.back()
+	assert_eq(seen["op"], "nick_intro_seen")
+	server.nick_intro_seen = true
+	conns.back().push(_json({"t": "meta_result", "id": seen["id"], "ok": true, "rev": 2, "data": server.to_dict()}))
+	c.advance(0.016)
 	var m: Dictionary = conns.back().sent.back()
 	assert_eq(m["t"], "meta")
 	assert_eq(m["op"], "nickname")
@@ -288,11 +307,130 @@ func test_server_ok_sends_meta_and_waits() -> void:
 	c.advance(0.016)
 	m = conns.back().sent.back()
 	server.nickname = {"a": ov.picked["a"], "n": ov.picked["n"], "num": 42}
-	conns.back().push(_json({"t": "meta_result", "id": m["id"], "ok": true, "rev": 2, "data": server.to_dict()}))
+	conns.back().push(_json({"t": "meta_result", "id": m["id"], "ok": true, "rev": 3, "data": server.to_dict()}))
 	c.advance(0.016)
 	assert_false(ov.visible, "성공이면 닫힌다")
 	assert_eq(c.profile.nickname, server.nickname)
 	assert_eq(l.battle_tab.nick_tag.text(), Nickname.full_text(server.nickname))
+
+
+# ── 278: 계정 값 nick_intro_seen (서버 프로필) ─────────────────────────
+
+
+func _ops(conns: Array, op: String) -> Array:
+	var out := []
+	for fc: FakeServerConnection in conns:
+		for m: Dictionary in fc.sent:
+			if m.get("t") == "meta" and m.get("op") == op:
+				out.append(m)
+	return out
+
+
+## 서버 프로필을 받는다 (seen = 계정 값)
+func _adopt(c: MetaContext, conns: Array, seen: bool, rev: int = 1) -> void:
+	c.advance(0.016)
+	var server := Profile.new_from(c.meta)
+	server.nickname = {"a": 1, "n": 2, "num": 42}
+	server.nick_intro_seen = seen
+	conns.back().push({"t": "profile", "rev": rev, "data": _json(server.to_dict())})
+	c.advance(0.016)
+
+
+## 계정 값이 참이면 (다른 기기에서 봤다) 기기 값이 거짓이어도 안 뜬다
+func test_account_seen_hides_window() -> void:
+	var c := _ctx()
+	c.profile.nick_intro_seen = true
+	var l := _lobby(c)
+	assert_false(l.nickname_intro.visible)
+	assert_false(c.profile.settings["nick_intro_done"], "기기 값은 그대로")
+
+
+## 서버 없음: 열 때 기기 값·계정 값 둘 다 참, 기기에 저장
+func test_local_sets_both_flags() -> void:
+	var l := _lobby(_ctx())
+	assert_true(l.nickname_intro.visible)
+	assert_true(app.ctx.profile.nick_intro_seen)
+	assert_true(_saved().nick_intro_seen, "계정 값도 저장")
+	assert_true(_saved().settings["nick_intro_done"])
+
+
+## 다시 깐 앱 (기기 값 거짓) + 서버 계정 값 참 → 안 뜬다, 요청도 없음
+func test_reinstall_with_server_seen_hides_window() -> void:
+	var conns := []
+	var l := _server_lobby(conns)
+	var c := l.ctx
+	_adopt(c, conns, true)
+	l.offer_nickname_intro()
+	assert_false(l.nickname_intro.visible)
+	c.advance(0.016)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 0)
+
+
+## 서버 모드: 창을 열면 조용히 meta nick_intro_seen, 답(참) → 프로필 참, 다음 프로필에서 다시 안 보냄
+func test_server_open_sends_seen() -> void:
+	var conns := []
+	var l := _server_lobby(conns)
+	var c := l.ctx
+	_adopt(c, conns, false)
+	l.offer_nickname_intro()
+	assert_true(l.nickname_intro.visible)
+	c.advance(0.016)
+	var sent := _ops(conns, "nick_intro_seen")
+	assert_eq(sent.size(), 1, "요청 하나")
+	var server := Profile.new_from(c.meta)
+	server.nickname = {"a": 1, "n": 2, "num": 42}
+	server.nick_intro_seen = true
+	conns.back().push(_json({"t": "meta_result", "id": sent[0]["id"], "ok": true, "rev": 2, "data": server.to_dict()}))
+	c.advance(0.016)
+	assert_true(c.profile.nick_intro_seen, "서버 값")
+	_adopt(c, conns, true, 3)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 1, "이미 맞으면 다시 안 보냄")
+
+
+## 이전 기기 사용자 (기기 값만 참): 서버 프로필을 받을 때 올려 맞춘다. 답 전에 프로필이 또 와도 하나만
+func test_device_flag_syncs_to_server_once() -> void:
+	var conns := []
+	var c := _ctx()
+	c.profile.settings["nick_intro_done"] = true
+	var l := _server_lobby_with(c, conns)
+	_adopt(c, conns, false)
+	assert_false(l.nickname_intro.visible)
+	c.advance(0.016)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 1, "올려 맞춤")
+	c.refresh_profile()
+	_adopt(c, conns, false, 2)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 1, "보내는 중이면 또 안 보냄")
+
+
+## 실패 OFFLINE: 토스트 없음, 다음 프로필 받기에서 다시. BAD_REQUEST(옛 서버): 이번 실행 멈춤
+func test_failure_retry_and_stop() -> void:
+	var conns := []
+	var c := _ctx()
+	c.profile.settings["nick_intro_done"] = true
+	var l := _server_lobby_with(c, conns)
+	var failed := []
+	c.request_failed.connect(func(code: String) -> void: failed.append(code))
+	_adopt(c, conns, false)
+	c.advance(0.016)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 1)
+	conns.back().simulate_close()
+	c.advance(0.016)
+	assert_eq(failed, [], "토스트 없음")
+	assert_eq(l.toast.text_label.text, "", "토스트 없음")
+	# 다시 이어지면 프로필 받기 → 다시 보냄
+	for i in 400:
+		c.advance(0.05)
+		if conns.back().is_open() and not conns.back().sent.is_empty():
+			break
+	_adopt(c, conns, false, 2)
+	c.advance(0.016)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 2, "다시 보냄")
+	conns.back().push({"t": "error", "code": "BAD_REQUEST"})
+	c.advance(0.016)
+	c.refresh_profile()
+	_adopt(c, conns, false, 3)
+	c.advance(0.016)
+	assert_eq(_ops(conns, "nick_intro_seen").size(), 2, "옛 서버면 이번 실행 멈춤")
 
 
 ## 세 언어 글자가 창 안에 들어간다
