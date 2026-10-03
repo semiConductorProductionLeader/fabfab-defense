@@ -87,7 +87,7 @@ func test_skill_ms_converted_to_ticks() -> void:
 	assert_eq(c.trigger, SimConst.Trigger.PERIODIC)
 	assert_eq(c.interval_ticks, 30)
 	assert_eq(c.duration_ticks, 36)
-	assert_eq(c.radius, 3000)
+	assert_eq(c.radius, 2500, "282: 3000 → 2500")
 	assert_eq(c.speed_bp, 6000)
 	assert_eq(defs.skill_by_id["cpu_burst"].duration_ticks, 30)
 	assert_eq(defs.skill_by_id["capacitor_charge"].n, 4)
@@ -134,10 +134,24 @@ func test_unit_level_def_parsed() -> void:
 func test_all_skills_and_unlock_levels() -> void:
 	var g: UnitDef = defs.unit_by_id["gaming_pc"]
 	assert_eq(g.all_skills.map(func(s: SkillDef) -> String: return s.id),
-		["gaming_pc_overheat", "gaming_pc_gpu_burst", "gaming_pc_bsod", "gaming_pc_rgb", "gaming_pc_meltdown"])
+		["gaming_pc_overheat", "gaming_pc_gpu_flare", "gaming_pc_bsod", "gaming_pc_rgb", "gaming_pc_meltdown"])
 	assert_eq(g.skill_levels, [1, 1, 1, 8, 16])
 	assert_eq(g.skills.size(), 3, "기본 스킬은 그대로")
 	var si: UnitDef = defs.unit_by_id["silicon"]
 	assert_eq(si.skills.size(), 0)
 	assert_eq(si.all_skills.map(func(s: SkillDef) -> String: return s.id), ["silicon_refine"])
 	assert_eq(si.skill_levels, [8])
+
+
+## 282 §1: 상한은 rules.range_max 한 곳. 데이터 값이 넘어도 불러올 때 상한으로 자른다
+func test_range_max_caps_unit_range_and_skill_radius() -> void:
+	assert_eq(defs.rules.range_max, 2500)
+	for u in defs.units:
+		assert_true(u.attack_range <= 2500, u.id)
+	var raw := DataFiles.load_raw().duplicate(true)
+	raw["rules"]["range_max"] = 2000
+	var d := DefsLoader.build(raw)
+	assert_eq(d.unit_by_id["server"].attack_range, 2000, "2500 → 2000")
+	assert_eq(d.unit_by_id["copper"].attack_range, 1500, "상한 아래는 그대로")
+	assert_eq(d.skill_by_id["gaming_pc_bsod"].radius, 2000)
+	assert_eq(d.skill_by_id["server_dataflood"].radius, 1500)

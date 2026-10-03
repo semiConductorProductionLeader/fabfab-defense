@@ -375,11 +375,11 @@ func test_wave_track_follows_wave() -> void:
 func test_skill_event_spawns_effect_fx() -> void:
 	# 242: 표에 있는 스킬은 SkillFxView가 그린다 — 이름 글자·옛 시트 없음
 	var sim := screen.session.sim
-	var u := TestSim.put(sim, 0, "server", TestSim.tile(sim, 2, 6))
+	var u := TestSim.put(sim, 0, "drone", TestSim.tile(sim, 2, 6))
 	var e := TestSim.add_enemy(sim, "basic", 0, 500)
 	screen.unit_layer.sync(_state(), screen.vt, screen.vd)
 	screen.enemy_layer.sync(screen.session, screen.vt)
-	screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": "server_memory_leak",
+	screen._on_event({"type": SimConst.Ev.SKILL_TRIGGERED, "unit_id": u.id, "skill_id": "drone_chain_missile",
 		"effect": SimConst.Effect.CHAIN, "target_id": e.id, "hit_ids": [e.id], "ally_ids": [], "radius": 0})
 	var sv := screen.effect_layer.skill_view()
 	assert_gt(sv.item_count(), 0)

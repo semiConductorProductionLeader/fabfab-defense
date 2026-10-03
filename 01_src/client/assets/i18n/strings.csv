@@ -57,11 +57,12 @@ SKILL_E_AOE,주변 {r}칸에 폭발 피해 {m}%,Blast of {m}% damage within {r} 
 SKILL_E_HASTE,{d}초 동안 공격 속도 +{x}%,Attack speed +{x}% for {d}s,{d}秒間 攻撃速度 +{x}%
 SKILL_E_COIN,코인 +{c},+{c} coins,コイン +{c}
 SKILL_E_BUFF,주변 {r}칸 아군 피해·속도 +{x}% ({d}초),Allies within {r} tiles: damage & speed +{x}% ({d}s),周囲{r}マスの味方 ダメージ・速度 +{x}%（{d}秒）
+SKILL_E_BUFF_SPD,주변 {r}칸 아군 공격 속도 +{x}% ({d}초),Allies within {r} tiles: attack speed +{x}% ({d}s),周囲{r}マスの味方 攻撃速度 +{x}%（{d}秒）
 SKILL_E_SLOW,적 이동 속도 -{x}% ({d}초),Slows the enemy by {x}% ({d}s),敵の移動速度 -{x}%（{d}秒）
 SKILL_E_SLOW_AREA,주변 {r}칸 적 이동 속도 -{x}% ({d}초),Slows enemies within {r} tiles by {x}% ({d}s),周囲{r}マスの敵の移動速度 -{x}%（{d}秒）
 SKILL_E_STUN,적 기절 {d}초,Stuns the enemy for {d}s,敵をスタン {d}秒
 SKILL_E_STUN_AREA,주변 {r}칸 적 기절 {d}초,Stuns enemies within {r} tiles for {d}s,周囲{r}マスの敵をスタン {d}秒
-SKILL_E_GLOBAL,모든 적에게 피해 {m}%,{m}% damage to all enemies,全ての敵に {m}%ダメージ
+SKILL_E_GLOBAL,주변 {r}칸 모든 적에게 피해 {m}%,{m}% damage to every enemy within {r} tiles,周囲{r}マスの全ての敵に {m}%ダメージ
 SKILL_E_CHAIN,{h}번 튕기는 공격 (튕길 때마다 {k}%),Bounces {h} times ({k}% per bounce),{h}回跳ねる攻撃（跳ねるたびに {k}%）
 SKILL_E_EXECUTE,체력 {t}% 이하 적 즉시 처치,Instantly defeats enemies under {t}% HP,HP{t}%以下の敵を即撃破
 SKILL_E_VULN,적이 받는 피해 +{v}% ({d}초),Enemy takes +{v}% damage ({d}s),敵の被ダメージ +{v}%（{d}秒）

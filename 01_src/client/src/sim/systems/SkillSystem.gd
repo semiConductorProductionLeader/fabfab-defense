@@ -76,9 +76,7 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 						hits.append(enemies[j].id)
 			E.GLOBAL_DAMAGE:
 				var dmg := _scaled(CombatSystem.roll_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
-				for e in enemies:
-					EnemyOps.damage(e, dmg, bb)
-					hits.append(e.id)
+				_area_damage(enemies, epos, upos, _area_radius(u, s), dmg, bb, hits)
 
 
 static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: SkillDef, target: int, epos: Array[Vector2i], base: int) -> void:
@@ -119,21 +117,33 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 						hits.append(enemies[j].id)
 		E.GLOBAL_DAMAGE:
 			var dmg := _scaled(base, s.mult_bp, p)
-			for e in enemies:
-				EnemyOps.damage(e, dmg, bb)
-				hits.append(e.id)
+			_area_damage(enemies, epos, defs.map.tile_center(u.tile), _area_radius(u, s), dmg, bb, hits)
 		E.CHAIN:
 			hits.append(tgt.id)
-			_chain(enemies, epos, target, base * p / SimConst.BP, s, hits, bb)
+			_chain(enemies, epos, target, base * p / SimConst.BP, s, hits, bb, defs.rules.range_max)
 		E.EXECUTE:
 			if tgt.hp > 0 and tgt.hp * SimConst.BP <= tgt.max_hp * s.threshold_bp:
 				EnemyOps.damage(tgt, tgt.hp)
 				hits.append(tgt.id)
 
 
-## 대상 위치에서 hops번 점프. 점프마다 먼저 decay를 곱한다. 거리 제한 없음, 대상 자신은 맞지 않는다.
+## 전체 피해(GLOBAL_DAMAGE)의 반경 (282 §2): 스킬 radius, 0이면 유닛 공격 사거리. 둘 다 상한(rules.range_max) 안
+static func _area_radius(u: UnitState, s: SkillDef) -> int:
+	return s.radius if s.radius > 0 else u.def.attack_range
+
+
+## center에서 radius 안의 살아 있는 적 전부에게 dmg (282 §2 — 전에는 판 위 모든 적)
+static func _area_damage(enemies: Array[EnemyState], epos: Array[Vector2i], center: Vector2i, radius: int, dmg: int, bb: int, hits: Array) -> void:
+	for j in enemies.size():
+		if MapModel.dist2(epos[j], center) <= radius * radius:
+			EnemyOps.damage(enemies[j], dmg, bb)
+			hits.append(enemies[j].id)
+
+
+## 대상 위치에서 hops번 점프. 점프마다 먼저 decay를 곱한다. 대상 자신은 맞지 않는다.
+## 한 번 튀는 거리는 hop_max 안 (282 §2, 전에는 거리 제한 없음). 0 이하면 제한 없음
 ## bb = 보스 피해 배율 (151 §4)
-static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, start: int, s: SkillDef, hits: Array, bb: int = SimConst.BP) -> void:
+static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, start: int, s: SkillDef, hits: Array, bb: int = SimConst.BP, hop_max: int = 0) -> void:
 	var hit := {target: true}
 	var cur := target
 	var dmg := start
@@ -145,6 +155,8 @@ static func _chain(enemies: Array[EnemyState], epos: Array[Vector2i], target: in
 			if enemies[j].hp <= 0 or hit.has(j):
 				continue
 			var d2 := MapModel.dist2(epos[j], epos[cur])
+			if hop_max > 0 and d2 > hop_max * hop_max:
+				continue
 			if best < 0 or d2 < best_d2:
 				best = j
 				best_d2 = d2

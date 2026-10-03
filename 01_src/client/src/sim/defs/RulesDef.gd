@@ -14,6 +14,8 @@ var slot_cost_base: int
 var slot_cost_step: int
 var slot_grade_bp: Array = []
 var bench_size: int
+## 유닛 공격 사거리·스킬 범위 상한 (밀리칸, 구현사항 282 §1). 연쇄 스킬이 튀는 거리도 이 값 안
+var range_max: int
 var grade_upgrade_max: int
 var grade_upgrade_bp: int
 var grade_upgrade_chip_costs: Array = []

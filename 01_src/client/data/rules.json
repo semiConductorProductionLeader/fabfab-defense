@@ -23,6 +23,7 @@
     2500
   ],
   "bench_size": 5,
+  "range_max": 2500,
   "grade_upgrade_max": 5,
   "grade_upgrade_bp": 1000,
   "grade_upgrade_chip_costs": [

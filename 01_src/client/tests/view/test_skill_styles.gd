@@ -75,7 +75,7 @@ func test_each_effect_shows_its_meaning() -> void:
 			E.CHAIN:
 				assert_true(_has_any(id, ["chain", "fan"]), id + ": 연쇄")
 			E.GLOBAL_DAMAGE:
-				assert_true(_has_any(id, ["flash"]), id + ": 전체 = 번쩍")
+				assert_true(_has_any(id, ["ring"]) and not _has_any(id, ["flash"]), id + ": 주변 전체 = 범위 고리, 판 번쩍 없음 (282 §2)")
 			E.EXECUTE:
 				assert_true(_has_any(id, ["mark", "panel"]), id + ": 처형 표")
 		if eff in [E.SLOW, E.STUN, E.VULN, E.BURN]:
@@ -87,7 +87,7 @@ func test_each_effect_shows_its_meaning() -> void:
 
 
 func test_words_only_on_listed_skills() -> void:
-	var want := {"cooling_thermalshock": "SKILL_W_BOOM", "supercomp_singularity": "SKILL_W_BOOM",
+	var want := {"cooling_thermal_crack": "SKILL_W_BOOM", "supercomp_singularity": "SKILL_W_BOOM",
 		"cooling_absolute_zero": "SKILL_W_FREEZE", "supercomp_final_calc": "SKILL_W_END"}
 	for id in SkillStyles.ids():
 		var words := []

@@ -115,11 +115,11 @@ func test_skill_values_converted() -> void:
 	var d := _skill("doping_surge")
 	assert_eq([d["trigger"], d["proc_bp"], d["effect"], d["mult_bp"]], [0, 2000, 1, 20000])
 	var c := _skill("cooling_cryofield")
-	assert_eq([c["trigger"], c["interval_ms"], c["effect"], c["speed_bp"], c["duration_ms"], c["radius"]], [2, 1500, 6, 6000, 1800, 3000])
-	var m := _skill("server_memory_leak")
-	assert_eq([m["effect"], m["hops"], m["decay_bp"], m["proc_bp"]], [9, 3, 7000, 2500])
+	assert_eq([c["trigger"], c["interval_ms"], c["effect"], c["speed_bp"], c["duration_ms"], c["radius"]], [2, 1500, 6, 6000, 1800, 2500], "282: 반경 3000 → 2500")
+	var m := _skill("drone_chain_missile")
+	assert_eq([m["effect"], m["hops"], m["decay_bp"], m["proc_bp"]], [9, 5, 7500, 2500])
 	var b := _skill("psu_voltage_boost")
-	assert_eq([b["effect"], b["radius"], b["dmg_bp"], b["speed_bp"], b["duration_ms"]], [5, 3000, 12000, 12000, 3000])
+	assert_eq([b["effect"], b["radius"], b["dmg_bp"], b["speed_bp"], b["duration_ms"]], [5, 2500, 12500, 12500, 3000], "282: 반경 2500, 버프 +25%")
 	var n := _skill("capacitor_charge")
 	assert_eq([n["trigger"], n["n"], n["effect"], n["mult_bp"]], [1, 4, 0, 15000])
 	var x := _skill("supercomp_final_calc")
@@ -130,6 +130,38 @@ func test_skill_values_converted() -> void:
 	assert_eq([f["effect"], f["proc_bp"], f["mult_bp"], f["duration_ms"]], [12, 3000, 10000, 3000], "141: 과열")
 	var k := _skill("ssd_rebate")
 	assert_eq([k["trigger"], k["effect"], k["coin"]], [3, 4, 2])
+
+
+## 282 §1: 유닛 사거리·스킬 범위는 rules.range_max(2500) 안. 지원형은 스킬 반경 = 사거리 (123 §3)
+func test_ranges_and_skill_radii_within_cap() -> void:
+	var cap: int = raw["rules"]["range_max"]
+	assert_eq(cap, 2500)
+	for u in raw["units"]:
+		assert_true(int(u["range"]) <= cap, "%s 사거리 %d > %d" % [u["id"], u["range"], cap])
+	for s in raw["skills"]:
+		assert_true(int(s["radius"]) <= cap, "%s 반경 %d > %d" % [s["id"], s["radius"], cap])
+		if int(s["effect"]) == 8:
+			assert_gt(int(s["radius"]), 0, s["id"] + ": 전체 피해도 반경이 있다 (282 §2)")
+	for u in raw["units"]:
+		if int(u["attack_type"]) != 3:
+			continue
+		for sid in u["skill_ids"] + u["unlocks"].map(func(e: Array) -> String: return e[1]):
+			var s := _skill(sid)
+			if int(s["trigger"]) == 2 and int(s["radius"]) > 0:
+				assert_true(int(s["radius"]) <= int(u["range"]), "%s: 지원형 스킬 반경 ≤ 사거리" % sid)
+
+
+## 282 §5: 전설 기본 스킬(6종 × 3)은 (효과, 발동 조건)이 유닛끼리 겹치지 않는다 — 18칸에 효과 13개라 효과만으로는 못 가른다
+func test_legend_base_skills_do_not_overlap() -> void:
+	var seen := {}
+	for u in raw["units"]:
+		if int(u["grade"]) != 4:
+			continue
+		for sid in u["skill_ids"]:
+			var s := _skill(sid)
+			var key := "%d/%d" % [s["effect"], s["trigger"]]
+			assert_false(seen.has(key) and seen[key] != u["id"], "%s: 효과/발동 %s가 %s와 겹친다" % [sid, key, seen.get(key, "")])
+			seen[key] = u["id"]
 
 
 func test_rules_skill_scaling() -> void:
