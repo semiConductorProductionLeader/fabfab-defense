@@ -33,7 +33,7 @@
 | 앱에서 필수 사용자 데이터 유형을 수집하거나 공유하나요? | **예** | 위 §0 |
 | 앱에서 수집하는 모든 사용자 데이터가 전송 중에 암호화되나요? | **예 — 단, 운영 서버를 `wss://`(TLS)로 연 뒤에만** | 서버는 지금 평문 `ws://:8080`만 연다(`application-prod.yml`에 TLS 없음). **출시 전에 고칠 것 1** |
 | 사용자가 데이터 삭제를 요청할 수 있는 방법을 제공하나요? | **예** — "사용자가 데이터 삭제를 요청할 수 있음" (앱 설정 → 계정 삭제, 메일 `rlaxodn5235@gmail.com`) | 개인정보처리방침 §4·§7, 240 |
-| 계정 생성 방법 (계정 삭제 정책 질문) | 앱에서 계정 생성 가능: **예** (게스트 자동 + 구글 로그인 연결). 삭제 URL: `https://semiconductorproductionleader.github.io/fabfab-privacy/delete/` (240 §4) | 게스트도 서버가 계정을 만든다 |
+| 계정 생성 방법 (계정 삭제 정책 질문) | 앱에서 계정 생성 가능: **예** (게스트 자동 + 구글 로그인 연결). 삭제 URL: `https://factoryjamgames.com/delete/` (240 §4) | 게스트도 서버가 계정을 만든다 |
 | 독립적인 보안 검토 (MASA) | 아니요 | |
 
 ### 1-2. 데이터 유형 (수집 = 예, 공유 = 모두 아니요)
@@ -81,7 +81,7 @@
 
 - 애플 "앱 기능" 목적은 사용자 인증, 기능 제공, **사기 방지·보안**을 포함한다 → 판 결과 검증·중복 지급 막기도 여기에 든다. 플레이 기록·오류 보고는 **분석**에 체크한다. AdMob이 모으는 것은 **제3자 광고**에 체크한다 (구글 [AdMob App Store 데이터 공개](https://developers.google.com/admob/ios/privacy/data-disclosure) 기준 — 제출 전에 다시 본다). 개발자 광고·개인화는 체크하지 않는다.
 - 판단: 판 이탈 시각은 "제품 상호작용"(사용 데이터)으로 볼 수도 있지만, 멀티플레이 매칭 규칙(게임 로직)에 쓰이는 게임 플레이 기록이라 "게임 플레이 콘텐츠"에 넣었다.
-- 개인정보처리방침 URL: `https://semiconductorproductionleader.github.io/fabfab-privacy/privacy/` (이용약관 `…/terms/`, 환불 `…/refund/` — 앱 설정에서도 연다).
+- 개인정보처리방침 URL: `https://factoryjamgames.com/privacy/` (이용약관 `https://factoryjamgames.com/terms/`, 환불 `https://factoryjamgames.com/refund/` — 앱 설정에서도 연다).
 
 ## 3. 출시 전에 고칠 것 (막히는 것)
 
