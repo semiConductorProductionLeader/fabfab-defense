@@ -47,7 +47,7 @@ func test_wave_conversion() -> void:
 	assert_eq(defs.waves[28].hp_bp, 133000, "68200 × 1.95")
 	assert_eq(defs.waves[29].hp_bp, 66000, "30웨이브 보스 사령관")
 	assert_eq(defs.waves[30].hp_bp, 146600, "133000 × 1.05²")
-	assert_eq(defs.waves[39].hp_bp, 70000, "40웨이브 해커 (260 §1, 전 85000)")
+	assert_eq(defs.waves[39].hp_bp, 80000, "40웨이브 해커 (260 §1 바뀜: 85000 → 70000 → 80000)")
 	assert_eq(defs.waves[48].hp_bp, 352900, "133000 × 1.05²⁰")
 	assert_eq(defs.waves[49].hp_bp, 90000, "최종 보스 (보스는 기본 HP가 커서 hp_bp가 낮다, 115 §2)")
 	assert_eq(defs.waves.size(), 50)
