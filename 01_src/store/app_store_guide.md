@@ -111,6 +111,8 @@ Contact: rlaxodn5235@gmail.com
   `starter_pack`, `diamonds_s`, `diamonds_m`, `diamonds_l`, `diamonds_xl`, `diamonds_xxl`, `ad_free`(비소모성), `pass_premium`.
 - ☐ 첫 버전 제출 때 버전 페이지의 **"앱 내 구입 및 구독"** 칸에서 8개를 모두 골라 함께 심사에 넣는다 (첫 상품은 앱 버전과 같이 내야 한다).
 
+- 상품 이미지(1024×1024, 앱 스토어 프로모션용): `01_src/store/iap_icons/<상품 id>.png` — 상점 그림(64px)을 13배 정수 확대해 크림 그라데이션 위에 놓았다. 2026-10-03 API로 8개 올림.
+
 ### 0-4. 스크린샷 (버전 페이지 → 미리 보기 및 스크린샷, 언어마다)
 
 | 기기 칸 | 크기 | 파일 |
