@@ -24,7 +24,8 @@
 | 마케팅 URL | `https://factoryjamgames.com` |
 | 개인정보처리방침 URL (앱 개인정보 보호) | `https://factoryjamgames.com/privacy/` |
 | 저작권 | `2026 FactoryJam` (ASC가 앞에 ©를 붙인다. 사업자 상호 팩토리잼(FactoryJam), 사이트 아래 `© 2026 factoryjam`) |
-| 가격 | **무료** (가격 및 사용 가능 여부 → 0원(무료), 모든 국가) |
+| 가격 | **무료** (가격 및 사용 가능 여부 → 0원(무료)) |
+| 사용 가능 국가 | 모든 국가에서 **중국 본토**(판호·ICP 비안 없음)·**베트남**(게임 라이선스 G1 없음)·**벨기에·네덜란드**(유료 전리품 상자 규제) 빼기. 홍콩·마카오·대만은 그대로. Play 콘솔(프로덕션 → 국가/지역)도 같게 (개발자 결정 2026-10-03) |
 | 사용권 계약 (EULA) | 애플 표준 EULA 그대로 (우리 약관은 `https://factoryjamgames.com/terms/`) |
 
 - 주소는 `tools/publish_site.sh`가 올리는 사이트다: `/`(소개) `/privacy/` `/terms/` `/refund/` `/delete/` (CNAME `factoryjamgames.com`).
