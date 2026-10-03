@@ -152,8 +152,8 @@
     },
     "grade": 1,
     "attack_type": 0,
-    "damage": 20,
-    "range": 3000,
+    "damage": 21,
+    "range": 2500,
     "attack_interval_ms": 1250,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -230,8 +230,8 @@
     },
     "grade": 1,
     "attack_type": 2,
-    "damage": 18,
-    "range": 3000,
+    "damage": 22,
+    "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 3,
     "pierce_decay_bp": 9000,
@@ -282,8 +282,8 @@
     },
     "grade": 1,
     "attack_type": 2,
-    "damage": 18,
-    "range": 3000,
+    "damage": 20,
+    "range": 2500,
     "attack_interval_ms": 1111,
     "pierce_chain": 3,
     "pierce_decay_bp": 9000,
@@ -386,8 +386,8 @@
     },
     "grade": 2,
     "attack_type": 2,
-    "damage": 40,
-    "range": 3000,
+    "damage": 43,
+    "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 3,
     "pierce_decay_bp": 8500,
@@ -464,8 +464,8 @@
     },
     "grade": 3,
     "attack_type": 0,
-    "damage": 80,
-    "range": 3000,
+    "damage": 84,
+    "range": 2500,
     "attack_interval_ms": 1111,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -491,8 +491,8 @@
     },
     "grade": 3,
     "attack_type": 0,
-    "damage": 65,
-    "range": 3500,
+    "damage": 70,
+    "range": 2500,
     "attack_interval_ms": 909,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -545,8 +545,8 @@
     },
     "grade": 3,
     "attack_type": 2,
-    "damage": 60,
-    "range": 3500,
+    "damage": 72,
+    "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 4,
     "pierce_decay_bp": 8000,
@@ -572,8 +572,8 @@
     },
     "grade": 3,
     "attack_type": 1,
-    "damage": 42,
-    "range": 3000,
+    "damage": 44,
+    "range": 2500,
     "attack_interval_ms": 1250,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -600,7 +600,7 @@
     "grade": 3,
     "attack_type": 3,
     "damage": 0,
-    "range": 3000,
+    "range": 2500,
     "attack_interval_ms": 1000,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -626,8 +626,8 @@
     },
     "grade": 4,
     "attack_type": 1,
-    "damage": 300,
-    "range": 3000,
+    "damage": 400,
+    "range": 2500,
     "attack_interval_ms": 2000,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -635,7 +635,7 @@
     "sell_price": 200,
     "skill_ids": [
       "gaming_pc_overheat",
-      "gaming_pc_gpu_burst",
+      "gaming_pc_gpu_flare",
       "gaming_pc_bsod"
     ],
     "unlocks": [
@@ -658,8 +658,8 @@
     },
     "grade": 4,
     "attack_type": 0,
-    "damage": 420,
-    "range": 4000,
+    "damage": 500,
+    "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -667,8 +667,8 @@
     "sell_price": 200,
     "skill_ids": [
       "server_dataflood",
-      "server_memory_leak",
-      "server_uptime"
+      "server_memory_lag",
+      "server_hosting"
     ],
     "unlocks": [
       [
@@ -690,8 +690,8 @@
     },
     "grade": 4,
     "attack_type": 2,
-    "damage": 210,
-    "range": 4000,
+    "damage": 280,
+    "range": 2500,
     "attack_interval_ms": 1250,
     "pierce_chain": 5,
     "pierce_decay_bp": 7500,
@@ -722,8 +722,8 @@
     },
     "grade": 4,
     "attack_type": 1,
-    "damage": 250,
-    "range": 3500,
+    "damage": 420,
+    "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -732,7 +732,7 @@
     "skill_ids": [
       "smartphone_burst_alert",
       "smartphone_iot_sync",
-      "smartphone_emergency_push"
+      "smartphone_emergency_stop"
     ],
     "unlocks": [
       [
@@ -754,15 +754,15 @@
     },
     "grade": 4,
     "attack_type": 2,
-    "damage": 230,
-    "range": 4000,
+    "damage": 290,
+    "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 4,
     "pierce_decay_bp": 7500,
     "splash_radius": 0,
     "sell_price": 200,
     "skill_ids": [
-      "drone_precision_shot",
+      "drone_precision_strike",
       "drone_thrust_boost",
       "drone_chain_missile"
     ],
@@ -787,7 +787,7 @@
     "grade": 4,
     "attack_type": 3,
     "damage": 100,
-    "range": 3500,
+    "range": 2500,
     "attack_interval_ms": 1000,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
@@ -796,12 +796,12 @@
     "skill_ids": [
       "cooling_cryofield",
       "cooling_flashfreeze",
-      "cooling_thermalshock"
+      "cooling_thermal_crack"
     ],
     "unlocks": [
       [
         8,
-        "cooling_spray"
+        "cooling_coolant"
       ],
       [
         16,

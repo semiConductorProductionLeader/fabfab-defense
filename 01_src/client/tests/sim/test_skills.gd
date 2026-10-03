@@ -54,27 +54,29 @@ func test_on_attack_always_draws_once() -> void:
 
 
 func test_crit_adds_difference() -> void:
-	_put(TestSim.with_skill("cpu", "cpu_critical"))  # 80, ×3.0
+	_put(TestSim.with_skill("cpu", "cpu_critical"))  # 84 (282), ×3.0
 	var e := _enemy_at(3, 0)
 	_combat()
-	assert_eq(e.hp, 10000 - 80 - 160)
+	assert_eq(e.hp, 10000 - 84 - 168)
 
 
 func test_aoe_burst_hits_radius() -> void:
-	_put(TestSim.with_skill("server", "server_dataflood"))  # 420, ×1.0, 반경 1500 (141)
+	_put(TestSim.with_skill("server", "server_dataflood"))  # 500 (282), ×1.0, 반경 1500 (141)
 	var target := _enemy_at(3, 0)
 	var near := _enemy_at(4, 0)
 	var far := _enemy_at(5, 0)
 	_combat()
-	assert_eq([target.hp, near.hp, far.hp], [10000 - 420 - 420, 10000 - 420, 10000])
+	assert_eq([target.hp, near.hp, far.hp], [10000 - 500 - 500, 10000 - 500, 10000])
 
 
-func test_global_damage_hits_all() -> void:
-	_put(TestSim.with_skill("gaming_pc", "gaming_pc_bsod", {"interval_ticks": 1}))  # 300, ×1.0, 사거리 3000 (141)
-	var a := _enemy_at(7, 4)
-	var b := _enemy_at(0, 4)
+## 282 §2: 전체 피해는 유닛 둘레 반경(2.5칸) 안의 적만 — 전에는 판 위 모두
+func test_global_damage_hits_only_within_radius() -> void:
+	_put(TestSim.with_skill("silicon", "gaming_pc_bsod", {"interval_ticks": 1}))  # 실리콘 10, ×1.0, 반경 2500
+	var a := _enemy_at(1, 0)  # (3,1)에서 2.24칸 — 실리콘 사거리(2칸) 밖, 반경 안
+	var b := _enemy_at(0, 4)  # 4.24칸
 	_combat()
-	assert_eq([a.hp, b.hp], [10000 - 300, 10000 - 300], "사거리 밖이어도 맞는다")
+	assert_eq(a.hp, 10000 - 10, "반경 안")
+	assert_eq(b.hp, 10000, "반경 밖은 안 맞는다")
 
 
 func test_self_haste_shortens_next_interval() -> void:
@@ -156,15 +158,20 @@ func test_on_attack_stun_with_radius_hits_around_target() -> void:
 	assert_eq([e.stun_ticks, near.stun_ticks, far.stun_ticks], [10, 10, 0])
 
 
-func test_chain_hops_without_range_limit() -> void:
-	_put(TestSim.with_skill("server", "server_memory_leak"))  # 420, 3번, ×0.7, 사거리 4000
+## 282 §2: 연쇄가 한 번 튀는 거리는 rules.range_max(2500) 안 — 전에는 제한 없음
+func test_chain_hops_within_range_max() -> void:
+	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000}))  # 500, 5번, ×0.75
 	var target := _enemy_at(3, 0)
-	var b := _enemy_at(7, 4)  # (3,0)에서 거리² 32
-	var a := _enemy_at(0, 4)  # (3,0)에서 거리² 25
+	var a := _enemy_at(1, 0)  # (3,0)에서 2칸
+	var b := _enemy_at(0, 2)  # a(1,0)에서 거리² 5 → 2.24칸
+	var far := _enemy_at(0, 4)  # b(0,2)에서 2칸
+	var c := _enemy_at(7, 4)  # 어디서든 2.5칸 밖
 	_combat()
-	assert_eq(target.hp, 10000 - 420, "대상은 주 공격만")
-	assert_eq(a.hp, 10000 - 294)
-	assert_eq(b.hp, 10000 - 205)
+	assert_eq(target.hp, 10000 - 500, "대상은 주 공격만")
+	assert_eq(a.hp, 10000 - 375)
+	assert_eq(b.hp, 10000 - 281)
+	assert_eq(far.hp, 10000 - 210)
+	assert_eq(c.hp, 10000, "2.5칸 넘게 떨어진 적에게는 튀지 않는다")
 
 
 func test_execute_threshold() -> void:
@@ -272,22 +279,23 @@ func test_event_aoe_hits_only_radius() -> void:
 
 
 func test_event_chain_hit_order() -> void:
-	_put(TestSim.with_skill("server", "server_memory_leak"))
+	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000}))
 	var target := _enemy_at(3, 0)
-	var b := _enemy_at(7, 4)
-	var a := _enemy_at(0, 4)
+	var b := _enemy_at(0, 2)
+	var a := _enemy_at(1, 0)
 	_combat()
-	assert_eq(_ev("server_memory_leak")["hit_ids"], [target.id, a.id, b.id])
+	assert_eq(_ev("drone_chain_missile")["hit_ids"], [target.id, a.id, b.id])
 
 
 func test_event_global_hits_all_and_periodic_has_no_target() -> void:
-	_put(TestSim.with_skill("gaming_pc", "gaming_pc_bsod", {"interval_ticks": 1}))
-	var a := _enemy_at(7, 4)
-	var b := _enemy_at(0, 4)
+	_put(TestSim.with_skill("silicon", "gaming_pc_bsod", {"interval_ticks": 1}))
+	var a := _enemy_at(1, 0)
+	_enemy_at(7, 4)
+	var b := _enemy_at(5, 0)
 	_combat()
 	var ev := _ev("gaming_pc_bsod")
 	assert_eq(ev["target_id"], -1)
-	assert_eq(ev["hit_ids"], [a.id, b.id])
+	assert_eq(ev["hit_ids"], [a.id, b.id], "반경 2.5칸 안만 (282)")
 
 
 func test_event_ally_buff_lists_allies() -> void:

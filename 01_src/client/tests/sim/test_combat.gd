@@ -65,15 +65,15 @@ func test_grade_upgrade_adds_damage_for_owner_only() -> void:
 
 
 func test_pierce_chains_with_decay() -> void:
-	TestSim.put(sim, 0, "conductor", TestSim.tile(sim, 3, 1))  # 18, 체인 3, ×0.9, 사거리 3000
+	TestSim.put(sim, 0, "conductor", TestSim.tile(sim, 3, 1))  # 22, 체인 3, ×0.9, 사거리 2500 (282)
 	var a := _enemy_at(3, 0)
 	var b := _enemy_at(2, 0)
 	var c := _enemy_at(1, 0)
 	var d := _enemy_at(0, 3)
 	CombatSystem.step(sim.state, sim.defs)
-	assert_eq(a.hp, 1000 - 18)
-	assert_eq(b.hp, 1000 - 16)  # 18 × 0.9 = 16
-	assert_eq(c.hp, 1000 - 14)  # 16 × 0.9 = 14
+	assert_eq(a.hp, 1000 - 22)
+	assert_eq(b.hp, 1000 - 19)  # 22 × 0.9 = 19
+	assert_eq(c.hp, 1000 - 17)  # 19 × 0.9 = 17
 	assert_eq(d.hp, 1000, "체인 3회까지만")
 
 

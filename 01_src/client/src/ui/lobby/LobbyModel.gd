@@ -230,6 +230,8 @@ static func skill_desc_text(s: SkillDef, power: int) -> String:
 		"SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE", "SKILL_E_VULN", "SKILL_E_BURN"][s.effect]
 	if s.effect in [E.SLOW, E.STUN, E.VULN, E.BURN] and s.radius > 0:
 		key += "_AREA"
+	elif s.effect == E.ALLY_BUFF and s.dmg_bp == bp:
+		key += "_SPD"  # 공격 속도만 올리는 버프 (282 §5, cooling_coolant)
 	return _t(key).format(v)
 
 

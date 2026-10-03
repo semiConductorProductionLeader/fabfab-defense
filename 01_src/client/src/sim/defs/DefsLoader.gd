@@ -8,6 +8,11 @@ static func ms_to_ticks(ms: int) -> int:
 	return ms / SimConst.TICK_MS
 
 
+## 사거리·스킬 범위 상한 (282 §1). 데이터도 상한 안이어야 한다 (test_data_files) — 여기서는 지킴만
+static func _capped(v: int, cap: int) -> int:
+	return mini(v, cap) if cap > 0 else v
+
+
 static func build(raw: Dictionary) -> Defs:
 	var defs := Defs.new()
 	defs.rules = _rules(raw["rules"])
@@ -23,7 +28,7 @@ static func build(raw: Dictionary) -> Defs:
 		s.proc_bp = d["proc_bp"]
 		s.effect = d["effect"]
 		s.mult_bp = d["mult_bp"]
-		s.radius = d["radius"]
+		s.radius = _capped(d["radius"], defs.rules.range_max)
 		s.duration_ticks = ms_to_ticks(d["duration_ms"])
 		s.speed_bp = d["speed_bp"]
 		s.dmg_bp = d["dmg_bp"]
@@ -42,7 +47,7 @@ static func build(raw: Dictionary) -> Defs:
 		u.grade = d["grade"]
 		u.attack_type = d["attack_type"]
 		u.damage = d["damage"]
-		u.attack_range = d["range"]
+		u.attack_range = _capped(d["range"], defs.rules.range_max)
 		u.attack_interval_ticks = maxi(1, ms_to_ticks(d["attack_interval_ms"]))
 		u.pierce_chain = d["pierce_chain"]
 		u.pierce_decay_bp = d["pierce_decay_bp"]
@@ -111,6 +116,7 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.slot_cost_step = d["slot_cost_step"]
 	r.slot_grade_bp = d["slot_grade_bp"]
 	r.bench_size = d["bench_size"]
+	r.range_max = d["range_max"]
 	r.grade_upgrade_max = d["grade_upgrade_max"]
 	r.grade_upgrade_bp = d["grade_upgrade_bp"]
 	r.grade_upgrade_chip_costs = d["grade_upgrade_chip_costs"]

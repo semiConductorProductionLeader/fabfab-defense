@@ -166,7 +166,7 @@ const STYLES := {
 	"ram_overclock": {"u": "ram", "fx": [
 		{"k": "aura", "to": "self", "s": "up"}]},
 	"ram_dump": {"u": "ram", "fx": [
-		{"k": "flash", "col": "a"},
+		{"k": "ring", "line": "double", "w": 5.0, "col": "a"},
 		{"k": "drop", "to": "hits", "s": "ram", "px": 3.0, "h": 80.0, "hit": [{"s": "bit", "n": 3, "d": [20, 40], "col": ["a"], "grav": 140.0}]}]},
 	"ssd_io_burst": {"u": "ssd", "fx": [
 		{"k": "parts", "parts": [{"s": "byte", "n": 6, "d": [34, 64], "col": "a", "px": 3.0, "grav": 90.0}, {"s": "zap", "n": 3, "d": [26, 46], "col": "b", "life": 0.22}]}]},
@@ -205,11 +205,12 @@ const STYLES := {
 	"gaming_pc_overheat": {"u": "gaming_pc", "fx": [
 		{"k": "ring", "line": "solid", "w": 6.0},
 		{"k": "mark", "s": "flame", "px": 3.5, "col": "a", "b": "b"}]},
-	"gaming_pc_gpu_burst": {"u": "gaming_pc", "fx": [
-		{"k": "parts", "parts": [{"s": "fleck", "n": 10, "d": [40, 80], "col": RAINBOW, "grav": 150.0}, {"s": "star", "n": 3, "d": [40, 70], "col": "gold"}]}]},
+	"gaming_pc_gpu_flare": {"u": "gaming_pc", "fx": [
+		{"k": "ring", "line": "triple", "w": 5.0, "col": RAINBOW},
+		{"k": "parts", "at": "area", "parts": [{"s": "fleck", "n": 10, "d": [40, 80], "col": RAINBOW, "grav": 150.0}, {"s": "star", "n": 3, "d": [40, 70], "col": "gold"}]}]},
 	"gaming_pc_bsod": {"u": "gaming_pc", "fx": [
 		{"k": "pulse"},
-		{"k": "flash", "col": Color("2a6cff")},
+		{"k": "ring", "line": "double", "w": 6.0, "col": Color("2a6cff")},
 		{"k": "panel", "to": "hits", "kind": "bsod", "col": Color("2a6cff")}]},
 	"gaming_pc_rgb": {"u": "gaming_pc", "fx": [
 		{"k": "aura", "to": "self", "s": "fleck", "col": RAINBOW}]},
@@ -220,12 +221,12 @@ const STYLES := {
 	"server_dataflood": {"u": "server", "fx": [
 		{"k": "ring", "line": "wave", "w": 5.0},
 		{"k": "parts", "at": "area", "parts": [{"s": "packet", "n": 5, "d": [40, 72], "col": "a", "grav": 140.0}]}]},
-	"server_memory_leak": {"u": "server", "fx": [
-		{"k": "chain", "mode": "drop", "s": "packet", "px": 3.0, "hop": 0.09, "hit": [{"s": "droplet", "n": 3, "d": [16, 32], "col": "b", "grav": 280.0}]}]},
-	"server_uptime": {"u": "server", "fx": [
-		{"k": "pulse", "s": "packet"},
-		{"k": "glow", "to": "allies", "col": "a"},
-		{"k": "aura", "to": "allies", "s": "glint", "col": "b"}]},
+	"server_memory_lag": {"u": "server", "fx": [
+		{"k": "mark", "to": "target", "s": "packet", "px": 3.0, "sec": 0.9, "col": "b"},
+		{"k": "parts", "parts": [{"s": "droplet", "n": 3, "d": [16, 32], "col": "b", "grav": 280.0}]}]},
+	"server_hosting": {"u": "server", "fx": [
+		{"k": "rise", "s": "coin", "px": 3.0, "col": Color("ffc93a")},
+		{"k": "parts", "at": "unit", "parts": [{"s": "packet", "n": 3, "d": [20, 40], "col": "a", "grav": -60.0}]}]},
 	"server_balance": {"u": "server", "fx": [
 		{"k": "pulse", "s": "packet"},
 		{"k": "ring", "line": "dash", "w": 5.0},
@@ -248,7 +249,7 @@ const STYLES := {
 		{"k": "chain", "line": "dash", "w": 4.0, "col": "a", "hit": [{"s": "glint", "n": 4, "d": [20, 40], "col": ["a", "gold"]}]}]},
 	"supercomp_singularity": {"u": "supercomp", "fx": [
 		{"k": "pulse"},
-		{"k": "flash", "col": Color("5a2a9a")},
+		{"k": "ring", "line": "triple", "w": 6.0, "col": Color("8a5aff")},
 		{"k": "mark", "to": "hits", "s": "vortex", "px": 3.0, "sec": 0.8, "spin": 5.0, "col": Color("8a5aff"), "y": -30.0},
 		{"k": "word", "key": "SKILL_W_BOOM", "col": "a"}]},
 	"smartphone_burst_alert": {"u": "smartphone", "fx": [
@@ -258,9 +259,8 @@ const STYLES := {
 		{"k": "pulse", "s": "wave"},
 		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "heart"}]},
-	"smartphone_emergency_push": {"u": "smartphone", "fx": [
-		{"k": "pulse"},
-		{"k": "flash", "col": "a"},
+	"smartphone_emergency_stop": {"u": "smartphone", "fx": [
+		{"k": "ring", "line": "double", "w": 5.0},
 		{"k": "mark", "to": "hits", "s": "alert", "px": 3.0, "sec": 0.8}]},
 	"smartphone_5g": {"u": "smartphone", "fx": [
 		{"k": "ring", "line": "triple", "w": 4.0},
@@ -269,7 +269,7 @@ const STYLES := {
 		{"k": "pulse", "s": "down"},
 		{"k": "glow", "to": "allies", "col": Color("5ad06a")},
 		{"k": "aura", "to": "allies", "s": "down", "col": Color("5ad06a")}]},
-	"drone_precision_shot": {"u": "drone", "fx": [
+	"drone_precision_strike": {"u": "drone", "fx": [
 		{"k": "mark", "to": "target", "s": "reticle", "px": 3.5, "sec": 0.5, "col": "b", "y": 0.0}]},
 	"drone_thrust_boost": {"u": "drone", "fx": [
 		{"k": "aura", "to": "self", "s": "puff", "col": Color("e8eaef")}]},
@@ -287,15 +287,16 @@ const STYLES := {
 		{"k": "pulse", "s": "snow"},
 		{"k": "ring", "line": "double", "w": 5.0},
 		{"k": "mark", "s": "iceblock", "px": 3.0, "sec": 0.9}]},
-	"cooling_thermalshock": {"u": "cooling_sys", "fx": [
+	"cooling_thermal_crack": {"u": "cooling_sys", "fx": [
 		{"k": "pulse", "s": "snow"},
-		{"k": "flash", "col": FROST},
+		{"k": "ring", "line": "wave", "w": 5.0, "col": FROST},
 		{"k": "parts", "at": "hits", "parts": [{"s": "tri", "n": 4, "d": [30, 56], "col": ["a", "w"], "grav": 200.0, "spin": 8.0}]},
+		{"k": "mark", "s": "crack", "px": 2.5, "col": Color("b07cff")},
 		{"k": "word", "key": "SKILL_W_BOOM", "col": "a"}]},
-	"cooling_spray": {"u": "cooling_sys", "fx": [
-		{"k": "ring", "line": "dash", "w": 4.0},
-		{"k": "parts", "at": "unit", "parts": [{"s": "puff", "n": 6, "d": [50, 90], "col": ["a", "w"], "grav": -20.0, "life": 0.45}]},
-		{"k": "mark", "s": "crack", "px": 2.5, "col": Color("b07cff")}]},
+	"cooling_coolant": {"u": "cooling_sys", "fx": [
+		{"k": "pulse", "s": "snow"},
+		{"k": "glow", "to": "allies", "col": FROST},
+		{"k": "aura", "to": "allies", "s": "snowlet", "col": FROST}]},
 	"cooling_absolute_zero": {"u": "cooling_sys", "fx": [
 		{"k": "pulse", "s": "snow"},
 		{"k": "ring", "line": "double", "w": 8.0, "col": FROST},
