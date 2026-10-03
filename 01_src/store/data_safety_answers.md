@@ -90,7 +90,7 @@
    - 애플 심사 지침 5.1.1(v): 앱에서 계정을 만들 수 있으면 **앱 안에서 삭제 시작**이 가능해야 한다. 애플 로그인을 연결한 계정은 삭제 때 **Sign in with Apple REST API로 토큰 폐기**(`/auth/revoke`).
    - Google Play 계정 삭제 정책: 앱 안 삭제 경로 + **앱 밖 웹 삭제 요청 URL**(데이터 보안 양식에 적는다). 사이트에 `/delete/` 쪽(메일 요청 안내라도)을 둔다.
    - 서버: 계정·키·연결·프로필·이탈 기록·우편 삭제, 구매 기록은 방침 §4대로 분리 보관(계정 id 대신 가린 값) 뒤 파기.
-3. **환불 회수** — 애플 App Store Server Notifications V2(`REFUND`·`REVOKE`), 구글 RTDN/Voided Purchases API로 환불된 거래의 지급을 되돌리는 것이 없다(215 §9 이월). 약관 제32조⑥·환불 정책 §5는 "회수할 수 있다"로만 적었다.
+3. ~~**환불 회수**~~ — **246(11c)에서 만듦, 268(11n)에서 점검**: 애플 App Store Server Notifications V2 `POST /iap/apple/notifications`(`REFUND`·`REVOKE` 회수, `REFUND_REVERSED` 되돌림, 서명·번들·환경 확인, 같은 알림 두 번 안전), 구글 Voided Purchases API 3시간 주기 조회(RTDN·Pub/Sub 안 씀). 준 재화를 빼고 이미 쓴 만큼은 잔액이 음수가 된다(그동안 그 재화 쓰기 막힘, 이후 수입으로 갚음), 광고 건너뛰기·패스(같은 시즌) 권한은 끈다, 우편으로 알린다. 약관 제32조⑥·환불 정책 §5("회수할 수 있다 … 차감할 수 있다")와 맞다 — 글은 그대로. 운영자 페이지 "결제·환불"에서 최근 회수를 본다. 데이터 보안 답은 바뀌지 않는다(같은 `purchases` 표). 남은 것: 앱스토어 커넥트에 알림 URL `https://api.factoryjamgames.com/iap/apple/notifications`(Production·Sandbox, Version 2), 플레이 서비스 계정에 "재무 데이터 보기" 권한 (268 §5).
 4. ~~광고 건너뛰기 vs 가짜 광고~~ — **264에서 해결**: 실제 AdMob 보상형 광고. 광고 건너뛰기는 이제 진짜 혜택(광고 없이 보상). 남은 것: AdMob UMP(GDPR) 메시지 게시, `app-ads.txt`를 `https://factoryjamgames.com/app-ads.txt`에 올리고 두 스토어의 개발자 웹사이트를 그 도메인으로 (264 §11).
 5. **Sentry DSN·프로젝트 설정** (262 §8) — DSN이 비어 있으면 오류 보고는 보내지 않는다. 그래도 답은 "수집"으로 둔다 (DSN을 넣은 빌드를 올릴 것이므로). Sentry 프로젝트에서 **Prevent Storing of IP Addresses**를 켠다.
 6. 서버 로그·프록시 로그 보관 기간 정하기, 운영 서버 `IAP_GOOGLE_TEST_PURCHASES`·`IAP_APPLE_ENVIRONMENTS` (215 §8-4).

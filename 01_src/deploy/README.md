@@ -142,7 +142,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
   `15 4 * * * cd $HOME/fab/node && ./backup.sh >> backups/backup.log 2>&1` (`backup.sh`는 배포가 노드 폴더에 올린다).
   되살리기: `docker compose exec -T db pg_restore -U fab -d fabdefense --clean < backups/<파일>.dump`. 백업은 가끔 맥으로도 받아 둔다.
   관리형 DB는 Lightsail 자동 백업(7일, 시점 복구).
-- **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다. **Ctrl-C로 터널을 닫는다.**
+- **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다 (지표 칸(262), 결제·환불 보기 칸 — 최근 회수·계정 결제(268), 보기만). **Ctrl-C로 터널을 닫는다.**
   - 하는 일: `ssh -L 127.0.0.1:9080:127.0.0.1:8081 fab-n1`(터널) → 노드 `.env`의 `ADMIN_TOKEN`을 셸 변수로만 읽음(화면에 안 나온다) → `http://127.0.0.1:9080/admin/#t=…`를 연다 (페이지가 주소에서 토큰을 곧바로 지우고 이 탭에만 둔다).
   - 노드 관리 포트 `ADMIN_PORT`(기본 8081)는 노드 compose가 **그 기계 `127.0.0.1`에만** 공개한다 — 게이트웨이·인터넷에서는 닿지 않는다. `/admin/**`만 받고 토큰도 필요하다. 노드 `.env`에 `ADMIN_PORT`가 없어도 compose가 8081을 쓴다 (배포 한 번이면 켜진다).
   - SSH 설정은 `~/.ssh/fab_config`의 `fab-n1` (바꾸려면 `SSH_CONFIG`·`ADMIN_HOST`, 맥 쪽 포트 `LOCAL_PORT`, 노드 포트 `REMOTE_PORT`). 없으면 이렇게 만든다:
@@ -168,6 +168,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
   ```bash
   A='docker compose exec -T server sh -c'
   $A 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" "localhost:8080/admin/purchases?account=<계정 ID>"'       # 결제·회수·환불 횟수
+  $A 'curl -s -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/purchases/refunds'                      # 최근 회수 100줄 (모든 계정, 268)
   $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -d "{\"tx\":\"<거래 키>\",\"reason\":\"chargeback\"}" localhost:8080/admin/purchases/revoke'
   $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -d "{\"tx\":\"<거래 키>\"}" localhost:8080/admin/purchases/restore'
   $A 'curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/purchases/google-poll'  # 구글 조회 곧바로

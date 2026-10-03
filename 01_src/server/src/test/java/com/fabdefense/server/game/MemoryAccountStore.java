@@ -153,6 +153,14 @@ public class MemoryAccountStore implements AccountStore {
     }
 
     @Override
+    public synchronized List<StoredPurchase> revokedPurchases(int limit) {
+        return purchaseRows.values().stream().filter(r -> r.revokedAt() != null)
+                .sorted(java.util.Comparator.comparingLong(StoredPurchase::revokedAt).reversed()
+                        .thenComparing(StoredPurchase::receipt))
+                .limit(Math.max(0, limit)).toList();
+    }
+
+    @Override
     public synchronized boolean putProfileWithRevoke(String id, long rev, String data, long now, String txKey,
             boolean revoke, String reason, String detail) {
         StoredPurchase r = purchase(txKey);

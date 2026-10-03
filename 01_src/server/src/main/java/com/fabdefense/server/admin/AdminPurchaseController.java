@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 운영자 결제 회수·되돌림 (구현사항 246 §10). 보호는 AdminGuard (179 §3·258 §3-2: 토큰 없으면 404, 루프백 또는 관리 포트 + X-Admin-Token).
+ * 운영자 결제 보기·회수·되돌림 (구현사항 246 §10, 최근 회수 268 §2). 보호는 AdminGuard (179 §3·258 §3-2: 토큰 없으면 404, 루프백 또는 관리 포트 + X-Admin-Token).
  * 스토어 알림을 놓쳤거나 문의로 확인한 환불, 개발 서버의 가짜 결제 시험에 쓴다.
  */
 @RestController
@@ -58,10 +58,31 @@ public class AdminPurchaseController {
         if (!AdminAccountController.validId(account)) {
             return ResponseEntity.badRequest().body(Map.of("error", "account"));
         }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("account", account);
+        out.put("refunds", store.refundCount(account));
+        out.put("purchases", rows(store.purchasesOf(account, LIST_LIMIT), false));
+        return ResponseEntity.ok(out);
+    }
+
+    /** 최근 회수된 결제 (모든 계정, 회수 때 최근 것부터 100줄) — 운영자 페이지 결제·환불 칸 (268 §2-1) */
+    @GetMapping("/refunds")
+    public ResponseEntity<Map<String, Object>> refunds(HttpServletRequest req) {
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
+        if (denied != null) {
+            return denied;
+        }
+        return ResponseEntity.ok(Map.of("purchases", rows(store.revokedPurchases(LIST_LIMIT), true)));
+    }
+
+    private static List<Map<String, Object>> rows(List<AccountStore.StoredPurchase> list, boolean withAccount) {
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (AccountStore.StoredPurchase p : store.purchasesOf(account, LIST_LIMIT)) {
+        for (AccountStore.StoredPurchase p : list) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("tx", p.receipt());
+            if (withAccount) {
+                m.put("account", p.account());
+            }
             m.put("product", p.product());
             m.put("at", p.at());
             m.put("revoked_at", p.revokedAt());
@@ -69,11 +90,7 @@ public class AdminPurchaseController {
             m.put("revoke_detail", p.revokeDetail());
             rows.add(m);
         }
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("account", account);
-        out.put("refunds", store.refundCount(account));
-        out.put("purchases", rows);
-        return ResponseEntity.ok(out);
+        return rows;
     }
 
     @PostMapping("/revoke")

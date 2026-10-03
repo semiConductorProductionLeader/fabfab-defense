@@ -431,6 +431,27 @@ class JdbcAccountStoreTest {
         assertEquals(10L, store.purchase("apple:2").revokedAt());
     }
 
+    /** 268 §2-1: 최근 회수 (모든 계정, 회수 때 최근 것부터, 되돌린 줄 빠짐) */
+    @Test
+    void revokedPurchasesNewestFirst() {
+        assertTrue(store.putProfile("A", 1, "{}", 1));
+        assertTrue(store.putProfile("B", 1, "{}", 1));
+        assertTrue(store.putProfileWithPurchase("A", 2, "{}", 5, "apple:1", "diamonds_s"));
+        assertTrue(store.putProfileWithPurchase("A", 3, "{}", 6, "apple:2", "diamonds_s"));
+        assertTrue(store.putProfileWithPurchase("B", 2, "{}", 7, "google:x", "ad_free"));
+        assertEquals(List.of(), store.revokedPurchases(10));
+        assertTrue(store.putProfileWithRevoke("A", 4, "{}", 20, "apple:2", true, "apple_refund", "{}"));
+        assertTrue(store.putProfileWithRevoke("B", 3, "{}", 30, "google:x", true, "google_voided", "{}"));
+        assertTrue(store.markPurchaseRevoked("apple:1", 25, "admin"));
+        assertEquals(List.of("google:x", "apple:1", "apple:2"),
+                store.revokedPurchases(10).stream().map(AccountStore.StoredPurchase::receipt).toList());
+        assertEquals("B", store.revokedPurchases(1).get(0).account());
+        assertEquals(1, store.revokedPurchases(1).size());
+        assertTrue(store.putProfileWithRevoke("B", 4, "{}", 31, "google:x", false, null, null));
+        assertEquals(List.of("apple:1", "apple:2"),
+                store.revokedPurchases(10).stream().map(AccountStore.StoredPurchase::receipt).toList(), "되돌린 줄 빠짐");
+    }
+
     /** 246 §2-2·§2-3: 환불 횟수는 표시 count와 따로, 커서 */
     @Test
     void refundCountAndCursor() {

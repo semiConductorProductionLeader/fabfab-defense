@@ -77,6 +77,9 @@ class AdminPortHttpTest {
         // 관리 경로의 오류 답(405·400)은 오류 디스패치에서 404로 덮지 않는다 (최종 리뷰)
         assertEquals(405, call(ADMIN_PORT, "PUT", "/admin/mail", "port-token", "{}").statusCode());
         assertEquals(400, call(ADMIN_PORT, "GET", "/admin/purchases", "port-token", null).statusCode());
+        var refunds = call(ADMIN_PORT, "GET", "/admin/purchases/refunds", "port-token", null);
+        assertEquals(200, refunds.statusCode(), "최근 회수 (268)");
+        assertTrue(refunds.body().contains("\"purchases\""));
     }
 
     @Test

@@ -55,6 +55,8 @@
   h3 { font-size: 14px; margin: 12px 0 2px; }
   .note { font-size: 12px; color: var(--muted); }
   #stats-days { width: auto; }
+  .warn { color: var(--red); font-weight: 700; }
+  .tbl td.wrap { white-space: normal; min-width: 180px; text-align: left; }
 </style>
 </head>
 <body>
@@ -98,6 +100,16 @@
       <span class="row"><select id="stats-days"><option value="7">7일</option><option value="14" selected>14일</option><option value="30">30일</option><option value="60">60일</option></select><button type="button" id="stats-load">불러오기</button></span></h2>
     <div class="err" id="e-stats"></div>
     <div id="stats"><p class="note">불러오기를 누르세요.</p></div>
+  </section>
+
+  <section id="paybox" class="hidden">
+    <h2><span>결제·환불 (보기만, 구현사항 268)</span><button type="button" id="refunds-load">최근 회수</button></h2>
+    <div class="row">
+      <input id="pay-account" placeholder="계정 ID (예: ABCD2345EF)" maxlength="16" autocomplete="off" spellcheck="false">
+      <button type="button" id="pay-load">계정 결제 보기</button>
+    </div>
+    <div class="err" id="e-pay"></div>
+    <div id="pay"><p class="note">최근 회수: 스토어 환불·운영자 회수로 되돌린 결제 (모든 계정, 100줄). 회수·되돌림은 셸로 (배포 README §7).</p></div>
   </section>
 
   <section id="listbox" class="hidden">
@@ -454,6 +466,83 @@
     });
   }
 
+  // ---------- 결제·환불 (268 §2) ----------
+  var REASONS = { apple_refund: "애플 환불", apple_revoke: "애플 취소(REVOKE)", google_voided: "구글 무효", admin: "운영자" };
+  var REFUND_WARN = 3; // iap.refund-review-threshold 기본값 (246 §2-2)
+  function reasonName(r) { return REASONS[r] || r || ""; }
+  function whenMs(ms) { return ms === null || ms === undefined ? "" : new Date(ms).toLocaleString("ko-KR", { hour12: false }); }
+  // revoke_detail JSON을 사람 글로 (246 §4-3)
+  function takenText(d) {
+    if (d === null || d === undefined || d === "") return "";
+    var o = parse(d);
+    if (!o || typeof o !== "object") return String(d);
+    var parts = (Array.isArray(o.items) ? o.items : []).map(function (it) {
+      var t = kindName(it.kind) + " ×" + num(it.amount || 0);
+      if (it.facility_id) t += " (" + nameOf(opt.facilities, "id", it.facility_id) + ")";
+      if (it.unit_id) t += " (" + it.unit_id + ")";
+      return t;
+    });
+    if (o.ad_free) parts.push("광고 건너뛰기 끔");
+    if (o.pass_premium) parts.push("패스 끔 (시즌 " + o.season + ")");
+    if (o.season_over) parts.push("지난 시즌 (패스 그대로)");
+    if (o.from_definition) parts.push("정의 값으로 (옛 줄)");
+    if (Array.isArray(o.skipped) && o.skipped.length) parts.push("안 뺌: " + o.skipped.join(", "));
+    return parts.length ? parts.join(", ") : "없음";
+  }
+  function payBusy(on) { $("refunds-load").disabled = on; $("pay-load").disabled = on; }
+
+  function loadRefunds() {
+    setText("e-pay", "");
+    payBusy(true);
+    api("GET", "/admin/purchases/refunds").then(function (r) {
+      payBusy(false);
+      var box = $("pay");
+      box.textContent = "";
+      if (!r.ok || !r.json) { setText("e-pay", errText(r)); return; }
+      var rows = r.json.purchases || [];
+      box.appendChild(el("h3", { text: "최근 회수 " + rows.length + "줄" }));
+      if (!rows.length) { box.appendChild(el("p", { cls: "note", text: "회수된 결제가 없습니다." })); return; }
+      box.appendChild(payTable(["회수 때", "계정", "상품", "까닭", "뺀 것", "산 때", "거래"], rows.map(function (p) {
+        return [whenMs(p.revoked_at), p.account, p.product, reasonName(p.revoke_reason), takenText(p.revoke_detail), whenMs(p.at), p.tx];
+      }), 4));
+    });
+  }
+
+  function loadAccountPay() {
+    setText("e-pay", "");
+    var a = $("pay-account").value.trim();
+    if (!a || a.length > 16) { setText("e-pay", "계정 ID를 넣으세요 (16자 이하)"); return; }
+    payBusy(true);
+    api("GET", "/admin/purchases?account=" + encodeURIComponent(a)).then(function (r) {
+      payBusy(false);
+      var box = $("pay");
+      box.textContent = "";
+      if (!r.ok || !r.json) { setText("e-pay", errText(r)); return; }
+      var j = r.json, rows = j.purchases || [];
+      var n = Number(j.refunds || 0);
+      box.appendChild(el("h3", {}, ["계정 " + j.account + " · 결제 " + rows.length + "줄 · ",
+        el("span", { cls: n >= REFUND_WARN ? "warn" : "", text: "환불 횟수 " + n })]));
+      if (!rows.length) { box.appendChild(el("p", { cls: "note", text: "결제가 없습니다 (계정 ID 확인)." })); return; }
+      box.appendChild(payTable(["산 때", "상품", "상태", "뺀 것", "거래"], rows.map(function (p) {
+        var state = p.revoked_at === null || p.revoked_at === undefined ? "살아 있음"
+          : "회수 · " + reasonName(p.revoke_reason) + " · " + whenMs(p.revoked_at);
+        return [whenMs(p.at), p.product, state, takenText(p.revoke_detail), p.tx];
+      }), 3));
+    });
+  }
+
+  // 표 + "뺀 것" 칸만 줄바꿈 (wrapCol)
+  function payTable(head, rows, wrapCol) {
+    var t = el("table");
+    t.appendChild(el("tr", {}, head.map(function (h) { return el("th", { text: h }); })));
+    rows.forEach(function (r) {
+      t.appendChild(el("tr", {}, r.map(function (c, i) {
+        return el("td", { cls: i === wrapCol ? "wrap" : "", text: c === null || c === undefined ? "–" : String(c) });
+      })));
+    });
+    return el("div", { cls: "tbl" }, [t]);
+  }
+
   // ---------- 시작 ----------
   function start() {
     takeToken();
@@ -471,6 +560,7 @@
       show("compose", true);
       show("listbox", true);
       show("statsbox", true);
+      show("paybox", true);
       loadList();
     });
     Array.prototype.forEach.call(document.querySelectorAll("input[name=to]"), function (r) {
@@ -482,6 +572,9 @@
     $("cancel").addEventListener("click", closeConfirm);
     $("reload").addEventListener("click", loadList);
     $("stats-load").addEventListener("click", loadStats);
+    $("refunds-load").addEventListener("click", loadRefunds);
+    $("pay-load").addEventListener("click", loadAccountPay);
+    $("pay-account").addEventListener("keydown", function (e) { if (e.key === "Enter") loadAccountPay(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("overlay").classList.contains("show") && !$("cancel").disabled) closeConfirm(); });
   }
   start();

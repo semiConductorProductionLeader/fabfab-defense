@@ -68,6 +68,17 @@ class AdminPurchaseControllerTest {
         List<Map<String, Object>> rows = (List<Map<String, Object>>) l.getBody().get("purchases");
         assertEquals(1, rows.size());
         assertEquals("chargeback", rows.get(0).get("revoke_reason"));
+        assertFalse(rows.get(0).containsKey("account"), "계정 보기에는 계정 칸 없음 (위에 있다)");
+        // 268 §2-1: 최근 회수 (모든 계정)
+        var rf = ctl.refunds(AdminMailControllerTest.req("127.0.0.1", TOKEN));
+        assertEquals(200, rf.getStatusCode().value());
+        List<Map<String, Object>> revoked = (List<Map<String, Object>>) rf.getBody().get("purchases");
+        assertEquals(1, revoked.size());
+        assertEquals("fake:diamonds_s:1", revoked.get(0).get("tx"));
+        assertEquals(id, revoked.get(0).get("account"));
+        assertEquals("diamonds_s", revoked.get(0).get("product"));
+        assertEquals("chargeback", revoked.get(0).get("revoke_reason"));
+        assertTrue(String.valueOf(revoked.get(0).get("revoke_detail")).contains("diamonds"), "뺀 것");
 
         r = ctl.restore(AdminMailControllerTest.req("127.0.0.1", TOKEN, j("{'tx':'fake:diamonds_s:1'}")));
         assertEquals("RESTORED", r.getBody().get("result"));
@@ -83,8 +94,11 @@ class AdminPurchaseControllerTest {
         assertEquals(403, ctl.revoke(AdminMailControllerTest.req("10.0.0.5", TOKEN, body)).getStatusCode().value());
         assertEquals(403, ctl.restore(AdminMailControllerTest.req("127.0.0.1", "nope", body)).getStatusCode().value());
         assertEquals(403, ctl.list(AdminMailControllerTest.req("127.0.0.1", null), id).getStatusCode().value());
+        assertEquals(403, ctl.refunds(AdminMailControllerTest.req("127.0.0.1", "nope")).getStatusCode().value());
+        assertEquals(403, ctl.refunds(AdminMailControllerTest.req("10.0.0.5", TOKEN)).getStatusCode().value());
         var off = new AdminPurchaseController(eco, store, null, new AdminProperties(""));
         assertEquals(404, off.revoke(AdminMailControllerTest.req("127.0.0.1", TOKEN, body)).getStatusCode().value());
+        assertEquals(404, off.refunds(AdminMailControllerTest.req("127.0.0.1", TOKEN)).getStatusCode().value());
         assertEquals(400, ctl.revoke(AdminMailControllerTest.req("127.0.0.1", TOKEN, "{}")).getStatusCode().value());
         assertEquals(400, ctl.revoke(AdminMailControllerTest.req("127.0.0.1", TOKEN, "nope")).getStatusCode().value());
         assertEquals(400, ctl.revoke(AdminMailControllerTest.req("127.0.0.1", TOKEN,

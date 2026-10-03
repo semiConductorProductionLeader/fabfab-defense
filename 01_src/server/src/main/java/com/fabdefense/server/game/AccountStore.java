@@ -74,6 +74,9 @@ public interface AccountStore {
     /** 계정의 결제 줄, 최근 것부터 limit개 */
     List<StoredPurchase> purchasesOf(String account, int limit);
 
+    /** 회수된 결제 줄 (모든 계정), 회수 때 최근 것부터 limit개 (268 §2-1) */
+    List<StoredPurchase> revokedPurchases(int limit);
+
     /**
      * 프로필 조건부 저장 + 결제 줄 회수/되돌림 한 트랜잭션 (246 §2-4). revoke: 그 계정의 살아 있는 줄만 회수 표시.
      * !revoke: 회수된 줄만 표시를 푼다. 줄이 안 바뀌면 둘 다 안 하고 false. rev가 맞지 않으면 되돌리고 IllegalStateException
