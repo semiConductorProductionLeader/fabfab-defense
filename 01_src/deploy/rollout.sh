@@ -201,7 +201,7 @@ rollout_node() {
   local id=$1
   echo "== 노드 $id: $IMAGE"
   put_on "$id" "$NODE_DIR" "$HERE/node/compose.yaml" "$HERE/node/node.env.example" "$HERE/node/drain.sh" \
-    "$HERE/backup.sh"
+    "$HERE/backup.sh" "$HERE/switch_db.sh"
   local NID="$id" SKIP="${SKIP_PULL:-}" PRUNE="" NO_DRAIN="${NO_DRAIN:-}" DT
   [ -z "$LOCAL_ROOT" ] && PRUNE=1
   DT=$(drain_budget "$2")

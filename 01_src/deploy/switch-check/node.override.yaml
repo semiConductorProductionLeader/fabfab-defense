@@ -1,0 +1,6 @@
+# 맥 리허설용 덧붙임 (구현사항 276 §6, switch_db_check.sh가 노드 폴더에 compose.override.yaml로 둔다). 운영에는 쓰지 않는다.
+# 서버는 127.0.0.1:<빈 포트>에만 연다 (8080은 개발자 서버). 관리 포트는 열지 않는다 (드레인은 컨테이너 안에서).
+services:
+  server:
+    ports: !override
+      - "127.0.0.1:${CHECK_PORT}:8080"
