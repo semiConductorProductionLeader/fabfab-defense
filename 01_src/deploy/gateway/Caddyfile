@@ -4,6 +4,7 @@
 #   /healthz      → 노드 묶음 (밖 감시: 받을 노드가 하나라도 있나)
 #   /iap/apple/notifications → 노드 묶음 (애플 서버 알림, 246)
 #   /ads/admob/ssv → 노드 묶음 (AdMob 서버 측 확인 콜백, 264 §7-6)
+#   /coupon/redeem → 노드 묶음 (웹 쿠폰 쪽, 280 §3-6)
 #   그 밖(/admin 포함) → 404
 # stream_close_delay: 설정을 다시 읽을 때(노드 더하기) 열린 WebSocket을 곧바로 닫지 않는다 (기본은 바로 닫음)
 {
@@ -41,6 +42,13 @@ import nodes.caddy
 
 	# AdMob 서버 측 확인 콜백 (264 §7-6): 아무 노드나 (기록은 DB로). 인증은 구글 서명
 	handle /ads/admob/ssv {
+		reverse_proxy {
+			import pool
+		}
+	}
+
+	# 웹 쿠폰 쪽 (280 §3-6): 아무 노드나 (쿠폰·우편은 DB). CORS·시도 제한은 서버
+	handle /coupon/redeem {
 		reverse_proxy {
 			import pool
 		}

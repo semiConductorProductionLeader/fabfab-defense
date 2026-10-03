@@ -47,6 +47,8 @@ var iap: IapService
 var matchmaker: Matchmaker
 ## 서버 주소 ("" = 서버 없음, 가짜 매칭)
 var server_url := ""
+## 이 기기 OS 이름 (OS.get_name(), 테스트가 바꾼다). 쿠폰 입력을 iOS에서 숨긴다 (280 §1)
+var os_name := OS.get_name()
 ## 재접속 정보 (구현사항 27 §6). 시계는 now()
 var resume: ResumeStore
 ## 게스트 계정 (구현사항 29 §5). setup은 메모리, create_default만 파일
@@ -570,6 +572,27 @@ func switch_account(ticket: String, cb: Callable) -> void:
 		else:
 			_note_failure(m)
 		cb.call(ok))
+
+
+## 쿠폰 입력을 보일까 (280 §1·§5-1): 서버 모드이고 iOS가 아니다 (앱 스토어 3.1.1 — iOS는 앱 안 입력·안내 없음)
+func can_redeem_coupon() -> bool:
+	return server != null and os_name != "iOS"
+
+
+## 쿠폰 쓰기 (280 §5-1). cb(ok, res) — 실패면 res.code (EMPTY·OFFLINE·NOT_FOUND·EXPIRED …).
+## 보상은 서버가 우편함으로 보낸다 → 성공이면 메시지 함을 새로 받는다
+func redeem_coupon(code: String, cb: Callable) -> void:
+	var c := code.strip_edges()
+	if c == "":
+		_reply(cb, false, {"code": "EMPTY"})
+		return
+	if server == null:
+		_reply(cb, false, {"code": "OFFLINE"})
+		return
+	_request("coupon", {"code": c.substr(0, 64)}, func(ok: bool, m: Dictionary) -> void:
+		if ok:
+			refresh_mail()
+		_reply(cb, ok, m))
 
 
 ## 계정 삭제를 보일까 (240 §3-2): 서버 모드 (서버가 없으면 서버 계정이 없다)

@@ -235,6 +235,7 @@ func _init(p_ctx: MetaContext) -> void:
 	settings.link_requested.connect(_link_account)
 	settings.delete_account_requested.connect(_ask_delete_account)
 	settings.logout_requested.connect(_ask_logout)
+	settings.coupon_requested.connect(_redeem_coupon)
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	battle_tab.attendance_pressed.connect(attendance.open)
@@ -297,6 +298,34 @@ func _delete_account() -> void:
 			account_deleted.emit()
 		else:
 			toast.show_text(tr("ACCOUNT_DELETE_FAIL")))
+
+
+## 쿠폰 (280 §5-2): 버튼을 막고 → 서버 → 결과 토스트 → 버튼을 푼다 (성공이면 칸을 비운다)
+func _redeem_coupon(code: String) -> void:
+	settings.set_coupon_busy(true)
+	ctx.redeem_coupon(code, func(ok: bool, res: Dictionary) -> void:
+		settings.coupon_finished(ok)
+		toast.show_text(tr(coupon_message(ok, str(res.get("code", ""))))))
+
+
+## 쿠폰 답 → 토스트 글 키 (280 §5-2 표)
+static func coupon_message(ok: bool, code: String) -> String:
+	if ok:
+		return "COUPON_OK"
+	match code:
+		"NOT_FOUND":
+			return "COUPON_NOT_FOUND"
+		"NOT_STARTED", "EXPIRED", "DISABLED":
+			return "COUPON_EXPIRED"
+		"USED":
+			return "COUPON_USED"
+		"LIMIT":
+			return "COUPON_LIMIT"
+		"TOO_MANY":
+			return "COUPON_TOO_MANY"
+		"EMPTY":
+			return "COUPON_EMPTY"
+	return "COUPON_FAIL"
 
 
 ## 로그아웃 (252 §3-4): 확인 한 번 → 서버를 기다리지 않고 바로. 성공이면 logged_out, 실패(BUSY 등)면 알림
