@@ -1315,7 +1315,7 @@ func test_lobby_fits_tall_screen() -> void:
 	assert_eq(l.tab_card.size.y, 2424.0 - 340.0, "카드도 늘어난다 (탭 내용과 같이)")
 	l.settings_button.pressed.emit()
 	assert_eq(l.settings.size.y, 2424.0, "어둡게 덮기도 전체")
-	assert_eq(l.settings.panel.position.y, 345.0 + 252.0, "패널은 세로 가운데 (223: 약관 줄로 55 올림)")
+	assert_eq(l.settings.panel.position.y, 345.0 - SettingsOverlay.NICK_ROW / 2 + 252.0, "패널은 세로 가운데 (223: 약관 줄로 55 올림, 272: 내 이름 줄)")
 
 
 ## 83 §3: 모든 상점 버튼은 자기 카드 안, 같은 카드의 버튼끼리 겹치지 않고, 글자는 버튼 안 (세 언어)

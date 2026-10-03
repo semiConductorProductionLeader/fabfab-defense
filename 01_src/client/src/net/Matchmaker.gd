@@ -11,6 +11,9 @@ signal failed(reason: String)
 const CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const CODE_LEN := 6
 
+## 이번 매칭의 닉네임 (자리 순서, 각 {a, n, num} 또는 {}) — 272 §4-4. 성사 때 채운다
+var names: Array = []
+
 ## 마지막 failed 글자에 넣을 값 (예: MATCH_RESTRICTED {n: 분}). 다른 실패는 {} (29 §5)
 var fail_args := {}
 
@@ -22,6 +25,12 @@ static func code_valid(code: String) -> bool:
 		if not CODE_CHARS.contains(c):
 			return false
 	return true
+
+
+## 자리 lp의 동료 닉네임. 모르면 {}
+func partner_name(lp: int) -> Dictionary:
+	var i := 1 - lp
+	return names[i] if i >= 0 and i < names.size() and names[i] is Dictionary else {}
 
 
 func find_random(_difficulty: int) -> void:

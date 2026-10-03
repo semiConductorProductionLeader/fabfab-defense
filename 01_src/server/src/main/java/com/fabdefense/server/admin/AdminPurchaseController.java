@@ -60,6 +60,7 @@ public class AdminPurchaseController {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("account", account);
+        out.put("nickname", economy == null ? null : economy.nicknameText(account)); // 272 §3-4: ko 글 또는 null
         out.put("refunds", store.refundCount(account));
         out.put("purchases", rows(store.purchasesOf(account, LIST_LIMIT), false));
         return ResponseEntity.ok(out);

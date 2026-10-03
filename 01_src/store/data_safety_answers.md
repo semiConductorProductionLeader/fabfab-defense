@@ -12,6 +12,7 @@
 | └ 안드로이드 구글 ID 토큰 안의 **이메일·이름·사진 주소** | 안드로이드에서 구글 연결할 때 | **남지 않음** (토큰 확인에만, 저장·로그 없음) | `android_plugins/social_auth/.../FabSocialAuthPlugin.kt`(Credential Manager `GetSignInWithGoogleOption` — 토큰에 이메일이 들어온다) |
 | └ iOS: 애플 로그인은 범위 없음(`requestedScopes = @[]`), 구글은 `openid`만 → 토큰에 이메일 없음 | iOS에서 연결할 때 | — | `ios_plugins/social_auth/src/fab_social_auth.mm` 190·218행 |
 | 게임 진행(재화·유닛·설비·패스·출석·설정 JSON) | 로비·판 결과·구매마다 | `profiles` 표 | `econ/Economy.java`, `ProfileDoc.java` |
+| └ **닉네임**(정해진 단어 목록의 꾸밈말·부품 인덱스 + 4자리 번호, 서버가 무작위로 정함 — 함께 하는 상대·운영자에게 보임) | 계정을 만들 때·설정에서 목록으로 바꿀 때 (272) | `profiles` 표 (게임 진행 JSON 안) | `econ/Nicknames.java`, `Economy.java`, `game/Lobby.java`(`matched.names`) |
 | 판 입력 기록(협동 릴레이, 혼자 하기 결과 검증) | 판 동안 | **메모리만**, 판 끝·검증 뒤(최대 `econ.result-ttl-ms` 3시간) 사라짐 | `econ/MatchLog.java`, `MatchBook.java`, `GodotReplayVerifier.java` |
 | 판 이탈 시각 (잦은 이탈 매칭 제한) | 협동 판을 떠날 때 | `match_leaves` 표 (24시간 창) | `game/Lobby.java`, `application.yml` `game.leave-*` |
 | **구매 기록**: 거래 키(`apple:<transactionId>` / `google:<sha256(구매 토큰)>`), 상품 id, 시각, 계정 id | 인앱 구매 지급 때 | `purchases` 표 (지우는 코드 없음) | `econ/Economy.java` `purchase`, `AppleReceiptVerifier`·`GoogleReceiptVerifier`, 215 §6 |
@@ -80,6 +81,7 @@
 | 정확한 위치·연락처 등 | 아니요 | | | | 우리 코드는 기기 id·위치를 읽지 않음 |
 
 - 애플 "앱 기능" 목적은 사용자 인증, 기능 제공, **사기 방지·보안**을 포함한다 → 판 결과 검증·중복 지급 막기도 여기에 든다. 플레이 기록·오류 보고는 **분석**에 체크한다. AdMob이 모으는 것은 **제3자 광고**에 체크한다 (구글 [AdMob App Store 데이터 공개](https://developers.google.com/admob/ios/privacy/data-disclosure) 기준 — 제출 전에 다시 본다). 개발자 광고·개인화는 체크하지 않는다.
+- 판단 (272): 닉네임은 사용자가 글을 쓰지 않고 정해진 단어 목록(인덱스)에서만 고르는 게임 안 표시 이름이라 **"이름"(연락처 정보)도 사용자 생성 콘텐츠도 아니다** → 게임 진행의 일부로 "게임 플레이 콘텐츠"(Play는 "기타 작업")에 든다. 새 유형을 늘리지 않는다.
 - 판단: 판 이탈 시각은 "제품 상호작용"(사용 데이터)으로 볼 수도 있지만, 멀티플레이 매칭 규칙(게임 로직)에 쓰이는 게임 플레이 기록이라 "게임 플레이 콘텐츠"에 넣었다.
 - 개인정보처리방침 URL: `https://factoryjamgames.com/privacy/` (이용약관 `https://factoryjamgames.com/terms/`, 환불 `https://factoryjamgames.com/refund/` — 앱 설정에서도 연다).
 

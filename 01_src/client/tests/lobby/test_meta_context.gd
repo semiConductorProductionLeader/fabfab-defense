@@ -1463,3 +1463,49 @@ func test_server_refresh_by_ad_sends_nonce_free_does_not() -> void:
 	_answer(c, conns, false, server, 2, {"code": "AD_UNVERIFIED"})
 	assert_eq(fin, [[DailyShop.AD_KIND, false]], "서버 확인 거절은 안내가 뜨게 끝나지 않은 광고로")
 	assert_eq(c.ad_fail_text(), "AD_CHECK_FAILED")
+
+
+# ── 닉네임 (272 §4-2·§4-3) ─────────────────────────
+
+
+func test_no_server_fills_nickname_and_saves() -> void:
+	var c := _ctx()
+	assert_true(Nickname.valid(c.profile.nickname), "처음에 무작위 닉네임")
+	assert_eq(c.profile.rev, 0, "rev는 올리지 않는다")
+	var again := _ctx()
+	assert_eq(again.profile.nickname, c.profile.nickname, "기기에 저장, 다음엔 그대로")
+	assert_false(again.guest_has_progress(), "닉네임은 진행이 아니다 (201 §2)")
+
+
+func test_local_set_nickname() -> void:
+	var c := _ctx()
+	var num: int = c.profile.nickname["num"]
+	var got := []
+	c.set_nickname(5, 6, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[0][0], true)
+	assert_eq(c.profile.nickname, {"a": 5, "n": 6, "num": num}, "번호는 그대로")
+	assert_eq(_ctx().profile.nickname["a"], 5, "저장")
+	c.set_nickname(Nickname.adj_count(), 0, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got[1][0], false)
+	assert_eq(got[1][1]["code"], "DENIED")
+	assert_eq(c.profile.nickname["a"], 5, "범위 밖이면 그대로")
+
+
+func test_server_set_nickname_sends_meta_and_adopts() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	var server := Profile.new_from(c.meta)
+	server.nickname = {"a": 1, "n": 1, "num": 77}
+	_boot(c, conns, server)
+	assert_eq(c.profile.nickname, {"a": 1, "n": 1, "num": 77}, "서버 값으로 바뀐다")
+	var got := []
+	c.set_nickname(2, 3, func(ok: bool, _res: Dictionary) -> void: got.append(ok))
+	c.advance(0.016)
+	var m := _last(conns)
+	assert_eq(m["t"], "meta")
+	assert_eq(m["op"], "nickname")
+	assert_eq([m["adj"], m["noun"]], [2, 3])
+	server.nickname = {"a": 2, "n": 3, "num": 77}
+	_answer(c, conns, true, server, 2)
+	assert_eq(got, [true])
+	assert_eq(c.profile.nickname, {"a": 2, "n": 3, "num": 77})

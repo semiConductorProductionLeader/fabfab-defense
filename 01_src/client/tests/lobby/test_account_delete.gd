@@ -92,7 +92,7 @@ func _answer_delete(c: FakeServerConnection, reply: Dictionary) -> void:
 func test_no_delete_row_without_server() -> void:
 	var l := _lobby(false)
 	assert_null(l.settings.delete_button)
-	assert_eq(l.settings.license_button.position.y, 1060.0, "원래 배치 그대로")
+	assert_eq(l.settings.license_button.position.y, 1060.0 + SettingsOverlay.NICK_ROW, "원래 배치 그대로 (내 이름 줄 아래, 272)")
 
 
 func test_delete_row_shows_account_id_inside_panel() -> void:

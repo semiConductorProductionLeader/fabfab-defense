@@ -53,7 +53,19 @@ run_pair() {  # 이름, A 인자, B 인자
   echo "[$name] A: $(grep -a E2E_RESULT "$LOG_DIR/$name-a.log")"
   echo "[$name] B: $(grep -a E2E_RESULT "$LOG_DIR/$name-b.log")"
   # Godot은 스크립트 파싱에 실패해도 0으로 끝난다: 결과 줄이 OK여야 성공
-  [ $ra -eq 0 ] && [ $rb -eq 0 ] && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-a.log" && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-b.log"
+  [ $ra -eq 0 ] && [ $rb -eq 0 ] && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-a.log" && grep -a -q "E2E_RESULT OK" "$LOG_DIR/$name-b.log" || return 1
+  # 272 §7: 두 클라이언트가 같은 자리 순서 닉네임을 받았다 (판 끝까지 간 쪽만 nick을 적는다)
+  local na nb
+  na=$(grep -a -o "nick [0-9./]*" "$LOG_DIR/$name-a.log" | tail -1)
+  nb=$(grep -a -o "nick [0-9./]*" "$LOG_DIR/$name-b.log" | tail -1)
+  if [ -n "$na" ] && [ -n "$nb" ] && [ "$na" != "$nb" ]; then
+    echo "[$name] nickname mismatch: $na vs $nb"
+    return 1
+  fi
+  if [ "$name" = play ] && [ -z "$na" ]; then
+    echo "[$name] no nickname"
+    return 1
+  fi
 }
 
 run_one() {  # 이름, 인자

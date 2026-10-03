@@ -54,6 +54,8 @@ public final class Economy {
     /** 재생을 기다리는 줄의 요청 연결 (보류 지급·되돌림 뒤 profile을 보낸다, 메모리뿐) */
     private final Map<String, Client> auditClients = new ConcurrentHashMap<>();
     private final Object[] locks = new Object[LOCKS];
+    /** 닉네임 난수 (272 §3-2): 상자·뽑기 rng(테스트가 씨앗을 넣는다)와 따로 */
+    private final RandomGenerator nickRng = new java.security.SecureRandom();
 
     public Economy(AccountStore store, MetaData data, RandomGenerator rng, LongSupplier nowMs,
             ReplayVerifier verifier, ReceiptVerifier receipts, Executor verifyExecutor, EconProperties props) {
@@ -121,10 +123,23 @@ public final class Economy {
     /** 매칭 요청의 판 값 (37 §4 협동 판 값) */
     public Meta matchMeta(String account) {
         MetaRules.SlotMeta s;
+        List<Long> nick;
         synchronized (lock(account)) {
-            s = MetaRules.slotMeta(load(account).doc(), data, nowSec());
+            ProfileDoc p = load(account).doc();
+            s = MetaRules.slotMeta(p, data, nowSec());
+            nick = p.hasNickname() ? List.of(p.nickA, p.nickN, p.nickNum) : null; // 272 §3-2: names로만 간다
         }
-        return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), ints(s.unitLevels()), ints(s.relicLevels()));
+        return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), ints(s.unitLevels()), ints(s.relicLevels()), nick);
+    }
+
+    /** 운영자 페이지 계정 보기 (272 §3-4): ko 글. 프로필이나 닉네임이 없으면 null (프로필을 만들지 않는다) */
+    public String nicknameText(String account) {
+        AccountStore.StoredProfile sp = store.loadProfile(account);
+        if (sp == null) {
+            return null;
+        }
+        ProfileDoc p = ProfileDoc.fromJson(JSON.readTree(sp.data()));
+        return p.hasNickname() ? data.nicknames().koText(p.nickA, p.nickN, p.nickNum) : null;
     }
 
     private static Map<String, Integer> ints(Map<String, Long> m) {
@@ -213,6 +228,7 @@ public final class Economy {
                     ? Outcome.fail("DENIED")
                     : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
             case "daily_refresh" -> locked(account, op.id(), p -> dailyRefresh(account, p, op, now));
+            case "nickname" -> locked(account, op.id(), p -> setNickname(p, op.adj(), op.noun()));
             case "mail_list" -> locked(account, op.id(),
                     p -> Outcome.same(Map.of("mails", Mailbox.visible(p, mails(account, now), now))));
             case "mail_claim" -> locked(account, op.id(),
@@ -1269,11 +1285,39 @@ public final class Economy {
     private Loaded load(String account) {
         AccountStore.StoredProfile sp = store.loadProfile(account);
         if (sp != null) {
-            return new Loaded(sp.rev(), sp.data(), ProfileDoc.fromJson(JSON.readTree(sp.data())));
+            ProfileDoc p = ProfileDoc.fromJson(JSON.readTree(sp.data()));
+            if (p.hasNickname()) {
+                return new Loaded(sp.rev(), sp.data(), p);
+            }
+            // 272 §3-2: 닉네임이 없는 옛 프로필은 읽을 때 채워 rev + 1로 저장
+            fillNickname(p);
+            long rev = sp.rev() + 1;
+            return new Loaded(rev, save(account, rev, p), p);
         }
         ProfileDoc p = ProfileDoc.start(data);
+        fillNickname(p);
         String json = save(account, 1, p);
         return new Loaded(1, json, p);
+    }
+
+    private void fillNickname(ProfileDoc p) {
+        int[] nk = data.nicknames().random(nickRng);
+        p.nickA = nk[0];
+        p.nickN = nk[1];
+        p.nickNum = nk[2];
+    }
+
+    /** 닉네임 바꾸기 (272 §3-3·§4-3): 무료·횟수 제한 없음, 번호는 그대로. 지금 목록 범위 밖이면 DENIED */
+    private Outcome setNickname(ProfileDoc p, int adj, int noun) {
+        if (!data.nicknames().valid(adj, noun)) {
+            return Outcome.fail("DENIED");
+        }
+        if (p.nickA == adj && p.nickN == noun) {
+            return Outcome.same(Map.of());
+        }
+        p.nickA = adj;
+        p.nickN = noun;
+        return Outcome.ok(Map.of());
     }
 
     private String save(String account, long rev, ProfileDoc p) {

@@ -13,6 +13,20 @@ const NEW_ICONS: Array[String] = []
 ## 재접속 (27 §6): 돌아옴("rejoined", rejoin_result를 읽는다) / 돌아갈 수 없음("rejoin_failed")
 signal exit_requested(action: String)
 
+## 동료 이름표 (272 §4-5): 판 위 벽 줄 가운데 짙은 남색 알약
+const PARTNER_Y := 146.0
+const PARTNER_H := 60.0
+const PARTNER_MAX_W := 640.0
+const PARTNER_ICON := 64
+const PARTNER_TEXT_X := 58.0
+const PARTNER_PAD_R := 26.0
+const PARTNER_LEFT_ALPHA := 0.5
+
+## 자리별 닉네임 (App이 start 전에 넣는다, 272 §4-4). Sim·녹화에는 들어가지 않는 표시 정보
+var names: Array = []
+var partner_pill: Panel
+var partner_tag: NameTag
+
 ## false면 _process에서 진행하지 않는다 (테스트가 step()을 직접 부른다)
 var auto_process := true
 ## true = Match.tscn 단독 실행 (보상 없음, 다시 하기 = 새 혼자 하기). 로비에서 열면 App이 false로 둔다
@@ -244,6 +258,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	map_view.setup(mdefs.map, vt, local_player)
 	map_view.set_active_zone(active_zone)
 	_on_started()
+	_show_partner_tag(local_player)
 	_counter_level = 0
 	Sfx.bgm(&"match")  # 판 배경음 (256 §2-4)
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
@@ -257,6 +272,45 @@ func _begin(transport: Transport, local_player: int) -> void:
 		var show: bool = ctx != null and not gs.get("guide_done", false) and not ctx.needs_tutorial()
 		guide = MatchGuide.new(gs.get("guide_steps", [])) if show else null
 	_refresh()
+
+
+## 동료 닉네임 (모르면 {})
+func partner_nick() -> Dictionary:
+	if session == null:
+		return {}
+	var i := 1 - session.local_player
+	return names[i] if i >= 0 and i < names.size() and names[i] is Dictionary else {}
+
+
+## 협동 판이면 판 위 벽 줄에 동료 이름표 (272 §4-5). 이름을 모르면 "동료". 판마다 새로 만든다 (알약 폭이 이름에 맞는다)
+func _show_partner_tag(_local_player: int) -> void:
+	if partner_pill != null:
+		partner_pill.queue_free()
+		partner_pill = null
+		partner_tag = null
+	if session.recording.config.solo:
+		return
+	partner_pill = MetalPill.make(self, Vector2(0, PARTNER_Y), Vector2(PARTNER_MAX_W, PARTNER_H), MetalPill.BG,
+		PARTNER_TEXT_X)
+	partner_pill.name = "PartnerTag"
+	move_child(partner_pill, hud.get_index())
+	MetalPill.icon(partner_pill, "partner", PARTNER_ICON, 6)
+	partner_tag = NameTag.make(partner_pill, Vector2(PARTNER_TEXT_X, 0),
+		Vector2(PARTNER_MAX_W - PARTNER_TEXT_X - PARTNER_PAD_R, PARTNER_H), 30, true, HORIZONTAL_ALIGNMENT_LEFT)
+	partner_tag.set_nick(partner_nick(), tr("PARTNER"))
+	# 알약 폭을 이름에 맞춘다 (광택 줄도 같이), 가운데
+	var w := ceilf(PARTNER_TEXT_X + partner_tag.content_w + PARTNER_PAD_R)
+	partner_pill.size.x = w
+	partner_pill.pivot_offset = partner_pill.size / 2.0
+	partner_pill.position.x = floorf((SCREEN.x - w) / 2.0)
+	var gloss := partner_pill.get_child(0) as Control
+	gloss.size.x = maxf(0.0, w - PARTNER_TEXT_X - MetalPill.GLOSS_RIGHT)
+
+
+## 이름표는 같은 벽 줄을 쓰는 HUD 재접속 줄·상단 유닛 띠(153)가 보이는 동안 숨는다 (203 §7 겹침)
+func _refresh_partner_tag() -> void:
+	if partner_pill != null:
+		partner_pill.visible = not hud.status_label.visible and not info_bar.visible
 
 
 func _ensure_built() -> void:
@@ -406,6 +460,8 @@ func step(delta: float) -> void:
 	if session.is_abandoned(partner) and not _partner_left_shown:
 		_partner_left_shown = true
 		toast.show_text(tr("PARTNER_LEFT"))
+		if partner_pill != null:
+			partner_pill.modulate.a = PARTNER_LEFT_ALPHA
 	_advance_overlays(delta)
 	_refresh()
 	_update_guide(delta)
@@ -485,6 +541,7 @@ func _refresh() -> void:
 	_refresh_overlays()
 	_check_selection()
 	_refresh_range()
+	_refresh_partner_tag()
 	# 카운터가 주의(80%)로 오를 때 한 번 (256 §5)
 	var cl := HudModel.counter_level(st)
 	if cl > _counter_level and _counter_level == 0 and st.outcome == SimConst.Outcome.NONE:
@@ -1071,7 +1128,8 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, confirm]:
 				n.visible = false
 			info_bar.hide_bar()
-			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo)
+			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo,
+				partner_nick())
 			_grant_reward()
 			result_overlay.show_reward(reward_model)
 

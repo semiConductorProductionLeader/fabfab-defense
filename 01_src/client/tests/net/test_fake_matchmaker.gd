@@ -64,3 +64,14 @@ func test_join_after_join_cancels_previous() -> void:
 	m.join_room("bad")
 	m.advance(10.0)
 	assert_eq(_got, [["failed", "ROOM_NOT_FOUND"]])
+
+
+## 272 §4-4: 가짜 동료도 그럴듯한 닉네임 (자리 1), 로컬 자리 0은 비움 (App이 프로필로)
+func test_fake_match_gives_partner_nickname() -> void:
+	var m := _mm()
+	m.find_random(0)
+	assert_eq(m.names, [])
+	m.advance(3.1)
+	assert_eq(m.names.size(), 2)
+	assert_eq(m.names[0], {})
+	assert_true(Nickname.valid(m.partner_name(0)), "동료 닉네임")

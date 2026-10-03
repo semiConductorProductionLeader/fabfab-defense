@@ -309,3 +309,22 @@ func test_draining_push_drops_idle_connection() -> void:
 	assert_true(idle.is_closed(), "쉬는 연결은 버린다")
 	mm.find_random(0)
 	assert_ne(_conn(), idle, "다음 요청은 새 연결")
+
+
+## 272 §3-3·§4-4: matched.names → names·take_match().names (자리 순서), 이상한 값은 {}
+func test_matched_names() -> void:
+	mm.find_random(0)
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 1, "config": CONFIG, "delay": 3,
+		"names": [{"a": 3.0, "n": 4.0, "num": 482.0}, {"a": -1, "n": 0, "num": 1}]})
+	mm.advance(0.016)
+	assert_eq(mm.names, [{"a": 3, "n": 4, "num": 482}, {}])
+	assert_eq(mm.partner_name(1), {"a": 3, "n": 4, "num": 482})
+	assert_eq(mm.partner_name(0), {}, "모양이 틀리면 {}")
+	assert_eq(mm.take_match()["names"], [{"a": 3, "n": 4, "num": 482}, {}])
+
+
+func test_matched_without_names_from_old_server() -> void:
+	mm.find_random(0)
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 0, "config": CONFIG, "delay": 3})
+	mm.advance(0.016)
+	assert_eq(mm.take_match()["names"], [{}, {}])

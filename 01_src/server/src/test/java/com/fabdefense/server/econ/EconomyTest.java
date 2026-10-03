@@ -396,8 +396,103 @@ class EconomyTest {
                 "\"facility_levels\":{\"cleanroom_filter\":6}").replace("\"unit_levels\":{}",
                 "\"unit_levels\":{\"silicon\":4}");
         store.profiles.put("A", new com.fabdefense.server.game.AccountStore.StoredProfile(1, data));
-        assertEquals(new Meta(2, 2, Map.of("silicon", 4), Map.of("cleanroom_filter", 6)), eco.matchMeta("A"));
-        assertEquals(new Meta(0, 2, Map.of(), Map.of()), eco.matchMeta("B"));
+        Meta a = eco.matchMeta("A");
+        assertEquals(new Meta(2, 2, Map.of("silicon", 4), Map.of("cleanroom_filter", 6), a.nickname()), a);
+        Meta b = eco.matchMeta("B");
+        assertEquals(new Meta(0, 2, Map.of(), Map.of(), b.nickname()), b);
+        // 272 §3-2: 판 값에 프로필 닉네임
+        Map<String, Object> nick = nickOf(store.profiles.get("A").data());
+        assertEquals(List.of(nick.get("a"), nick.get("n"), nick.get("num")), a.nickname());
+        assertNotNull(b.nickname());
+    }
+
+    // ---- 닉네임 (272) ----
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> nickOf(String json) {
+        JsonNode n = TestJson.tree(json).get("nickname");
+        if (n == null) {
+            return null;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("a", n.get("a").longValue());
+        m.put("n", n.get("n").longValue());
+        m.put("num", n.get("num").longValue());
+        return m;
+    }
+
+    @Test
+    void newProfileHasNickname() {
+        Map<String, Object> m = eco.profile("A");
+        Map<String, Object> nick = (Map<String, Object>) data(m).get("nickname");
+        assertNotNull(nick);
+        Nicknames words = TestEcon.DATA.nicknames();
+        assertTrue(words.valid((Long) nick.get("a"), (Long) nick.get("n")));
+        long num = (Long) nick.get("num");
+        assertTrue(num >= 0 && num <= Nicknames.NUM_MAX);
+        assertEquals(1L, m.get("rev"));
+    }
+
+    @Test
+    void oldProfileGetsNicknameOnRead() {
+        eco.profile("A");
+        String old = store.profiles.get("A").data().replaceAll(",\"nickname\":\\{[^}]*\\}", "");
+        assertNull(nickOf(old));
+        store.profiles.put("A", new AccountStore.StoredProfile(5, old));
+        Map<String, Object> m = eco.profile("A");
+        assertEquals(6L, m.get("rev"));
+        assertEquals(6L, storedRev("A"));
+        Map<String, Object> nick = nickOf(store.profiles.get("A").data());
+        assertNotNull(nick);
+        assertEquals(nick, data(m).get("nickname"));
+        // 다음 읽기는 그대로
+        Map<String, Object> again = eco.profile("A");
+        assertEquals(6L, again.get("rev"));
+        assertEquals(nick, data(again).get("nickname"));
+    }
+
+    @Test
+    void nicknameChange() {
+        eco.profile("A");
+        Map<String, Object> before = nickOf(store.profiles.get("A").data());
+        long a = ((Long) before.get("a") + 1) % TestEcon.DATA.nicknames().adjCount();
+        Map<String, Object> r = send("A", "{'id':1,'op':'nickname','adj':" + a + ",'noun':3}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(2L, r.get("rev"));
+        Map<String, Object> after = (Map<String, Object>) data(r).get("nickname");
+        assertEquals(a, after.get("a"));
+        assertEquals(3L, after.get("n"));
+        assertEquals(before.get("num"), after.get("num")); // 번호는 그대로
+        assertEquals(after, nickOf(store.profiles.get("A").data()));
+        // 같은 이름 → 저장 없이 ok
+        Map<String, Object> same = send("A", "{'id':2,'op':'nickname','adj':" + a + ",'noun':3}");
+        assertEquals(true, same.get("ok"));
+        assertEquals(2L, same.get("rev"));
+    }
+
+    @Test
+    void nicknameOutOfRangeDenied() {
+        eco.profile("A");
+        Map<String, Object> before = nickOf(store.profiles.get("A").data());
+        int adjN = TestEcon.DATA.nicknames().adjCount();
+        int nounN = TestEcon.DATA.nicknames().nounCount();
+        Map<String, Object> r = send("A", "{'id':1,'op':'nickname','adj':" + adjN + ",'noun':0}");
+        assertEquals(false, r.get("ok"));
+        assertEquals("DENIED", r.get("code"));
+        r = send("A", "{'id':2,'op':'nickname','adj':0,'noun':" + nounN + "}");
+        assertEquals("DENIED", r.get("code"));
+        assertEquals(1L, storedRev("A"));
+        assertEquals(before, nickOf(store.profiles.get("A").data()));
+    }
+
+    @Test
+    void nicknameText() {
+        assertNull(eco.nicknameText("A")); // 프로필이 없으면 만들지 않고 null
+        assertNull(store.profiles.get("A"));
+        send("A", "{'id':1,'op':'nickname','adj':0,'noun':0}");
+        String t = eco.nicknameText("A");
+        assertTrue(t.startsWith("반짝이는 구리 #"), t);
+        assertEquals("반짝이는 구리 #".length() + 4, t.length());
     }
 
     // ---- 혼자 하기·판 결과 ----

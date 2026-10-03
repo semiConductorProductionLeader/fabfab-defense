@@ -182,4 +182,17 @@ class ProfileDocTest {
         assertEquals(List.of(), ProfileDoc.fromJson(tree("{\"gold\":1}")).toMap().get("emotes"));
         assertEquals(List.of(), ProfileDoc.fromJson(tree("{\"emotes\":\"x\"}")).emotes);
     }
+
+    @Test
+    void nicknameRoundTrip() {
+        // 272 §3-1: {a, n, num}. 없거나 모양이 틀리면 없음 (키도 없음)
+        ProfileDoc p = ProfileDoc.fromJson(tree("{\"nickname\":{\"a\":3,\"n\":70,\"num\":482}}"));
+        assertTrue(p.hasNickname());
+        assertEquals(Map.of("a", 3L, "n", 70L, "num", 482L), p.toMap().get("nickname"));
+        assertFalse(ProfileDoc.fromJson(tree("{\"gold\":1}")).toMap().containsKey("nickname"), "옛 프로필");
+        for (String bad : List.of("{\"a\":-1,\"n\":0,\"num\":1}", "{\"a\":0,\"n\":0,\"num\":10000}",
+                "{\"a\":\"x\",\"n\":0,\"num\":1}", "{\"a\":0,\"n\":0}", "3")) {
+            assertFalse(ProfileDoc.fromJson(tree("{\"nickname\":" + bad + "}")).hasNickname(), bad);
+        }
+    }
 }

@@ -30,6 +30,8 @@ public class Match {
     private final Client[] clients;
     /** 자리별 입력 기록 (37 §4, 판 결과 검사용) */
     private final MatchLog log;
+    /** 두 자리 닉네임 {a, n, num} 또는 null (272 §3-3). rejoined에 싣는다 (메모리뿐) */
+    private volatile List<Map<String, Object>> names = List.of();
     private final SeatState[] state = {SeatState.CONNECTED, SeatState.CONNECTED};
     private final Timers.Handle[] deadline = new Timers.Handle[SEATS];
     /** 자리가 turn을 한 번이라도 보냈나 (이탈 제재, 29 §3) */
@@ -144,6 +146,11 @@ public class Match {
         return seat;
     }
 
+    /** 판을 열 때 Lobby가 넣는다 (272 §3-3) */
+    public void setNames(List<Map<String, Object>> names) {
+        this.names = names;
+    }
+
     /** 동료가 만든 스냅샷을 돌아오는 쪽에 전달하고 모아 둔 릴레이를 이어 보낸다 (27 §3). */
     public void snapshot(int seat, Client from, int n, Object data) {
         synchronized (this) {
@@ -160,7 +167,11 @@ public class Match {
         }
         cancelDeadline(other);
         state[other] = SeatState.CONNECTED;
-        send(other, Messages.msg("rejoined", "player", other, "delay", delay, "snapshot", data));
+        Map<String, Object> rejoined = Messages.msg("rejoined", "player", other, "delay", delay, "snapshot", data);
+        if (!names.isEmpty()) {
+            rejoined.put("names", names);
+        }
+        send(other, rejoined);
         for (Map<String, Object> m : buffer[other]) {
             send(other, m);
         }

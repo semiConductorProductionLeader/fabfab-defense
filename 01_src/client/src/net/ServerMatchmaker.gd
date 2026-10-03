@@ -164,6 +164,7 @@ func _on_matched(m: Dictionary) -> void:
 		return
 	_waiting = false
 	var p: int = m["player"]
+	names = Nickname.parse_names(m.get("names"))  # 272 §3-3: 옛 서버면 없음 → [{}, {}]
 	_match = {
 		"config": ServerProtocol.config_from(m["config"]),
 		"transport": WebSocketTransport.new(conn, p),
@@ -173,5 +174,6 @@ func _on_matched(m: Dictionary) -> void:
 		"token": m["token"],
 		# 판이 사는 노드: 재접속·판 결과가 여기로 (248 §7-4). 한 대 서버면 ""
 		"node": str(m.get("node", _welcome_node)),
+		"names": names.duplicate(true),
 	}
 	conn = null

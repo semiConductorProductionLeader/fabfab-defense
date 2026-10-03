@@ -118,6 +118,8 @@ var friend_room: FriendRoomOverlay
 var unit_detail: UnitDetailOverlay
 var facility_detail: FacilityDetailOverlay
 var settings: SettingsOverlay
+## 이름 바꾸기 (272 §4-5), 설정 위
+var nickname_overlay: NicknameOverlay
 var licenses: LicenseOverlay
 ## 메시지 함·패치노트 (179 §4)
 var mail_overlay: MailOverlay
@@ -174,6 +176,8 @@ func _init(p_ctx: MetaContext) -> void:
 	facility_detail.setup(ctx)
 	settings = SettingsOverlay.new()
 	settings.setup(ctx)
+	nickname_overlay = NicknameOverlay.new()
+	nickname_overlay.setup(ctx)
 	licenses = LicenseOverlay.new()
 	licenses.setup()
 	mail_overlay = MailOverlay.new()
@@ -207,7 +211,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, licenses, mail_overlay, patch_notes, attendance, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -217,6 +221,9 @@ func _init(p_ctx: MetaContext) -> void:
 	wafer_chip_button.pressed.connect(open_wafers)
 	diamond_chip_button.pressed.connect(open_diamond_shop)
 	settings.license_requested.connect(licenses.open)
+	settings.nickname_requested.connect(nickname_overlay.open)
+	nickname_overlay.saved.connect(settings.refresh)
+	nickname_overlay.save_failed.connect(func() -> void: toast.show_text(tr("NICK_SAVE_FAIL")))
 	settings.patch_notes_requested.connect(patch_notes.open)
 	settings.restore_requested.connect(func() -> void:
 		if ctx.restore_purchases():
@@ -237,6 +244,10 @@ func _init(p_ctx: MetaContext) -> void:
 	matchmaking.solo_requested.connect(func() -> void: play_requested.emit("solo", 0))
 	friend_room.matched.connect(func(lp: int) -> void: play_requested.emit("friend", lp))
 	ctx.profile_changed.connect(refresh)
+	# 서버 프로필이 늦게 오면 (처음 접속 때 닉네임이 채워짐) 열린 설정의 내 이름 줄도 (272 §4-5)
+	ctx.profile_changed.connect(func() -> void:
+		if settings.visible:
+			settings.refresh())
 	ctx.purchase_finished.connect(_on_purchase_finished)
 	ctx.purchase_verifying.connect(_on_purchase_verifying)
 	ctx.restore_finished.connect(_on_restore_finished)
@@ -864,6 +875,7 @@ func step(delta: float) -> void:
 			reconnect.show_seconds(_rejoin_deadline - ctx.now())
 	ctx.matchmaker.advance(delta)
 	matchmaking.advance(delta)
+	friend_room.advance(delta)
 	toast.advance(delta)
 	busy.advance(delta)
 	ctx.restore_step(delta)

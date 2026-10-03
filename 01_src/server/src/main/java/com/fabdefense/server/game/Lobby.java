@@ -1054,6 +1054,13 @@ public class Lobby {
                 matchLog);
         matches.put(id, match);
         Map<String, Object> config = config(seats, difficulty);
+        // 272 §3-3: 닉네임은 config 밖 (녹화·재생 검증에 들어가지 않게)
+        List<Map<String, Object>> names = new ArrayList<>();
+        for (Waiting w : seats) {
+            names.add(w.meta().nicknameMap());
+        }
+        names = java.util.Collections.unmodifiableList(names);
+        match.setNames(names);
         // 장부는 메모리 맵뿐이라 Lobby 잠금 안에서 불러도 된다 (계정 잠금·DB 없음)
         economy.coopStarted(id, seats.get(0).version(), config, difficulty, matchLog,
                 List.of(seats.get(0).account(), seats.get(1).account()), friend);
@@ -1064,7 +1071,7 @@ public class Lobby {
                 st.match = match;
             }
             Map<String, Object> matched = Messages.msg("matched", "match_id", id, "token", tokens[s], "player", s,
-                    "config", config, "delay", delay);
+                    "config", config, "delay", delay, "names", names);
             if (cluster != null) {
                 matched.put("node", cluster.nodeId()); // 판 노드: 재접속·판 결과가 여기로 (248 §4-3)
             }
