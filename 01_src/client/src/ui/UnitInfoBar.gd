@@ -15,9 +15,9 @@ const CHIP_H := 56.0  # 젤리 등급 칩: 9-patch 위아래 합 50보다 커야
 const CHIP_Y := 12.0
 ## 젤리 칩 아래 입술 두께 — 글자 칸은 칩 높이에서 이만큼 뺀다
 const CHIP_LIP := 20.0
-const SKILL_Y := 134.0
-const SKILL_SIZE := 60.0
-const SKILL_STEP := 72.0
+const SKILL_Y := 122.0
+const SKILL_SIZE := 80.0  # 작은 폰(13 mini)에서도 누르기 쉽게 60 → 80 (155 바뀜 1)
+const SKILL_STEP := 94.0
 ## 설명 창: 띠 바로 아래로 펼친다 (155 §2)
 const DETAIL_RECT := Rect2(0, 210, 1080, 150)
 
@@ -81,8 +81,8 @@ func _init() -> void:
 	type_chip_label = _chip_label(type_chip)
 	var stat_icons := ["sword", "range", "clock"]
 	for i in 3:
-		UiKit.icon_rect(bg, Vector2(COL_X + i * COL_W, 76), Vector2(44, 44), stat_icons[i])
-		stat_labels.append(UiKit.label(bg, Vector2(COL_X + 50 + i * COL_W, 70), Vector2(COL_W - 56, 56), 32))
+		UiKit.icon_rect(bg, Vector2(COL_X + i * COL_W, 66), Vector2(44, 44), stat_icons[i])
+		stat_labels.append(UiKit.label(bg, Vector2(COL_X + 50 + i * COL_W, 60), Vector2(COL_W - 56, 56), 32))
 	skill_frame = Panel.new()
 	var fsb := StyleBoxFlat.new()
 	fsb.draw_center = false
@@ -100,12 +100,12 @@ func _init() -> void:
 		b.size = Vector2(SKILL_SIZE, SKILL_SIZE)
 		b.focus_mode = Control.FOCUS_NONE
 		bg.add_child(b)
-		var icon := UiKit.icon_rect(b, Vector2(10, 1), Vector2(40, 40), "sword")  # 젤리 입술(아래 22) 위 윗면 가운데
+		var icon := UiKit.icon_rect(b, Vector2(13, 2), Vector2(54, 54), "sword")  # 젤리 입술(아래 22) 위 윗면 가운데
 		b.pressed.connect(_on_skill.bind(i))
 		skill_buttons.append(b)
 		_skill_icons.append(icon)
 	bg.add_child(skill_frame)
-	hint_label = UiKit.label(bg, Vector2(COL_X, SKILL_Y + 4), Vector2(360, 52), 24)
+	hint_label = UiKit.label(bg, Vector2(COL_X, SKILL_Y + 14), Vector2(360, 52), 24)
 	hint_label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	hint_label.text = tr("SKILL_TAP_HINT")
 	sell_button = UiKit.button(bg, Vector2(838, 102), Vector2(226, 92), "", 30, "coin")
