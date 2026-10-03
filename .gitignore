@@ -41,3 +41,7 @@ server-data/
 .claude/scheduled_tasks.lock
 01_src/client/tools/bgm_raw/*.wav
 02_doc/sentry-recovery-codes.txt
+
+# AWS 콘솔에서 내려받은 액세스 키 (예: 02_doc/fab-cli_accessKeys.csv)
+*accessKeys*.csv
+*credentials*.csv
