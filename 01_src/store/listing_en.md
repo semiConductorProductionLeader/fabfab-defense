@@ -43,7 +43,7 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-0.9.0
+1.0.0
 • Online co-op matchmaking is live (random match, or room codes for friends).
 • In-app purchases are here. Restore purchases, Terms and Refund Policy are in Settings.
 • Link your Apple or Google account to continue on other devices.

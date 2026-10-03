@@ -1,5 +1,5 @@
 # Play Console 비공개 테스트 올리기 안내 (구현사항 147 §4)
-> 앱: 팹팹 디펜스 / 패키지 `com.factoryjam.fabfabdefense` / 버전 0.9.0 (1)
+> 앱: 팹팹 디펜스 / 패키지 `com.factoryjam.fabfabdefense` / 버전 1.0.0 (1)
 > 이 폴더(`01_src/store/`)의 파일을 순서대로 넣는다. ☐ 칸은 직접 해야 하는 일.
 
 ## 0. 올리기 전에 준비할 것
@@ -12,7 +12,7 @@
   - 연락처 이메일(`rlaxodn5235@gmail.com`)은 이미 들어 있다. 아래 중 하나로 올린다.
      - **GitHub Pages** (추천, 무료): 공개 저장소 하나를 새로 만들어 이 파일을 `index.html`로 올리고 Pages를 켠다. 게임 저장소와는 별개라 게임 코드는 올라가지 않는다.
      - **구글 사이트 / 노션 "웹에 게시"**: 페이지를 만들고 본문을 붙여 넣는다.
-- ☐ **AAB**: `01_src/client/build/android/fabdefense-0.9.0-1.aab` (다시 빌드: `tools/build_release.sh`, 한 번 올린 뒤에는 `--bump`)
+- ☐ **AAB**: `01_src/client/build/android/fabdefense-1.0.0-1.aab` (다시 빌드: `tools/build_release.sh`, 한 번 올린 뒤에는 `--bump`)
 - ☐ **테스터 12명 이상의 Google 계정 이메일** (Google 그룹 하나에 모아 두면 편하다)
 
 ## 1. 앱 만들기
@@ -92,7 +92,7 @@ Play Console → **앱 만들기**
 2. **테스터**: 이메일 목록 또는 Google 그룹 추가. **의견 URL/이메일** 칸에 `rlaxodn5235@gmail.com`.
 3. **새 버전 만들기**:
    - 처음이면 **Play 앱 서명** 사용에 동의 (구글이 앱 서명 키를 맡고, 우리 키는 업로드 키가 된다).
-   - AAB 올리기 → 버전 이름은 자동(0.9.0 (1)).
+   - AAB 올리기 → 버전 이름은 자동(1.0.0 (1)).
    - **출시 노트**: 각 `listing_*.md`의 "출시 노트"를 언어 태그 사이에 넣는다.
      ```
      <en-US>

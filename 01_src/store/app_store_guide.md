@@ -1,5 +1,5 @@
 # App Store Connect 등록 안내 (구현사항 270)
-> 앱: 팹팹 디펜스 / 번들 ID `com.factoryjam.fabfabdefense` / 버전 0.9.0 (iOS 프리셋 `short_version`) / 아이폰 + 아이패드 (`targeted_device_family=2`)
+> 앱: 팹팹 디펜스 / 번들 ID `com.factoryjam.fabfabdefense` / 버전 1.0.0 (iOS 프리셋 `short_version`) / 아이폰 + 아이패드 (`targeted_device_family=2`)
 > Play 쪽 문구(`listing_{ko,en,ja}.md`)·설문(`play_console_guide.md`)과 같은 내용·같은 톤을 애플 칸에 맞췄다. ☐ 칸은 직접 해야 하는 일.
 > 각 언어 절의 `###` 아래 본문만 그대로 복사한다. 글자 수 검사: `python3 01_src/client/tools/check_store.py`
 
