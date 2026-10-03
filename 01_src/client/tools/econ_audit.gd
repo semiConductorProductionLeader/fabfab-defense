@@ -1,0 +1,262 @@
+extends SceneTree
+## 경제 점검 (구현사항 284): 유저 유형별로 N일 동안 무엇을 얻는지 — 판 결과가 강화 정도에 따라 바뀐다.
+## EconSim(217)과 같은 기기 규칙 함수(MatchRewards·Shop·DailyShop·SeasonPass·Attendance·UnitUpgrade·BoxOpener)를 쓰고, 다른 점:
+## - 덱 6종이 아니라 유닛 30종 모두 강화 (판 카드는 쓴 유닛 = 전설 아닌 24종 중 그날 쓴 것)
+## - 판 결과(도달 웨이브·승률·빠른 처치)가 지금 등급별 평균 레벨에서 정해진다 (표 OUTCOME — balance_audit.gd 측정값)
+## - 광고 보상 2배(266, 하루 5번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
+## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
+##        [--ad-free] [--dia=core|legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
+## 출력: 날마다 줄 (골드·다이아·코어·등급별 평균 레벨·전설 최고·판 도달·승률·패스 단계) + 이정표 (처음 W30·W40·첫 승·승률 50%·
+##   유닛 30종 Lv8·전설 Lv8·Lv16 날)
+
+const DAY := 86400
+## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~5 평균, 284 §2 표).
+## [등급 레벨 합(커먼~전설 다섯), 협동 평균 도달, 협동 승률 bp, 협동 빠른 처치, 혼자 평균 도달, 혼자 승률 bp, 혼자 빠른 처치]
+const OUTCOME := [
+	[5, 20.0, 0, 0.8, 26.0, 0, 0.4],
+	[11, 20.0, 0, 1.0, 26.0, 0, 0.8],
+	[21, 29.6, 0, 1.0, 30.0, 0, 1.0],
+	[42, 42.0, 2000, 1.2, 42.0, 2000, 1.2],
+	[52, 50.0, 8000, 2.4, 48.0, 8000, 1.4],
+	[63, 50.0, 10000, 3.6, 50.0, 10000, 1.6],
+	[74, 50.0, 10000, 4.0, 50.0, 10000, 3.6],
+	[100, 50.0, 10000, 4.8, 50.0, 10000, 4.8],
+]
+
+
+func _init() -> void:
+	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
+			"dia": "core", "shop_gold": false, "seed": 1, "every": [1, 3, 7, 14, 30, 60, 90, 120, 180]}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--days="): o["days"] = int(a.substr(7))
+		elif a.begins_with("--matches="): o["matches"] = int(a.substr(10))
+		elif a.begins_with("--seed="): o["seed"] = int(a.substr(7))
+		elif a.begins_with("--dia="): o["dia"] = a.substr(6)
+		elif a.begins_with("--every="): o["every"] = Array(a.substr(8).split(",")).map(func(x: String) -> int: return int(x))
+		elif a == "--solo": o["coop"] = false
+		elif a == "--no-ads": o["ads"] = false
+		elif a == "--starter": o["starter"] = true
+		elif a == "--premium": o["premium"] = true
+		elif a == "--ad-free": o["ad_free"] = true
+		elif a == "--shop-gold": o["shop_gold"] = true
+	var meta := MetaDefs.load_default()
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	var res := run(meta, defs, o)
+	print("설정: ", o)
+	print("| 날 | 골드 | 다이아 | 코어 | 커먼 | 언커먼 | 레어 | 유니크 | 전설(최고) | 레벨 합 | 판 도달 | 승률 | 패스 | 받은 골드 | 받은 카드 | 남은 카드 |")
+	print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+	for r: Dictionary in res["rows"]:
+		print("| %d | %d | %d | %d | %.1f | %.1f | %.1f | %.1f | %.1f (%d) | %.0f | %.1f | %d%% | %d | %d | %d | %d |" % [r["day"], r["gold"],
+				r["diamonds"], r["cores"], r["g"][0], r["g"][1], r["g"][2], r["g"][3], r["g"][4], r["legend_max"], r["sum"], r["reach"],
+				r["win_bp"] / 100, r["tier"], r["gold_total"], r["cards_total"], r["cards_left"]])
+	print("이정표: ", res["milestones"])
+	quit()
+
+
+## 지금 레벨 합 → [도달, 승률 bp, 빠른 처치] (OUTCOME 줄 사이 선형)
+static func outcome(sum: float, coop: bool) -> Array:
+	var c := 1 if coop else 4
+	var rows: Array = OUTCOME
+	if sum <= rows[0][0]:
+		return [rows[0][c], rows[0][c + 1], rows[0][c + 2]]
+	for i in range(1, rows.size()):
+		if sum <= rows[i][0]:
+			var a: Array = rows[i - 1]
+			var b: Array = rows[i]
+			var t := (sum - float(a[0])) / float(b[0] - a[0])
+			return [lerpf(a[c], b[c], t), lerpf(a[c + 1], b[c + 1], t), lerpf(a[c + 2], b[c + 2], t)]
+	var l: Array = rows[rows.size() - 1]
+	return [l[c], l[c + 1], l[c + 2]]
+
+
+## 등급별 평균 레벨 (전설은 가장 높은 두 종 평균 — 판에서 만드는 전설은 한두 종)
+static func grade_levels(p: Profile, defs: Defs) -> Array:
+	var out := []
+	for g in 5:
+		var ls: Array = (defs.units_by_grade[g] as Array).map(func(u: UnitDef) -> int: return p.unit_level(u.id))
+		if g == 4:
+			ls.sort()
+			out.append((ls[ls.size() - 1] + ls[ls.size() - 2]) / 2.0)
+		else:
+			var s := 0
+			for x: int in ls:
+				s += x
+			out.append(float(s) / ls.size())
+	return out
+
+
+static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
+	var p := Profile.new_from(meta)
+	var rngs := {}
+	for k in ["attendance", "ads", "match", "pass", "shop", "box", "used"]:
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([o["seed"], k])
+		rngs[k] = r
+	var t0: int = meta.raw["pass"]["season_epoch"]
+	# 튜토리얼 보상 (93)
+	for it in meta.raw["tutorial"]["grants"]:
+		BoxOpener.grant_item(p, meta, defs, it, rngs["box"])
+	var non_legend := []
+	for g in 4:
+		for u: UnitDef in defs.units_by_grade[g]:
+			non_legend.append(u.id)
+	# 키우는 전설 두 종 (판에서 만드는 전설): 앞 두 종
+	var legends: Array = (defs.units_by_grade[4] as Array).slice(0, 2)
+	var st := {"matches": 0, "wins": 0.0, "cards_total": 0, "gold_total": 0, "win_acc": 0.0}
+	var ms := {}
+	var rows := []
+	for d in o["days"]:
+		var now: int = t0 + d * DAY + 3600
+		var key := Shop.day_key(now, 0)
+		var gold0 := p.gold
+		var cards0 := _cards(p)
+		if d == 0 and o["starter"]:
+			Shop.grant_product(p, meta, defs, "starter_pack", now, rngs["shop"])
+		if d == 0 and o["ad_free"]:
+			Shop.grant_product(p, meta, defs, "ad_free", now, rngs["shop"])
+		if o["premium"] and not SeasonPass.has_premium(p, meta, now):
+			SeasonPass.buy_premium(p, meta, now)
+		Attendance.claim(p, meta, defs, key, rngs["attendance"])
+		var ads: bool = o["ads"] or o["ad_free"]
+		if ads:
+			for i in int(meta.raw["ads"]["daily"]["gold"]):
+				Shop.grant_ad(p, meta, defs, "gold", key, rngs["ads"], now)
+			Shop.grant_ad(p, meta, defs, "free_box", key, rngs["ads"], now)
+		# 일일 상점: 무료 칸, 다이아 코어 칸(--dia=core), 골드 칸(--shop-gold: 쓰는 등급 카드)
+		_shop(p, meta, defs, now, key, o, ads)
+		var gl := grade_levels(p, defs)
+		var sum: float = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
+		var oc := outcome(sum, o["coop"])
+		var doubles := int(meta.raw["ads"]["daily"]["double_reward"]) if ads else 0
+		for i in o["matches"]:
+			_match(p, meta, defs, o, st, key, now, oc, non_legend, rngs, i < doubles)
+		SeasonPass.claim_all(p, meta, defs, now, rngs["pass"])
+		_spend_diamonds(p, meta, defs, o, rngs["box"])
+		st["gold_total"] += p.gold - gold0
+		st["cards_total"] += _cards(p) - cards0
+		_upgrade(p, meta, defs, non_legend, legends)
+		gl = grade_levels(p, defs)
+		sum = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
+		oc = outcome(sum, o["coop"])
+		_milestones(ms, d + 1, p, defs, gl, oc, non_legend, legends)
+		if (d + 1) in o["every"] or d + 1 == o["days"]:
+			var lmax := 0
+			for u: UnitDef in defs.units_by_grade[4]:
+				lmax = maxi(lmax, p.unit_level(u.id))
+			rows.append({"day": d + 1, "gold": p.gold, "diamonds": p.diamonds, "cores": p.cores, "g": gl, "legend_max": lmax, "sum": sum,
+					"reach": oc[0], "win_bp": int(oc[1]), "tier": SeasonPass.tier(p, meta, now), "gold_total": st["gold_total"],
+					"cards_total": st["cards_total"], "cards_left": _cards(p)})
+	return {"rows": rows, "milestones": ms}
+
+
+## 판 하나: 기대 도달 웨이브(소수는 확률로 올림)·승률(누적해 정수가 넘을 때 승)
+static func _match(p: Profile, meta: MetaDefs, defs: Defs, o: Dictionary, st: Dictionary, key: String, now: int, oc: Array,
+		non_legend: Array, rngs: Dictionary, double: bool) -> void:
+	var r: RandomNumberGenerator = rngs["match"]
+	st["win_acc"] += float(oc[1]) / 10000.0
+	var win := false
+	if st["win_acc"] >= 1.0:
+		st["win_acc"] -= 1.0
+		win = true
+	var wave := int(oc[0])
+	if r.randf() < float(oc[0]) - wave:
+		wave += 1
+	if win:
+		wave = 50
+	else:
+		wave = mini(wave, 50)
+	var fast := mini(int(round(oc[2])), wave / 10)
+	var result := {"outcome": SimConst.Outcome.WIN if win else SimConst.Outcome.LOSE_COUNTER, "wave_reached": wave,
+			"fast_boss_kills": fast, "difficulty": 0}
+	var reward := MatchRewards.boosted(p, meta, MatchRewards.compute(meta, result))
+	reward = MatchRewards.first_match_bonus(p, meta, key, reward)
+	MatchRewards.apply(p, meta, now, reward, false)
+	# 쓴 유닛: 전설 아닌 24종 중 판마다 14종 (커먼·언커먼 대부분 + 레어·유니크 몇)
+	var used := non_legend.duplicate()
+	var ur: RandomNumberGenerator = rngs["used"]
+	for i in used.size():
+		var j := ur.randi_range(i, used.size() - 1)
+		var tmp = used[i]
+		used[i] = used[j]
+		used[j] = tmp
+	used = used.slice(0, 14)
+	var n := MatchRewards.card_count(meta, result, o["coop"])
+	var cards := MatchRewards.pick_cards(meta, defs, n, used, r)
+	MatchRewards.grant_cards(p, cards)
+	MatchRewards.first_win_items(p, meta, defs, win, key, r)
+	if double and Shop.ad_available(p, meta, "double_reward", key):
+		Shop.grant_ad(p, meta, defs, "double_reward", key, r, now)
+		MatchRewards.apply(p, meta, now, {"gold": reward["gold"], "xp": 0}, false)
+		MatchRewards.grant_cards(p, MatchRewards.double_cards(defs, cards))
+	st["matches"] += 1
+	if win:
+		st["wins"] += 1
+
+
+static func _shop(p: Profile, meta: MetaDefs, defs: Defs, now: int, key: String, o: Dictionary, ads: bool) -> void:
+	var slots := DailyShop.slots(meta)
+	var refreshes := DailyShop.refresh_max(meta) if ads else DailyShop.refresh_free(meta)
+	for rf in refreshes + 1:
+		for i in slots.size():
+			var s: Dictionary = slots[i]
+			if s["cost_kind"] == "free" or (s["cost_kind"] == "diamonds" and o["dia"] == "core"):
+				DailyShop.buy(p, meta, defs, now, 0, i)
+			elif s["cost_kind"] == "gold" and o["shop_gold"] and int(s["grade"]) <= 1 and p.gold >= int(s["cost"]) * 4:
+				DailyShop.buy(p, meta, defs, now, 0, i)
+		if rf < refreshes:
+			DailyShop.refresh(p, meta, now, 0)
+
+
+static func _spend_diamonds(p: Profile, meta: MetaDefs, defs: Defs, o: Dictionary, rng: RandomNumberGenerator) -> void:
+	match o["dia"]:
+		"legendary":
+			while p.diamonds >= 480:
+				BoxOpener.open(p, meta, defs, "legendary", rng)
+
+
+## 강화: 골드·카드가 되면 (레벨 − 등급 몫)이 가장 낮은 유닛부터 — 211 목표 벡터 모양(커먼이 가장 높고 등급마다 1~2 낮게)
+const GRADE_OFFSET := [0, 1, 3, 4, 5]
+
+
+static func _upgrade(p: Profile, meta: MetaDefs, defs: Defs, non_legend: Array, legends: Array) -> void:
+	var guard := 0
+	while guard < 1000:
+		guard += 1
+		var best: UnitDef = null
+		var best_v := 999
+		for id: String in non_legend:
+			var u: UnitDef = defs.unit_by_id[id]
+			var v: int = p.unit_level(id) + int(GRADE_OFFSET[u.grade])
+			if v < best_v and UnitUpgrade.can_upgrade(p, meta, u):
+				best_v = v
+				best = u
+		for u: UnitDef in legends:
+			var v: int = p.unit_level(u.id) + int(GRADE_OFFSET[4])
+			if v < best_v and UnitUpgrade.can_upgrade(p, meta, u):
+				best_v = v
+				best = u
+		if best == null:
+			return
+		UnitUpgrade.upgrade(p, meta, best)
+
+
+static func _milestones(ms: Dictionary, day: int, p: Profile, defs: Defs, gl: Array, oc: Array, non_legend: Array, legends: Array) -> void:
+	var checks := {
+		"reach_W30": oc[0] >= 30.0, "reach_W40": oc[0] >= 40.0, "win_any": oc[1] > 0, "win_50pct": oc[1] >= 5000,
+		"win_90pct": oc[1] >= 9000, "all24_lv8": non_legend.all(func(id: String) -> bool: return p.unit_level(id) >= 8),
+		"legend_lv8": legends.any(func(u: UnitDef) -> bool: return p.unit_level(u.id) >= 8),
+		"legend_lv16": legends.any(func(u: UnitDef) -> bool: return p.unit_level(u.id) >= 16),
+		"vec_11.10.8.7.6": gl[0] >= 11 and gl[1] >= 10 and gl[2] >= 8 and gl[3] >= 7 and gl[4] >= 6,
+		"vec_13.12.10.9.8": gl[0] >= 13 and gl[1] >= 12 and gl[2] >= 10 and gl[3] >= 9 and gl[4] >= 8,
+		"vec_18.17.15.13.11": gl[0] >= 18 and gl[1] >= 17 and gl[2] >= 15 and gl[3] >= 13 and gl[4] >= 11,
+	}
+	for k in checks:
+		if checks[k] and not ms.has(k):
+			ms[k] = day
+
+
+static func _cards(p: Profile) -> int:
+	var n := 0
+	for id in p.cards:
+		n += int(p.cards[id])
+	return n
