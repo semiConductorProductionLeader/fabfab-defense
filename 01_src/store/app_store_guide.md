@@ -1,0 +1,313 @@
+# App Store Connect 등록 안내 (구현사항 270)
+> 앱: 팹팹 디펜스 / 번들 ID `com.factoryjam.fabfabdefense` / 버전 0.9.0 (iOS 프리셋 `short_version`) / 아이폰 + 아이패드 (`targeted_device_family=2`)
+> Play 쪽 문구(`listing_{ko,en,ja}.md`)·설문(`play_console_guide.md`)과 같은 내용·같은 톤을 애플 칸에 맞췄다. ☐ 칸은 직접 해야 하는 일.
+> 각 언어 절의 `###` 아래 본문만 그대로 복사한다. 글자 수 검사: `python3 01_src/client/tools/check_store.py`
+
+## 0. 공통 (모든 언어)
+
+### 앱 정보 (일반 → 앱 정보)
+
+| 칸 | 값 | 비고 |
+|---|---|---|
+| 기본 언어 | **한국어** | 현지화: 영어(미국)·일본어 추가 |
+| 번들 ID | `com.factoryjam.fabfabdefense` | 처음 앱 만들 때 고른다. 안드로이드 패키지와 같다 |
+| SKU | `fabfabdefense` | 아무 값이나 되지만 바꿀 수 없다 |
+| 카테고리 | 주: **게임**, 하위: **전략**, **캐주얼** | 게임은 하위 카테고리 둘까지. 부: (비움 또는 엔터테인먼트) |
+| 콘텐츠 권한 | 제3자 콘텐츠 **없음** | 그림은 PixelLab으로 만든 자체 그림, 효과음은 ElevenLabs로 만든 자체 소리 |
+| 연령 등급 | 아래 §0-1 | |
+
+### 공통 주소·표기 (버전 페이지 → 언어마다 같은 값을 넣는다)
+
+| 칸 | 값 |
+|---|---|
+| 지원 URL | `https://factoryjamgames.com` |
+| 마케팅 URL | `https://factoryjamgames.com` |
+| 개인정보처리방침 URL (앱 개인정보 보호) | `https://factoryjamgames.com/privacy/` |
+| 저작권 | `2026 FactoryJam` (ASC가 앞에 ©를 붙인다. 사업자 상호 팩토리잼(FactoryJam), 사이트 아래 `© 2026 factoryjam`) |
+| 가격 | **무료** (가격 및 사용 가능 여부 → 0원(무료), 모든 국가) |
+| 사용권 계약 (EULA) | 애플 표준 EULA 그대로 (우리 약관은 `https://factoryjamgames.com/terms/`) |
+
+- 주소는 `tools/publish_site.sh`가 올리는 사이트다: `/`(소개) `/privacy/` `/terms/` `/refund/` `/delete/` (CNAME `factoryjamgames.com`).
+- 앱 개인정보 보호(영양 성분 라벨) 답은 `data_safety_answers.md` §2. **추적 = 아니요** (ATT 없음, 264 §9 D6).
+
+### 0-1. 연령 등급 설문 (2025 새 설문)
+
+**기능 (In-App Controls · Capabilities)**
+
+| 질문 | 답 | 근거 |
+|---|---|---|
+| 자녀 보호 기능 (Parental Controls) | 아니요 | |
+| 연령 확인 (Age Assurance) | 아니요 | |
+| 제한 없는 웹 액세스 (Unrestricted Web Access) | 아니요 | 앱 안 브라우저 없음. 약관·방침·환불은 외부 브라우저로 연다 (`OS.shell_open`) |
+| 사용자 생성 콘텐츠 (User-Generated Content) | 아니요 | 닉네임·글·그림 올리기 없음 |
+| 메시지 및 채팅 (Messaging and Chat) | 아니요 | 정해진 이모트(그림)만 주고받는다. 자유 채팅 없음 (`02_협동` §3) |
+| 광고 (Advertising) | **예** | AdMob 보상형 광고 — 사용자가 고를 때만 (264) |
+
+**빈도 (없음 / 드물게·가볍게 / 빈번하게·강하게)**
+
+| 항목 | 답 | 근거 |
+|---|---|---|
+| 만화 또는 판타지 폭력 | **빈번함** | 귀여운 도트 기계(광석·부품)가 적 로봇을 쏴서 부수는 것이 게임 내내 나온다. 피·사실적 표현 없음 |
+| 사실적 폭력 | 없음 | |
+| 장시간 노출되는 노골적이거나 가학적인 폭력 | 없음 | |
+| 욕설 또는 저속한 유머 | 없음 | |
+| 성인/외설적 주제 (Mature or Suggestive Themes) | 없음 | |
+| 공포/무서운 테마 | 없음 | |
+| 의료 또는 치료 정보 | 없음 | |
+| 술, 담배 또는 약물 사용 또는 언급 | 없음 | ("도핑재료"는 반도체 공정 용어) |
+| 성적인 콘텐츠 또는 노출 / 노골적인 성적 콘텐츠 | 없음 | |
+| 총기 또는 기타 무기 | 없음 | 무기를 든 사람이 아니라 부품이 빛·구슬을 쏜다 |
+
+**우연에 기반한 활동 (Chance-Based Activities)**
+
+| 질문 | 답 | 근거 |
+|---|---|---|
+| 모의 도박 (Simulated Gambling) | **없음** | 슬롯은 판 안 코인을 내고 유닛 셋 중 하나를 고르는 소환이다. 코인을 걸어 코인을 따는 구조가 아니다 (Play IARC "도박 모사 = 아니요"와 같다) |
+| 콘테스트 (Contests) | 아니요 | |
+| 도박 (실제 돈) | 아니요 | |
+| 전리품 상자 (Loot Boxes) | **예** | 다이아로 여는 상자. 확률은 상점의 "확률" 버튼에 공개 (`03_성장_수익화` §4) |
+
+**건강·웰니스 (Medical / Wellness)**: 아니요.
+
+- 예상 등급: **9+** (만화 폭력 빈번). 나라별 등급 칸(한국 등)은 기본값 그대로 둔다.
+- Play IARC 답(`play_console_guide.md` §3)과 같은 사실이다. 애플 설문에는 "도박 테마(그림)" 질문이 없다.
+
+### 0-2. 앱 심사 정보 (버전 페이지 → 앱 심사 정보)
+
+| 칸 | 값 |
+|---|---|
+| 로그인 필요 | **체크 안 함** (게스트로 모든 기능을 쓴다. 데모 계정 필요 없음) |
+| 연락처 | 이름 김태우 / 이메일 `rlaxodn5235@gmail.com` / ☐ 전화번호(국가 번호 포함 +82 …) |
+| 첨부 파일 | (없음) |
+
+**메모** (영어로 그대로 붙여 넣는다):
+
+```
+Thank you for reviewing FabFab Defense.
+
+Sign-in: No account is needed. On first launch tap "Play as guest" (Sign in with Apple and Google are optional and only used to continue progress on another device). All features are available to guests.
+
+Gameplay: Lobby > Battle tab. "Start Co-op!" matches you with another online player; if no one is available, tap "Solo" (or "Start solo" on the matching screen) to play the full game alone.
+
+Rewarded ads: The game uses optional rewarded ads only (Google AdMob). Ads are shown only when the user taps a "Watch ad" button (e.g. Shop > Free rewards, Result screen > "Watch ad: Double Rewards"). There are no interstitial or banner ads, and we do not track users (no ATT prompt, no IDFA). The "Skip Ads" in-app purchase grants those rewards without watching an ad.
+
+Loot boxes: Boxes are opened with diamonds (in-game currency). The odds for every box and the Starter Pack are shown in the game: Shop tab > "Odds" button next to each item.
+
+Restore purchases: Lobby > gear icon (top right) > Settings > "Restore purchases".
+
+Account deletion: Lobby > gear icon (top right) > Settings > "Delete account" (confirm twice). The account and its data are deleted on our server immediately. A web request page is also available at https://factoryjamgames.com/delete/
+
+Terms, Privacy Policy and Refund Policy are linked in Settings and open in the external browser.
+
+Contact: rlaxodn5235@gmail.com
+```
+
+### 0-3. 앱 내 구입 (기능 → 앱 내 구입)
+
+- 상품 8개(215 §2-2 id 그대로) — 상품마다 **심사용 스크린샷**은 `01_src/store/iap_review/<상품 id>.png` (영어, 1080×1920 — 애플 최소 640×920 이상):
+  `starter_pack`, `diamonds_s`, `diamonds_m`, `diamonds_l`, `diamonds_xl`, `diamonds_xxl`, `ad_free`(비소모성), `pass_premium`.
+- ☐ 첫 버전 제출 때 버전 페이지의 **"앱 내 구입 및 구독"** 칸에서 8개를 모두 골라 함께 심사에 넣는다 (첫 상품은 앱 버전과 같이 내야 한다).
+
+### 0-4. 스크린샷 (버전 페이지 → 미리 보기 및 스크린샷, 언어마다)
+
+| 기기 칸 | 크기 | 파일 |
+|---|---|---|
+| iPhone 6.9" 디스플레이 | 1320×2868 | `screens_ios/iphone/<lang>/01_title.png` … `05_shop.png` |
+| iPad 13" 디스플레이 | 2064×2752 | `screens_ios/ipad/<lang>/01_title.png` … `05_shop.png` |
+
+- 다시 만들기: `01_src/client/tools/store_screens.sh --ios [ko en ja]` (270 §3). 작은 기기 칸(6.5"·11" 등)은 애플이 큰 칸에서 줄여 쓰므로 비워 둔다.
+- 아이패드: 게임은 9:16을 높이에 맞추고 좌우가 여백이다. 스크린샷은 게임 화면(1548×2752)을 가운데 두고 양옆을 같은 그림을 흐리게 늘려 채웠다.
+- 순서: 타이틀 → 로비 전투 탭(협동 먼저) → 판 → 유닛 상세 → 상점.
+- 앱 아이콘은 빌드에 들어 있다 (따로 올리지 않는다).
+
+---
+
+## ko — 한국어 (기본 언어)
+
+### 이름
+팹팹 디펜스: 협동 디펜스
+
+### 부제
+친구와 둘이 지키는 반도체 공장
+
+### 프로모션 텍스트
+친구나 랜덤 매칭 동료와 8자 맵을 나눠 지키세요! 슬롯으로 원소 친구를 뽑고, 레시피로 조합해 게이밍 PC까지 키워 보세요.
+
+### 설명
+광석과 부품이 살아 움직이는 반도체 공장에 적 로봇이 몰려옵니다!
+친구와 함께, 또는 혼자서 공장을 지켜 내세요.
+
+■ 둘이 함께 막는 실시간 협동
+• 위아래로 이어진 8자 맵을 두 사람이 나눠 지킵니다.
+• 가운데 공유 길목에는 양쪽 적이 함께 지나가요. 명당을 잡아 동료를 도와주세요.
+• 처치 보상은 두 사람 모두 받습니다. 막타 경쟁 없이 마음 편히 협동하세요.
+• 랜덤 매칭으로 새 동료와, 방 코드로 친구와 함께해요.
+• 이모티콘으로 "도와줘!", "잘했어!"를 주고받을 수 있어요.
+
+■ 슬롯으로 뽑고, 레시피로 키우고
+• 슬롯을 돌려 구리·실리콘·금 같은 원소 친구를 뽑아요.
+• 레시피북을 보며 조합하면 트랜지스터 → CPU → 게이밍 PC까지 점점 강해집니다.
+• 등급은 커먼부터 전설까지 다섯 단계, 유닛은 30종이에요.
+
+■ 키우는 재미
+• 유닛을 강화하면 8레벨에 새 스킬이 열리고, 전설 유닛은 16레벨에 각성 스킬까지!
+• 설비를 올려 더 많은 적을 버틸 수 있어요.
+
+■ 50웨이브, 보스를 쓰러뜨려라
+• 10·20·30·40·50웨이브마다 보스가 나타나요. 제한 시간 안에 모두 쓰러뜨려야 합니다.
+• 2배속이면 끝까지 약 12분. 짧게 즐기기 좋아요.
+
+■ 부담 없이
+• 무료로 즐기는 게임이에요. 다이아 등 일부 아이템은 앱 내 구입으로 살 수 있어요.
+• 상자 확률은 게임 안 "확률" 버튼에서 확인할 수 있어요.
+• 강제 광고는 없어요. 원할 때 골라 보는 보상형 광고뿐이고, "광고 건너뛰기"면 광고 없이 보상을 받아요.
+• 계정을 연결하면 다른 기기에서도 이어서 할 수 있어요.
+
+귀여운 도트 그래픽, 한 손으로 즐기는 세로 화면.
+지금 팹팹 디펜스에서 친구와 함께 공장을 지켜 보세요!
+
+### 키워드
+타워,TD,실시간,멀티,2인,친구,코옵,반도체,공장,도트,픽셀,전략,조합,랜덤,캐주얼,방어,슬롯,유닛,보스,웨이브,육성
+
+### 이 버전의 새로운 기능
+팹팹 디펜스가 처음 나왔어요!
+• 랜덤 매칭·방 코드로 친구와 실시간 협동.
+• 혼자 하기, 유닛 30종, 50웨이브와 보스 다섯.
+• 불편한 점이나 버그는 rlaxodn5235@gmail.com 으로 알려 주세요.
+
+---
+
+## en — English (U.S.)
+
+### 이름
+FabFab Defense: Co-op TD
+
+### 부제
+Two-player real-time strategy
+
+### 프로모션 텍스트
+Split a figure-8 map with a friend or a random partner! Spin for element buddies, combine them by recipe and grow all the way to a Gaming PC.
+
+### 설명
+Enemy robots are storming a semiconductor factory where ores and parts come to life!
+Defend it together with a friend — or on your own.
+
+■ Real-time co-op for two
+• Split a figure-8 map and guard your half together.
+• Enemies from both loops pass through the shared lane in the middle. Grab the best spots and help your partner!
+• Both players get every kill reward — no last-hit racing, just teamwork.
+• Random match with new partners, or share a room code to play with a friend.
+• Send quick emotes like "Help!" and "Nice!"
+
+■ Spin, combine, grow
+• Spin the slot to summon element buddies like Copper, Silicon and Gold.
+• Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
+• 30 units across five grades, from Common to Legendary.
+
+■ Level up your crew
+• Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
+• Upgrade your equipment to hold back even bigger waves.
+
+■ 50 waves, epic bosses
+• Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
+• A full run takes about 12 minutes at 2x speed — perfect for a quick session.
+
+■ Play your way
+• Free to play. Some items, such as diamonds, can be bought with in-app purchases.
+• Box drop rates are shown in the game under "Odds".
+• No forced ads — only optional rewarded ads you choose to watch. "Skip Ads" gives the rewards without ads.
+• Link your account to continue on another device.
+
+Cute pixel art, one-handed portrait play.
+Team up and defend the fab in FabFab Defense!
+
+### 키워드
+tower,multiplayer,friends,duo,2player,realtime,strategy,merge,pixel,chip,factory,casual,boss,waves
+
+### 이 버전의 새로운 기능
+FabFab Defense is here!
+• Real-time co-op with random matchmaking or room codes for friends.
+• Solo mode, 30 units, 50 waves and five bosses.
+• Send bugs and feedback to rlaxodn5235@gmail.com.
+
+---
+
+## ja — 日本語
+
+### 이름
+ファブファブディフェンス 協力TD
+
+### 부제
+ふたりで守る半導体工場
+
+### 프로모션 텍스트
+フレンドやランダムマッチの仲間と8の字マップを分担して守ろう！スロットで元素の仲間を引いて、レシピで合成してゲーミングPCまで育てよう。
+
+### 설명
+鉱石やパーツが動き出す半導体工場に、敵ロボットが押し寄せてきた！
+フレンドと一緒に、またはひとりで工場を守り抜こう。
+
+■ ふたりで守るリアルタイム協力
+• 上下につながった8の字マップを、ふたりで分担して守ります。
+• 真ん中の共有ルートには両方の敵が通ります。いい場所を取って仲間を助けよう！
+• 撃破報酬はふたりとも獲得。ラストヒットの取り合いなしで気楽に協力できます。
+• ランダムマッチで新しい仲間と、ルームコードでフレンドと一緒に。
+• スタンプで「助けて！」「ナイス！」を伝えよう。
+
+■ スロットで引いて、レシピで育てる
+• スロットを回して、銅・シリコン・金などの元素の仲間を召喚。
+• レシピブックを見ながら合成すると、トランジスタ → CPU → ゲーミングPCへと強くなります。
+• レア度はコモンからレジェンドまで5段階、ユニットは全30種。
+
+■ 育てる楽しさ
+• ユニットを強化するとLv8で新スキルが解放。レジェンドはLv16で覚醒スキルも！
+• 設備を強化して、もっと多くの敵に耐えよう。
+
+■ 全50ウェーブ、ボスを倒せ
+• 10・20・30・40・50ウェーブにボスが登場。制限時間内にすべて倒そう！
+• 2倍速なら最後まで約12分。すきま時間にぴったり。
+
+■ 気軽に遊べる
+• 基本プレイ無料。ダイヤなど一部のアイテムはアプリ内課金で購入できます。
+• ボックスの確率はゲーム内の「確率」で確認できます。
+• 強制広告はありません。広告は見たいときに選んで見るリワード広告だけ。「広告スキップ」なら広告なしで報酬を受け取れます。
+• アカウントを連携すると、別の端末でも続きから遊べます。
+
+かわいいドット絵と、片手で遊べる縦画面。
+ファブファブディフェンスで、仲間と一緒に工場を守ろう！
+
+### 키워드
+タワー,防衛,マルチ,2人,友達,リアルタイム,オンライン,半導体,工場,ドット,ピクセル,戦略,合成,ランダム,カジュアル,スロット,ユニット,ボス,ウェーブ,育成
+
+### 이 버전의 새로운 기능
+ファブファブディフェンス、リリースしました！
+• ランダムマッチ・ルームコードでフレンドとリアルタイム協力。
+• ひとりでモード、ユニット30種、50ウェーブと5体のボス。
+• 不具合やご意見は rlaxodn5235@gmail.com までお送りください。
+
+---
+
+## 글자 수 (python으로 센 값, `check_store.py`가 다시 본다)
+
+| 칸 | 한도 | ko | en | ja |
+|---|---|---|---|---|
+| 이름 | 30 | 14 | 24 | 17 |
+| 부제 | 30 | 17 | 29 | 11 |
+| 프로모션 텍스트 | 170 | 70 | 141 | 68 |
+| 설명 | 4000 | 855 | 1522 | 765 |
+| 키워드 | 100 | 66 | 98 | 83 |
+| 이 버전의 새로운 기능 | 4000 | 125 | 197 | 135 |
+
+- 키워드는 애플 기준 100자(쉼표 포함). 이름에 있는 단어(팹팹·디펜스·협동 / FabFab·Defense·Co-op·TD / ファブファブディフェンス·協力TD)는 애플이 이름에서 이미 색인하므로 넣지 않았다.
+- 고치면 `python3 01_src/client/tools/check_store.py --counts`로 이 표를 다시 만든다.
+
+## 막힐 수 있는 것
+
+- **첫 버전에는 "이 버전의 새로운 기능" 칸이 없다** (1.0 첫 제출은 칸이 안 보인다). 위 문구는 다음 버전부터 쓰거나 버린다.
+- **이름이 이미 쓰이고 있으면** 앱 이름을 저장할 때 거절된다. 그때는 부제를 쓰지 않은 다른 꼬리(예: "팹팹 디펜스 - 협동 TD")로 바꾸고 이 파일·`check_store.py`를 고친다.
+- **다른 플랫폼 언급 금지 (지침 2.3.10)**: 설명·키워드·스크린샷에 "구글·Google·안드로이드·Play"를 넣지 않았다 (`check_store.py`가 본다). 앱 안 "구글로 시작" 버튼은 기능이라 괜찮다 (애플 로그인을 함께 보이므로 4.8 충족).
+- **앱 내 구입은 첫 버전과 함께 제출**해야 한다 (§0-3). 따로 내면 "Developer Action Needed"로 멈춘다. 유료 앱 계약(사업자·은행·세금)이 "활성"이어야 상품 상태가 "제출 준비 완료"가 된다.
+- **연령 등급 9+와 전리품 상자**: 일부 나라(예: 벨기에·네덜란드)는 유료 전리품 상자 규제가 있다 — 가격 및 사용 가능 여부에서 그 나라를 빼야 할지 개발자가 정한다 (지금은 모든 국가).
+- **수출 규정 준수**: 빌드 업로드 뒤 "암호화 사용" 질문 — `wss://`(표준 HTTPS/TLS)만 쓰므로 "면제되는 암호화만 사용"(예외 해당) 답. `Info.plist`에 `ITSAppUsesNonExemptEncryption=NO`가 없으면 빌드마다 묻는다.
+- **알림 V2 URL**(환불 회수, 246 §8-2)은 앱 정보 → App Store 서버 알림에 넣는다.
+- 아이패드 스크린샷은 실제 기기 화면(좌우 검은 여백) 대신 흐린 배경으로 채웠다. 심사가 "기기와 다르다"고 하면 `PAD_TO` 없이 1548×2752 캡처를 검은 띠로 채워 다시 올린다.
