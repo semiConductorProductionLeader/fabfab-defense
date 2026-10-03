@@ -312,14 +312,14 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 ## 11. 사용자가 할 일 (체크리스트)
 
 1. **AdMob 계정·앱**: 안드로이드·iOS 앱 — **끝남** (2026-10-03, 둘 다 스토어 미등록으로 만듦 → 게시 뒤 AdMob에서 스토어 연결, 파트너 입찰 꺼짐).
-2. **광고 단위**: 안드로이드·iOS 보상형 단위 — **끝남**. 배포 뒤 각 단위 → "서버 측 확인" → URL `https://api.factoryjamgames.com/ads/admob/ssv` → "확인" 눌러 200을 봄 (남음).
+2. **광고 단위**: 안드로이드·iOS 보상형 단위 — **끝남**. 배포 뒤 각 단위 → "서버 측 확인" → URL `https://api.factoryjamgames.com/ads/admob/ssv` → "확인" 눌러 200을 봄 — **끝남** (2026-10-03, 운영 로그에 서명 확인된 시험 콜백 3번).
 3. **id 넣기** (`01_src/client/project.godot` `[fabdefense]`):
    - 안드로이드 `ads/android_app_id`·`ads/android_rewarded` — **끝남**
    - iOS `ads/ios_app_id`·`ads/ios_rewarded` — **끝남**
    - 서버 `prod.env`: `ADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1749080332,ca-app-pub-8624014654298499/3417385227` (`prod.env.example`에 넣어 둠, 지금은 `ADS_SSV_MODE=log`)
 4. **결제·세금**: AdMob "결제" → 지급 정보·세금 정보(미국 세금 W-8BEN 등), 지급 기준액.
-5. **app-ads.txt**: 게시자 id `pub-8624014654298499`를 `01_src/store/app-ads.txt`에 넣어 둠 → `https://factoryjamgames.com/app-ads.txt`로 올림 (Cloudflare Pages 또는 Worker) → 두 스토어의 개발자 웹사이트를 `https://factoryjamgames.com`으로.
-6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 언어 ko·en·ja, 처리방침 주소), 게시. (미국 주 법 메시지는 선택.)
+5. **app-ads.txt**: 게시자 id `pub-8624014654298499`를 `01_src/store/app-ads.txt`에 넣어 둠 → `https://factoryjamgames.com/app-ads.txt`로 올림 — **끝남** (2026-10-03: 처리방침 사이트(GitHub Pages)를 이 도메인으로 옮김, `publish_site.sh`가 CNAME·app-ads.txt를 넣음, Cloudflare 루트 A 4개 + `www` CNAME, 모두 DNS only — `www`가 없으면 GitHub 인증서가 안 나온다) → 두 스토어의 개발자 웹사이트를 `https://factoryjamgames.com`으로 (남음).
+6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 기본 언어 영어 — GDPR 메시지는 유럽 언어만 고를 수 있다, 처리방침 `https://factoryjamgames.com/privacy/`, 동의/동의 안 함/옵션 관리, "동의 안 함" 모든 나라), 게시 — **끝남** (2026-10-03). (미국 주 법·IDFA 설명 메시지는 만들지 않음.)
 7. **스토어 양식**: 플레이 콘솔 — 광고 포함 "예", 광고 ID 선언 "예", 데이터 보안 다시 제출. App Store Connect — 앱 개인정보 다시 (§10). 처리방침 사이트 올리기 (`publish_site.sh`).
 8. **폰에서 테스트 광고**: 디버그 빌드(`build_ios.sh`·`build_android.sh`)는 구글 테스트 id로 "Test Ad" 표시 광고가 나온다. 다섯 자리 모두 끝까지 보기·중간에 닫기, 비행기 모드(불러오기 실패), EEA 동의 창은 VPN 또는 테스트 기기 설정으로. 출시 id를 넣은 뒤 자기 광고를 누르지 않는다 (계정 정지 위험) — 테스트 기기 등록 후 확인.
 
