@@ -161,6 +161,13 @@ class MessageValidationTest {
         bad("{'t':'meta','id':1,'op':'nickname','adj':1,'noun':4294967296}");
     }
 
+    /** 278 §4: 이름 창을 봤다 — 인자 없음 */
+    @Test
+    void nickIntroSeenOp() throws Exception {
+        assertEquals("nick_intro_seen", MetaOp.parse(j("{'t':'meta','id':1,'op':'nick_intro_seen'}")).op());
+        bad("{'t':'meta','op':'nick_intro_seen'}");
+    }
+
     /** 179 §3: 메시지 함 요청 */
     @Test
     void mailOps() throws Exception {

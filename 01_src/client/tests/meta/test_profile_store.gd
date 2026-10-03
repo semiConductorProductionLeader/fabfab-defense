@@ -152,6 +152,20 @@ func test_nick_intro_done_round_trip() -> void:
 	assert_eq(Profile.from_dict({"settings": {"nick_intro_done": "yes"}}, meta).settings["nick_intro_done"], false)
 
 
+## 278 §1: 이름 창을 본 계정 값 왕복, 옛 저장·틀린 값은 안 봄, copy_from
+func test_nick_intro_seen_round_trip() -> void:
+	var p := Profile.new_from(meta)
+	assert_false(p.nick_intro_seen)
+	p.nick_intro_seen = true
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_true(q.nick_intro_seen)
+	assert_false(Profile.from_dict({"gold": 1}, meta).nick_intro_seen, "옛 저장")
+	assert_false(Profile.from_dict({"nick_intro_seen": "yes"}, meta).nick_intro_seen)
+	var r := Profile.new_from(meta)
+	r.copy_from(q)
+	assert_true(r.nick_intro_seen)
+
+
 ## 113 §2: 첫 버전은 보통만 — 옛 저장의 어려움(1)은 보통으로 읽는다
 func test_old_hard_difficulty_loads_as_normal() -> void:
 	var d := Profile.new_from(meta).to_dict()

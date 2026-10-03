@@ -59,6 +59,8 @@ public final class ProfileDoc {
     public long nickA = -1;
     public long nickN;
     public long nickNum;
+    /** 처음 이름 정하기 창(274)을 이 계정이 봤다 (278 §1). 기기 값 settings.nick_intro_done과 따로. 처음 false */
+    public boolean nickIntroSeen;
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -136,6 +138,7 @@ public final class ProfileDoc {
         JsonNode atd = d.get("attendance_day");
         p.attendanceDay = atd != null && atd.isString() ? atd.asString() : "";
         p.attendanceCount = Math.max(0, num(d, "attendance_count", 0));
+        p.nickIntroSeen = bool(d, "nick_intro_seen");
         JsonNode nk = d.get("nickname");
         if (nk != null && nk.isObject()) {
             long a = num(nk, "a", -1);
@@ -189,6 +192,7 @@ public final class ProfileDoc {
         m.put("first_win_day", firstWinDay);
         m.put("attendance_day", attendanceDay);
         m.put("attendance_count", attendanceCount);
+        m.put("nick_intro_seen", nickIntroSeen);
         if (hasNickname()) {
             m.put("nickname", nicknameMap());
         }

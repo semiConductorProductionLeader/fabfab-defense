@@ -28,6 +28,9 @@ func _lobby(server: bool) -> LobbyScreen:
 	rng.seed = 5
 	c.setup(LocalMetaStore.new(PATH), func() -> int: return E + 3600, rng)
 	c.profile.settings["guide_done"] = true
+	# 처음 이름 정하기 창(274·278)은 test_nickname_intro가 본다: 기기 값·계정 값 모두 본 것으로
+	c.profile.settings["nick_intro_done"] = true
+	c.profile.nick_intro_seen = true
 	# 시작 로그인 판은 test_start_login_flow가 본다 (201 §2): 타이틀 → 로비
 	c.profile.settings["start_login_done"] = true
 	c.social = FakeSocialAuth.new()
@@ -42,7 +45,7 @@ func _lobby(server: bool) -> LobbyScreen:
 	(app.current as TitleScreen).tap()
 	if server:
 		# 부팅 profile_get에 답해야 다음 요청이 나간다 (ServerMeta 대기열)
-		_conn().push({"t": "profile", "rev": 1, "data": {}})
+		_conn().push({"t": "profile", "rev": 1, "data": {"nick_intro_seen": true}})
 		app.ctx.advance(0.016)
 	return app.current as LobbyScreen
 

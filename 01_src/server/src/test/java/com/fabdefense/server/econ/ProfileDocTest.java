@@ -184,6 +184,16 @@ class ProfileDocTest {
     }
 
     @Test
+    void nickIntroSeenRoundTrip() {
+        // 278 §1: 없거나 참·거짓이 아니면 거짓, toMap에 늘 있음
+        assertTrue(ProfileDoc.fromJson(tree("{\"nick_intro_seen\":true}")).nickIntroSeen);
+        assertEquals(true, ProfileDoc.fromJson(tree("{\"nick_intro_seen\":true}")).toMap().get("nick_intro_seen"));
+        assertEquals(false, ProfileDoc.fromJson(tree("{\"gold\":1}")).toMap().get("nick_intro_seen"), "옛 프로필");
+        assertFalse(ProfileDoc.fromJson(tree("{\"nick_intro_seen\":\"yes\"}")).nickIntroSeen);
+        assertFalse(ProfileDoc.fromJson(tree("{\"nick_intro_seen\":1}")).nickIntroSeen);
+    }
+
+    @Test
     void nicknameRoundTrip() {
         // 272 §3-1: {a, n, num}. 없거나 모양이 틀리면 없음 (키도 없음)
         ProfileDoc p = ProfileDoc.fromJson(tree("{\"nickname\":{\"a\":3,\"n\":70,\"num\":482}}"));

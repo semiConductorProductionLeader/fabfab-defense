@@ -187,6 +187,7 @@ func _on_adopted(data: Dictionary, rev: int) -> void:
 	if not store.save_profile(profile):
 		printerr("profile save failed")
 	profile_changed.emit()
+	_sync_nick_intro()
 
 
 ## 서버 프로필을 다시 받는다 (협동 판의 웨이퍼는 서버가 판 연결로 쓴다, 119 §3·8q 리뷰 I1). 서버가 없으면 아무것도 안 함
@@ -652,16 +653,43 @@ func needs_tutorial() -> bool:
 	return not profile.settings.get("guide_done", false) and not profile.tutorial_rewarded
 
 
-## 처음 이름 정하기 창을 띄울까 (274 §1): 튜토리얼이 끝났고(건너뛰기 포함), 이 기기에서 아직 안 봤고, 닉네임이 있다
+## 처음 이름 정하기 창을 띄울까 (274 §1, 278 §2): 튜토리얼이 끝났고(건너뛰기 포함), 이 기기에서도(기기 값)
+## 이 계정으로도(계정 값) 아직 안 봤고, 닉네임이 있다
 func needs_nick_intro() -> bool:
 	return not needs_tutorial() and not profile.settings.get("nick_intro_done", false) \
-		and not Nickname.parse(profile.nickname).is_empty()
+		and not profile.nick_intro_seen and not Nickname.parse(profile.nickname).is_empty()
 
 
-## 처음 이름 정하기 창을 봤다 (열 때 저장, 274 §1)
+## 처음 이름 정하기 창을 봤다 (열 때 저장, 274 §1). 기기 값·계정 값 둘 다, 서버면 조용히 올린다 (278 §2)
 func finish_nick_intro() -> void:
 	profile.settings["nick_intro_done"] = true
+	profile.nick_intro_seen = true
 	save()
+	if server != null:
+		_send_nick_intro_seen()
+
+
+## 이름 창 "봤음" 요청: 보내는 중 (한 번에 하나), 거절되어 이번 실행 동안 멈춤 (278 §3·§5)
+var _nick_intro_sending := false
+var _nick_intro_off := false
+
+
+## 서버 프로필을 받을 때 (278 §3): 기기 값만 참이면 서버에도 올린다 (이전 기기 사용자·실패한 요청 다시 보내기)
+func _sync_nick_intro() -> void:
+	if server != null and profile.settings.get("nick_intro_done", false) and not profile.nick_intro_seen:
+		_send_nick_intro_seen()
+
+
+## 조용한 meta nick_intro_seen (278 §4): 토스트·결과 화면 없음. BAD_REQUEST(op를 모르는 옛 서버)면 이번 실행 멈춤,
+## 그 밖 실패(OFFLINE·LOGGED_OUT 등)는 다음 프로필 받기에서 다시
+func _send_nick_intro_seen() -> void:
+	if _nick_intro_sending or _nick_intro_off:
+		return
+	_nick_intro_sending = true
+	server.request("nick_intro_seen", {}, func(ok: bool, m: Dictionary) -> void:
+		_nick_intro_sending = false
+		if not ok and m.get("code") == "BAD_REQUEST":
+			_nick_intro_off = true)
 
 
 ## 안내·튜토리얼을 끝으로 저장 (완료·건너뛰기 모두, 93 §4·95 §3)
