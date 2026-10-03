@@ -163,7 +163,8 @@ func test_summon_spawns_children_each_interval() -> void:
 	for i in range(1, sim.state.enemies.size()):
 		var c := sim.state.enemies[i]
 		assert_eq([c.def.id, c.loop_id, c.progress, c.wave_number], [child.id, 1, 300, 50])
-		assert_eq(c.max_hp, SimConst.ceil_div(child.max_hp * hp_bp, SimConst.BP))
+		# 협동 판은 보스 웨이브 배율도 곱한다 (285 §2)
+		assert_eq(c.max_hp, SimConst.ceil_div(SimConst.ceil_div(child.max_hp * hp_bp, SimConst.BP) * sim.state.mode_boss_hp_bp, SimConst.BP))
 		assert_gt(c.id, boss.id)
 	assert_true(TestSim.event_types(sim).has(SimConst.Ev.ENEMY_SUMMONED))
 	assert_eq(boss.hack_cd, d.g_interval_ticks, "주기 되돌림")

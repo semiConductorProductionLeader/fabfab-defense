@@ -64,11 +64,16 @@ static func spawn_enemy(state: MatchState, defs: Defs, edef: EnemyDef, loop_id: 
 	e.def = edef
 	e.loop_id = loop_id
 	e.progress = progress
+	e.wave_number = wave_number if wave_number >= 0 else state.wave.number
 	var diff_bp: int = defs.rules.difficulty_hp_bp[state.difficulty]
 	var hp := SimConst.ceil_div(SimConst.ceil_div(edef.max_hp * wave_hp_bp, SimConst.BP) * diff_bp, SimConst.BP)
+	# 협동 판 배율 (285 §2): 정해진 웨이브부터, 보스 웨이브(분열·소환으로 생긴 적 포함)는 보스 배율. 10000이면 그대로 곱하지 않는다
+	if e.wave_number >= state.mode_hp_from_wave and e.wave_number <= defs.waves.size():
+		var mode_bp := state.mode_boss_hp_bp if defs.waves[e.wave_number - 1].is_boss else state.mode_hp_bp
+		if mode_bp != SimConst.BP:
+			hp = SimConst.ceil_div(hp * mode_bp, SimConst.BP)
 	e.hp = hp
 	e.max_hp = hp
-	e.wave_number = wave_number if wave_number >= 0 else state.wave.number
 	EnemyOps.init_gimmick(e)
 	state.enemies.append(e)
 	state.emit(SimConst.Ev.ENEMY_SPAWNED, {"enemy_id": e.id, "def_id": edef.id, "loop": loop_id})

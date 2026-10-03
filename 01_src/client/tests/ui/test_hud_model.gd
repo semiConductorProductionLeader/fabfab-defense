@@ -63,10 +63,10 @@ func test_slot_button_states() -> void:
 func test_slot_button_solo_cost_with_shared_defs() -> void:
 	var s := TestSim.make(7, true)
 	s.state.players[0].spin_count = 3
-	assert_eq(HudModel.slot_button(s.state, TestSim.defs(), 0)["cost"], 14)
+	assert_eq(HudModel.slot_button(s.state, TestSim.defs(), 0)["cost"], 15, "285 §2: 혼자 하기 10 + (3 × 15) / 8")
 	var c := TestSim.make(7, false)
 	c.state.players[0].spin_count = 3
-	assert_eq(HudModel.slot_button(c.state, TestSim.defs(), 0)["cost"], 19, "협동 그대로")
+	assert_eq(HudModel.slot_button(c.state, TestSim.defs(), 0)["cost"], 14, "285 §2: 협동 10 + (3 × 11) / 8")
 
 
 func test_slot_button_pending_state() -> void:

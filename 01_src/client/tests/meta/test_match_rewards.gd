@@ -20,10 +20,10 @@ func _res(outcome: int, wave: int, fast: int = 0, diff: int = 0) -> Dictionary:
 
 
 func test_reward_formula() -> void:
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 50, 5)), {"gold": 1300, "xp": 110}, "211 §5: 골드 식 그대로 (10 × 50 + 300 + 100 × 5), 경험치 2 × 50 + 10")
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 50)), {"gold": 800, "xp": 110})
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 180, "xp": 24})
-	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 400, "xp": 40}, "211 §5: 경험치 웨이브당 2")
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 50, 5)), {"gold": 1450, "xp": 110}, "285 §3: 웨이브당 골드 13 (13 × 50 + 300 + 100 × 5), 경험치 2 × 50 + 10")
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.WIN, 50)), {"gold": 950, "xp": 110})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 12, 0, 1)), {"gold": 234, "xp": 24})
+	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 20, 2)), {"gold": 460, "xp": 40}, "211 §5: 경험치 웨이브당 2")
 	assert_eq(MatchRewards.compute(meta, _res(SimConst.Outcome.LOSE_COUNTER, 0)), {"gold": 0, "xp": 0})
 
 

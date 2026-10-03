@@ -145,7 +145,7 @@ func test_box_button_states() -> void:
 
 func test_ad_left_and_new_day() -> void:
 	assert_eq(LobbyModel.ad_left(p, meta, "gold", "d1"), 3)
-	assert_eq(LobbyModel.ad_left(p, meta, "double_reward", "d1"), 5, "266: 보상 2배 하루 5번")
+	assert_eq(LobbyModel.ad_left(p, meta, "double_reward", "d1"), 3, "285 §3: 보상 2배 하루 3번 (전 266 5번)")
 	p.ads = {"day": "d1", "counts": {"gold": 2}}
 	assert_eq(LobbyModel.ad_left(p, meta, "gold", "d1"), 1)
 	assert_eq(LobbyModel.ad_left(p, meta, "gold", "d2"), 3, "다음 날은 전체")

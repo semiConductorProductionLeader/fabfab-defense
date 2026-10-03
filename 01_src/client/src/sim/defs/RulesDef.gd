@@ -11,7 +11,9 @@ var boss_time_limit_ticks: int
 var boss_fast_kill_ticks: int
 var start_coins: int
 var slot_cost_base: int
-var slot_cost_step: int
+## 슬롯 값 오름폭 [협동, 혼자 하기] — 값 = base + (횟수 × step) / slot_cost_step_div (내림, 구현사항 285 §2. 전: 260 §2)
+var slot_cost_step: Array = []
+var slot_cost_step_div: int
 var slot_grade_bp: Array = []
 var bench_size: int
 ## 유닛 공격 사거리·스킬 범위 상한 (밀리칸, 구현사항 282 §1). 연쇄 스킬이 튀는 거리도 이 값 안
@@ -19,11 +21,15 @@ var range_max: int
 var grade_upgrade_max: int
 var grade_upgrade_bp: int
 var grade_upgrade_chip_costs: Array = []
-## 칩 뽑기 값 = base + 뽑은 횟수 × step (구현사항 129)
+## 칩 뽑기 값 = base + (뽑은 횟수 × step) / chip_draw_cost_step_div (내림, 구현사항 129·260 §2·285 §2). step은 [협동, 혼자 하기]
 var chip_draw_cost_base: int
-var chip_draw_cost_step: int
-## 혼자 하기: 슬롯·칩 뽑기 값의 오름폭(횟수 × step)을 이 수로 나눈다 (내림, 구현사항 260 §2)
-var solo_cost_step_div: int
+var chip_draw_cost_step: Array = []
+var chip_draw_cost_step_div: int
+## 협동 판 적 HP 배율 bp — coop_hp_from_wave 웨이브부터, 일반 웨이브·보스 웨이브 따로 (혼자 하기·그 앞 웨이브는 10000,
+## 구현사항 285 §2). 난이도 배율과 곱한다
+var coop_hp_bp: int
+var coop_boss_hp_bp: int
+var coop_hp_from_wave: int
 ## [[칩 수, 확률 bp], ...] 칩 수 오름차순, 확률 합 10000 (구현사항 129)
 var chip_draw_table: Array = []
 var default_speed: int

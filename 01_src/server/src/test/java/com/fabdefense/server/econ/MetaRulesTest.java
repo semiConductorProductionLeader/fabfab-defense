@@ -475,12 +475,12 @@ class MetaRulesTest {
 
     @Test
     void matchRewardFormula() {
-        // 211 §5: 골드 식 그대로 (웨이브당 10·승리 300·빠른 처치 100), 경험치 웨이브당 2·승리 10
-        assertEquals(new MetaRules.Reward(100, 20), MetaRules.computeReward(D, 2, 10, 0, 0));
-        assertEquals(new MetaRules.Reward(150, 20), MetaRules.computeReward(D, 2, 10, 0, 1));
-        assertEquals(new MetaRules.Reward((500 + 300 + 200) * 3 / 2, 110), MetaRules.computeReward(D, 1, 50, 2, 1));
-        assertEquals(new MetaRules.Reward(1300, 110), MetaRules.computeReward(D, 1, 50, 5, 0));
-        assertEquals(new MetaRules.Reward(800, 110), MetaRules.computeReward(D, 1, 50, 0, 0));
+        // 211 §5: 골드 식 그대로 (웨이브당 13(285)·승리 300·빠른 처치 100), 경험치 웨이브당 2·승리 10
+        assertEquals(new MetaRules.Reward(130, 20), MetaRules.computeReward(D, 2, 10, 0, 0));
+        assertEquals(new MetaRules.Reward(195, 20), MetaRules.computeReward(D, 2, 10, 0, 1));
+        assertEquals(new MetaRules.Reward((650 + 300 + 200) * 3 / 2, 110), MetaRules.computeReward(D, 1, 50, 2, 1));
+        assertEquals(new MetaRules.Reward(1450, 110), MetaRules.computeReward(D, 1, 50, 5, 0));
+        assertEquals(new MetaRules.Reward(950, 110), MetaRules.computeReward(D, 1, 50, 0, 0));
     }
 
     /** 189 §2-1: 하루 첫 판 보너스 — 보상이 있는 판만, 하루 한 번 (클라이언트 MatchRewards.first_match_bonus) */
@@ -757,11 +757,11 @@ class MetaRulesTest {
         assertEquals(100, p.diamonds); // 공짜
         assertNull(MetaRules.grantAd(p, D, "free_box", "2026-09-26", TestEcon.rng()));
         assertNull(MetaRules.grantAd(p, D, "nope", "2026-09-26", TestEcon.rng()));
-        // 266 §1: 보상 2배는 하루 5번 (횟수만, 지급은 applyReward·grantCards)
-        for (int i = 0; i < 5; i++) {
+        // 266 §1: 보상 2배는 하루 3번 (285) (횟수만, 지급은 applyReward·grantCards)
+        for (int i = 0; i < 3; i++) {
             assertEquals(List.of(), MetaRules.grantAd(p, D, "double_reward", "2026-09-26", TestEcon.rng()));
         }
-        assertNull(MetaRules.grantAd(p, D, "double_reward", "2026-09-26", TestEcon.rng()), "여섯 번째는 거절");
+        assertNull(MetaRules.grantAd(p, D, "double_reward", "2026-09-26", TestEcon.rng()), "네 번째는 거절");
         assertEquals(List.of(), MetaRules.grantAd(p, D, "double_reward", "2026-09-27", TestEcon.rng()), "다음 날 다시");
     }
 
@@ -979,7 +979,7 @@ class MetaRulesTest {
         MetaData d = TestEcon.DATA;
         org.junit.jupiter.api.Assertions.assertEquals(0, d.waveReachTicks(1));
         org.junit.jupiter.api.Assertions.assertEquals(1122, d.waveReachTicks(2), "60마리 × 19틱 간격: 1121 + 1 < 1200");
-        org.junit.jupiter.api.Assertions.assertEquals(51220, d.waveReachTicks(50));
+        org.junit.jupiter.api.Assertions.assertEquals(51145, d.waveReachTicks(50)); // 285: 엘리트 수를 줄여 W50까지 조금 빨라짐
         org.junit.jupiter.api.Assertions.assertEquals(0, d.waveReachTicks(99));
         org.junit.jupiter.api.Assertions.assertEquals(50, d.waveCount());
         org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(10, 20, 30, 40, 50), d.bossWaves());

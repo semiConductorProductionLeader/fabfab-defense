@@ -7,6 +7,11 @@ var speed: int = 1
 var max_speed: int = 1
 var counter_limit: int = 0
 var difficulty: int = 0
+## 판 모드 적 HP 배율 bp (일반 웨이브, 보스 웨이브): 협동 rules.coop_hp_bp·coop_boss_hp_bp, 혼자 하기 10000 —
+## mode_hp_from_wave 웨이브부터 (구현사항 285 §2). init에서 정함
+var mode_hp_bp: int = 10000
+var mode_boss_hp_bp: int = 10000
+var mode_hp_from_wave: int = 1
 ## 튜토리얼 판 (구현사항 91·93): 설정 tutorial. 규칙은 플레이어 0에만
 var tutorial := false
 var wave := WaveState.new()

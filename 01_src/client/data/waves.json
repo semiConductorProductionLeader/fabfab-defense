@@ -521,7 +521,7 @@
     "wave": 20,
     "source_wave": 20,
     "is_boss": true,
-    "hp_bp": 29000,
+    "hp_bp": 22000,
     "entries": [
       {
         "enemy": "boss_splitter",
@@ -757,7 +757,7 @@
       },
       {
         "enemy": "elite",
-        "count": 40,
+        "count": 30,
         "interval_ms": 1250,
         "delay_ms": 2000
       },
@@ -811,7 +811,7 @@
     "wave": 30,
     "source_wave": 0,
     "is_boss": true,
-    "hp_bp": 66000,
+    "hp_bp": 56000,
     "entries": [
       {
         "enemy": "boss_commander",
@@ -937,7 +937,7 @@
       },
       {
         "enemy": "elite",
-        "count": 34,
+        "count": 28,
         "interval_ms": 1590,
         "delay_ms": 1500
       },
@@ -1109,7 +1109,7 @@
       },
       {
         "enemy": "elite",
-        "count": 34,
+        "count": 28,
         "interval_ms": 1590,
         "delay_ms": 1500
       },
@@ -1131,7 +1131,7 @@
     "wave": 40,
     "source_wave": 40,
     "is_boss": true,
-    "hp_bp": 80000,
+    "hp_bp": 60000,
     "entries": [
       {
         "enemy": "boss_hacker",
@@ -1257,7 +1257,7 @@
       },
       {
         "enemy": "elite",
-        "count": 34,
+        "count": 28,
         "interval_ms": 1590,
         "delay_ms": 1500
       },
@@ -1429,7 +1429,7 @@
       },
       {
         "enemy": "elite",
-        "count": 34,
+        "count": 28,
         "interval_ms": 1590,
         "delay_ms": 1500
       },

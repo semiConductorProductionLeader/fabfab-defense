@@ -973,12 +973,12 @@ func test_upgrade_overlay_draw_button_spends_coins_for_chips() -> void:
 	assert_string_contains(b.text, "22", "혼자 하기 둘째 값 20 + 5 / 2 (260 §2)")
 
 
-## 11j (260 §2): 혼자 하기 슬롯 버튼 글자 = 혼자 하기 값
+## 11j (260 §2, 285 §2): 혼자 하기 슬롯 버튼 글자 = 혼자 하기 값 (10 + (3 × 15) / 8 = 15)
 func test_solo_slot_button_shows_solo_cost() -> void:
 	_state().players[0].spin_count = 3
 	_state().players[0].coins = 100
 	screen.step(0.0)
-	assert_string_contains(screen.action_bar.slot_button.text, "14")
+	assert_string_contains(screen.action_bar.slot_button.text, "15")
 
 
 func test_draw_button_disabled_without_coins() -> void:

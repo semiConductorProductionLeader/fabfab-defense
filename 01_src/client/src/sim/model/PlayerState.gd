@@ -11,8 +11,9 @@ var chips: int = 0
 ## 칩 뽑은 횟수 (구현사항 129)
 var draw_count: int = 0
 var spin_count: int = 0
-## 슬롯·칩 뽑기 값 오름폭을 나누는 수: 협동 1, 혼자 하기 rules.solo_cost_step_div (구현사항 260 §2). init에서 정함
-var cost_step_div: int = 1
+## 슬롯·칩 뽑기 값 오름폭 (나누기 전): 판 모드에 맞는 rules.slot_cost_step·chip_draw_cost_step 값 (구현사항 285 §2, 전: 260 §2 cost_step_div). init에서 정함
+var slot_step: int = 0
+var chip_step: int = 0
 ## 보관함. 빈칸은 null
 var bench: Array[UnitState] = []
 ## 타일 번호 → UnitState

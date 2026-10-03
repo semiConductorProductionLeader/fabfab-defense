@@ -28,15 +28,16 @@ func test_draw_spends_coins_and_adds_chips_from_table() -> void:
 	assert_true(_amounts().has(p.chips), "표에 있는 칩 수")
 
 
-## 뽑을수록 비싸진다: base + 횟수 × step
+## 뽑을수록 비싸진다: base + (횟수 × 협동 step) / div (285 §2)
 func test_cost_rises_per_draw() -> void:
 	var r := sim.defs.rules
 	p.coins = 10000
 	for i in 3:
-		assert_eq(ChipSystem.cost(sim.defs, p), r.chip_draw_cost_base + i * r.chip_draw_cost_step)
+		var want: int = r.chip_draw_cost_base + i * int(r.chip_draw_cost_step[0]) / r.chip_draw_cost_step_div
+		assert_eq(ChipSystem.cost(sim.defs, p), want)
 		var before := p.coins
 		_draw()
-		assert_eq(before - p.coins, r.chip_draw_cost_base + i * r.chip_draw_cost_step)
+		assert_eq(before - p.coins, want)
 
 
 func test_draw_event() -> void:
@@ -142,7 +143,7 @@ func test_slot_pick_gives_no_chips() -> void:
 	assert_eq(p.chips, 0)
 
 
-# ── 11j: 혼자 하기는 오름폭 절반 (260 §2) ──
+# ── 칩 뽑기 오름폭: 협동 5, 혼자 하기 절반 (260 §2 — 285 §2에서 [협동, 혼자 하기] 값으로 옮김, 값은 그대로) ──
 
 func test_solo_draw_cost_rises_half_step_rounded_down() -> void:
 	var s := TestSim.make(7, true)
@@ -166,9 +167,12 @@ func test_coop_draw_cost_unchanged() -> void:
 	assert_eq(ChipSystem.cost(sim.defs, p), 520)
 
 
-func test_cost_step_div_is_in_hash() -> void:
+func test_cost_steps_are_in_hash() -> void:
 	var a := TestSim.make(7, true)
 	var b := TestSim.make(7, true)
 	assert_eq(a.compute_hash(), b.compute_hash())
-	b.state.players[0].cost_step_div = 1
+	b.state.players[0].slot_step += 1
 	assert_ne(a.compute_hash(), b.compute_hash())
+	var c := TestSim.make(7, true)
+	c.state.players[0].chip_step += 1
+	assert_ne(a.compute_hash(), c.compute_hash())

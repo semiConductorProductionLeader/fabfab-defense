@@ -615,7 +615,7 @@
     }
   },
   "match_rewards": {
-    "gold_per_wave": 10,
+    "gold_per_wave": 13,
     "win_gold": 300,
     "fast_kill_gold": 100,
     "difficulty_bp": [
@@ -672,7 +672,7 @@
   },
   "ads": {
     "daily": {
-      "double_reward": 5,
+      "double_reward": 3,
       "free_box": 1,
       "gold": 3,
       "wafers": 2,

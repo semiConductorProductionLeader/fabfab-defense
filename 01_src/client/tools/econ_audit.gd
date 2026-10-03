@@ -3,16 +3,27 @@ extends SceneTree
 ## EconSim(217)과 같은 기기 규칙 함수(MatchRewards·Shop·DailyShop·SeasonPass·Attendance·UnitUpgrade·BoxOpener)를 쓰고, 다른 점:
 ## - 덱 6종이 아니라 유닛 30종 모두 강화 (판 카드는 쓴 유닛 = 전설 아닌 24종 중 그날 쓴 것)
 ## - 판 결과(도달 웨이브·승률·빠른 처치)가 지금 등급별 평균 레벨에서 정해진다 (표 OUTCOME — balance_audit.gd 측정값)
-## - 광고 보상 2배(266, 하루 5번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
+## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
-##        [--ad-free] [--dia=core|legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
+##        [--ad-free] [--dia=core|legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180] [--outcome=285|284]
 ## 출력: 날마다 줄 (골드·다이아·코어·등급별 평균 레벨·전설 최고·판 도달·승률·패스 단계) + 이정표 (처음 W30·W40·첫 승·승률 50%·
 ##   유닛 30종 Lv8·전설 Lv8·Lv16 날)
 
 const DAY := 86400
-## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~5 평균, 284 §2 표).
+## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~8 평균, 285 §4 표 — 285 데이터에서 잼).
 ## [등급 레벨 합(커먼~전설 다섯), 협동 평균 도달, 협동 승률 bp, 협동 빠른 처치, 혼자 평균 도달, 혼자 승률 bp, 혼자 빠른 처치]
 const OUTCOME := [
+	[5, 28.8, 0, 1.0, 25.0, 0, 0.2],
+	[11, 30.0, 0, 1.0, 25.0, 0, 0.5],
+	[21, 32.5, 0, 1.0, 31.2, 0, 0.9],
+	[42, 45.0, 0, 1.9, 41.2, 0, 1.4],
+	[52, 50.0, 10000, 2.5, 47.5, 6250, 1.6],
+	[63, 50.0, 10000, 3.0, 50.0, 10000, 1.9],
+	[74, 50.0, 10000, 3.5, 50.0, 10000, 2.6],
+	[100, 50.0, 10000, 4.6, 50.0, 10000, 4.4],
+]
+## 284 때 표 (시드 1~5 평균, 284 §2) — `--outcome=284`로 285 전과 비교할 때
+const OUTCOME_284 := [
 	[5, 20.0, 0, 0.8, 26.0, 0, 0.4],
 	[11, 20.0, 0, 1.0, 26.0, 0, 0.8],
 	[21, 29.6, 0, 1.0, 30.0, 0, 1.0],
@@ -26,7 +37,7 @@ const OUTCOME := [
 
 func _init() -> void:
 	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-			"dia": "core", "shop_gold": false, "seed": 1, "every": [1, 3, 7, 14, 30, 60, 90, 120, 180]}
+			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "285", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180]}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="): o["days"] = int(a.substr(7))
 		elif a.begins_with("--matches="): o["matches"] = int(a.substr(10))
@@ -39,6 +50,7 @@ func _init() -> void:
 		elif a == "--premium": o["premium"] = true
 		elif a == "--ad-free": o["ad_free"] = true
 		elif a == "--shop-gold": o["shop_gold"] = true
+		elif a.begins_with("--outcome="): o["outcome"] = a.substr(10)
 	var meta := MetaDefs.load_default()
 	var defs := DefsLoader.build(DataFiles.load_raw())
 	var res := run(meta, defs, o)
@@ -54,9 +66,9 @@ func _init() -> void:
 
 
 ## 지금 레벨 합 → [도달, 승률 bp, 빠른 처치] (OUTCOME 줄 사이 선형)
-static func outcome(sum: float, coop: bool) -> Array:
+static func outcome(sum: float, coop: bool, table: Array = OUTCOME) -> Array:
 	var c := 1 if coop else 4
-	var rows: Array = OUTCOME
+	var rows: Array = table
 	if sum <= rows[0][0]:
 		return [rows[0][c], rows[0][c + 1], rows[0][c + 2]]
 	for i in range(1, rows.size()):
@@ -126,7 +138,7 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 		_shop(p, meta, defs, now, key, o, ads)
 		var gl := grade_levels(p, defs)
 		var sum: float = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
-		var oc := outcome(sum, o["coop"])
+		var oc := outcome(sum, o["coop"], OUTCOME_284 if o["outcome"] == "284" else OUTCOME)
 		var doubles := int(meta.raw["ads"]["daily"]["double_reward"]) if ads else 0
 		for i in o["matches"]:
 			_match(p, meta, defs, o, st, key, now, oc, non_legend, rngs, i < doubles)
@@ -137,7 +149,7 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 		_upgrade(p, meta, defs, non_legend, legends)
 		gl = grade_levels(p, defs)
 		sum = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
-		oc = outcome(sum, o["coop"])
+		oc = outcome(sum, o["coop"], OUTCOME_284 if o["outcome"] == "284" else OUTCOME)
 		_milestones(ms, d + 1, p, defs, gl, oc, non_legend, legends)
 		if (d + 1) in o["every"] or d + 1 == o["days"]:
 			var lmax := 0

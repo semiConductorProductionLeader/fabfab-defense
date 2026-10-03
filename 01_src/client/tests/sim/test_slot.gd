@@ -20,7 +20,7 @@ func test_spin_costs_and_count() -> void:
 	assert_eq(p.pending_slot.size(), 3)
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 1)))
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(p.coins, 2)  # 10 + 1×3 = 13
+	assert_eq(p.coins, 4)  # 협동 10 + (1×11)/8 = 11 (285 §2)
 	assert_eq(p.spin_count, 2)
 
 
@@ -92,7 +92,7 @@ func test_pick_waits_when_bench_filled_after_spin() -> void:
 	assert_not_null(p.bench[2])
 
 
-# ── 11j: 혼자 하기는 오름폭 절반 (260 §2) ──
+# ── 오름폭은 협동·혼자 하기 따로 (285 §2, 전: 11j 혼자 하기 절반 260 §2) ──
 
 func _spin_costs(s: Simulation, n: int) -> Array:
 	var p := s.state.players[0]
@@ -109,22 +109,30 @@ func _spin_costs(s: Simulation, n: int) -> Array:
 	return out
 
 
-func test_solo_slot_cost_rises_half_step_rounded_down() -> void:
+func test_solo_slot_cost_rises_by_solo_step_rounded_down() -> void:
 	var s := TestSim.make(7, true)
-	assert_eq(s.state.players[0].cost_step_div, 2)
-	assert_eq(_spin_costs(s, 6), [10, 11, 13, 14, 16, 17])  # 10 + (n × 3) / 2
+	assert_eq(s.state.players[0].slot_step, s.defs.rules.slot_cost_step[1])
+	assert_eq(_spin_costs(s, 6), [10, 11, 13, 15, 17, 19])  # 10 + (n × 15) / 8
 
 
-func test_coop_slot_cost_unchanged() -> void:
-	assert_eq(sim.state.players[0].cost_step_div, 1)
-	assert_eq(sim.state.players[1].cost_step_div, 1)
-	assert_eq(_spin_costs(sim, 4), [10, 13, 16, 19])
+func test_coop_slot_cost_rises_by_coop_step() -> void:
+	assert_eq(sim.state.players[0].slot_step, sim.defs.rules.slot_cost_step[0])
+	assert_eq(sim.state.players[1].slot_step, sim.defs.rules.slot_cost_step[0])
+	assert_eq(_spin_costs(sim, 7), [10, 11, 12, 14, 15, 16, 18])  # 10 + (n × 11) / 8
 
 
 func test_solo_slot_cost_at_many_spins() -> void:
 	var s := TestSim.make(7, true)
 	var p := s.state.players[0]
 	p.spin_count = 50
-	assert_eq(SlotSystem.cost(s.defs, p), 85)
+	assert_eq(SlotSystem.cost(s.defs, p), 103)
 	p.spin_count = 100
-	assert_eq(SlotSystem.cost(s.defs, p), 160)
+	assert_eq(SlotSystem.cost(s.defs, p), 197)
+
+
+func test_coop_slot_cost_at_many_spins() -> void:
+	var p := sim.state.players[0]
+	p.spin_count = 50
+	assert_eq(SlotSystem.cost(sim.defs, p), 78)
+	p.spin_count = 100
+	assert_eq(SlotSystem.cost(sim.defs, p), 147)

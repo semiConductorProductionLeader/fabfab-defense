@@ -11,6 +11,9 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 	var r := defs.rules
 	state = MatchState.new()
 	state.difficulty = config.difficulty
+	state.mode_hp_bp = SimConst.BP if config.solo else r.coop_hp_bp  # 285 §2
+	state.mode_boss_hp_bp = SimConst.BP if config.solo else r.coop_boss_hp_bp
+	state.mode_hp_from_wave = r.coop_hp_from_wave
 	state.tutorial = config.tutorial
 	state.wave_rng = DetRng.new(config.seed_value, 0)
 	state.combat_rng = DetRng.new(config.seed_value, 3)
@@ -37,7 +40,9 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		# 혼자 하기: 구역이 없는 플레이어는 아무도 조작하지 않는다 (구현사항 75)
 		p.controlled_by = (0 if i < defs.map.zone_tiles.size() else -1) if config.solo else i
 		p.coins = r.start_coins
-		p.cost_step_div = maxi(1, r.solo_cost_step_div) if config.solo else 1  # 260 §2
+		var mode := 1 if config.solo else 0  # 285 §2: [협동, 혼자 하기]
+		p.slot_step = r.slot_cost_step[mode]
+		p.chip_step = r.chip_draw_cost_step[mode]
 		p.relic_dmg_bp = RelicMath.total(defs.relics, relics[i], "dmg_bp")
 		p.relic_boss_bp = RelicMath.total(defs.relics, relics[i], "boss_dmg_bp")
 		p.bench.resize(r.bench_size + RelicMath.total(defs.relics, relics[i], "bench"))
@@ -56,8 +61,10 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		if state.tutorial and i == 0:
 			p.chips = r.grade_upgrade_chip_costs[0][0]
 			# 재료 슬롯 3번을 시작 코인으로 돌릴 수 있게 (129 리뷰 I3)
-			var n := SlotSystem.TUTORIAL_SPINS
-			p.coins = maxi(p.coins, n * r.slot_cost_base + r.slot_cost_step * n * (n - 1) / 2)
+			var need := 0
+			for k in SlotSystem.TUTORIAL_SPINS:
+				need += r.slot_cost_base + k * p.slot_step / r.slot_cost_step_div
+			p.coins = maxi(p.coins, need)
 		state.players.append(p)
 	# 혼자 하기: 조작하지 않는 플레이어의 시작 코인도 플레이어 0에게 (111 §2)
 	for p in state.players:
@@ -90,7 +97,7 @@ func compute_hash() -> int:
 	var s := state
 	h.add_ints([s.tick, s.speed, s.max_speed, s.counter_limit, s.difficulty, s.next_entity_id, s.outcome, s.fast_boss_kills])
 	h.add_ints([s.wave.number, s.wave.elapsed, s.wave.next, s.wave.schedule.size()])
-	h.add_int(s.boss_time_limit_ticks)
+	h.add_ints([s.boss_time_limit_ticks, s.mode_hp_bp, s.mode_boss_hp_bp, s.mode_hp_from_wave])
 	h.add_ints(s.loop_speed_bp)
 	h.add_ints(s.wave_rng.state())
 	h.add_ints(s.combat_rng.state())
@@ -100,7 +107,7 @@ func compute_hash() -> int:
 		for b in p.meta_bonus:
 			h.add_ints(b)
 		h.add_ints(p.unlock_counts)
-		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size(), p.cost_step_div])
+		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size(), p.slot_step, p.chip_step])
 		h.add_ints(p.slot_rng.state())
 		h.add_ints(p.chip_rng.state())
 		h.add_int(p.pending_slot.size())

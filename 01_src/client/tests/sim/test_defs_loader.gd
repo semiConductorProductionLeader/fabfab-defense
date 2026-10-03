@@ -42,12 +42,12 @@ func test_wave_conversion() -> void:
 	# 211 §3: 1~10웨이브 그대로, 11~29웨이브 × (1 + 0.05 × (N − 10)) (113 §3 값 위에), 31~49웨이브는 29웨이브에서 웨이브마다 × 1.05
 	assert_eq(defs.waves[9].hp_bp, 16300, "10웨이브 보스까지 그대로 (첫 판 흐름)")
 	assert_eq(defs.waves[10].hp_bp, 17800, "17000 × 1.05")
-	assert_eq(defs.waves[19].hp_bp, 29000, "20웨이브 보스 23300 × 약 1.25")
+	assert_eq(defs.waves[19].hp_bp, 22000, "20웨이브 보스 (285: 29000 → 22000)")
 	assert_eq(defs.waves[20].hp_bp, 42200, "27200 × 1.55")
 	assert_eq(defs.waves[28].hp_bp, 133000, "68200 × 1.95")
-	assert_eq(defs.waves[29].hp_bp, 66000, "30웨이브 보스 사령관")
+	assert_eq(defs.waves[29].hp_bp, 56000, "30웨이브 보스 사령관 (285: 66000 → 56000)")
 	assert_eq(defs.waves[30].hp_bp, 146600, "133000 × 1.05²")
-	assert_eq(defs.waves[39].hp_bp, 80000, "40웨이브 해커 (260 §1 바뀜: 85000 → 70000 → 80000)")
+	assert_eq(defs.waves[39].hp_bp, 60000, "40웨이브 해커 (260 §1: 85000 → 70000 → 80000, 285: → 60000)")
 	assert_eq(defs.waves[48].hp_bp, 352900, "133000 × 1.05²⁰")
 	assert_eq(defs.waves[49].hp_bp, 90000, "최종 보스 (보스는 기본 HP가 커서 hp_bp가 낮다, 115 §2)")
 	assert_eq(defs.waves.size(), 50)
@@ -63,8 +63,16 @@ func test_rules_times_in_ticks() -> void:
 	assert_eq(defs.rules.boss_fast_kill_ticks, 1200)
 
 
-func test_solo_cost_step_div() -> void:
-	assert_eq(defs.rules.solo_cost_step_div, 2, "혼자 하기 슬롯·칩 뽑기 오름폭 절반 (260 §2)")
+func test_mode_cost_steps_and_coop_hp() -> void:
+	# 285 §2: 슬롯 오름폭 협동 11/8 = 1.375, 혼자 15/8 = 1.875. 칩 뽑기는 전과 같은 값 (협동 5, 혼자 2.5 — 260 §2)
+	assert_eq(defs.rules.slot_cost_step, [11, 15])
+	assert_eq(defs.rules.slot_cost_step_div, 8)
+	assert_eq(defs.rules.chip_draw_cost_step, [10, 5])
+	assert_eq(defs.rules.chip_draw_cost_step_div, 2)
+	# 285 §3: 협동 판 적 체력 배율 (11웨이브부터, 보스는 따로)
+	assert_eq(defs.rules.coop_hp_from_wave, 11)
+	assert_gt(defs.rules.coop_hp_bp, 10000)
+	assert_gt(defs.rules.coop_boss_hp_bp, defs.rules.coop_hp_bp)
 
 
 func test_recipes() -> void:

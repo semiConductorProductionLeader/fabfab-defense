@@ -114,6 +114,7 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.start_coins = d["start_coins"]
 	r.slot_cost_base = d["slot_cost_base"]
 	r.slot_cost_step = d["slot_cost_step"]
+	r.slot_cost_step_div = maxi(1, d["slot_cost_step_div"])
 	r.slot_grade_bp = d["slot_grade_bp"]
 	r.bench_size = d["bench_size"]
 	r.range_max = d["range_max"]
@@ -122,7 +123,10 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.grade_upgrade_chip_costs = d["grade_upgrade_chip_costs"]
 	r.chip_draw_cost_base = d["chip_draw_cost_base"]
 	r.chip_draw_cost_step = d["chip_draw_cost_step"]
-	r.solo_cost_step_div = d["solo_cost_step_div"]
+	r.chip_draw_cost_step_div = maxi(1, d["chip_draw_cost_step_div"])
+	r.coop_hp_bp = d["coop_hp_bp"]
+	r.coop_boss_hp_bp = d["coop_boss_hp_bp"]
+	r.coop_hp_from_wave = d["coop_hp_from_wave"]
 	r.chip_draw_table = d["chip_draw_table"]
 	r.default_speed = d["default_speed"]
 	r.turn_ticks_per_speed = d["turn_ticks_per_speed"]

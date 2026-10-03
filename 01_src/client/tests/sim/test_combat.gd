@@ -89,13 +89,13 @@ func test_aoe_self_centered_hits_all_in_range() -> void:
 
 
 func test_aoe_splash_centered_on_target() -> void:
-	TestSim.put(sim, 0, "pcb", TestSim.tile(sim, 3, 1))  # AOE 20, 사거리 2500, splash 1000
+	TestSim.put(sim, 0, "pcb", TestSim.tile(sim, 3, 1))  # AOE 27 (285 P9, 전 20), 사거리 2500, splash 1000
 	var target := _enemy_at(3, 0)
 	var beside := _enemy_at(4, 0)
 	var far := _enemy_at(6, 0)
 	CombatSystem.step(sim.state, sim.defs)
-	assert_eq(target.hp, 1000 - 20)
-	assert_eq(beside.hp, 1000 - 20)
+	assert_eq(target.hp, 1000 - 27)
+	assert_eq(beside.hp, 1000 - 27)
 	assert_eq(far.hp, 1000)
 
 
