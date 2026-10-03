@@ -1,6 +1,7 @@
 #!/bin/bash
 # TestFlight에 올린다 (정식 빌드, 운영 서버 project.godot server_url.template). 폰이 맥에서 멀리 있어도 TestFlight 앱으로 설치.
-# 사용: tools/upload_testflight.sh
+# 사용: tools/upload_testflight.sh            → 심사 제출에도 쓸 수 있는 빌드 (TestFlight 내부 테스트도 된다)
+#       INTERNAL_ONLY=1 tools/upload_testflight.sh → TestFlight 내부 테스트 전용 (App Store 버전에 붙일 수 없다)
 # 필요: App Store Connect API 키 (관리자) ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8 — 내용은 열지 않고 경로만 넘긴다.
 #   ASC_KEY_ID·ASC_ISSUER_ID로 바꿀 수 있다. 빌드 번호는 App Store Connect가 올려 준다 (manageAppVersionAndBuildNumber).
 # Godot 내보내기의 아카이브 단계는 서명 설정 충돌로 실패하지만 Xcode 프로젝트는 남는다 → 자동 서명으로 직접 아카이브한다.
@@ -43,7 +44,7 @@ cat > "$OUT/ExportOptions.plist" <<EOF
 <key>teamID</key><string>$TEAM</string>
 <key>signingStyle</key><string>automatic</string>
 <key>manageAppVersionAndBuildNumber</key><true/>
-<key>testFlightInternalTestingOnly</key><true/>
+<key>testFlightInternalTestingOnly</key><$( [ "${INTERNAL_ONLY:-0}" = 1 ] && echo true || echo false )/>
 </dict></plist>
 EOF
 
