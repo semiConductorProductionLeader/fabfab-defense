@@ -29,12 +29,18 @@ const REWARD_LINE_H := 70.0
 const REWARD_ROW_H := 240.0
 ## 213 §6: 칸이 한 줄(90, 열기 버튼 스킨 최소 높이 82 포함) 늘어난 만큼 아래 버튼을 내린다
 const DOUBLE_Y := 820.0
+## 동료 이름 줄: 그림 64 + 틈 16 + 이름(이 폭까지), 창 가운데 (272 §4-5)
+const PARTNER_MAX_W := 680.0
+const TEAM_ICON := 64.0
+const TEAM_GAP := 16.0
 const BTN_Y := 980.0
 const OPEN_W := 190.0
 const OPEN_H := 82.0
 
 var team_icon: TextureRect
 var team_label: Label
+## 협동 판 동료 닉네임 (272 §4-5). 모르면 숨기고 team_label
+var partner_tag: NameTag
 var reason_label: Label
 var stat_rows: Array[Panel] = []
 var stat_icons: Array[TextureRect] = []
@@ -68,6 +74,8 @@ func _init() -> void:
 	set_ribbon(640, 120, 64, "btn_red")
 	team_icon = UiKit.icon_rect(panel, Vector2(290, 110), Vector2(64, 64), "mode_friend")
 	team_label = UiKit.label(panel, Vector2(370, 106), Vector2(400, 72), 36)
+	partner_tag = NameTag.make(panel, Vector2(370, 106), Vector2(PARTNER_MAX_W, 72), 36, false, HORIZONTAL_ALIGNMENT_LEFT)
+	partner_tag.visible = false
 	reason_label = UiKit.label(panel, Vector2(30, 190), Vector2(840, 60), 36, HORIZONTAL_ALIGNMENT_CENTER)
 	reason_label.add_theme_color_override("font_color", UiTheme.DANGER_INK)
 	for i in 3:
@@ -132,14 +140,29 @@ func _row(pos: Vector2, sz: Vector2) -> Panel:
 	return r
 
 
+func _show_partner(nick: Dictionary) -> void:
+	var known := not Nickname.parse(nick).is_empty()
+	partner_tag.visible = known
+	team_label.visible = not known
+	team_icon.position.x = 290
+	if not known:
+		return
+	partner_tag.set_nick(nick)
+	var x := floorf((panel.size.x - (TEAM_ICON + TEAM_GAP + partner_tag.content_w)) / 2.0)
+	team_icon.position.x = x
+	partner_tag.position.x = x + TEAM_ICON + TEAM_GAP
+
+
 ## solo = 혼자 하기 판 (로봇 하나). 판 기록은 사람별로 나뉘지 않아 둘이 함께 센 수를 보인다 (69 §1)
-func show_outcome(state: MatchState, kills: int, solo: bool = false) -> void:
+## partner = 협동 판 동료 닉네임 (272 §4-5). 있으면 "둘이 함께" 대신 동료 이름 + #번호
+func show_outcome(state: MatchState, kills: int, solo: bool = false, partner: Dictionary = {}) -> void:
 	var O := SimConst.Outcome
 	var win := state.outcome == O.WIN
 	set_ribbon(640, 120, 64, "btn_red" if win else "btn_grey")
 	set_title(tr("RESULT_WIN") if win else tr("RESULT_LOSE"))
 	team_icon.texture = UiKit.icon("mode_solo" if solo else "mode_friend")
 	team_label.text = tr("RESULT_TEAM_SOLO" if solo else "RESULT_TEAM_COOP")
+	_show_partner({} if solo else partner)
 	_show_reason(state)
 	var vals := [state.wave.number, kills, state.fast_boss_kills]
 	for i in 3:

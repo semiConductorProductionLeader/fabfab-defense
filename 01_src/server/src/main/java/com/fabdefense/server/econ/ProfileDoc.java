@@ -55,6 +55,10 @@ public final class ProfileDoc {
     /** 출석 (217 §2): 마지막으로 받은 날 YYYY-MM-DD, 지금까지 받은 횟수. 처음 "", 0 */
     public String attendanceDay = "";
     public long attendanceCount;
+    /** 닉네임 (272 §2·§3-1): 형용사·명사 인덱스와 번호. nickA −1 = 아직 없음 (읽을 때 Economy.load가 채운다) */
+    public long nickA = -1;
+    public long nickN;
+    public long nickNum;
 
     public static ProfileDoc start(MetaData d) {
         ProfileDoc p = new ProfileDoc();
@@ -132,6 +136,18 @@ public final class ProfileDoc {
         JsonNode atd = d.get("attendance_day");
         p.attendanceDay = atd != null && atd.isString() ? atd.asString() : "";
         p.attendanceCount = Math.max(0, num(d, "attendance_count", 0));
+        JsonNode nk = d.get("nickname");
+        if (nk != null && nk.isObject()) {
+            long a = num(nk, "a", -1);
+            long n = num(nk, "n", -1);
+            long nm = num(nk, "num", -1);
+            // 형태만 본다 (범위 밖 인덱스도 받아 둔다, 272 §2)
+            if (a >= 0 && n >= 0 && nm >= 0 && nm <= Nicknames.NUM_MAX) {
+                p.nickA = a;
+                p.nickN = n;
+                p.nickNum = nm;
+            }
+        }
         return p;
     }
 
@@ -173,6 +189,25 @@ public final class ProfileDoc {
         m.put("first_win_day", firstWinDay);
         m.put("attendance_day", attendanceDay);
         m.put("attendance_count", attendanceCount);
+        if (hasNickname()) {
+            m.put("nickname", nicknameMap());
+        }
+        return m;
+    }
+
+    public boolean hasNickname() {
+        return nickA >= 0;
+    }
+
+    /** {a, n, num}. 없으면 null */
+    public Map<String, Object> nicknameMap() {
+        if (!hasNickname()) {
+            return null;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("a", nickA);
+        m.put("n", nickN);
+        m.put("num", nickNum);
         return m;
     }
 

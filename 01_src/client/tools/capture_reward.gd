@@ -1,7 +1,7 @@
 extends SceneTree
 ## 결과 창 보상 줄·로딩 표시 캡처 (구현사항 224 §8).
 ##   Godot --path . --resolution 540x960 -s tools/capture_reward.gd -- --out=<폴더> [--locale=ko]
-## 찍는 것: result_<상태>.png (결과 창 보상 칸의 여러 상태), busy_*.png (공통 로딩 표시)
+## 찍는 것: result_<상태>.png (결과 창 보상 칸의 여러 상태), busy_*.png (공통 로딩 표시), result_coop.png (협동 판 결과의 동료 이름, 272 §4-5)
 
 var _out := "user://capture_reward"
 var _frame := 0
@@ -29,7 +29,7 @@ func _initialize() -> void:
 ## [이름, 준비 함수]
 func _plan() -> Array:
 	var out := []
-	for st in ["pending", "confirmed", "held", "failed", "double_busy"]:
+	for st in ["pending", "confirmed", "held", "failed", "double_busy", "coop"]:
 		out.append(["result_" + st, _result.bind(st)])
 	if ClassDB.class_exists("BusyOverlay") or ResourceLoader.exists("res://src/ui/BusyOverlay.gd"):
 		out.append(["busy_purchase", _busy.bind("BUSY_PURCHASE", 0.0)])
@@ -54,7 +54,10 @@ func _result(st: String) -> void:
 	sim.state.fast_boss_kills = 3
 	var o := ResultOverlay.new()
 	_root.add_child(o)
-	o.show_outcome(sim.state, 1234, true)
+	if st == "coop":
+		o.show_outcome(sim.state, 1234, false, {"a": 3, "n": 5, "num": 482})
+	else:
+		o.show_outcome(sim.state, 1234, true)
 	var reward := {"gold": 1850, "xp": 110, "bonus_xp": 70, "items": [{"kind": "cards", "amount": 12, "unit_id": "copper"}], "first_win": true}
 	var m := ResultRewardModel.new(reward)
 	match st:

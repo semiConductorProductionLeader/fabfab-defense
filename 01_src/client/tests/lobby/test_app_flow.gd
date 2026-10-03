@@ -690,3 +690,97 @@ func test_wafer_overlay_ad_and_refill() -> void:
 	assert_eq(p.wafers, 44)
 	assert_eq(p.diamonds, 0)
 	assert_eq(_saved().wafers, 44)
+
+
+# ── 272: 단어 조합 닉네임 화면 ─────────────────────────
+
+
+func test_fake_random_found_phase_and_partner_tag() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	var mine := Nickname.full_text(app.ctx.profile.nickname)
+	assert_ne(mine, "")
+	assert_eq(lobby.matchmaking.my_name_label.text, tr("MY_NAME").format({"name": mine}), "기다림 판에 내 이름")
+	lobby.step(2.9)
+	lobby.step(0.15)
+	assert_true(lobby.matchmaking.is_found(), "성사 판")
+	assert_true(app.current is LobbyScreen)
+	assert_eq(lobby.matchmaking.title_label.text, tr("MATCH_FOUND"))
+	var partner: Dictionary = app.ctx.matchmaker.partner_name(0)
+	assert_true(Nickname.valid(partner))
+	assert_eq(lobby.matchmaking.found_tag.text(), Nickname.full_text(partner))
+	lobby.step(MatchmakingOverlay.FOUND_SEC)
+	assert_true(app.current is MatchScreen)
+	var s := _match()
+	assert_eq(s.partner_tag.text(), Nickname.full_text(partner), "판 이름표 = 성사 판의 동료")
+	assert_eq(s.names[0], app.ctx.profile.nickname, "내 자리 = 내 프로필")
+	_finish_match()
+	assert_true(s.result_overlay.partner_tag.visible, "결과에 동료 이름")
+	assert_false(s.result_overlay.team_label.visible)
+	assert_eq(s.result_overlay.partner_tag.text(), Nickname.full_text(partner))
+
+
+func test_friend_room_my_name_and_found() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.friend_button.pressed.emit()
+	lobby.friend_room.create_button.pressed.emit()
+	assert_eq(lobby.friend_room.my_name_label.text,
+		tr("MY_NAME").format({"name": Nickname.full_text(app.ctx.profile.nickname)}), "방 만든 쪽에 내 이름")
+	lobby.step(2.9)
+	lobby.step(0.15)
+	assert_true(lobby.friend_room.is_found())
+	assert_eq(lobby.friend_room.title_label.text, tr("FRIEND_JOINED"))
+	assert_eq(lobby.friend_room.found_tag.text(), Nickname.full_text(app.ctx.matchmaker.partner_name(0)))
+	lobby.friend_room.close()
+	assert_true(lobby.friend_room.visible, "성사 판은 닫히지 않는다")
+	lobby.step(MatchmakingOverlay.FOUND_SEC)
+	assert_true(app.current is MatchScreen)
+
+
+func test_tutorial_partner_has_nickname() -> void:
+	app = _app()
+	app.start_match("tutorial")
+	assert_true(Nickname.valid(_match().partner_nick()), "녹화 동료도 닉네임")
+
+
+func test_solo_result_keeps_solo_line() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	lobby.matchmaking.solo_button.pressed.emit()
+	assert_null(_match().partner_pill, "혼자 하기는 이름표 없음")
+	_finish_match()
+	assert_false(_match().result_overlay.partner_tag.visible)
+	assert_eq(_match().result_overlay.team_label.text, tr("RESULT_TEAM_SOLO"))
+
+
+func test_settings_nickname_row_and_change() -> void:
+	var lobby := _lobby()
+	var p := app.ctx.profile
+	lobby.settings_button.pressed.emit()
+	var st := lobby.settings
+	assert_eq(st.nick_tag.text(), Nickname.full_text(p.nickname), "설정 맨 위 내 이름")
+	assert_lt(st.nick_button.position.y, st.locale_buttons[""].position.y, "언어 위")
+	st.nick_button.pressed.emit()
+	var ov := lobby.nickname_overlay
+	assert_true(ov.visible)
+	assert_eq(ov.preview.text(), Nickname.full_text(p.nickname))
+	assert_true(ov.save_button.disabled, "같은 이름이면 저장 꺼짐")
+	var a := (int(p.nickname["a"]) + 1) % Nickname.adj_count()
+	(ov.buttons["a"][a] as Button).pressed.emit()
+	(ov.buttons["n"][2] as Button).pressed.emit()
+	assert_true((ov.buttons["a"][a] as Button).button_pressed, "고른 칸")
+	assert_eq(ov.picked["a"], a)
+	assert_eq(ov.picked["n"], 2)
+	assert_false(ov.save_button.disabled)
+	var num: int = p.nickname["num"]
+	ov.save_button.pressed.emit()
+	assert_false(ov.visible, "저장하면 닫힌다")
+	assert_eq(p.nickname, {"a": a, "n": 2, "num": num}, "번호는 그대로")
+	assert_eq(st.nick_tag.text(), Nickname.full_text(p.nickname), "설정 줄도 새 이름")
+	st.nick_button.pressed.emit()
+	ov.reroll_button.pressed.emit()
+	assert_true(ov.picked["a"] != a or ov.picked["n"] != 2, "다시 뽑기 = 다른 조합")
+	assert_eq(ov.picked["num"], num)
+	assert_eq(p.nickname["a"], a, "저장 전에는 프로필 그대로")
+	ov.close()
+

@@ -36,6 +36,8 @@ public final class MetaData {
     private final int turnTicksPerSpeed;
     /** reachTicks[w] = 웨이브 w를 시작할 수 있는 가장 이른 틱 (224 §3-5). waves.json이 없으면 비었다 */
     private long[] reachTicks = new long[0];
+    /** 닉네임 단어 (data/nickname_words.json, 272 §1). 필수 */
+    private Nicknames nicknames;
 
     private MetaData(JsonNode meta, JsonNode unitsJson, JsonNode rules) {
         this.meta = meta;
@@ -101,6 +103,7 @@ public final class MetaData {
         if (Files.exists(waves)) {
             d.loadWaves(read(waves), rules);
         }
+        d.nicknames = new Nicknames(read(dir.resolve("nickname_words.json")));
         Path mail = dir.resolve("mail.json");
         if (Files.exists(mail)) {
             for (JsonNode m : read(mail).get("mails")) {
@@ -108,6 +111,10 @@ public final class MetaData {
             }
         }
         return d;
+    }
+
+    public Nicknames nicknames() {
+        return nicknames;
     }
 
     public List<JsonNode> gameMails() {

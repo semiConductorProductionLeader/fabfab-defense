@@ -323,6 +323,42 @@ class LobbyTest {
         assertNull(b.last("peer_disconnected"));
     }
 
+    /** 272 §3-3: 두 자리의 닉네임을 자리 순서로 (config 밖), 친구 방도, 돌아올 때도 */
+    @SuppressWarnings("unchecked")
+    Object nickOf(FakeClient c) {
+        return ((Map<String, Object>) economy.profile(accountOf(c)).get("data")).get("nickname");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void matchedCarriesNamesOutsideConfig() {
+        matchAB();
+        List<Object> names = (List<Object>) a.last("matched").get("names");
+        assertEquals(List.of(nickOf(a), nickOf(b)), names);
+        assertNotNull(names.get(0));
+        assertEquals(names, b.last("matched").get("names"));
+        Map<String, Object> cfg = (Map<String, Object>) a.last("matched").get("config");
+        assertFalse(cfg.containsKey("names"));
+        assertFalse(cfg.toString().contains("num="), "config에 닉네임이 없다");
+        // 돌아온 쪽도 같은 names
+        Map<String, Object> mb = b.last("matched");
+        lobby.disconnected(b);
+        FakeClient b2 = new FakeClient();
+        enter(b2, "v");
+        lobby.handle(b2, rejoin(mb));
+        lobby.handle(a, j("{'t':'snapshot','n':1,'data':{'resume_turn':3}}"));
+        assertEquals(names, b2.last("rejoined").get("names"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void roomMatchedCarriesNames() {
+        helloBoth("v", "v");
+        lobby.handle(a, createRoom(0));
+        lobby.handle(b, joinRoom((String) a.last("room_created").get("code")));
+        assertEquals(List.of(nickOf(a), nickOf(b)), b.last("matched").get("names"));
+    }
+
     @Test
     void matchedCarriesDifferentTokensPerSeat() {
         matchAB();

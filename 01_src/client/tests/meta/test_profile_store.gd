@@ -216,3 +216,19 @@ func test_daily_refresh_read() -> void:
 	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "refresh": -2}}, meta).daily["refresh"], 0)
 	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "refresh": "x"}}, meta).daily["refresh"], 0)
 	assert_eq(Profile.from_dict({"daily": {"day": "2026-09-25", "refresh": 2}}, meta).daily["refresh"], 2)
+
+
+## 272 §4-2: 닉네임 왕복, 옛 저장은 {}, 모양이 틀리면 {}, copy_from
+func test_nickname_round_trip() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.nickname, {})
+	p.nickname = {"a": 3, "n": 4, "num": 482}
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.nickname, {"a": 3, "n": 4, "num": 482})
+	assert_eq(Profile.from_dict({"version": 1, "gold": 5}, meta).nickname, {}, "옛 저장")
+	assert_eq(Profile.from_dict({"nickname": {"a": "x", "n": 1, "num": 1}}, meta).nickname, {})
+	var r := Profile.new_from(meta)
+	r.copy_from(p)
+	assert_eq(r.nickname, p.nickname)
+	p.nickname["a"] = 9
+	assert_eq(r.nickname["a"], 3, "깊은 복사")

@@ -143,6 +143,24 @@ class MessageValidationTest {
         assertEquals(7, s.data().get("resume_turn").asInt());
     }
 
+    /** 272 §3-3: 닉네임 바꾸기 — 형태는 MetaOp, 범위는 Economy */
+    @Test
+    void nicknameOp() throws Exception {
+        var op = MetaOp.parse(j("{'t':'meta','id':1,'op':'nickname','adj':5,'noun':12}"));
+        assertEquals("nickname", op.op());
+        assertEquals(5, op.adj());
+        assertEquals(12, op.noun());
+        assertEquals(99999, MetaOp.parse(j("{'t':'meta','id':1,'op':'nickname','adj':99999,'noun':0}")).adj());
+        bad("{'t':'meta','id':1,'op':'nickname'}");
+        bad("{'t':'meta','id':1,'op':'nickname','adj':1}");
+        bad("{'t':'meta','id':1,'op':'nickname','noun':1}");
+        bad("{'t':'meta','id':1,'op':'nickname','adj':'1','noun':1}");
+        bad("{'t':'meta','id':1,'op':'nickname','adj':1,'noun':1.5}");
+        bad("{'t':'meta','id':1,'op':'nickname','adj':-1,'noun':1}");
+        bad("{'t':'meta','id':1,'op':'nickname','adj':1,'noun':-2}");
+        bad("{'t':'meta','id':1,'op':'nickname','adj':1,'noun':4294967296}");
+    }
+
     /** 179 §3: 메시지 함 요청 */
     @Test
     void mailOps() throws Exception {

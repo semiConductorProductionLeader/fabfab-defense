@@ -123,6 +123,7 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	clock = p_clock
 	rng = p_rng
 	profile = store.load_profile(meta)
+	_fill_nickname()
 	_set_ads(FakeAds.new())
 	_set_iap(FakeIap.new())
 	matchmaker = FakeMatchmaker.new()
@@ -248,6 +249,29 @@ func open_box(id: String, n: int, cb: Callable) -> void:
 		return
 	var items := BoxOpener.open(profile, meta, defs, id, rng, true) if n == 1 else BoxOpener.open_many(profile, meta, defs, id, rng, n)
 	_local_done(not items.is_empty(), {"items": items}, cb)
+
+
+## 닉네임 바꾸기 (구현사항 272 §4-2·§4-3): 무료, 번호는 그대로. 이 기기 목록 범위 밖이면 DENIED
+func set_nickname(a: int, n: int, cb: Callable) -> void:
+	if server != null:
+		_request("nickname", {"adj": a, "noun": n}, cb)
+		return
+	var nick := {"a": a, "n": n, "num": profile.nickname.get("num", 0)}
+	var ok := Nickname.valid(nick)
+	if ok:
+		profile.nickname = nick
+	_local_done(ok, {}, cb)
+
+
+## 닉네임이 없는 프로필 (처음·옛 저장)에 무작위 닉네임 (272 §4-2). 서버 모드면 서버 프로필을 받을 때 서버 값으로 바뀐다.
+## 상자·뽑기 난수(rng)를 건드리지 않게 따로 뽑는다. rev는 올리지 않는다
+func _fill_nickname() -> void:
+	if not profile.nickname.is_empty():
+		return
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	profile.nickname = Nickname.random(r)
+	store.save_profile(profile)
 
 
 ## 유물 뽑기 (구현사항 149 §4). n = 1 또는 10. res.items = [{kind: relic_shards, amount, facility_id}]

@@ -8,6 +8,7 @@ extends Overlay
 ## 약관 줄 (223 §4-2): 이용약관·개인정보처리방침·환불 정책 — 사이트 쪽을 브라우저로 연다
 ## 계정 삭제 줄 (240 §3-3): 서버 모드일 때만. 계정 ID(앱 밖 삭제 요청에 적는 값) + 계정 삭제 버튼
 ## 로그아웃 (252 §3-3): 삭제 줄 안, 구글·애플을 붙인 계정일 때만 (ID · 로그아웃 · 삭제 세 칸)
+## 내 이름 줄 (272 §4-5): 맨 위 — 닉네임 + 바꾸기 버튼. 창이 NICK_ROW만큼 커진다
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -24,6 +25,11 @@ signal delete_account_requested
 ## 로그아웃을 눌렀다 (252 §3-3)
 signal logout_requested
 
+## 이름 바꾸기 창을 열어 달라 (272 §4-5)
+signal nickname_requested
+
+## 내 이름 줄 높이 (272 §4-5)
+const NICK_ROW := 120
 ## 계정 줄이 있을 때 더하는 높이
 const ACCOUNT_ROW := 120
 ## 계정 삭제 줄이 있을 때 더하는 높이
@@ -39,6 +45,9 @@ const LEGAL_PAGES := {"TERMS": "terms/", "PRIVACY_POLICY": "privacy/", "REFUND_P
 const LOCALE_NAMES := {"": "LANG_AUTO", "ko": "한국어", "en": "English", "ja": "日本語"}
 
 var ctx: MetaContext
+## 내 이름 줄 (272 §4-5)
+var nick_tag: NameTag
+var nick_button: Button
 ## "" | "ko" | "en" | "ja" → Button
 var locale_buttons := {}
 ## 효과음·배경음 크기 줄 (15 §5 바뀜 1)
@@ -71,67 +80,80 @@ func setup(p_ctx: MetaContext) -> void:
 	var extra := 0 if providers.is_empty() else ACCOUNT_ROW
 	var deletable := ctx.can_delete_account()
 	var del_h := DELETE_ROW if deletable else 0
-	build_panel(Vector2(90, 345 - (extra + del_h) / 2), Vector2(900, 1180 + extra + del_h), tr("SETTINGS"))
-	var l := UiKit.label(panel, Vector2(30, 130), Vector2(840, 60), 38)
+	build_panel(Vector2(90, 345 - (NICK_ROW + extra + del_h) / 2), Vector2(900, NICK_ROW + 1180 + extra + del_h), tr("SETTINGS"))
+	_build_nick_row()
+	var l := UiKit.label(panel, Vector2(30, NICK_ROW + 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
 	var i := 0
 	for k: String in LOCALE_NAMES:
-		var b := UiKit.button(panel, Vector2(30 + (i % 2) * 425, 210 + (i / 2) * 130), Vector2(410, 110), tr(LOCALE_NAMES[k]), 38)
+		var b := UiKit.button(panel, Vector2(30 + (i % 2) * 425, NICK_ROW + 210 + (i / 2) * 130), Vector2(410, 110), tr(LOCALE_NAMES[k]), 38)
 		b.toggle_mode = true
 		b.pressed.connect(_set_locale.bind(k))
 		locale_buttons[k] = b
 		i += 1
-	sfx_row = _volume_row("sfx_volume", 470)
-	bgm_row = _volume_row("bgm_volume", 590)
-	vibration_button = UiKit.button(panel, Vector2(30, 710), Vector2(410, 110), "", 34)
-	shake_button = UiKit.button(panel, Vector2(460, 710), Vector2(410, 110), "", 34)
+	sfx_row = _volume_row("sfx_volume", NICK_ROW + 470)
+	bgm_row = _volume_row("bgm_volume", NICK_ROW + 590)
+	vibration_button = UiKit.button(panel, Vector2(30, NICK_ROW + 710), Vector2(410, 110), "", 34)
+	shake_button = UiKit.button(panel, Vector2(460, NICK_ROW + 710), Vector2(410, 110), "", 34)
 	shake_button.pressed.connect(_toggle.bind("shake"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
 	var n := providers.size()
 	for k in n:
 		var p: String = providers[k]
 		var w := (840 - 20 * (n - 1)) / n
-		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), 840), Vector2(w, 100), "", 34)
+		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), NICK_ROW + 840), Vector2(w, 100), "", 34)
 		b.pressed.connect(func() -> void: link_requested.emit(p))
 		account_buttons[p] = b
 	# 계정 줄 글·로그아웃 보이기가 연결 상태에 따라 바뀐다 (252 §3-3)
 	if n > 0 or ctx.can_delete_account():
 		ctx.account_changed.connect(refresh)
 	var restorable := ctx.iap.can_restore()
-	patch_notes_button = UiKit.button(panel, Vector2(30, 840 + extra), Vector2(410 if restorable else 840, 90),
+	patch_notes_button = UiKit.button(panel, Vector2(30, NICK_ROW + 840 + extra), Vector2(410 if restorable else 840, 90),
 			tr("PATCH_NOTES"), 34)
 	patch_notes_button.pressed.connect(func() -> void: patch_notes_requested.emit())
 	if restorable:
-		restore_button = UiKit.button(panel, Vector2(460, 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
+		restore_button = UiKit.button(panel, Vector2(460, NICK_ROW + 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
 		restore_button.pressed.connect(func() -> void: restore_requested.emit())
 	var li := 0
 	for k: String in LEGAL_PAGES:
-		var b := UiKit.button(panel, Vector2(30 + li * 285, 950 + extra), Vector2(270, 90), tr(k), 30)
+		var b := UiKit.button(panel, Vector2(30 + li * 285, NICK_ROW + 950 + extra), Vector2(270, 90), tr(k), 30)
 		b.pressed.connect(func() -> void: open_url.call(legal_url(k, TranslationServer.get_locale())))
 		legal_buttons[k] = b
 		li += 1
 	if deletable:
-		account_id_label = UiKit.label(panel, Vector2(30, 1060 + extra), Vector2(420, 90), 26)
+		account_id_label = UiKit.label(panel, Vector2(30, NICK_ROW + 1060 + extra), Vector2(420, 90), 26)
 		account_id_label.modulate.a = 0.7
 		# 로그아웃이 있으면 칸이 좁아 두 줄로 접힌다 (252 §3-3). 늘 켜 둔다 — 끈 채로는 최소 폭이 글 폭이라 칸을 줄일 수 없다
 		account_id_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		delete_button = UiKit.button(panel, Vector2(460, 1060 + extra), Vector2(410, 90), tr("ACCOUNT_DELETE"), 34)
+		delete_button = UiKit.button(panel, Vector2(460, NICK_ROW + 1060 + extra), Vector2(410, 90), tr("ACCOUNT_DELETE"), 34)
 		(delete_button as UiButton).text_tint = DANGER_COLOR
 		delete_button.pressed.connect(func() -> void: delete_account_requested.emit())
-		logout_button = UiKit.button(panel, Vector2(315, 1060 + extra), Vector2(270, 90), tr("LOGOUT"), 34)
+		logout_button = UiKit.button(panel, Vector2(315, NICK_ROW + 1060 + extra), Vector2(270, 90), tr("LOGOUT"), 34)
 		logout_button.pressed.connect(func() -> void: logout_requested.emit())
 	var privacy := ctx.ads.privacy_options_required()
-	license_button = UiKit.button(panel, Vector2(30, 1060 + extra + del_h), Vector2(410 if privacy else 840, 90),
+	license_button = UiKit.button(panel, Vector2(30, NICK_ROW + 1060 + extra + del_h), Vector2(410 if privacy else 840, 90),
 			tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
 	if privacy:
-		ad_privacy_button = UiKit.button(panel, Vector2(460, 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
+		ad_privacy_button = UiKit.button(panel, Vector2(460, NICK_ROW + 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
 		ad_privacy_button.pressed.connect(func() -> void: ctx.ads.show_privacy_options())
 	refresh()
 
 
+## 내 이름 줄: "내 이름" 작은 글 · 닉네임(크림 위 짙은 글) · 바꾸기 젤리 버튼
+func _build_nick_row() -> void:
+	var cap := UiKit.label(panel, Vector2(30, 130), Vector2(170, 90), 30)
+	cap.text = tr("NICKNAME")
+	cap.modulate.a = 0.7
+	UiKit.fit(cap, 30)
+	nick_tag = NameTag.make(panel, Vector2(200, 130), Vector2(410, 90), 38, false, HORIZONTAL_ALIGNMENT_LEFT)
+	nick_button = UiKit.button(panel, Vector2(630, 135), Vector2(240, 80), tr("NICK_CHANGE"), 34)
+	nick_button.pressed.connect(func() -> void: nickname_requested.emit())
+
+
 func refresh() -> void:
 	var s := ctx.profile.settings
+	nick_tag.set_nick(ctx.profile.nickname, "-")
 	for k: String in locale_buttons:
 		locale_buttons[k].set_pressed_no_signal(s.get("locale", "") == k)
 	sfx_row.refresh()

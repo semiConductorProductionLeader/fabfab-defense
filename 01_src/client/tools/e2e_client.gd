@@ -48,6 +48,14 @@ func _args(args: PackedStringArray) -> Dictionary:
 	return o
 
 
+## 자리 순서 닉네임을 한 낱말로 ("3.4.482/10.2.7")
+static func _nick_key(names: Array) -> String:
+	var parts := []
+	for n: Dictionary in names:
+		parts.append("%d.%d.%d" % [n["a"], n["n"], n["num"]])
+	return "/".join(parts)
+
+
 func _run(o: Dictionary) -> int:
 	var defs := DefsLoader.build(DataFiles.load_raw())
 	if o["solo"]:
@@ -66,6 +74,10 @@ func _run(o: Dictionary) -> int:
 		OS.delay_msec(5)
 	var player: int = m["player"]
 	var partner := 1 - player
+	# 272 §7: 서버가 두 자리 닉네임을 준다 (판 설정 밖). 두 클라이언트가 같은 값을 받았는지는 e2e_coop.sh가 맞춰 본다
+	var names: Array = m.get("names", [])
+	if names.size() != 2 or not Nickname.valid(names[0]) or not Nickname.valid(names[1]):
+		return _result(1, "bad names: %s" % [names])
 	var tr: WebSocketTransport = m["transport"]
 	var lost := [false]
 	var partner_dropped := [false]
@@ -119,8 +131,9 @@ func _run(o: Dictionary) -> int:
 		OS.delay_msec(5)
 	tr.close()
 	# delay: 서버가 두 사람의 핑으로 정한 입력 지연 (29 §6, 같은 기기는 3)
-	var info := "player %d turn %d hashes %d outcome %d abandoned %s partner_dropped %s rejoined_at %d delay %d" % [
-		player, d.turn, d.hashes_compared, d.sim.state.outcome, d.is_abandoned(partner), partner_dropped[0], rejoined_at, m["delay"]]
+	var info := "player %d turn %d hashes %d outcome %d abandoned %s partner_dropped %s rejoined_at %d delay %d nick %s" % [
+		player, d.turn, d.hashes_compared, d.sim.state.outcome, d.is_abandoned(partner), partner_dropped[0], rejoined_at, m["delay"],
+		_nick_key(names)]
 	if d.desynced:
 		return _result(1, "desync: " + info)
 	if o["expect_abandon"]:

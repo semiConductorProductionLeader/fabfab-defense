@@ -8,6 +8,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func find_random(_difficulty: int) -> void:
+	names = []
 	_left = match_seconds
 
 
@@ -37,4 +38,6 @@ func advance(delta_sec: float) -> void:
 	_left -= delta_sec
 	if _left <= 0.0:
 		_left = -1.0
+		# 가짜 동료도 그럴듯한 닉네임 (272 §4-4). 로컬 자리 0은 App이 내 프로필로 채운다
+		names = [{}, Nickname.random(_rng)]
 		matched.emit(0)

@@ -39,7 +39,7 @@
 | 자녀 보호 기능 (Parental Controls) | 아니요 | |
 | 연령 확인 (Age Assurance) | 아니요 | |
 | 제한 없는 웹 액세스 (Unrestricted Web Access) | 아니요 | 앱 안 브라우저 없음. 약관·방침·환불은 외부 브라우저로 연다 (`OS.shell_open`) |
-| 사용자 생성 콘텐츠 (User-Generated Content) | 아니요 | 닉네임·글·그림 올리기 없음 |
+| 사용자 생성 콘텐츠 (User-Generated Content) | 아니요 | 글·그림 올리기 없음. 닉네임은 서버가 정해진 단어 목록에서 무작위로 정하고, 바꿀 때도 목록에서만 고른다(글 입력 없음, 272) — 사용자가 만든 콘텐츠가 아니다 |
 | 소셜 미디어 (Social Media) | 아니요 | |
 | 메시지 및 채팅 (Messaging and Chat) | 아니요 | 정해진 이모트(그림)만 주고받는다. 자유 채팅 없음 (`02_협동` §3) |
 | 광고 (Advertising) | **예** | AdMob 보상형 광고 — 사용자가 고를 때만 (264) |

@@ -50,6 +50,25 @@ class AdminPurchaseControllerTest {
         return s.replace('\'', '"');
     }
 
+    /** 272 §3-4: 계정 보기에 닉네임 ko 글, 프로필이 없으면 null */
+    @Test
+    void listCarriesNickname() {
+        var l = ctl.list(AdminMailControllerTest.req("127.0.0.1", TOKEN), id);
+        String nick = (String) l.getBody().get("nickname");
+        assertNotNull(nick);
+        assertTrue(nick.matches(".+ #\\d{4}"), nick);
+        assertEquals(eco.nicknameText(id), nick);
+        FakeClient other = new FakeClient();
+        lobby.handle(other, hello("p3-1"));
+        lobby.handle(other, register());
+        String otherId = (String) other.last("registered").get("account_id");
+        store.profiles.remove(otherId);
+        var l2 = ctl.list(AdminMailControllerTest.req("127.0.0.1", TOKEN), otherId);
+        assertTrue(l2.getBody().containsKey("nickname"));
+        assertNull(l2.getBody().get("nickname"));
+        assertNull(store.profiles.get(otherId), "보기만으로 프로필을 만들지 않는다");
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void revokeRestoreAndListWithPush() {

@@ -82,14 +82,49 @@ func test_parse_args() -> void:
 
 
 ## 203 §14: 동료 알약 없음 (구역 색 민트·주황으로 구분). 나감은 알림 한 번 + 이어받은 구역 칩·구역 버튼이 계속 남는다
-func test_no_partner_tag_left_shown_by_takeover() -> void:
+func test_partner_tag_dims_when_partner_leaves() -> void:
 	screen = _make(0, {"drop_at": 20})
 	screen.session._wait_turns = 10
 	_steps(1)
-	assert_false("partner_tag" in screen, "동료 알약을 뺐다")
+	# 272 §4-5: 203 §14가 없앤 동료 칩 자리(벽 줄)에 동료 이름표. 이름을 모르면 "동료"
+	assert_true(screen.partner_pill.visible, "협동 판 이름표")
+	assert_eq(screen.partner_tag.text(), tr("PARTNER"))
+	assert_eq(screen.partner_pill.modulate.a, 1.0)
 	assert_ne(screen.map_view.zone_colors(0)["top"], screen.map_view.zone_colors(1)["top"], "구역 색이 다르다")
 	_steps(40)
 	assert_true(screen.session.is_abandoned(1))
 	assert_eq(screen.toast.text_label.text, tr("PARTNER_LEFT"))
+	assert_eq(screen.partner_pill.modulate.a, MatchScreen.PARTNER_LEFT_ALPHA, "나가면 이름표가 흐려진다")
 	assert_true(screen.action_bar.zone_button.visible, "나간 뒤에도 두 구역 조작이 남는다")
 	assert_true(screen.action_bar.zone_chips[1].visible, "동료 구역 칩")
+
+
+## 272 §4-5: 판 이름표는 동료 닉네임, 혼자 하기에는 없음, 재접속 줄·유닛 띠와 겹치지 않게 숨김
+func test_partner_tag_shows_nickname() -> void:
+	var s: MatchScreen = load("res://scenes/Match.tscn").instantiate()
+	s.auto_process = false
+	s.names = [{}, {"a": 0, "n": 0, "num": 482}]
+	s.start_fake_coop(0)
+	add_child_autofree(s)
+	screen = s
+	_steps(1)
+	assert_eq(s.partner_tag.text(), Nickname.full_text({"a": 0, "n": 0, "num": 482}))
+	assert_eq(s.partner_tag.num_label.text, "#0482")
+	assert_lt(s.partner_tag.num_label.modulate.a, 1.0, "번호는 흐리게")
+	var r := s.partner_pill.get_rect()
+	assert_almost_eq(r.get_center().x, 540.0, 1.0, "가운데")
+	assert_true(r.position.y >= ViewTransform.MAP_AREA.position.y, "판 위 벽 줄 (HUD 아래)")
+	s.hud.set_reconnect_seconds(9)
+	s._refresh_partner_tag()
+	assert_false(s.partner_pill.visible, "재접속 줄과 겹치지 않게")
+	s.hud.set_reconnect_seconds(-1)
+	s._refresh_partner_tag()
+	assert_true(s.partner_pill.visible)
+
+
+func test_solo_has_no_partner_tag() -> void:
+	var s: MatchScreen = load("res://scenes/Match.tscn").instantiate()
+	s.auto_process = false
+	s.start()
+	add_child_autofree(s)
+	assert_null(s.partner_pill)

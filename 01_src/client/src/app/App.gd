@@ -313,6 +313,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	ctx.telemetry.track("match_start", mode)
 	if not m.is_empty():
 		s.server_match_id = m["match_id"]
+		s.names = seat_names(m["player"], m.get("names", []))
 		s.start(m["config"], m["player"], m["transport"], m["delay"])
 		var node := str(m.get("node", ""))
 		ctx.note_match_node(m["match_id"], node)
@@ -326,6 +327,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	t.disconnect_at_turn = opts.get("drop_at", -1)
 	t.reconnect_at_turn = opts.get("back_at", -1)
 	var cfg := MatchSetup.fake_coop(p, ctx.meta, ctx.defs, ctx.now(), rec.config, local_player)
+	s.names = seat_names(local_player, ctx.matchmaker.names, true)
 	s.start(cfg, local_player, t, ctx.defs.rules.input_delay_turns)
 
 
@@ -339,6 +341,7 @@ func _start_tutorial() -> void:
 	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
 	cfg.tutorial = true
 	var t := ReplayTransport.new(rec, 0)
+	s.names = seat_names(0, [], true)  # 녹화 동료도 그럴듯한 닉네임 (272 §4-4)
 	t.hold_partner = true  # 내 설명이 끝날 때까지 동료 멈춤 (97 §2)
 	s.start(cfg, 0, t, ctx.defs.rules.input_delay_turns)
 
@@ -401,11 +404,26 @@ func start_rejoined(result: Dictionary) -> void:
 	var s := _new_match_screen()
 	var info: Dictionary = result["info"]
 	s.server_match_id = info["match_id"]
+	s.names = seat_names(result["player"], result.get("names", []))
 	s.rejoin(result["snapshot"], result["player"], result["transport"])
 	var node := str(info.get("node", ""))
 	ctx.note_match_node(info["match_id"], node)
 	s.track_resume({"url": info["url"], "match_id": info["match_id"], "token": info["token"], "player": result["player"],
 		"node": node})
+
+
+## 판 화면의 자리별 닉네임 (272 §4-4): 받은 names(자리 순서)에 내 자리는 내 프로필.
+## fake(녹화 동료)면 모르는 동료 이름을 새 무작위로, 서버 판이면 {} 그대로 (화면이 "동료"). 판 Sim·녹화에는 들어가지 않는다
+func seat_names(local_player: int, given: Array, fake := false) -> Array:
+	var out := Nickname.parse_names(given)
+	if (out[local_player] as Dictionary).is_empty():
+		out[local_player] = Nickname.parse(ctx.profile.nickname)
+	var other := 1 - local_player
+	if fake and (out[other] as Dictionary).is_empty():
+		var r := RandomNumberGenerator.new()
+		r.randomize()
+		out[other] = Nickname.random(r)
+	return out
 
 
 func _new_match_screen() -> MatchScreen:

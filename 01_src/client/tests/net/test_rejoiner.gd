@@ -121,3 +121,13 @@ func test_rejoin_goes_to_match_node() -> void:
 	info["node"] = "n2"
 	r.start(URL, info, 60)
 	assert_eq(_conn().url, URL + "/n/n2")
+
+
+## 272 §4-4: rejoined.names를 넘긴다 (없으면 [{}, {}])
+func test_rejoined_names() -> void:
+	var got := []
+	r.rejoined.connect(func(res: Dictionary) -> void: got.append(res))
+	r.start(URL, INFO, 60)
+	_conn().push({"t": "rejoined", "player": 1, "delay": 3, "snapshot": SNAP, "names": [{"a": 1, "n": 2, "num": 3}, null]})
+	r.advance(0.016)
+	assert_eq(got[0]["names"], [{"a": 1, "n": 2, "num": 3}, {}])

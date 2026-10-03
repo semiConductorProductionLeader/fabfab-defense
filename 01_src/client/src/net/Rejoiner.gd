@@ -52,7 +52,8 @@ func advance(delta_sec: float) -> void:
 				tr.add_pending(msgs.slice(i + 1))
 				conn = null
 				_active = false
-				rejoined.emit({"snapshot": m["snapshot"], "transport": tr, "player": p, "delay": m["delay"], "info": _info})
+				rejoined.emit({"snapshot": m["snapshot"], "transport": tr, "player": p, "delay": m["delay"], "info": _info,
+					"names": Nickname.parse_names(m.get("names"))})
 				return
 			"error":
 				# REJOIN_FAILED·VERSION_MISMATCH: 다시 해도 같다. 그 밖의 오류도 다시 하지 않는다

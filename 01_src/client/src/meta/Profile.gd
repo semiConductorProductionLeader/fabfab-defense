@@ -46,6 +46,8 @@ var first_win_day := ""
 ## 출석 (217 §2): 마지막으로 받은 날, 지금까지 받은 횟수
 var attendance_day := ""
 var attendance_count := 0
+## 단어 조합 닉네임 {a, n, num} (구현사항 272 §2). 없으면 {}. 서버 모드면 서버가 정한다
+var nickname: Dictionary = {}
 
 
 static func _default_pass() -> Dictionary:
@@ -106,6 +108,7 @@ func to_dict() -> Dictionary:
 		"first_win_day": first_win_day,
 		"attendance_day": attendance_day,
 		"attendance_count": attendance_count,
+		"nickname": nickname.duplicate(),
 	}
 
 
@@ -165,6 +168,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	var atd: Variant = d.get("attendance_day")
 	p.attendance_day = atd if atd is String else ""
 	p.attendance_count = maxi(_int(d, "attendance_count"), 0)
+	p.nickname = Nickname.parse(d.get("nickname"))
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

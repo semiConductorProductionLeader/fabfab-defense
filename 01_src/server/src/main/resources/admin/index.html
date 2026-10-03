@@ -520,7 +520,7 @@
       if (!r.ok || !r.json) { setText("e-pay", errText(r)); return; }
       var j = r.json, rows = j.purchases || [];
       var n = Number(j.refunds || 0);
-      box.appendChild(el("h3", {}, ["계정 " + j.account + " · 결제 " + rows.length + "줄 · ",
+      box.appendChild(el("h3", {}, ["계정 " + j.account + (j.nickname ? " · " + j.nickname : "") + " · 결제 " + rows.length + "줄 · ",
         el("span", { cls: n >= REFUND_WARN ? "warn" : "", text: "환불 횟수 " + n })]));
       if (!rows.length) { box.appendChild(el("p", { cls: "note", text: "결제가 없습니다 (계정 ID 확인)." })); return; }
       box.appendChild(payTable(["산 때", "상품", "상태", "뺀 것", "거래"], rows.map(function (p) {

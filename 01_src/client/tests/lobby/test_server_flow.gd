@@ -59,12 +59,49 @@ func _conn() -> FakeServerConnection:
 	return conns.back()
 
 
-func _server_match(player: int = 1) -> MatchScreen:
+const NAMES := [{"a": 0, "n": 0, "num": 482}, {"a": 1, "n": 2, "num": 7}]
+
+
+func _server_match(player: int = 1, names: Variant = NAMES) -> MatchScreen:
 	var lobby := _lobby()
 	lobby.battle_tab.random_button.pressed.emit()
-	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": player, "config": CONFIG, "delay": 3})
+	var m := {"t": "matched", "match_id": "m", "token": "x", "player": player, "config": CONFIG, "delay": 3}
+	if names != null:
+		m["names"] = names
+	_conn().push(m)
 	lobby.step(0.016)
+	# 272 §4-5: 성사 판(동료 이름) 뒤 판
+	assert_true(lobby.matchmaking.is_found(), "성사 판")
+	assert_eq(app.current, lobby, "성사 판 동안은 로비")
+	lobby.step(MatchmakingOverlay.FOUND_SEC + 0.01)
 	return app.current as MatchScreen
+
+
+func test_server_match_names_on_found_and_tag() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	assert_eq(lobby.matchmaking.my_name_label.text, tr("MY_NAME").format({"name": Nickname.full_text(app.ctx.profile.nickname)}),
+		"기다림 판에 내 이름")
+	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 1, "config": CONFIG, "delay": 3, "names": NAMES})
+	lobby.step(0.016)
+	assert_eq(lobby.matchmaking.title_label.text, tr("MATCH_FOUND"))
+	assert_eq(lobby.matchmaking.found_tag.text(), Nickname.full_text(NAMES[0]), "동료 = 자리 0")
+	assert_false(lobby.matchmaking.cancel_button.visible)
+	lobby.matchmaking.close()
+	assert_true(lobby.matchmaking.visible, "성사 판은 닫히지 않는다")
+	lobby.step(MatchmakingOverlay.FOUND_SEC + 0.01)
+	var s := app.current as MatchScreen
+	assert_not_null(s)
+	assert_eq(s.names[0], NAMES[0])
+	assert_eq(s.names[1], NAMES[1])
+	assert_eq(s.partner_tag.text(), Nickname.full_text(NAMES[0]), "판 이름표 = 서버가 준 동료 이름")
+	assert_false("names" in s.session.recording.config, "판 설정(녹화)에 이름 없음")
+
+
+func test_server_match_without_names_shows_partner_word() -> void:
+	var s := _server_match(0, null)
+	assert_eq(s.partner_tag.text(), tr("PARTNER"), "옛 서버: 이름 모름 → 동료")
+	assert_eq(s.names[0], app.ctx.profile.nickname, "내 자리는 내 프로필")
 
 
 func test_server_arg_uses_server_matchmaker() -> void:
@@ -245,12 +282,13 @@ func test_lobby_offers_resume_and_goes_back() -> void:
 	lobby.resume_dialog.ok_button.pressed.emit()
 	assert_true(lobby.reconnect.visible)
 	assert_eq(_conn().sent.back(), {"t": "rejoin", "match_id": "m9", "token": "tk"})
-	_conn().push({"t": "rejoined", "player": 0, "delay": 3, "snapshot": _min_snapshot()})
+	_conn().push({"t": "rejoined", "player": 0, "delay": 3, "snapshot": _min_snapshot(), "names": NAMES})
 	lobby.step(0.016)
 	var s := app.current as MatchScreen
 	assert_not_null(s)
 	assert_eq(s.session.local_player, 0)
 	assert_eq(s.session.turn, 0)
+	assert_eq(s.partner_tag.text(), Nickname.full_text(NAMES[1]), "돌아온 판도 동료 이름 (272 §4-4)")
 
 
 ## 최종 리뷰 C1: 이미 끝난 판으로 돌아오면 결과 화면과 보상 (멈춘 판에 갇히지 않는다)
@@ -572,6 +610,7 @@ func _server_coop() -> Array:
 	lobby.battle_tab.random_button.pressed.emit()
 	_conn().push({"t": "matched", "match_id": "m", "token": "x", "player": 1, "config": CONFIG, "delay": 3})
 	lobby.step(0.016)
+	lobby.step(MatchmakingOverlay.FOUND_SEC + 0.01)  # 성사 판 (272 §4-5)
 	return [app.current as MatchScreen, mc]
 
 
