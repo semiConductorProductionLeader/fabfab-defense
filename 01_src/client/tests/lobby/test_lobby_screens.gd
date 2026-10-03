@@ -2832,6 +2832,30 @@ func test_purchase_verifying_shows_busy() -> void:
 	assert_false(l.busy.is_showing())
 
 
+## 224 §8 바뀜 1: 구매 버튼 → 결제 창 여는 중 로딩, 결제 창 결과가 오면 확인 중으로 바뀌거나 닫힘
+func test_purchase_shows_store_open_busy() -> void:
+	var l := _lobby()
+	var fake := app.ctx.iap as FakeIap
+	fake.hold = true
+	l._purchase("diamonds_s")
+	assert_true(l.busy.is_showing())
+	assert_true(l.busy.text_label.text.begins_with(tr("BUSY_STORE_OPEN").trim_suffix("…")))
+	app.ctx.purchase_verifying.emit("diamonds_s")
+	assert_true(l.busy.text_label.text.begins_with(tr("BUSY_PURCHASE").trim_suffix("…")))
+	fake.resolve(false)
+	assert_false(l.busy.is_showing(), "결제 창 취소 → 닫힘")
+	fake.hold = false
+
+
+## 살 수 없으면(이미 결제 중 등) 로딩을 바로 닫는다
+func test_purchase_refused_hides_store_open_busy() -> void:
+	var l := _lobby()
+	app.ctx.purchase_pending = "diamonds_m"
+	l._purchase("diamonds_s")
+	assert_false(l.busy.is_showing())
+	app.ctx.purchase_pending = ""
+
+
 # ---- 228 §7: 모두 받기 받침 ----
 func test_pass_claim_all_shade_follows_button() -> void:
 	var t0 := _pass_tab(0)

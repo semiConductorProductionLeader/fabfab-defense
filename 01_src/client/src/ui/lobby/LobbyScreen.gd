@@ -695,8 +695,14 @@ func request_purchase(id: String) -> void:
 	_purchase(id)
 
 
+## 버튼 → 스토어 결제 창이 뜨기까지(0.5~2초) 빈 화면이 없게 "결제 창 여는 중…" (224 §8 바뀜 1).
+## 결제 창 결과가 오면 purchase_verifying("결제 확인 중…")이 글을 바꾸거나 purchase_finished가 닫는다.
+## 결제가 바로 끝나는 가짜 결제(FakeIap)도 있으니 먼저 띄우고 부른다
 func _purchase(id: String) -> void:
-	ctx.purchase(id)
+	if not ctx.restoring:
+		busy.show_busy(tr("BUSY_STORE_OPEN"), Callable(), busy.hide_busy)
+	if not ctx.purchase(id) and busy.is_showing() and not ctx.restoring:
+		busy.hide_busy()
 
 
 ## 서버에 닿지 않은 동작 (구현사항 37 §7). 거절(DENIED)은 조용히 받은 프로필로 다시 그린다
