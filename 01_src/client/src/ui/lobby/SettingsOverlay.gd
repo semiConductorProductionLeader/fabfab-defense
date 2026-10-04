@@ -3,7 +3,6 @@ extends Overlay
 ## 설정 (구현사항 15 §5): 언어(자동/한국어/English/日本語), 효과음·배경음 크기, 진동. 값은 프로필에 저장.
 ## 소리 크기 (15 §5 바뀜 1): 옛 "사운드: 켜기/끄기" 자리에 효과음·배경음 슬라이더 두 줄 (VolumeRow)
 ## 화면 흔들림 (254 §5-1): 진동 줄을 반으로 나눠 오른쪽 — settings["shake"], 기본 켬
-## 슬롯 연출 건너뛰기 (299 §4): 진동 줄 아래 한 줄 — settings["slot_skip"], 기본 끔. 아래 줄들이 SLOT_SKIP_ROW만큼 내려간다
 ## 라이선스 버튼 (구현사항 41 §4a), 패치노트 버튼 (179 §4)
 ## 계정 줄 (181 §5): 서버이고 이 기기에 로그인 제공자가 있을 때만. 창이 그만큼 커진다
 ## 약관 줄 (223 §4-2): 이용약관·개인정보처리방침·환불 정책 — 사이트 쪽을 브라우저로 연다
@@ -34,8 +33,6 @@ signal coupon_requested(code: String)
 
 ## 내 이름 줄 높이 (272 §4-5)
 const NICK_ROW := 120
-## 슬롯 연출 건너뛰기 줄 높이 (299 §4)
-const SLOT_SKIP_ROW := 120
 ## 계정 줄이 있을 때 더하는 높이
 const ACCOUNT_ROW := 120
 ## 계정 삭제 줄이 있을 때 더하는 높이
@@ -65,7 +62,6 @@ var sfx_row: VolumeRow
 var bgm_row: VolumeRow
 var vibration_button: Button
 var shake_button: Button
-var slot_skip_button: Button
 var license_button: Button
 ## 광고 개인정보 설정 (UMP가 요구하는 지역만, 없으면 null). 라이선스와 한 줄을 반씩 (264 §6-1)
 var ad_privacy_button: Button
@@ -96,8 +92,8 @@ func setup(p_ctx: MetaContext) -> void:
 	var del_h := DELETE_ROW if deletable else 0
 	var coupon_h := COUPON_ROW if ctx.can_redeem_coupon() else 0
 	# 아래 줄들(약관·삭제·라이선스)은 쿠폰 줄만큼 내려간다: extra에 더해 같이 민다
-	build_panel(Vector2(90, 345 - (NICK_ROW + SLOT_SKIP_ROW + extra + coupon_h + del_h) / 2),
-			Vector2(900, NICK_ROW + SLOT_SKIP_ROW + 1180 + extra + coupon_h + del_h), tr("SETTINGS"))
+	build_panel(Vector2(90, 345 - (NICK_ROW + extra + coupon_h + del_h) / 2),
+			Vector2(900, NICK_ROW + 1180 + extra + coupon_h + del_h), tr("SETTINGS"))
 	_build_nick_row()
 	var l := UiKit.label(panel, Vector2(30, NICK_ROW + 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
@@ -114,52 +110,48 @@ func setup(p_ctx: MetaContext) -> void:
 	shake_button = UiKit.button(panel, Vector2(460, NICK_ROW + 710), Vector2(410, 110), "", 34)
 	shake_button.pressed.connect(_toggle.bind("shake"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
-	slot_skip_button = UiKit.button(panel, Vector2(30, NICK_ROW + 835), Vector2(840, 110), "", 34)
-	slot_skip_button.pressed.connect(_toggle.bind("slot_skip"))
-	# 아래 줄들은 슬롯 건너뛰기 줄만큼 내려간다 (299 §4)
-	var top := NICK_ROW + SLOT_SKIP_ROW
 	var n := providers.size()
 	for k in n:
 		var p: String = providers[k]
 		var w := (840 - 20 * (n - 1)) / n
-		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), top + 840), Vector2(w, 100), "", 34)
+		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), NICK_ROW + 840), Vector2(w, 100), "", 34)
 		b.pressed.connect(func() -> void: link_requested.emit(p))
 		account_buttons[p] = b
 	# 계정 줄 글·로그아웃 보이기가 연결 상태에 따라 바뀐다 (252 §3-3)
 	if n > 0 or ctx.can_delete_account():
 		ctx.account_changed.connect(refresh)
 	var restorable := ctx.iap.can_restore()
-	patch_notes_button = UiKit.button(panel, Vector2(30, top + 840 + extra), Vector2(410 if restorable else 840, 90),
+	patch_notes_button = UiKit.button(panel, Vector2(30, NICK_ROW + 840 + extra), Vector2(410 if restorable else 840, 90),
 			tr("PATCH_NOTES"), 34)
 	patch_notes_button.pressed.connect(func() -> void: patch_notes_requested.emit())
 	if restorable:
-		restore_button = UiKit.button(panel, Vector2(460, top + 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
+		restore_button = UiKit.button(panel, Vector2(460, NICK_ROW + 840 + extra), Vector2(410, 90), tr("RESTORE_PURCHASES"), 34)
 		restore_button.pressed.connect(func() -> void: restore_requested.emit())
 	if coupon_h > 0:
-		_build_coupon_row(top + 950 + extra)
+		_build_coupon_row(NICK_ROW + 950 + extra)
 	extra += coupon_h
 	var li := 0
 	for k: String in LEGAL_PAGES:
-		var b := UiKit.button(panel, Vector2(30 + li * 285, top + 950 + extra), Vector2(270, 90), tr(k), 30)
+		var b := UiKit.button(panel, Vector2(30 + li * 285, NICK_ROW + 950 + extra), Vector2(270, 90), tr(k), 30)
 		b.pressed.connect(func() -> void: open_url.call(legal_url(k, TranslationServer.get_locale())))
 		legal_buttons[k] = b
 		li += 1
 	if deletable:
-		account_id_label = UiKit.label(panel, Vector2(30, top + 1060 + extra), Vector2(420, 90), 26)
+		account_id_label = UiKit.label(panel, Vector2(30, NICK_ROW + 1060 + extra), Vector2(420, 90), 26)
 		account_id_label.modulate.a = 0.7
 		# 로그아웃이 있으면 칸이 좁아 두 줄로 접힌다 (252 §3-3). 늘 켜 둔다 — 끈 채로는 최소 폭이 글 폭이라 칸을 줄일 수 없다
 		account_id_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		delete_button = UiKit.button(panel, Vector2(460, top + 1060 + extra), Vector2(410, 90), tr("ACCOUNT_DELETE"), 34)
+		delete_button = UiKit.button(panel, Vector2(460, NICK_ROW + 1060 + extra), Vector2(410, 90), tr("ACCOUNT_DELETE"), 34)
 		(delete_button as UiButton).text_tint = DANGER_COLOR
 		delete_button.pressed.connect(func() -> void: delete_account_requested.emit())
-		logout_button = UiKit.button(panel, Vector2(315, top + 1060 + extra), Vector2(270, 90), tr("LOGOUT"), 34)
+		logout_button = UiKit.button(panel, Vector2(315, NICK_ROW + 1060 + extra), Vector2(270, 90), tr("LOGOUT"), 34)
 		logout_button.pressed.connect(func() -> void: logout_requested.emit())
 	var privacy := ctx.ads.privacy_options_required()
-	license_button = UiKit.button(panel, Vector2(30, top + 1060 + extra + del_h), Vector2(410 if privacy else 840, 90),
+	license_button = UiKit.button(panel, Vector2(30, NICK_ROW + 1060 + extra + del_h), Vector2(410 if privacy else 840, 90),
 			tr("LICENSES"), 34)
 	license_button.pressed.connect(func() -> void: license_requested.emit())
 	if privacy:
-		ad_privacy_button = UiKit.button(panel, Vector2(460, top + 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
+		ad_privacy_button = UiKit.button(panel, Vector2(460, NICK_ROW + 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
 		ad_privacy_button.pressed.connect(func() -> void: ctx.ads.show_privacy_options())
 	refresh()
 
@@ -233,7 +225,6 @@ func refresh() -> void:
 	bgm_row.refresh()
 	vibration_button.text = "%s: %s" % [tr("VIBRATION"), tr("ON" if s.get("vibration", true) else "OFF")]
 	shake_button.text = "%s: %s" % [tr("SCREEN_SHAKE"), tr("ON" if s.get("shake", true) else "OFF")]
-	slot_skip_button.text = "%s: %s" % [tr("SLOT_SKIP"), tr("ON" if s.get("slot_skip", false) else "OFF")]
 	for p: String in account_buttons:
 		var linked := ctx.linked.has(p)
 		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())
@@ -284,6 +275,6 @@ func _set_locale(k: String) -> void:
 
 
 func _toggle(key: String) -> void:
-	ctx.profile.settings[key] = not ctx.profile.settings.get(key, Profile.setting_default(key))
+	ctx.profile.settings[key] = not ctx.profile.settings.get(key, true)
 	ctx.save()
 	refresh()

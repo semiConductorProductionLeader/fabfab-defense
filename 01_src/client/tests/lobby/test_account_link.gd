@@ -76,7 +76,7 @@ func _toast(l: LobbyScreen) -> String:
 func test_no_account_row_without_server() -> void:
 	var l := _lobby(false)
 	assert_true(l.settings.account_buttons.is_empty())
-	assert_eq(l.settings.patch_notes_button.position.y, 840.0 + SettingsOverlay.NICK_ROW + SettingsOverlay.SLOT_SKIP_ROW, "원래 배치 그대로 (내 이름 줄·슬롯 건너뛰기 줄 아래, 272·299)")
+	assert_eq(l.settings.patch_notes_button.position.y, 840.0 + SettingsOverlay.NICK_ROW, "원래 배치 그대로 (내 이름 줄 아래, 272)")
 
 
 func test_account_row_shows_providers_and_linked_state() -> void:
