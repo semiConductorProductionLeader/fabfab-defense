@@ -1476,6 +1476,11 @@ public final class Economy {
             log.warn("refund count for {} failed", account, ex);
         }
         mail(account, mailKind, null);
+        pushProfile(account, profileMsg);
+    }
+
+    /** 이 노드에 있는 그 계정 연결 모두에 profile (Lobby가 등록, 246 §7). 실패는 로그만 */
+    private void pushProfile(String account, Map<String, Object> profileMsg) {
         BiConsumer<String, Map<String, Object>> push = profilePush;
         if (push != null) {
             try {
@@ -1494,6 +1499,56 @@ public final class Economy {
         synchronized (lock(account)) {
             return store.deleteAccount(account, nowMs.getAsLong());
         }
+    }
+
+    // ---- 운영자 진행 초기화·프리셋 (295 §3-3) ----
+
+    /** 새로 쓴 프로필 */
+    public record Rewritten(long rev, ProfileDoc doc) {
+    }
+
+    /** 진행 초기화 (295 §3-1) */
+    public Rewritten adminReset(String account) {
+        return adminRewrite(account, (p, now) -> ProgressAdmin.reset(p, data, now));
+    }
+
+    /** 프리셋 적용 (295 §3-2) */
+    public Rewritten adminApplyPreset(String account, ProgressPresets.Preset preset) {
+        return adminRewrite(account, (p, now) -> ProgressAdmin.applyPreset(p, preset, data, now));
+    }
+
+    /**
+     * 게임 요청과 같은 길 (295 §3-3): 계정 잠금 안에서 읽기 → fn → rev + 1 조건부 저장, 잠금 밖에서 이 노드의 그 계정 연결에
+     * profile을 밀어 준다 (앱이 받아 그대로 쓴다). 다른 노드가 먼저 저장했으면(rev 충돌)·지운 계정이면 IllegalStateException —
+     * 아무것도 바뀌지 않는다
+     */
+    Rewritten adminRewrite(String account, java.util.function.BiFunction<ProfileDoc, Long, ProfileDoc> fn) {
+        Map<String, Object> profileMsg;
+        Rewritten out;
+        synchronized (lock(account)) {
+            Loaded l = load(account);
+            ProfileDoc p = fn.apply(l.doc(), nowSec());
+            long rev = l.rev() + 1;
+            save(account, rev, p);
+            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+            out = new Rewritten(rev, p);
+        }
+        pushProfile(account, profileMsg);
+        return out;
+    }
+
+    /** 운영자 계정 보기 (295 §2): 저장된 프로필 요약 + rev·닉네임. 프로필이 없으면 null (만들지 않는다) */
+    public Map<String, Object> adminSummary(String account) {
+        AccountStore.StoredProfile sp = store.loadProfile(account);
+        if (sp == null) {
+            return null;
+        }
+        ProfileDoc p = ProfileDoc.fromJson(JSON.readTree(sp.data()));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("rev", sp.rev());
+        m.put("nickname", p.hasNickname() ? data.nicknames().koText(p.nickA, p.nickN, p.nickNum) : null);
+        m.putAll(ProgressAdmin.summary(p, data, nowSec()));
+        return m;
     }
 
     // ---- 잠금·저장 ----

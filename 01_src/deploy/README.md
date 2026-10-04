@@ -146,7 +146,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
   `15 4 * * * cd $HOME/fab/node && ./backup.sh >> backups/backup.log 2>&1` (`backup.sh`는 배포가 노드 폴더에 올린다).
   되살리기: `docker compose exec -T db pg_restore -U fab -d fabdefense --clean < backups/<파일>.dump`. 백업은 가끔 맥으로도 받아 둔다.
   관리형 DB도 같은 cron으로 덤프한다 (`backup.sh`가 `.env`의 `DB_URL`을 보고 고른다 — 노드가 여럿이면 한 노드에서만). Lightsail 자동 백업(7일, 시점 복구)은 **DB를 지우면 같이 지워지므로** 따로 둔다 (276 §4, §8-4).
-- **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다 (지표 칸(262), 결제·환불 보기 칸 — 최근 회수·계정 결제(268), 보기만). **Ctrl-C로 터널을 닫는다.**
+- **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다 (지표 칸(262), 결제·환불 보기 칸 — 최근 회수·계정 결제(268), 보기만, 쿠폰(280)·앱 버전(291)·계정 진행(295) 탭). **Ctrl-C로 터널을 닫는다.**
   - 하는 일: `ssh -L 127.0.0.1:9080:127.0.0.1:8081 fab-n1`(터널) → 노드 `.env`의 `ADMIN_TOKEN`을 셸 변수로만 읽음(화면에 안 나온다) → `http://127.0.0.1:9080/admin/#t=…`를 연다 (페이지가 주소에서 토큰을 곧바로 지우고 이 탭에만 둔다).
   - 노드 관리 포트 `ADMIN_PORT`(기본 8081)는 노드 compose가 **그 기계 `127.0.0.1`에만** 공개한다 — 게이트웨이·인터넷에서는 닿지 않는다. `/admin/**`만 받고 토큰도 필요하다. 노드 `.env`에 `ADMIN_PORT`가 없어도 compose가 8081을 쓴다 (배포 한 번이면 켜진다).
   - SSH 설정은 `~/.ssh/fab_config`의 `fab-n1` (바꾸려면 `SSH_CONFIG`·`ADMIN_HOST`, 맥 쪽 포트 `LOCAL_PORT`, 노드 포트 `REMOTE_PORT`). 없으면 이렇게 만든다:
@@ -163,6 +163,8 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
     ```
   - 노드가 여럿이어도 한 노드면 된다 (우편은 DB). 다른 노드로: `ADMIN_HOST=fab-n2`.
   - 개발 서버에서: `cd 01_src/server && ADMIN_TOKEN=dev-token ADMIN_PORT=8081 ./gradlew bootRun` 다음 `LOCAL=1 01_src/deploy/admin.sh` (토큰은 `ADMIN_TOKEN` 환경 변수나 `01_src/server/.env`).
+  - **계정 진행 탭** (295 — 개발·시험 계정용): `admin.sh`로 연 페이지 → **계정 진행** 탭 → 계정 ID(앱 설정 화면의 계정 ID) "보기" → 요약(재화·등급 평균 레벨·전설·패스·권리·결제 수). **진행 초기화**(처음 상태 — 재화·카드·레벨·설비·패스 경험치·출석이 사라지고, 로그인 연결·닉네임·결제 기록·광고 건너뛰기·스타터 팩·이번 시즌 프리미엄·받은 우편·튜토리얼 보상 받음은 남는다) 또는 프리셋(무과금 7·30·60·120일, 과금 30·90일)을 골라 **프리셋 적용**. 확인 창에서 계정 ID를 다시 쳐야 단추가 켜진다. 되돌릴 수 없다 — 산 다이아도 사라지니 실제 유저 계정에는 쓰지 않는다. 앱이 켜져 있으면 바로 바뀐다 (다른 노드에 붙은 앱은 다음 요청에서). 서버 로그 `admin progress reset|preset account …`.
+    - 프리셋 값 다시 만들기 (데이터·경제 점검이 바뀌면 — 클라이언트 테스트 `test_admin_presets`가 알려 준다): `cd 01_src/client && /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tools/gen_admin_presets.gd` → `01_src/server/src/main/resources/admin/presets.json`을 커밋하고 배포.
 - **운영자 우편 (셸)** (179): `docker compose exec -T server /app/send_mail.sh /dev/stdin < 우편.json` — 한 노드에서만 (DB에 쓴다).
 - **계정 삭제 요청** (240): `docker compose exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'`. 요청 메일 주소로 확인 답장을 받은 뒤 지우고, 7일 안에 끝냈다고 답장한다.
 - **애플 토큰 폐기** (244): 노드마다 `secrets/apple_signin.p8` (`chmod 644`) → 배포 또는 `docker compose up -d`. 로그 `애플 토큰 폐기: 켬`.

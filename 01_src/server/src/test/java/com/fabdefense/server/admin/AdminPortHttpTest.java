@@ -97,6 +97,17 @@ class AdminPortHttpTest {
         assertEquals(200, call(port, "GET", "/admin/mail/options", "port-token", null).statusCode());
     }
 
+    /** 295: 진행 프리셋도 같은 보호 — 관리 포트 + 토큰. 클래스패스 presets.json을 읽어 6개 */
+    @Test
+    void progressPresetsOverAdminPort() throws Exception {
+        assertEquals(403, call(ADMIN_PORT, "GET", "/admin/progress/presets", null, null).statusCode());
+        var o = call(ADMIN_PORT, "GET", "/admin/progress/presets", "port-token", null);
+        assertEquals(200, o.statusCode(), o.body());
+        assertTrue(o.body().contains("\"name\":\"payer_d90\""), o.body());
+        assertEquals(404, call(ADMIN_PORT, "GET", "/admin/progress/ABCDEFGHJK", "port-token", null).statusCode());
+        assertEquals(400, call(ADMIN_PORT, "POST", "/admin/progress/ABCDEFGHJK/reset", "port-token", "{}").statusCode());
+    }
+
     @Test
     void sendListDeleteOverAdminPort() throws Exception {
         String body = "{\"to\":\"*\",\"title\":{\"ko\":\"관리 포트\"},\"body\":{\"ko\":\"b\"},"

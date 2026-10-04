@@ -6,7 +6,9 @@ extends SceneTree
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
 ##        [--ad-free] [--dia=core|legendary|core+legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
-##        [--outcome=294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)]
+##        [--outcome=294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
+## --dump (295): 그날 끝 프로필(재화·유닛 레벨·카드·설비·출석·패스 프리미엄)과 요약을 JSON으로 — --dump-out이 없으면 출력에.
+##   운영자 프리셋(서버 admin/presets.json)은 tools/gen_admin_presets.gd가 이 값으로 만든다
 ## --focus (294): 전설 하나에 몰아 키움 — 코어는 모두 그 전설에, 그 전설을 먼저 강화. 이정표 focus_lv8·10·12·14 날
 ## --buy (294): 그 상품을 N일마다 산다 (첫날 포함) — 과금 유형
 ## 출력: 날마다 줄 (골드·다이아·코어·등급별 평균 레벨·전설 최고·판 도달·승률·패스 단계) + 이정표 (처음 W30·W40·첫 승·승률 50%·
@@ -63,7 +65,7 @@ const OUTCOME_284 := [
 func _init() -> void:
 	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
 			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "294", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
-			"focus": "", "buy": []}
+			"focus": "", "buy": [], "dump": [], "dump_out": ""}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="): o["days"] = int(a.substr(7))
 		elif a.begins_with("--matches="): o["matches"] = int(a.substr(10))
@@ -79,6 +81,8 @@ func _init() -> void:
 		elif a.begins_with("--outcome="): o["outcome"] = a.substr(10)
 		elif a.begins_with("--focus="): o["focus"] = a.substr(8)
 		elif a.begins_with("--buy="): o["buy"].append([a.substr(6).split(":")[0], int(a.substr(6).split(":")[1])])
+		elif a.begins_with("--dump="): o["dump"] = Array(a.substr(7).split(",")).map(func(x: String) -> int: return int(x))
+		elif a.begins_with("--dump-out="): o["dump_out"] = a.substr(11)
 	var meta := MetaDefs.load_default()
 	var defs := DefsLoader.build(DataFiles.load_raw())
 	var res := run(meta, defs, o)
@@ -90,7 +94,67 @@ func _init() -> void:
 				r["diamonds"], r["cores"], r["g"][0], r["g"][1], r["g"][2], r["g"][3], r["g"][4], r["legend_max"], r["sum"], r["reach"],
 				r["win_bp"] / 100, r["tier"], r["gold_total"], r["cards_total"], r["cards_left"]])
 	print("이정표: ", res["milestones"])
+	if not (o["dump"] as Array).is_empty():
+		var text := JSON.stringify({"options": dump_options(o), "days": res["dumps"]}, "\t")
+		if o["dump_out"] == "":
+			print(text)
+		else:
+			var f := FileAccess.open(o["dump_out"], FileAccess.WRITE)
+			if f == null:
+				printerr("dump-out: 열 수 없음 ", o["dump_out"])
+			else:
+				f.store_string(text + "\n")
+				print("dump: ", o["dump_out"])
 	quit()
+
+
+## --dump 출력에 남길 설정 (다시 만들 때 같은 값을 쓰게)
+static func dump_options(o: Dictionary) -> Dictionary:
+	var out := {}
+	for k in ["matches", "coop", "ads", "starter", "premium", "ad_free", "dia", "shop_gold", "seed", "outcome", "focus"]:
+		out[k] = o[k]
+	return out
+
+
+## 그날 끝 프로필 한 장 (295 §4): 서버 프리셋이 그대로 쓰는 값 + 사람이 읽는 요약. 0·기본값(레벨 1)은 뺀다
+static func snapshot(p: Profile, meta: MetaDefs, defs: Defs, now: int, oc: Array) -> Dictionary:
+	var levels := {}
+	for id in p.unit_levels:
+		if int(p.unit_levels[id]) > 1:
+			levels[id] = int(p.unit_levels[id])
+	var cards := {}
+	for id in p.cards:
+		if int(p.cards[id]) > 0:
+			cards[id] = int(p.cards[id])
+	var fl := {}
+	for id in p.facility_levels:
+		if int(p.facility_levels[id]) > 0:
+			fl[id] = int(p.facility_levels[id])
+	var fs := {}
+	for id in p.facility_shards:
+		if int(p.facility_shards[id]) > 0:
+			fs[id] = int(p.facility_shards[id])
+	var avg := []
+	for g in 5:
+		var s := 0
+		for u: UnitDef in defs.units_by_grade[g]:
+			s += p.unit_level(u.id)
+		avg.append(snappedf(float(s) / (defs.units_by_grade[g] as Array).size(), 0.1))
+	var top := ""
+	var top_lv := 0
+	var legend_cards := 0
+	for u: UnitDef in defs.units_by_grade[4]:
+		if p.unit_level(u.id) > top_lv:
+			top_lv = p.unit_level(u.id)
+			top = u.id
+		legend_cards += p.card_count(u.id)
+	return {
+		"gold": p.gold, "diamonds": p.diamonds, "cores": p.cores,
+		"unit_levels": levels, "cards": cards, "facility_levels": fl, "facility_shards": fs,
+		"attendance_count": p.attendance_count, "pass_premium": SeasonPass.has_premium(p, meta, now),
+		"summary": {"grade_avg": avg, "legend_top": top, "legend_top_level": top_lv, "legend_cards": legend_cards,
+				"reach": snappedf(float(oc[0]), 0.1), "win_bp": int(oc[1])},
+	}
 
 
 ## --outcome 이름 → 판 결과 표
@@ -152,6 +216,7 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 	var st := {"matches": 0, "wins": 0.0, "cards_total": 0, "gold_total": 0, "win_acc": 0.0}
 	var ms := {}
 	var rows := []
+	var dumps := {}
 	for d in o["days"]:
 		var now: int = t0 + d * DAY + 3600
 		var key := Shop.day_key(now, 0)
@@ -203,7 +268,9 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 			rows.append({"day": d + 1, "gold": p.gold, "diamonds": p.diamonds, "cores": p.cores, "g": gl, "legend_max": lmax, "sum": sum,
 					"reach": oc[0], "win_bp": int(oc[1]), "tier": SeasonPass.tier(p, meta, now), "gold_total": st["gold_total"],
 					"cards_total": st["cards_total"], "cards_left": _cards(p)})
-	return {"rows": rows, "milestones": ms}
+		if (d + 1) in o.get("dump", []):
+			dumps[str(d + 1)] = snapshot(p, meta, defs, now, oc)
+	return {"rows": rows, "milestones": ms, "dumps": dumps}
 
 
 ## 판 하나: 기대 도달 웨이브(소수는 확률로 올림)·승률(누적해 정수가 넘을 때 승)
