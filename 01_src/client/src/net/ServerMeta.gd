@@ -8,6 +8,8 @@ extends RefCounted
 
 ## 서버 프로필을 받았다. 받는 쪽이 프로필에 넣는다 (rev를 비교하지 않는다)
 signal adopted(data: Dictionary, rev: int)
+## 서버 앱 버전 정책 (291 §3): welcome·hello AUTH_FAILED의 app {ios: {min, latest}, android: {…}}
+signal app_policy(app: Dictionary)
 
 const REQUEST_TIMEOUT_MS := 15000
 ## match_result는 서버가 녹화를 다시 돌린 뒤 답한다 (37 §5)
@@ -230,6 +232,9 @@ func _node_unreachable(node: String) -> void:
 
 func _poll() -> void:
 	for m in conn.poll():
+		# 앱 버전 정책 (291 §3): 로그인 실패(AUTH_FAILED)에도 실린다 — 아래에서 연결을 버리기 전에
+		if (m.get("t") == "welcome" or m.get("t") == "error") and m.get("app") is Dictionary:
+			app_policy.emit(m["app"])
 		# 연결 유지 pong·welcome·기록 답은 활동이 아니다 (ServerConnection이 5초마다 ping)
 		if m.get("t") != "pong" and m.get("t") != "welcome" and m.get("t") != "events_result":
 			_last_activity = _now

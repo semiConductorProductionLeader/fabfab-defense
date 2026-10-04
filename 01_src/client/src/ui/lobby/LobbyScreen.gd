@@ -707,7 +707,14 @@ func _purchase(id: String) -> void:
 
 ## 서버에 닿지 않은 동작 (구현사항 37 §7). 거절(DENIED)은 조용히 받은 프로필로 다시 그린다
 ## 서버 매칭이 웨이퍼 부족으로 거절 (기기 표시가 늦었을 때): 매칭 창을 닫고 웨이퍼 창, 서버 프로필로 맞춘다
+## 서버가 모르는 앱 데이터 버전 (289 §1-2): 매칭 창을 닫고 강제 업데이트 창 (291 §5-4)
 func _on_match_failed(reason: String) -> void:
+	if reason == "UPDATE_REQUIRED":
+		for o: Control in [matchmaking, friend_room]:
+			if o.visible:
+				o.close()
+		ctx.app_update.require()
+		return
 	if reason != "NO_WAFERS":
 		return
 	for o: Control in [matchmaking, friend_room]:

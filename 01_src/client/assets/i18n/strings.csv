@@ -348,6 +348,11 @@ WAFER_AD,광고 보고 +{n} (오늘 {left}회),Watch ad +{n} ({left} left),広�
 WAFER_REFILL,다이아 {d},{d} diamonds,ダイヤ {d}
 NO_WAFERS,웨이퍼가 모자랍니다,Not enough wafers,ウェハーが足りません
 UPDATE_REQUIRED,업데이트가 필요해요. 스토어에서 앱을 최신 버전으로 바꿔 주세요,An update is required. Please update the app from the store,アップデートが必要です。ストアでアプリを最新版にしてください
+UPDATE_TITLE,업데이트,Update,アップデート
+UPDATE_FORCED_DESC,새 버전이 나왔어요. 업데이트해야 계속할 수 있어요,A new version is out. Please update to keep playing,新しいバージョンが出ました。アップデートすると続けて遊べます
+UPDATE_RECOMMEND_DESC,새 버전이 나왔어요! 업데이트하면 더 좋아진 게임을 즐길 수 있어요,A new version is out! Update to enjoy the latest improvements,新しいバージョンが出ました！アップデートしてもっと楽しくなったゲームを遊びましょう
+UPDATE_NOW,업데이트,Update,アップデート
+UPDATE_LATER,나중에,Later,あとで
 FAB_NAME,반짝 팹,Sparkle Fab,キラキラファブ
 FAB_DEFEND_START,반짝 팹 방어 시작!,Defend Sparkle Fab!,キラキラファブ防衛スタート!
 MAILBOX,메시지 함,Mailbox,メッセージボックス

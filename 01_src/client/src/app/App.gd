@@ -35,6 +35,10 @@ var ground: ColorRect
 var _insets := Vector2.ZERO
 var _inset_poll := 0.0
 const INSET_POLL_SEC := 3.0
+## 업데이트 창 (291 §5-2): 화면 맨 위. 처음 쓸 때 만든다
+var update_overlay: UpdateOverlay
+## 스토어 열기 (url) -> Error. 비면 OS.shell_open (테스트가 바꾼다)
+var store_open_fn := Callable()
 
 
 func _ready() -> void:
@@ -61,6 +65,8 @@ func boot(args: PackedStringArray) -> void:
 	ctx.telemetry.app_open(TranslationServer.get_locale())  # 플레이 기록 (262 §3): 서버 모드만
 	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
 		ctx.match_reward_done.connect(_on_match_reward_done)
+	if not ctx.app_update.changed.is_connected(refresh_update):
+		ctx.app_update.changed.connect(refresh_update)
 	var o := MatchScreen.parse_args(args)
 	if o.get("fake_coop", false):
 		start_match("random", o.get("local", 0), o)
@@ -142,6 +148,13 @@ func _notification(what: int) -> void:
 
 ## Android 뒤로 가기 (구현사항 17 §5)
 func back() -> void:
+	# 업데이트 창 (291 §5-3): 강제면 앱을 끈다 (타이틀과 같게), 권장이면 나중에
+	if update_overlay != null and update_overlay.visible:
+		if update_overlay.is_forced():
+			quit_fn.call()
+		else:
+			update_overlay.close()
+		return
 	if current is TitleScreen or current is SplashScreen:
 		quit_fn.call()
 	elif current != null and current.has_method("back"):
@@ -170,6 +183,8 @@ func fit_screen(s: Vector2) -> void:
 	_bg.size = screen
 	ground.size = screen
 	_layout(current)
+	if update_overlay != null and update_overlay.visible:
+		update_overlay.fit_to_parent()
 
 
 func _layout(node: Control) -> void:
@@ -207,6 +222,45 @@ func _swap(node: Control) -> void:
 	current = node
 	add_child(node)
 	_layout(node)
+	refresh_update()
+
+
+## 업데이트 창을 고른다 (291 §5-2): 타이틀·로비에서만. 강제가 먼저, 권장은 이번 실행에서 한 번. 판·스플래시면 내린다
+func refresh_update() -> void:
+	if ctx == null:
+		return
+	var au := ctx.app_update
+	var here := current is TitleScreen or current is LobbyScreen
+	var want := ""
+	if here and au.forced():
+		want = "forced"
+	elif here and au.should_recommend():
+		want = "recommend"
+	elif here and update_overlay != null and update_overlay.visible and update_overlay.mode == "recommend" and not au.forced():
+		want = "recommend"  # 이미 보이는 권장 창은 그대로
+	if want == "":
+		if update_overlay != null and update_overlay.visible:
+			update_overlay.dismiss()
+		return
+	if update_overlay == null:
+		update_overlay = UpdateOverlay.new()
+		update_overlay.update_pressed.connect(_on_update_pressed)
+		add_child(update_overlay)
+	move_child(update_overlay, -1)
+	if update_overlay.visible and update_overlay.mode == want:
+		return
+	if want == "forced":
+		update_overlay.show_forced()
+	else:
+		au.recommend_shown = true
+		update_overlay.show_recommend()
+
+
+## [업데이트]: 스토어를 연다. 권장이면 창을 닫고, 강제면 그대로 (돌아와도 막는다)
+func _on_update_pressed() -> void:
+	AppUpdate.open_store(ctx.os_name, store_open_fn)
+	if update_overlay.mode == "recommend":
+		update_overlay.close()
 
 
 ## 회사 로고 → 엔진 로고 → 타이틀 (41 §4)
@@ -360,9 +414,9 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		if res.get("code") == "NO_WAFERS":
 			l.open_wafers()
 			return
-		# 서버가 모르는 앱 데이터 버전 (289 §1-2): 판을 시작하지 않는다
+		# 서버가 모르는 앱 데이터 버전 (289 §1-2): 판을 시작하지 않는다 — 강제 업데이트 창 (291 §5-4)
 		if res.get("code") == "UPDATE_REQUIRED":
-			l.toast.show_text(tr("UPDATE_REQUIRED"), 4.0)
+			ctx.app_update.require()
 			return
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return
