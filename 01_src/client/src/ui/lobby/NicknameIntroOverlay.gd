@@ -7,7 +7,8 @@ extends Overlay
 ## 이름이 저장됐다 (전투 탭 알약·설정 줄을 다시 그린다)
 signal saved
 ## 저장이 안 됐다 (로비가 토스트 NICK_SAVE_FAIL)
-signal save_failed
+## code: 서버 실패 코드 (TOO_SOON = 5초 안에 또 바꿈, 287 §2-3)
+signal save_failed(code: String)
 ## 직접 고르기 (로비가 NicknameOverlay.open_with(nick)를 연다)
 signal pick_requested(nick: Dictionary)
 
@@ -102,7 +103,7 @@ func confirm() -> void:
 		return
 	busy = true
 	_refresh()
-	ctx.set_nickname(picked["a"], picked["n"], func(ok: bool, _res: Dictionary) -> void:
+	ctx.set_nickname(picked["a"], picked["n"], func(ok: bool, res: Dictionary) -> void:
 		busy = false
 		if ok:
 			rerolled = false
@@ -110,7 +111,7 @@ func confirm() -> void:
 			saved.emit()
 		else:
 			_refresh()
-			save_failed.emit())
+			save_failed.emit(str(res.get("code", ""))))
 
 
 ## 직접 고르기 창에서 저장했다: 이미 확정했으니 이 창도 닫는다 (274 §3)

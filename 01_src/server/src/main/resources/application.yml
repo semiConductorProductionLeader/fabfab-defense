@@ -9,6 +9,16 @@ game:
   leave-limit: 3
   leave-window-ms: 86400000
   leave-penalty-minutes: 5,15,60
+  # 연결·요청 제한 (287 §7, 0 = 끔)
+  hello-timeout-ms: 5000
+  max-connections-per-ip: 64
+  max-connections: 4000
+  relay-rate: 40
+  relay-burst: 400
+  request-rate: 5
+  request-burst: 30
+  register-per-ip-hour: 60
+  nickname-cooldown-ms: 5000
 spring:
   config:
     # 실행 위치(01_src/server)의 .env를 KEY=VALUE로 읽는다 (187 §4). 없으면 건너뛴다. 셸 환경 변수가 이긴다

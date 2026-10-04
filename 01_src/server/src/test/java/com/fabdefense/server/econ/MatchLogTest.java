@@ -1,29 +1,60 @@
 package com.fabdefense.server.econ;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class MatchLogTest {
+    /** 287 §3-2: 같은 (자리, 턴)은 처음 메시지만 — 빈 입력도 처음 것이면 그 턴의 입력 */
     @Test
-    void keepsFirstNonEmptyTurnPerSeat() {
+    void firstMessagePerTurnWinsEvenIfEmpty() {
         MatchLog log = new MatchLog();
-        log.add(0, 3, List.of());
-        log.add(0, 4, List.of(1, 0, 0, 0, 0));
-        log.add(0, 4, List.of(2, 0, 0, 0, 0));
-        log.add(1, 4, List.of(3, 1, 0, 0, 0));
+        assertEquals(MatchLog.Add.EMPTY, log.add(0, 3, List.of()));
+        assertEquals(MatchLog.Add.REJECT, log.add(0, 3, List.of(1, 0, 0, 0, 0)), "빈 것 뒤의 진짜 명령");
+        assertEquals(MatchLog.Add.KEEP, log.add(0, 4, List.of(1, 0, 0, 0, 0)));
+        assertEquals(MatchLog.Add.REJECT, log.add(0, 4, List.of(2, 0, 0, 0, 0)));
+        assertEquals(MatchLog.Add.KEEP, log.add(1, 4, List.of(3, 1, 0, 0, 0)), "자리마다 따로");
         MatchLog.View v = log.view();
-        assertEquals(Map.of(4, List.of(1, 0, 0, 0, 0)), v.turns().get(0));
-        assertEquals(Map.of(4, List.of(3, 1, 0, 0, 0)), v.turns().get(1));
-        assertFalse(v.overflow());
+        assertNull(v.at(0, 3));
+        assertArrayEquals(new int[] {1, 0, 0, 0, 0}, v.at(0, 4));
+        assertArrayEquals(new int[] {3, 1, 0, 0, 0}, v.at(1, 4));
+        List<Integer> ts = new ArrayList<>();
+        v.turnsOf(0).forEach(ts::add);
+        assertEquals(List.of(4), ts);
+    }
+
+    /** 287 §3-1·§3-3: 턴 절대 상한, 자리마다 정수 한도를 넘으면 TRUNCATED(빈 입력으로 나름)·기록 없음, overflow 없음 */
+    @Test
+    void turnBoundAndIntBudget() {
+        MatchLog log = new MatchLog();
+        assertEquals(MatchLog.Add.REJECT, log.add(0, -1, List.of(1, 0, 0, 0, 0)));
+        assertEquals(MatchLog.Add.REJECT, log.add(0, MatchLog.MAX_TURN + 1, List.of(1, 0, 0, 0, 0)));
+        assertEquals(MatchLog.Add.KEEP, log.add(0, MatchLog.MAX_TURN, List.of(1, 0, 0, 0, 0)));
+        int per = 160;
+        List<Integer> big = new ArrayList<>();
+        for (int i = 0; i < per; i++) {
+            big.add(i % 5 == 1 ? 1 : 0);
+        }
+        int t = 0;
+        while (log.add(1, t, big) == MatchLog.Add.KEEP) {
+            t++;
+        }
+        assertEquals(MatchLog.MAX_INTS_PER_SEAT / per, t, "한도까지 적는다");
+        assertNull(log.view().at(1, t), "넘는 턴은 적지 않는다");
+        assertEquals(MatchLog.Add.TRUNCATED, log.add(1, t + 1, List.of(1, 1, 0, 0, 0)));
+        assertEquals(MatchLog.Add.EMPTY, log.add(1, t + 2, List.of()), "빈 입력은 그대로");
+        assertEquals(MatchLog.Add.REJECT, log.add(1, t, List.of()), "넘은 턴도 받은 턴");
+        assertEquals(MatchLog.Add.KEEP, log.add(0, 5, List.of(1, 0, 0, 0, 0)), "다른 자리는 그대로");
     }
 
     @Test
-    void droppedLeftAndOverflow() {
+    void droppedAndLeft() {
         MatchLog log = new MatchLog();
         log.dropped(1);
         log.left(0);
@@ -31,12 +62,6 @@ class MatchLogTest {
         assertTrue(v.dropped()[0] && v.dropped()[1]);
         assertTrue(v.left()[0]);
         assertFalse(v.left()[1]);
-        for (int t = 0; t < MatchLog.MAX_ROWS; t++) {
-            log.add(1, t, List.of(1, 1, 0, 0, 0));
-        }
-        assertFalse(log.view().overflow());
-        log.add(1, MatchLog.MAX_ROWS, List.of(1, 1, 0, 0, 0));
-        assertTrue(log.view().overflow());
     }
 
     @Test
@@ -51,6 +76,8 @@ class MatchLogTest {
         assertFalse(v.droppedAt(1, from - 1));
         assertTrue(v.droppedAt(1, 900));
         assertFalse(v.droppedAt(0, 900));
+        assertEquals(MatchLog.Add.REJECT, log.add(1, 500, List.of()), "옛 턴을 다시 보내도 구간은 닫히지 않는다");
+        assertEquals(List.of(new MatchLog.Window(from, Integer.MAX_VALUE)), log.view().windows().get(1));
         log.add(1, 700, List.of()); // 돌아와 다시 보냄
         v = log.view();
         assertEquals(List.of(new MatchLog.Window(from, 700 + MatchLog.DROP_SLACK_TURNS)), v.windows().get(1));
@@ -58,12 +85,13 @@ class MatchLogTest {
         assertTrue(log.view().dropped()[1], "끊긴 적 있음");
     }
 
-    /** 224 §3-4: 자리별 해시, 턴마다 처음 것, 두 자리가 다 보낸 턴의 어긋남 수 */
+    /** 224 §3-4: 자리별 해시, 턴마다 처음 것 (두 번째는 나르지 않는다, 287 §3-2), 두 자리가 다 보낸 턴의 어긋남 수 */
     @Test
     void hashesPerSeatAndMismatches() {
         MatchLog log = new MatchLog();
-        log.hash(0, 19, 5);
-        log.hash(0, 19, 6);
+        assertTrue(log.hash(0, 19, 5));
+        assertFalse(log.hash(0, 19, 6));
+        assertFalse(log.hash(0, MatchLog.MAX_TURN + 1, 6));
         assertEquals(5L, log.hashAt(0, 19));
         assertEquals(null, log.hashAt(1, 19));
         assertEquals(0, log.hashesCompared());

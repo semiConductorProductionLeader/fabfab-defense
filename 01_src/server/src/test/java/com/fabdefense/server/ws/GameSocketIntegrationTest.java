@@ -23,7 +23,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import com.fabdefense.server.game.Lobby;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.datasource.url=jdbc:h2:mem:it;DB_CLOSE_DELAY=-1")
+        properties = {"spring.datasource.url=jdbc:h2:mem:it;DB_CLOSE_DELAY=-1", "game.hello-timeout-ms=1500"})
 class GameSocketIntegrationTest {
     static final ObjectMapper JSON = JsonMapper.builder().build();
 
@@ -179,13 +179,39 @@ class GameSocketIntegrationTest {
     @Autowired
     org.springframework.web.context.WebApplicationContext web;
 
-    /** 209 §2: 받기 버퍼는 64KB (연결마다 미리 잡힌다 — 1MB면 연결당 2MB) */
+    /** 209 §2·287 §1-1: 받기 버퍼는 8K 글자 (연결마다 미리 잡힌다) */
     @Test
-    void receiveBufferIs64k() {
+    void receiveBufferIs8k() {
         jakarta.websocket.server.ServerContainer sc = (jakarta.websocket.server.ServerContainer) web.getServletContext()
                 .getAttribute("jakarta.websocket.server.ServerContainer");
-        assertEquals(64 * 1024, sc.getDefaultMaxTextMessageBufferSize());
-        assertEquals(64 * 1024, WsConfig.RECEIVE_BUFFER_BYTES);
+        assertEquals(8192, sc.getDefaultMaxTextMessageBufferSize());
+        assertEquals(8192, WsConfig.RECEIVE_BUFFER_BYTES);
+    }
+
+    /** 287 §1-1: 로그인 전 연결은 16K를 넘으면 1009, 로그인 뒤에는 큰 메시지도 받는다 */
+    @Test
+    void untrustedConnectionsGetSmallLimit() throws Exception {
+        Conn a = connect();
+        a.send("{'t':'hello','version':'it-1','pad':'" + "x".repeat(20 * 1024) + "'}");
+        assertEquals(CloseStatus.TOO_BIG_TO_PROCESS.getCode(), a.closed.get(5, TimeUnit.SECONDS).getCode());
+        Conn b = connect();
+        b.send("{'t':'hello','version':'it-1'}");
+        b.send("{'t':'register'}");
+        b.next("registered");
+        b.send("{'t':'ping','pad':'" + "x".repeat(200 * 1024) + "'}");
+        b.next("pong");
+    }
+
+    /** 287 §1-2: hello 없이 열어만 둔 연결은 닫힌다 (1008) */
+    @Test
+    void connectionWithoutHelloIsClosed() throws Exception {
+        Conn a = connect();
+        assertEquals(CloseStatus.POLICY_VIOLATION.getCode(), a.closed.get(5, TimeUnit.SECONDS).getCode());
+        Conn b = connect();
+        b.send("{'t':'hello','version':'it-1'}");
+        b.next("welcome");
+        Thread.sleep(2000);
+        assertTrue(b.session.isOpen(), "hello 한 연결은 그대로");
     }
 
     /** 209 §2: 모은 메시지가 1MB를 넘으면 1009로 닫는다 */
@@ -219,11 +245,11 @@ class GameSocketIntegrationTest {
         assertEquals(before, lobby.clientCount(), "닫힌 연결이 로비에 다시 들어가면 안 된다");
     }
 
-    /** 209 §2: 받기 버퍼(64KB)를 조금 넘는 한글 메시지도 한 메시지로 처리된다 */
+    /** 209 §2: 받기 버퍼(8K)를 조금 넘는 한글 메시지도 한 메시지로 처리된다 (로그인 전 한도 16K 안) */
     @Test
     void messageJustOverBufferIsHandled() throws Exception {
         Conn a = connect();
-        a.send("{'t':'hello','version':'it-1','pad':'" + "가".repeat(70 * 1024) + "'}");
+        a.send("{'t':'hello','version':'it-1','pad':'" + "가".repeat(10 * 1024) + "'}");
         a.next("welcome");
         a.send("{'t':'ping'}");
         a.next("pong");

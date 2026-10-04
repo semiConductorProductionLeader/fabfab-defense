@@ -275,6 +275,17 @@ func test_draining_error_fails_with_code() -> void:
 	assert_null(mm.conn, "드레인하는 노드 연결은 버린다")
 
 
+## 287 §6: 요청이 너무 잦음 — 실패 글을 보이고 연결을 버린다
+func test_rate_limited_fails_and_drops_connection() -> void:
+	watch_signals(mm)
+	mm.find_random(0)
+	_conn().push({"t": "error", "code": "RATE_LIMITED"})
+	mm.advance(0.016)
+	assert_signal_emitted_with_parameters(mm, "failed", ["RATE_LIMITED"])
+	assert_ne(tr("RATE_LIMITED"), "RATE_LIMITED", "글자가 있다")
+	assert_null(mm.conn)
+
+
 ## 248 §8-1: 드레인이 기다리던 방을 닫으면 방장에게 ROOM_CLOSED — 다시 만들기는 새 연결(게이트웨이)로
 func test_room_closed_by_drain_fails_and_next_room_uses_gateway() -> void:
 	watch_signals(mm)

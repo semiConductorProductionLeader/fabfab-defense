@@ -25,10 +25,13 @@ public final class Coupons {
         return store;
     }
 
-    /** via "app" | "web". ip는 웹만 (앱은 null — 로그인한 계정 제한이 맞다) */
+    /**
+     * via "app" | "web". ip는 웹만 (앱은 null — 로그인한 계정 제한이 맞다). 웹은 ClientIp.bucket으로 묶은 값.
+     * 계정 열쇠: 앱 "a:계정", 웹 "w:IP|계정" — 웹 실패가 그 계정의 앱 쿠폰을 막지 못하게 (287 §4)
+     */
     public CouponStore.Redeemed redeem(String account, String raw, String via, String ip) {
         long now = nowMs.getAsLong();
-        String accKey = "a:" + account;
+        String accKey = ip == null ? "a:" + account : "w:" + ip + "|" + account;
         String failKey = ip == null ? null : "f:" + ip;
         String reqKey = ip == null ? null : "r:" + ip;
         if (limiter.blocked(accKey, CouponLimiter.ACCOUNT_FAILS, now)

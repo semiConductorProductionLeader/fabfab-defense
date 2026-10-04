@@ -1,5 +1,6 @@
 package com.fabdefense.server.game;
 
+import com.fabdefense.server.econ.MatchLog;
 import tools.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -221,7 +222,7 @@ public final class Messages {
 
     private static int turnNumber(JsonNode m) throws BadRequest {
         int n = intField(m, "n");
-        if (n < 0) {
+        if (n < 0 || n > MatchLog.MAX_TURN) { // 287 §3-1 절대 상한
             throw new BadRequest("n");
         }
         return n;

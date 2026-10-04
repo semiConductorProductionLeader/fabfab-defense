@@ -87,9 +87,11 @@ func advance(_delta_sec: float) -> void:
 					if code == "MATCH_RESTRICTED":
 						fail_args = {"n": ceili(float(m.get("seconds", 0)) / 60.0)}
 					failed.emit(code)
-				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED" or code == "ROOM_CLOSED" or code == "DRAINING":
+				if code == "AUTH_FAILED" or code == "AUTH_REQUIRED" or code == "ROOM_CLOSED" or code == "DRAINING" \
+						or code == "RATE_LIMITED":
 					# 로그인 안 된 연결은 버린다: 다음 요청이 새 연결로 등록부터 (6b-2 최종 리뷰 I1).
 					# 드레인하는 노드의 연결도 버린다: 다시 만들 방·대기는 새 연결로 게이트웨이에서 (248 §8-1)
+					# 요청이 너무 잦아 서버가 닫는 연결(RATE_LIMITED, 287 §6)도 버린다
 					if code == "AUTH_FAILED":
 						accounts.clear()
 					conn.close()

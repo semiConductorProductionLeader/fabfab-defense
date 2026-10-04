@@ -295,6 +295,10 @@ func _poll() -> void:
 						accounts.clear()
 					_drop_connection()
 					return
+				if code == "RATE_LIMITED":
+					# 요청이 너무 잦아 서버가 연결을 닫는다 (287 §6): 끊김과 같게 — 다시 보낼 것은 남기고 간격을 늘린다
+					_fail()
+					return
 				# 오류에는 id가 없다: 막는 요청(보통 방금 보낸 것)을, 없으면 가장 먼저 보낸 것을 끝낸다
 				var bq := _finish(func(w: Dictionary) -> bool: return not w["parallel"])
 				if bq.is_empty():

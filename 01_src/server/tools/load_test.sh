@@ -53,7 +53,9 @@ else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 ENV_FILE=build/no-such.env "$JAVA" -jar "$JAR" --server.port="$PORT" \
-  --spring.datasource.url=jdbc:h2:mem:load --logging.level.com.fabdefense=WARN > "$OUT_DIR/server.log" 2>&1 &
+  --spring.datasource.url=jdbc:h2:mem:load --logging.level.com.fabdefense=WARN \
+  --game.max-connections-per-ip=0 --game.max-connections=0 --game.register-per-ip-hour=0 \
+  > "$OUT_DIR/server.log" 2>&1 &  # 한 기계에서 봇 수천 개: IP당 연결·등록 제한을 끈다 (287 §7)
 SPID=$!
 STATS="$OUT_DIR/server_stats.txt"
 : > "$STATS"

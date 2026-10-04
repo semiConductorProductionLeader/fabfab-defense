@@ -3,7 +3,6 @@ package com.fabdefense.server.econ;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
@@ -51,9 +50,6 @@ public final class RecordingCheck {
             return Checked.fail("turns");
         }
         MatchLog.View log = e.solo ? null : e.log.view();
-        if (log != null && log.overflow()) {
-            return Checked.fail("log overflow");
-        }
         List<List<Integer>> rows = new ArrayList<>(turns.size());
         Set<Long> seen = new HashSet<>();
         for (JsonNode row : turns) {
@@ -99,7 +95,7 @@ public final class RecordingCheck {
                 return "sender";
             }
         }
-        if (log != null && !cmds.equals(log.turns().get(p).get(t))) {
+        if (log != null && !same(cmds, log.at(p, t))) {
             return "differs from relay";
         }
         return null;
@@ -130,14 +126,25 @@ public final class RecordingCheck {
             have.add(((long) r.get(0) << 8) | (r.get(1) & 0xff));
         }
         for (int p = 0; p < MatchLog.SEATS; p++) {
-            for (Map.Entry<Integer, List<Integer>> en : log.turns().get(p).entrySet()) {
-                int t = en.getKey();
+            for (int t : log.turnsOf(p)) {
                 if (t < finalTurn && !have.contains(((long) t << 8) | p) && !log.droppedAt(p, t)) {
                     return "missing relayed input";
                 }
             }
         }
         return null;
+    }
+
+    private static boolean same(List<Integer> cmds, int[] relayed) {
+        if (relayed == null || relayed.length != cmds.size()) {
+            return false;
+        }
+        for (int i = 0; i < relayed.length; i++) {
+            if (cmds.get(i) != relayed[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<Integer> ints(JsonNode row) {

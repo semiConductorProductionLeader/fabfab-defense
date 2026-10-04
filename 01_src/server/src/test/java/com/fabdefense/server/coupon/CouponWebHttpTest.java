@@ -61,7 +61,7 @@ class CouponWebHttpTest {
         var again = post(j("{'account':'WEB0001','code':'WEBCODE1'}"), "203.0.113.1", ORIGIN);
         assertTrue(again.body().contains("\"code\":\"USED\""), again.body());
         var none = post(j("{'account':'NOBODY01','code':'WEBCODE1'}"), "203.0.113.1", ORIGIN);
-        assertTrue(none.body().contains("NO_ACCOUNT"), none.body());
+        assertTrue(none.body().contains("\"code\":\"NOT_FOUND\""), "없는 계정도 NOT_FOUND (287 §4): " + none.body());
 
         var evil = post(j("{'account':'WEB0001','code':'WEBCODE1'}"), "203.0.113.1", "https://evil.example");
         assertEquals(403, evil.statusCode(), "허용하지 않은 출처");

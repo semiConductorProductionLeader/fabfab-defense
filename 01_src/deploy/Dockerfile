@@ -35,7 +35,7 @@ ENV GODOT=/usr/local/bin/godot \
     ECON_CLIENTDIR=/app/client \
     ECON_DATADIR=/app/client/data \
     SPRING_PROFILES_ACTIVE=prod \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50"
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=40s CMD curl -fs http://127.0.0.1:8080/healthz || exit 1
 ENTRYPOINT ["java", "-jar", "/app/server.jar"]

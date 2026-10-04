@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongSupplier;
 
 /**
  * 한 판의 두 자리. 입력·해시를 두 자리 모두에게 릴레이하고 나가기·끊김·재접속을 처리한다 (구현사항 25 §3, 27 §3).
@@ -18,6 +19,8 @@ public class Match {
     public static final int SEATS = 2;
     /** 돌아오는 중인 자리에 모아 둘 릴레이 최대 수 (60초 × 20턴 × 2명 ≈ 2400) */
     public static final int MAX_BUFFERED = 5000;
+    /** 시간 상한 여유 턴 (287 §3-1): 입력 지연 최대 10턴 + 늦게 닿는 몫, 10초 */
+    public static final int TURN_SLACK = 200;
 
     public enum SeatState { CONNECTED, DISCONNECTED, REJOINING, GONE }
 
@@ -44,6 +47,10 @@ public class Match {
     private final int[] rejoinNo = new int[SEATS];
     /** 잠금을 푼 뒤 닫을 연결 */
     private final List<Client> closing = new ArrayList<>();
+    /** 턴 시간 상한 (287 §3-1): 판 시작 ms·턴 최소 ms(0 = 끔)·시계 */
+    private long startedMs;
+    private long minTurnMs;
+    private LongSupplier clock = System::currentTimeMillis;
 
     public Match(String id, Client[] seats, String version, String[] tokens, int delay, Timers timers,
             long reconnectWaitMs, MatchLog log) {
@@ -59,6 +66,17 @@ public class Match {
 
     public String id() {
         return id;
+    }
+
+    /** 턴 번호 시간 상한을 켠다: n ≤ (지금 − 시작) / minTurnMs + TURN_SLACK. minTurnMs 0이면 끔 */
+    public synchronized void boundTurns(long startedMs, long minTurnMs, LongSupplier clock) {
+        this.startedMs = startedMs;
+        this.minTurnMs = minTurnMs;
+        this.clock = clock;
+    }
+
+    private boolean tooEarly(int n) {
+        return minTurnMs > 0 && n > (clock.getAsLong() - startedMs) / minTurnMs + TURN_SLACK;
     }
 
     public synchronized SeatState state(int seat) {
@@ -77,13 +95,24 @@ public class Match {
         if (clients[seat] != from || state[seat] != SeatState.CONNECTED) {
             return;
         }
+        int n = (Integer) body.get("n");
+        if (tooEarly(n)) {
+            return; // 판 시간보다 앞선 턴: 나르지도 적지도 않는다 (287 §3-1)
+        }
+        boolean empty = false;
         if ("turn".equals(body.get("t"))) {
-            sentTurn[seat] = true;
             @SuppressWarnings("unchecked")
             List<Integer> cmds = (List<Integer>) body.get("c");
-            log.add(seat, (Integer) body.get("n"), cmds);
+            MatchLog.Add r = log.add(seat, n, cmds);
+            if (r == MatchLog.Add.REJECT) {
+                return; // 같은 턴 두 번째: 두 기기도 처음 것만 쓴다 (287 §3-2)
+            }
+            empty = r == MatchLog.Add.TRUNCATED; // 정수 한도를 넘음: 빈 입력으로 (287 §3-3)
+            sentTurn[seat] = true;
         } else if ("hash".equals(body.get("t"))) {
-            log.hash(seat, (Integer) body.get("n"), (Long) body.get("h")); // 224 §3-4
+            if (!log.hash(seat, n, (Long) body.get("h"))) { // 224 §3-4
+                return;
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("t", body.get("t"));
@@ -93,6 +122,9 @@ public class Match {
                 out.put(k, v);
             }
         });
+        if (empty) {
+            out.put("c", List.of());
+        }
         for (int s = 0; s < SEATS; s++) {
             if (state[s] == SeatState.CONNECTED) {
                 send(s, out);

@@ -3,7 +3,7 @@
 #  1) 서버 healthz (직접 18080, Caddy 18443 — 내부 인증서라 -k)
 #  2) Caddy가 /admin을 막는다 (404)
 #  3) 릴레이 부하 테스트 몇 판 (--url ws://127.0.0.1:18080/ws)
-#  4) 같은 녹화를 맥 Godot과 컨테이너(리눅스) Godot으로 재생 → 결과(outcome·wave·final_hash) 같음
+#  4) 같은 녹화를 맥 Godot과 컨테이너(리눅스) Godot으로 재생 → 결과(outcome·wave·final_hash) 같음 (읽기 전용 컨테이너, 287 §5)
 set -uo pipefail
 cd "$(dirname "$0")"
 DEPLOY_DIR=$(pwd)
@@ -43,8 +43,10 @@ REC="$WORK/rec.json"
 "$GODOT" --headless --path "$CLIENT_DIR" -s res://tools/make_load_recording.gd -- "$REC" >/dev/null 2>&1
 key() { grep VERIFY_RESULT | head -1 | python3 -c 'import json,sys; d=json.loads(sys.stdin.read().split(" ",1)[1]); print(d["outcome"], d["wave"], d["final_hash"], d["data_hash"])'; }
 mac=$("$GODOT" --headless --path "$CLIENT_DIR" -s res://tools/verify_replay.gd -- "$REC" 2>/dev/null | key)
-"${DC[@]}" cp "$REC" server:/tmp/rec.json >/dev/null
+# 서버는 읽기 전용 + tmpfs /tmp (287 §5) — docker cp는 tmpfs에 넣지 못하니 표준 입력으로 넣는다
+"${DC[@]}" exec -T server sh -c 'cat > /tmp/rec.json' < "$REC"
 lin=$("${DC[@]}" exec -T server godot --headless --path /app/client -s res://tools/verify_replay.gd -- /tmp/rec.json 2>/dev/null | key)
+check "서버 컨테이너 읽기 전용" "$("${DC[@]}" exec -T server sh -c 'touch /app/x 2>/dev/null && echo rw || echo ro')" "ro"
 echo "재생 결과 맥: $mac / 컨테이너: $lin"
 if [ -n "$mac" ]; then check "맥·리눅스 재생 결과 같음" "$lin" "$mac"; else echo "실패: 맥 재생"; fail=1; fi
 

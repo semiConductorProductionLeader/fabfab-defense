@@ -1,10 +1,9 @@
 package com.fabdefense.server.coupon;
 
+import com.fabdefense.server.ops.ClientIp;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -26,7 +25,6 @@ public class CouponWebController {
     public static final String PATH = "/coupon/redeem";
     static final int MAX_BODY = 1024;
     static final Pattern ACCOUNT = Pattern.compile("[A-Za-z0-9]{1,16}");
-    private static final Pattern NUMERIC = Pattern.compile("[0-9a-fA-F:.]+");
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private final Coupons coupons;
@@ -66,12 +64,12 @@ public class CouponWebController {
         if (!ACCOUNT.matcher(account).matches() || code.isEmpty() || code.length() > CouponCodes.MAX_RAW) {
             return bad();
         }
-        CouponStore.Redeemed r = coupons.redeem(account, code, "web", clientIp(req));
+        CouponStore.Redeemed r = coupons.redeem(account, code, "web", ClientIp.bucket(clientIp(req)));
         if (r.code() == CouponStore.Code.OK) {
             return ResponseEntity.ok(Map.of("ok", true));
         }
         HttpStatus st = r.code() == CouponStore.Code.TOO_MANY ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.OK;
-        return ResponseEntity.status(st).body(fail(r.code().name()));
+        return ResponseEntity.status(st).body(fail(webCode(r.code())));
     }
 
     private static ResponseEntity<Map<String, Object>> bad() {
@@ -85,37 +83,17 @@ public class CouponWebController {
         return m;
     }
 
-    /**
-     * 시도 제한에 쓰는 IP (280 §3-6): 받은 주소가 루프백·사설 대역(게이트웨이·한 대 구성의 Caddy)이면 X-Forwarded-For의 마지막 값
-     * (Caddy가 본 주소), 아니면 받은 주소. server.forward-headers-strategy는 끈 채로 둔다 (AdminGuard)
-     */
-    static String clientIp(HttpServletRequest req) {
-        String remote = req.getRemoteAddr();
-        if (remote == null) {
-            return "?";
-        }
-        if (proxy(remote)) {
-            String xff = req.getHeader("X-Forwarded-For");
-            if (xff != null && !xff.isBlank()) {
-                String last = xff.substring(xff.lastIndexOf(',') + 1).strip();
-                if (!last.isEmpty() && last.length() <= 45 && NUMERIC.matcher(last).matches()) {
-                    return last;
-                }
-            }
-        }
-        return remote;
+    /** 웹 답: 없는 계정도 없는 코드와 같게 — 계정 ID가 있는지 알아볼 수 없게 (287 §4) */
+    static String webCode(CouponStore.Code c) {
+        return c == CouponStore.Code.NO_ACCOUNT ? CouponStore.Code.NOT_FOUND.name() : c.name();
     }
 
-    private static boolean proxy(String addr) {
-        if (!NUMERIC.matcher(addr).matches()) {
-            return false;
-        }
-        try {
-            InetAddress a = InetAddress.getByName(addr);
-            return a.isLoopbackAddress() || a.isSiteLocalAddress();
-        } catch (UnknownHostException e) {
-            return false;
-        }
+    /**
+     * 시도 제한에 쓰는 IP (280 §3-6, 규칙은 ClientIp 한 곳): 받은 주소가 루프백·사설 대역이면 X-Forwarded-For의 마지막 값,
+     * 아니면 받은 주소. server.forward-headers-strategy는 끈 채로 둔다 (AdminGuard)
+     */
+    static String clientIp(HttpServletRequest req) {
+        return ClientIp.resolve(req.getRemoteAddr(), req.getHeader("X-Forwarded-For"));
     }
 
     /** 너무 크면 null */

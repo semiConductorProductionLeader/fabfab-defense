@@ -39,7 +39,7 @@ class MatchTest {
         assertEquals(List.of(2, 0, 0, 1, 0), b.last("turn").get("c"));
     }
 
-    /** 37 §4: 릴레이한 turn은 기록에 (빈 입력 없음·같은 턴은 처음 것만) */
+    /** 37 §4·287 §3-2: 릴레이한 turn은 기록에 (빈 입력 없음), 같은 턴 두 번째는 나르지도 적지도 않는다 */
     @Test
     void relayedTurnsAreLogged() throws Exception {
         m.relay(0, a, Messages.turn(j("{'t':'turn','n':7,'c':[2,0,0,1,0]}")));
@@ -47,9 +47,43 @@ class MatchTest {
         m.relay(1, b, Messages.turn(j("{'t':'turn','n':8,'c':[]}")));
         m.relay(1, new FakeClient(), Messages.turn(j("{'t':'turn','n':9,'c':[2,1,0,1,0]}")));
         MatchLog.View v = log.view();
-        assertEquals(Map.of(7, List.of(2, 0, 0, 1, 0)), v.turns().get(0));
-        assertEquals(Map.of(), v.turns().get(1), "빈 입력·남의 연결은 기록하지 않는다");
+        assertArrayEquals(new int[] {2, 0, 0, 1, 0}, v.at(0, 7));
+        assertNull(v.at(1, 8), "빈 입력은 적지 않는다");
+        assertNull(v.at(1, 9), "남의 연결은 기록하지 않는다");
+        assertEquals(1, b.of("turn").stream().filter(t -> t.get("n").equals(7)).count(), "두 번째는 나르지 않는다");
         assertFalse(v.dropped()[0] || v.dropped()[1]);
+    }
+
+    /** 287 §3-1: 판 시간보다 앞선 턴은 나르지도 적지도 않는다 */
+    @Test
+    void turnsAheadOfMatchTimeAreDropped() throws Exception {
+        long[] now = {1_000_000};
+        m.boundTurns(now[0], 45, () -> now[0]);
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':" + Match.TURN_SLACK + ",'c':[2,0,0,1,0]}")));
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':" + (Match.TURN_SLACK + 1) + ",'c':[2,0,0,1,0]}")));
+        m.relay(0, a, Messages.hash(j("{'t':'hash','n':" + (Match.TURN_SLACK + 1) + ",'h':1}")));
+        assertEquals(1, b.of("turn").size());
+        assertEquals(0, b.of("hash").size());
+        assertNull(log.view().at(0, Match.TURN_SLACK + 1));
+        now[0] += 45;
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':" + (Match.TURN_SLACK + 1) + ",'c':[2,0,0,1,0]}")));
+        assertEquals(2, b.of("turn").size(), "시간이 지나면 받는다 (버린 턴은 받은 턴이 아니다)");
+    }
+
+    /** 287 §3-3: 자리 정수 한도를 넘는 턴은 빈 입력으로 나른다 (두 기기도 빈 것을 실행 → 기록과 같다) */
+    @Test
+    void overBudgetTurnIsRelayedEmpty() throws Exception {
+        StringBuilder c = new StringBuilder();
+        for (int i = 0; i < 32; i++) {
+            c.append(i == 0 ? "" : ",").append("1,0,0,1,0");
+        }
+        int n = 0;
+        while (log.add(0, n, List.of(1, 0, 0, 1, 0)) == MatchLog.Add.KEEP) {
+            n++;
+        }
+        m.relay(0, a, Messages.turn(j("{'t':'turn','n':" + (n + 1) + ",'c':[" + c + "]}")));
+        assertEquals(List.of(), b.last("turn").get("c"));
+        assertNull(log.view().at(0, n + 1));
     }
 
     @Test

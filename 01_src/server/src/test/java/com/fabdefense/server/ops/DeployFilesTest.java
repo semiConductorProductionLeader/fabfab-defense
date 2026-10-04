@@ -242,4 +242,56 @@ class DeployFilesTest {
         assertTrue(env.contains("NEW_DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require"));
         assertTrue(env.contains("#  DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require"));
     }
+
+    /** 287 §5-1: compose 셋의 모든 서비스에 로그 회전·권한 없음·프로세스·메모리 한도, server·caddy는 읽기 전용 + tmpfs */
+    @Test
+    @SuppressWarnings("unchecked")
+    void composeServicesAreHardened() throws Exception {
+        int seen = 0;
+        for (String f : List.of("node/compose.yaml", "gateway/compose.yaml", "compose.prod.yaml")) {
+            Map<String, Object> c = (Map<String, Object>) new Yaml().load(read(DEPLOY.resolve(f)));
+            Map<String, Object> services = map(c, "services");
+            for (Map.Entry<String, Object> e : services.entrySet()) {
+                String where = f + " " + e.getKey();
+                Map<String, Object> s = (Map<String, Object>) e.getValue();
+                Map<String, Object> logging = map(s, "logging");
+                assertEquals("json-file", logging.get("driver"), where);
+                assertEquals(Map.of("max-size", "10m", "max-file", "5"), logging.get("options"), where);
+                assertEquals(List.of("no-new-privileges:true"), s.get("security_opt"), where);
+                assertEquals(List.of("ALL"), s.get("cap_drop"), where);
+                assertTrue(s.get("pids_limit") instanceof Integer, where);
+                assertTrue(String.valueOf(s.get("mem_limit")).matches("\\$\\{[A-Z_]+_MEM_LIMIT:-[0-9]+m}"), where);
+                switch (e.getKey()) {
+                    case "server" -> {
+                        assertNull(s.get("cap_add"), where);
+                        assertEquals(true, s.get("read_only"), where);
+                        List<String> tmpfs = (List<String>) s.get("tmpfs");
+                        assertTrue(tmpfs.stream().anyMatch(t -> t.startsWith("/tmp:")), where);
+                        assertTrue(tmpfs.stream().anyMatch(t -> t.startsWith("/home/fab:")), "Godot 사용자 폴더 " + where);
+                        assertEquals("${SERVER_MEM_LIMIT:-1400m}", s.get("mem_limit"), where);
+                    }
+                    case "caddy" -> {
+                        assertEquals(List.of("NET_BIND_SERVICE"), s.get("cap_add"), where);
+                        assertEquals(true, s.get("read_only"), where);
+                    }
+                    case "db" -> assertEquals(List.of("CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"),
+                            s.get("cap_add"), where);
+                    default -> fail("모르는 서비스 " + where);
+                }
+                seen++;
+            }
+        }
+        assertEquals(6, seen);
+        String docker = read(DEPLOY.resolve("Dockerfile"));
+        assertTrue(docker.contains("JAVA_TOOL_OPTIONS=\"-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError\""));
+    }
+
+    /** 287 §5-2: 운영 설정은 X-Forwarded-*를 믿지 않는다 (AdminGuard 루프백 검사·IP 제한) */
+    @Test
+    @SuppressWarnings("unchecked")
+    void prodIgnoresForwardedHeaders() throws Exception {
+        Map<String, Object> prod = (Map<String, Object>) new Yaml()
+                .load(read(ROOT.resolve("01_src/server/src/main/resources/application-prod.yml")));
+        assertEquals("none", map(prod, "server").get("forward-headers-strategy"));
+    }
 }

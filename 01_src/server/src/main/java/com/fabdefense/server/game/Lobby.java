@@ -5,6 +5,7 @@ import com.fabdefense.server.auth.SocialLogin;
 import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.MatchLog;
 import com.fabdefense.server.econ.MetaOp;
+import com.fabdefense.server.ops.WindowLimiter;
 import com.fabdefense.server.telemetry.PlayEvents;
 import tools.jackson.databind.JsonNode;
 import java.util.ArrayDeque;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +52,11 @@ public class Lobby {
         String ticket;
         /** hello의 route: redirect를 알아듣는다 (248 §5-2) */
         volatile boolean route;
+        /** 토큰 통 (287 §2-1): turn·hash / 그 밖. 제한이 꺼졌으면 null */
+        TokenBucket relayBucket;
+        TokenBucket requestBucket;
+        /** 이 연결에서 register를 했나 (287 §2-2, hello 뒤에도 남는다) */
+        boolean registered;
     }
 
     /** ticket: DB 대기표 (여러 노드 모드 랜덤 대기만), hop: 이 요청이 옮겨 온 수 */
@@ -96,6 +103,16 @@ public class Lobby {
     private final ConcurrentLinkedQueue<Runnable> dbLater = new ConcurrentLinkedQueue<>();
     /** 플레이 기록 받기 (262 §4-2). 없으면 welcome에 깃발이 없고 events는 OFF */
     private volatile PlayEvents telemetry;
+    /** 토큰 통·닉네임·등록 제한·턴 시간 상한의 시계 (테스트가 돌린다) */
+    private volatile LongSupplier clock = System::currentTimeMillis;
+    /** 턴 시간 상한의 턴 최소 ms (287 §3-1, econ.min-turn-ms). 0이면 끔 */
+    private volatile long relayMinTurnMs;
+    /** IP당 등록 수 (287 §2-2, 1시간 창) */
+    private final WindowLimiter registerLimiter;
+    /** 계정 → 마지막 닉네임 바꾸기 시도 ms (287 §2-3) */
+    private final Map<String, Long> nicknameAt = new ConcurrentHashMap<>();
+    static final long REGISTER_WINDOW_MS = 3_600_000L;
+    static final int LIMIT_KEYS = 50_000;
 
     public Lobby(GameProperties props, RandomGenerator rng, Timers timers, Accounts accounts, Economy economy) {
         this(props, rng, timers, accounts, economy, null);
@@ -120,10 +137,91 @@ public class Lobby {
         this.timers = timers;
         this.accounts = accounts;
         this.economy = economy;
+        this.registerLimiter = new WindowLimiter(REGISTER_WINDOW_MS, LIMIT_KEYS, props.registerPerIpHour());
         if (economy != null) {
             economy.onProfilePush(this::pushProfile);
         }
         refreshNode(false);
+    }
+
+    /** 시계를 바꾼다 (테스트) */
+    public void setClock(LongSupplier clock) {
+        this.clock = clock;
+    }
+
+    /** 턴 시간 상한을 켠다 (WsConfig: econ.min-turn-ms — 판 결과 검사와 한 설정, 287 §3-1). 0이면 끔 */
+    public void setRelayMinTurnMs(long minTurnMs) {
+        this.relayMinTurnMs = minTurnMs;
+    }
+
+    /** 이 연결이 올바른 hello를 했나 (287 §1-2: 5초 안에 없으면 소켓이 닫는다) */
+    public boolean greeted(Client c) {
+        State st = clients.get(c);
+        return st != null && st.version != null;
+    }
+
+    /** 큰 메시지(1M)를 받아도 되는 연결: 로그인했거나 판 자리가 있음 (287 §1-1). 아니면 16K */
+    public boolean trusted(Client c) {
+        State st = clients.get(c);
+        return st != null && (st.account != null || st.match != null);
+    }
+
+    /** JSON이 아닌 메시지: 그 밖 통에서 하나 쓰고 BAD_REQUEST (287 §2-1) */
+    public void handleInvalid(Client c) {
+        State st = clients.computeIfAbsent(c, k -> new State());
+        if (!take(st, false)) {
+            rateLimited(c);
+            return;
+        }
+        c.send(Messages.error("BAD_REQUEST"));
+    }
+
+    /** 통에서 하나. 제한이 꺼졌으면 늘 true */
+    private boolean take(State st, boolean relay) {
+        double rate = relay ? props.relayRate() : props.requestRate();
+        int burst = relay ? props.relayBurst() : props.requestBurst();
+        if (rate <= 0 || burst <= 0) {
+            return true;
+        }
+        long now = clock.getAsLong();
+        TokenBucket b;
+        synchronized (st) {
+            b = relay ? st.relayBucket : st.requestBucket;
+            if (b == null) {
+                b = new TokenBucket(rate, burst, now);
+                if (relay) {
+                    st.relayBucket = b;
+                } else {
+                    st.requestBucket = b;
+                }
+            }
+        }
+        return b.take(now);
+    }
+
+    /** 요청이 너무 잦음 (287 §2-1·§2-2): 알리고 1008로 닫는다. 닫힘은 소켓이 disconnected로 넘긴다 */
+    private void rateLimited(Client c) {
+        log.info("rate limited connection closed");
+        c.send(Messages.error("RATE_LIMITED"));
+        c.close(1008, "rate limited");
+    }
+
+    /** 닉네임 바꾸기 5초 (287 §2-3): 너무 이르면 true (그 시도는 세지 않는다) */
+    private boolean nicknameTooSoon(String account) {
+        long cool = props.nicknameCooldownMs();
+        if (cool <= 0) {
+            return false;
+        }
+        long now = clock.getAsLong();
+        Long last = nicknameAt.get(account);
+        if (last != null && now - last < cool) {
+            return true;
+        }
+        if (nicknameAt.size() >= LIMIT_KEYS) {
+            nicknameAt.values().removeIf(t -> now - t >= cool);
+        }
+        nicknameAt.put(account, now);
+        return false;
     }
 
     /** 플레이 기록 받기를 붙인다 (WsConfig). 꺼진 것이면 붙이지 않은 것과 같다 */
@@ -146,6 +244,12 @@ public class Lobby {
 
     public void handle(Client c, JsonNode m) {
         State st = clients.computeIfAbsent(c, k -> new State());
+        JsonNode tn = m == null ? null : m.get("t");
+        String raw = tn != null && tn.isString() ? tn.asString() : "";
+        if (!take(st, raw.equals("turn") || raw.equals("hash"))) {
+            rateLimited(c); // 처리하지 않는다 (287 §2-1)
+            return;
+        }
         boolean relay = false;
         try {
             String t = Messages.type(m);
@@ -165,7 +269,11 @@ public class Lobby {
                 case "meta" -> {
                     MetaOp op = MetaOp.parse(m);
                     if (loggedIn(c, st)) {
-                        economy.meta(c, st.account, st.version, op);
+                        if (op.op().equals("nickname") && nicknameTooSoon(st.account)) {
+                            c.send(Messages.msg("meta_result", "id", op.id(), "ok", false, "code", "TOO_SOON"));
+                        } else {
+                            economy.meta(c, st.account, st.version, op);
+                        }
                     }
                 }
                 case "find_random" -> findRandom(c, st, Messages.difficulty(m), Messages.ticket(m), Messages.hop(m));
@@ -297,9 +405,16 @@ public class Lobby {
     }
 
     private void register(Client c, State st) throws BadRequest {
-        if (st.version == null || st.account != null) {
-            throw new BadRequest("register");
+        if (st.version == null || st.account != null || st.registered) {
+            throw new BadRequest("register"); // 연결당 한 번 (287 §2-2)
         }
+        String ip = c.ip();
+        int perIp = props.registerPerIpHour();
+        if (ip != null && perIp > 0 && !registerLimiter.tryCount(ip, perIp, clock.getAsLong())) {
+            rateLimited(c);
+            return;
+        }
+        st.registered = true;
         Accounts.Credentials cr = accounts.register();
         st.account = cr.accountId();
         c.send(Messages.msg("registered", "account_id", cr.accountId(), "secret", cr.secret()));
@@ -1052,6 +1167,7 @@ public class Lobby {
         MatchLog matchLog = new MatchLog();
         Match match = new Match(id, cs, seats.get(0).version(), tokens, delay, timers, props.reconnectWaitMs(),
                 matchLog);
+        match.boundTurns(clock.getAsLong(), relayMinTurnMs, clock);
         matches.put(id, match);
         Map<String, Object> config = config(seats, difficulty);
         // 272 §3-3: 닉네임은 config 밖 (녹화·재생 검증에 들어가지 않게)

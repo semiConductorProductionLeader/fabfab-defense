@@ -56,8 +56,12 @@ import org.springframework.web.socket.server.standard.ServletServerContainerFact
 public class WsConfig implements WebSocketConfigurer {
     /** 재접속 스냅샷(녹화 전체)이 가장 크다 (27 §3). 받기 버퍼보다 크면 조각으로 받아 잇는다 (209) */
     public static final int MAX_MESSAGE_BYTES = 1024 * 1024;
-    /** 받기 버퍼 — Tomcat이 연결마다 미리 잡는다 (글자 수, char라 ×2바이트). 평소 메시지·녹화 대부분이 한 번에 들어가는 크기 (209 §2) */
-    public static final int RECEIVE_BUFFER_BYTES = 64 * 1024;
+    /** 받기 버퍼 — Tomcat이 연결마다 미리 잡는다 (글자 수, char라 ×2바이트). 평소 메시지는 한 번에, 큰 것은 조각으로 (209 §2, 287 §1-1) */
+    public static final int RECEIVE_BUFFER_BYTES = 8192;
+    /** 믿지 않는 연결(로그인 전·판 자리 없음)의 최대 메시지 (287 §1-1) */
+    public static final int SMALL_MESSAGE_CHARS = 16 * 1024;
+    /** 노드 전체에서 조각으로 모으는 중인 글자 수 한도 (287 §1-1) */
+    public static final long ASSEMBLY_BUDGET_CHARS = 32L * 1024 * 1024;
 
     private static final Logger log = LoggerFactory.getLogger(WsConfig.class);
 
@@ -210,6 +214,7 @@ public class WsConfig implements WebSocketConfigurer {
         }
         Lobby lobby = new Lobby(props, new SecureRandom(), timers(), accounts(), economy(), socialLogin(), cl);
         lobby.setTelemetry(playEvents());
+        lobby.setRelayMinTurnMs(econ.minTurnMs()); // 판 결과 검사와 한 설정 (287 §3-1)
         return lobby;
     }
 
@@ -245,7 +250,14 @@ public class WsConfig implements WebSocketConfigurer {
 
     @Bean
     public GameSocketHandler gameSocketHandler() {
-        return new GameSocketHandler(lobby(), JsonMapper.builder().build(), timers(), props.rttPingMs());
+        return new GameSocketHandler(lobby(), JsonMapper.builder().build(), timers(), props.rttPingMs(),
+                props.helloTimeoutMs(), connectionLimiter(), ASSEMBLY_BUDGET_CHARS);
+    }
+
+    /** 동시 연결 수 (287 §1-3) */
+    @Bean
+    public ConnectionLimiter connectionLimiter() {
+        return new ConnectionLimiter(props.maxConnectionsPerIp(), props.maxConnections());
     }
 
     @Bean
@@ -259,7 +271,7 @@ public class WsConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(gameSocketHandler(), "/ws", NodePathInterceptor.PREFIX + "*")
-                .addInterceptors(new NodePathInterceptor(lobby().nodeId()))
+                .addInterceptors(new NodePathInterceptor(lobby().nodeId()), new ConnectionGate(connectionLimiter()))
                 .setAllowedOriginPatterns("*");
     }
 }

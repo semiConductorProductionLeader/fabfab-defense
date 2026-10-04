@@ -177,6 +177,8 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
   ```
 - **정식 출시 뒤**: 노드마다 `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → 배포.
 - **드레인만 풀기** (배포가 드레인을 남겼을 때): `./drain.sh DELETE`.
+- **컨테이너 한도** (287 §5): 모든 서비스가 권한 없음(`cap_drop: ALL`, `no-new-privileges`)·프로세스 수·메모리 한도·로그 회전(10MB × 5)으로 돈다. 서버·Caddy는 읽기 전용 파일 시스템이고 쓰는 곳은 tmpfs(`/tmp`, 서버 `/home/fab`)뿐이다 — 컨테이너 안에 파일을 남기지 않는다. 메모리 한도는 `.env`의 `SERVER_MEM_LIMIT`(기본 1400m, 4GB 노드 3200m)·`DB_MEM_LIMIT`(512m)·`CADDY_MEM_LIMIT`(한 대 256m, 게이트웨이 512m). 서버가 힙을 넘으면 곧바로 끝나고(`ExitOnOutOfMemoryError`) `restart`가 다시 띄운다 — `docker compose ps`의 재시작 수·`docker inspect --format '{{.State.OOMKilled}}'`로 본다.
+- **연결·요청 제한** (287 §1·§2): IP당 연결 64·노드 4000, 연결마다 초당 메시지(릴레이 40·그 밖 5), IP당 등록 시간당 60. 넘으면 로그 `rate limited connection closed`. 바꾸려면 `.env`에 `GAME_MAX_CONNECTIONS_PER_IP`·`GAME_MAX_CONNECTIONS`·`GAME_REQUEST_RATE`·`GAME_REGISTER_PER_IP_HOUR` 등 (0 = 끔).
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.
 
 ## 8. 관리형 DB로 바꾸기 (276 — 노드 안 컨테이너 DB → Lightsail 관리형 PostgreSQL, 빈 DB로 시작)
@@ -241,6 +243,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
      scp -3 -F ~/.ssh/fab_config 'fab-n1:fab/node/secrets/*' fab-n2:fab/node/secrets/
      ```
    - n2에서 `.env`의 **`NODE_ID=n2`, `NODE_BIND=<n2 사설 IP>`** 만 고친다 (`nano`, `chmod 600 .env`, `chmod 644 secrets/*`). `DB_*`는 n1과 같은 관리형 값, `COMPOSE_PROFILES` 줄이 없는지 본다.
+   - **`SERVER_MEM_LIMIT=3200m`** 줄을 더한다 (287 §5: 서버 컨테이너 메모리 한도 — 기본 1400m은 2GB 노드 + DB 컨테이너 몫. 힙은 그 50%).
    - 구글 무효 구매 조회는 `n2`에서 켠다 (`IAP_GOOGLE_VOIDED_POLL_MS` 그대로) — `n1`을 곧 뺀다. 겹치는 동안 두 노드가 같은 구매를 보더라도 회수는 한 번만 된다 (조건부 저장, 276 §5).
 3. **GitHub 비밀값:** `DEPLOY_NODES="n1=<n1 사설 IP> n2=<n2 사설 IP>"`, `DEPLOY_KNOWN_HOSTS`에 n2 줄.
 4. **배포:** Actions → Deploy → Run workflow → 게이트웨이가 n1·n2 목록으로 다시 읽고(열린 판은 그대로), n1·n2 차례로 새 이미지. 확인: `curl https://api.<도메인>/healthz`, 노드 n2 안에서 `./drain.sh GET`, 밖에서 `/ws/n/n2` 악수는 배포 로그의 `게이트웨이 → n2 악수 101`.

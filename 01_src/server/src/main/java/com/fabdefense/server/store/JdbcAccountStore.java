@@ -18,6 +18,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class JdbcAccountStore implements AccountStore {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
+    /** 만료 auth_pending 줄 지우기 간격 (287 §2-4) */
+    public static final long AUTH_PURGE_MS = 60_000;
+    /** 지난 지우기 (put의 now 시계) */
+    private volatile long lastAuthPurge = Long.MIN_VALUE / 2;
 
     public JdbcAccountStore(DataSource ds) {
         this.jdbc = new JdbcTemplate(ds);
@@ -78,6 +82,9 @@ public final class JdbcAccountStore implements AccountStore {
         jdbc.execute("CREATE TABLE IF NOT EXISTS auth_pending ("
                 + "kind VARCHAR(8) NOT NULL, account_id VARCHAR(16) NOT NULL, val VARCHAR(64) NOT NULL, "
                 + "target VARCHAR(16), expires_at BIGINT NOT NULL, PRIMARY KEY (kind, account_id))");
+        // 만료 줄 지우기·계정 삭제의 target 찾기가 표 전체를 훑지 않게 (287 §2-4)
+        jdbc.execute("CREATE INDEX IF NOT EXISTS auth_pending_expires ON auth_pending (expires_at)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS auth_pending_target ON auth_pending (target)");
         // 플레이 기록 (262 §4-1): 계정 삭제가 지우므로 여기서도 만든다
         PlayEventStore.createSchema(jdbc);
         // 광고 확인 기록 (264 §7-3): 계정 삭제가 지우므로 여기서도 만든다
@@ -377,7 +384,10 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public void putAuthPending(String kind, String account, String value, String target, long expiresAt, long now) {
-        jdbc.update("DELETE FROM auth_pending WHERE expires_at < ?", now);
+        if (now - lastAuthPurge >= AUTH_PURGE_MS) {
+            lastAuthPurge = now; // 노드마다 1분에 한 번 (287 §2-4) — 읽는 쪽이 만료를 보므로 늦게 지워도 된다
+            jdbc.update("DELETE FROM auth_pending WHERE expires_at < ?", now);
+        }
         for (int attempt = 0; ; attempt++) {
             try {
                 tx.executeWithoutResult(st -> {
