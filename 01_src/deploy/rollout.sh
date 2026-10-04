@@ -188,7 +188,12 @@ cat .env.new > .env && rm -f .env.new
 NODES=\"\$GNODES\" ./gen_nodes.sh
 if [ -n \"\$(docker compose ps -q --status running caddy)\" ]; then
   docker compose up -d
-  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+  # compose 설정이 바뀌면 up -d가 컨테이너를 새로 만든다 → 관리 API(:2019)가 뜰 때까지 다시 시도
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile && break
+    [ \$i = 10 ] && exit 1
+    sleep 2
+  done
   echo '  다시 읽음'
 else
   docker compose up -d
