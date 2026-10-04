@@ -180,4 +180,17 @@ class CouponStoreTest {
         assertEquals(true, l.get(0).active());
         assertEquals("memo", l.get(1).memo());
     }
+
+    @Test
+    void webFailuresDoNotBlockAppForThatAccount() { // 287 §4: 웹 실패 열쇠는 IP+계정, 앱은 계정
+        make("APPOK123", NOW - 10, 0, 0);
+        long[] now = {NOW * 1000};
+        Coupons c = new Coupons(store, new CouponLimiter(), () -> now[0]);
+        for (int i = 0; i < CouponLimiter.ACCOUNT_FAILS; i++) {
+            assertEquals(Code.NOT_FOUND, c.redeem(acc(5), "WRONG" + i + "XX", "web", "198.51.100.1").code());
+        }
+        assertEquals(Code.TOO_MANY, c.redeem(acc(5), "WRONGZZZ", "web", "198.51.100.1").code(), "그 IP+계정은 막힘");
+        assertEquals(Code.NOT_FOUND, c.redeem(acc(5), "WRONGYYY", "web", "198.51.100.2").code(), "다른 IP는 따로");
+        assertEquals(Code.OK, c.redeem(acc(5), "APPOK123", "app", null).code(), "남이 웹에서 틀려도 앱 쿠폰은 된다");
+    }
 }

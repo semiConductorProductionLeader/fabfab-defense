@@ -592,7 +592,7 @@ class LobbyTest {
         assertFalse(e.solo);
         assertEquals(a.last("matched").get("config"), e.config);
         lobby.handle(b, j("{'t':'turn','n':4,'c':[1,1,0,0,0]}"));
-        assertEquals(List.of(1, 1, 0, 0, 0), e.log.view().turns().get(1).get(4));
+        assertArrayEquals(new int[] {1, 1, 0, 0, 0}, e.log.view().at(1, 4));
     }
 
     @Test

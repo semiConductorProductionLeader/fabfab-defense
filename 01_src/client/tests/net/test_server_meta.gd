@@ -201,6 +201,28 @@ func test_auth_failed_keeps_plain_request_queued() -> void:
 	assert_eq(_types(_conn()), ["hello", "register", "meta"])
 
 
+## 287 §6: 요청이 너무 잦아 서버가 닫는다 — 끊김과 같게 (연결 버림·간격 늘림, 다시 보낼 것은 남김)
+func test_rate_limited_drops_connection_like_offline() -> void:
+	_boot()
+	sm.request("unit_upgrade", {"unit": "a"}, _cb)
+	sm.advance(0.016)
+	var first := _conn()
+	_conn().push({"t": "error", "code": "RATE_LIMITED"})
+	sm.advance(0.016)
+	assert_true(first.is_closed(), "연결을 버린다")
+	assert_eq(calls.size(), 1)
+	assert_eq(calls[0][0], false)
+	assert_eq(calls[0][1]["code"], "OFFLINE", "사람이 누른 요청은 연결 못 함으로 끝난다")
+	assert_eq(calls[0][1].get("reason"), "RATE_LIMITED", "까닭을 붙인다 (로비 알림)")
+	var n := conns.size()
+	sm.advance(0.016)
+	assert_eq(conns.size(), n, "프로필 다시 받기는 곧바로 붙지 않는다 (재시도 간격)")
+	sm.advance(ServerMeta.RETRY_MS / 1000.0 + 0.1)
+	assert_eq(conns.size(), n + 1)
+	assert_true(_types(_conn()).has("profile_get"))
+	assert_ne(tr("RATE_LIMITED"), "RATE_LIMITED", "글자가 있다")
+
+
 func test_bad_request_fails_request() -> void:
 	_boot()
 	sm.request("unit_upgrade", {"unit": "a"}, _cb)

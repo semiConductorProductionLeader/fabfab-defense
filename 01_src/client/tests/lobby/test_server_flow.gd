@@ -504,6 +504,21 @@ func test_server_solo_start_failure_toasts() -> void:
 	assert_eq(l.toast.text_label.text, tr("SERVER_UNREACHABLE"))
 
 
+func test_rate_limited_toasts_try_again_later() -> void:
+	# 287 §6: 요청이 잦아 서버가 끊으면 닿지 않음이 아니라 "잠시 후 다시"
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.solo_button.pressed.emit()
+	app.ctx.advance(0.016)
+	mc.push({"t": "error", "code": "RATE_LIMITED"})
+	app.ctx.advance(0.016)
+	var l := app.current as LobbyScreen
+	assert_not_null(l)
+	assert_true(l.toast.visible)
+	assert_eq(l.toast.text_label.text, tr("RATE_LIMITED"))
+	assert_ne(tr("RATE_LIMITED"), tr("SERVER_UNREACHABLE"))
+
+
 ## 119 §4: 서버가 웨이퍼 모자람으로 거절하면 로비에서 충전 창. 서버 모드는 기기에서 쓰지 않는다 (서버 응답 프로필)
 func test_server_solo_no_wafers_opens_overlay() -> void:
 	var lobby := _lobby()

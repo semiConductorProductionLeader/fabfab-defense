@@ -221,9 +221,12 @@ class JdbcAccountStoreTest {
         assertTrue(store.removeAuthPending(n, "A", "n2"));
         assertFalse(store.removeAuthPending(n, "A", "n2"), "한 번만");
         store.putAuthPending(t, "B", "tk", "C", 500, 0);
-        store.putAuthPending(t, "D", "tk2", "E", 5000, 0);
-        store.putAuthPending(n, "X", "x", null, 5000, 1000);
+        store.putAuthPending(t, "D", "tk2", "E", 10_000_000, 0);
+        store.putAuthPending(n, "X", "x", null, 10_000_000, 1000);
+        assertNotNull(store.authPending(t, "B"), "만료 줄 지우기는 1분에 한 번 (287 §2-4)");
+        store.putAuthPending(n, "X", "x", null, 10_000_000, JdbcAccountStore.AUTH_PURGE_MS + 1000);
         assertNull(store.authPending(t, "B"), "만료 줄은 넣을 때 지운다");
+        assertNotNull(store.authPending(t, "D"));
         store.forgetAuthPending("E");
         assertNull(store.authPending(t, "D"), "지운 계정을 가리키는 표");
         store.forgetAuthPending("X");

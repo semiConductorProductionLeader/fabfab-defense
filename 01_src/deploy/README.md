@@ -14,6 +14,8 @@
 - 노드가 하나일 때도 같은 구성이다 (그때 게이트웨이의 헬스 체크는 `/healthz` — 드레인 중에도 메타·재접속은 받고 새 판만 `DRAINING`).
 - 238의 한 대 구성(`compose.prod.yaml`·`Caddyfile`·`local_check.sh`·`upload.sh`)은 남아 있다 — 이미지·재생 확인용. 운영은 아래.
 
+> **⚠ 4GB 노드는 `.env`에 `SERVER_MEM_LIMIT=3200m`이 꼭 있어야 한다** (287 §5). 없으면 서버 컨테이너가 기본 1200m(2GB 노드 + DB 컨테이너 몫)에 묶여 4GB를 쓰지 못한다. 배포(`rollout.sh`)·`switch_db.sh`가 기계 메모리 ≥ 3.5GB인데 이 줄이 없으면 경고를 낸다.
+
 ## 0. 맥에서 먼저 확인 (선택, 도커 필요)
 ```bash
 01_src/deploy/local_check.sh           # 한 대: 이미지 → healthz·HTTPS·/admin 막힘·릴레이·맥=리눅스 재생
@@ -72,6 +74,7 @@ chmod 600 .env
 - `DB_PASSWORD`(`openssl rand -base64 24`), `ADMIN_TOKEN`(`openssl rand -hex 24` — **비우면 드레인을 못 해서 배포가 멈춘다**), 로그인 클라이언트 id는 예시 그대로
 - `SERVER_IMAGE`는 비워 두거나 예시 그대로 — 첫 배포가 채운다
 - `ADMIN_PORT=8081` — 운영자 페이지용 관리 포트 (258, 이 기계 `127.0.0.1`에만 공개). 없어도 8081
+- **`SERVER_MEM_LIMIT`**: 2GB 노드는 비워 둔다(기본 1200m). **4GB 노드는 `SERVER_MEM_LIMIT=3200m`** (287 §5)
 - `secrets/`: 구글 결제 서비스 계정 JSON·애플 로그인 키 `apple_signin.p8` (맥에서 `scp -J` 로 보낸다, `chmod 644` — 서버는 uid 10001로 돈다)
 - 노드 폴더의 `compose.yaml`은 배포가 올린다.
 
@@ -177,10 +180,14 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
   ```
 - **정식 출시 뒤**: 노드마다 `.env`의 `IAP_GOOGLE_TEST_PURCHASES=false` → 배포.
 - **드레인만 풀기** (배포가 드레인을 남겼을 때): `./drain.sh DELETE`.
+- **컨테이너 한도** (287 §5): 모든 서비스가 권한 없음(`cap_drop: ALL`, `no-new-privileges`)·프로세스 수·메모리 한도·로그 회전(10MB × 5)으로 돈다. 서버·Caddy는 읽기 전용 파일 시스템이고 쓰는 곳은 tmpfs(`/tmp`, 서버 `/home/fab`)뿐이다 — 컨테이너 안에 파일을 남기지 않는다. 메모리 한도는 `.env`의 `SERVER_MEM_LIMIT`(기본 1200m, **4GB 노드 3200m**)·`DB_MEM_LIMIT`(512m)·`CADDY_MEM_LIMIT`(한 대 256m, 게이트웨이 768m). 서버가 힙을 넘으면 곧바로 끝나고(`ExitOnOutOfMemoryError`) `restart`가 다시 띄운다 — `docker compose ps`의 재시작 수·`docker inspect --format '{{.State.OOMKilled}}'`로 본다.
+- **연결·요청 제한** (287 §1·§2): IP당 연결 256·노드 4000, 연결마다 초당 메시지(릴레이 40·그 밖 10, ping은 세지 않음), IP당 등록 시간당 300, hello 10초. 넘으면 로그 `rate limited connection closed`. 바꾸려면 `.env`에 `GAME_MAX_CONNECTIONS_PER_IP`·`GAME_MAX_CONNECTIONS`·`GAME_REQUEST_RATE`·`GAME_REGISTER_PER_IP_HOUR` 등 (0 = 끔).
+- **⚠ IPv6(AAAA 레코드)를 열기 전에** (287 §9): 게이트웨이 Caddy는 도커 브리지 네트워크(`ports: 80:80`)라, 도커 IPv6가 꺼진 지금 IPv6로 온 연결은 도커 프록시를 거쳐 **모두 같은 사설 주소로** 보인다 → 모든 IPv6 사용자가 IP 열쇠 하나를 나눠 써 IP당 연결(256)·등록(시간당 300)·쿠폰 한도에 한꺼번에 걸린다. AAAA를 더하려면 먼저 게이트웨이 compose의 caddy를 `network_mode: host`로 바꾸거나(그때 `ports`는 지운다) 도커 데몬 IPv6 + `ip6tables`를 켜서 진짜 주소가 넘어오는지 본다 (`docker compose logs caddy`의 `remote_ip`). 지금은 A 레코드만.
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.
 
 ## 8. 관리형 DB로 바꾸기 (276 — 노드 안 컨테이너 DB → Lightsail 관리형 PostgreSQL, 빈 DB로 시작)
 지금 `fab-n1`의 `db` 컨테이너를 쓰고 있을 때 한 번. **노드를 4GB로 바꾸기(§9) 전에 먼저** 한다 — 새 노드가 처음부터 관리형 DB를 쓰면 노드 바꾸기는 멈춤 없이 된다.
+관리형 DB로 바꾸면 노드 안 DB 컨테이너(512m)가 빠진다 — 2GB 노드는 `SERVER_MEM_LIMIT`를 그대로(기본 1200m) 두고, **4GB 노드라면 `.env`에 `SERVER_MEM_LIMIT=3200m`** (`switch_db.sh`가 없으면 경고).
 **데이터는 옮기지 않는다** (출시 전, 2026-10-03 결정): 새 DB는 비어 있고 표는 서버가 켜질 때 만든다. 바꾼 뒤 기기는 **새 게스트**가 된다 (테스터 진행·재화·로그인 연결이 처음부터).
 맥에서 미리 연습해 볼 수 있다: `01_src/deploy/switch_db_check.sh` (도커, 이미지 빌드 포함 5~10분 — 같은 스크립트로 바꾸기·되돌리기·백업까지 PostgreSQL 17·16 둘 다).
 
@@ -241,6 +248,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
      scp -3 -F ~/.ssh/fab_config 'fab-n1:fab/node/secrets/*' fab-n2:fab/node/secrets/
      ```
    - n2에서 `.env`의 **`NODE_ID=n2`, `NODE_BIND=<n2 사설 IP>`** 만 고친다 (`nano`, `chmod 600 .env`, `chmod 644 secrets/*`). `DB_*`는 n1과 같은 관리형 값, `COMPOSE_PROFILES` 줄이 없는지 본다.
+   - **⚠ `SERVER_MEM_LIMIT=3200m` 줄을 꼭 더한다** (287 §5: n1에서 복사한 `.env`에는 없다. 없으면 서버가 기본 1200m에 묶인다 — 배포 로그에 경고. 힙은 그 50%).
    - 구글 무효 구매 조회는 `n2`에서 켠다 (`IAP_GOOGLE_VOIDED_POLL_MS` 그대로) — `n1`을 곧 뺀다. 겹치는 동안 두 노드가 같은 구매를 보더라도 회수는 한 번만 된다 (조건부 저장, 276 §5).
 3. **GitHub 비밀값:** `DEPLOY_NODES="n1=<n1 사설 IP> n2=<n2 사설 IP>"`, `DEPLOY_KNOWN_HOSTS`에 n2 줄.
 4. **배포:** Actions → Deploy → Run workflow → 게이트웨이가 n1·n2 목록으로 다시 읽고(열린 판은 그대로), n1·n2 차례로 새 이미지. 확인: `curl https://api.<도메인>/healthz`, 노드 n2 안에서 `./drain.sh GET`, 밖에서 `/ws/n/n2` 악수는 배포 로그의 `게이트웨이 → n2 악수 101`.

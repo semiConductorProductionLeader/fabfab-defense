@@ -7,7 +7,8 @@ extends Overlay
 ## 저장됐다 (설정 줄을 다시 그린다)
 signal saved
 ## 저장이 안 됐다 (로비가 토스트 NICK_SAVE_FAIL)
-signal save_failed
+## code: 서버 실패 코드 (TOO_SOON = 5초 안에 또 바꿈, 287 §2-3)
+signal save_failed(code: String)
 
 const PANEL_POS := Vector2(90, 300)
 const PANEL_SIZE := Vector2(900, 1290)
@@ -121,14 +122,14 @@ func save() -> void:
 		return
 	busy = true
 	_refresh()
-	ctx.set_nickname(picked["a"], picked["n"], func(ok: bool, _res: Dictionary) -> void:
+	ctx.set_nickname(picked["a"], picked["n"], func(ok: bool, res: Dictionary) -> void:
 		busy = false
 		if ok:
 			close()
 			saved.emit()
 		else:
 			_refresh()
-			save_failed.emit())
+			save_failed.emit(str(res.get("code", ""))))
 
 
 func _changed() -> bool:

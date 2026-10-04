@@ -215,6 +215,11 @@ chmod +x drain.sh
 grep -q '^ADMIN_TOKEN=..*' .env || { echo \"노드 \$NID: .env의 ADMIN_TOKEN이 비었다 — 드레인할 수 없다\" >&2; exit 1; }
 got=\$(sed -n 's/^NODE_ID=//p' .env | tail -1)
 [ \"\$got\" = \"\$NID\" ] || { echo \"노드 \$NID: .env의 NODE_ID(\$got)가 다르다\" >&2; exit 1; }
+# 287 §5: 4GB 노드인데 SERVER_MEM_LIMIT가 없으면 서버가 기본 1200m에 묶인다 — 멈추지 않고 경고만
+memkb=\$(sed -n 's/^MemTotal: *\\([0-9]*\\).*/\\1/p' /proc/meminfo 2>/dev/null || true)
+if [ \"\${memkb:-0}\" -ge 3670016 ] && ! grep -q '^SERVER_MEM_LIMIT=' .env; then
+  echo \"  경고: 노드 \$NID 메모리 \$((memkb / 1024))MB인데 .env에 SERVER_MEM_LIMIT가 없다 — 서버가 1200m에 묶인다 (4GB 노드는 SERVER_MEM_LIMIT=3200m, README §9)\" >&2
+fi
 grep -v '^SERVER_IMAGE=' .env > .env.new || true
 printf 'SERVER_IMAGE=%s\n' \"\$IMAGE\" >> .env.new
 cat .env.new > .env && rm -f .env.new

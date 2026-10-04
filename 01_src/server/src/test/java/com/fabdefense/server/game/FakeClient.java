@@ -23,8 +23,24 @@ public class FakeClient implements Client {
         sent.add(msg);
     }
 
+    /** 제한 열쇠 IP (287), 없으면 null */
+    public volatile String ip;
+    /** 닫기 코드 (close(code, reason)로 닫았을 때) */
+    public volatile int closeCode;
+
+    @Override
+    public String ip() {
+        return ip;
+    }
+
     @Override
     public void close() {
+        closed = true;
+    }
+
+    @Override
+    public void close(int code, String reason) {
+        closeCode = code;
         closed = true;
     }
 

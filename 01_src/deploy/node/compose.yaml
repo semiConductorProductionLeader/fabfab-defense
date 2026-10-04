@@ -5,6 +5,13 @@
 # 8080은 사설 IP(NODE_BIND)에만 묶는다: 공인 주소로는 닿지 않고, 같은 리전의 게이트웨이만 닿는다.
 # 관리 포트(ADMIN_PORT, 기본 8081)는 127.0.0.1에만: 운영자 페이지를 맥에서 SSH 터널로 연다 (258).
 # DB: 노드 둘 이상은 관리형 PostgreSQL (248 §2-3). 노드 하나(비공개 테스트)는 COMPOSE_PROFILES=local-db로 이 기계 db 컨테이너.
+# 287 §5: 서비스마다 로그 최대 50MB (json-file 10MB × 5)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   server:
     image: ${SERVER_IMAGE:?SERVER_IMAGE가 필요하다 (.env)}
@@ -27,6 +34,17 @@ services:
     # 드레인은 rollout.sh가 먼저 한다. 멈춤 신호 뒤 연결을 닫을 시간
     stop_grace_period: 20s
     restart: unless-stopped
+    # 287 §5: 권한·프로세스·메모리 한도, 읽기 전용 (쓰는 곳은 tmpfs: 재생 임시 파일 /tmp, Godot 사용자 폴더 /home/fab)
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 1024
+    # 기본 1200m = 2GB 노드(+ DB 컨테이너 512m). 4GB 노드는 .env에 SERVER_MEM_LIMIT=3200m 꼭 (README §9)
+    mem_limit: ${SERVER_MEM_LIMIT:-1200m}
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/fab:size=64m,mode=1777
 
   db:
     profiles: ["local-db"]
@@ -43,6 +61,13 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    # 287 §5: postgres는 데이터 폴더 주인 맞추기·사용자 바꾸기 권한만. 읽기 전용은 켜지 않는다 (쓰는 곳이 여럿)
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    pids_limit: 256
+    mem_limit: ${DB_MEM_LIMIT:-512m}
 
 volumes:
   pgdata:

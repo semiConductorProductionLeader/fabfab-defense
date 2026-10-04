@@ -227,7 +227,7 @@ func _init(p_ctx: MetaContext) -> void:
 	settings.license_requested.connect(licenses.open)
 	settings.nickname_requested.connect(nickname_overlay.open)
 	nickname_overlay.saved.connect(settings.refresh)
-	nickname_overlay.save_failed.connect(func() -> void: toast.show_text(tr("NICK_SAVE_FAIL")))
+	nickname_overlay.save_failed.connect(_on_nick_save_failed)
 	settings.patch_notes_requested.connect(patch_notes.open)
 	settings.restore_requested.connect(func() -> void:
 		if ctx.restore_purchases():
@@ -246,7 +246,7 @@ func _init(p_ctx: MetaContext) -> void:
 	nickname_overlay.saved.connect(nickname_intro.on_picked_saved)
 	nickname_intro.saved.connect(battle_tab.refresh_nickname)
 	nickname_intro.saved.connect(settings.refresh)
-	nickname_intro.save_failed.connect(func() -> void: toast.show_text(tr("NICK_SAVE_FAIL")))
+	nickname_intro.save_failed.connect(_on_nick_save_failed)
 	attendance.rewarded.connect(func(items: Array) -> void:
 		box_result.show_items(BoxOpener.merge(items, ctx.defs), "ATTENDANCE_REWARD", "", true))
 	mail_overlay.rewarded.connect(func(items: Array) -> void: box_result.show_items(BoxOpener.merge(items, ctx.defs), "MAIL_REWARD", "", true))
@@ -717,8 +717,9 @@ func _on_match_failed(reason: String) -> void:
 	open_wafers()
 
 
-func _on_request_failed(_code: String) -> void:
-	toast.show_text(tr("SERVER_UNREACHABLE"))
+func _on_request_failed(code: String) -> void:
+	# 요청이 잦아 서버가 끊었으면 "잠시 후 다시" (287 §6), 아니면 닿지 않음
+	toast.show_text(tr("RATE_LIMITED") if code == "RATE_LIMITED" else tr("SERVER_UNREACHABLE"))
 
 
 ## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만.
@@ -1005,3 +1006,8 @@ func _set_currency(i: int, cur_name: String, amount: int, text: String = "") -> 
 		lb.text = "%s\n%s" % [cur_name, shown]
 		lb.position = Vector2(14, 2)
 		lb.size = Vector2(currency_chips[i].size.x - 28, PILL_H - 4)
+
+
+## 닉네임 저장 실패 알림: 5초 안에 또 바꾸면 TOO_SOON (287 §2-3)
+func _on_nick_save_failed(code: String) -> void:
+	toast.show_text(tr("NICK_TOO_SOON" if code == "TOO_SOON" else "NICK_SAVE_FAIL"))

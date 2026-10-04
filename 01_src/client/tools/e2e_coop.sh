@@ -31,7 +31,8 @@ PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); p
   --spring.datasource.url=jdbc:h2:mem:e2e \
   --econ.godot-bin="$GODOT" --econ.client-dir="$CLIENT_DIR" --econ.data-dir="$CLIENT_DIR/data" \
   --econ.min-turn-ms=0 --econ.audit.solo-sample=1 --econ.audit.coop-sample=1 --econ.audit.poll-ms=500 \
-  > "$LOG_DIR/server.log" 2>&1 &
+  --game.relay-rate=0 \
+  > "$LOG_DIR/server.log" 2>&1 &  # 판을 실제 시간보다 빨리 돌린다: 릴레이 통을 끈다 (287 §2-1)
 SPID=$!
 trap 'kill $SPID 2>/dev/null' EXIT
 for i in $(seq 1 60); do

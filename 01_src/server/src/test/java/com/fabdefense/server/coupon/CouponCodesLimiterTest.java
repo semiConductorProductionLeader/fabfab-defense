@@ -62,4 +62,18 @@ class CouponCodesLimiterTest {
         assertTrue(l.size() <= 50, String.valueOf(l.size()));
         assertTrue(l.blocked("k499", 1, 499), "새 것은 남는다");
     }
+
+    @Test
+    void limiterEvictsUnblockedKeysBeforeBlockedOnes() { // 287 §4: 넘쳐도 막힌 열쇠는 지킨다
+        CouponLimiter l = new CouponLimiter(1_000_000, 50);
+        for (int i = 0; i < CouponLimiter.ACCOUNT_FAILS; i++) {
+            l.count("a:ATTACKER", i);
+        }
+        assertTrue(l.blocked("a:ATTACKER", CouponLimiter.ACCOUNT_FAILS, 100));
+        for (int i = 0; i < 5000; i++) {
+            l.count("r:spray" + i, 100 + i);
+        }
+        assertTrue(l.size() <= 50, String.valueOf(l.size()));
+        assertTrue(l.blocked("a:ATTACKER", CouponLimiter.ACCOUNT_FAILS, 6000), "새 열쇠를 뿌려도 막힘이 풀리지 않는다");
+    }
 }
