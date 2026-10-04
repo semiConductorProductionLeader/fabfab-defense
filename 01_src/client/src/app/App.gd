@@ -414,9 +414,10 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		if res.get("code") == "NO_WAFERS":
 			l.open_wafers()
 			return
-		# 서버가 모르는 앱 데이터 버전 (289 §1-2): 판을 시작하지 않는다 — 강제 업데이트 창 (291 §5-4)
+		# 서버가 모르는 앱 데이터 버전 (289 §1-2): 판을 시작하지 않는다 — 받을 새 버전이 있으면 강제 업데이트 창 (291 §5-4)
 		if res.get("code") == "UPDATE_REQUIRED":
-			ctx.app_update.require()
+			if not ctx.app_update.require(ctx.os_name):
+				l.toast.show_text(tr("UPDATE_REQUIRED"), 4.0)  # 받을 새 버전을 모른다 (에디터·정책 없음): 예전 안내
 			return
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return

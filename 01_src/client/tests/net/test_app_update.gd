@@ -74,14 +74,28 @@ func test_bad_values_ignored() -> void:
 
 func test_require_stays() -> void:
 	var a := _au("1.0.0")
+	a.apply_policy({"ios": {"latest": "1.0.1"}}, "iOS")
 	var seen := [0]
 	a.changed.connect(func() -> void: seen[0] += 1)
-	a.require()
-	a.require()
+	assert_true(a.require("iOS"))
+	assert_true(a.require("iOS"))
 	assert_eq(seen[0], 1)
 	assert_true(a.forced())
 	a.apply_policy({}, "iOS")
 	assert_true(a.forced(), "UPDATE_REQUIRED는 이 실행 동안 그대로")
+
+
+## 받을 새 버전을 모르면 강제하지 않는다 (막다른 창 대신 예전 안내 글)
+func test_require_needs_newer_version() -> void:
+	var a := _au("1.0.0")
+	assert_false(a.require("iOS"), "정책 없음")
+	a.apply_policy({"ios": {"min": "1.0.0", "latest": "1.0.0"}}, "iOS")
+	assert_false(a.require("iOS"), "스토어 최신이 이 앱")
+	var d := _au("1.0.0")
+	d.apply_policy({"ios": {"latest": "2.0"}}, "macOS")
+	assert_false(d.require("macOS"), "에디터·데스크톱")
+	assert_false(a.forced())
+	assert_false(d.forced())
 
 
 func test_store_urls_and_fallback() -> void:

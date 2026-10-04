@@ -2,7 +2,7 @@ class_name AppUpdate
 extends RefCounted
 ## 업데이트 유도 (구현사항 291 §5-1): 서버가 welcome에 준 앱 버전 정책(플랫폼마다 min·latest)과 이 앱의 마케팅 버전
 ## (application/config/version)을 비교한다. min 아래 = 강제(닫을 수 없음), latest 아래 = 권장(실행마다 한 번).
-## 서버가 판 시작을 UPDATE_REQUIRED로 거절해도 강제 (이 실행 동안).
+## 서버가 판 시작을 UPDATE_REQUIRED로 거절해도 강제 (이 실행 동안, 받을 새 버전이 있을 때만).
 
 ## 강제·권장이 바뀌었다 (App이 창을 고른다)
 signal changed
@@ -44,12 +44,21 @@ func apply_policy(app: Variant, os_name: String) -> void:
 	changed.emit()
 
 
-## 서버가 판 시작을 UPDATE_REQUIRED로 거절했다 (289 §1-2 → 291 §5-4)
-func require() -> void:
+## 서버가 판 시작을 UPDATE_REQUIRED로 거절했다 (289 §1-2 → 291 §5-4). 받을 새 버전이 있을 때만 강제
+## (스토어가 있는 플랫폼이고 정책 latest·min이 이 앱보다 높음). 강제했으면 true, 아니면 false (부르는 쪽이 예전 안내 글)
+func require(os_name: String) -> bool:
 	if forced_by_server:
-		return
+		return true
+	if not can_update(os_name):
+		return false
 	forced_by_server = true
 	changed.emit()
+	return true
+
+
+## 스토어에 이 앱보다 새 버전이 있다고 서버가 알렸다 (권장 또는 정책 강제)
+func can_update(os_name: String) -> bool:
+	return platform(os_name) != "" and (recommended or forced_by_policy)
 
 
 ## 권장 창을 띄울 차례인가 (강제가 아니고 이번 실행에서 아직)

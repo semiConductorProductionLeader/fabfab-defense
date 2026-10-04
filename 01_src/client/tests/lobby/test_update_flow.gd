@@ -160,3 +160,38 @@ func test_offline_nothing() -> void:
 	(app.current as TitleScreen).tap()
 	assert_false(app.ctx.app_update.forced())
 	assert_null(app.update_overlay)
+
+
+## 291 §5-4: UPDATE_REQUIRED + 받을 새 버전(latest)이 있으면 강제 창 (판 시작 거절)
+func test_update_required_with_newer_version_forces() -> void:
+	_app([SERVER])
+	_server_says({"t": "welcome", "app": {"ios": {"latest": "1.0.1"}}})
+	app.update_overlay.later_button.pressed.emit()
+	app.show_lobby()
+	var l := app.current as LobbyScreen
+	l.battle_tab.random_button.pressed.emit()
+	assert_true(l.matchmaking.visible)
+	l._on_match_failed("UPDATE_REQUIRED")
+	assert_false(l.matchmaking.visible, "매칭 창 닫힘")
+	assert_true(app.update_overlay.is_forced())
+	assert_true(_on_top())
+
+
+## 291 §5-4: 받을 새 버전을 모르면 강제하지 않는다 (예전 안내)
+func test_update_required_without_newer_version_keeps_message() -> void:
+	_app([SERVER])
+	_server_says({"t": "welcome", "app": {"ios": {"latest": "1.0.0"}}})
+	app.show_lobby()
+	var l := app.current as LobbyScreen
+	l._on_match_failed("UPDATE_REQUIRED")
+	assert_false(app.ctx.app_update.forced())
+	assert_true(app.update_overlay == null or not app.update_overlay.visible)
+
+
+## 로비의 떠오르는 재화 글(z 2)보다 위에 그린다
+func test_overlay_draws_above_gain_label() -> void:
+	_app([SERVER])
+	_server_says({"t": "welcome", "app": {"ios": {"min": "1.0.1"}}})
+	app.show_lobby()
+	var l := app.current as LobbyScreen
+	assert_gt(app.update_overlay.z_index, l.diamond_gain_label.z_index)

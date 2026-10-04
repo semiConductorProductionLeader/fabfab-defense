@@ -79,12 +79,33 @@ class AdminAppVersionControllerTest {
     void validates() {
         assertEquals(400, post("{'ios':{'min':'1.0.2','latest':'1.0.1'},'android':{'min':'','latest':''}}"), "min > latest");
         assertEquals(400, post("{'ios':{'min':'1.0','latest':'x'},'android':{'min':'','latest':''}}"), "모양");
-        assertEquals(400, post("{'ios':{'min':'1.0','latest':''}}"), "android 없음");
+        assertEquals(400, post("{'ios':{'min':'1.0.2'}}"), "합치면 min > latest (환경 latest 1.0.1)");
+        assertEquals(400, post("{}"), "바꾼 칸 없음");
+        assertEquals(400, post("{'web':{'min':'1.0'}}"), "모르는 플랫폼");
+        assertEquals(400, post("{'ios':{'max':'1.0'}}"), "모르는 칸");
+        assertEquals(400, post("{'ios':'1.0'}"), "플랫폼은 객체");
         assertEquals(400, post("{'ios':{'min':1,'latest':''},'android':{'min':'','latest':''}}"), "숫자 값");
         assertEquals(400, post("[1]"));
         assertEquals(400, post("not json"));
         assertEquals(400, post("{'ios':{'min':'" + "1".repeat(3000) + "','latest':''},'android':{'min':'','latest':''}}"),
                 "몸 2KB");
         assertEquals(Map.of("ios", Map.of("min", "1.0.0", "latest", "1.0.1")), versions.forClient(), "그대로");
+    }
+
+    /** 바꾼 칸만 (리뷰 2): 손대지 않은 칸은 계속 환경 값을 따른다, null = 그 칸을 환경 값으로 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void savesOnlyChangedFields() {
+        assertEquals(200, post("{'android':{'latest':'1.0.3'}}"));
+        var b = ctl.get(AdminMailControllerTest.req("127.0.0.1", TOKEN)).getBody();
+        assertEquals(Map.of("ios", Map.of(), "android", Map.of("latest", "1.0.3")), b.get("db"), "한 칸만 DB");
+        assertEquals(Map.of("ios", Map.of("min", "1.0.0", "latest", "1.0.1"), "android", Map.of("latest", "1.0.3")),
+                versions.forClient());
+        assertEquals(200, post("{'ios':{'latest':'1.0.4'},'android':{'latest':null}}"));
+        b = ctl.get(AdminMailControllerTest.req("127.0.0.1", TOKEN)).getBody();
+        assertEquals(Map.of("ios", Map.of("latest", "1.0.4"), "android", Map.of()), b.get("db"), "null = 줄 지움");
+        assertEquals(Map.of("ios", Map.of("min", "1.0.0", "latest", "1.0.4")), versions.forClient());
+        assertEquals(200, post("{'ios':{'min':''}}"), "빈 값 = 끔 (DB 줄)");
+        assertEquals(Map.of("ios", Map.of("latest", "1.0.4")), versions.forClient());
     }
 }

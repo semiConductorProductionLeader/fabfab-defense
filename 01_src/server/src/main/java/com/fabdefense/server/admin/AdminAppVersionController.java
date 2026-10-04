@@ -22,7 +22,8 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 운영자 앱 버전 정책 (구현사항 291 §4-4): GET 보기, POST 네 칸 저장, DELETE 환경 변수로 되돌리기. 보호는 AdminGuard (258 §3-2).
+ * 운영자 앱 버전 정책 (구현사항 291 §4-4): GET 보기, POST 바꾼 칸만 저장 (문자열 = DB 값, null = 환경 값 따르기,
+ * 없는 칸 = 그대로), DELETE 모두 환경 변수로 되돌리기. 보호는 AdminGuard (258 §3-2).
  */
 @RestController
 @RequestMapping("/admin/app-versions")
@@ -67,21 +68,37 @@ public class AdminAppVersionController {
         if (b == null) {
             return err("json");
         }
-        Map<String, String> values = new LinkedHashMap<>();
-        for (String k : AppVersions.keys()) {
-            String[] pf = k.split("\\.");
-            JsonNode p = b.get(pf[0]);
-            JsonNode v = p == null || !p.isObject() ? null : p.get(pf[1]);
-            if (v == null || !v.isString()) {
-                return err(k + ": string required");
+        Map<String, String> changes = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonNode> p : b.properties()) {
+            if (!AppVersions.PLATFORMS.contains(p.getKey()) || !p.getValue().isObject()) {
+                return err(p.getKey() + ": unknown platform");
             }
-            values.put(k, v.asString().strip());
+            for (Map.Entry<String, JsonNode> f : p.getValue().properties()) {
+                String k = p.getKey() + "." + f.getKey();
+                if (!AppVersions.FIELDS.contains(f.getKey())) {
+                    return err(k + ": unknown field");
+                }
+                if (f.getValue().isNull()) {
+                    changes.put(k, null);
+                } else if (f.getValue().isString()) {
+                    String v = f.getValue().asString().strip();
+                    if (!AppVersions.valid(v)) {
+                        return err(k + ": version like 1.2.3");
+                    }
+                    changes.put(k, v);
+                } else {
+                    return err(k + ": string or null required");
+                }
+            }
         }
-        String bad = AppVersions.check(values);
-        if (bad != null) {
-            return err(bad);
+        if (changes.isEmpty()) {
+            return err("no changes");
         }
-        versions.save(values, nowMs.getAsLong() / 1000);
+        try {
+            versions.save(changes, nowMs.getAsLong() / 1000);
+        } catch (IllegalArgumentException e) {
+            return err(e.getMessage());
+        }
         return ResponseEntity.ok(view());
     }
 

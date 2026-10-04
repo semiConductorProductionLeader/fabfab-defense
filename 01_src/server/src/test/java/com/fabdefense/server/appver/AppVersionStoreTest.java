@@ -30,6 +30,12 @@ class AppVersionStoreTest {
         s.write(Map.of("app.ios.min", "1.0.1"), 20);
         assertEquals(new AppVersionStore.Row("1.0.1", 20), s.readAll().get("app.ios.min"));
         assertEquals(2, s.readAll().size());
+        s.write(Map.of("app.ios.latest", "1.0.2"), java.util.List.of("app.ios.min"), 30);
+        assertEquals(new AppVersionStore.Row("1.0.2", 30), s.readAll().get("app.ios.latest"));
+        assertNull(s.readAll().get("app.ios.min"), "지움");
+        s.write(Map.of("app.ios.min", "1.0.0", "app.ios.latest", "1.0.3"), 40);
+        assertEquals(new AppVersionStore.Row("1.0.0", 40), s.readAll().get("app.ios.min"), "같은 트랜잭션에 넣기·바꾸기");
+        assertEquals(new AppVersionStore.Row("1.0.3", 40), s.readAll().get("app.ios.latest"));
         s.clear();
         assertTrue(s.readAll().isEmpty());
     }

@@ -1,5 +1,6 @@
 package com.fabdefense.server.appver;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,7 +119,7 @@ public final class AppVersions {
     }
 
     /** 이 노드 값을 DB에서 다시 만든다. 읽기가 실패하면 지난 값 그대로 (처음이면 환경 값) */
-    public void reload() {
+    public synchronized void reload() {
         Map<String, String> eff = new LinkedHashMap<>(env);
         try {
             if (store != null) {
@@ -182,23 +183,48 @@ public final class AppVersions {
         return store != null;
     }
 
-    /** 네 칸을 DB에 (check를 통과한 값만) 쓰고 이 노드 값을 바로 바꾼다 */
-    public void save(Map<String, String> values, long nowSec) {
-        String err = check(values);
+    /**
+     * 바꾼 칸만 DB에 쓴다 (291 §4-4): 값이 문자열이면 그 칸을 DB 값으로, null이면 DB 줄을 지워 환경 값을 따른다,
+     * 없는 칸은 그대로 (환경 값을 따르던 칸은 계속 따른다). 합친 결과가 check를 통과해야 쓴다. 이 노드 값을 바로 바꾼다.
+     * reload와 같은 잠금 — 저장 중 다시 읽기가 옛 값을 덮지 않는다
+     */
+    public synchronized void save(Map<String, String> changes, long nowSec) {
+        if (changes.isEmpty()) {
+            throw new IllegalArgumentException("no changes");
+        }
+        Map<String, String> db = new LinkedHashMap<>();
+        store.readAll().forEach((name, row) -> db.put(name.substring(AppVersionStore.PREFIX.length()), row.val()));
+        Map<String, String> merged = new LinkedHashMap<>(env);
+        db.forEach((k, v) -> {
+            if (merged.containsKey(k)) {
+                merged.put(k, valid(v) ? v : "");
+            }
+        });
+        Map<String, String> set = new LinkedHashMap<>();
+        List<String> remove = new ArrayList<>();
+        for (Map.Entry<String, String> c : changes.entrySet()) {
+            if (!env.containsKey(c.getKey())) {
+                throw new IllegalArgumentException(c.getKey() + ": unknown");
+            }
+            if (c.getValue() == null) {
+                merged.put(c.getKey(), env.get(c.getKey()));
+                remove.add(AppVersionStore.PREFIX + c.getKey());
+            } else {
+                merged.put(c.getKey(), c.getValue());
+                set.put(AppVersionStore.PREFIX + c.getKey(), c.getValue());
+            }
+        }
+        String err = check(merged);
         if (err != null) {
             throw new IllegalArgumentException(err);
         }
-        Map<String, String> rows = new LinkedHashMap<>();
-        for (String k : keys()) {
-            rows.put(AppVersionStore.PREFIX + k, values.get(k));
-        }
-        store.write(rows, nowSec);
+        store.write(set, remove, nowSec);
         reload();
-        log.info("앱 버전 정책 바꿈: {}", values);
+        log.info("앱 버전 정책 바꿈: {} → {}", changes, merged);
     }
 
     /** DB 줄을 지운다 (환경 변수로) */
-    public void reset() {
+    public synchronized void reset() {
         store.clear();
         reload();
         log.info("앱 버전 정책: 환경 변수 값으로 되돌림 {}", env);

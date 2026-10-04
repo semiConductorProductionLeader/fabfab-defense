@@ -18,6 +18,8 @@ const BTN_H := 136.0
 const GAP := 30.0
 const DIM_FORCED := 0.85
 const DIM_RECOMMEND := 0.55
+## 화면 안 z_index(로비 diamond_gain_label 2)보다 위에 그린다
+const Z := 10
 
 ## "forced" | "recommend" | "" (닫힘)
 var mode := ""
@@ -30,6 +32,7 @@ var later_button: Button
 func _init() -> void:
 	super()
 	build_panel(PANEL_POS, PANEL_SIZE, tr("UPDATE_TITLE"))
+	z_index = Z  # 로비의 떠오르는 재화 글(z 2)보다 위
 	close_button.visible = false
 	icon_rect = UiKit.icon_rect(panel, Vector2((PANEL_SIZE.x - ICON) / 2.0, ICON_Y), Vector2(ICON, ICON), "app_icon_192")
 	desc_label = UiKit.label(panel, Vector2(SIDE, DESC_Y), Vector2(PANEL_SIZE.x - 2 * SIDE, DESC_H), 40,
