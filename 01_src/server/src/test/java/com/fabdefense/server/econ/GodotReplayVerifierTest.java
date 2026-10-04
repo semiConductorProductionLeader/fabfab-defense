@@ -67,5 +67,7 @@ class GodotReplayVerifierTest {
         ReplayVerifier.Result r = v.verify(Files.readString(rec));
         assertEquals(10, r.wave());
         assertEquals(6000, r.turns());
+        // 289 §1: 서버가 셈한 데이터 해시가 Godot 재생의 data_hash와 같아야 판 버전 검사가 맞는다
+        assertEquals(DataHash.of(Path.of("../client/data")), r.dataHash());
     }
 }

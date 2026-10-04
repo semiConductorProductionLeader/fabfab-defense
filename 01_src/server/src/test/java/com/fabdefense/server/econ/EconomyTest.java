@@ -578,6 +578,11 @@ class EconomyTest {
         assertEquals(true, r.get("ok"));
         assertEquals(true, ((Map<String, Object>) r.get("config")).get("tutorial"));
         assertEquals(true, eco.book().get((String) r.get("match_id")).config.get("tutorial"));
+        // 289 §9: 튜토리얼 보상을 받은 뒤에는 깃발을 받지 않는다 (첫 판 슬롯 앞당김을 다시 쓰지 못하게)
+        assertEquals(true, send("A", "{'id':2,'op':'tutorial_reward'}").get("ok"));
+        r = send("A", "{'id':3,'op':'solo_start','difficulty':0,'tutorial':true}");
+        assertEquals(false, ((Map<String, Object>) r.get("config")).get("tutorial"));
+        assertEquals(false, eco.book().get((String) r.get("match_id")).config.get("tutorial"));
     }
 
     /** 93 §4: 튜토리얼 보상은 계정당 한 번 */
@@ -750,6 +755,7 @@ class EconomyTest {
         assertEquals("error", store.audit(id, 0).status(), "3번째에 그만");
         assertEquals("", store.audit(id, 0).recording());
         assertEquals(0, store.flagCount("A"), "재생 문제는 표시하지 않는다");
+        assertEquals(1, store.unverified("A"), "289 §1: 지급한 줄이 error로 끝나면 확인 못 함 표시");
     }
 
     @Test
@@ -1014,7 +1020,6 @@ class EconomyTest {
     @Test
     void suspiciousClaimsAreHeld() {
         String[][] cases = {
-            {null, "no_claim"},
             {"{'outcome':1,'wave_reached':30,'fast_boss_kills':0,'units':[[],[]]}", "win_wave"},
             {"{'outcome':2,'wave_reached':20,'fast_boss_kills':2,'units':[[],[]]}", "fast_boss_kills"},
             {"{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[['no_such_unit'],[]]}", "unit"},
@@ -1032,6 +1037,10 @@ class EconomyTest {
                     send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}").get("code"));
         }
         assertEquals(g0, gold(send("A", "{'id':4,'op':'mail_list'}")), "지급 없음");
+        // 289 §2: 청구 없는 결과는 보류(재생)하지 않고 거절 — 줄도 없다
+        String noClaim = soloMatch();
+        assertEquals("VERIFY_FAILED", claimed("A", noClaim, null).get("code"));
+        assertNull(store.audit(noClaim, 0));
         // 1웨이브 패배는 한 턴에도 된다, 3웨이브는 최소 틱이 있다
         String quick = soloMatch();
         assertEquals(true, claimed(c, "A", quick, rec(10, "[]"),
@@ -1233,12 +1242,15 @@ class EconomyTest {
         eco = economy(TestEcon.props());
         String id = soloMatch();
         verifier.next = new ReplayVerifier.Result(2, 10, 0, HASH, 0, 0);
-        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        Map<String, Object> r = claimed("A", id, WIN);
+        assertEquals(true, r.get("ok"));
+        long given = ((Number) ((Map<?, ?>) r.get("reward")).get("gold")).longValue() + boxGold(r);
         setGold("A", 100);
         now += 60L * 24 * HOUR; // 다음 시즌
         eco.auditTick();
         Map<String, Object> p = send("A", "{'id':4,'op':'mail_list'}");
-        assertEquals(0L, gold(p), "0 아래로 안 감");
+        assertEquals(100 - given, gold(p), "289 §3: 0 아래로도 뺀다 (환불 회수와 같게)");
+        assertTrue(gold(p) < 0);
         assertEquals("revoked", store.audit(id, 0).status());
     }
 
@@ -1637,8 +1649,8 @@ class EconomyTest {
         eco.coopSpend("m1", List.of("A", "B"), List.of(c, cb));
         assertEquals(25L, data(c.last("profile")).get("wafers"));
         assertEquals(2L, c.last("profile").get("rev"));
-        assertEquals(0L, data(cb.last("profile")).get("wafers"), "모자라면 0 (판은 이미 시작됨)");
-        assertEquals(2, storedRev("B"));
+        assertEquals(3L, data(cb.last("profile")).get("wafers"), "289 §10: 모자라면 쓰지 않는다 (그 자리 보상 없음)");
+        assertEquals(1, storedRev("B"), "저장하지 않는다");
     }
 
     /** 8q 리뷰 I2: 검증 대기열이 가득해도 협동 웨이퍼는 쓴다 (실행기를 쓰지 않는다) */
@@ -1828,5 +1840,243 @@ class EconomyTest {
             assertThrows(BadRequest.class, () -> MetaOp.parse(TestJson.tree(
                     "{\"id\":1,\"op\":\"ad_reward\",\"kind\":\"gold\",\"nonce\":" + bad + "}")), bad);
         }
+    }
+
+    // ---- 보상 무결성 보강 (289) ----
+
+    static IntegrityProperties integrity(int maxHeld, double minSample, double untrusted, int trustedAfter,
+            int perMinute, int invalidPerHour, int sandbox, List<String> allow) {
+        return new IntegrityProperties(7 * 24 * HOUR, HOUR, maxHeld, minSample, untrusted, trustedAfter, perMinute,
+                invalidPerHour, sandbox, allow);
+    }
+
+    /** 289 §4: 지급 저장 뒤 재생 고르기가 예외를 내도 자리 보상이 남아 다시 보냄은 같은 답, 한 번만 지급 */
+    @Test
+    void grantedRewardSurvivesAuditFailure() {
+        boolean[] boom = {false};
+        store = new MemoryAccountStore() {
+            @Override
+            public synchronized int pendingAudits() {
+                if (boom[0]) {
+                    throw new IllegalStateException("db down");
+                }
+                return super.pendingAudits();
+            }
+        };
+        audit = TestEcon.audit(0.5, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        boom[0] = true;
+        Map<String, Object> r = claimed("A", id, WIN);
+        assertEquals(true, r.get("ok"), "지급한 답을 보낸다 (VERIFY_UNAVAILABLE 아님)");
+        long g1 = gold(r);
+        assertTrue(g1 > g0);
+        assertNull(store.audit(id, 0), "줄 쓰기는 실패");
+        boom[0] = false;
+        Map<String, Object> again = claimed("A", id, WIN);
+        assertEquals(true, again.get("ok"));
+        assertEquals(r.get("reward"), again.get("reward"), "같은 보상");
+        assertEquals(g1, gold(again), "또 지급하지 않는다");
+    }
+
+    /** 289 §1: 판 버전이 서버 버전과 다르면 보류. 일꾼은 재생·시도 없이 미루고, 7일 뒤 포기(우편) */
+    @Test
+    void otherVersionIsHeldAndPostponed() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        eco.setServerVersion("p6-999");
+        String id = soloMatch();
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        assertEquals("version", store.audit(id, 0).reason());
+        assertEquals(g0, gold(send("A", "{'id':3,'op':'mail_list'}")), "바로 주지 않는다");
+        assertEquals(1, eco.auditTick());
+        assertEquals("held", store.audit(id, 0).status());
+        assertEquals(0, store.audit(id, 0).attempts(), "시도 수를 쓰지 않는다");
+        assertEquals(now + HOUR, store.audit(id, 0).notBefore(), "1시간 뒤 (그 버전 노드가 집게)");
+        assertEquals(0, verifier.seen.size(), "재생하지 않는다");
+        assertEquals(0, eco.auditTick());
+        int mails = store.recentMails(100).size();
+        now += 7 * 24 * HOUR;
+        assertEquals(1, eco.auditTick());
+        assertEquals("error", store.audit(id, 0).status());
+        assertEquals("version", store.audit(id, 0).reason());
+        assertEquals(mails + 1, store.recentMails(100).size(), "확인 못 함 우편");
+        assertEquals(0, store.unverified("A"), "지급하지 않은 줄은 표시 없음");
+        // 같은 버전이면 그대로 바로 지급
+        eco.setServerVersion(VERSION);
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+    }
+
+    /** 289 §1: 확인 못 한 지급(unverified)이 있으면 다음 보상은 보류 → 재생이 맞으면 지급하고 표시를 푼다 */
+    @Test
+    void unverifiedAccountIsHeldUntilReplayMatches() {
+        eco.profile("A");
+        store.addUnverified("A", now);
+        String id = soloMatch();
+        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        assertEquals("unverified", store.audit(id, 0).reason());
+        assertEquals(1, eco.auditTick());
+        assertEquals("granted", store.audit(id, 0).status());
+        assertEquals(0, store.unverified("A"));
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+    }
+
+    /** 289 §2: 하루 보류 줄 상한을 넘으면 줄 없이 DENIED */
+    @Test
+    void heldRowsPerDayAreCapped() {
+        eco.setIntegrity(integrity(2, 0.05, 0.5, 5, 100, 100, 5, List.of()));
+        String odd = "{'outcome':1,'wave_reached':30,'fast_boss_kills':0,'units':[[],[]]}";
+        String a = soloMatch();
+        assertEquals("HELD", claimed("A", a, odd).get("code"));
+        assertEquals("HELD", claimed("A", soloMatch(), odd).get("code"));
+        String third = soloMatch();
+        assertEquals("DENIED", claimed("A", third, odd).get("code"));
+        assertNull(store.audit(third, 0), "재생 줄을 만들지 않는다");
+        // 보류였다가 지급된 줄도 센다
+        assertEquals(true, store.updateAudit(a, 0, "held", "granted", "win_wave", null, 0, now, true, now));
+        assertEquals("DENIED", claimed("A", soloMatch(), odd).get("code"));
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"), "보류가 아니면 그대로");
+    }
+
+    /** 289 §2: 기다리는 줄이 넘쳐도 표본은 0이 아니라 바닥 (min-sample) */
+    @Test
+    void fullQueueKeepsSampleFloor() {
+        audit = new AuditProperties(1, 0, 120000, 40, 0, 3, 0, 30000); // 늘 넘침
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 1.0, 0.5, 5, 100, 100, 5, List.of()));
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        assertEquals("queued", store.audit(id, 0).status(), "바닥 1.0 → 늘 표본");
+        eco.setIntegrity(integrity(10, 0.0, 0.5, 5, 100, 100, 5, List.of()));
+        String id2 = soloMatch();
+        assertEquals(true, claimed("A", id2, WIN).get("ok"));
+        assertEquals("done", store.audit(id2, 0).status());
+    }
+
+    /** 289 §3: 확인된 줄이 적은 계정은 혼자 하기 표본을 올린다 (표본 0 = 끔은 그대로) */
+    @Test
+    void untrustedAccountsAreSampledMore() {
+        audit = TestEcon.audit(0.000001, 0);
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 0.05, 1.0, 1, 100, 100, 5, List.of()));
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        assertEquals("queued", store.audit(id, 0).status(), "새 계정: 1.0");
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit(id, 0).status());
+        String id2 = soloMatch();
+        assertEquals(true, claimed("A", id2, WIN).get("ok"));
+        assertEquals("done", store.audit(id2, 0).status(), "확인된 줄 1개 = 믿을 만함: 원래 표본");
+        audit = TestEcon.audit(0, 0);
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 0.05, 1.0, 1, 100, 100, 5, List.of()));
+        String id3 = (String) soloStart("B").get("match_id");
+        now += HOUR;
+        assertEquals(true, claimed("B", id3, WIN).get("ok"));
+        assertEquals("done", store.audit(id3, 0).status(), "표본 0은 끔");
+    }
+
+    /** 289 §5: 샌드박스 결제는 계정 하루 상한, 허용 계정은 없음. 환경을 줄에 적는다 */
+    @Test
+    void sandboxPurchasesAreCappedPerDay() {
+        receipts = (product, receipt) -> ReceiptVerifier.Verdict.ok("apple:" + receipt,
+                receipt.startsWith("p") ? "production" : "sandbox");
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 0.05, 0.5, 5, 100, 100, 2, List.of("B")));
+        for (int i = 1; i <= 2; i++) {
+            assertEquals(true, send("A", "{'id':" + i + ",'op':'purchase','product':'diamonds_s','receipt':'s" + i + "'}")
+                    .get("ok"));
+        }
+        assertEquals("sandbox", store.purchase("apple:s1").env());
+        assertEquals("DENIED", send("A", "{'id':3,'op':'purchase','product':'diamonds_s','receipt':'s3'}").get("code"));
+        assertNull(store.purchase("apple:s3"));
+        assertEquals(true, send("A", "{'id':4,'op':'purchase','product':'diamonds_s','receipt':'p4'}").get("ok"),
+                "운영 결제는 상한 없음");
+        assertEquals("production", store.purchase("apple:p4").env());
+        for (int i = 5; i <= 7; i++) {
+            assertEquals(true, send("B", "{'id':" + i + ",'op':'purchase','product':'diamonds_s','receipt':'s" + i + "'}")
+                    .get("ok"), "허용 계정");
+        }
+        now += 24 * HOUR;
+        assertEquals(true, send("A", "{'id':8,'op':'purchase','product':'diamonds_s','receipt':'s8'}").get("ok"),
+                "다음 날");
+    }
+
+    /** 289 §8: 결제 요청 1분 5번, 틀린 영수증 1시간 10번 — 넘으면 스토어에 묻지 않고 RATE_LIMITED */
+    @Test
+    void purchaseAttemptsAreRateLimited() {
+        int[] asked = {0};
+        receipts = (product, receipt) -> {
+            asked[0]++;
+            return receipt.startsWith("bad") ? ReceiptVerifier.Verdict.INVALID
+                    : ReceiptVerifier.Verdict.ok("apple:" + receipt, "production");
+        };
+        eco = economy(TestEcon.props());
+        for (int i = 1; i <= 5; i++) {
+            assertEquals(true, send("A", "{'id':" + i + ",'op':'purchase','product':'diamonds_s','receipt':'r" + i + "'}")
+                    .get("ok"));
+        }
+        assertEquals("RATE_LIMITED", send("A", "{'id':6,'op':'purchase','product':'diamonds_s','receipt':'r6'}")
+                .get("code"));
+        assertEquals(5, asked[0], "스토어에 묻지 않는다");
+        assertEquals(true, send("B", "{'id':7,'op':'purchase','product':'diamonds_s','receipt':'r7'}").get("ok"),
+                "계정마다");
+        now += 61_000;
+        assertEquals(true, send("A", "{'id':8,'op':'purchase','product':'diamonds_s','receipt':'r8'}").get("ok"));
+        for (int i = 0; i < 10; i++) {
+            if (i % 4 == 0) {
+                now += 61_000;
+            }
+            assertEquals("RECEIPT_INVALID", send("C", "{'id':9,'op':'purchase','product':'diamonds_s','receipt':'bad" + i
+                    + "'}").get("code"));
+        }
+        now += 61_000;
+        assertEquals("RATE_LIMITED", send("C", "{'id':10,'op':'purchase','product':'diamonds_s','receipt':'ok1'}")
+                .get("code"), "틀린 영수증 10번: 1시간");
+        now += HOUR;
+        assertEquals(true, send("C", "{'id':11,'op':'purchase','product':'diamonds_s','receipt':'ok2'}").get("ok"));
+    }
+
+    /** 289 §7: 구글 결제는 지급 뒤 서버 확인 (이미 확인된 것·실패는 건너뜀). 확인 실패가 지급을 막지 않는다 */
+    @Test
+    void googlePurchaseIsAcknowledgedAfterGrant() {
+        boolean[] acked = {false};
+        receipts = (product, receipt) -> receipt.equals("bad") ? ReceiptVerifier.Verdict.INVALID
+                : new ReceiptVerifier.Verdict(ReceiptVerifier.Status.OK, "google:" + receipt, "google", "sid_" + product,
+                        receipt, acked[0]);
+        eco = economy(TestEcon.props());
+        List<String> calls = new ArrayList<>();
+        eco.setGoogleAck((storeId, token) -> {
+            calls.add(storeId + " " + token);
+            throw new IllegalStateException("queue full");
+        });
+        assertEquals(true, send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'t1'}").get("ok"));
+        assertEquals(List.of("sid_diamonds_s t1"), calls);
+        assertEquals(true, send("A", "{'id':2,'op':'purchase','product':'diamonds_s','receipt':'t1'}").get("dup"));
+        assertEquals(2, calls.size(), "같은 거래 다시 (dup)도 확인한다");
+        assertEquals("RECEIPT_INVALID", send("A", "{'id':3,'op':'purchase','product':'diamonds_s','receipt':'bad'}")
+                .get("code"));
+        acked[0] = true;
+        assertEquals(true, send("A", "{'id':4,'op':'purchase','product':'diamonds_s','receipt':'t2'}").get("ok"));
+        assertEquals(2, calls.size(), "이미 확인됨");
+    }
+
+    /** 289 §10: 협동 시작 때 웨이퍼가 모자란 자리는 쓰지 않고, 판 결과·2배는 DENIED. 짝은 그대로 */
+    @Test
+    void coopSeatWithoutWafersGetsNoReward() {
+        coopMatch("M", false);
+        setWafers("B", 3, nowSec());
+        FakeClient cb = new FakeClient();
+        eco.coopSpend("M", List.of("A", "B"), List.of(c, cb));
+        assertEquals(25L, data(c.last("profile")).get("wafers"));
+        assertEquals(3L, data(cb.last("profile")).get("wafers"));
+        assertEquals(true, claimed("A", "M", WIN).get("ok"));
+        assertEquals("DENIED", claimed("B", "M", WIN).get("code"));
+        assertNull(store.audit("M", 1));
+        assertEquals("DENIED", claimed("B", "M", WIN).get("code"), "다시 물어도");
+        assertEquals("DENIED",
+                send("B", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'M'}").get("code"));
     }
 }

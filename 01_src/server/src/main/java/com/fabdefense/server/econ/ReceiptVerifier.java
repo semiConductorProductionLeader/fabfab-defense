@@ -13,9 +13,26 @@ public interface ReceiptVerifier {
         UNAVAILABLE
     }
 
-    record Verdict(Status status, String txKey) {
+    /**
+     * 확인 결과. env = 결제 환경 (289 §5: production·sandbox·google·google_test·google_promo·fake, 모르면 null).
+     * 구글만: storeId·token(구매 토큰 원문)·acknowledged — 서버 확인(acknowledge, 289 §7)에 쓴다. 메모리뿐 (저장하지 않는다)
+     */
+    record Verdict(Status status, String txKey, String env, String storeId, String token, boolean acknowledged) {
+        public Verdict(Status status, String txKey) {
+            this(status, txKey, null, null, null, false);
+        }
+
         public static Verdict ok(String txKey) {
             return new Verdict(Status.OK, txKey);
+        }
+
+        public static Verdict ok(String txKey, String env) {
+            return new Verdict(Status.OK, txKey, env, null, null, false);
+        }
+
+        /** 샌드박스·구글 테스트 결제 (289 §5 하루 상한) */
+        public boolean sandbox() {
+            return env != null && SANDBOX_ENVS.contains(env);
         }
 
         public static final Verdict INVALID = new Verdict(Status.INVALID, null);
@@ -23,4 +40,7 @@ public interface ReceiptVerifier {
     }
 
     Verdict verify(String product, String receipt);
+
+    /** 하루 상한을 세는 결제 환경 (289 §5) */
+    java.util.List<String> SANDBOX_ENVS = java.util.List.of("sandbox", "google_test");
 }

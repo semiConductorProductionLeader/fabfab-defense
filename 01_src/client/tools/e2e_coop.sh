@@ -27,7 +27,7 @@ elif J=$(/usr/libexec/java_home -v 25 2>/dev/null); then JAVA="$J/bin/java"
 else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-"$JAVA" -jar "$JAR" --server.port="$PORT" --game.reconnect-wait-ms=10000 \
+"$JAVA" -jar "$JAR" --spring.profiles.active=dev --server.port="$PORT" --game.reconnect-wait-ms=10000 \
   --spring.datasource.url=jdbc:h2:mem:e2e \
   --econ.godot-bin="$GODOT" --econ.client-dir="$CLIENT_DIR" --econ.data-dir="$CLIENT_DIR/data" \
   --econ.min-turn-ms=0 --econ.audit.solo-sample=1 --econ.audit.coop-sample=1 --econ.audit.poll-ms=500 \

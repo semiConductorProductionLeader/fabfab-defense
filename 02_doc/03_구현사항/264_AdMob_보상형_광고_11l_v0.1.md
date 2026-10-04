@@ -322,6 +322,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 기본 언어 영어 — GDPR 메시지는 유럽 언어만 고를 수 있다, 처리방침 `https://factoryjamgames.com/privacy/`, 동의/동의 안 함/옵션 관리, "동의 안 함" 모든 나라), 게시 — **끝남** (2026-10-03). (미국 주 법·IDFA 설명 메시지는 만들지 않음.)
 7. **스토어 양식**: 플레이 콘솔 — 광고 포함 "예", 광고 ID 선언 "예", 데이터 보안 다시 제출. App Store Connect — 앱 개인정보 다시 (§10). 처리방침 사이트 올리기 (`publish_site.sh`).
 8. **폰에서 테스트 광고**: 디버그 빌드(`build_ios.sh`·`build_android.sh`)는 구글 테스트 id로 "Test Ad" 표시 광고가 나온다. 다섯 자리 모두 끝까지 보기·중간에 닫기, 비행기 모드(불러오기 실패), EEA 동의 창은 VPN 또는 테스트 기기 설정으로. 출시 id를 넣은 뒤 자기 광고를 누르지 않는다 (계정 정지 위험) — 테스트 기기 등록 후 확인.
+9. **출시 때 enforce로 (289 §11)**: ① `ADS_SSV_AD_UNITS`에 운영 보상형 단위 id ② 각 단위에 SSV 콜백 URL ③ 로그 방식 기간에 `ad_views` 콜백 짝 비율 확인 (nonce 없는 옛 앱이 거의 없을 때) ④ 모든 노드 `.env` `ADS_SSV_MODE=enforce` ⑤ `deploy/prod.env.example`·`deploy/node/node.env.example`·`DeployFilesTest`를 enforce로. enforce 흐름(콜백 → `ad_views` → `AD_PENDING`/지급/`AD_USED`)은 서버 테스트 `AdSsvEnforceFlowTest`로 확인.
 
 ## 12. 테스트
 

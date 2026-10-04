@@ -30,6 +30,12 @@ public final class ProfileDoc {
     public List<Long> claimedPremium = new ArrayList<>();
     /** 이번 시즌에 받은 보너스 상자 수 (219 §2) */
     public long passBonusClaimed;
+    /** 지난 시즌 프리미엄으로 받은 단계 (289 §6: 시즌이 지난 뒤 환불 회수용). 최근 PREMIUM_HISTORY개 */
+    public List<PremiumSeason> premiumHistory = new ArrayList<>();
+    public static final int PREMIUM_HISTORY = 3;
+
+    public record PremiumSeason(long season, List<Long> tiers) {
+    }
     public String adsDay = "";
     public Map<String, Long> adCounts = new LinkedHashMap<>();
     public boolean adFree;
@@ -104,6 +110,14 @@ public final class ProfileDoc {
             numMap(ad.get("counts"), p.adCounts);
         }
         p.adFree = bool(d, "ad_free");
+        JsonNode ph = d.get("premium_history");
+        if (ph != null && ph.isArray()) {
+            for (JsonNode h : ph) {
+                if (h.isObject() && p.premiumHistory.size() < PREMIUM_HISTORY) {
+                    p.premiumHistory.add(new PremiumSeason(num(h, "season", -1), numList(h.get("tiers"))));
+                }
+            }
+        }
         p.starterPackBought = bool(d, "starter_pack_bought");
         p.tutorialRewarded = bool(d, "tutorial_rewarded");
         JsonNode dl = d.get("daily");
@@ -193,6 +207,16 @@ public final class ProfileDoc {
         m.put("attendance_day", attendanceDay);
         m.put("attendance_count", attendanceCount);
         m.put("nick_intro_seen", nickIntroSeen);
+        if (!premiumHistory.isEmpty()) {
+            List<Map<String, Object>> ph = new ArrayList<>();
+            for (PremiumSeason h : premiumHistory) {
+                Map<String, Object> e = new LinkedHashMap<>();
+                e.put("season", h.season());
+                e.put("tiers", List.copyOf(h.tiers()));
+                ph.add(e);
+            }
+            m.put("premium_history", ph);
+        }
         if (hasNickname()) {
             m.put("nickname", nicknameMap());
         }

@@ -53,4 +53,22 @@ class ProdProfileTest {
         }
         assertTrue(t.getMessage().contains("fake-receipts"), e.toString());
     }
+
+    /** 289 §12: 운영 설정에서 가짜 로그인 토큰을 켜면 서버가 뜨지 않는다 */
+    @Test
+    void prodRefusesFakeTokens() {
+        Exception e = assertThrows(Exception.class, () -> new SpringApplicationBuilder(com.fabdefense.server.ServerApplication.class)
+                .profiles("prod")
+                .run("--DB_URL=jdbc:h2:mem:prod_fake_tokens;DB_CLOSE_DELAY=-1", "--DB_USER=sa", "--DB_PASSWORD=",
+                        "--server.port=0", "--auth.fake-tokens=true")
+                .close());
+        Throwable t = e;
+        while (t.getCause() != null && !(t instanceof IllegalStateException && t.getMessage().contains("fake-tokens"))) {
+            t = t.getCause();
+        }
+        assertTrue(t.getMessage().contains("fake-tokens"), e.toString());
+        assertThrows(IllegalStateException.class, () -> com.fabdefense.server.econ.IntegrityConfig.checkFakeTokens(true, true));
+        com.fabdefense.server.econ.IntegrityConfig.checkFakeTokens(false, true);
+        com.fabdefense.server.econ.IntegrityConfig.checkFakeTokens(true, false);
+    }
 }

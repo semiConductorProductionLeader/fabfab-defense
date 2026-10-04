@@ -89,6 +89,7 @@ public class AdminPurchaseController {
             m.put("revoked_at", p.revokedAt());
             m.put("revoke_reason", p.revokeReason());
             m.put("revoke_detail", p.revokeDetail());
+            m.put("env", p.env()); // 289 §5: production·sandbox·google·google_test·google_promo·fake (옛 줄 null)
             rows.add(m);
         }
         return rows;

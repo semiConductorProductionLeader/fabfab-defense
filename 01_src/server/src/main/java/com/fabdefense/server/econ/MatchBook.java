@@ -28,6 +28,8 @@ public final class MatchBook {
         boolean held;
         /** 뒤 재생이 어긋나 되돌렸다 (224 §4-3, 최종 리뷰 C1): 다시 물으면·2배는 DENIED */
         boolean revoked;
+        /** 협동 판 시작 때 웨이퍼가 모자랐다 (289 §10): 판 결과·2배는 DENIED */
+        boolean noWafer;
         /** 이 자리의 청구 (짝 비교, 224 §3-4). 없으면 null */
         Claim claim;
         /** 검증 중에 같은 결과를 다시 보낸 요청들 */
@@ -199,7 +201,7 @@ public final class MatchBook {
                 for (int s = 0; s < e.seats.length && !open; s++) {
                     Seat seat = e.seats[s];
                     boolean left = e.log != null && e.log.isLeft(s);
-                    open = seat.account != null && seat.reward == null && !seat.held && !seat.revoked && !left;
+                    open = seat.account != null && seat.reward == null && !seat.held && !seat.revoked && !seat.noWafer && !left;
                 }
             }
             if (open) {

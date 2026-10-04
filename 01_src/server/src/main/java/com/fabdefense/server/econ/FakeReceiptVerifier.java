@@ -26,6 +26,6 @@ public final class FakeReceiptVerifier implements ReceiptVerifier {
         if (!receipt.startsWith(prefix) || receipt.length() == prefix.length() || receipt.length() > MAX_LENGTH) {
             return Verdict.INVALID;
         }
-        return Verdict.ok(receipt);
+        return Verdict.ok(receipt, "fake");
     }
 }

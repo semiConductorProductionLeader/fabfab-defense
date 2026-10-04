@@ -498,4 +498,45 @@ class JdbcAccountStoreTest {
         assertEquals(1, s.addRefund("A", 1, 4));
         assertEquals(2, s.flagCount("A"));
     }
+
+    /** 289 §5·§1·§2·§3: 결제 환경, 확인 못 함 표시, 보류 줄 수, 맞은 줄 수, 상태별 줄 */
+    @Test
+    void integrityColumnsAndCounts() {
+        assertTrue(store.createAccount("A", "h", 1));
+        assertTrue(store.putProfileWithPurchase("A", 1, "{}", 100, "apple:s1", "diamonds_s", null, "sandbox"));
+        assertTrue(store.putProfileWithPurchase("A", 2, "{}", 200, "google:t1", "diamonds_s", null, "google_test"));
+        assertTrue(store.putProfileWithPurchase("A", 3, "{}", 300, "apple:p1", "diamonds_s", null, "production"));
+        assertTrue(store.putProfileWithPurchase("A", 4, "{}", 400, "apple:old", "diamonds_s"));
+        assertEquals("sandbox", store.purchase("apple:s1").env());
+        assertNull(store.purchase("apple:old").env());
+        assertEquals(2, store.purchasesSince("A", 0, List.of("sandbox", "google_test")));
+        assertEquals(1, store.purchasesSince("A", 150, List.of("sandbox", "google_test")));
+        assertEquals(0, store.purchasesSince("A", 0, List.of()));
+        assertEquals(0, store.purchasesSince("B", 0, List.of("sandbox")));
+
+        assertEquals(0, store.unverified("A"));
+        store.addUnverified("A", 10);
+        store.addUnverified("A", 11);
+        assertEquals(2, store.unverified("A"));
+        assertEquals(0, store.flagCount("A"), "확인 못 함은 의심 표시와 따로");
+        store.addFlag("A", "x", 12);
+        assertEquals(2, store.unverified("A"));
+        store.clearUnverified("A", 13);
+        assertEquals(0, store.unverified("A"));
+        assertEquals(1, store.flagCount("A"));
+
+        String[][] rows = {{"m1", "held", "{}"}, {"m2", "granted", "{}"}, {"m3", "rejected", "{}"},
+                {"m4", "error", "{}"}, {"m5", "error", "{\"gold\":1}"}, {"m6", "ok", "{\"gold\":1}"},
+                {"m7", "queued", "{\"gold\":1}"}};
+        long at = 1000;
+        for (String[] r : rows) {
+            store.addAudit(new AccountStore.Audit(r[0], 0, "A", r[1], "sample", "{}", r[2], "rec", 0, 0, at++));
+        }
+        assertEquals(4, store.heldSince("A", 0), "held·granted·rejected·지급 안 한 error");
+        assertEquals(0, store.heldSince("A", 5000));
+        assertEquals(2, store.verifiedAudits("A"), "ok·granted");
+        assertEquals(List.of("m4", "m5"), store.auditsWithStatus("error", 10).stream()
+                .map(AccountStore.Audit::matchId).sorted().toList());
+        assertEquals(1, store.auditsWithStatus("error", 1).size());
+    }
 }
