@@ -131,6 +131,15 @@ ads:
   ssv-keys-url: https://www.gstatic.com/admob/reward/verifier-keys.json
   # 이보다 오래된 ad_views 줄을 매일 지운다
   retention-days: ${ADS_RETENTION_DAYS:30}
+app-version:
+  # 앱 버전 정책 (291 §4-1): 플랫폼마다 강제(min)·권장(latest) 마케팅 버전 (예 1.0.2). 비면 정책 없음.
+  # 처음 값이다 — 운영자 페이지 "앱 버전" 탭에서 바꾼 DB 값이 이긴다. 틀린 모양·min > latest면 서버가 시작하지 않는다
+  min-ios: ${APP_MIN_VERSION_IOS:}
+  latest-ios: ${APP_LATEST_VERSION_IOS:}
+  min-android: ${APP_MIN_VERSION_ANDROID:}
+  latest-android: ${APP_LATEST_VERSION_ANDROID:}
+  # 노드가 DB 값을 다시 읽는 간격
+  refresh-ms: 30000
 coupon:
   # 웹 쿠폰 쪽 요청 POST /coupon/redeem (280 §3-6). 끄면 404 (앱 meta coupon은 그대로)
   web-enabled: ${COUPON_WEB_ENABLED:true}

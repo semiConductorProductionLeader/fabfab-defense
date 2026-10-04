@@ -1,5 +1,6 @@
 package com.fabdefense.server.game;
 
+import com.fabdefense.server.appver.AppVersions;
 import com.fabdefense.server.auth.AuthFailure;
 import com.fabdefense.server.auth.SocialLogin;
 import com.fabdefense.server.econ.Economy;
@@ -103,6 +104,8 @@ public class Lobby {
     private final ConcurrentLinkedQueue<Runnable> dbLater = new ConcurrentLinkedQueue<>();
     /** 플레이 기록 받기 (262 §4-2). 없으면 welcome에 깃발이 없고 events는 OFF */
     private volatile PlayEvents telemetry;
+    /** 앱 버전 정책 (291 §4-3). 없으면 welcome에 app이 없다 */
+    private volatile AppVersions appVersions;
     /** 단조 ms 시계 (287 §2·§3): 토큰 통·닉네임·등록 제한·턴 시간 상한 — 지난 시간만 잰다 (벽시계가 뛰어도 안 흔들림). 테스트가 돌린다 */
     private volatile LongSupplier clock = Lobby::monoMs;
     /** 턴 시간 상한의 턴 최소 ms (287 §3-1, econ.min-turn-ms). 0이면 끔 */
@@ -363,19 +366,32 @@ public class Lobby {
                 failed = true;
             }
         }
-        helloLocked(c, st, h.version(), account, failed, h.route());
+        // 앱 버전 정책은 잠금 밖에서 (가끔 DB를 다시 읽는다, 291 §4-2)
+        AppVersions av = appVersions;
+        Map<String, Object> app = av == null ? Map.of() : av.forClient();
+        helloLocked(c, st, h.version(), account, failed, h.route(), app);
     }
 
     private synchronized void helloLocked(Client c, State st, String version, String account, boolean failed,
-            boolean route) {
+            boolean route, Map<String, Object> app) {
         detachWaiting(c, st);
         st.version = version;
         st.account = account;
         st.route = route;
-        c.send(failed ? Messages.error("AUTH_FAILED") : welcome());
+        Map<String, Object> reply = failed ? Messages.error("AUTH_FAILED") : welcome();
+        // 로그인 못 하는 앱도 업데이트 안내를 받는다 (291 §3)
+        if (!app.isEmpty()) {
+            reply.put("app", app);
+        }
+        c.send(reply);
     }
 
-    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3). 플레이 기록을 받으면 events (262 §3-2) */
+    /** 앱 버전 정책 (291 §4-3): welcome·hello AUTH_FAILED에 app */
+    public void setAppVersions(AppVersions v) {
+        this.appVersions = v;
+    }
+
+    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3). 플레이 기록을 받으면 events (262 §3-2). 앱 버전 정책 app은 hello가 (291) */
     private Map<String, Object> welcome() {
         Map<String, Object> w = Messages.msg("welcome");
         PlayEvents t = telemetry;

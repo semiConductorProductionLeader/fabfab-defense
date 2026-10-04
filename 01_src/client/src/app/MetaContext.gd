@@ -55,6 +55,8 @@ var resume: ResumeStore
 var accounts: AccountStore
 ## 서버 메타 연결 (구현사항 37 §7). 서버 주소가 있을 때만 (use_server). 있으면 재화는 서버만 바꾼다
 var server: ServerMeta
+## 업데이트 유도 (291 §5-1): 서버 앱 버전 정책·UPDATE_REQUIRED. 서버가 없으면 늘 아무것도 아님
+var app_update := AppUpdate.new()
 ## 플레이 기록 (262 §3). 서버 모드에서만 모은다. setup은 메모리, create_default만 파일
 var telemetry: Telemetry
 ## () -> ServerConnection (테스트가 가짜 연결로 바꾼다)
@@ -147,6 +149,7 @@ func use_server(url: String) -> void:
 	server = ServerMeta.new(url, accounts)
 	server.connection_factory = func() -> ServerConnection: return connection_factory.call()
 	server.adopted.connect(_on_adopted)
+	server.app_policy.connect(func(app: Dictionary) -> void: app_update.apply_policy(app, os_name))
 	server.start()
 	telemetry.server = server
 	# 실제 결제는 서버가 있어야 한다 (영수증 확인·지급, 215 §3-1). 네이티브 결제가 없으면 가짜 그대로

@@ -530,7 +530,7 @@ func test_server_solo_no_wafers_opens_overlay() -> void:
 	assert_true((app.current as LobbyScreen).wafer_overlay.visible)
 
 
-## 289 §1-2: 서버가 모르는 앱 데이터 버전 — 업데이트 안내
+## 289 §1-2: 서버가 모르는 앱 데이터 버전 — 받을 새 버전을 모르면 (데스크톱·정책 없음) 예전 안내 (291 §5-4)
 func test_server_solo_update_required_toasts() -> void:
 	var lobby := _lobby()
 	var mc := _boot_meta()
