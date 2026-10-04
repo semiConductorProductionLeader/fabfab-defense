@@ -160,6 +160,11 @@ static func shake_setting(c: MetaContext) -> bool:
 	return DeathFx.SHAKE_ON if c == null else bool(c.profile.settings.get("shake", DeathFx.SHAKE_ON))
 
 
+## 설정의 슬롯 연출 건너뛰기 (299 §2): 단독 실행(ctx 없음)이면 끔
+static func slot_skip_setting(c: MetaContext) -> bool:
+	return false if c == null else c.profile.settings.get("slot_skip", false) == true
+
+
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var keys := {"--local": "local", "--latency": "latency", "--loss": "loss", "--drop-at": "drop_at", "--back-at": "back_at"}
 	var o := {}
@@ -263,6 +268,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	Sfx.bgm(&"match")  # 판 배경음 (256 §2-4)
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
 	effect_layer.death_fx().shake_enabled = shake_setting(ctx)  # 254 §5-1
+	slot_overlay.skip_spin = slot_skip_setting(ctx)  # 299 §2
 	tutorial_over = false
 	_tutorial_wave = -1
 	if tutorial and ctx != null:
@@ -846,6 +852,7 @@ func _build_overlays() -> void:
 	menu.setup(ctx)
 	menu.leave_pressed.connect(leave)
 	menu.shake_changed.connect(func(on: bool) -> void: effect_layer.death_fx().shake_enabled = on)
+	menu.slot_skip_changed.connect(func(on: bool) -> void: slot_overlay.skip_spin = on)
 	confirm = ConfirmOverlay.new()
 	tutorial_done = TutorialDoneOverlay.new()
 	tutorial_done.go_pressed.connect(func() -> void: exit_requested.emit("tutorial_done"))

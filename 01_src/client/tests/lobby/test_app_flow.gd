@@ -437,6 +437,24 @@ func test_shake_setting_off_applies_at_match_start() -> void:
 	assert_false(_match().effect_layer.death_fx().shake_enabled)
 
 
+func test_menu_slot_skip_toggle_reaches_slot_overlay() -> void:
+	_lobby().battle_tab.solo_button.pressed.emit()
+	var s := _match()
+	assert_false(s.slot_overlay.skip_spin, "299 §3: 기본 끔")
+	s.hud.menu_button.pressed.emit()
+	assert_true(s.menu.slot_skip_button.visible)
+	s.menu.slot_skip_button.pressed.emit()
+	assert_true(_saved().settings["slot_skip"])
+	assert_true(s.slot_overlay.skip_spin, "판에 바로")
+
+
+func test_slot_skip_setting_on_applies_at_match_start() -> void:
+	var l := _lobby()
+	app.ctx.profile.settings["slot_skip"] = true
+	l.battle_tab.solo_button.pressed.emit()
+	assert_true(_match().slot_overlay.skip_spin)
+
+
 func test_solo_leave_goes_lobby_with_forfeit_reward() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	var s := _match()

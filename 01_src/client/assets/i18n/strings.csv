@@ -218,6 +218,7 @@ SFX_VOLUME,효과음,SFX,効果音
 BGM_VOLUME,배경음,Music,BGM
 VIBRATION,진동,Vibration,振動
 SCREEN_SHAKE,화면 흔들림,Screen shake,画面の揺れ
+SLOT_SKIP,슬롯 연출 건너뛰기,Skip slot spin,スロット演出スキップ
 ON,켜기,On,オン
 OFF,끄기,Off,オフ
 OK,확인,OK,OK

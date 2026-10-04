@@ -64,8 +64,13 @@ static func _default_settings() -> Dictionary:
 	# sfx_volume·bgm_volume: 효과음·배경음 크기 0~100, *_restore: 끈 것을 다시 켤 때 돌아갈 크기 (15 §5 바뀜 1, 옛 "sound" 켜기/끄기를 바꿈)
 	return {"locale": "", "sfx_volume": AudioSettings.DEFAULT_VOLUME, "bgm_volume": AudioSettings.DEFAULT_VOLUME,
 		"sfx_restore": AudioSettings.DEFAULT_VOLUME, "bgm_restore": AudioSettings.DEFAULT_VOLUME,
-		"vibration": true, "shake": true, "guide_done": false, "guide_steps": [], "tutorial_claim": false,
+		"vibration": true, "shake": true, "slot_skip": false, "guide_done": false, "guide_steps": [], "tutorial_claim": false,
 		"patch_seen": "", "start_login_done": false, "nick_intro_done": false}
+
+
+## 켜기/끄기 설정의 기본값 (299 §3: 키마다 다르다 — slot_skip만 끔)
+static func setting_default(key: String) -> Variant:
+	return _default_settings().get(key)
 
 
 static func new_from(meta: MetaDefs) -> Profile:
@@ -187,6 +192,8 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 			p.settings[rk] = rv if rv > 0 else AudioSettings.DEFAULT_VOLUME
 		p.settings["vibration"] = st.get("vibration", true) == true
 		p.settings["shake"] = st.get("shake", true) == true  # 254 §5-1
+		var sk: Variant = st.get("slot_skip", false)  # 299 §3: bool true만 켬
+		p.settings["slot_skip"] = sk is bool and sk
 		var gd: Variant = st.get("guide_done", false)
 		p.settings["guide_done"] = gd is bool and gd
 		p.settings["tutorial_claim"] = st.get("tutorial_claim", false) == true
