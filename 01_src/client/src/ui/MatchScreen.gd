@@ -160,9 +160,17 @@ static func shake_setting(c: MetaContext) -> bool:
 	return DeathFx.SHAKE_ON if c == null else bool(c.profile.settings.get("shake", DeathFx.SHAKE_ON))
 
 
-## 설정의 슬롯 연출 건너뛰기 (299 §2): 단독 실행(ctx 없음)이면 끔
+## 저장된 슬롯 연출 건너뛰기 (299 §2·바뀜 1): 단독 실행(ctx 없음)이면 끔
 static func slot_skip_setting(c: MetaContext) -> bool:
 	return false if c == null else c.profile.settings.get("slot_skip", false) == true
+
+
+## 슬롯 창 안 건너뛰기 토글 (299 바뀜 1): 기기 설정에 저장. 단독 실행(ctx 없음)은 이 판에서만
+func _on_slot_skip_toggled(on: bool) -> void:
+	if ctx == null:
+		return
+	ctx.profile.settings["slot_skip"] = on
+	ctx.save()
 
 
 static func parse_args(args: PackedStringArray) -> Dictionary:
@@ -852,7 +860,6 @@ func _build_overlays() -> void:
 	menu.setup(ctx)
 	menu.leave_pressed.connect(leave)
 	menu.shake_changed.connect(func(on: bool) -> void: effect_layer.death_fx().shake_enabled = on)
-	menu.slot_skip_changed.connect(func(on: bool) -> void: slot_overlay.skip_spin = on)
 	confirm = ConfirmOverlay.new()
 	tutorial_done = TutorialDoneOverlay.new()
 	tutorial_done.go_pressed.connect(func() -> void: exit_requested.emit("tutorial_done"))
@@ -861,6 +868,7 @@ func _build_overlays() -> void:
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
 	for n: Control in [banner, start_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
 		overlay_root.add_child(n)
+	slot_overlay.skip_toggled.connect(_on_slot_skip_toggled)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
 	recipe_overlay.combine_pressed.connect(func(r: int) -> void:

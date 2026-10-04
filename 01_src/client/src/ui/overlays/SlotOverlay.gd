@@ -3,8 +3,11 @@ extends Overlay
 ## 슬롯 (구현사항 09 §8): 릴 3개가 돌다가 SLOT_RESULT를 받으면 0.15초 간격으로 멈춘다. 릴을 누르면 선택.
 ## 연출 건너뛰기 (299 §2): skip_spin이면 결과가 오는 순간 셋이 한꺼번에 멈춘다. 결과 뒤 창·릴을 누르면 남은 릴이 바로 멈춘다.
 ## 멈추는 릴은 짧게 튄다. 화면 연출만 — Sim·명령은 그대로.
+## 건너뛰기 토글 (299 바뀜 1): 설정 창이 아니라 이 창 릴 아래 오른쪽 버튼. 누르면 skip_toggled — MatchScreen이 저장한다.
 
 signal picked(index: int)
+## 창 안 "연출 건너뛰기" 토글을 눌렀다 (299 바뀜 1)
+signal skip_toggled(on: bool)
 
 const REVEAL_SEC := 0.15
 const SPIN_FRAME_SEC := 0.06
@@ -12,6 +15,11 @@ const REEL := Vector2(260, 300)
 ## 릴이 멈출 때 튐 (299 §2)
 const POP_SEC := 0.12
 const POP_SCALE := 1.12
+## 창·건너뛰기 토글 (299 바뀜 1): 창을 아래로 80 늘리고 위로 40 올려 세로 가운데 유지. 토글은 릴 아래 오른쪽(릴 오른쪽 끝에 맞춤)
+const PANEL_POS := Vector2(60, 520)
+const PANEL_SIZE := Vector2(960, 640)
+const SKIP_POS := Vector2(460, 470)
+const SKIP_SIZE := Vector2(420, 100)
 
 ## 이 오버레이가 보여 주는 구역
 var zone := 0
@@ -19,8 +27,13 @@ var zone := 0
 var spinning := false
 ## 멈춘 릴 수 (0~3)
 var revealed := 0
-## 설정 "슬롯 연출 건너뛰기" (299 §2). MatchScreen이 넣는다
-var skip_spin := false
+## 설정 "슬롯 연출 건너뛰기" (299 §2). MatchScreen이 넣는다. 바꾸면 토글 글자도 바뀐다
+var skip_spin := false:
+	set(v):
+		skip_spin = v
+		_refresh_skip_button()
+## 창 안 건너뛰기 토글 (299 바뀜 1)
+var skip_button: Button
 
 var _vd: ViewData
 var _spin_ids: Array[String] = []
@@ -36,7 +49,7 @@ var _spin_i := 0
 func _init() -> void:
 	super()
 	open_sfx = &""  # 자기 소리 (256 §5: 승리·패배 / 슬롯 돌림)
-	build_panel(Vector2(60, 560), Vector2(960, 560), tr("SLOT_TITLE"))
+	build_panel(PANEL_POS, PANEL_SIZE, tr("SLOT_TITLE"))
 	for i in 3:
 		var b := UiKit.button(panel, Vector2(40 + i * (REEL.x + 30), 130), REEL)
 		b.pressed.connect(_on_reel.bind(i))
@@ -55,6 +68,10 @@ func _init() -> void:
 		_icons.append(t)
 		_names.append(n)
 	panel.gui_input.connect(_on_skip_input)
+	# 버튼이 누름을 받으므로 패널 뗌(누르기 건너뛰기)으로 새지 않는다. 고르기와도 상관없다
+	skip_button = UiKit.button(panel, SKIP_POS, SKIP_SIZE, "", 32)
+	skip_button.pressed.connect(_on_skip_toggle)
+	_refresh_skip_button()
 
 
 ## 릴이 돌 때 보여 줄 유닛 (보통 커먼 등급)
@@ -104,6 +121,21 @@ func reveal_all() -> void:
 	_refresh_reels()
 	for i in range(from, revealed):
 		_pop(i)
+
+
+## 토글: 켜면 지금 도는 릴도 바로 멈춘다 (결과가 있을 때만 — reveal_all 규칙)
+func _on_skip_toggle() -> void:
+	skip_spin = not skip_spin
+	if skip_spin:
+		reveal_all()
+	skip_toggled.emit(skip_spin)
+
+
+func _refresh_skip_button() -> void:
+	if skip_button == null:
+		return
+	skip_button.text = "%s: %s" % [tr("SLOT_SKIP"), tr("ON" if skip_spin else "OFF")]
+	skip_button.theme_type_variation = &"TealButton" if skip_spin else &""
 
 
 func _on_skip_input(event: InputEvent) -> void:

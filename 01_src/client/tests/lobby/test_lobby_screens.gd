@@ -621,7 +621,7 @@ func test_settings_rows_do_not_overlap() -> void:
 	var l := _lobby()
 	var s := l.settings
 	var rows: Array[Rect2] = []
-	for c: Control in [s.locale_buttons["ja"], s.sfx_row, s.bgm_row, s.vibration_button, s.slot_skip_button, s.patch_notes_button]:
+	for c: Control in [s.locale_buttons["ja"], s.sfx_row, s.bgm_row, s.vibration_button, s.patch_notes_button]:
 		rows.append(Rect2(c.position, c.size))
 	for i in rows.size() - 1:
 		assert_lt(rows[i].end.y, rows[i + 1].position.y, "줄 %d 아래가 다음 줄 위" % i)
@@ -637,16 +637,11 @@ func test_settings_shake_toggle_saved() -> void:
 	assert_true(l.settings.shake_button.text.ends_with(tr("OFF")))
 
 
-func test_settings_slot_skip_toggle_saved() -> void:
+## 299 바뀜 1: 슬롯 연출 건너뛰기는 슬롯 창 안에만 — 로비 설정에는 줄이 없다
+func test_settings_has_no_slot_skip_row() -> void:
 	var l := _lobby()
 	l.settings_button.pressed.emit()
-	assert_false(app.ctx.profile.settings["slot_skip"], "299 §3: 기본 끔")
-	assert_true(l.settings.slot_skip_button.text.ends_with(tr("OFF")))
-	l.settings.slot_skip_button.pressed.emit()
-	assert_true(_saved().settings["slot_skip"])
-	assert_true(l.settings.slot_skip_button.text.ends_with(tr("ON")))
-	l.settings.slot_skip_button.pressed.emit()
-	assert_false(_saved().settings["slot_skip"], "다시 누르면 끔")
+	assert_false("slot_skip_button" in l.settings)
 
 
 # ---- 작업 5: 상점 ----
@@ -1367,7 +1362,7 @@ func test_lobby_fits_tall_screen() -> void:
 	assert_eq(l.tab_card.size.y, 2424.0 - 340.0, "카드도 늘어난다 (탭 내용과 같이)")
 	l.settings_button.pressed.emit()
 	assert_eq(l.settings.size.y, 2424.0, "어둡게 덮기도 전체")
-	assert_eq(l.settings.panel.position.y, 345.0 - (SettingsOverlay.NICK_ROW + SettingsOverlay.SLOT_SKIP_ROW) / 2 + 252.0, "패널은 세로 가운데 (223: 약관 줄로 55 올림, 272: 내 이름 줄, 299: 슬롯 건너뛰기 줄)")
+	assert_eq(l.settings.panel.position.y, 345.0 - SettingsOverlay.NICK_ROW / 2 + 252.0, "패널은 세로 가운데 (223: 약관 줄로 55 올림, 272: 내 이름 줄)")
 
 
 ## 83 §3: 모든 상점 버튼은 자기 카드 안, 같은 카드의 버튼끼리 겹치지 않고, 글자는 버튼 안 (세 언어)

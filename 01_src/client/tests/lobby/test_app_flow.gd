@@ -437,15 +437,19 @@ func test_shake_setting_off_applies_at_match_start() -> void:
 	assert_false(_match().effect_layer.death_fx().shake_enabled)
 
 
-func test_menu_slot_skip_toggle_reaches_slot_overlay() -> void:
+func test_slot_window_skip_toggle_saved() -> void:
 	_lobby().battle_tab.solo_button.pressed.emit()
 	var s := _match()
 	assert_false(s.slot_overlay.skip_spin, "299 §3: 기본 끔")
-	s.hud.menu_button.pressed.emit()
-	assert_true(s.menu.slot_skip_button.visible)
-	s.menu.slot_skip_button.pressed.emit()
-	assert_true(_saved().settings["slot_skip"])
-	assert_true(s.slot_overlay.skip_spin, "판에 바로")
+	assert_false("slot_skip_button" in s.menu, "299 바뀜 1: 판 안 메뉴에는 없다")
+	s.action_bar.slot_button.pressed.emit()
+	assert_true(s.slot_overlay.skip_button.text.ends_with(tr("OFF")))
+	s.slot_overlay.skip_button.pressed.emit()
+	assert_true(_saved().settings["slot_skip"], "창 안 토글이 기기 설정에 저장")
+	assert_true(s.slot_overlay.skip_spin)
+	assert_true(s.slot_overlay.skip_button.text.ends_with(tr("ON")))
+	s.slot_overlay.skip_button.pressed.emit()
+	assert_false(_saved().settings["slot_skip"], "다시 누르면 끔")
 
 
 func test_slot_skip_setting_on_applies_at_match_start() -> void:
