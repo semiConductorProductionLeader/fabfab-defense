@@ -13,6 +13,9 @@ extends SceneTree
 ## 한 줄 요약: 도달, 결과, 보스 처치 초(10·20·30·40·50, -=시간 초과/못 감), 플레이어별 처치 몫(막타 기준)·동료 루프 처치 몫,
 ##   번 코인·웨이브 끝 평균 남은 코인·슬롯·칩 뽑기 횟수·칩 강화 단계·남은 칩·최고 등급 배치 수
 ## --detail: 웨이브마다 코인·칩·배치 등급 수·최고 카운터
+## 301: --preset=f2p_d7 (서버 운영자 프리셋 admin/presets.json의 unit_levels를 두 플레이어 모두에 — 없는 유닛은 1, --lv가 그 위에),
+##   --freeze=20 (그 웨이브부터 플레이어 0이 아무것도 안 함 — "20웨이브부터 슬롯을 안 돌림" 사용자 판),
+##   요약 끝에 유닛별 처치 몫 top (막타 기준, 모든 플레이어 합)
 
 const BOSS_WAVES := [10, 20, 30, 40, 50]
 
@@ -26,6 +29,8 @@ class AuditBot extends BalanceBot:
 	var _built := [0, 0]
 	## --target: 첫 목표를 이 전설로, 만든 뒤에는 돌아가며 (294 — 한 전설에 몰아 키운 사람)
 	var fixed_target := ""
+	## 301 --freeze: 이 웨이브부터 플레이어 0은 명령을 내지 않는다 (0 = 끔)
+	var freeze_wave := 0
 
 	func _init(config: MatchConfig, defs: Defs, afk_players: Array, recipe_mode: bool) -> void:
 		super(config, defs)
@@ -39,6 +44,8 @@ class AuditBot extends BalanceBot:
 
 	func think_for(p: PlayerState) -> PackedInt32Array:
 		if afk.has(p.id):
+			return PackedInt32Array()
+		if freeze_wave > 0 and p.id == 0 and sim.state.wave.number >= freeze_wave:
 			return PackedInt32Array()
 		return _think(p) if not recipe else _think_recipe(p)
 
@@ -157,6 +164,18 @@ func _init() -> void:
 	var sets: Array = []
 	var lvs := {}
 	var tgt := ""
+	var freeze := 0
+	var preset := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--preset="):
+			preset = a.substr(9)
+			var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../server/src/main/resources/admin/presets.json"))
+			for pr: Dictionary in doc["presets"]:
+				if pr["name"] == a.substr(9):
+					for u: Dictionary in DataFiles.load_raw()["units"]:
+						if not lvs.has(u["id"]):
+							lvs[u["id"]] = int((pr["unit_levels"] as Dictionary).get(u["id"], 1))
+			assert(not lvs.is_empty(), "프리셋 없음: " + a)
 	for a in OS.get_cmdline_user_args():
 		if a == "--solo": solo = true
 		elif a == "--afk2": afk2 = true
@@ -167,6 +186,7 @@ func _init() -> void:
 		elif a.begins_with("--lv="):
 			for kv in a.substr(5).split(","):
 				lvs[kv.split(":")[0]] = int(kv.split(":")[1])
+		elif a.begins_with("--freeze="): freeze = int(a.substr(9))
 		elif a.begins_with("--max="): max_wave = int(a.substr(6))
 		elif a.begins_with("--relics="): relics = int(a.substr(9))
 		elif a.begins_with("--grades="): grades = _ints(a.substr(9))
@@ -197,10 +217,13 @@ func _init() -> void:
 				c.relic_levels[i] = rl
 		var bot := AuditBot.new(c, defs, [1] if afk2 and not solo else [], recipe)
 		bot.fixed_target = tgt
+		bot.freeze_wave = freeze
 		var r := run(bot, max_wave)
 		var tag := "%s%s s%d G%s%s%s R%d%s%s%s" % ["solo" if solo else "coop", "/recipe" if recipe else "", sd, _g(grades), "" if solo else "/" + _g(grades2),
-				" afk2" if afk2 else "", relics, "" if sets.is_empty() else " set" + str(sets), "" if lvs.is_empty() else " lv" + str(lvs),
-				"" if tgt == "" else " target " + tgt]
+				" afk2" if afk2 else "", relics, "" if sets.is_empty() else " set" + str(sets), "" if lvs.is_empty() else (" preset " + preset if preset != "" else " lv" + str(lvs)),
+				"" if tgt == "" else " target " + tgt, ]
+		if freeze > 0:
+			tag += " freeze W%d" % freeze
 		print(tag + "  " + r["summary"])
 		if detail:
 			print(r["detail"])
@@ -255,6 +278,9 @@ static func run(bot: AuditBot, max_wave: int) -> Dictionary:
 	var kills_loop := [0, 0]
 	var owner_of := {}
 	var last_hit := {}
+	var last_unit := {}
+	var unit_def := {}
+	var kills_unit := {}
 	var boss_start := -1
 	var boss_secs := {}
 	var coin_end_sum := [0, 0]
@@ -288,10 +314,13 @@ static func run(bot: AuditBot, max_wave: int) -> Dictionary:
 			match e["type"]:
 				SimConst.Ev.UNIT_ATTACK:
 					last_hit[e["target_id"]] = _owner(st, owner_of, e["unit_id"])
+					last_unit[e["target_id"]] = _def_id(st, unit_def, e["unit_id"])
 				SimConst.Ev.SKILL_TRIGGERED:
 					var o := _owner(st, owner_of, e["unit_id"])
+					var du := _def_id(st, unit_def, e["unit_id"])
 					for hid in e.get("hit_ids", []):
 						last_hit[hid] = o
+						last_unit[hid] = du
 				SimConst.Ev.ENEMY_KILLED:
 					var ed: EnemyDef = md.enemy_by_id[e["def_id"]]
 					# 코인: 협동은 각자 한 몫, 혼자 하기는 플레이어 0이 두 몫
@@ -303,6 +332,9 @@ static func run(bot: AuditBot, max_wave: int) -> Dictionary:
 					var lp: int = e["loop"]
 					kills_loop[mini(lp, 1)] += 1
 					var o: int = last_hit.get(e["enemy_id"], -1)
+					var ku: String = last_unit.get(e["enemy_id"], "")
+					if ku != "":
+						kills_unit[ku] = int(kills_unit.get(ku, 0)) + 1
 					if o >= 0:
 						kills_by[o] += 1
 						if md.map.loop_paths.size() > 1 and o != lp:
@@ -359,8 +391,16 @@ static func run(bot: AuditBot, max_wave: int) -> Dictionary:
 				hp += maxi(0, e.hp)
 				mx += e.max_hp
 		left = " boss_left %d%%" % (100 * hp / maxi(1, mx))
-	var summary := "reach W%02d out %d boss[%s]%s fast %d legend@W%d | %s" % [st.wave.number, st.outcome, " ".join(bs), left,
-			st.fast_boss_kills, first_legend_wave, " | ".join(ps)]
+	var ku_all := 0
+	for k in kills_unit:
+		ku_all += int(kills_unit[k])
+	var ku_ids := kills_unit.keys()
+	ku_ids.sort_custom(func(a: String, b: String) -> bool: return int(kills_unit[a]) > int(kills_unit[b]) or (kills_unit[a] == kills_unit[b] and a < b))
+	var ku_s: Array[String] = []
+	for k: String in ku_ids.slice(0, 4):
+		ku_s.append("%s %d%%" % [k, 100 * int(kills_unit[k]) / maxi(1, ku_all)])
+	var summary := "reach W%02d out %d boss[%s]%s fast %d legend@W%d | %s | kills %s" % [st.wave.number, st.outcome, " ".join(bs), left,
+			st.fast_boss_kills, first_legend_wave, " | ".join(ps), ", ".join(ku_s)]
 	return {"summary": summary, "detail": "\n".join(rows)}
 
 
@@ -373,6 +413,17 @@ static func _owner(st: MatchState, cache: Dictionary, unit_id: int) -> int:
 				cache[unit_id] = u.owner
 				return u.owner
 	return -1
+
+
+static func _def_id(st: MatchState, cache: Dictionary, unit_id: int) -> String:
+	if cache.has(unit_id):
+		return cache[unit_id]
+	for p in st.players:
+		for u in p.tiles.values():
+			if u.id == unit_id:
+				cache[unit_id] = u.def.id
+				return u.def.id
+	return ""
 
 
 static func _row(st: MatchState, wave: int, peak: int) -> String:

@@ -368,10 +368,10 @@ func test_skill_rows_trigger_text() -> void:
 
 func test_skill_rows_desc_text() -> void:
 	var g := LobbyModel.skill_rows(p, defs, "gaming_pc")
-	assert_eq(g[0]["desc"], "주변 1.5칸 적 과열: 3초 동안 피해 100%")
-	assert_eq(g[1]["desc"], "주변 2.5칸에 폭발 피해 300%", "282: 치명타 → 5번째 공격마다 큰 폭발")
+	assert_eq(g[0]["desc"], "과열: 3초 동안 피해 100%", "301: 주변 1.5칸 → 대상만")
+	assert_eq(g[1]["desc"], "주변 1.5칸에 폭발 피해 80%", "282: 치명타 → 5번째 공격마다 큰 폭발. 301: 2.5칸 300% → 1.5칸 80%")
 	assert_eq(g[1]["trigger"], "5번째 공격마다")
-	assert_eq(g[2]["desc"], "주변 2.5칸 모든 적에게 피해 100%", "282: 전체 → 주변 2.5칸")
+	assert_eq(g[2]["desc"], "주변 2.5칸 모든 적에게 피해 25%", "282: 전체 → 주변 2.5칸. 301: 100% → 25%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "etching")[0]["desc"], "과열: 3초 동안 피해 100%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "alloy")[0]["desc"], "적이 받는 피해 +15% (3초)")
 	assert_eq(LobbyModel.skill_rows(p, defs, "supercomp")[1]["desc"], "주변 1.5칸 적이 받는 피해 +25% (4초)")
@@ -387,7 +387,7 @@ func test_skill_rows_desc_text() -> void:
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["desc"], "주변 1.5칸에 폭발 피해 100%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[1]["desc"], "적 이동 속도 -40% (2초)", "282: 연쇄 → 감속")
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[2]["desc"], "코인 +3")
-	assert_eq(LobbyModel.skill_rows(p, defs, "drone")[2]["desc"], "5번 튕기는 공격 (튕길 때마다 75%)")
+	assert_eq(LobbyModel.skill_rows(p, defs, "drone")[2]["desc"], "3번 튕기는 공격 (튕길 때마다 35%)", "301: 5번 ×75% → 3번 ×35%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "ssd")[1]["desc"], "체력 15% 이하 적 즉시 처치")
 	assert_eq(LobbyModel.skill_rows(p, defs, "ssd")[0]["trigger"], "공격 시 25%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "ssd").size(), 3, "기본 2 + 해금 1")

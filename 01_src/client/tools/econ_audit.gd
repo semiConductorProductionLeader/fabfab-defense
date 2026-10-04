@@ -6,18 +6,43 @@ extends SceneTree
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
 ##        [--ad-free] [--dia=core|legendary|core+legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
-##        [--outcome=297|303|303g|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
+##        [--outcome=301c|301|297|303|303g|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
 ## --dump (295): 그날 끝 프로필(재화·유닛 레벨·카드·설비·출석·패스 프리미엄)과 요약을 JSON으로 — --dump-out이 없으면 출력에.
 ##   운영자 프리셋(서버 admin/presets.json)은 tools/gen_admin_presets.gd가 이 값으로 만든다
 ## --focus (294): 전설 하나에 몰아 키움 — 코어는 모두 그 전설에, 그 전설을 먼저 강화. 이정표 focus_lv8·10·12·14 날
 ## --buy (294): 그 상품을 N일마다 산다 (첫날 포함) — 과금 유형
 ## 출력: 날마다 줄 (골드·다이아·코어·등급별 평균 레벨·전설 최고·판 도달·승률·패스 단계) + 이정표 (처음 W30·W40·첫 승·승률 50%·
-##   유닛 30종 Lv8·전설 Lv8·Lv16 날)
+##   유닛 30종 Lv8·전설 Lv8·Lv16 날, win_first = 실제 첫 승 날 — 승률 누적이 1을 넘은 날 (301 §8))
 
 const DAY := 86400
-## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~8 평균, 298 §3 — 294 §9 판 값 + 전설 9레벨부터 ×1.05(297)).
+## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~16 평균, 301 §8 "301c" — 301 범위·관통 규칙과
+## 303 전설 13웨이브·코인 값을 합친 뒤, 적 체력 3700·협동 ×1.7/보스 ×2.05). 이긴 판은 도달 50으로 센다.
 ## [등급 레벨 합(커먼~전설 다섯), 협동 평균 도달, 협동 승률 bp, 협동 빠른 처치, 혼자 평균 도달, 혼자 승률 bp, 혼자 빠른 처치]
 const OUTCOME := [
+	[5, 28.3, 0, 1.0, 27.1, 0, 1.0],
+	[11, 29.2, 0, 1.0, 27.9, 0, 1.0],
+	[21, 31.6, 0, 1.0, 30.2, 0, 1.0],
+	[31, 37.7, 0, 1.4, 37.9, 0, 1.1],
+	[37, 44.7, 0, 1.9, 39.6, 0, 1.3],
+	[42, 48.2, 2500, 2.0, 44.1, 1250, 1.7],
+	[52, 50.0, 9375, 2.9, 48.5, 8750, 2.2],
+	[63, 50.0, 9375, 3.0, 48.5, 9375, 2.9],
+	[74, 50.0, 10000, 3.2, 48.6, 9375, 2.9],
+	[100, 50.0, 10000, 4.9, 48.9, 9375, 4.1],
+]
+## 301 §6 표 (301만, 303 합치기 전 — 협동 보스 ×2.25) — `--outcome=301`
+const OUTCOME_301 := [
+	[5, 27.8, 0, 1.0, 27.4, 0, 1.0],
+	[11, 28.4, 0, 1.0, 28.2, 0, 1.0],
+	[21, 30.7, 0, 1.0, 30.9, 0, 1.0],
+	[42, 45.6, 0, 2.0, 42.2, 0, 1.7],
+	[52, 50.0, 6875, 2.6, 48.5, 9375, 2.5],
+	[63, 50.0, 9375, 3.0, 48.5, 9375, 2.7],
+	[74, 50.0, 10000, 3.0, 48.6, 9375, 2.9],
+	[100, 50.0, 10000, 4.6, 49.0, 9375, 4.0],
+]
+## 298 §3 표 (297 판 값, 301 전) — `--outcome=297`
+const OUTCOME_297 := [
 	[5, 28.8, 0, 1.0, 29.2, 0, 0.5],
 	[11, 30.0, 0, 1.0, 30.0, 0, 0.9],
 	[21, 31.2, 0, 1.0, 32.5, 0, 1.0],
@@ -98,7 +123,7 @@ const OUTCOME_284 := [
 
 func _init() -> void:
 	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "297", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
+			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "301c", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
 			"focus": "", "buy": [], "dump": [], "dump_out": ""}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="): o["days"] = int(a.substr(7))
@@ -193,7 +218,7 @@ static func snapshot(p: Profile, meta: MetaDefs, defs: Defs, now: int, oc: Array
 
 ## --outcome 이름 → 판 결과 표
 static func _table(name: String) -> Array:
-	return {"284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A,
+	return {"284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A, "297": OUTCOME_297, "301": OUTCOME_301,
 		"303": OUTCOME_303, "303g": OUTCOME_303G}.get(name, OUTCOME)
 
 
@@ -292,6 +317,9 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 		sum = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
 		oc = outcome(sum, o["coop"], _table(o["outcome"]))
 		_milestones(ms, d + 1, p, defs, gl, oc, non_legend, legends)
+		# 301 §8: 실제 첫 승 (승률을 판마다 누적해 1을 넘은 날). win_any(승률 > 0)는 표 보간 때문에 일찍 켜진다 (304 §6)
+		if st["wins"] >= 1 and not ms.has("win_first"):
+			ms["win_first"] = d + 1
 		if o["focus"] != "":
 			for lv in [8, 10, 12, 14, 16]:
 				if p.unit_level(o["focus"]) >= lv and not ms.has("focus_lv%d" % lv):

@@ -65,38 +65,56 @@ func test_grade_upgrade_adds_damage_for_owner_only() -> void:
 
 
 func test_pierce_chains_with_decay() -> void:
-	TestSim.put(sim, 0, "conductor", TestSim.tile(sim, 3, 1))  # 22, 체인 3, ×0.9, 사거리 2500 (282)
+	TestSim.put(sim, 0, "conductor", TestSim.tile(sim, 3, 1))  # 13, 체인 3, ×0.35, 사거리 2500 (301)
 	var a := _enemy_at(3, 0)
 	var b := _enemy_at(2, 0)
 	var c := _enemy_at(1, 0)
 	var d := _enemy_at(0, 3)
 	CombatSystem.step(sim.state, sim.defs)
-	assert_eq(a.hp, 1000 - 22)
-	assert_eq(b.hp, 1000 - 19)  # 22 × 0.9 = 19
-	assert_eq(c.hp, 1000 - 17)  # 19 × 0.9 = 17
+	assert_eq(a.hp, 1000 - 13)
+	assert_eq(b.hp, 1000 - 4)  # 13 × 0.35 = 4
+	assert_eq(c.hp, 1000 - 1)  # 4 × 0.35 = 1
 	assert_eq(d.hp, 1000, "체인 3회까지만")
 
 
 func test_aoe_self_centered_hits_all_in_range() -> void:
-	TestSim.put(sim, 0, "capacitor", TestSim.tile(sim, 3, 1))  # AOE 22, 사거리 2000, splash 없음
+	# 자기 중심 범위 (splash 0)는 이제 쓰는 유닛이 없다 (301). 정의를 복제해 확인한다.
+	var def: UnitDef = TestSim._clone(sim.defs.unit_by_id["capacitor"], UnitDef.new())
+	def.splash_radius = 0  # AOE 24, 사거리 2500
+	def.skills.clear()
+	def.all_skills.clear()
+	TestSim.put_def(sim, 0, def, TestSim.tile(sim, 3, 1))
 	var a := _enemy_at(3, 0)
 	var b := _enemy_at(2, 0)
 	var out := _enemy_at(3, 4)
 	CombatSystem.step(sim.state, sim.defs)
-	assert_eq(a.hp, 1000 - 22)
-	assert_eq(b.hp, 1000 - 22)
+	assert_eq(a.hp, 1000 - 19, "거리 1000/2500 → 80%")
+	assert_eq(b.hp, 1000 - 17, "거리 1414/2500 → 71.7%")
 	assert_eq(out.hp, 1000)
 
 
 func test_aoe_splash_centered_on_target() -> void:
-	TestSim.put(sim, 0, "pcb", TestSim.tile(sim, 3, 1))  # AOE 27 (285 P9, 전 20), 사거리 2500, splash 1000
+	TestSim.put(sim, 0, "pcb", TestSim.tile(sim, 3, 1))  # AOE 28, 사거리 2500, splash 250 (301)
 	var target := _enemy_at(3, 0)
-	var beside := _enemy_at(4, 0)
-	var far := _enemy_at(6, 0)
+	var beside := TestSim.add_enemy(sim, "basic", 0, TestSim.progress_at(sim, 0, 3, 0) + 200, 1000)
+	var far := _enemy_at(4, 0)
 	CombatSystem.step(sim.state, sim.defs)
-	assert_eq(target.hp, 1000 - 27)
-	assert_eq(beside.hp, 1000 - 27)
-	assert_eq(far.hp, 1000)
+	assert_eq(target.hp + beside.hp, 2000 - 28 - 16, "중심 28, 200 떨어진 적 28 × 60% = 16")
+	assert_eq(far.hp, 1000, "splash 250 밖")
+
+
+func test_splash_falloff_rule() -> void:
+	assert_eq(MapModel.isqrt(0), 0)
+	assert_eq(MapModel.isqrt(15), 3)
+	assert_eq(MapModel.isqrt(16), 4)
+	assert_eq(MapModel.isqrt(2000000), 1414)
+	assert_eq(MapModel.falloff(100, 0, 1000, 5000), 100, "중심은 그대로")
+	assert_eq(MapModel.falloff(100, 500 * 500, 1000, 5000), 75)
+	assert_eq(MapModel.falloff(100, 1000 * 1000, 1000, 5000), 50, "가장자리 50%")
+	assert_eq(MapModel.falloff(100, 2000 * 2000, 1000, 5000), 50, "반지름 밖도 가장자리 값")
+	assert_eq(MapModel.falloff(1, 1000 * 1000, 1000, 5000), 1, "최소 1")
+	assert_eq(MapModel.falloff(100, 1000 * 1000, 1000, SimConst.BP), 100, "10000이면 끔")
+	assert_eq(sim.defs.rules.splash_edge_bp, 5000)
 
 
 func test_support_does_not_attack_yet() -> void:

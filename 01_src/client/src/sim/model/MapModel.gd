@@ -63,6 +63,27 @@ func enemy_pos(loop_id: int, progress: int) -> Vector2i:
 		a.y * SimConst.TILE + half + (b.y - a.y) * t)
 
 
+## 정수 제곱근 (내림, 구현사항 301 §3 범위 피해 감소). n ≤ 0이면 0. 결정론 — 정수 뉴턴법
+static func isqrt(n: int) -> int:
+	if n <= 0:
+		return 0
+	var x := n
+	var y := (x + 1) / 2
+	while y < x:
+		x = y
+		y = (x + n / x) / 2
+	return x
+
+
+## 범위 피해 감소 (301 §3): center에서 d2(거리²)만큼 떨어진 적이 받는 피해. 가운데 dmg → 반경 끝 dmg × edge_bp, 거리에 비례.
+## 반경 밖·edge_bp 10000이면 dmg 그대로. 최소 1 (dmg > 0일 때)
+static func falloff(dmg: int, d2: int, radius: int, edge_bp: int) -> int:
+	if edge_bp >= SimConst.BP or radius <= 0 or d2 <= 0 or dmg <= 0:
+		return dmg
+	var d := mini(isqrt(d2), radius)
+	return maxi(1, dmg * (SimConst.BP - (SimConst.BP - edge_bp) * d / radius) / SimConst.BP)
+
+
 static func dist2(a: Vector2i, b: Vector2i) -> int:
 	var dx := a.x - b.x
 	var dy := a.y - b.y

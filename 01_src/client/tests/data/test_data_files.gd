@@ -117,7 +117,7 @@ func test_skill_values_converted() -> void:
 	var c := _skill("cooling_cryofield")
 	assert_eq([c["trigger"], c["interval_ms"], c["effect"], c["speed_bp"], c["duration_ms"], c["radius"]], [2, 1500, 6, 6000, 1800, 2500], "282: 반경 3000 → 2500")
 	var m := _skill("drone_chain_missile")
-	assert_eq([m["effect"], m["hops"], m["decay_bp"], m["proc_bp"]], [9, 5, 7500, 2500])
+	assert_eq([m["effect"], m["hops"], m["decay_bp"], m["proc_bp"]], [9, 3, 3500, 2500], "301: 5번 ×0.75 → 3번 ×0.35")
 	var b := _skill("psu_voltage_boost")
 	assert_eq([b["effect"], b["radius"], b["dmg_bp"], b["speed_bp"], b["duration_ms"]], [5, 2500, 12500, 12500, 3000], "282: 반경 2500, 버프 +25%")
 	var n := _skill("capacitor_charge")
