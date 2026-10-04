@@ -295,7 +295,7 @@
 			"diamonds": 80,
 			"facility_levels": {},
 			"facility_shards": {},
-			"gold": 6245,
+			"gold": 845,
 			"kind": "f2p",
 			"label": "무과금 (광고 봄) 120일",
 			"name": "f2p_d120",
@@ -535,7 +535,7 @@
 	"source": {
 		"generator": "tools/gen_admin_presets.gd",
 		"note": "판 3번/일·협동·광고 보상·다이아는 일일 상점 코어 칸 (econ_audit 기본). 패스 단계는 넣지 않는다 (295 §4-3)",
-		"outcome": "294",
+		"outcome": "297",
 		"tool": "tools/econ_audit.gd"
 	}
 }

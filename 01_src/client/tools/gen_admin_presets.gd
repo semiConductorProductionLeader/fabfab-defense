@@ -46,7 +46,7 @@ static func build() -> Dictionary:
 	var presets := []
 	for k: Dictionary in KINDS:
 		var o := {"days": 0, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-				"dia": "core", "shop_gold": false, "seed": 1, "outcome": "294", "every": [], "focus": "", "buy": [], "dump": []}
+				"dia": "core", "shop_gold": false, "seed": 1, "outcome": "297", "every": [], "focus": "", "buy": [], "dump": []}
 		for a in k["args"]:
 			o[a] = k["args"][a]
 		o["dump"] = k["days"]
@@ -58,7 +58,7 @@ static func build() -> Dictionary:
 			p.merge(snap)
 			presets.append(p)
 	return {
-		"source": {"tool": "tools/econ_audit.gd", "generator": "tools/gen_admin_presets.gd", "outcome": "294",
+		"source": {"tool": "tools/econ_audit.gd", "generator": "tools/gen_admin_presets.gd", "outcome": "297",
 				"note": "판 3번/일·협동·광고 보상·다이아는 일일 상점 코어 칸 (econ_audit 기본). 패스 단계는 넣지 않는다 (295 §4-3)"},
 		"presets": presets,
 	}

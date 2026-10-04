@@ -30,7 +30,7 @@ func test_dump_grows_with_days() -> void:
 	var meta := MetaDefs.load_default()
 	var defs := DefsLoader.build(DataFiles.load_raw())
 	var o := {"days": 30, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "294", "every": [], "focus": "", "buy": [], "dump": [7, 30]}
+			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "297", "every": [], "focus": "", "buy": [], "dump": [7, 30]}
 	var res: Dictionary = EconAudit.run(meta, defs, o)
 	var d7: Dictionary = res["dumps"]["7"]
 	var d30: Dictionary = res["dumps"]["30"]
