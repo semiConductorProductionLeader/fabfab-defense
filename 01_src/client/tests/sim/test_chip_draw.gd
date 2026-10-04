@@ -143,7 +143,7 @@ func test_slot_pick_gives_no_chips() -> void:
 	assert_eq(p.chips, 0)
 
 
-# ── 칩 뽑기 오름폭: 협동 5, 혼자 하기 절반 (260 §2 — 285 §2에서 [협동, 혼자 하기] 값으로 옮김, 값은 그대로) ──
+# ── 칩 뽑기 오름폭: 협동 20, 혼자 하기 절반 10 (303 §5: 칩 수 4배와 함께 4배, 전 260 §2 5·2.5) ──
 
 func test_solo_draw_cost_rises_half_step_rounded_down() -> void:
 	var s := TestSim.make(7, true)
@@ -157,14 +157,14 @@ func test_solo_draw_cost_rises_half_step_rounded_down() -> void:
 		assert_true(TestSim.apply(s, Cmd.make(Cmd.DRAW_CHIPS, 0, 0)))
 		assert_eq(before - q.coins, c)
 		got.append(c)
-	assert_eq(got, [20, 22, 25, 27, 30])  # 20 + (n × 5) / 2
+	assert_eq(got, [20, 30, 40, 50, 60])  # 20 + (n × 20) / 2 (303 §5)
 	q.draw_count = 100
-	assert_eq(ChipSystem.cost(s.defs, q), 270)
+	assert_eq(ChipSystem.cost(s.defs, q), 1020)
 
 
 func test_coop_draw_cost_unchanged() -> void:
 	p.draw_count = 100
-	assert_eq(ChipSystem.cost(sim.defs, p), 520)
+	assert_eq(ChipSystem.cost(sim.defs, p), 2020)  # 20 + 100 × 40 / 2 (303 §5)
 
 
 func test_cost_steps_are_in_hash() -> void:

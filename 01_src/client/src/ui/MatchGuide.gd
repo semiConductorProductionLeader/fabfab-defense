@@ -108,7 +108,7 @@ func _ended(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool
 		"combine":
 			return _max_grade(p) >= 2
 		"more":
-			return _max_grade(p) >= 2 or _can_combine(p, defs)
+			return _max_grade(p) >= 2 or _can_combine(p, defs, state.wave.number)
 		"deploy":
 			# 놓을 빈 칸이 없어도 끝 (8i 최종 리뷰 M1)
 			return deploy_slot(p) < 0 or defs.map.zone_tiles[state.players.find(p)].all(func(t: int) -> bool: return p.tiles.has(t))
@@ -124,7 +124,7 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 		"place":
 			return _bench_count(p) > 0
 		"combine":
-			return _can_combine(p, defs)
+			return _can_combine(p, defs, state.wave.number)
 		"upgrade":
 			# 칩이 있거나, 칩을 뽑을 코인이 있으면 (129 — 칩은 코인으로 뽑는다)
 			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0]) or p.coins >= ChipSystem.cost(defs, p)
@@ -133,9 +133,9 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 	return false
 
 
-static func _can_combine(p: PlayerState, defs: Defs) -> bool:
+static func _can_combine(p: PlayerState, defs: Defs, wave: int) -> bool:
 	for r in defs.recipes:
-		if RecipeBookModel.row(p, defs, r)["can_combine"]:
+		if RecipeBookModel.row(p, defs, r, wave)["can_combine"]:  # 잠긴 전설은 빼고 (303 §7)
 			return true
 	return false
 

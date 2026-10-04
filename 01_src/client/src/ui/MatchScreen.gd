@@ -160,6 +160,19 @@ static func shake_setting(c: MetaContext) -> bool:
 	return DeathFx.SHAKE_ON if c == null else bool(c.profile.settings.get("shake", DeathFx.SHAKE_ON))
 
 
+## 저장된 슬롯 연출 건너뛰기 (299 §2·바뀜 1): 단독 실행(ctx 없음)이면 끔
+static func slot_skip_setting(c: MetaContext) -> bool:
+	return false if c == null else c.profile.settings.get("slot_skip", false) == true
+
+
+## 슬롯 창 안 건너뛰기 토글 (299 바뀜 1): 기기 설정에 저장. 단독 실행(ctx 없음)은 이 판에서만
+func _on_slot_skip_toggled(on: bool) -> void:
+	if ctx == null:
+		return
+	ctx.profile.settings["slot_skip"] = on
+	ctx.save()
+
+
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var keys := {"--local": "local", "--latency": "latency", "--loss": "loss", "--drop-at": "drop_at", "--back-at": "back_at"}
 	var o := {}
@@ -263,6 +276,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	Sfx.bgm(&"match")  # 판 배경음 (256 §2-4)
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
 	effect_layer.death_fx().shake_enabled = shake_setting(ctx)  # 254 §5-1
+	slot_overlay.skip_spin = slot_skip_setting(ctx)  # 299 §2
 	tutorial_over = false
 	_tutorial_wave = -1
 	if tutorial and ctx != null:
@@ -854,6 +868,7 @@ func _build_overlays() -> void:
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
 	for n: Control in [banner, start_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
 		overlay_root.add_child(n)
+	slot_overlay.skip_toggled.connect(_on_slot_skip_toggled)
 	slot_overlay.picked.connect(func(i: int) -> void:
 		submit(Cmd.make(Cmd.PICK_SLOT, session.local_player, slot_overlay.zone, i)))
 	recipe_overlay.combine_pressed.connect(func(r: int) -> void:
@@ -1096,6 +1111,10 @@ func _on_overlay_event(ev: Dictionary) -> void:
 		E.BOSS_CLEARED:
 			if session.sim.state.outcome == SimConst.Outcome.NONE:
 				Sfx.bgm(&"match")  # 보스를 다 잡으면 판 배경음으로 (256 §2-4)
+		E.COMBINE_LOCKED:
+			# 잠긴 전설 레시피 (303 §2) — 버튼은 이미 막혀 있지만 그새 상태가 바뀐 명령이면 까닭을 알린다
+			if _mine(ev["player"]):
+				toast.show_text(tr("RECIPE_LOCKED_TOAST").format({"n": ev["wave"]}))
 		E.SPEED_CHANGED:
 			var key := "SPEED_SELF" if ev["player"] == lp else "SPEED_PARTNER"
 			toast.show_text(tr(key).format({"n": ev["speed"]}))

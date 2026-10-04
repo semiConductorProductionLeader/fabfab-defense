@@ -16,6 +16,7 @@ var _next_tile := 0
 func before_each() -> void:
 	sim = TestSim.make()
 	p = sim.state.players[0]
+	sim.state.wave.number = 13  # 전설 조합은 13웨이브부터 (303 §2) — 잠금은 test_legendary_gate에서
 	_next_tile = 0
 
 

@@ -14,6 +14,9 @@ var spin_count: int = 0
 ## 슬롯·칩 뽑기 값 오름폭 (나누기 전): 판 모드에 맞는 rules.slot_cost_step·chip_draw_cost_step 값 (구현사항 285 §2, 전: 260 §2 cost_step_div). init에서 정함
 var slot_step: int = 0
 var chip_step: int = 0
+## 처치 보상 배율 bp (rules.kill_reward_bp의 판 모드 값)와 나누고 남은 bp 이월 (구현사항 303 §3). init에서 정함
+var kill_bp: int = 10000
+var kill_carry: int = 0
 ## 보관함. 빈칸은 null
 var bench: Array[UnitState] = []
 ## 타일 번호 → UnitState

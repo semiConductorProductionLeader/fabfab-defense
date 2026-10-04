@@ -637,6 +637,13 @@ func test_settings_shake_toggle_saved() -> void:
 	assert_true(l.settings.shake_button.text.ends_with(tr("OFF")))
 
 
+## 299 바뀜 1: 슬롯 연출 건너뛰기는 슬롯 창 안에만 — 로비 설정에는 줄이 없다
+func test_settings_has_no_slot_skip_row() -> void:
+	var l := _lobby()
+	l.settings_button.pressed.emit()
+	assert_false("slot_skip_button" in l.settings)
+
+
 # ---- 작업 5: 상점 ----
 
 func _shop() -> ShopTab:

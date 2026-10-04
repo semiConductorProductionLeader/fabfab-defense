@@ -16,10 +16,10 @@
   "boss_time_limit_ms": 120000,
   "boss_fast_kill_ms": 60000,
   "start_coins": 25,
-  "slot_cost_base": 10,
+  "slot_cost_base": 11,
   "slot_cost_step": [
-    19,
-    25
+    20,
+    26
   ],
   "slot_cost_step_div": 8,
   "slot_grade_bp": [
@@ -70,28 +70,33 @@
   ],
   "chip_draw_cost_base": 20,
   "chip_draw_cost_step": [
-    10,
-    5
+    40,
+    20
   ],
   "chip_draw_cost_step_div": 2,
   "coop_hp_bp": 17000,
   "coop_boss_hp_bp": 22500,
   "coop_hp_from_wave": 11,
+  "legendary_combine_wave": 13,
+  "kill_reward_bp": [
+    8000,
+    12000
+  ],
   "chip_draw_table": [
     [
-      6,
+      24,
       5000
     ],
     [
-      10,
+      40,
       3000
     ],
     [
-      16,
+      64,
       1500
     ],
     [
-      40,
+      160,
       500
     ]
   ],

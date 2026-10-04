@@ -115,13 +115,26 @@ func refresh(state: MatchState, defs: Defs, zone: int) -> void:
 	for r in rows:
 		var entry: Dictionary = _rows[r["recipe_index"]]
 		_show_materials(entry, r["materials"])
-		entry["button"].disabled = not r["can_combine"]
+		_show_button(entry["button"], r)
 	if not _stack.is_empty():
 		if _sub.is_empty():
 			_rebuild_sub()
-		var top := RecipeBookModel.row(state.players[zone], defs, defs.recipes[_stack.back()])
+		var top := RecipeBookModel.row(state.players[zone], defs, defs.recipes[_stack.back()], state.wave.number)
 		_show_materials(_sub, top["materials"])
-		_sub["button"].disabled = not top["can_combine"]
+		_show_button(_sub["button"], top)
+
+
+## 조합 버튼: 잠긴 전설 레시피면 꺼진 채 "13웨이브부터" (303 §7), 아니면 "조합" (재료·칸이 되면 켜짐)
+func _show_button(b: Button, r: Dictionary) -> void:
+	b.disabled = not r["can_combine"]
+	var t := tr("RECIPE_LOCKED").format({"n": r["unlock_wave"]}) if r["locked"] else tr("RECIPE")
+	if b.text != t:
+		b.text = t
+
+
+## 잠긴 줄의 버튼 글자 (테스트)
+func button_text(recipe_index: int) -> String:
+	return _rows[recipe_index]["button"].text if _rows.has(recipe_index) else ""
 
 
 func _show_materials(entry: Dictionary, mats: Array) -> void:

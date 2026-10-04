@@ -14,6 +14,8 @@ static func commands(state: MatchState, defs: Defs, player: int) -> Array:
 	if p.pending_slot.size() > 0:
 		return [Cmd.make(Cmd.PICK_SLOT, player, player, 0)] if has_space else []
 	for r in defs.recipes:
+		if RecipeSystem.is_locked(state, defs, r):
+			continue  # 13웨이브 전 전설 (303 §2) — 보내도 무시되므로 다른 일을 한다
 		var used := RecipeSystem.find_ingredients(p, r)
 		if used.is_empty():
 			continue

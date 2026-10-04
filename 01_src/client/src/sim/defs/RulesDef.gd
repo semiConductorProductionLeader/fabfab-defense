@@ -32,6 +32,11 @@ var chip_draw_cost_step_div: int
 var coop_hp_bp: int
 var coop_boss_hp_bp: int
 var coop_hp_from_wave: int
+## 전설 레시피(결과가 전설)는 이 웨이브가 시작된 뒤부터 조합할 수 있다 — wave.number >= 이 값 (구현사항 303 §2). 0이면 늘
+var legendary_combine_wave: int
+## 처치 보상 배율 bp [협동, 혼자 하기] — 조작하는 플레이어 한 사람이 받는 코인 = 적 reward × bp / 10000 (나머지는 이월,
+## 구현사항 303 §3). 혼자 하기는 두 몫을 한 사람이 받는 값 (전: 20000 = 두 몫)
+var kill_reward_bp: Array = []
 ## [[칩 수, 확률 bp], ...] 칩 수 오름차순, 확률 합 10000 (구현사항 129)
 var chip_draw_table: Array = []
 var default_speed: int

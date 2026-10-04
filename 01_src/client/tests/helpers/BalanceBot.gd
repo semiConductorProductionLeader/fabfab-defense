@@ -93,7 +93,7 @@ func _think(p: PlayerState) -> PackedInt32Array:
 				best = i
 		return Cmd.make(Cmd.PICK_SLOT, s, p.id, best)
 	for r: RecipeDef in sim.defs.recipes:
-		if RecipeSystem.find_ingredients(p, r).size() == r.ingredients.size():
+		if not RecipeSystem.is_locked(sim.state, sim.defs, r) and RecipeSystem.find_ingredients(p, r).size() == r.ingredients.size():  # 303 잠금
 			return Cmd.make(Cmd.COMBINE, s, p.id, r.index)
 	var g := _upgrade_grade(p)
 	if g >= 0:
