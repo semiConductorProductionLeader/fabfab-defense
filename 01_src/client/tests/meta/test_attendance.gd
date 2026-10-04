@@ -53,8 +53,11 @@ func test_missed_days_do_not_skip_and_wraps() -> void:
 	assert_eq(Attendance.today_index(p), 6)
 	var c0 := p.cores
 	var items := Attendance.claim(p, meta, defs, "2026-09-10", rng)
-	assert_eq(p.cores, c0 + 2 + _cores(items) - 2, "코어 2 (+ 상자에서 나온 코어)")
-	assert_eq(items[0], {"kind": "cores", "amount": 2})
+	assert_eq(p.cores, c0 + _cores(items), "코어 2 (+ 상자에서 나온 코어)")
+	# 293 §4: 7일째 = 전설 카드 3 + 코어 2 + 일반 상자
+	assert_eq((defs.unit_by_id[items[0]["unit_id"]] as UnitDef).grade, SimConst.Grade.LEGENDARY)
+	assert_eq(items[0]["amount"], 3)
+	assert_eq(items[1], {"kind": "cores", "amount": 2})
 	assert_gt(items.size(), 1, "상자 내용")
 	assert_eq(Attendance.today_index(p), 0, "7일째 뒤 1일째")
 	assert_eq(p.attendance_count, 7)

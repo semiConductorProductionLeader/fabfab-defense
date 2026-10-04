@@ -37,9 +37,11 @@ var level_label: Label
 var bonus_cells: Array[Panel] = []
 var bonus_badges: Array[Panel] = []
 var bonus_labels: Array[Label] = []
-## 비용 알약 두 개: 골드, 카드(전설은 퀀텀 코어) (193 §2)
+## 비용 알약 두 개: 골드, 카드 (193 §2 — 전설도 그 유닛 카드, 293 §2)
 var cost_pills: Array[CostPill] = []
 var upgrade_button: Button
+## 전설 카드가 모자랄 때만: "코어 n개로 채우기" (293 §5). 이때 강화 버튼과 나란히 선다
+var fill_button: Button
 var _icon: TextureRect
 ## 그림 뒤 등급 바탕 (107 §2)
 var icon_panel: Panel
@@ -77,6 +79,10 @@ func setup(p_ctx: MetaContext) -> void:
 		cost_pills.append(pill)
 	upgrade_button = UiKit.button(panel, Vector2(280, 1250), Vector2(400, 130), tr("UPGRADE"), 42)
 	upgrade_button.pressed.connect(_on_upgrade)
+	fill_button = UiKit.button(panel, Vector2(500, 1250), Vector2(420, 130), "", 34, "cur_cores", &"OrangeButton")
+	(fill_button as UiButton).icon_px = 56
+	fill_button.pressed.connect(_on_fill)
+	fill_button.visible = false
 
 
 func show_unit(id: String) -> void:
@@ -148,14 +154,20 @@ func refresh() -> void:
 	for pill in cost_pills:
 		pill.visible = not c.is_empty()
 	if not c.is_empty():
-		var legendary := u.grade == SimConst.Grade.LEGENDARY
 		cost_pills[0].set_cost(UiKit.icon("cur_gold"), c["gold"], p.gold)
-		if legendary:
-			cost_pills[1].set_cost(UiKit.icon("cur_cores"), c["cores"], p.cores)
-		else:
-			cost_pills[1].set_cost(UiKit.icon("card"), c["cards"], p.card_count(unit_id))
+		cost_pills[1].set_cost(UiKit.icon("card"), c["cards"], p.card_count(unit_id))
 	upgrade_button.disabled = btn["state"] != LobbyModel.READY
 	upgrade_button.text = tr("UPGRADE") if btn["state"] == LobbyModel.READY else tr(LobbyModel.state_key(btn["state"]))
+	# 전설 카드가 모자라면 강화 버튼 왼쪽 + 코어로 채우기 오른쪽 (293 §5)
+	var has_fill := btn.has("fill")
+	fill_button.visible = has_fill
+	upgrade_button.position.x = 40.0 if has_fill else 280.0
+	upgrade_button.size.x = 420.0 if has_fill else 400.0
+	if has_fill:
+		var f: Dictionary = btn["fill"]
+		fill_button.disabled = f["state"] != LobbyModel.READY
+		fill_button.text = tr("UPGRADE_FILL").format({"n": f["cost"]["cores"]}) if f["state"] == LobbyModel.READY \
+				else tr(LobbyModel.state_key(f["state"]))
 
 
 ## 스탯 한 줄: 줄무늬 + 아이콘 + 흐린 이름 + 오른쪽 값 + 초록 +d + 구분선 (117 §3)
@@ -260,6 +272,11 @@ static func _round_box(color: Color, radius: int) -> StyleBoxFlat:
 ## 서버가 있으면 요청만 보낸다. 응답을 기다리는 동안 버튼을 막지 않는다 (서버가 차례로 판정, 37 §7)
 func _on_upgrade() -> void:
 	ctx.upgrade_unit(unit_id, _on_done)
+
+
+## 모자란 전설 카드를 코어로 채워 강화 (293 §5)
+func _on_fill() -> void:
+	ctx.upgrade_unit(unit_id, _on_done, true)
 
 
 func _on_done(ok: bool, _res: Dictionary) -> void:

@@ -117,8 +117,9 @@ static func relic_icon(id: String) -> String:
 	return "res://assets/sprites/ui/relic_%s.png" % id
 
 
+## 가진 카드 수 — 전설도 그 유닛 카드 (293 §2)
 static func _owned(p: Profile, u: UnitDef) -> int:
-	return p.cores if u.grade == SimConst.Grade.LEGENDARY else p.card_count(u.id)
+	return p.card_count(u.id)
 
 
 ## 등급 순(같은 등급은 정의 순)
@@ -135,12 +136,12 @@ static func unit_rows(p: Profile, meta: MetaDefs, defs: Defs) -> Array:
 	return out
 
 
-## 다음 강화에 필요한 카드(전설은 코어) 수, 최대 레벨이면 0 (107 §3)
+## 다음 강화에 필요한 카드 수 (전설도 카드, 293 §2), 최대 레벨이면 0 (107 §3)
 static func _need(meta: MetaDefs, u: UnitDef, level: int) -> int:
 	var c := UnitUpgrade.cost(meta, u, level)
 	if c.is_empty():
 		return 0
-	return c["cores"] if u.grade == SimConst.Grade.LEGENDARY else c["cards"]
+	return c["cards"]
 
 
 ## 레벨 보너스를 반영한 표시용 스탯 (구현사항 15 §5)
@@ -264,7 +265,17 @@ static func upgrade_button(p: Profile, meta: MetaDefs, defs: Defs, unit_id: Stri
 		state = NO_CORES
 	elif UnitUpgrade.lacks(p.gold, c["gold"]):
 		state = NO_GOLD
-	return {"state": state, "cost": c}
+	var out := {"state": state, "cost": c}
+	# 전설: 카드가 모자라면 "코어로 채우기" (293 §2). fill = {cost, state READY/NO_CORES/NO_GOLD}
+	if state == NO_CARDS and u.grade == SimConst.Grade.LEGENDARY:
+		var f := UnitUpgrade.fill_cost(p, meta, u)
+		var fs := READY
+		if UnitUpgrade.lacks(p.cores, f["cores"]):
+			fs = NO_CORES
+		elif UnitUpgrade.lacks(p.gold, f["gold"]):
+			fs = NO_GOLD
+		out["fill"] = {"cost": f, "state": fs}
+	return out
 
 
 static func facility_button(p: Profile, meta: MetaDefs, id: String) -> Dictionary:
@@ -542,9 +553,10 @@ static func pass_value_ratio(meta: MetaDefs) -> int:
 	return pass_value(meta, true) / maxi(1, pass_value(meta, false))
 
 
-## 혜택 창 숫자 (185 §4-4): 전용 이모트 id, 전설 상자 수, 확정 코어 수, 비, 최종 보상
+## 혜택 창 숫자 (185 §4-4): 전용 이모트 id, 전설 상자 수, 확정 전설 카드·코어 수 (293 §4), 비, 최종 보상
 static func pass_benefits(meta: MetaDefs) -> Dictionary:
-	var out := {"emotes": [], "legendary": 0, "cores": 0, "ratio": pass_value_ratio(meta), "final": {}}
+	var out := {"emotes": [], "legendary": 0, "cores": 0, "legend_cards": 0, "ratio": pass_value_ratio(meta), "final": {}}
+	var legend := SimConst.Grade.LEGENDARY
 	var tiers := int(meta.raw["pass"]["tiers"])
 	for t in range(1, tiers + 1):
 		var it := SeasonPass.reward(meta, t, true)
@@ -554,12 +566,17 @@ static func pass_benefits(meta: MetaDefs) -> Dictionary:
 					out["emotes"].append(sub["id"])
 				"cores":
 					out["cores"] += int(sub["min"])
+				"cards":
+					if int(sub["grade"]) == legend:
+						out["legend_cards"] += int(sub["count"])
 				"box":
 					if sub["id"] == "legendary":
 						out["legendary"] += 1
 					for g: Dictionary in meta.box(sub["id"]).get("guaranteed", []):
 						if g["kind"] == "cores":
 							out["cores"] += int(g["min"])
+						elif g["kind"] == "cards" and int(g["grade"]) == legend:
+							out["legend_cards"] += int(g["count"])
 	out["final"] = SeasonPass.reward(meta, tiers, true)
 	return out
 

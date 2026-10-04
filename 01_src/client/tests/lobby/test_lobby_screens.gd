@@ -399,7 +399,29 @@ func test_unit_detail_cost_pills() -> void:
 			legend = u.id
 			break
 	d.show_unit(legend)
-	assert_eq((d.cost_pills[1] as CostPill).icon_rect.texture, UiKit.icon("cur_cores"), "전설은 코어")
+	assert_eq((d.cost_pills[1] as CostPill).icon_rect.texture, UiKit.icon("card"), "293 §5: 전설도 카드")
+	# 전설 카드가 모자라면 강화(카드 부족)와 코어로 채우기가 나란히, 둘 다 창 안·안 겹침
+	assert_true(d.fill_button.visible)
+	assert_eq(d.upgrade_button.text, tr("NOT_ENOUGH_CARDS"))
+	assert_false(d.upgrade_button.get_rect().intersects(d.fill_button.get_rect()))
+	assert_true(Rect2(Vector2.ZERO, d.panel.size).encloses(d.fill_button.get_rect()))
+	p.cores = 0
+	app.ctx.save()
+	d.show_unit(legend)
+	assert_true(d.fill_button.disabled)
+	assert_eq(d.fill_button.text, tr("NOT_ENOUGH_CORES"))
+	p.cores = 10
+	app.ctx.save()
+	d.show_unit(legend)
+	assert_false(d.fill_button.disabled)
+	assert_eq(d.fill_button.text, tr("UPGRADE_FILL").format({"n": 1}))
+	var lv0 := p.unit_level(legend)
+	d.fill_button.pressed.emit()
+	assert_eq([p.unit_level(legend), p.cores], [lv0 + 1, 9], "코어 1개로 채워 Lv2")
+	p.cards[legend] = 99
+	app.ctx.save()
+	d.show_unit(legend)
+	assert_false(d.fill_button.visible, "카드가 넉넉하면 채우기 없음")
 	p.unit_levels["silicon"] = app.ctx.meta.unit_levels()["max_level"]
 	d.show_unit("silicon")
 	assert_false(gold.visible or card.visible, "최대 레벨이면 숨김")
@@ -711,8 +733,8 @@ func test_probability_rows_rendered() -> void:
 	assert_true(l.probability.visible)
 	assert_eq(l.probability.rows.size(), rows.size())
 	assert_eq(l.probability.value_labels[0].text, tr("GUARANTEED"), "확정 항목")
-	assert_eq(l.probability.value_labels[3].text, rows[3]["percent_text"], "확정 3줄 다음이 뽑기 표")
-	assert_eq(l.probability.name_labels[3].text, LobbyModel.item_text(rows[3]["item"], app.ctx.vd))
+	assert_eq(l.probability.value_labels[4].text, rows[4]["percent_text"], "확정 4줄 다음이 뽑기 표 (293 §4)")
+	assert_eq(l.probability.name_labels[4].text, LobbyModel.item_text(rows[4]["item"], app.ctx.vd))
 	# 표 모양: 확률은 오른쪽 알약, 줄마다 그림
 	assert_gt(l.probability.value_labels[1].get_parent().position.x, l.probability.name_labels[1].position.x + l.probability.name_labels[1].size.x - 1, "확률은 이름 오른쪽")
 	for r: Control in l.probability.rows:
@@ -2610,12 +2632,12 @@ func test_pass_premium_opens_benefits_first() -> void:
 	assert_true(b.visible)
 	assert_eq(calls[0], 0, "바로 결제하지 않는다")
 	assert_false(app.ctx.profile.pass_state["premium"])
-	assert_eq(b.value_label.text, tr("PASS_BEN_VALUE").format({"n": 5}))
+	assert_eq(b.value_label.text, tr("PASS_BEN_VALUE").format({"n": 4}))
 	var texts := _labels(b)
 	assert_has(texts, tr("PASS_BEN_SPEED"))
 	assert_has(texts, tr("PASS_BEN_EMOTES").format({"n": 2}))
 	assert_has(texts, tr("PASS_BEN_LEGEND").format({"n": 3}))
-	assert_has(texts, tr("PASS_BEN_CORES").format({"n": 16}))
+	assert_has(texts, tr("PASS_BEN_CORES").format({"c": 27, "n": 7}))
 	assert_has(texts, tr("PASS_FINAL_TITLE"))
 	assert_string_contains(b.buy_button.text, LobbyModel.price_text(app.ctx, "pass_premium"))
 	assert_false(b.buy_button.disabled)

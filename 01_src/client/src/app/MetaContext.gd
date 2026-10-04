@@ -233,11 +233,12 @@ func save() -> bool:
 # cb(ok, res)는 한 번. 서버가 없으면 지금 규칙으로 바로 계산·저장하고 같은 모양으로 바로 부른다.
 
 
-func upgrade_unit(unit_id: String, cb: Callable) -> void:
+## fill = 전설 카드가 모자라면 퀀텀 코어로 채워 올린다 (구현사항 293 §2)
+func upgrade_unit(unit_id: String, cb: Callable, fill := false) -> void:
 	if server != null:
-		_request("unit_upgrade", {"unit": unit_id}, cb)
+		_request("unit_upgrade", {"unit": unit_id, "cores": fill}, cb)
 		return
-	var ok := defs.unit_by_id.has(unit_id) and UnitUpgrade.upgrade(profile, meta, defs.unit_by_id[unit_id])
+	var ok := defs.unit_by_id.has(unit_id) and UnitUpgrade.upgrade(profile, meta, defs.unit_by_id[unit_id], fill)
 	_local_done(ok, {}, cb)
 
 

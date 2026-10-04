@@ -88,16 +88,16 @@ static func _match(p: Profile, meta: MetaDefs, defs: Defs, opts: Dictionary, st:
 	MatchRewards.first_win_items(p, meta, defs, win, key, rng)
 
 
-## 강화: 덱 + 전설 1종에서 가장 낮은 레벨부터, 올릴 수 있으면 올린다 (다이아는 쓰지 않는다)
+## 강화: 덱 + 전설 1종에서 가장 낮은 레벨부터, 올릴 수 있으면 올린다 (다이아는 쓰지 않는다). 전설은 모자란 카드를 코어로 채운다 (293 §2)
 static func _upgrade(p: Profile, meta: MetaDefs, pool: Array) -> void:
 	while true:
 		var best: UnitDef = null
 		for u: UnitDef in pool:
-			if UnitUpgrade.can_upgrade(p, meta, u) and (best == null or p.unit_level(u.id) < p.unit_level(best.id)):
+			if UnitUpgrade.can_upgrade(p, meta, u, true) and (best == null or p.unit_level(u.id) < p.unit_level(best.id)):
 				best = u
 		if best == null:
 			return
-		UnitUpgrade.upgrade(p, meta, best)
+		UnitUpgrade.upgrade(p, meta, best, true)
 
 
 static func _cards(p: Profile) -> int:

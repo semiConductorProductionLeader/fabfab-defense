@@ -44,7 +44,8 @@ func setup(p_ctx: MetaContext, p_lobby: LobbyScreen) -> void:
 	_row(1, em_icons, tr("PASS_BEN_EMOTES").format({"n": emotes.size()}), tr("PASS_BEN_EMOTES_SUB"))
 	_row(2, ["res://assets/sprites/shop/box_legendary.png"], tr("PASS_BEN_LEGEND").format({"n": b["legendary"]}),
 			tr("PASS_BEN_LEGEND_SUB"))
-	_row(3, [UiKit.ICON_DIR + "cur_cores.png"], tr("PASS_BEN_CORES").format({"n": b["cores"]}), tr("PASS_BEN_CORES_SUB"))
+	_row(3, [UiKit.ICON_DIR + "card.png", UiKit.ICON_DIR + "cur_cores.png"],
+			tr("PASS_BEN_CORES").format({"c": b["legend_cards"], "n": b["cores"]}), tr("PASS_BEN_CORES_SUB"))
 	# 3. 최종 보상 미리보기
 	PassTab.build_final(panel, Rect2(40, FINAL_Y, PANEL_SIZE.x - 80, FINAL_H), b["final"])
 	# 4. 구매

@@ -2,8 +2,9 @@ extends SceneTree
 ## 밸런스 점검 (구현사항 284): BalanceBot으로 판을 돌리며 판 안 코인 흐름·보스 처치 시간·협동 처치 몫을 웨이브마다 잰다.
 ## balance_sim.gd는 도달 웨이브만 본다. 이 도구는 같은 봇 결정(_think)을 그대로 쓰고 기록만 더한다 (게임 코드는 안 바꿈).
 ## 사용: Godot --headless --path . -s tools/balance_audit.gd -- [--solo] [--grades=13,12,10,9,8] [--grades2=1,1,1,1,1]
-##        [--afk2] [--relics=0] [--seeds=1,2,3] [--max=50] [--detail] [--recipe]
+##        [--afk2] [--relics=0] [--seeds=1,2,3] [--max=50] [--detail] [--recipe] [--target=gaming_pc] [--lv=gaming_pc:14,server:4]
 ## --recipe: 조합 봇 (전설 하나를 목표로 재료를 고르고 지킨다, 공격형 전설 5종을 돌아가며). 기본 봇(BalanceBot)은 거의 언커먼만 쌓는다
+## --target: 조합 봇의 첫 목표 전설 (294, 그 뒤는 돌아가며). --lv: 유닛별 영구 레벨 덮어쓰기 (두 플레이어 모두, --grades 위에)
 ## --grades2: 협동에서 플레이어 1의 등급 레벨 (없으면 --grades와 같음). --afk2: 플레이어 1이 아무것도 안 함 (캐리 확인)
 ## --relics: 설비 7종 모두 이 레벨 (웨이퍼 이송 로봇은 5에서 자름)
 ## --set=경로=값 (여러 번): 데이터 파일은 그대로 두고 메모리에서만 바꿔 고칠 안을 잰다. 경로는 파일.항목.키 —
@@ -23,6 +24,8 @@ class AuditBot extends BalanceBot:
 	var _recipe_of := {}
 	var _legends: Array = []
 	var _built := [0, 0]
+	## --target: 첫 목표를 이 전설로, 만든 뒤에는 돌아가며 (294 — 한 전설에 몰아 키운 사람)
+	var fixed_target := ""
 
 	func _init(config: MatchConfig, defs: Defs, afk_players: Array, recipe_mode: bool) -> void:
 		super(config, defs)
@@ -40,6 +43,8 @@ class AuditBot extends BalanceBot:
 		return _think(p) if not recipe else _think_recipe(p)
 
 	func target(p: PlayerState) -> String:
+		if fixed_target != "" and _built[p.id] == 0:
+			return fixed_target
 		return _legends[(p.id * 2 + _built[p.id]) % _legends.size()]
 
 	## 목표 전설까지 모자란 기본 재료 {id: 수}와 지킬 유닛 {unit_id: true}
@@ -49,7 +54,8 @@ class AuditBot extends BalanceBot:
 		var missing := {}
 		var tree := {}
 		_need(target(p), inv, used, missing, tree)
-		if missing.is_empty():
+		# 294 §6 고침: 목표 전설을 실제로 가졌을 때만 다음 목표로 (전: 기본 재료만 모이면 조합 전에 넘어가 전설이 늦었다)
+		if missing.is_empty() and tree.is_empty():
 			_built[p.id] += 1
 			used = {}
 			missing = {}
@@ -149,12 +155,18 @@ func _init() -> void:
 	var detail := false
 	var recipe := false
 	var sets: Array = []
+	var lvs := {}
+	var tgt := ""
 	for a in OS.get_cmdline_user_args():
 		if a == "--solo": solo = true
 		elif a == "--afk2": afk2 = true
 		elif a == "--detail": detail = true
 		elif a == "--recipe": recipe = true
 		elif a.begins_with("--set="): sets.append(a.substr(6))
+		elif a.begins_with("--target="): tgt = a.substr(9)
+		elif a.begins_with("--lv="):
+			for kv in a.substr(5).split(","):
+				lvs[kv.split(":")[0]] = int(kv.split(":")[1])
 		elif a.begins_with("--max="): max_wave = int(a.substr(6))
 		elif a.begins_with("--relics="): relics = int(a.substr(9))
 		elif a.begins_with("--grades="): grades = _ints(a.substr(9))
@@ -168,9 +180,13 @@ func _init() -> void:
 	var defs := DefsLoader.build(raw)
 	for sd in seeds:
 		var c := BalanceBot.config(sd, solo, 1, 0, grades)
+		for k in lvs:
+			c.unit_meta_levels[0][k] = lvs[k]
 		var lv2 := {}
 		for u: UnitDef in defs.units:
 			lv2[u.id] = int(grades2[u.grade])
+		for k in lvs:
+			lv2[k] = lvs[k]
 		if not solo:
 			c.unit_meta_levels = [c.unit_meta_levels[0], lv2]
 		if relics > 0:
@@ -180,9 +196,11 @@ func _init() -> void:
 					rl[f["id"]] = mini(relics, int(f["max_level"]))
 				c.relic_levels[i] = rl
 		var bot := AuditBot.new(c, defs, [1] if afk2 and not solo else [], recipe)
+		bot.fixed_target = tgt
 		var r := run(bot, max_wave)
-		var tag := "%s%s s%d G%s%s%s R%d%s" % ["solo" if solo else "coop", "/recipe" if recipe else "", sd, _g(grades), "" if solo else "/" + _g(grades2),
-				" afk2" if afk2 else "", relics, "" if sets.is_empty() else " set" + str(sets)]
+		var tag := "%s%s s%d G%s%s%s R%d%s%s%s" % ["solo" if solo else "coop", "/recipe" if recipe else "", sd, _g(grades), "" if solo else "/" + _g(grades2),
+				" afk2" if afk2 else "", relics, "" if sets.is_empty() else " set" + str(sets), "" if lvs.is_empty() else " lv" + str(lvs),
+				"" if tgt == "" else " target " + tgt]
 		print(tag + "  " + r["summary"])
 		if detail:
 			print(r["detail"])
@@ -331,8 +349,18 @@ static func run(bot: AuditBot, max_wave: int) -> Dictionary:
 				i, 100 * kills_by[i] / tot_k, 100 * cross[i] / maxi(1, kills_by[i]), earned[i] + md.rules.start_coins * (2 if players.size() == 1 else 1),
 				coin_end_sum[i] / maxi(1, waves_seen), p.spin_count, spend_slot[i], p.draw_count, spend_chip[i], str(p.grade_levels).replace(" ", ""),
 				p.chips, top, top_n])
-	var summary := "reach W%02d out %d boss[%s] fast %d legend@W%d | %s" % [st.wave.number, st.outcome, " ".join(bs), st.fast_boss_kills,
-			first_legend_wave, " | ".join(ps)]
+	# 294: 보스 시간 초과로 졌으면 남은 보스 체력 % (사람이 깬 판과 봇을 견주는 여유 — 낮을수록 아깝게 짐)
+	var left := ""
+	if st.outcome == SimConst.Outcome.LOSE_BOSS_TIMEOUT:
+		var hp := 0
+		var mx := 0
+		for e in st.enemies:
+			if e.def.is_boss:
+				hp += maxi(0, e.hp)
+				mx += e.max_hp
+		left = " boss_left %d%%" % (100 * hp / maxi(1, mx))
+	var summary := "reach W%02d out %d boss[%s]%s fast %d legend@W%d | %s" % [st.wave.number, st.outcome, " ".join(bs), left,
+			st.fast_boss_kills, first_legend_wave, " | ".join(ps)]
 	return {"summary": summary, "detail": "\n".join(rows)}
 
 

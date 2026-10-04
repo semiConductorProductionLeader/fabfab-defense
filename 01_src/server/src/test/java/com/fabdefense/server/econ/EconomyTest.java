@@ -1540,6 +1540,7 @@ class EconomyTest {
             "{'id':1,'op':'relic_draw'}",
             "{'id':1,'op':'relic_draw','n':5}",
             "{'id':1,'op':'unit_upgrade','unit':''}",
+            "{'id':1,'op':'unit_upgrade','unit':'gaming_pc','cores':1}",
             "{'id':1,'op':'unit_upgrade','unit':'" + "x".repeat(65) + "'}",
             "{'id':1,'op':'pass_claim','tier':1}",
             "{'id':1,'op':'pass_claim','tier':1,'premium':1}",

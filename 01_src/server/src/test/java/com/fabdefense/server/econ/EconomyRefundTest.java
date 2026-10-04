@@ -120,6 +120,25 @@ class EconomyRefundTest {
         assertEquals("DENIED", send("A", "{'id':2,'op':'unit_upgrade','unit':'silicon'}").get("code"), "골드 음수");
     }
 
+    /** 293 §3: unit_upgrade cores = 모자란 전설 카드를 코어로 채운다. 없으면(옛 앱) 카드만. 코어가 음수여도 카드로 올리는 건 막지 않는다 */
+    @Test
+    void legendUpgradeWithCardsOrCoreFill() {
+        eco.profile("A");
+        edit("A", p -> {
+            p.cores = -5;
+            p.gold = 1_000_000;
+            p.cards.put("gaming_pc", 1L);
+        });
+        assertEquals(true, send("A", "{'id':1,'op':'unit_upgrade','unit':'gaming_pc'}").get("ok"), "전설 카드 1장으로 Lv2");
+        assertEquals("DENIED", send("A", "{'id':2,'op':'unit_upgrade','unit':'gaming_pc'}").get("code"), "카드 없음");
+        assertEquals("DENIED", send("A", "{'id':3,'op':'unit_upgrade','unit':'gaming_pc','cores':true}").get("code"),
+                "코어 음수");
+        edit("A", p -> p.cores = 2);
+        assertEquals(true, send("A", "{'id':4,'op':'unit_upgrade','unit':'gaming_pc','cores':true}").get("ok"),
+                "Lv2→3: 카드 2장 모자람 → 코어 2");
+        assertEquals(List.of(3L, 0L), List.of(doc("A").unitLevel("gaming_pc"), doc("A").cores));
+    }
+
     @Test
     void starterPackTakesRecordedShardsAndStaysBought() {
         buy("A", "starter_pack", 1);
