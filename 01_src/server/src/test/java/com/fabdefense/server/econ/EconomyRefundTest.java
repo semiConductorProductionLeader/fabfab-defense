@@ -140,6 +140,27 @@ class EconomyRefundTest {
     }
 
     @Test
+    void legendFillDeniedWhenSeenCoreCostDiffers() {
+        eco.profile("A");
+        edit("A", p -> {
+            p.cores = 100;
+            p.gold = 1_000_000;
+            p.unitLevels.put("gaming_pc", 2L);
+        });
+        // Lv2→3: 카드 3장 모두 모자람 → 코어 2 (293 §2). 본 값이 다르면 PRICE_CHANGED, 아무것도 안 바뀜
+        Map<String, Object> r = send("A", "{'id':1,'op':'unit_upgrade','unit':'gaming_pc','cores':true,'cost':1}");
+        assertEquals(List.of(false, "PRICE_CHANGED"), List.of(r.get("ok"), r.get("code")));
+        assertEquals(List.of(2L, 100L), List.of(doc("A").unitLevel("gaming_pc"), doc("A").cores));
+        assertEquals(true, send("A", "{'id':2,'op':'unit_upgrade','unit':'gaming_pc','cores':true,'cost':2}").get("ok"));
+        // 두 번 누름: 첫 요청으로 값이 올랐으니 같은 값(2)을 본 두 번째 요청은 막힌다
+        assertEquals("PRICE_CHANGED",
+                send("A", "{'id':3,'op':'unit_upgrade','unit':'gaming_pc','cores':true,'cost':2}").get("code"));
+        assertEquals(List.of(3L, 98L), List.of(doc("A").unitLevel("gaming_pc"), doc("A").cores));
+        // 옛 앱 (cost 없음)은 그대로 서버 값으로
+        assertEquals(true, send("A", "{'id':4,'op':'unit_upgrade','unit':'gaming_pc','cores':true}").get("ok"));
+    }
+
+    @Test
     void starterPackTakesRecordedShardsAndStaysBought() {
         buy("A", "starter_pack", 1);
         JsonNode items = JSON.readTree(store.purchase("fake:starter_pack:1").items());

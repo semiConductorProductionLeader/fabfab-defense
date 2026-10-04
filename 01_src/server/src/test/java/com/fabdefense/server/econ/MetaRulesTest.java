@@ -102,6 +102,21 @@ class MetaRulesTest {
         assertNull(MetaRules.fillCost(p, D, g), "최대");
     }
 
+    /** 293 §3 (리뷰): 본 코어 값이 서버 값과 다르면 막는다. 값을 안 보낸 옛 앱·채우기 아님·전설 아님은 보지 않는다 */
+    @Test
+    void fillPriceChangedComparesSeenCores() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.unitLevels.put("gaming_pc", 14L);
+        p.cards.put("gaming_pc", 40L);
+        assertFalse(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, 12));
+        assertTrue(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, 11));
+        assertFalse(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, -1), "옛 앱");
+        assertFalse(MetaRules.fillPriceChanged(p, D, "gaming_pc", false, 11), "채우기 아님");
+        assertFalse(MetaRules.fillPriceChanged(p, D, "silicon", true, 11), "전설 아님");
+        p.unitLevels.put("gaming_pc", 20L);
+        assertTrue(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, 12), "그새 최대 레벨");
+    }
+
     @Test
     void fillUpgradePaysCardsAndCores() {
         ProfileDoc p = rich();

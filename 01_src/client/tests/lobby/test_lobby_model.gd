@@ -122,6 +122,15 @@ func test_upgrade_button_states() -> void:
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]["state"], LobbyModel.READY)
 	p.gold = 0
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]["state"], LobbyModel.NO_GOLD)
+	assert_eq(LobbyModel.fill_label(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]), {"key": "FILL_NEED_GOLD", "n": 300})
+	p.gold = 300
+	p.cores = 0
+	assert_eq(LobbyModel.fill_label(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]), {"key": "FILL_NEED_CORES_ONE", "n": 1})
+	p.cores = 1
+	assert_eq(LobbyModel.fill_label(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]), {"key": "UPGRADE_FILL_ONE", "n": 1})
+	var many := {"cost": {"gold": 1, "cards": 0, "cores": 12}}
+	assert_eq(LobbyModel.fill_label(many.merged({"state": LobbyModel.READY})), {"key": "UPGRADE_FILL", "n": 12})
+	assert_eq(LobbyModel.fill_label(many.merged({"state": LobbyModel.NO_CORES})), {"key": "FILL_NEED_CORES", "n": 12})
 	p.gold = 100
 	p.cards["server"] = 1
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.NO_GOLD, "카드는 있음 — 골드 300")
@@ -628,3 +637,14 @@ func test_diamonds_only() -> void:
 	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 100}, {"kind": "diamonds", "amount": 20}]), 120)
 	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 300}, {"kind": "gold", "amount": 3000}]), 0)
 	assert_eq(LobbyModel.diamonds_only([]), 0)
+
+
+## 293 §5 (리뷰): 영어 단수·복수, 일본어는 CUR_CORES와 같은 "Qコア"
+func test_fill_strings_plural_and_core_name() -> void:
+	var en := TranslationServer.get_translation_object("en")
+	var ja := TranslationServer.get_translation_object("ja")
+	assert_eq(String(en.get_message("UPGRADE_FILL_ONE")).format({"n": 1}), "Fill with 1 Core")
+	assert_eq(String(en.get_message("UPGRADE_FILL")).format({"n": 3}), "Fill with 3 Cores")
+	assert_eq(String(en.get_message("FILL_NEED_CORES_ONE")).format({"n": 1}), "Need 1 Core")
+	for k in ["UPGRADE_FILL", "UPGRADE_FILL_ONE", "FILL_NEED_CORES", "FILL_NEED_CORES_ONE"]:
+		assert_true(String(ja.get_message(k)).begins_with(ja.get_message("CUR_CORES")), k)

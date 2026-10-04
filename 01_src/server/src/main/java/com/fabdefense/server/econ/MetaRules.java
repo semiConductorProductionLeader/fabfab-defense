@@ -60,6 +60,19 @@ public final class MetaRules {
         return new UnitCost(c.gold(), use, cores);
     }
 
+    /**
+     * 코어로 채우기 요청이 본 코어 값(seen, 없으면 음수)과 서버 값이 다른가 (293 §3, 리뷰): 두 번 누름·다른 기기에서 바뀐 값으로
+     * 보지 못한 값을 치르지 않게. 채우기가 아니거나 값을 안 보냈거나(옛 앱) 전설이 아니면 false
+     */
+    public static boolean fillPriceChanged(ProfileDoc p, MetaData d, String unitId, boolean fill, long seen) {
+        MetaData.Unit unit = d.unit(unitId);
+        if (!fill || seen < 0 || unit == null || unit.grade() != LEGENDARY) {
+            return false;
+        }
+        UnitCost c = fillCost(p, d, unit);
+        return c == null || c.cores() != seen;
+    }
+
     public static boolean upgradeUnit(ProfileDoc p, MetaData d, String unitId) {
         return upgradeUnit(p, d, unitId, false);
     }

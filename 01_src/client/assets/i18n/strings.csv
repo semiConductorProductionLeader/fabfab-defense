@@ -174,7 +174,12 @@ NOT_ENOUGH_GOLD,골드 부족,Not enough gold,ゴールド不足
 NOT_ENOUGH_SHARDS,부품 부족,Not enough parts,パーツ不足
 NOT_ENOUGH_CARDS,카드 부족,Not enough cards,カード不足
 NOT_ENOUGH_CORES,코어 부족,Not enough cores,コア不足
-UPGRADE_FILL,코어 {n}개로 채우기,Fill with {n} Cores,コア{n}個で補う
+UPGRADE_FILL,코어 {n}개로 채우기,Fill with {n} Cores,Qコア{n}個で補う
+UPGRADE_FILL_ONE,코어 {n}개로 채우기,Fill with {n} Core,Qコア{n}個で補う
+FILL_NEED_CORES,코어 {n}개 필요,Need {n} Cores,Qコア{n}個必要
+FILL_NEED_CORES_ONE,코어 {n}개 필요,Need {n} Core,Qコア{n}個必要
+FILL_NEED_GOLD,골드 {n} 필요,Need {n} gold,ゴールド{n}必要
+PRICE_CHANGED,값이 바뀌었어요. 다시 확인해 주세요,The price changed. Please check again,価格が変わりました。もう一度ご確認ください
 NOT_ENOUGH_DIAMONDS,다이아 부족,Not enough diamonds,ダイヤ不足
 ACQUIRE,획득,Acquire,獲得
 LEVEL_UP,레벨업,Level up,レベルアップ

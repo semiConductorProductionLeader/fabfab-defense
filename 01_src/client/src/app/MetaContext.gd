@@ -233,10 +233,18 @@ func save() -> bool:
 # cb(ok, res)는 한 번. 서버가 없으면 지금 규칙으로 바로 계산·저장하고 같은 모양으로 바로 부른다.
 
 
-## fill = 전설 카드가 모자라면 퀀텀 코어로 채워 올린다 (구현사항 293 §2)
-func upgrade_unit(unit_id: String, cb: Callable, fill := false) -> void:
+## fill = 전설 카드가 모자라면 퀀텀 코어로 채워 올린다 (구현사항 293 §2).
+## cost = 화면이 보여 준 채우기 코어 값 (293 §3): 서버 값과 다르면 PRICE_CHANGED로 거절 — 보지 못한 값을 치르지 않게
+func upgrade_unit(unit_id: String, cb: Callable, fill := false, cost := -1) -> void:
 	if server != null:
-		_request("unit_upgrade", {"unit": unit_id, "cores": fill}, cb)
+		var args := {"unit": unit_id, "cores": fill}
+		if fill and cost >= 0:
+			args["cost"] = cost
+		_request("unit_upgrade", args, cb)
+		return
+	if fill and cost >= 0 and defs.unit_by_id.has(unit_id) \
+			and UnitUpgrade.fill_cost(profile, meta, defs.unit_by_id[unit_id]).get("cores", -1) != cost:
+		_reply(cb, false, {"code": "PRICE_CHANGED"})
 		return
 	var ok := defs.unit_by_id.has(unit_id) and UnitUpgrade.upgrade(profile, meta, defs.unit_by_id[unit_id], fill)
 	_local_done(ok, {}, cb)

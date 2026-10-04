@@ -267,8 +267,9 @@ public final class Economy {
     private Map<String, Object> handle(String account, String version, MetaOp op) {
         long now = nowSec();
         return switch (op.op()) {
-            case "unit_upgrade" -> locked(account, op.id(),
-                    p -> MetaRules.upgradeUnit(p, data, op.name(), op.flag()) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
+            case "unit_upgrade" -> locked(account, op.id(), p -> MetaRules.fillPriceChanged(p, data, op.name(), op.flag(), op.n())
+                    ? Outcome.fail("PRICE_CHANGED")
+                    : MetaRules.upgradeUnit(p, data, op.name(), op.flag()) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
             case "facility_up" -> locked(account, op.id(), p -> MetaRules.levelUpFacility(p, data, op.name())
                     ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
             case "box_open" -> locked(account, op.id(), p -> items(op.n() == 1

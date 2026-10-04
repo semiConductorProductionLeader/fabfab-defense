@@ -409,15 +409,33 @@ func test_unit_detail_cost_pills() -> void:
 	app.ctx.save()
 	d.show_unit(legend)
 	assert_true(d.fill_button.disabled)
-	assert_eq(d.fill_button.text, tr("NOT_ENOUGH_CORES"))
+	assert_eq(d.fill_button.text, tr("FILL_NEED_CORES_ONE").format({"n": 1}), "모자라면 필요한 코어 수")
 	p.cores = 10
 	app.ctx.save()
 	d.show_unit(legend)
 	assert_false(d.fill_button.disabled)
-	assert_eq(d.fill_button.text, tr("UPGRADE_FILL").format({"n": 1}))
+	assert_eq(d.fill_button.text, tr("UPGRADE_FILL_ONE").format({"n": 1}))
 	var lv0 := p.unit_level(legend)
+	# 답을 기다리는 중이면 두 버튼 모두 막히고 눌러도 아무것도 안 한다 (리뷰: 두 번 누름)
+	d.busy = true
+	d.refresh()
+	assert_true(d.fill_button.disabled and d.upgrade_button.disabled)
 	d.fill_button.pressed.emit()
+	assert_eq(p.unit_level(legend), lv0, "기다리는 중 누름은 무시")
+	d.busy = false
+	d.refresh()
+	d.fill_button.pressed.emit()
+	assert_false(d.busy, "답이 오면 풀림")
 	assert_eq([p.unit_level(legend), p.cores], [lv0 + 1, 9], "코어 1개로 채워 Lv2")
+	# 본 값과 지금 값이 다르면 PRICE_CHANGED → 알림, 아무것도 안 바뀜
+	var got := []
+	app.ctx.upgrade_unit(legend, func(ok: bool, res: Dictionary) -> void: got.append([ok, res.get("code")]), true, 999)
+	assert_eq(got, [[false, "PRICE_CHANGED"]])
+	assert_eq([p.unit_level(legend), p.cores], [lv0 + 1, 9])
+	var notes := []
+	d.notice.connect(func(t: String) -> void: notes.append(t))
+	d._on_done(false, {"code": "PRICE_CHANGED"})
+	assert_eq(notes, [tr("PRICE_CHANGED")])
 	p.cards[legend] = 99
 	app.ctx.save()
 	d.show_unit(legend)

@@ -278,6 +278,18 @@ static func upgrade_button(p: Profile, meta: MetaDefs, defs: Defs, unit_id: Stri
 	return out
 
 
+## 채우기 버튼 글자 (293 §5): {key, n}. 됨 = "코어 n개로 채우기", 코어 모자람 = "코어 n개 필요", 골드 모자람 = "골드 n 필요".
+## n이 1이면 _ONE 키 (영어 단수 "1 Core")
+static func fill_label(fill: Dictionary) -> Dictionary:
+	var c: Dictionary = fill["cost"]
+	match fill["state"]:
+		NO_GOLD:
+			return {"key": "FILL_NEED_GOLD", "n": c["gold"]}
+		NO_CORES:
+			return {"key": "FILL_NEED_CORES_ONE" if c["cores"] == 1 else "FILL_NEED_CORES", "n": c["cores"]}
+	return {"key": "UPGRADE_FILL_ONE" if c["cores"] == 1 else "UPGRADE_FILL", "n": c["cores"]}
+
+
 static func facility_button(p: Profile, meta: MetaDefs, id: String) -> Dictionary:
 	var lv := p.facility_level(id)
 	var c := Facility.cost(meta, id, lv)
