@@ -27,7 +27,8 @@ econ:
   verify-threads: 2
   min-turn-ms: 45
   result-ttl-ms: 10800000
-  fake-receipts: true
+  # 가짜 영수증 fake:<상품>:<무작위> (37 §3). 기본 끔 — 개발은 dev 프로필이 켠다 (289 §12, application-dev.yml)
+  fake-receipts: false
   ad-day-offset-minutes: 540
   verify-queue: 32
   max-verify-per-account: 2
@@ -42,6 +43,23 @@ econ:
     max-attempts: 3
     max-pending: 500
     retry-ms: 30000
+  integrity:
+    # 보상 무결성 보강 (289 §14)
+    version-hold-ms: 604800000
+    version-retry-ms: 3600000
+    max-held-per-day: 10
+    min-sample: 0.05
+    untrusted-sample: 0.5
+    trusted-after: 5
+    purchase-per-minute: 5
+    invalid-per-hour: 10
+    # 샌드박스(애플 Sandbox·구글 라이선스 테스터) 결제 계정 하루 상한, 상한 없는 계정 id (쉼표)
+    sandbox-daily-limit: ${IAP_SANDBOX_DAILY_LIMIT:5}
+    sandbox-accounts: ${IAP_SANDBOX_ACCOUNTS:}
+    # 289 §1-2: 서버 데이터 버전 말고도 받는 앱 판 버전 ("p6-<해시>", 쉼표). 데이터를 바꾼 배포·앱 먼저 출시 때 (배포 README)
+    accepted-versions: ${ECON_ACCEPTED_VERSIONS:}
+    # 판 버전 검사. 끄기는 개발(dev)·테스트만 — prod에서 끄면 시작하지 않는다
+    check-versions: true
 iap:
   # 실제 결제 검증 (215 §6-6). 비밀값은 구글 서비스 계정 키 파일 하나 — 경로만 환경 변수로 (저장소에 넣지 않는다)
   apple-bundle-id: ${IAP_APPLE_BUNDLE_ID:com.factoryjam.fabfabdefense}
@@ -63,8 +81,8 @@ admin:
   port: ${ADMIN_PORT:0}
 auth:
   # 구글·애플 로그인 연결 (181 §6). 클라이언트 id는 환경 변수로(쉼표로 여럿). 비면 그 제공자는 꺼진다
-  # fake-tokens: 개발용 fake:<sub>:<nonce> 토큰을 받는다. 운영(prod)은 끈다
-  fake-tokens: true
+  # fake-tokens: 개발용 fake:<sub>:<nonce> 토큰을 받는다. 기본 끔 — dev 프로필이 켠다. prod에서 켜면 시작하지 않는다 (289 §12)
+  fake-tokens: false
   google-client-ids: ${AUTH_GOOGLE_CLIENT_IDS:}
   apple-client-ids: ${AUTH_APPLE_CLIENT_IDS:}
   apple:

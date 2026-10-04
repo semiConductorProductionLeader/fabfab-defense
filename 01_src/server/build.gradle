@@ -60,6 +60,13 @@ tasks.named('test') {
     }
 }
 
+// 289 §12: 가짜 결제·로그인은 dev 프로필만. bootRun은 프로필이 없으면 dev
+tasks.named('bootRun') {
+    if (!System.getenv('SPRING_PROFILES_ACTIVE')) {
+        systemProperty 'spring.profiles.active', 'dev'
+    }
+}
+
 tasks.register('loadTest', JavaExec) {
     description = '서버 부하 테스트 봇 (207). 인자: -Pargs="relay --url ws://… --pairs 10,50"'
     classpath = sourceSets.loadtest.runtimeClasspath

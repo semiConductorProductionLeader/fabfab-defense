@@ -136,6 +136,11 @@ class GoogleVoidedPollerTest {
         });
         assertEquals(-1, poller.pollNow());
         assertEquals(now.get() - DAY, store.iapCursor(GoogleVoidedPoller.CURSOR), "중간 실패면 커서 그대로");
+        // 289 §7: 실패를 운영자에게 보인다
+        assertEquals(1, poller.status().get("failures"));
+        assertEquals(now.get(), poller.status().get("last_error_ms"));
+        assertEquals(0L, poller.status().get("last_ok_ms"));
+        assertTrue(String.valueOf(poller.status().get("last_error")).contains("500"));
         assertNotNull(store.purchase(GoogleReceiptVerifier.PREFIX + GoogleReceiptVerifier.sha256("tokA")).revokedAt(),
                 "읽은 쪽은 회수 (다음 번에 겹쳐도 한 번)");
     }

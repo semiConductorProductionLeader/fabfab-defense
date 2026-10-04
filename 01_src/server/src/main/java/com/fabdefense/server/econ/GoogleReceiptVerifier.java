@@ -112,6 +112,15 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
     }
 
     @Override
+    public String knownTxKey(String receipt) {
+        if (!receipt.startsWith(PREFIX)) {
+            return null;
+        }
+        String token = receipt.substring(PREFIX.length());
+        return TOKEN.matcher(token).matches() ? PREFIX + sha256(token) : null;
+    }
+
+    @Override
     public Verdict verify(String product, String receipt) {
         if (!receipt.startsWith(PREFIX)) {
             return Verdict.INVALID;
@@ -169,6 +178,41 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
         }
     }
 
+    /**
+     * 서버 쪽 결제 확인 (289 §7): 지급한 뒤 잠금 밖에서. 구글은 3일 안에 확인이 없으면 결제를 돌려준다.
+     * 이미 확인·consume된 결제는 오류로 올 수 있다 — 부른 쪽은 로그만. 됐으면 true
+     */
+    public boolean acknowledge(String storeId, String token) {
+        if (credentials == null || storeId == null || token == null) {
+            return false;
+        }
+        try {
+            String bearer = accessToken();
+            if (bearer == null) {
+                return false;
+            }
+            String url = apiBase + "/androidpublisher/v3/applications/" + enc(packageName) + "/purchases/products/"
+                    + enc(storeId) + "/tokens/" + enc(token) + ":acknowledge";
+            HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(timeout)
+                    .header("Authorization", "Bearer " + bearer).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() == 401) {
+                forgetToken();
+            }
+            if (res.statusCode() / 100 == 2) {
+                return true;
+            }
+            log.info("google acknowledge {} HTTP {}: {}", storeId, res.statusCode(), abbreviate(res.body()));
+            return false;
+        } catch (IOException e) {
+            log.warn("google acknowledge {} failed: {}", storeId, e.toString());
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     /** 무효 구매 한 쪽 (246 §9): 성공한 응답 JSON. 키 없음·토큰 못 받음·HTTP 오류는 IOException */
     public JsonNode voidedPage(long startMs, long endMs, String pageToken) throws IOException, InterruptedException {
         if (credentials == null) {
@@ -213,11 +257,15 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
             log.info("google receipt invalid: already consumed");
             return Verdict.INVALID;
         }
-        if (p.has("purchaseType") && intField(p, "purchaseType", -1) == 0 && !allowTestPurchases) {
+        int type = p.has("purchaseType") ? intField(p, "purchaseType", -1) : -1;
+        if (type == 0 && !allowTestPurchases) {
             log.info("google receipt invalid: test purchase refused");
             return Verdict.INVALID;
         }
-        return Verdict.ok(PREFIX + sha256(token));
+        // 289 §5: 0 라이선스 테스터, 1 프로모 코드, 없음 = 일반. §7: 확인 여부(acknowledgementState 1)
+        String env = type == 0 ? "google_test" : type == 1 ? "google_promo" : "google";
+        return new Verdict(Status.OK, PREFIX + sha256(token), env, storeId, token,
+                intField(p, "acknowledgementState", 0) == 1);
     }
 
     private static int intField(JsonNode p, String key, int missing) {

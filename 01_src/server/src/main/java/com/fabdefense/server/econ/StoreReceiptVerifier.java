@@ -34,4 +34,15 @@ public final class StoreReceiptVerifier implements ReceiptVerifier {
         }
         return Verdict.INVALID;
     }
+
+    @Override
+    public String knownTxKey(String receipt) {
+        if (receipt.startsWith("fake:")) {
+            return fake.knownTxKey(receipt);
+        }
+        if (receipt.startsWith(GoogleReceiptVerifier.PREFIX)) {
+            return google.knownTxKey(receipt);
+        }
+        return null; // 애플: 거래 id는 서명을 확인한 JWS 안에 있다
+    }
 }

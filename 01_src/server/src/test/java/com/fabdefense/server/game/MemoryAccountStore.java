@@ -47,6 +47,7 @@ public class MemoryAccountStore implements AccountStore {
         purchases.replaceAll((k, v) -> v.equals(id) ? DELETED_ACCOUNT : v);
         purchaseRows.replaceAll((k, r) -> r.account().equals(id) ? withAccount(r, DELETED_ACCOUNT) : r);
         refunds.remove(id);
+        unverified.remove(id);
         deleted.add(id);
         return new Deletion(true, tokens);
     }
@@ -111,7 +112,7 @@ public class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey,
-            String product, String items) {
+            String product, String items, String env) {
         if (purchases.containsKey(txKey)) {
             return false;
         }
@@ -124,14 +125,14 @@ public class MemoryAccountStore implements AccountStore {
         }
         purchases.put(txKey, id);
         purchaseRows.put(txKey, new StoredPurchase(txKey, id, product, now,
-                items != null && items.length() <= 4000 ? items : null, null, null, null));
+                items != null && items.length() <= 4000 ? items : null, null, null, null, env));
         profiles.put(id, new StoredProfile(rev, data));
         return true;
     }
 
     private static StoredPurchase withAccount(StoredPurchase r, String account) {
         return new StoredPurchase(r.receipt(), account, r.product(), r.at(), r.items(), r.revokedAt(), r.revokeReason(),
-                r.revokeDetail());
+                r.revokeDetail(), r.env());
     }
 
     @Override
@@ -173,8 +174,8 @@ public class MemoryAccountStore implements AccountStore {
         }
         profiles.put(id, new StoredProfile(rev, data));
         purchaseRows.put(txKey, revoke
-                ? new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), now, reason, detail)
-                : new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), null, null, null));
+                ? new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), now, reason, detail, r.env())
+                : new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), null, null, null, r.env()));
         return true;
     }
 
@@ -185,7 +186,7 @@ public class MemoryAccountStore implements AccountStore {
             return false;
         }
         purchaseRows.put(txKey, new StoredPurchase(r.receipt(), r.account(), r.product(), r.at(), r.items(), now,
-                reason, null));
+                reason, null, r.env()));
         return true;
     }
 
@@ -365,8 +366,53 @@ public class MemoryAccountStore implements AccountStore {
     }
 
     @Override
+    public synchronized int purchasesSince(String account, long since, List<String> envs) {
+        return (int) purchaseRows.values().stream()
+                .filter(r -> r.account().equals(account) && r.at() >= since && r.env() != null && envs.contains(r.env())).count();
+    }
+
+    public final Map<String, Integer> unverified = new HashMap<>();
+
+    @Override
+    public synchronized int heldSince(String account, long since) {
+        return (int) audits.values().stream().filter(a -> a.account().equals(account) && a.createdAt() >= since
+                && !"version".equals(a.reason())
+                && (List.of("held", "granted", "rejected").contains(a.status())
+                        || (a.status().equals("error") && a.reward().equals("{}")))).count();
+    }
+
+    @Override
+    public synchronized int verifiedAudits(String account) {
+        return (int) audits.values().stream()
+                .filter(a -> a.account().equals(account) && List.of("ok", "granted").contains(a.status())).count();
+    }
+
+    @Override
+    public synchronized List<Audit> auditsWithStatus(String status, int limit) {
+        return audits.values().stream().filter(a -> a.status().equals(status)).limit(limit).toList();
+    }
+
+    @Override
+    public synchronized int unverified(String account) {
+        return unverified.getOrDefault(account, 0);
+    }
+
+    @Override
+    public synchronized void addUnverified(String account, long now) {
+        if (!deleted.contains(account)) {
+            unverified.merge(account, 1, Integer::sum);
+        }
+    }
+
+    @Override
+    public synchronized void clearUnverified(String account, long now) {
+        unverified.remove(account);
+    }
+
+    @Override
     public synchronized int pendingAudits() {
-        return (int) audits.values().stream().filter(a -> AUDIT_DUE.contains(a.status())).count();
+        return (int) audits.values().stream()
+                .filter(a -> AUDIT_DUE.contains(a.status()) && !"version".equals(a.reason())).count();
     }
 
     @Override

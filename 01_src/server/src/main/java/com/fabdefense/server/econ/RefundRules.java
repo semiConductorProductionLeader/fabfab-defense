@@ -48,13 +48,26 @@ public final class RefundRules {
                 MetaRules.refreshPass(p, d, nowSec);
                 long season = MetaRules.seasonIndex(d, atSec);
                 detail.put("season", season);
+                List<Long> tiers = null;
                 if (season != p.passSeason) {
-                    detail.put("season_over", true); // 지난 시즌: 프로필은 그대로 (246 §4-3)
+                    detail.put("season_over", true); // 지난 시즌: 프리미엄 끄기는 없음 (246 §4-3)
+                    // 289 §6: 그 시즌에 받은 프리미엄 단계 기록이 있으면 같은 값을 뺀다
+                    for (ProfileDoc.PremiumSeason h : p.premiumHistory) {
+                        if (h.season() == season) {
+                            tiers = h.tiers();
+                        }
+                    }
+                    if (tiers == null) {
+                        detail.put("no_history", true);
+                    }
                 } else if (p.passPremium) {
                     p.passPremium = false;
                     detail.put("pass_premium", true);
-                    for (long t : p.claimedPremium) {
-                        fixed(MetaRules.passReward(d, t, true), take, skipped);
+                    tiers = List.copyOf(p.claimedPremium);
+                }
+                if (tiers != null) {
+                    for (long t : tiers) {
+                        value(MetaRules.passReward(d, t, true), d, take, skipped);
                     }
                 }
             }
@@ -113,6 +126,49 @@ public final class RefundRules {
             }
             default -> skipped.add(kind);
         }
+    }
+
+    /**
+     * 패스 프리미엄 단계 회수 (289 §6): 고정 재화는 그대로, 카드·상자·이모트는 다이아어치(185 §5 화면 계산과 같음 —
+     * pass.value_diamonds 카드 등급별, 상자 price_diamonds, 이모트는 겹칠 때 주는 다이아)를 다이아로. 묶음은 안까지
+     */
+    private static void value(JsonNode g, MetaData d, List<Map<String, Object>> take, List<Object> skipped) {
+        String kind = g.path("kind").asString("");
+        long dia;
+        switch (kind) {
+            case "gold", "diamonds", "cores" -> {
+                fixed(g, take, skipped);
+                return;
+            }
+            case "bundle" -> {
+                for (JsonNode sub : g.path("items")) {
+                    value(sub, d, take, skipped);
+                }
+                return;
+            }
+            case "cards" -> {
+                JsonNode byGrade = d.pass().path("value_diamonds").path("cards_by_grade");
+                dia = g.path("count").asLong(0) * byGrade.path(g.path("grade").asInt(0)).asLong(0);
+            }
+            case "box" -> {
+                JsonNode box = d.box(g.path("id").asString(""));
+                dia = box == null ? 0 : box.path("price_diamonds").asLong(0);
+            }
+            case "emote" -> dia = g.path("dup").path("min").asLong(0);
+            default -> {
+                skipped.add(kind);
+                return;
+            }
+        }
+        if (dia <= 0) {
+            skipped.add(kind);
+            return;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("kind", "diamonds");
+        m.put("amount", dia);
+        m.put("for", kind);
+        take.add(m);
     }
 
     private static Map<String, Object> itemMap(JsonNode it) {

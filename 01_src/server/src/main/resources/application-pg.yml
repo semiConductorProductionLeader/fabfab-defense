@@ -1,5 +1,5 @@
-# 로컬 PostgreSQL로 개발 (compose.yaml). 실행: SPRING_PROFILES_ACTIVE=pg
-# 개발 설정(가짜 결제·가짜 로그인)은 그대로, DB만 H2 파일 대신 PostgreSQL
+# 로컬 PostgreSQL로 개발 (compose.yaml). 실행: SPRING_PROFILES_ACTIVE=dev,pg
+# 가짜 결제·가짜 로그인은 dev 프로필이 켠다 (289 §12). 이 프로필은 DB만 H2 파일 대신 PostgreSQL
 spring:
   datasource:
     url: jdbc:postgresql://localhost:${PG_PORT:5432}/fabdefense

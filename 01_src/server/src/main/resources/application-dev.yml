@@ -1,0 +1,9 @@
+# 개발 설정 (289 §12). 실행: ./gradlew bootRun (SPRING_PROFILES_ACTIVE가 없으면 dev), 로컬 PostgreSQL은 dev,pg
+# 가짜 결제(fake:<상품>:<무작위>)·가짜 로그인 토큰(fake:<sub>:<nonce>)을 받는다. 운영(prod)과 같이 켜면 시작하지 않는다
+econ:
+  fake-receipts: true
+  # 부하 시험(tools/load_test.sh)은 가짜 판 버전("load-test")으로 협동을 연다 — 개발 서버는 판 버전 검사를 끈다 (289 §1-2)
+  integrity:
+    check-versions: false
+auth:
+  fake-tokens: true

@@ -231,12 +231,13 @@
   <div id="p-pay" class="panel hidden" role="tabpanel" aria-labelledby="tab-pay">
     <section class="card">
       <div class="card-head"><h2>결제·환불 <span class="muted" style="font-weight:400;font-size:13px">보기만</span></h2>
-        <button type="button" id="refunds-load" class="small">최근 회수</button></div>
+        <span><button type="button" id="audits-load" class="small">재생 확인</button>
+        <button type="button" id="refunds-load" class="small">최근 회수</button></span></div>
       <div class="row">
         <input id="pay-account" placeholder="계정 ID (예: ABCD2345EF)" maxlength="16" autocomplete="off" spellcheck="false">
         <button type="button" id="pay-load">계정 결제 보기</button>
       </div>
-      <p class="note" style="margin-top:8px">최근 회수: 스토어 환불·운영자 회수로 되돌린 결제 (모든 계정, 100줄). 회수·되돌림·계정 삭제는 셸로 (배포 README §7).</p>
+      <p class="note" style="margin-top:8px">최근 회수: 스토어 환불·운영자 회수로 되돌린 결제 (모든 계정, 100줄). 회수·되돌림·계정 삭제는 셸로 (배포 README §7). 재생 확인: 기다리는 줄 수, 확인 못 한(error) 줄, 구글 무효 구매 조회 상태 (289 §13).</p>
       <div class="err" id="e-pay"></div>
     </section>
     <section class="card" id="pay-card"><div id="pay"><p class="empty">불러오는 중…</p></div></section>
@@ -999,7 +1000,35 @@
     if (Array.isArray(o.skipped) && o.skipped.length) parts.push("안 뺌: " + o.skipped.join(", "));
     return parts.length ? parts.join(", ") : "없음";
   }
-  function payBusy(on) { $("refunds-load").disabled = on; $("pay-load").disabled = on; }
+  function payBusy(on) { $("refunds-load").disabled = on; $("pay-load").disabled = on; $("audits-load").disabled = on; }
+  // 결제 환경 (289 §5). 샌드박스·테스트 결제는 눈에 띄게
+  var ENVS = { production: "실결제", google: "실결제", sandbox: "샌드박스", google_test: "테스트 결제", google_promo: "프로모션", fake: "가짜" };
+  function envName(e) { if (e === null || e === undefined || e === "") return "–"; var n = ENVS[e] || e; return e === "sandbox" || e === "google_test" || e === "fake" ? "⚠ " + n : n; }
+
+  // 재생 확인 (289 §13)
+  var AUDIT_REASONS = { version: "판 버전 다름", flagged: "의심 계정", unverified: "확인 못 함 표시", daily_limit: "하루 한도", sample: "표본" };
+  function loadAudits() {
+    setText("e-pay", "");
+    payBusy(true);
+    api("GET", "/admin/audits").then(function (r) {
+      payBusy(false);
+      var box = $("pay");
+      box.textContent = "";
+      if (!r.ok || !r.json) { setText("e-pay", errText(r)); box.appendChild(el("p", { cls: "empty", text: "불러오지 못했습니다." })); return; }
+      var j = r.json, errors = j.errors || [], g = j.google_poll || {};
+      box.appendChild(el("h3", { text: "재생 확인 · 서버 판 버전 " + (j.server_version || "–") + " · 기다리는 줄 " + num(j.pending || 0) }));
+      var poll = g.enabled === false ? "꺼짐 (서비스 계정 없음)"
+        : "마지막 성공 " + (g.last_ok_ms ? whenMs(g.last_ok_ms) : "없음") + " · 연속 실패 " + (g.failures || 0)
+          + (g.last_error ? " · 마지막 오류 " + whenMs(g.last_error_ms) + " " + g.last_error : "");
+      box.appendChild(el("p", {}, ["구글 무효 구매 조회: ", el("span", { cls: g.failures ? "warn" : "", text: poll })]));
+      box.appendChild(el("h3", { text: "확인 못 한 줄 (error) " + errors.length + "줄" }));
+      if (!errors.length) { box.appendChild(el("p", { cls: "empty", text: "없습니다." })); return; }
+      box.appendChild(payTable(["만든 때", "계정", "판", "자리", "까닭", "시도", "지급", "계정 확인 못 함"], errors.map(function (a) {
+        return [whenMs(a.created_at), a.account, a.match_id, a.seat, AUDIT_REASONS[a.reason] || a.reason, a.attempts,
+          a.paid ? "지급함" : "보류 (지급 안 함)", a.paid ? a.unverified : null];
+      }), 2));
+    });
+  }
 
   function loadRefunds() {
     setText("e-pay", "");
@@ -1012,8 +1041,8 @@
       var rows = r.json.purchases || [];
       box.appendChild(el("h3", { text: "최근 회수 " + rows.length + "줄" }));
       if (!rows.length) { box.appendChild(el("p", { cls: "empty", text: "회수된 결제가 없습니다." })); return; }
-      box.appendChild(payTable(["회수 때", "계정", "상품", "까닭", "뺀 것", "산 때", "거래"], rows.map(function (p) {
-        return [whenMs(p.revoked_at), p.account, p.product, reasonName(p.revoke_reason), takenText(p.revoke_detail), whenMs(p.at), p.tx];
+      box.appendChild(payTable(["회수 때", "계정", "상품", "까닭", "뺀 것", "산 때", "환경", "거래"], rows.map(function (p) {
+        return [whenMs(p.revoked_at), p.account, p.product, reasonName(p.revoke_reason), takenText(p.revoke_detail), whenMs(p.at), envName(p.env), p.tx];
       }), 4));
     });
   }
@@ -1033,10 +1062,10 @@
       box.appendChild(el("h3", {}, ["계정 " + j.account + (j.nickname ? " · " + j.nickname : "") + " · 결제 " + rows.length + "줄 · ",
         el("span", { cls: n >= REFUND_WARN ? "warn" : "", text: "환불 횟수 " + n })]));
       if (!rows.length) { box.appendChild(el("p", { cls: "empty", text: "결제가 없습니다 (계정 ID 확인)." })); return; }
-      box.appendChild(payTable(["산 때", "상품", "상태", "뺀 것", "거래"], rows.map(function (p) {
+      box.appendChild(payTable(["산 때", "상품", "상태", "뺀 것", "환경", "거래"], rows.map(function (p) {
         var state = p.revoked_at === null || p.revoked_at === undefined ? "살아 있음"
           : "회수 · " + reasonName(p.revoke_reason) + " · " + whenMs(p.revoked_at);
-        return [whenMs(p.at), p.product, state, takenText(p.revoke_detail), p.tx];
+        return [whenMs(p.at), p.product, state, takenText(p.revoke_detail), envName(p.env), p.tx];
       }), 3));
     });
   }
@@ -1258,6 +1287,7 @@
     $("stats-load").addEventListener("click", loadStats);
     $("stats-days").addEventListener("change", loadStats);
     $("refunds-load").addEventListener("click", loadRefunds);
+    $("audits-load").addEventListener("click", loadAudits);
     $("pay-load").addEventListener("click", loadAccountPay);
     $("pay-account").addEventListener("keydown", function (e) { if (e.key === "Enter") loadAccountPay(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("overlay").classList.contains("show") && !$("cancel").disabled) closeConfirm(); });

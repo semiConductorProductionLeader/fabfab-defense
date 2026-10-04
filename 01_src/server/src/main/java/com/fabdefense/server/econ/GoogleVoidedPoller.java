@@ -56,7 +56,7 @@ public final class GoogleVoidedPoller implements AutoCloseable {
             try {
                 pollNow();
             } catch (RuntimeException ex) {
-                log.error("google voided poll failed", ex);
+                log.error("google voided poll failed", ex); // 상태는 pollNow가 적었다
             }
         }, Math.min(pollMs, 60_000L), pollMs, TimeUnit.MILLISECONDS);
     }
@@ -67,6 +67,32 @@ public final class GoogleVoidedPoller implements AutoCloseable {
 
     public boolean scheduled() {
         return timer != null;
+    }
+
+    // ---- 상태 (289 §7: 실패를 운영자에게 보인다) ----
+    private volatile long lastOkMs;
+    private volatile long lastErrorMs;
+    private volatile String lastError;
+    private volatile int failures;
+
+    /** 운영자 보기 (/admin/audits): 켬·마지막 성공·실패 시각과 까닭·연속 실패 수 */
+    public java.util.Map<String, Object> status() {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("enabled", enabled());
+        m.put("scheduled", scheduled());
+        m.put("last_ok_ms", lastOkMs);
+        m.put("last_error_ms", lastErrorMs);
+        m.put("last_error", lastError);
+        m.put("failures", failures);
+        return m;
+    }
+
+    private void failed(String why) {
+        lastErrorMs = nowMs.getAsLong();
+        lastError = why;
+        failures++;
+        // 289 §7: 실패마다 ERROR (커서는 그대로라 다음 번에 겹쳐 다시 읽는다)
+        log.error("google voided poll failed ({} in a row), cursor kept: {}", failures, why);
     }
 
     /** 한 번 조회. 새로 회수한 수, 실패면 −1 (커서 그대로). 둘이 겹치지 않게 synchronized */
@@ -102,15 +128,20 @@ public final class GoogleVoidedPoller implements AutoCloseable {
                 page = next.isString() && !next.asString().isEmpty() ? next.asString() : null;
                 if (page == null) {
                     store.setIapCursor(CURSOR, end);
+                    lastOkMs = end;
+                    failures = 0;
                     log.info("google voided poll: {} voided, {} revoked", seen, revoked);
                     return revoked;
                 }
             }
-            log.warn("google voided poll: more than {} pages, cursor kept", MAX_PAGES);
+            failed("more than " + MAX_PAGES + " pages");
             return revoked;
         } catch (IOException e) {
-            log.warn("google voided poll failed, cursor kept: {}", e.getMessage());
+            failed(e.getMessage());
             return -1;
+        } catch (RuntimeException e) {
+            failed(e.toString());
+            throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return -1;

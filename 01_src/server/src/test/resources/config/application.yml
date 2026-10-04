@@ -1,0 +1,6 @@
+# Spring 통합 테스트만 (main application.yml 위에 덮음). 테스트 클라이언트는 가짜 판 버전("it-1" 등)으로 hello한다 —
+# 판 버전 검사(289 §1)를 끈다. 검사 자체는 EconomyTest·LobbyVersionTest가 Economy를 직접 만들어 본다.
+# prod 프로필 테스트는 application-prod.yml이 이 값보다 앞서 다시 켠다.
+econ:
+  integrity:
+    check-versions: false

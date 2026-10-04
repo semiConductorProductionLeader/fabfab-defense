@@ -78,8 +78,8 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
             return Verdict.INVALID;
         }
         try {
-            String tx = check(entries, receipt.substring(PREFIX.length()));
-            return tx == null ? Verdict.INVALID : Verdict.ok(PREFIX + tx);
+            String[] tx = check(entries, receipt.substring(PREFIX.length()));
+            return tx == null ? Verdict.INVALID : Verdict.ok(PREFIX + tx[0], tx[1]);
         } catch (Exception e) {
             // 깨진 글자·인증서·서명: 모두 틀린 영수증
             log.info("apple receipt invalid: {}", e.toString());
@@ -138,8 +138,8 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         return env instanceof String e && environments.contains(e);
     }
 
-    /** 맞으면 transactionId, 아니면 null (까닭은 로그) */
-    private String check(List<StoreCatalog.Entry> entries, String jws) throws Exception {
+    /** 맞으면 {거래 id, 환경 production·sandbox}, 아니면 null (까닭은 로그) */
+    private String[] check(List<StoreCatalog.Entry> entries, String jws) throws Exception {
         Map<String, Object> payload = verifiedPayload(jws);
         if (payload == null) {
             return null;
@@ -177,7 +177,7 @@ public final class AppleReceiptVerifier implements ReceiptVerifier {
         if (!(tx instanceof String id) || id.isEmpty() || id.length() > 64) {
             return reject(txField + " " + tx);
         }
-        return id;
+        return new String[] {id, "Sandbox".equals(env) ? "sandbox" : "production"};
     }
 
     private static <T> T reject(String why) {

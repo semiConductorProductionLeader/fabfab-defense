@@ -172,17 +172,20 @@ class EconomyRefundTest {
     @Test
     void passPremiumSameSeasonTakesClaimedFixedRewards() {
         buy("A", "pass_premium", 1);
-        edit("A", p -> p.claimedPremium = new ArrayList<>(List.of(1L, 3L, 5L))); // 50 다이아, 1000 골드, 상자
+        // 50 다이아, 1000 골드, 희귀 상자(180 다이아어치), 카드 등급 2 ×2 (30 × 2), 이모트(겹치면 100 다이아)
+        edit("A", p -> p.claimedPremium = new ArrayList<>(List.of(1L, 3L, 5L, 2L, 15L)));
         ProfileDoc p0 = doc("A");
         assertTrue(p0.passPremium);
         assertEquals(RefundResult.REVOKED, eco.revokePurchase("fake:pass_premium:1", "apple_refund"));
         ProfileDoc p = doc("A");
         assertFalse(p.passPremium);
-        assertEquals(p0.diamonds - 50, p.diamonds);
+        // 289 §6: 카드·상자·이모트도 다이아어치로 뺀다 (음수 가능)
+        assertEquals(p0.diamonds - 50 - 180 - 60 - 100, p.diamonds);
         assertEquals(p0.gold - 1000, p.gold);
-        assertEquals(List.of(1L, 3L, 5L), p.claimedPremium, "받은 단계는 그대로 (두 번 못 받음)");
+        assertEquals(List.of(1L, 3L, 5L, 2L, 15L), p.claimedPremium, "받은 단계는 그대로 (두 번 못 받음)");
         JsonNode detail = JSON.readTree(store.purchase("fake:pass_premium:1").revokeDetail());
-        assertEquals("box", detail.path("skipped").get(0).asString());
+        assertTrue(detail.path("skipped").isMissingNode(), detail.toString());
+        assertEquals("box", detail.path("items").get(2).path("for").asString());
 
         assertEquals(RefundResult.RESTORED, eco.restorePurchase("fake:pass_premium:1"));
         p = doc("A");
@@ -203,6 +206,29 @@ class EconomyRefundTest {
         assertEquals(p0.gold, p.gold);
         assertTrue(JSON.readTree(store.purchase("fake:pass_premium:1").revokeDetail()).path("season_over").asBoolean());
         assertEquals(1, store.refundCount("A"));
+    }
+
+    /** 289 §6: 시즌이 지나도 그 시즌에 받은 프리미엄 단계(premium_history)만큼 뺀다. 되돌림은 다시 더한다 */
+    @Test
+    void passPremiumPastSeasonUsesHistory() {
+        buy("A", "pass_premium", 1);
+        edit("A", p -> p.claimedPremium = new ArrayList<>(List.of(1L, 5L))); // 50 다이아 + 희귀 상자 180
+        now += 31L * 86_400_000L;
+        ProfileDoc p0 = doc("A");
+        assertEquals(RefundResult.REVOKED, eco.revokePurchase("fake:pass_premium:1", "google_voided"));
+        ProfileDoc p = doc("A");
+        // 새 시즌으로 넘어갈 때 지난 시즌 받은 단계를 남긴다
+        assertEquals(1, p.premiumHistory.size());
+        assertEquals(List.of(1L, 5L), p.premiumHistory.get(0).tiers());
+        assertTrue(p.claimedPremium.isEmpty());
+        assertEquals(p0.diamonds - 230, p.diamonds);
+        assertFalse(p.passPremium);
+        JsonNode detail = JSON.readTree(store.purchase("fake:pass_premium:1").revokeDetail());
+        assertTrue(detail.path("season_over").asBoolean());
+        assertFalse(detail.has("pass_premium"), "지난 시즌: 프리미엄 끄기 없음");
+        assertEquals(RefundResult.RESTORED, eco.restorePurchase("fake:pass_premium:1"));
+        assertEquals(p0.diamonds, doc("A").diamonds);
+        assertFalse(doc("A").passPremium, "새 시즌 프리미엄은 주지 않는다");
     }
 
     @Test
@@ -235,13 +261,15 @@ class EconomyRefundTest {
     }
 
     @Test
-    void repeatedRefundsCountButNoBan() {
+    void repeatedRefundsFlagButNoBan() {
         for (int i = 1; i <= 4; i++) {
             buy("A", "diamonds_s", i);
             assertEquals(RefundResult.REVOKED, eco.revokePurchase("fake:diamonds_s:" + i, "google_voided"));
+            // 289 §6: 기준(3)부터 계정 표시 — 판 보상은 재생 확인 뒤
+            assertEquals(Math.max(0, i - 2), store.flagCount("A"));
         }
         assertEquals(4, store.refundCount("A"));
-        assertEquals(0, store.flagCount("A"));
-        assertEquals(true, buy("A", "diamonds_s", 9).get("ok"), "막지 않는다");
+        assertEquals("refunds", store.flagReasons.get("A"));
+        assertEquals(true, buy("A", "diamonds_s", 9).get("ok"), "결제는 막지 않는다");
     }
 }

@@ -12,5 +12,8 @@ econ:
   # 가짜 영수증은 운영에서 끈다. 켜면 서버가 시작하지 않는다 (215 §6-6). 실제 결제 설정은 application.yml iap.*
   # 구글 결제에는 IAP_GOOGLE_SERVICE_ACCOUNT_FILE (서비스 계정 JSON 키 경로)이 필요하다
   fake-receipts: false
+  # 판 버전 검사 (289 §1). 끄면 시작하지 않는다 (env ECON_INTEGRITY_CHECK_VERSIONS로도 끌 수 없게 검사)
+  integrity:
+    check-versions: true
 auth:
   fake-tokens: false

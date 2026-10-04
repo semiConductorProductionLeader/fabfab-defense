@@ -1,6 +1,8 @@
 package com.fabdefense.server.econ;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -86,6 +88,13 @@ class AppleReceiptVerifierTest {
         ReceiptVerifier.Verdict v = check("diamonds_s", good(payload("diamonds_s", "Consumable")));
         assertEquals(ReceiptVerifier.Status.OK, v.status());
         assertEquals("apple:2000000123456789", v.txKey());
+        // 289 §5: 결제 환경
+        assertEquals("sandbox", v.env());
+        assertTrue(v.sandbox());
+        Map<String, Object> prod = payload("diamonds_s", "Consumable");
+        prod.put("environment", "Production");
+        assertEquals("production", check("diamonds_s", good(prod)).env());
+        assertNull(check("diamonds_s", good(prod)).storeId(), "애플은 서버 확인이 없다");
     }
 
     @Test

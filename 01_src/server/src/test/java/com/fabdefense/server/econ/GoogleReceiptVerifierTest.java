@@ -226,4 +226,32 @@ class GoogleReceiptVerifierTest {
         assertEquals(base + "/token", c.tokenUri());
         assertNotNull(c.privateKey());
     }
+
+    /** 289 §5·§7: 결제 환경(일반·테스터·프로모)과 확인 여부, 서버 확인(acknowledge) 주소 */
+    @Test
+    void envAndAcknowledge() {
+        GoogleReceiptVerifier v = verifier(true);
+        ReceiptVerifier.Verdict r = v.verify("diamonds_s", "google:tok1");
+        assertEquals("google", r.env());
+        assertEquals(PKG + ".diamonds_s", r.storeId());
+        assertEquals("tok1", r.token());
+        assertFalse(r.acknowledged());
+        assertFalse(r.sandbox());
+        purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0,\"purchaseType\":0,\"acknowledgementState\":1}";
+        r = v.verify("diamonds_s", "google:tok2");
+        assertEquals("google_test", r.env());
+        assertTrue(r.sandbox());
+        assertTrue(r.acknowledged());
+        purchaseBody = "{\"purchaseState\":0,\"consumptionState\":0,\"purchaseType\":1}";
+        assertEquals("google_promo", v.verify("diamonds_s", "google:tok3").env());
+        assertTrue(v.acknowledge(PKG + ".diamonds_s", "tok1"));
+        assertEquals("/androidpublisher/v3/applications/" + PKG
+                + "/purchases/products/com.factoryjam.fabfabdefense.diamonds_s/tokens/tok1:acknowledge",
+                paths.get(paths.size() - 1));
+        purchaseStatus = 400; // 이미 consume됨 등
+        assertFalse(v.acknowledge(PKG + ".diamonds_s", "tok1"));
+        GoogleReceiptVerifier off = new GoogleReceiptVerifier(null, PKG, base + "/", true, 3000, CATALOG,
+                HttpClient.newHttpClient(), now::get);
+        assertFalse(off.acknowledge(PKG + ".diamonds_s", "tok1"), "서비스 계정 없음");
+    }
 }

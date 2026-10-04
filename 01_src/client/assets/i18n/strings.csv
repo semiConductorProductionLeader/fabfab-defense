@@ -346,6 +346,7 @@ WAFER_HELP,판을 시작할 때 {cost}개를 씁니다 · {min}분마다 1개 �
 WAFER_AD,광고 보고 +{n} (오늘 {left}회),Watch ad +{n} ({left} left),広告で +{n}（今日あと{left}回）
 WAFER_REFILL,다이아 {d},{d} diamonds,ダイヤ {d}
 NO_WAFERS,웨이퍼가 모자랍니다,Not enough wafers,ウェハーが足りません
+UPDATE_REQUIRED,업데이트가 필요해요. 스토어에서 앱을 최신 버전으로 바꿔 주세요,An update is required. Please update the app from the store,アップデートが必要です。ストアでアプリを最新版にしてください
 FAB_NAME,반짝 팹,Sparkle Fab,キラキラファブ
 FAB_DEFEND_START,반짝 팹 방어 시작!,Defend Sparkle Fab!,キラキラファブ防衛スタート!
 MAILBOX,메시지 함,Mailbox,メッセージボックス

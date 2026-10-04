@@ -306,6 +306,13 @@ public final class MetaRules {
     public static void refreshPass(ProfileDoc p, MetaData d, long now) {
         long s = seasonIndex(d, now);
         if (s > p.passSeason) {
+            if (p.passPremium && !p.claimedPremium.isEmpty()) {
+                // 289 §6: 지난 시즌 프리미엄으로 받은 단계를 남긴다 (시즌이 지난 뒤 환불 회수)
+                p.premiumHistory.add(0, new ProfileDoc.PremiumSeason(p.passSeason, List.copyOf(p.claimedPremium)));
+                while (p.premiumHistory.size() > ProfileDoc.PREMIUM_HISTORY) {
+                    p.premiumHistory.remove(p.premiumHistory.size() - 1);
+                }
+            }
             p.passSeason = s;
             p.passXp = 0;
             p.passPremium = false;

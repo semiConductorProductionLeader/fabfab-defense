@@ -52,7 +52,7 @@ elif J=$(/usr/libexec/java_home -v 25 2>/dev/null); then JAVA="$J/bin/java"
 else JAVA=java; fi
 JAR=$(ls "$SERVER_DIR"/build/libs/*.jar | grep -v plain | head -1)
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-ENV_FILE=build/no-such.env "$JAVA" -jar "$JAR" --server.port="$PORT" \
+ENV_FILE=build/no-such.env "$JAVA" -jar "$JAR" --spring.profiles.active=dev --server.port="$PORT" \
   --spring.datasource.url=jdbc:h2:mem:load --logging.level.com.fabdefense=WARN > "$OUT_DIR/server.log" 2>&1 &
 SPID=$!
 STATS="$OUT_DIR/server_stats.txt"

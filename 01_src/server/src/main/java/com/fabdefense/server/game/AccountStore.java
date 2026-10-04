@@ -60,13 +60,26 @@ public interface AccountStore {
     }
 
     /** 위와 같고 지급 항목 JSON도 거래 줄에 (246 §2-1). items null = 없음 */
-    boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product,
-            String items);
-
-    /** 결제 거래 한 줄 (246 §2-1). revokedAt null = 살아 있음 */
-    record StoredPurchase(String receipt, String account, String product, long at, String items, Long revokedAt,
-            String revokeReason, String revokeDetail) {
+    default boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product,
+            String items) {
+        return putProfileWithPurchase(id, rev, data, now, txKey, product, items, null);
     }
+
+    /** 위와 같고 결제 환경도 (289 §5: production·sandbox·google·google_test·google_promo·fake, null = 모름) */
+    boolean putProfileWithPurchase(String id, long rev, String data, long now, String txKey, String product,
+            String items, String env);
+
+    /** 결제 거래 한 줄 (246 §2-1). revokedAt null = 살아 있음. env = 결제 환경 (289 §5, 옛 줄 null) */
+    record StoredPurchase(String receipt, String account, String product, long at, String items, Long revokedAt,
+            String revokeReason, String revokeDetail, String env) {
+        public StoredPurchase(String receipt, String account, String product, long at, String items, Long revokedAt,
+                String revokeReason, String revokeDetail) {
+            this(receipt, account, product, at, items, revokedAt, revokeReason, revokeDetail, null);
+        }
+    }
+
+    /** 이 계정의 since(밀리초) 이후 결제 중 환경이 envs 중 하나인 줄 수 (289 §5 샌드박스 하루 상한) */
+    int purchasesSince(String account, long since, List<String> envs);
 
     /** 거래 키의 결제 줄. 없으면 null */
     StoredPurchase purchase(String txKey);
@@ -209,6 +222,26 @@ public interface AccountStore {
 
     /** 기다리는 줄 수 */
     int pendingAudits();
+
+    /**
+     * 이 계정의 since 이후 보류로 들어간 줄 수 (289 §2): held·granted·rejected, 또는 보류였던 error(reward가 "{}")
+     */
+    int heldSince(String account, long since);
+
+    /** 재생으로 확인된 줄 수 (ok·granted), 289 §3 믿을 만한 계정 */
+    int verifiedAudits(String account);
+
+    /** 상태가 status인 줄, 최근(updated) 것부터 limit개 (289 §13 운영자 보기) */
+    List<Audit> auditsWithStatus(String status, int limit);
+
+    /** 지급했지만 확인 못 한(error) 줄 수 표시 (289 §1). 없으면 0 */
+    int unverified(String account);
+
+    /** unverified +1 */
+    void addUnverified(String account, long now);
+
+    /** unverified = 0 (보류 판이 재생으로 맞았다) */
+    void clearUnverified(String account, long now);
 
     /** 계정 표시 횟수 (없으면 0) */
     int flagCount(String account);

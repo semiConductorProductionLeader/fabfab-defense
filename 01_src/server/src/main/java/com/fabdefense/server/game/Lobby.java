@@ -481,8 +481,15 @@ public class Lobby {
         }
     }
 
-    /** 잠금 밖 (계정 잠금·DB): 판 하나를 시작할 웨이퍼가 없으면 NO_WAFERS (119 §3) */
+    /**
+     * 잠금 밖 (계정 잠금·DB): 판 하나를 시작할 웨이퍼가 없으면 NO_WAFERS (119 §3).
+     * 289 §1-2: 서버가 모르는 앱 데이터 버전이면 UPDATE_REQUIRED (판 결과를 확인할 수 없다)
+     */
     private boolean hasWafers(Client c, State st) {
+        if (!economy.acceptsVersion(st.version)) {
+            c.send(Messages.error("UPDATE_REQUIRED"));
+            return false;
+        }
         if (economy.canStartCoop(st.account)) {
             return true;
         }

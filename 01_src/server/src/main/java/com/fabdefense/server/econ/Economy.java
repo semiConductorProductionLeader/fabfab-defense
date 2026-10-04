@@ -86,9 +86,60 @@ public final class Economy {
         return book;
     }
 
+    // ---- 보상 무결성 (289) ----
+
+    /** 이 서버의 판 버전 ("p6-" + 데이터 해시, 289 §1). null이면 버전 검사를 하지 않는다 (IntegrityConfig가 건다) */
+    private volatile String serverVersion;
+    private volatile IntegrityProperties integrity = IntegrityProperties.defaults();
+    private final PurchaseLimiter purchaseLimiter = new PurchaseLimiter();
+    /** 구글 결제 서버 확인 (storeId, 구매 토큰) — 잠금 밖, 실패는 로그만 (289 §7) */
+    private volatile BiConsumer<String, String> googleAck;
+    /** 0 = 아직 안 봄 (Long.MIN_VALUE는 now − 값이 넘쳐 음수가 되어 영영 보지 않았다, 289 리뷰) */
+    private volatile long lastDepthCheckMs;
+    private volatile boolean depthChecked;
+    static final long DEPTH_CHECK_MS = 60_000;
+
+    public void setServerVersion(String version) {
+        this.serverVersion = version;
+    }
+
+    public String serverVersion() {
+        return serverVersion;
+    }
+
+    /** 판 버전 (289 §1-2): 서버 데이터와 같음 / 받는 이전 버전 (지급만, 재생 안 함) / 모름 (판 시작 거절) */
+    enum VersionKind { CURRENT, ACCEPTED, UNKNOWN }
+
+    VersionKind versionKind(String version) {
+        String sv = serverVersion;
+        if (sv == null || sv.equals(version)) {
+            return VersionKind.CURRENT; // 버전 검사를 걸지 않은 서버 (테스트·데이터 없음)는 모두 현재로
+        }
+        return version != null && integrity.acceptedVersions().contains(version) ? VersionKind.ACCEPTED
+                : VersionKind.UNKNOWN;
+    }
+
+    /** 이 앱 판 버전으로 판을 시작할 수 있나 (289 §1-2). 협동은 Lobby가 매칭 전에 묻는다 */
+    public boolean acceptsVersion(String version) {
+        return versionKind(version) != VersionKind.UNKNOWN;
+    }
+
+    public void setIntegrity(IntegrityProperties p) {
+        this.integrity = p == null ? IntegrityProperties.defaults() : p;
+    }
+
+    public void setGoogleAck(BiConsumer<String, String> ack) {
+        this.googleAck = ack;
+    }
+
+    /** 운영자 보기 (289 §13): 기다리는 줄 수 */
+    public int pendingAudits() {
+        return store.pendingAudits();
+    }
+
     /** 응답 한 가지: code가 null이면 ok. changed면 저장하고 rev +1 */
     /** 저장과 한 트랜잭션으로 넣을 결제 거래 (215 §6-5) */
-    private record Purchase(String txKey, String product, List<Map<String, Object>> items) {
+    private record Purchase(String txKey, String product, List<Map<String, Object>> items, String env) {
     }
 
     private record Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase) {
@@ -170,17 +221,32 @@ public final class Economy {
     public void coopSpend(String id, List<String> accounts, List<? extends Client> clients) {
         for (int i = 0; i < accounts.size(); i++) {
             try {
-                send(clients.get(i), spendCoop(accounts.get(i)));
+                send(clients.get(i), spendCoop(id, accounts.get(i)));
             } catch (RuntimeException ex) {
                 log.warn("coop wafer spend failed, match {} seat {}", id, i, ex);
             }
         }
     }
 
-    private Map<String, Object> spendCoop(String account) {
+    /**
+     * 289 §10: 매칭 확인(canStartCoop)과 판 시작 사이에 웨이퍼를 다른 데 썼으면 쓰지 않고 그 자리에 noWafer —
+     * 판은 그대로, 그 자리의 판 결과·2배는 DENIED (공짜 판이 되지 않게)
+     */
+    private Map<String, Object> spendCoop(String id, String account) {
         synchronized (lock(account)) {
             Loaded l = load(account);
-            MetaRules.waferSpendClamped(l.doc(), data, nowSec());
+            if (!MetaRules.waferSpend(l.doc(), data, nowSec())) {
+                MatchBook.Entry e = book.get(id);
+                int seat = e == null ? -1 : e.seatOf(account);
+                if (seat >= 0) {
+                    synchronized (e) {
+                        e.seats[seat].noWafer = true;
+                    }
+                }
+                log.warn("coop match {} seat {}: account {} has no wafers, no reward", id, seat, account);
+                ProfileDoc shown = ProfileDoc.fromJson(JSON.readTree(l.json()));
+                return msg("profile", "rev", l.rev(), "data", shown.toMap());
+            }
             long rev = l.rev() + 1;
             save(account, rev, l.doc());
             return msg("profile", "rev", rev, "data", l.doc().toMap());
@@ -215,11 +281,7 @@ public final class Economy {
             case "attendance_claim" -> locked(account, op.id(), p -> items(MetaRules.claimAttendance(p, data, day(now), rng)));
             case "ad_reward" -> op.name().equals("double_reward") ? doubleReward(account, op)
                     : locked(account, op.id(), p -> adReward(account, p, op, now));
-            case "purchase" -> {
-                // 스토어 확인(구글은 네트워크)은 계정 잠금 밖에서 (215 §6-5)
-                ReceiptVerifier.Verdict v = receipts.verify(op.name(), op.receipt());
-                yield locked(account, op.id(), p -> purchase(account, p, op.name(), v, now));
-            }
+            case "purchase" -> purchaseOp(account, op, now);
             case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), op.flag(), now));
             // 화면이 본 날과 서버의 날이 다르면 (자정 무렵·기기 시계) 다른 품목에 값을 받지 않는다 (리뷰 I-1)
             case "wafer_refill" -> locked(account, op.id(),
@@ -338,6 +400,49 @@ public final class Economy {
     }
 
     /**
+     * 결제 요청 (289 §8): 횟수 → 스토어 확인(구글은 네트워크, 계정 잠금 밖 — 215 §6-5) → 지급 → 구글이면 서버 확인(§7)
+     */
+    private Map<String, Object> purchaseOp(String account, MetaOp op, long now) {
+        long ms = nowMs.getAsLong();
+        IntegrityProperties ip = integrity;
+        // 289 §8 (리뷰 고침): 이미 적힌 거래(앱 시작 때 미처리 결제 다시 보냄·dup·RECEIPT_USED)는 세지 않는다.
+        // 영수증만으로 거래 키를 알 수 있으면(구글·가짜) 스토어에 묻지도 않는다 — 지급이 없는 답(dup·RECEIPT_USED)뿐이다.
+        // 세는 것: 처음 보는 거래로 스토어 확인을 부른 시도 (분당), 그중 틀린 영수증 (시간당)
+        String pre = receipts.knownTxKey(op.receipt());
+        if (pre != null && store.purchaseAccount(pre) != null) {
+            return locked(account, op.id(), p -> {
+                String owner = store.purchaseAccount(pre);
+                if (owner == null) {
+                    return Outcome.fail("VERIFY_UNAVAILABLE"); // 그사이 줄이 없어졌다: 확인 없이 지급하지 않는다 (앱이 다시 보낸다)
+                }
+                return owner.equals(account) ? Outcome.same(Map.of("items", List.of(), "dup", true))
+                        : Outcome.fail("RECEIPT_USED");
+            });
+        }
+        if (purchaseLimiter.blocked(account, ms, ip.purchasePerMinute(), ip.invalidPerHour())) {
+            log.warn("purchase rate limited: account {}", account);
+            return locked(account, op.id(), p -> Outcome.fail("RATE_LIMITED"));
+        }
+        ReceiptVerifier.Verdict v = receipts.verify(op.name(), op.receipt());
+        if (v.status() == ReceiptVerifier.Status.INVALID) {
+            purchaseLimiter.invalid(account, ms);
+            purchaseLimiter.count(account, ms);
+        } else if (v.status() == ReceiptVerifier.Status.OK && store.purchaseAccount(v.txKey()) == null) {
+            purchaseLimiter.count(account, ms);
+        }
+        Map<String, Object> reply = locked(account, op.id(), p -> purchase(account, p, op.name(), v, now));
+        BiConsumer<String, String> ack = googleAck;
+        if (ack != null && Boolean.TRUE.equals(reply.get("ok")) && v.storeId() != null && !v.acknowledged()) {
+            try {
+                ack.accept(v.storeId(), v.token());
+            } catch (RuntimeException ex) {
+                log.warn("google acknowledge not queued", ex);
+            }
+        }
+        return reply;
+    }
+
+    /**
      * 결제 (37 §3, 215 §6-5): 확인 실패 → RECEIPT_INVALID / VERIFY_UNAVAILABLE. 같은 거래: 같은 계정이면 지급 없이 ok·dup,
      * 다른 계정이면 RECEIPT_USED. 살 수 없으면 DENIED(기록 없음). 아니면 지급하고 거래 기록과 프로필 저장을 한 트랜잭션으로 (locked).
      */
@@ -357,13 +462,25 @@ public final class Economy {
         if (!MetaRules.canBuy(p, data, product, now)) {
             return Outcome.fail("DENIED");
         }
+        // 289 §5: 샌드박스·구글 테스트 결제는 계정 하루 상한 (허용 계정은 없음)
+        IntegrityProperties ip = integrity;
+        if (v.sandbox() && !ip.sandboxAccounts().contains(account) && store.purchasesSince(account,
+                dayStartMs(nowMs.getAsLong()), ReceiptVerifier.SANDBOX_ENVS) >= ip.sandboxDailyLimit()) {
+            log.warn("sandbox purchase limit: account {} product {} env {}", account, product, v.env());
+            return Outcome.fail("DENIED");
+        }
         List<Map<String, Object>> items = MetaRules.grantProductItems(p, data, product, now, rng);
-        log.info("purchase ok {} {} {}", account, product, tx.length() > 80 ? tx.substring(0, 80) : tx);
-        return new Outcome(null, true, Map.of("items", items), new Purchase(tx, product, items));
+        log.info("purchase ok {} {} {} {}", account, product, v.env(), tx.length() > 80 ? tx.substring(0, 80) : tx);
+        return new Outcome(null, true, Map.of("items", items), new Purchase(tx, product, items, v.env()));
     }
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
     private Outcome soloStart(String account, String version, ProfileDoc p, int difficulty, boolean tutorial, long now) {
+        if (!acceptsVersion(version)) {
+            // 289 §1-2: 서버가 모르는 데이터 버전 — 판 결과를 확인할 수 없다. 웨이퍼를 쓰기 전에 거절
+            log.info("solo_start refused: account {} version {} (server {})", account, version, serverVersion);
+            return Outcome.fail("UPDATE_REQUIRED");
+        }
         if (!MetaRules.waferSpend(p, data, now)) {
             return Outcome.fail("NO_WAFERS"); // 119 §3: 장부에 넣지 않는다
         }
@@ -376,7 +493,8 @@ public final class Economy {
         config.put("max_speed", List.of(s.maxSpeed(), (long) data.freeMaxSpeed()));
         config.put("unit_meta_levels", List.of(s.unitLevels(), Map.of()));
         config.put("relic_levels", List.of(s.relicLevels(), Map.of())); // 151 §3
-        config.put("tutorial", tutorial); // 91 §3: 첫 판 슬롯 (기기 안내 기록을 믿는다)
+        // 91 §3: 첫 판 슬롯 (기기 안내 기록을 믿는다). 289 §9: 튜토리얼 보상을 아직 안 받았을 때만
+        config.put("tutorial", tutorial && !p.tutorialRewarded);
         String id = UUID.randomUUID().toString();
         book.add(id, version, config, true, difficulty, null, List.of(account));
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -403,8 +521,8 @@ public final class Economy {
         synchronized (e) {
             done = s.reward;
             held = s.held;
-            revoked = s.revoked;
-            if (done == null && !held) {
+            revoked = s.revoked || s.noWafer; // 289 §10: 웨이퍼 없이 시작한 협동 자리
+            if (done == null && !held && !revoked) {
                 if (s.verifying) {
                     s.waiters.add(new MatchBook.Waiter(c, op.id()));
                     return;
@@ -458,11 +576,16 @@ public final class Economy {
             return new Settled(locked(account, op.id(), p -> Outcome.fail("VERIFY_FAILED")), null, false);
         }
         Claim cl = pc.claim();
+        if (cl == null) {
+            // 289 §2: 청구 없는 결과는 보류(재생)하지 않고 거절 — 224 뒤 앱은 늘 청구를 보낸다
+            log.warn("match {} seat {} result without claim", e.id, seat);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("VERIFY_FAILED")), null, false);
+        }
         boolean forfeit = e.solo && op.flag();
-        if (cl != null && cl.outcome() == MetaRules.OUTCOME_NONE && !forfeit) {
+        if (cl.outcome() == MetaRules.OUTCOME_NONE && !forfeit) {
             return new Settled(locked(account, op.id(), p -> Outcome.fail("NOT_FINISHED")), null, false);
         }
-        String reason = cl == null ? "no_claim" : Plausibility.check(cl, data, e.config);
+        String reason = Plausibility.check(cl, data, e.config);
         if (reason == null && forfeit && cl.outcome() != MetaRules.OUTCOME_NONE) {
             reason = "forfeit_outcome"; // 포기는 판이 안 끝난 채다 (최종 리뷰 M2)
         }
@@ -483,16 +606,37 @@ public final class Economy {
                 paired(e.id, 1 - seat);
             }
         }
+        // 289 §1-2: 판 버전. 받는 이전 버전은 재생할 수 없다 (서버에 그 데이터가 없다) — 보류 줄은 풀 길이 없으므로 만들지 않는다
+        VersionKind vk = versionKind(e.version);
+        if (vk == VersionKind.UNKNOWN) {
+            // 판 시작에서 거절한다 — 여기 오면 설정이 그 사이 바뀌었다
+            log.warn("match {} seat {} result from unknown version {}", e.id, seat, e.version);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("UPDATE_REQUIRED")), null, false);
+        }
+        boolean oldVersion = vk == VersionKind.ACCEPTED;
         if (reason == null && store.flagCount(account) > 0) {
             reason = "flagged";
         }
+        if (oldVersion && reason != null) {
+            // 싼 검사·짝 어긋남·의심 계정: 재생으로 풀 수 없으니 줄 없이 거절 (앱을 올리면 다시 받는다)
+            log.warn("match {} seat {} denied ({}): version {} cannot be replayed", e.id, seat, reason, e.version);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("DENIED")), null, false);
+        }
+        if (reason == null && !oldVersion && store.unverified(account) > 0) {
+            reason = "unverified"; // 289 §1: 지급했지만 확인하지 못한 줄이 있다
+        }
         long now = nowMs.getAsLong();
-        if (reason == null && store.auditsSince(account, dayStartMs(now)) >= audit.dailyLimit()) {
+        if (reason == null && !oldVersion && store.auditsSince(account, dayStartMs(now)) >= audit.dailyLimit()) {
             reason = "daily_limit";
         }
         String claimJson = JSON.writeValueAsString(auditContext(e, cl, forfeit));
         String rec = recordingJson(e, ch.finalTurn(), ch.rows());
         String key = auditKey(e.id, seat);
+        if (reason != null && store.heldSince(account, dayStartMs(now)) >= integrity.maxHeldPerDay()) {
+            // 289 §2: 하루 보류 줄 상한 — 재생 줄을 채우지 못하게 줄 없이 거절
+            log.warn("match {} seat {} not held ({}): account {} held cap reached", e.id, seat, reason, account);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("DENIED")), null, false);
+        }
         if (reason != null) {
             store.addAudit(new AccountStore.Audit(e.id, seat, account, "held", reason, claimJson, "{}", rec, 0, now,
                     now), auditNode);
@@ -508,30 +652,36 @@ public final class Economy {
             season[0] = p.passSeason;
             return Outcome.ok(Map.of("reward", boosted[0].toMap()));
         });
-        // 재생할지 (224 §2 표): 친구 방 늘, 짝 없는 협동은 짝 기다림, 그 밖은 표본
-        String status;
-        String why;
-        long notBefore = now;
-        if (e.friend) {
-            status = "queued";
-            why = "friend";
-        } else if (!e.solo && pair == Pair.NONE && peek(e, seat) == null) {
-            status = "pair_wait";
-            why = "unpaired";
-            notBefore = now + audit.pairWaitMs();
-        } else if (!e.solo && pair == Pair.NONE && !cl.sameMatch(peek(e, seat))) {
-            // 지급하는 사이 짝이 다른 청구를 냈다
-            status = "queued";
-            why = "pair_mismatch";
-        } else if (sampled(e.solo ? audit.soloSample() : audit.coopSample())) {
-            status = "queued";
-            why = "sample";
-        } else {
-            status = "done";
-            why = null;
+        // 289 §4: 지급은 저장됐다 — 곧바로 자리 보상을 적는다. 아래(재생 고르기·줄 쓰기)가 실패해도 다시 보냄이 또 지급하지 않게
+        synchronized (e) {
+            e.seats[seat].reward = boosted[0];
         }
-        // 지급은 이미 저장됐다: 줄 쓰기가 실패해도 장부에 보상을 남겨 다시 보냄이 또 지급하지 않게 (최종 리뷰 I1)
         try {
+            // 재생할지 (224 §2 표): 친구 방 늘, 짝 없는 협동은 짝 기다림, 그 밖은 표본
+            String status;
+            String why;
+            long notBefore = now;
+            if (oldVersion) {
+                status = "done"; // 289 §1-2: 이전 버전 — 재생할 수 없다 (기다리는 줄에 넣지 않는다)
+                why = "version";
+            } else if (e.friend) {
+                status = "queued";
+                why = "friend";
+            } else if (!e.solo && pair == Pair.NONE && peek(e, seat) == null) {
+                status = "pair_wait";
+                why = "unpaired";
+                notBefore = now + audit.pairWaitMs();
+            } else if (!e.solo && pair == Pair.NONE && !cl.sameMatch(peek(e, seat))) {
+                // 지급하는 사이 짝이 다른 청구를 냈다
+                status = "queued";
+                why = "pair_mismatch";
+            } else if (sampled(sampleRate(e, account))) {
+                status = "queued";
+                why = "sample";
+            } else {
+                status = "done";
+                why = null;
+            }
             store.addAudit(new AccountStore.Audit(e.id, seat, account, status, why, claimJson,
                     rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now),
                     auditNode);
@@ -597,12 +747,26 @@ public final class Economy {
         }
     }
 
+    /**
+     * 표본률 (224 §2): 혼자·협동 설정. 289 §3: 혼자 하기는 재생으로 확인된 줄이 적은 계정이면 untrusted-sample까지 올린다
+     * (표본 0 = 끔은 그대로)
+     */
+    private double sampleRate(MatchBook.Entry e, String account) {
+        double rate = e.solo ? audit.soloSample() : audit.coopSample();
+        IntegrityProperties ip = integrity;
+        if (e.solo && rate > 0 && rate < ip.untrustedSample() && store.verifiedAudits(account) < ip.trustedAfter()) {
+            rate = ip.untrustedSample();
+        }
+        return rate;
+    }
+
     private boolean sampled(double rate) {
         if (rate <= 0) {
             return false;
         }
         if (store.pendingAudits() >= audit.maxPending()) {
-            return false; // 몰릴 때 표본부터 버린다 (224 §4-2)
+            // 몰릴 때 표본을 줄인다 (224 §4-2). 289 §2: 0이 아니라 바닥까지 — 줄을 채워 표본 재생을 끌 수 없게
+            rate = Math.min(rate, integrity.minSample());
         }
         return rate >= 1 || rng.nextDouble() < rate;
     }
@@ -737,6 +901,15 @@ public final class Economy {
     public int auditTick() {
         long now = nowMs.getAsLong();
         int started = 0;
+        if (!depthChecked || now - lastDepthCheckMs >= DEPTH_CHECK_MS) {
+            depthChecked = true;
+            lastDepthCheckMs = now;
+            int depth = store.pendingAudits();
+            if (depth >= audit.maxPending()) {
+                // 289 §2: 줄이 넘친다 (표본은 바닥까지 줄었다)
+                log.warn("audit queue depth {} (max-pending {})", depth, audit.maxPending());
+            }
+        }
         // 여러 노드: 판을 연 노드가 먼저 (그 노드 장부에 자리 보상·2배·받을 연결이 있다). 주인이 오래 안 집으면 아무 노드나
         for (AccountStore.Audit a : store.dueAudits(now, AUDIT_BATCH, auditNode, now - AUDIT_ORPHAN_MS)) {
             String key = auditKey(a.matchId(), a.seat());
@@ -796,6 +969,27 @@ public final class Economy {
     /** 줄 하나 재생 → 비교 → ok·되돌림·보류 지급·거절 (224 §4-3) */
     private void runAudit(AccountStore.Audit a) {
         JsonNode ctx = JSON.readTree(a.claim());
+        String sv = serverVersion;
+        if (sv != null && !sv.equals(ctx.path("version").asString(""))) {
+            // 289 §1-2: 이 노드 버전으로는 재생할 수 없다 (배포 전에 만든 줄, 여러 노드를 차례로 올리는 사이).
+            // 시도 수를 쓰지 않고 미룬다 (그 버전 노드가 집게). 까닭을 "version"으로 — 기다리는 줄 수·하루 보류 수에서 빠진다.
+            // 너무 오래면: 지급한 줄은 done (정직한 이전 앱 판 — unverified 표시 없음), 보류 줄은 error + 우편
+            long now = nowMs.getAsLong();
+            if (now - a.createdAt() >= integrity.versionHoldMs()) {
+                if (a.status().equals("held")) {
+                    markError(a, "version", a.attempts());
+                } else if (store.updateAudit(a.matchId(), a.seat(), a.status(), "done", "version", null, a.attempts(),
+                        a.notBefore(), true, now)) {
+                    log.info("audit {} seat {} skipped: version {} not replayable", a.matchId(), a.seat(),
+                            ctx.path("version").asString(""));
+                    auditClients.remove(auditKey(a.matchId(), a.seat()));
+                }
+            } else {
+                store.updateAudit(a.matchId(), a.seat(), a.status(), a.status(), "version", null, a.attempts(),
+                        now + integrity.versionRetryMs(), false, now);
+            }
+            return;
+        }
         JsonNode cn = ctx.get("claim");
         Claim cl = cn == null || cn.isNull() ? null : Claim.fromJson(cn);
         ReplayVerifier.Result r;
@@ -854,22 +1048,40 @@ public final class Economy {
                 ctx.path("difficulty").asInt(0), ctx.path("coop").asBoolean(false), forfeit));
     }
 
-    /** 재생 오류: 다시 하기, max-attempts면 error (보류 줄이면 우편) */
+    /** 재생 오류: 다시 하기, max-attempts면 error */
     private void retry(AccountStore.Audit a, String why) {
         long now = nowMs.getAsLong();
         int n = a.attempts() + 1;
         if (n >= audit.maxAttempts()) {
-            if (store.updateAudit(a.matchId(), a.seat(), a.status(), "error", why, null, n, a.notBefore(), true, now)) {
-                log.error("audit {} seat {} gave up after {} attempts: {}", a.matchId(), a.seat(), n, why);
-                if (a.status().equals("held")) {
-                    mail(a.account(), "error", null);
-                }
-            }
-            auditClients.remove(auditKey(a.matchId(), a.seat()));
+            markError(a, why, n);
             return;
         }
         store.updateAudit(a.matchId(), a.seat(), a.status(), a.status(), a.reason(), null, n, now + audit.retryMs(),
                 false, now);
+    }
+
+    /**
+     * 확인 포기 (error): 보류 줄이면 "확인 못 함" 우편. 289 §1: 이미 지급한 줄이면 계정에 unverified 표시 (다음 판 보상은
+     * 재생 뒤) — 운영자는 /admin/audits에서 본다
+     */
+    private void markError(AccountStore.Audit a, String why, int attempts) {
+        long now = nowMs.getAsLong();
+        if (store.updateAudit(a.matchId(), a.seat(), a.status(), "error", why, null, attempts, a.notBefore(), true,
+                now)) {
+            if (a.status().equals("held")) {
+                log.error("audit {} seat {} gave up after {} attempts: {}", a.matchId(), a.seat(), attempts, why);
+                mail(a.account(), "error", null);
+            } else {
+                log.error("audit {} seat {} gave up after {} attempts: {} — paid reward unverified, account {} flagged",
+                        a.matchId(), a.seat(), attempts, why, a.account());
+                try {
+                    store.addUnverified(a.account(), now);
+                } catch (RuntimeException ex) {
+                    log.error("unverified flag for {} failed", a.account(), ex);
+                }
+            }
+        }
+        auditClients.remove(auditKey(a.matchId(), a.seat()));
     }
 
     /** 보류 판이 재생에서 맞음: 지금 지급 (프로필 저장 + 줄 granted 한 트랜잭션), 우편, 연결이 있으면 profile */
@@ -896,6 +1108,15 @@ public final class Economy {
             }
         }
         log.info("audit {} seat {} held reward granted: gold {} xp {}", a.matchId(), a.seat(), b.gold(), b.xp());
+        try {
+            if (store.unverified(account) > 0) {
+                // 289 §1: 재생으로 맞았다 — 확인 못 한 표시를 푼다 (재생 서버가 잠깐 멈춘 일로 영원히 보류되지 않게)
+                store.clearUnverified(account, nowMs.getAsLong());
+                log.info("account {} unverified flag cleared by matching replay", account);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("unverified clear for {} failed", account, ex);
+        }
         mail(account, "granted", b);
         Client c = auditClients.remove(auditKey(a.matchId(), a.seat()));
         if (c != null) {
@@ -903,7 +1124,7 @@ public final class Economy {
         }
     }
 
-    /** 지급한 판이 재생과 다름: 준 것을 빼고(0 아래로 안 내림), 계정 표시, 우편 (224 §4-3) */
+    /** 지급한 판이 재생과 다름: 준 것을 빼고(289 §3: 0 아래로도 — 환불 회수와 같게), 계정 표시, 우편 (224 §4-3) */
     private void revoke(AccountStore.Audit snap, String diff) {
         String account = snap.account();
         long now = nowMs.getAsLong();
@@ -928,16 +1149,16 @@ public final class Economy {
                 long n = it.path("amount").asLong(0);
                 switch (it.path("kind").asString("")) {
                     case "gold" -> gold += n;
-                    case "diamonds" -> p.diamonds = Math.max(0, p.diamonds - n);
-                    case "cores" -> p.cores = Math.max(0, p.cores - n);
+                    case "diamonds" -> p.diamonds -= n;
+                    case "cores" -> p.cores -= n;
                     case "cards" -> {
                         String id = it.path("unit_id").asString("");
-                        p.cards.put(id, Math.max(0, p.cardCount(id) - n));
+                        p.cards.put(id, p.cardCount(id) - n);
                     }
                     default -> log.warn("audit {} revoke skips item {}", a.matchId(), it);
                 }
             }
-            p.gold = Math.max(0, p.gold - gold);
+            p.gold -= gold;
             MetaRules.refreshPass(p, data, Math.floorDiv(now, 1000));
             if (p.passSeason == rw.path("season").asLong(-2)) {
                 p.passXp = Math.max(0, p.passXp - rw.path("xp").asLong(0));
@@ -1246,7 +1467,9 @@ public final class Economy {
         try {
             int n = store.addRefund(account, delta, nowMs.getAsLong());
             if (delta > 0 && n >= refundReviewThreshold) {
-                log.warn("refund review: account {} refunds {}", account, n);
+                // 289 §6: 결제는 막지 않고 계정 표시 — 판 보상은 재생 확인 뒤, 운영자 계정 표시에 보인다
+                store.addFlag(account, "refunds", nowMs.getAsLong());
+                log.warn("refund review: account {} refunds {} — flagged", account, n);
             }
         } catch (RuntimeException ex) {
             log.warn("refund count for {} failed", account, ex);
@@ -1289,7 +1512,7 @@ public final class Economy {
                 // 거래 기록 + 프로필 저장 한 트랜잭션 (215 §6-5). 거래가 겹치면 둘 다 안 됨 → RECEIPT_USED
                 String json = JSON.writeValueAsString(shown.toMap());
                 if (store.putProfileWithPurchase(account, rev + 1, json, nowMs.getAsLong(), o.purchase().txKey(),
-                        o.purchase().product(), JSON.writeValueAsString(o.purchase().items()))) {
+                        o.purchase().product(), JSON.writeValueAsString(o.purchase().items()), o.purchase().env())) {
                     rev++;
                 } else {
                     o = Outcome.fail("RECEIPT_USED");
