@@ -1103,6 +1103,10 @@ func _on_overlay_event(ev: Dictionary) -> void:
 		E.BOSS_CLEARED:
 			if session.sim.state.outcome == SimConst.Outcome.NONE:
 				Sfx.bgm(&"match")  # 보스를 다 잡으면 판 배경음으로 (256 §2-4)
+		E.COMBINE_LOCKED:
+			# 잠긴 전설 레시피 (303 §2) — 버튼은 이미 막혀 있지만 그새 상태가 바뀐 명령이면 까닭을 알린다
+			if _mine(ev["player"]):
+				toast.show_text(tr("RECIPE_LOCKED_TOAST").format({"n": ev["wave"]}))
 		E.SPEED_CHANGED:
 			var key := "SPEED_SELF" if ev["player"] == lp else "SPEED_PARTNER"
 			toast.show_text(tr(key).format({"n": ev["speed"]}))

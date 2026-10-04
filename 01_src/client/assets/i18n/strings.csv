@@ -5,6 +5,8 @@ SLOT_PENDING,결과 고르기,Pick result,結果を選ぶ
 SLOT_TITLE,슬롯,Slot,スロット
 RECIPE,조합,Combine,合成
 RECIPE_MAKE,조합,Craft,合成
+RECIPE_LOCKED,{n}웨이브부터,From wave {n},{n}ウェーブから
+RECIPE_LOCKED_TOAST,전설 조합은 {n}웨이브부터 할 수 있어요,Legendary combining unlocks at wave {n},レジェンド合成は{n}ウェーブからです
 UPGRADE,강화,Upgrade,強化
 EMOTE,이모트,Emote,エモート
 ZONE,구역 {n},Zone {n},エリア {n}

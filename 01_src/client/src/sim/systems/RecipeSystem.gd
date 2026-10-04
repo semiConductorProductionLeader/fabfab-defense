@@ -113,11 +113,27 @@ static func _recipe_for(defs: Defs, id: String) -> RecipeDef:
 	return null
 
 
-## deep = 한 번에 조합 (COMBINE b = 1, 125 §3). 아니면 재료가 모두 있어야 한다
+## 이 레시피를 열 웨이브 (구현사항 303 §2): 결과가 전설이면 rules.legendary_combine_wave, 아니면 0 (늘 열림)
+static func unlock_wave(defs: Defs, recipe: RecipeDef) -> int:
+	if defs.unit_by_id[recipe.result].grade != SimConst.Grade.LEGENDARY:
+		return 0
+	return defs.rules.legendary_combine_wave
+
+
+## 아직 잠긴 레시피인가 — 지금 웨이브 번호가 unlock_wave보다 작으면 (13웨이브가 시작되면 열림, 303 §2)
+static func is_locked(state: MatchState, defs: Defs, recipe: RecipeDef) -> bool:
+	return state.wave.number < unlock_wave(defs, recipe)
+
+
+## deep = 한 번에 조합 (COMBINE b = 1, 125 §3). 아니면 재료가 모두 있어야 한다.
+## 잠긴 레시피(전설, 303 §2)는 아무것도 바꾸지 않고 COMBINE_LOCKED 이벤트만 낸다 (해시에 안 듦)
 static func combine(state: MatchState, defs: Defs, p: PlayerState, recipe_idx: int, deep: bool = false) -> bool:
 	if recipe_idx < 0 or recipe_idx >= defs.recipes.size():
 		return false
 	var recipe := defs.recipes[recipe_idx]
+	if is_locked(state, defs, recipe):
+		state.emit(SimConst.Ev.COMBINE_LOCKED, {"player": p.id, "recipe": recipe_idx, "wave": unlock_wave(defs, recipe)})
+		return false
 	var used: Array[UnitState] = []
 	var steps: Array[int] = []
 	if deep:

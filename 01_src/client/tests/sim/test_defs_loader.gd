@@ -64,10 +64,15 @@ func test_rules_times_in_ticks() -> void:
 
 
 func test_mode_cost_steps_and_coop_hp() -> void:
-	# 294 §9 (전 285 §2 11·15): 슬롯 오름폭 협동 19/8, 혼자 25/8 — 고친 조합 봇의 첫 전설 약 15웨이브. 칩 뽑기는 전과 같은 값 (협동 5, 혼자 2.5 — 260 §2)
-	assert_eq(defs.rules.slot_cost_step, [19, 25])
+	# 303 §4 (전 294 §9 19·25): 슬롯 오름폭 협동 20/8, 혼자 26/8, 첫 값 11. 칩 뽑기는 303 §5 칩 수 4배와 함께 협동 20, 혼자 10
+	assert_eq(defs.rules.slot_cost_base, 11)
+	assert_eq(defs.rules.slot_cost_step, [20, 26])
 	assert_eq(defs.rules.slot_cost_step_div, 8)
-	assert_eq(defs.rules.chip_draw_cost_step, [10, 5])
+	assert_eq(defs.rules.chip_draw_cost_step, [40, 20])
+	assert_eq(defs.rules.kill_reward_bp, [8000, 12000])
+	assert_eq(defs.rules.legendary_combine_wave, 13)
+	# 303 §5: 칩 수 4배 (전 6·10·16·40), 확률은 그대로
+	assert_eq(defs.rules.chip_draw_table, [[24, 5000], [40, 3000], [64, 1500], [160, 500]])
 	assert_eq(defs.rules.chip_draw_cost_step_div, 2)
 	# 285 §3: 협동 판 적 체력 배율 (11웨이브부터, 보스는 따로)
 	assert_eq(defs.rules.coop_hp_from_wave, 11)

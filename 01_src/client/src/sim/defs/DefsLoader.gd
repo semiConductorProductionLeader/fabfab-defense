@@ -127,6 +127,8 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.coop_hp_bp = d["coop_hp_bp"]
 	r.coop_boss_hp_bp = d["coop_boss_hp_bp"]
 	r.coop_hp_from_wave = d["coop_hp_from_wave"]
+	r.legendary_combine_wave = d["legendary_combine_wave"]
+	r.kill_reward_bp = d["kill_reward_bp"]
 	r.chip_draw_table = d["chip_draw_table"]
 	r.default_speed = d["default_speed"]
 	r.turn_ticks_per_speed = d["turn_ticks_per_speed"]
