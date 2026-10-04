@@ -47,10 +47,10 @@ public class Match {
     private final int[] rejoinNo = new int[SEATS];
     /** 잠금을 푼 뒤 닫을 연결 */
     private final List<Client> closing = new ArrayList<>();
-    /** 턴 시간 상한 (287 §3-1): 판 시작 ms·턴 최소 ms(0 = 끔)·시계 */
+    /** 턴 시간 상한 (287 §3-1): 판 시작 ms·턴 최소 ms(0 = 끔)·단조 시계 (Lobby가 같은 시계로 준다) */
     private long startedMs;
     private long minTurnMs;
-    private LongSupplier clock = System::currentTimeMillis;
+    private LongSupplier clock = Lobby::monoMs;
 
     public Match(String id, Client[] seats, String version, String[] tokens, int delay, Timers timers,
             long reconnectWaitMs, MatchLog log) {

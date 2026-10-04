@@ -213,6 +213,7 @@ func test_rate_limited_drops_connection_like_offline() -> void:
 	assert_eq(calls.size(), 1)
 	assert_eq(calls[0][0], false)
 	assert_eq(calls[0][1]["code"], "OFFLINE", "사람이 누른 요청은 연결 못 함으로 끝난다")
+	assert_eq(calls[0][1].get("reason"), "RATE_LIMITED", "까닭을 붙인다 (로비 알림)")
 	var n := conns.size()
 	sm.advance(0.016)
 	assert_eq(conns.size(), n, "프로필 다시 받기는 곧바로 붙지 않는다 (재시도 간격)")

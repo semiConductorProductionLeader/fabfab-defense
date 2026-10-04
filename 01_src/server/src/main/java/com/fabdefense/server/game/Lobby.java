@@ -103,8 +103,8 @@ public class Lobby {
     private final ConcurrentLinkedQueue<Runnable> dbLater = new ConcurrentLinkedQueue<>();
     /** 플레이 기록 받기 (262 §4-2). 없으면 welcome에 깃발이 없고 events는 OFF */
     private volatile PlayEvents telemetry;
-    /** 토큰 통·닉네임·등록 제한·턴 시간 상한의 시계 (테스트가 돌린다) */
-    private volatile LongSupplier clock = System::currentTimeMillis;
+    /** 단조 ms 시계 (287 §2·§3): 토큰 통·닉네임·등록 제한·턴 시간 상한 — 지난 시간만 잰다 (벽시계가 뛰어도 안 흔들림). 테스트가 돌린다 */
+    private volatile LongSupplier clock = Lobby::monoMs;
     /** 턴 시간 상한의 턴 최소 ms (287 §3-1, econ.min-turn-ms). 0이면 끔 */
     private volatile long relayMinTurnMs;
     /** IP당 등록 수 (287 §2-2, 1시간 창) */
@@ -142,6 +142,11 @@ public class Lobby {
             economy.onProfilePush(this::pushProfile);
         }
         refreshNode(false);
+    }
+
+    /** 단조 ms (System.nanoTime 기반 — 벽시계·DB 시각이 아니다) */
+    public static long monoMs() {
+        return System.nanoTime() / 1_000_000;
     }
 
     /** 시계를 바꾼다 (테스트) */
@@ -246,7 +251,8 @@ public class Lobby {
         State st = clients.computeIfAbsent(c, k -> new State());
         JsonNode tn = m == null ? null : m.get("t");
         String raw = tn != null && tn.isString() ? tn.asString() : "";
-        if (!take(st, raw.equals("turn") || raw.equals("hash"))) {
+        // ping(앱 살려 두기, 5초마다)은 세지 않는다 — 메타 요청과 같은 통을 깎지 않게 (287 §2-1)
+        if (!raw.equals("ping") && !take(st, raw.equals("turn") || raw.equals("hash"))) {
             rateLimited(c); // 처리하지 않는다 (287 §2-1)
             return;
         }

@@ -967,7 +967,8 @@ func _failed(cb: Callable, m: Dictionary) -> void:
 
 func _note_failure(m: Dictionary) -> void:
 	if m.get("code") == "OFFLINE":
-		request_failed.emit("OFFLINE")
+		# 서버가 요청이 잦다고 끊었으면 그 까닭을 (287 §6), 아니면 OFFLINE
+		request_failed.emit(str(m.get("reason", "OFFLINE")))
 
 
 func _reply(cb: Callable, ok: bool, res: Dictionary) -> void:

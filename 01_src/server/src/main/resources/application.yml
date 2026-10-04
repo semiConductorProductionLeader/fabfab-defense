@@ -10,14 +10,14 @@ game:
   leave-window-ms: 86400000
   leave-penalty-minutes: 5,15,60
   # 연결·요청 제한 (287 §7, 0 = 끔)
-  hello-timeout-ms: 5000
-  max-connections-per-ip: 64
+  hello-timeout-ms: 10000
+  max-connections-per-ip: 256
   max-connections: 4000
   relay-rate: 40
   relay-burst: 400
-  request-rate: 5
-  request-burst: 30
-  register-per-ip-hour: 60
+  request-rate: 10
+  request-burst: 60
+  register-per-ip-hour: 300
   nickname-cooldown-ms: 5000
 spring:
   config:

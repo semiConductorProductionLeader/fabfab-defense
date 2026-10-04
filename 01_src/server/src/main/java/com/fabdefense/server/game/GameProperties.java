@@ -18,13 +18,13 @@ public record GameProperties(
         @DefaultValue("3") int leaveLimit,
         @DefaultValue("86400000") long leaveWindowMs,
         @DefaultValue({"5", "15", "60"}) List<Integer> leavePenaltyMinutes,
-        @DefaultValue("5000") long helloTimeoutMs,
-        @DefaultValue("64") int maxConnectionsPerIp,
+        @DefaultValue("10000") long helloTimeoutMs,
+        @DefaultValue("256") int maxConnectionsPerIp,
         @DefaultValue("4000") int maxConnections,
         @DefaultValue("40") double relayRate,
         @DefaultValue("400") int relayBurst,
-        @DefaultValue("5") double requestRate,
-        @DefaultValue("30") int requestBurst,
-        @DefaultValue("60") int registerPerIpHour,
+        @DefaultValue("10") double requestRate,
+        @DefaultValue("60") int requestBurst,
+        @DefaultValue("300") int registerPerIpHour,
         @DefaultValue("5000") long nicknameCooldownMs) {
 }

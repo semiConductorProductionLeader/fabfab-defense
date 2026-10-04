@@ -717,8 +717,9 @@ func _on_match_failed(reason: String) -> void:
 	open_wafers()
 
 
-func _on_request_failed(_code: String) -> void:
-	toast.show_text(tr("SERVER_UNREACHABLE"))
+func _on_request_failed(code: String) -> void:
+	# 요청이 잦아 서버가 끊었으면 "잠시 후 다시" (287 §6), 아니면 닿지 않음
+	toast.show_text(tr("RATE_LIMITED") if code == "RATE_LIMITED" else tr("SERVER_UNREACHABLE"))
 
 
 ## 받은 것이 있으면 결과 창으로 (무작위 설비 부품은 어느 설비인지, 175 리뷰 I-1), 없으면 알림만.

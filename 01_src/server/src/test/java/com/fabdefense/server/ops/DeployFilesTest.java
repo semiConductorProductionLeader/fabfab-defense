@@ -268,7 +268,7 @@ class DeployFilesTest {
                         List<String> tmpfs = (List<String>) s.get("tmpfs");
                         assertTrue(tmpfs.stream().anyMatch(t -> t.startsWith("/tmp:")), where);
                         assertTrue(tmpfs.stream().anyMatch(t -> t.startsWith("/home/fab:")), "Godot 사용자 폴더 " + where);
-                        assertEquals("${SERVER_MEM_LIMIT:-1400m}", s.get("mem_limit"), where);
+                        assertEquals("${SERVER_MEM_LIMIT:-1200m}", s.get("mem_limit"), where);
                     }
                     case "caddy" -> {
                         assertEquals(List.of("NET_BIND_SERVICE"), s.get("cap_add"), where);

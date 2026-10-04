@@ -49,6 +49,11 @@ DC() { docker compose "$@"; }
 [ -f .env ] || die ".env가 없다 (노드 폴더 ~/fab/node에서 돈다)"
 [ -f compose.yaml ] || die "compose.yaml이 없다 (노드 폴더에서 돈다)"
 [ -x drain.sh ] || chmod +x drain.sh 2>/dev/null || true
+# 287 §5: 4GB 노드인데 SERVER_MEM_LIMIT가 없으면 서버가 기본 1200m에 묶인다 — 멈추지 않고 경고만
+memkb=$(sed -n 's/^MemTotal: *\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null || true)
+if [ "${memkb:-0}" -ge 3670016 ] && ! grep -q '^SERVER_MEM_LIMIT=' .env; then
+  log "경고: 이 기계 메모리 $((memkb / 1024))MB인데 .env에 SERVER_MEM_LIMIT가 없다 — 서버가 1200m에 묶인다 (4GB 노드는 SERVER_MEM_LIMIT=3200m, README §9)" >&2
+fi
 
 # .env 값: raw = 등호 뒤 글자 그대로 (다시 쓸 때), val = 둘러싼 따옴표를 뗀 값 (psql에 줄 때)
 raw() { { grep -E "^$1=" "${2:-.env}" || true; } | tail -1 | cut -d= -f2- | tr -d '\r'; }

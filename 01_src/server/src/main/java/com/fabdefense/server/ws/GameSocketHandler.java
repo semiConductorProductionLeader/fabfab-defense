@@ -43,9 +43,9 @@ public class GameSocketHandler extends TextWebSocketHandler {
     private final ConnectionLimiter limiter;
     private final MessageAssembler.Budget budget;
 
-    /** pingMs마다 ping 프레임으로 핑을 잰다 (29 §3). 연결 제한 없음, hello 5초 */
+    /** pingMs마다 ping 프레임으로 핑을 잰다 (29 §3). 연결 제한 없음, hello 10초 */
     public GameSocketHandler(Lobby lobby, ObjectMapper json, Timers timers, long pingMs) {
-        this(lobby, json, timers, pingMs, 5000, new ConnectionLimiter(0, 0), WsConfig.ASSEMBLY_BUDGET_CHARS);
+        this(lobby, json, timers, pingMs, 10_000, new ConnectionLimiter(0, 0), WsConfig.ASSEMBLY_BUDGET_CHARS);
     }
 
     /** helloTimeoutMs 0이면 hello를 기다리지 않는다 */

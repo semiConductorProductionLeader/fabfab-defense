@@ -26,43 +26,57 @@ class LobbyLimitsTest {
         lobby.setClock(() -> now);
     }
 
+    /** 세는 메시지: 로그인 없이 보내는 프로필 요청 (AUTH_REQUIRED로 답한다) */
+    static final String COUNTED = "{'t':'profile_get'}";
+
     @Test
     void requestBucketEmptiesThenRateLimitedAndClosed() {
         FakeClient a = new FakeClient();
         lobby.handle(a, hello("v"));
-        for (int i = 1; i < 30; i++) {
-            lobby.handle(a, j("{'t':'ping'}"));
+        for (int i = 1; i < 60; i++) {
+            lobby.handle(a, j(COUNTED));
         }
-        assertEquals(29, a.of("pong").size());
+        assertEquals(59, a.of("error").size());
         assertFalse(a.closed);
-        lobby.handle(a, j("{'t':'ping'}"));
+        lobby.handle(a, j(COUNTED));
         assertEquals("RATE_LIMITED", a.last("error").get("code"));
         assertTrue(a.closed);
         assertEquals(1008, a.closeCode);
-        assertEquals(29, a.of("pong").size(), "넘친 메시지는 처리하지 않는다");
+        assertEquals(60, a.of("error").size(), "넘친 메시지는 처리하지 않는다 (RATE_LIMITED 하나만 더)");
+    }
+
+    @Test
+    void pingIsNotCounted() { // 287 §2-1: 앱 살려 두기는 메타 통을 깎지 않는다
+        FakeClient a = new FakeClient();
+        for (int i = 0; i < 500; i++) {
+            lobby.handle(a, j("{'t':'ping'}"));
+        }
+        assertFalse(a.closed);
+        assertEquals(500, a.of("pong").size());
     }
 
     @Test
     void bucketRefillsOverTime() {
         FakeClient a = new FakeClient();
-        for (int i = 0; i < 30; i++) {
-            lobby.handle(a, j("{'t':'ping'}"));
+        for (int i = 0; i < 60; i++) {
+            lobby.handle(a, j(COUNTED));
         }
-        now += 1000; // 초당 5
-        for (int i = 0; i < 5; i++) {
-            lobby.handle(a, j("{'t':'ping'}"));
+        now += 1000; // 초당 10
+        for (int i = 0; i < 10; i++) {
+            lobby.handle(a, j(COUNTED));
         }
         assertFalse(a.closed);
-        assertEquals(35, a.of("pong").size());
+        lobby.handle(a, j(COUNTED));
+        assertTrue(a.closed);
     }
 
     @Test
     void invalidMessagesCountToo() {
         FakeClient a = new FakeClient();
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 60; i++) {
             lobby.handleInvalid(a);
         }
-        assertEquals(30, a.of("error").size());
+        assertEquals(60, a.of("error").size());
         assertFalse(a.closed);
         lobby.handleInvalid(a);
         assertEquals("RATE_LIMITED", a.last("error").get("code"));
@@ -76,8 +90,9 @@ class LobbyLimitsTest {
             lobby.handle(a, turn(i)); // 판이 없어도 통은 쓴다
         }
         assertFalse(a.closed, "릴레이 통 400");
-        lobby.handle(a, j("{'t':'ping'}"));
-        assertEquals(1, a.of("pong").size(), "그 밖 통은 따로");
+        lobby.handle(a, j(COUNTED));
+        assertEquals("BAD_REQUEST", a.last("error").get("code"), "그 밖 통은 따로 (hello 전이라 BAD_REQUEST)");
+        assertFalse(a.closed);
         lobby.handle(a, turn(400));
         assertTrue(a.closed);
     }
@@ -88,7 +103,7 @@ class LobbyLimitsTest {
         open.setClock(() -> now);
         FakeClient a = new FakeClient();
         for (int i = 0; i < 500; i++) {
-            open.handle(a, j("{'t':'ping'}"));
+            open.handle(a, j(COUNTED));
         }
         assertFalse(a.closed);
     }
@@ -107,7 +122,7 @@ class LobbyLimitsTest {
 
     @Test
     void registerLimitedPerIp() {
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 300; i++) {
             FakeClient c = new FakeClient();
             c.ip = "203.0.113.9";
             lobby.handle(c, hello("v"));

@@ -39,7 +39,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 1024
-    mem_limit: ${SERVER_MEM_LIMIT:-1400m}
+    # 기본 1200m = 2GB 노드(+ DB 컨테이너 512m). 4GB 노드는 .env에 SERVER_MEM_LIMIT=3200m 꼭 (README §9)
+    mem_limit: ${SERVER_MEM_LIMIT:-1200m}
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777

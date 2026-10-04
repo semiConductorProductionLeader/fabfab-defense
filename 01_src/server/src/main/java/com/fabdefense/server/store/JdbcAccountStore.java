@@ -384,7 +384,8 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public void putAuthPending(String kind, String account, String value, String target, long expiresAt, long now) {
-        if (now - lastAuthPurge >= AUTH_PURGE_MS) {
+        // now는 DB 만료 시각과 같은 벽시계라 뒤로 뛸 수 있다: 거리로 보아 뒤로 뛰어도 멈추지 않게 (287 §2-4)
+        if (Math.abs(now - lastAuthPurge) >= AUTH_PURGE_MS) {
             lastAuthPurge = now; // 노드마다 1분에 한 번 (287 §2-4) — 읽는 쪽이 만료를 보므로 늦게 지워도 된다
             jdbc.update("DELETE FROM auth_pending WHERE expires_at < ?", now);
         }

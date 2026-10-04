@@ -617,6 +617,21 @@ func test_server_offline_reports_failure() -> void:
 	assert_eq(failed, ["OFFLINE"])
 
 
+func test_rate_limited_reports_reason() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	var failed := []
+	c.request_failed.connect(func(code: String) -> void: failed.append(code))
+	c.open_box("normal", 1, func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	conns.back().push({"t": "error", "code": "RATE_LIMITED"})
+	c.advance(0.016)
+	assert_eq(got, [[false, {"code": "OFFLINE", "reason": "RATE_LIMITED"}]], "code는 OFFLINE 그대로")
+	assert_eq(failed, ["RATE_LIMITED"])
+
+
 func test_server_start_solo() -> void:
 	var conns := []
 	var c := _server_ctx(conns)

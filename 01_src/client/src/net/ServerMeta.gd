@@ -296,8 +296,9 @@ func _poll() -> void:
 					_drop_connection()
 					return
 				if code == "RATE_LIMITED":
-					# 요청이 너무 잦아 서버가 연결을 닫는다 (287 §6): 끊김과 같게 — 다시 보낼 것은 남기고 간격을 늘린다
-					_fail()
+					# 요청이 너무 잦아 서버가 연결을 닫는다 (287 §6): 끊김과 같게 — 다시 보낼 것은 남기고 간격을 늘린다.
+					# 끝내는 요청은 OFFLINE이되 reason으로 까닭을 알려 로비가 "잠시 후 다시" 알림을 띄운다 (287 §6)
+					_fail("RATE_LIMITED")
 					return
 				# 오류에는 id가 없다: 막는 요청(보통 방금 보낸 것)을, 없으면 가장 먼저 보낸 것을 끝낸다
 				var bq := _finish(func(w: Dictionary) -> bool: return not w["parallel"])
@@ -386,7 +387,8 @@ func _reconnect_now() -> void:
 
 ## 끊김·응답 없음·연결 실패: retry 요청은 남겨 다시 보내고, 나머지는 (아직 안 보낸 것도) 모두 OFFLINE으로 끝낸 뒤
 ## 프로필을 받아 맞춘다. 다시 보내는 요청이 서버에 닿지 않는 동안 뒤의 요청이 끝없이 기다리지 않게 (최종 리뷰 I1)
-func _fail() -> void:
+## reason: 끝내는 요청 결과에 붙일 까닭 (예 "RATE_LIMITED"). code는 그대로 OFFLINE
+func _fail(reason: String = "") -> void:
 	_drop_connection()
 	var failed := _queue.filter(func(q: Dictionary) -> bool: return not q["retry"])
 	_queue = _queue.filter(func(q: Dictionary) -> bool: return q["retry"])
@@ -394,4 +396,7 @@ func _fail() -> void:
 		return
 	_queue_get()
 	for q in failed:
-		_call(q, false, {"code": "OFFLINE"})
+		var res := {"code": "OFFLINE"}
+		if reason != "":
+			res["reason"] = reason
+		_call(q, false, res)
