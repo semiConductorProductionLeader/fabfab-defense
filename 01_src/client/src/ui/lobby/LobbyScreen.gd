@@ -219,6 +219,7 @@ func _init(p_ctx: MetaContext) -> void:
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
+	unit_detail.notice.connect(func(t: String) -> void: toast.show_text(t))
 	units_tab.facility_pressed.connect(facility_detail.show_facility)
 	units_tab.relics_drawn.connect(func(items: Array) -> void: box_result.show_items(items, "RELIC_RESULT"))
 	settings_button.pressed.connect(settings.open)

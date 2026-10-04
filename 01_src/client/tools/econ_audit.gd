@@ -5,14 +5,39 @@ extends SceneTree
 ## - 판 결과(도달 웨이브·승률·빠른 처치)가 지금 등급별 평균 레벨에서 정해진다 (표 OUTCOME — balance_audit.gd 측정값)
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
-##        [--ad-free] [--dia=core|legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180] [--outcome=285|284]
+##        [--ad-free] [--dia=core|legendary|core+legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
+##        [--outcome=294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)]
+## --focus (294): 전설 하나에 몰아 키움 — 코어는 모두 그 전설에, 그 전설을 먼저 강화. 이정표 focus_lv8·10·12·14 날
+## --buy (294): 그 상품을 N일마다 산다 (첫날 포함) — 과금 유형
 ## 출력: 날마다 줄 (골드·다이아·코어·등급별 평균 레벨·전설 최고·판 도달·승률·패스 단계) + 이정표 (처음 W30·W40·첫 승·승률 50%·
 ##   유닛 30종 Lv8·전설 Lv8·Lv16 날)
 
 const DAY := 86400
-## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~8 평균, 285 §4 표 — 285 데이터에서 잼).
+## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~8 평균, 294 §9 — 고친 봇, 첫 전설 약 15웨이브로 다시 맞춘 판 값).
 ## [등급 레벨 합(커먼~전설 다섯), 협동 평균 도달, 협동 승률 bp, 협동 빠른 처치, 혼자 평균 도달, 혼자 승률 bp, 혼자 빠른 처치]
 const OUTCOME := [
+	[5, 28.8, 0, 1.0, 29.2, 0, 0.5],
+	[11, 30.0, 0, 1.0, 30.0, 0, 0.9],
+	[21, 31.2, 0, 1.0, 32.5, 0, 1.0],
+	[42, 46.2, 0, 1.9, 41.2, 0, 1.6],
+	[52, 50.0, 10000, 2.5, 46.2, 6250, 2.0],
+	[63, 50.0, 10000, 3.0, 47.5, 7500, 2.2],
+	[74, 50.0, 10000, 3.9, 50.0, 10000, 2.9],
+	[100, 50.0, 10000, 4.8, 50.0, 10000, 4.0],
+]
+## 294 §6 표 (고친 봇, 285 판 값 — 첫 전설 약 9.5웨이브) — `--outcome=294a`
+const OUTCOME_294A := [
+	[5, 30.0, 0, 1.0, 23.8, 0, 0.0],
+	[11, 30.0, 0, 1.0, 27.5, 0, 0.1],
+	[21, 30.0, 0, 1.0, 28.8, 0, 0.6],
+	[42, 43.8, 0, 2.0, 40.0, 0, 1.0],
+	[52, 50.0, 8750, 2.2, 43.8, 3750, 1.1],
+	[63, 50.0, 10000, 2.9, 50.0, 10000, 1.9],
+	[74, 50.0, 10000, 3.6, 50.0, 10000, 2.0],
+	[100, 50.0, 10000, 4.9, 50.0, 10000, 4.8],
+]
+## 285 §4 표 (고치기 전 조합 봇) — `--outcome=285`. 293 경제 전·후 비교는 이 표로 잼 (294 §4)
+const OUTCOME_285 := [
 	[5, 28.8, 0, 1.0, 25.0, 0, 0.2],
 	[11, 30.0, 0, 1.0, 25.0, 0, 0.5],
 	[21, 32.5, 0, 1.0, 31.2, 0, 0.9],
@@ -37,7 +62,8 @@ const OUTCOME_284 := [
 
 func _init() -> void:
 	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "285", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180]}
+			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "294", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
+			"focus": "", "buy": []}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="): o["days"] = int(a.substr(7))
 		elif a.begins_with("--matches="): o["matches"] = int(a.substr(10))
@@ -51,6 +77,8 @@ func _init() -> void:
 		elif a == "--ad-free": o["ad_free"] = true
 		elif a == "--shop-gold": o["shop_gold"] = true
 		elif a.begins_with("--outcome="): o["outcome"] = a.substr(10)
+		elif a.begins_with("--focus="): o["focus"] = a.substr(8)
+		elif a.begins_with("--buy="): o["buy"].append([a.substr(6).split(":")[0], int(a.substr(6).split(":")[1])])
 	var meta := MetaDefs.load_default()
 	var defs := DefsLoader.build(DataFiles.load_raw())
 	var res := run(meta, defs, o)
@@ -63,6 +91,11 @@ func _init() -> void:
 				r["win_bp"] / 100, r["tier"], r["gold_total"], r["cards_total"], r["cards_left"]])
 	print("이정표: ", res["milestones"])
 	quit()
+
+
+## --outcome 이름 → 판 결과 표
+static func _table(name: String) -> Array:
+	return {"284": OUTCOME_284, "285": OUTCOME_285, "294a": OUTCOME_294A}.get(name, OUTCOME)
 
 
 ## 지금 레벨 합 → [도달, 승률 bp, 빠른 처치] (OUTCOME 줄 사이 선형)
@@ -112,8 +145,10 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 	for g in 4:
 		for u: UnitDef in defs.units_by_grade[g]:
 			non_legend.append(u.id)
-	# 키우는 전설 두 종 (판에서 만드는 전설): 앞 두 종
+	# 키우는 전설 두 종 (판에서 만드는 전설): 앞 두 종. --focus면 그 한 종 (294)
 	var legends: Array = (defs.units_by_grade[4] as Array).slice(0, 2)
+	if o["focus"] != "":
+		legends = [defs.unit_by_id[o["focus"]]]
 	var st := {"matches": 0, "wins": 0.0, "cards_total": 0, "gold_total": 0, "win_acc": 0.0}
 	var ms := {}
 	var rows := []
@@ -126,6 +161,9 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 			Shop.grant_product(p, meta, defs, "starter_pack", now, rngs["shop"])
 		if d == 0 and o["ad_free"]:
 			Shop.grant_product(p, meta, defs, "ad_free", now, rngs["shop"])
+		for b: Array in o["buy"]:
+			if d % int(b[1]) == 0:
+				Shop.grant_product(p, meta, defs, b[0], now, rngs["shop"])
 		if o["premium"] and not SeasonPass.has_premium(p, meta, now):
 			SeasonPass.buy_premium(p, meta, now)
 		Attendance.claim(p, meta, defs, key, rngs["attendance"])
@@ -138,7 +176,7 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 		_shop(p, meta, defs, now, key, o, ads)
 		var gl := grade_levels(p, defs)
 		var sum: float = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
-		var oc := outcome(sum, o["coop"], OUTCOME_284 if o["outcome"] == "284" else OUTCOME)
+		var oc := outcome(sum, o["coop"], _table(o["outcome"]))
 		var doubles := int(meta.raw["ads"]["daily"]["double_reward"]) if ads else 0
 		for i in o["matches"]:
 			_match(p, meta, defs, o, st, key, now, oc, non_legend, rngs, i < doubles)
@@ -146,11 +184,18 @@ static func run(meta: MetaDefs, defs: Defs, o: Dictionary) -> Dictionary:
 		_spend_diamonds(p, meta, defs, o, rngs["box"])
 		st["gold_total"] += p.gold - gold0
 		st["cards_total"] += _cards(p) - cards0
+		if o["focus"] != "":
+			while UnitUpgrade.can_upgrade(p, meta, legends[0], true):
+				UnitUpgrade.upgrade(p, meta, legends[0], true)
 		_upgrade(p, meta, defs, non_legend, legends)
 		gl = grade_levels(p, defs)
 		sum = gl[0] + gl[1] + gl[2] + gl[3] + gl[4]
-		oc = outcome(sum, o["coop"], OUTCOME_284 if o["outcome"] == "284" else OUTCOME)
+		oc = outcome(sum, o["coop"], _table(o["outcome"]))
 		_milestones(ms, d + 1, p, defs, gl, oc, non_legend, legends)
+		if o["focus"] != "":
+			for lv in [8, 10, 12, 14, 16]:
+				if p.unit_level(o["focus"]) >= lv and not ms.has("focus_lv%d" % lv):
+					ms["focus_lv%d" % lv] = d + 1
 		if (d + 1) in o["every"] or d + 1 == o["days"]:
 			var lmax := 0
 			for u: UnitDef in defs.units_by_grade[4]:
@@ -211,7 +256,7 @@ static func _shop(p: Profile, meta: MetaDefs, defs: Defs, now: int, key: String,
 	for rf in refreshes + 1:
 		for i in slots.size():
 			var s: Dictionary = slots[i]
-			if s["cost_kind"] == "free" or (s["cost_kind"] == "diamonds" and o["dia"] == "core"):
+			if s["cost_kind"] == "free" or (s["cost_kind"] == "diamonds" and o["dia"] in ["core", "core+legendary"]):
 				DailyShop.buy(p, meta, defs, now, 0, i)
 			elif s["cost_kind"] == "gold" and o["shop_gold"] and int(s["grade"]) <= 1 and p.gold >= int(s["cost"]) * 4:
 				DailyShop.buy(p, meta, defs, now, 0, i)
@@ -221,7 +266,7 @@ static func _shop(p: Profile, meta: MetaDefs, defs: Defs, now: int, key: String,
 
 static func _spend_diamonds(p: Profile, meta: MetaDefs, defs: Defs, o: Dictionary, rng: RandomNumberGenerator) -> void:
 	match o["dia"]:
-		"legendary":
+		"legendary", "core+legendary":
 			while p.diamonds >= 480:
 				BoxOpener.open(p, meta, defs, "legendary", rng)
 
@@ -236,20 +281,24 @@ static func _upgrade(p: Profile, meta: MetaDefs, defs: Defs, non_legend: Array, 
 		guard += 1
 		var best: UnitDef = null
 		var best_v := 999
+		var best_fill := false
 		for id: String in non_legend:
 			var u: UnitDef = defs.unit_by_id[id]
 			var v: int = p.unit_level(id) + int(GRADE_OFFSET[u.grade])
 			if v < best_v and UnitUpgrade.can_upgrade(p, meta, u):
 				best_v = v
 				best = u
-		for u: UnitDef in legends:
+		# 전설 (293): 키우는 전설(legends)은 모자란 카드를 코어로 채우고, 나머지 전설은 제 카드로만
+		for u: UnitDef in defs.units_by_grade[4]:
 			var v: int = p.unit_level(u.id) + int(GRADE_OFFSET[4])
-			if v < best_v and UnitUpgrade.can_upgrade(p, meta, u):
+			var fill: bool = legends.has(u)
+			if v < best_v and UnitUpgrade.can_upgrade(p, meta, u, fill):
 				best_v = v
 				best = u
+				best_fill = fill
 		if best == null:
 			return
-		UnitUpgrade.upgrade(p, meta, best)
+		UnitUpgrade.upgrade(p, meta, best, best_fill)
 
 
 static func _milestones(ms: Dictionary, day: int, p: Profile, defs: Defs, gl: Array, oc: Array, non_legend: Array, legends: Array) -> void:

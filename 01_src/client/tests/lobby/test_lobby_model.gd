@@ -61,17 +61,19 @@ func test_unit_rows_sorted_and_upgradable() -> void:
 	assert_eq(cpu["owned"], 2)
 	assert_true(cpu["can_upgrade"])
 	p.cores = 5
+	p.cards["server"] = 3
 	var srv: Dictionary = LobbyModel.unit_rows(p, meta, defs).filter(func(r: Dictionary) -> bool: return r["unit_id"] == "server")[0]
-	assert_eq(srv["owned"], 5, "전설은 코어 수")
+	assert_eq(srv["owned"], 3, "293 §2: 전설도 그 유닛 카드 수")
 
 
-## 107 §3: 카드 막대 — 다음 강화에 필요한 카드(전설은 코어), 최대 레벨은 0
+## 107 §3: 카드 막대 — 다음 강화에 필요한 카드(전설도 카드, 293 §2), 최대 레벨은 0
 func test_unit_rows_need() -> void:
 	var ul := meta.unit_levels()
 	var row := func(id: String) -> Dictionary:
 		return LobbyModel.unit_rows(p, meta, defs).filter(func(r: Dictionary) -> bool: return r["unit_id"] == id)[0]
 	assert_eq(row.call("silicon")["need"], ul["upgrade_cards"][0])
-	assert_eq(row.call("server")["need"], ul["upgrade_cores"][0], "전설은 코어")
+	p.unit_levels["server"] = 14
+	assert_eq(row.call("server")["need"], 46, "전설 카드 130 × 0.35")
 	p.unit_levels["silicon"] = ul["max_level"]
 	assert_eq(row.call("silicon")["need"], 0, "최대")
 
@@ -110,7 +112,29 @@ func test_upgrade_button_states() -> void:
 	var b := LobbyModel.upgrade_button(p, meta, defs, "silicon")
 	assert_eq(b["state"], LobbyModel.READY)
 	assert_eq(b["cost"], {"gold": 100, "cards": 2, "cores": 0})
-	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.NO_CORES)
+	assert_false(b.has("fill"), "전설이 아니면 채우기 없음")
+	# 293 §5: 전설 카드가 모자라면 NO_CARDS + 코어로 채우기 정보
+	var s := LobbyModel.upgrade_button(p, meta, defs, "server")
+	assert_eq(s["state"], LobbyModel.NO_CARDS)
+	assert_eq(s["fill"], {"cost": {"gold": 300, "cards": 0, "cores": 1}, "state": LobbyModel.NO_CORES})
+	p.cores = 1
+	p.gold = 300
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]["state"], LobbyModel.READY)
+	p.gold = 0
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]["state"], LobbyModel.NO_GOLD)
+	assert_eq(LobbyModel.fill_label(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]), {"key": "FILL_NEED_GOLD", "n": 300})
+	p.gold = 300
+	p.cores = 0
+	assert_eq(LobbyModel.fill_label(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]), {"key": "FILL_NEED_CORES_ONE", "n": 1})
+	p.cores = 1
+	assert_eq(LobbyModel.fill_label(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]), {"key": "UPGRADE_FILL_ONE", "n": 1})
+	var many := {"cost": {"gold": 1, "cards": 0, "cores": 12}}
+	assert_eq(LobbyModel.fill_label(many.merged({"state": LobbyModel.READY})), {"key": "UPGRADE_FILL", "n": 12})
+	assert_eq(LobbyModel.fill_label(many.merged({"state": LobbyModel.NO_CORES})), {"key": "FILL_NEED_CORES", "n": 12})
+	p.gold = 100
+	p.cards["server"] = 1
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.NO_GOLD, "카드는 있음 — 골드 300")
+	assert_false(LobbyModel.upgrade_button(p, meta, defs, "server").has("fill"), "카드가 있으면 채우기 없음")
 	p.unit_levels["silicon"] = 20
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.MAX)
 
@@ -539,9 +563,10 @@ func test_pass_item_emote_and_bundle() -> void:
 
 ## 185 §5: 다이아어치 합과 비
 func test_pass_value() -> void:
-	assert_eq(LobbyModel.pass_value(meta, false), 1050)
-	assert_eq(LobbyModel.pass_value(meta, true), 5430)
-	assert_eq(LobbyModel.pass_value_ratio(meta), 5)
+	# 293 §4: 전설 카드 1장 60다이아어치 — 무료 10·30단계가 코어 1개(100)에서 전설 카드 4장(240)이 되어 비가 5 → 4
+	assert_eq(LobbyModel.pass_value(meta, false), 1330)
+	assert_eq(LobbyModel.pass_value(meta, true), 5850)
+	assert_eq(LobbyModel.pass_value_ratio(meta), 4)
 	assert_eq(LobbyModel.item_value(meta, {"kind": "gold", "min": 100, "max": 300}), 20, "범위는 가운데")
 	assert_eq(LobbyModel.item_value(meta, {"kind": "emote", "id": "cheer"}), 0, "이모트는 값 없음")
 
@@ -551,8 +576,9 @@ func test_pass_benefits() -> void:
 	var b := LobbyModel.pass_benefits(meta)
 	assert_eq(b["emotes"], ["cheer", "crown"])
 	assert_eq(b["legendary"], 3)
-	assert_eq(b["cores"], 16, "확정 코어 7 + 전설 상자 확정 3 × 3")
-	assert_eq(b["ratio"], 5)
+	assert_eq(b["cores"], 7, "293 §4: 확정 코어 4 + 전설 상자 확정 1 × 3")
+	assert_eq(b["legend_cards"], 27, "전설 카드 3+4+5 + 전설 상자 확정 5 × 3")
+	assert_eq(b["ratio"], 4)
 	assert_eq(b["final"], SeasonPass.reward(meta, 30, true))
 
 
@@ -573,7 +599,10 @@ func test_upgrade_button_negative_balance() -> void:
 	p.cards["silicon"] = 1000
 	p.cores = -5
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.READY)
-	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.NO_CORES)
+	p.cards["server"] = 1
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["state"], LobbyModel.READY, "293 §2: 전설도 카드로 — 코어 음수여도")
+	p.cards["server"] = 0
+	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "server")["fill"]["state"], LobbyModel.NO_CORES)
 	p.gold = -1
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.NO_GOLD)
 
@@ -608,3 +637,14 @@ func test_diamonds_only() -> void:
 	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 100}, {"kind": "diamonds", "amount": 20}]), 120)
 	assert_eq(LobbyModel.diamonds_only([{"kind": "diamonds", "amount": 300}, {"kind": "gold", "amount": 3000}]), 0)
 	assert_eq(LobbyModel.diamonds_only([]), 0)
+
+
+## 293 §5 (리뷰): 영어 단수·복수, 일본어는 CUR_CORES와 같은 "Qコア"
+func test_fill_strings_plural_and_core_name() -> void:
+	var en := TranslationServer.get_translation_object("en")
+	var ja := TranslationServer.get_translation_object("ja")
+	assert_eq(String(en.get_message("UPGRADE_FILL_ONE")).format({"n": 1}), "Fill with 1 Core")
+	assert_eq(String(en.get_message("UPGRADE_FILL")).format({"n": 3}), "Fill with 3 Cores")
+	assert_eq(String(en.get_message("FILL_NEED_CORES_ONE")).format({"n": 1}), "Need 1 Core")
+	for k in ["UPGRADE_FILL", "UPGRADE_FILL_ONE", "FILL_NEED_CORES", "FILL_NEED_CORES_ONE"]:
+		assert_true(String(ja.get_message(k)).begins_with(ja.get_message("CUR_CORES")), k)

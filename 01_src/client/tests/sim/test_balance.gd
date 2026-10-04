@@ -57,20 +57,23 @@ func _check_early(solo: bool) -> void:
 	assert_gt(bot.wave_kills.get(1, 0) * 10, bot.wave_spawned.get(1, 1) * 9, "1웨이브 적 90% 넘게 처치: " + bot.summary())
 
 
-## 211 §3: 강화를 안 한 새 계정(레벨 1)은 20웨이브 보스 안팎에서 멈춘다 (10l 전에는 봇도 27~30웨이브, 사람은 30웨이브를 깼다)
-func test_no_upgrade_profile_stops_around_wave_20() -> void:
+## 211 §3: 강화를 안 한 새 계정(레벨 1)은 30웨이브 보스 전에 멈춘다 (사람 목표 25~30).
+## 294 §9: 첫 전설이 약 15웨이브로 늦춰지고 적 체력을 낮춰, 전설을 안 만드는 기본 봇이 사람(조합 봇)과 거의 같아졌다 —
+## 기본 봇 "봇" 열(~20) 대신 사람 목표로 본다 (전: 15~22)
+func test_no_upgrade_profile_stops_before_wave_30() -> void:
 	var bot := BalanceBot.new(BalanceBot.config(1, true), TestSim.defs())
 	bot.run()
 	assert_ne(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())
-	assert_between(bot.sim.state.wave.number, 15, 22, bot.summary())
+	assert_between(bot.sim.state.wave.number, 22, 30, bot.summary())
 
 
-## 211 §3: 초반 유저(커먼 8·전설 1)는 25~30웨이브 — 30웨이브 보스(사령관)까지 가지 못한다. 시드 1 기준 (변화 감지용)
-func test_beginner_profile_stops_before_wave_30_boss() -> void:
+## 211 §3: 초반 유저(커먼 8·전설 1)는 사람 목표 30~35웨이브 — 40웨이브 보스까지 가지 못한다. 시드 1 기준 (변화 감지용).
+## 294 §9: 전 25~30 (기본 봇 "봇" 열)
+func test_beginner_profile_stops_before_wave_40_boss() -> void:
 	var bot := BalanceBot.new(BalanceBot.config(1, true, 1, 0, [8, 6, 4, 2, 1]), TestSim.defs())
 	bot.run()
 	assert_ne(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())
-	assert_between(bot.sim.state.wave.number, 25, 30, bot.summary())
+	assert_between(bot.sim.state.wave.number, 29, 36, bot.summary())
 
 
 ## 211 §3: 많이 키운 계정(커먼 18·전설 11)은 봇도 50웨이브 최종 보스까지 깬다.

@@ -64,8 +64,8 @@ func test_rules_times_in_ticks() -> void:
 
 
 func test_mode_cost_steps_and_coop_hp() -> void:
-	# 285 §2: 슬롯 오름폭 협동 11/8 = 1.375, 혼자 15/8 = 1.875. 칩 뽑기는 전과 같은 값 (협동 5, 혼자 2.5 — 260 §2)
-	assert_eq(defs.rules.slot_cost_step, [11, 15])
+	# 294 §9 (전 285 §2 11·15): 슬롯 오름폭 협동 19/8, 혼자 25/8 — 고친 조합 봇의 첫 전설 약 15웨이브. 칩 뽑기는 전과 같은 값 (협동 5, 혼자 2.5 — 260 §2)
+	assert_eq(defs.rules.slot_cost_step, [19, 25])
 	assert_eq(defs.rules.slot_cost_step_div, 8)
 	assert_eq(defs.rules.chip_draw_cost_step, [10, 5])
 	assert_eq(defs.rules.chip_draw_cost_step_div, 2)
@@ -73,6 +73,8 @@ func test_mode_cost_steps_and_coop_hp() -> void:
 	assert_eq(defs.rules.coop_hp_from_wave, 11)
 	assert_gt(defs.rules.coop_hp_bp, 10000)
 	assert_gt(defs.rules.coop_boss_hp_bp, defs.rules.coop_hp_bp)
+	# 294 §9: 보통 적 체력 6000 (전 10000), 어려움은 보통의 1.5배 그대로
+	assert_eq(defs.rules.difficulty_hp_bp, [6000, 9000])
 
 
 func test_recipes() -> void:

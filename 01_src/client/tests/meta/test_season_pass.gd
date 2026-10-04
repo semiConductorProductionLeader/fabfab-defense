@@ -112,11 +112,12 @@ func test_premium_track_185() -> void:
 	assert_eq(SeasonPass.reward(meta, 6, false), {"kind": "gold", "min": 200, "max": 200})
 
 
-## 133 §2: 무료 줄 10·20·30단계는 코어 1개 (원래 일반 상자), 다른 단계는 순환 그대로
-func test_free_overrides_cores_on_10_20_30() -> void:
-	var core := {"kind": "cores", "min": 1, "max": 1}
-	for t in [10, 20, 30]:
-		assert_eq(SeasonPass.reward(meta, t, false), core, "무료 %d단계" % t)
+## 133 §2·293 §4: 무료 줄 10·30단계는 전설 카드 4장, 20단계는 코어 1개 (원래 일반 상자), 다른 단계는 순환 그대로
+func test_free_overrides_on_10_20_30() -> void:
+	var legend := {"kind": "cards", "grade": 4, "count": 4}
+	assert_eq(SeasonPass.reward(meta, 10, false), legend, "무료 10단계")
+	assert_eq(SeasonPass.reward(meta, 20, false), {"kind": "cores", "min": 1, "max": 1}, "무료 20단계")
+	assert_eq(SeasonPass.reward(meta, 30, false), legend, "무료 30단계")
 	assert_eq(SeasonPass.reward(meta, 5, false), {"kind": "box", "id": "normal"}, "5단계는 여전히 일반 상자")
 	assert_eq(SeasonPass.reward(meta, 10, true), {"kind": "box", "id": "legendary"}, "프리미엄은 그대로")
 
@@ -135,7 +136,8 @@ func test_pass_has_no_facility_parts() -> void:
 		for prem in [false, true]:
 			assert_ne(SeasonPass.reward(meta, t, prem)["kind"], "relic_shards", "%d단계 %s" % [t, prem])
 	assert_eq(SeasonPass.reward(meta, 4, false), {"kind": "diamonds", "min": 30, "max": 30})
-	assert_eq(SeasonPass.reward(meta, 4, true), {"kind": "cores", "min": 1, "max": 1}, "185 §2-2")
+	assert_eq(SeasonPass.reward(meta, 4, true), {"kind": "cards", "grade": 4, "count": 3}, "185 §2-2 코어 자리 → 293 §4 전설 카드")
+	assert_eq(SeasonPass.reward(meta, 8, true), {"kind": "cores", "min": 1, "max": 1}, "8단계는 코어 그대로")
 
 
 ## 185 §2-1: 무료 줄은 한 칸도 안 바뀐다 (9y 전 값)
@@ -146,9 +148,11 @@ func test_free_track_unchanged() -> void:
 	var d3 := {"kind": "diamonds", "min": 30, "max": 30}
 	var nb := {"kind": "box", "id": "normal"}
 	var core := {"kind": "cores", "min": 1, "max": 1}
+	var legend := {"kind": "cards", "grade": 4, "count": 4}
 	var cyc := [g2, c3, g3, d3, nb]
 	for t in range(1, 31):
-		var want: Dictionary = core if t % 10 == 0 else cyc[(t - 1) % 5]
+		# 293 §4: 10·30단계 코어 자리만 전설 카드로
+		var want: Dictionary = (core if t == 20 else legend) if t % 10 == 0 else cyc[(t - 1) % 5]
 		assert_eq(SeasonPass.reward(meta, t, false), want, "무료 %d단계" % t)
 
 
@@ -172,7 +176,7 @@ func test_grant_bundle() -> void:
 	var got := BoxOpener.grant_item(p, meta, defs, it, _rng())
 	assert_eq(got[0], {"kind": "gold", "amount": 5000})
 	assert_eq(got[got.size() - 1], {"kind": "emote", "id": "crown"})
-	assert_eq(got.size(), 1 + 9 + 1, "골드 1 + 전설 상자(확정 골드·코어·유니크 3 + 뽑기 6) + 이모트 1")
+	assert_eq(got.size(), 1 + 10 + 1, "골드 1 + 전설 상자(확정 골드·전설 카드·코어·유니크 4 + 뽑기 6) + 이모트 1")
 	assert_gte(p.gold, g0 + 5000)
 	assert_true(p.emotes.has("crown"))
 

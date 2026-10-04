@@ -27,7 +27,7 @@ public final class MetaRules {
     public record UnitCost(long gold, long cards, long cores) {
     }
 
-    /** level → level+1 비용. 최대 레벨이면 null */
+    /** level → level+1 비용. 최대 레벨이면 null. 모든 등급이 골드 + 그 유닛 카드 (전설 카드는 293 §2), cores는 늘 0 */
     public static UnitCost unitCost(MetaData d, MetaData.Unit unit, long level) {
         JsonNode ul = d.unitLevels();
         if (level < 1 || level >= ul.get("max_level").longValue()) {
@@ -36,20 +36,54 @@ public final class MetaRules {
         int i = (int) level - 1;
         long gold = ul.get("upgrade_gold").get(i).longValue() * ul.get("grade_gold_bp").get(unit.grade()).longValue()
                 / 10000;
-        boolean legendary = unit.grade() == LEGENDARY;
-        // 카드 = 곡선 × 등급 배율, 올림 (구현사항 131 §2)
-        long cards = legendary ? 0
-                : (ul.get("upgrade_cards").get(i).longValue() * ul.get("grade_cards_bp").get(unit.grade()).longValue()
-                        + 9999) / 10000;
-        return new UnitCost(gold, cards, legendary ? ul.get("upgrade_cores").get(i).longValue() : 0);
+        // 카드 = 곡선 × 등급 배율, 올림 (구현사항 131 §2, 전설은 293 §2)
+        long cards = (ul.get("upgrade_cards").get(i).longValue() * ul.get("grade_cards_bp").get(unit.grade()).longValue()
+                + 9999) / 10000;
+        return new UnitCost(gold, cards, 0);
+    }
+
+    /**
+     * 전설의 모자란 카드를 코어로 채워 올리는 비용 (293 §2): cards = 가진 카드에서 쓰는 장, cores = ceil(모자란 장 × 코어 값 / 필요 장).
+     * 코어 값 = upgrade_cores[L−1]. 전설이 아니거나 최대 레벨이면 null. 클라이언트 UnitUpgrade.fill_cost와 같다
+     */
+    public static UnitCost fillCost(ProfileDoc p, MetaData d, MetaData.Unit unit) {
+        long lv = p.unitLevel(unit.id());
+        UnitCost c = unitCost(d, unit, lv);
+        if (c == null || unit.grade() != LEGENDARY) {
+            return null;
+        }
+        long need = c.cards();
+        long use = Math.max(0, Math.min(p.cardCount(unit.id()), need));
+        long shortfall = need - use;
+        long price = d.unitLevels().get("upgrade_cores").get((int) lv - 1).longValue();
+        long cores = shortfall > 0 ? (shortfall * price + need - 1) / Math.max(1, need) : 0;
+        return new UnitCost(c.gold(), use, cores);
+    }
+
+    /**
+     * 코어로 채우기 요청이 본 코어 값(seen, 없으면 음수)과 서버 값이 다른가 (293 §3, 리뷰): 두 번 누름·다른 기기에서 바뀐 값으로
+     * 보지 못한 값을 치르지 않게. 채우기가 아니거나 값을 안 보냈거나(옛 앱) 전설이 아니면 false
+     */
+    public static boolean fillPriceChanged(ProfileDoc p, MetaData d, String unitId, boolean fill, long seen) {
+        MetaData.Unit unit = d.unit(unitId);
+        if (!fill || seen < 0 || unit == null || unit.grade() != LEGENDARY) {
+            return false;
+        }
+        UnitCost c = fillCost(p, d, unit);
+        return c == null || c.cores() != seen;
     }
 
     public static boolean upgradeUnit(ProfileDoc p, MetaData d, String unitId) {
+        return upgradeUnit(p, d, unitId, false);
+    }
+
+    /** fill = 전설이면 모자란 카드를 코어로 채운다 (293 §2·§3). 전설이 아니면 fill은 무시 */
+    public static boolean upgradeUnit(ProfileDoc p, MetaData d, String unitId, boolean fill) {
         MetaData.Unit unit = d.unit(unitId);
         if (unit == null) {
             return false;
         }
-        UnitCost c = unitCost(d, unit, p.unitLevel(unitId));
+        UnitCost c = fill && unit.grade() == LEGENDARY ? fillCost(p, d, unit) : unitCost(d, unit, p.unitLevel(unitId));
         // 비용 0인 재화는 보지 않는다: 환불 회수로 음수가 된 코어가 코어 안 드는 강화까지 막지 않게 (246 §4-2)
         if (c == null || lacks(p.gold, c.gold()) || lacks(p.cardCount(unitId), c.cards())
                 || lacks(p.cores, c.cores())) {

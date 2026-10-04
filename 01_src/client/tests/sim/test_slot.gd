@@ -20,7 +20,7 @@ func test_spin_costs_and_count() -> void:
 	assert_eq(p.pending_slot.size(), 3)
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 1)))
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(p.coins, 4)  # 협동 10 + (1×11)/8 = 11 (285 §2)
+	assert_eq(p.coins, 3)  # 협동 10 + (1×19)/8 = 12 (294 §9, 전 285 §2 11)
 	assert_eq(p.spin_count, 2)
 
 
@@ -112,27 +112,27 @@ func _spin_costs(s: Simulation, n: int) -> Array:
 func test_solo_slot_cost_rises_by_solo_step_rounded_down() -> void:
 	var s := TestSim.make(7, true)
 	assert_eq(s.state.players[0].slot_step, s.defs.rules.slot_cost_step[1])
-	assert_eq(_spin_costs(s, 6), [10, 11, 13, 15, 17, 19])  # 10 + (n × 15) / 8
+	assert_eq(_spin_costs(s, 6), [10, 13, 16, 19, 22, 25])  # 10 + (n × 25) / 8 (294 §9)
 
 
 func test_coop_slot_cost_rises_by_coop_step() -> void:
 	assert_eq(sim.state.players[0].slot_step, sim.defs.rules.slot_cost_step[0])
 	assert_eq(sim.state.players[1].slot_step, sim.defs.rules.slot_cost_step[0])
-	assert_eq(_spin_costs(sim, 7), [10, 11, 12, 14, 15, 16, 18])  # 10 + (n × 11) / 8
+	assert_eq(_spin_costs(sim, 7), [10, 12, 14, 17, 19, 21, 24])  # 10 + (n × 19) / 8 (294 §9)
 
 
 func test_solo_slot_cost_at_many_spins() -> void:
 	var s := TestSim.make(7, true)
 	var p := s.state.players[0]
 	p.spin_count = 50
-	assert_eq(SlotSystem.cost(s.defs, p), 103)
+	assert_eq(SlotSystem.cost(s.defs, p), 166)
 	p.spin_count = 100
-	assert_eq(SlotSystem.cost(s.defs, p), 197)
+	assert_eq(SlotSystem.cost(s.defs, p), 322)
 
 
 func test_coop_slot_cost_at_many_spins() -> void:
 	var p := sim.state.players[0]
 	p.spin_count = 50
-	assert_eq(SlotSystem.cost(sim.defs, p), 78)
+	assert_eq(SlotSystem.cost(sim.defs, p), 128)
 	p.spin_count = 100
-	assert_eq(SlotSystem.cost(sim.defs, p), 147)
+	assert_eq(SlotSystem.cost(sim.defs, p), 247)

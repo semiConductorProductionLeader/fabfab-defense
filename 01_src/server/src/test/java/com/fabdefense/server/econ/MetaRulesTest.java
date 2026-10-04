@@ -80,8 +80,61 @@ class MetaRulesTest {
         assertNull(MetaRules.unitCost(D, D.unit("silicon"), 20)); // 161: 최대 20
         assertNull(MetaRules.unitCost(D, D.unit("silicon"), 0));
         assertEquals(new MetaRules.UnitCost(150, 2, 0), MetaRules.unitCost(D, D.unit("transistor"), 1));
-        assertEquals(new MetaRules.UnitCost(300, 0, 1), MetaRules.unitCost(D, D.unit("gaming_pc"), 1));
-        assertEquals(new MetaRules.UnitCost(5800 * 3, 0, 30), MetaRules.unitCost(D, D.unit("gaming_pc"), 14));
+        // 293 §2: 전설도 그 유닛 카드 — 곡선 × 0.35 올림, 코어는 채우기로만
+        assertEquals(new MetaRules.UnitCost(300, 1, 0), MetaRules.unitCost(D, D.unit("gaming_pc"), 1));
+        assertEquals(new MetaRules.UnitCost(5800 * 3, 46, 0), MetaRules.unitCost(D, D.unit("gaming_pc"), 14));
+    }
+
+    /** 293 §2: 모자란 장 s → 코어 ceil(s × upgrade_cores[L−1] / 필요 장). 클라 test_unit_upgrade와 같은 값 */
+    @Test
+    void fillCostScalesShortfall() {
+        ProfileDoc p = ProfileDoc.start(D);
+        MetaData.Unit g = D.unit("gaming_pc");
+        assertEquals(new MetaRules.UnitCost(300, 0, 1), MetaRules.fillCost(p, D, g), "Lv1: 카드 0장 → 코어 1");
+        p.unitLevels.put("gaming_pc", 14L);
+        assertEquals(new MetaRules.UnitCost(5800 * 3, 0, 90), MetaRules.fillCost(p, D, g), "카드 없음 = 코어만 값");
+        p.cards.put("gaming_pc", 40L);
+        assertEquals(new MetaRules.UnitCost(5800 * 3, 40, 12), MetaRules.fillCost(p, D, g), "6장 모자람 → ceil(6×90/46)");
+        p.cards.put("gaming_pc", 100L);
+        assertEquals(new MetaRules.UnitCost(5800 * 3, 46, 0), MetaRules.fillCost(p, D, g), "넉넉하면 코어 0");
+        assertNull(MetaRules.fillCost(p, D, D.unit("silicon")), "전설만");
+        p.unitLevels.put("gaming_pc", 20L);
+        assertNull(MetaRules.fillCost(p, D, g), "최대");
+    }
+
+    /** 293 §3 (리뷰): 본 코어 값이 서버 값과 다르면 막는다. 값을 안 보낸 옛 앱·채우기 아님·전설 아님은 보지 않는다 */
+    @Test
+    void fillPriceChangedComparesSeenCores() {
+        ProfileDoc p = ProfileDoc.start(D);
+        p.unitLevels.put("gaming_pc", 14L);
+        p.cards.put("gaming_pc", 40L);
+        assertFalse(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, 12));
+        assertTrue(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, 11));
+        assertFalse(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, -1), "옛 앱");
+        assertFalse(MetaRules.fillPriceChanged(p, D, "gaming_pc", false, 11), "채우기 아님");
+        assertFalse(MetaRules.fillPriceChanged(p, D, "silicon", true, 11), "전설 아님");
+        p.unitLevels.put("gaming_pc", 20L);
+        assertTrue(MetaRules.fillPriceChanged(p, D, "gaming_pc", true, 12), "그새 최대 레벨");
+    }
+
+    @Test
+    void fillUpgradePaysCardsAndCores() {
+        ProfileDoc p = rich();
+        p.unitLevels.put("gaming_pc", 14L);
+        p.cards.put("gaming_pc", 40L);
+        p.cores = 12;
+        long gold = p.gold;
+        assertFalse(MetaRules.upgradeUnit(p, D, "gaming_pc"), "카드만으로는 모자람");
+        p.cores = 11;
+        String before = json(p);
+        assertFalse(MetaRules.upgradeUnit(p, D, "gaming_pc", true), "코어 모자람");
+        assertEquals(before, json(p));
+        p.cores = 12;
+        assertTrue(MetaRules.upgradeUnit(p, D, "gaming_pc", true));
+        assertEquals(List.of(15L, 0L, 0L, gold - 5800 * 3),
+                List.of(p.unitLevel("gaming_pc"), p.cardCount("gaming_pc"), p.cores, p.gold));
+        // 전설이 아니면 fill은 무시 (카드 규칙 그대로)
+        assertFalse(MetaRules.upgradeUnit(p, D, "silicon", true));
     }
 
     @Test
@@ -94,11 +147,12 @@ class MetaRulesTest {
         assertEquals(2, p.unitLevel("silicon"));
 
         ProfileDoc l = ProfileDoc.start(D);
+        l.cards.put("gaming_pc", 1L);
         l.cores = 1;
         assertTrue(MetaRules.upgradeUnit(l, D, "gaming_pc"));
         assertEquals(200, l.gold);
-        assertEquals(0, l.cores);
-        assertFalse(l.cards.containsKey("gaming_pc"));
+        assertEquals(1, l.cores, "293 §2: 전설 카드로 올리면 코어는 그대로");
+        assertEquals(0, l.cardCount("gaming_pc"));
     }
 
     @Test
@@ -106,7 +160,8 @@ class MetaRulesTest {
         ProfileDoc p = ProfileDoc.start(D);
         String before = json(p);
         assertFalse(MetaRules.upgradeUnit(p, D, "silicon")); // 카드 없음
-        assertFalse(MetaRules.upgradeUnit(p, D, "gaming_pc")); // 코어 없음
+        assertFalse(MetaRules.upgradeUnit(p, D, "gaming_pc")); // 전설 카드 없음
+        assertFalse(MetaRules.upgradeUnit(p, D, "gaming_pc", true)); // 코어도 없음
         assertFalse(MetaRules.upgradeUnit(p, D, "nope"));
         p.cards.put("silicon", 100L);
         p.gold = 99;
@@ -288,24 +343,19 @@ class MetaRulesTest {
     @Test
     void boxPaysRollsAndCardsFromGradePool() {
         RandomGenerator rng = TestEcon.rng();
-        int coresSeen = 0;
+        int legendSeen = 0;
         for (int k = 0; k < 50; k++) {
             ProfileDoc p = ProfileDoc.start(D);
             List<Map<String, Object>> items = MetaRules.openBox(p, D, "normal", rng, true);
             assertEquals(40, p.diamonds);
             assertEquals(4, items.size()); // 골드 확정 1 + 뽑기 3
             long gold = 500;
-            long cores = 0;
             for (Map<String, Object> it : items) {
                 if (it.get("kind").equals("cards")) {
                     MetaData.Unit u = D.unit((String) it.get("unit_id"));
                     long count = (Long) it.get("amount");
-                    assertTrue(u.grade() <= 3);
-                    assertEquals(new long[] {3, 1, 1, 1}[u.grade()], count);
-                } else if (it.get("kind").equals("cores")) {
-                    assertEquals(1L, it.get("amount"));
-                    cores += 1;
-                    coresSeen++;
+                    assertEquals(new long[] {3, 1, 1, 1, 2}[u.grade()], count);
+                    legendSeen += u.grade() == MetaRules.LEGENDARY ? 1 : 0;
                 } else {
                     assertEquals("gold", it.get("kind"));
                     long n = (Long) it.get("amount");
@@ -314,19 +364,22 @@ class MetaRulesTest {
                 }
             }
             assertEquals(gold, p.gold);
-            assertEquals(cores, p.cores);
+            assertEquals(0, p.cores, "293 §4: 일반 상자 코어 자리는 전설 카드");
         }
-        assertTrue(coresSeen > 0, "133 §3: 일반(광고) 상자에서 코어가 나온다");
+        assertTrue(legendSeen > 0, "293 §4: 일반(광고) 상자에서 전설 카드가 나온다");
     }
 
     @Test
-    void legendaryBoxHasGuaranteedCores() {
+    void legendaryBoxHasGuaranteedLegendCards() {
         ProfileDoc p = rich();
         List<Map<String, Object>> items = MetaRules.openBox(p, D, "legendary", TestEcon.rng(), true);
         assertEquals(Map.of("kind", "gold", "amount", 3500L), items.get(0));
-        assertEquals(Map.of("kind", "cores", "amount", 3L), items.get(1));
-        assertEquals(3, D.unit((String) items.get(2).get("unit_id")).grade()); // 유니크 카드 확정
-        assertEquals(9, items.size()); // 확정 3 + 뽑기 6
+        // 293 §4: 전설 카드 5 + 코어 1 + 유니크 카드
+        assertEquals(MetaRules.LEGENDARY, D.unit((String) items.get(1).get("unit_id")).grade());
+        assertEquals(5L, items.get(1).get("amount"));
+        assertEquals(Map.of("kind", "cores", "amount", 1L), items.get(2));
+        assertEquals(3, D.unit((String) items.get(3).get("unit_id")).grade()); // 유니크 카드 확정
+        assertEquals(10, items.size()); // 확정 4 + 뽑기 6
         assertEquals(100_000 - 480, p.diamonds);
     }
 
@@ -428,9 +481,10 @@ class MetaRulesTest {
         // 185 §2-2: 15 = 전용 이모트, 30 = 최종 묶음
         assertEquals("cheer", MetaRules.passReward(D, 15, true).get("id").asString());
         assertEquals("bundle", MetaRules.passReward(D, 30, true).get("kind").asString());
-        // 133 §2: 무료 10·20·30단계는 코어
-        assertEquals("cores", MetaRules.passReward(D, 10, false).get("kind").asString());
-        assertEquals("cores", MetaRules.passReward(D, 30, false).get("kind").asString());
+        // 293 §4: 무료 10·30단계는 전설 카드 4장, 20단계는 코어
+        assertEquals(4, MetaRules.passReward(D, 10, false).get("grade").asInt());
+        assertEquals(4, MetaRules.passReward(D, 30, false).get("count").asInt());
+        assertEquals("cores", MetaRules.passReward(D, 20, false).get("kind").asString());
         assertEquals("box", MetaRules.passReward(D, 15, false).get("kind").asString());
     }
 
@@ -444,7 +498,8 @@ class MetaRulesTest {
         }
         assertEquals("diamonds", MetaRules.passReward(D, 4, false).get("kind").asString());
         assertEquals(30, MetaRules.passReward(D, 4, false).get("min").asInt());
-        assertEquals("cores", MetaRules.passReward(D, 4, true).get("kind").asString()); // 185 §2-2
+        assertEquals(4, MetaRules.passReward(D, 4, true).get("grade").asInt()); // 293 §4: 코어 자리 → 전설 카드
+        assertEquals("cores", MetaRules.passReward(D, 8, true).get("kind").asString());
     }
 
     @Test
@@ -838,7 +893,7 @@ class MetaRulesTest {
 
     @Test
     void finalBundleGrantsAll() {
-        // 185 §3-2: 전설 상자(확정 골드·코어·유니크 + 뽑기 6) + 골드 5000 + 다이아 150 + 이모트
+        // 185 §3-2: 전설 상자(확정 골드·전설 카드·코어·유니크 + 뽑기 6, 293 §4) + 골드 5000 + 다이아 150 + 이모트
         long now = EPOCH + 100;
         ProfileDoc p = ProfileDoc.start(D);
         MetaRules.addXp(p, D, now, 3000);
@@ -846,7 +901,7 @@ class MetaRulesTest {
         long g0 = p.gold;
         long d0 = p.diamonds;
         List<Map<String, Object>> got = MetaRules.claimPass(p, D, now, 30, true, TestEcon.rng());
-        assertEquals(9 + 3, got.size());
+        assertEquals(10 + 3, got.size());
         assertEquals(Map.of("kind", "emote", "id", "crown"), got.get(got.size() - 1));
         assertTrue(p.gold >= g0 + 5000);
         assertEquals(d0 + 150, p.diamonds);
@@ -875,7 +930,7 @@ class MetaRulesTest {
         // 185 §2-1: 무료 줄은 9y 전과 같다
         String[] kinds = {"gold", "cards", "gold", "diamonds", "box"};
         for (int t = 1; t <= 30; t++) {
-            String want = t % 10 == 0 ? "cores" : kinds[(t - 1) % 5];
+            String want = t == 20 ? "cores" : t % 10 == 0 ? "cards" : kinds[(t - 1) % 5]; // 293 §4
             assertEquals(want, MetaRules.passReward(D, t, false).get("kind").asString(), "무료 " + t);
         }
     }
@@ -931,7 +986,10 @@ class MetaRulesTest {
             assertNotNull(MetaRules.claimAttendance(p, D, "2026-09-" + d, rng));
         }
         List<Map<String, Object>> seventh = MetaRules.claimAttendance(p, D, "2026-09-10", rng);
-        assertEquals(Map.of("kind", "cores", "amount", 2L), seventh.get(0));
+        // 293 §4: 7일째 = 전설 카드 3 + 코어 2 + 일반 상자
+        assertEquals(MetaRules.LEGENDARY, D.unit((String) seventh.get(0).get("unit_id")).grade());
+        assertEquals(3L, seventh.get(0).get("amount"));
+        assertEquals(Map.of("kind", "cores", "amount", 2L), seventh.get(1));
         assertTrue(seventh.size() > 1, "상자 내용");
         assertEquals(7L, p.attendanceCount);
         assertEquals(List.of(Map.of("kind", "gold", "amount", 500L)), MetaRules.claimAttendance(p, D, "2026-09-11", rng),

@@ -1,8 +1,8 @@
 {
   "counter_base": 100,
   "difficulty_hp_bp": [
-    10000,
-    15000
+    6000,
+    9000
   ],
   "wave_count": 50,
   "normal_wave_time_ms": 60000,
@@ -18,8 +18,8 @@
   "start_coins": 25,
   "slot_cost_base": 10,
   "slot_cost_step": [
-    11,
-    15
+    19,
+    25
   ],
   "slot_cost_step_div": 8,
   "slot_grade_bp": [
@@ -73,8 +73,8 @@
     5
   ],
   "chip_draw_cost_step_div": 2,
-  "coop_hp_bp": 11000,
-  "coop_boss_hp_bp": 16000,
+  "coop_hp_bp": 14000,
+  "coop_boss_hp_bp": 19500,
   "coop_hp_from_wave": 11,
   "chip_draw_table": [
     [

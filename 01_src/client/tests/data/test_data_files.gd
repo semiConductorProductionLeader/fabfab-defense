@@ -199,7 +199,7 @@ func test_box_tables_sum_to_10000() -> void:
 		for row in b["table"]:
 			s += row["bp"]
 			if row["item"]["kind"] == "cards":
-				assert_between(row["item"]["grade"], 0, 3, "카드는 커먼~유니크")
+				assert_between(row["item"]["grade"], 0, 4, "카드는 커먼~전설 (전설 카드 293 §4)")
 		assert_eq(s, 10000, "상자 " + b["id"])
 
 
@@ -210,10 +210,12 @@ func test_cost_curves_length_19() -> void:
 		assert_eq(ul[k].size(), ul["max_level"] - 1, k)
 	assert_eq(ul["upgrade_gold"].slice(0, 14), [100, 150, 220, 320, 450, 620, 850, 1150, 1550, 2050, 2700, 3500, 4500, 5800])
 	assert_eq(ul["upgrade_cards"].slice(0, 14), [2, 4, 6, 9, 13, 18, 24, 32, 42, 54, 68, 85, 105, 130])
-	assert_eq(ul["upgrade_cores"].slice(0, 14), [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 30])
+	# 293 §2: 코어로 채우기 값 — 8레벨까지 옛 값, 그 뒤로 가파르게
+	assert_eq(ul["upgrade_cores"].slice(0, 14), [1, 2, 3, 4, 5, 6, 8, 12, 18, 27, 38, 52, 70, 90])
 	assert_eq(ul["max_level"], 20)
 	assert_eq(ul["grade_gold_bp"].size(), 5)
-	assert_eq(ul["grade_cards_bp"].size(), 4, "커먼~유니크 (전설은 코어)")
+	assert_eq(ul["grade_cards_bp"].size(), 5, "커먼~전설 (293 §2)")
+	assert_eq(ul["grade_cards_bp"][4], 3500, "전설 카드 = 곡선 × 0.35")
 
 
 ## 143 §2: 모든 유닛의 해금 레벨 = 그 등급에서 skill 자리인 구간 레벨. 해금 스킬은 있고, 기본 스킬과 겹치지 않고, 이름이 세 언어

@@ -120,6 +120,46 @@ class EconomyRefundTest {
         assertEquals("DENIED", send("A", "{'id':2,'op':'unit_upgrade','unit':'silicon'}").get("code"), "골드 음수");
     }
 
+    /** 293 §3: unit_upgrade cores = 모자란 전설 카드를 코어로 채운다. 없으면(옛 앱) 카드만. 코어가 음수여도 카드로 올리는 건 막지 않는다 */
+    @Test
+    void legendUpgradeWithCardsOrCoreFill() {
+        eco.profile("A");
+        edit("A", p -> {
+            p.cores = -5;
+            p.gold = 1_000_000;
+            p.cards.put("gaming_pc", 1L);
+        });
+        assertEquals(true, send("A", "{'id':1,'op':'unit_upgrade','unit':'gaming_pc'}").get("ok"), "전설 카드 1장으로 Lv2");
+        assertEquals("DENIED", send("A", "{'id':2,'op':'unit_upgrade','unit':'gaming_pc'}").get("code"), "카드 없음");
+        assertEquals("DENIED", send("A", "{'id':3,'op':'unit_upgrade','unit':'gaming_pc','cores':true}").get("code"),
+                "코어 음수");
+        edit("A", p -> p.cores = 2);
+        assertEquals(true, send("A", "{'id':4,'op':'unit_upgrade','unit':'gaming_pc','cores':true}").get("ok"),
+                "Lv2→3: 카드 2장 모자람 → 코어 2");
+        assertEquals(List.of(3L, 0L), List.of(doc("A").unitLevel("gaming_pc"), doc("A").cores));
+    }
+
+    @Test
+    void legendFillDeniedWhenSeenCoreCostDiffers() {
+        eco.profile("A");
+        edit("A", p -> {
+            p.cores = 100;
+            p.gold = 1_000_000;
+            p.unitLevels.put("gaming_pc", 2L);
+        });
+        // Lv2→3: 카드 3장 모두 모자람 → 코어 2 (293 §2). 본 값이 다르면 PRICE_CHANGED, 아무것도 안 바뀜
+        Map<String, Object> r = send("A", "{'id':1,'op':'unit_upgrade','unit':'gaming_pc','cores':true,'cost':1}");
+        assertEquals(List.of(false, "PRICE_CHANGED"), List.of(r.get("ok"), r.get("code")));
+        assertEquals(List.of(2L, 100L), List.of(doc("A").unitLevel("gaming_pc"), doc("A").cores));
+        assertEquals(true, send("A", "{'id':2,'op':'unit_upgrade','unit':'gaming_pc','cores':true,'cost':2}").get("ok"));
+        // 두 번 누름: 첫 요청으로 값이 올랐으니 같은 값(2)을 본 두 번째 요청은 막힌다
+        assertEquals("PRICE_CHANGED",
+                send("A", "{'id':3,'op':'unit_upgrade','unit':'gaming_pc','cores':true,'cost':2}").get("code"));
+        assertEquals(List.of(3L, 98L), List.of(doc("A").unitLevel("gaming_pc"), doc("A").cores));
+        // 옛 앱 (cost 없음)은 그대로 서버 값으로
+        assertEquals(true, send("A", "{'id':4,'op':'unit_upgrade','unit':'gaming_pc','cores':true}").get("ok"));
+    }
+
     @Test
     void starterPackTakesRecordedShardsAndStaysBought() {
         buy("A", "starter_pack", 1);

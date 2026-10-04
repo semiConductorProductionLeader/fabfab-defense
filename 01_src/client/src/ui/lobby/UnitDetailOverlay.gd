@@ -37,9 +37,16 @@ var level_label: Label
 var bonus_cells: Array[Panel] = []
 var bonus_badges: Array[Panel] = []
 var bonus_labels: Array[Label] = []
-## 비용 알약 두 개: 골드, 카드(전설은 퀀텀 코어) (193 §2)
+## 비용 알약 두 개: 골드, 카드 (193 §2 — 전설도 그 유닛 카드, 293 §2)
 var cost_pills: Array[CostPill] = []
 var upgrade_button: Button
+## 전설 카드가 모자랄 때만: "코어 n개로 채우기" (293 §5). 이때 강화 버튼과 나란히 선다
+var fill_button: Button
+## 강화·채우기 요청을 보내고 답을 기다리는 중 (293 §5, 리뷰): 두 번 눌러 보지 못한 다음 레벨 값을 치르지 않게 두 버튼을 막는다
+var busy := false
+
+## 로비 토스트로 띄울 글 (값이 바뀌어 거절됨 등)
+signal notice(text: String)
 var _icon: TextureRect
 ## 그림 뒤 등급 바탕 (107 §2)
 var icon_panel: Panel
@@ -77,6 +84,10 @@ func setup(p_ctx: MetaContext) -> void:
 		cost_pills.append(pill)
 	upgrade_button = UiKit.button(panel, Vector2(280, 1250), Vector2(400, 130), tr("UPGRADE"), 42)
 	upgrade_button.pressed.connect(_on_upgrade)
+	fill_button = UiKit.button(panel, Vector2(500, 1250), Vector2(420, 130), "", 34, "cur_cores", &"OrangeButton")
+	(fill_button as UiButton).icon_px = 56
+	fill_button.pressed.connect(_on_fill)
+	fill_button.visible = false
 
 
 func show_unit(id: String) -> void:
@@ -148,14 +159,20 @@ func refresh() -> void:
 	for pill in cost_pills:
 		pill.visible = not c.is_empty()
 	if not c.is_empty():
-		var legendary := u.grade == SimConst.Grade.LEGENDARY
 		cost_pills[0].set_cost(UiKit.icon("cur_gold"), c["gold"], p.gold)
-		if legendary:
-			cost_pills[1].set_cost(UiKit.icon("cur_cores"), c["cores"], p.cores)
-		else:
-			cost_pills[1].set_cost(UiKit.icon("card"), c["cards"], p.card_count(unit_id))
-	upgrade_button.disabled = btn["state"] != LobbyModel.READY
+		cost_pills[1].set_cost(UiKit.icon("card"), c["cards"], p.card_count(unit_id))
+	upgrade_button.disabled = busy or btn["state"] != LobbyModel.READY
 	upgrade_button.text = tr("UPGRADE") if btn["state"] == LobbyModel.READY else tr(LobbyModel.state_key(btn["state"]))
+	# 전설 카드가 모자라면 강화 버튼 왼쪽 + 코어로 채우기 오른쪽 (293 §5)
+	var has_fill := btn.has("fill")
+	fill_button.visible = has_fill
+	upgrade_button.position.x = 40.0 if has_fill else 280.0
+	upgrade_button.size.x = 420.0 if has_fill else 400.0
+	if has_fill:
+		var f: Dictionary = btn["fill"]
+		fill_button.disabled = busy or f["state"] != LobbyModel.READY
+		var fl := LobbyModel.fill_label(f)
+		fill_button.text = tr(fl["key"]).format({"n": fl["n"]})
 
 
 ## 스탯 한 줄: 줄무늬 + 아이콘 + 흐린 이름 + 오른쪽 값 + 초록 +d + 구분선 (117 §3)
@@ -257,12 +274,37 @@ static func _round_box(color: Color, radius: int) -> StyleBoxFlat:
 	return sb
 
 
-## 서버가 있으면 요청만 보낸다. 응답을 기다리는 동안 버튼을 막지 않는다 (서버가 차례로 판정, 37 §7)
+## 서버가 있으면 요청만 보낸다. 답이 올 때까지 강화·채우기 버튼을 막는다 (293 §5 — 전: 37 §7은 막지 않았다)
 func _on_upgrade() -> void:
+	if busy:
+		return
+	_begin()
 	ctx.upgrade_unit(unit_id, _on_done)
 
 
-func _on_done(ok: bool, _res: Dictionary) -> void:
+## 모자란 전설 카드를 코어로 채워 강화 (293 §5). 본 코어 값을 같이 보낸다 — 서버 값과 다르면 PRICE_CHANGED
+func _on_fill() -> void:
+	if busy:
+		return
+	var btn := LobbyModel.upgrade_button(ctx.profile, ctx.meta, ctx.defs, unit_id)
+	if not btn.has("fill"):
+		return
+	_begin()
+	ctx.upgrade_unit(unit_id, _on_done, true, btn["fill"]["cost"]["cores"])
+
+
+func _begin() -> void:
+	busy = true
+	upgrade_button.disabled = true
+	fill_button.disabled = true
+
+
+func _on_done(ok: bool, res: Dictionary) -> void:
+	busy = false
 	if ok:
 		Sfx.play(&"level_up")  # 256 §5
+	elif res.get("code") == "PRICE_CHANGED":
+		# 다른 기기·두 번 누름으로 값이 바뀌었다: 프로필을 다시 받고 알린다 (293 §3)
+		ctx.refresh_profile()
+		notice.emit(tr("PRICE_CHANGED"))
 	refresh()

@@ -711,6 +711,35 @@ func test_server_upgrade_goes_to_server() -> void:
 	assert_eq([m["op"], m["unit"]], ["unit_upgrade", id])
 
 
+## 293 §3·§5 (리뷰): 채우기는 본 코어 값을 같이 보내고, 답이 올 때까지 두 버튼을 막는다. PRICE_CHANGED면 프로필을 다시 받고 토스트
+func test_server_fill_sends_seen_cost_and_blocks_double_tap() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	var legend := ""
+	for u in app.ctx.defs.units:
+		if u.grade == SimConst.Grade.LEGENDARY:
+			legend = u.id
+			break
+	app.ctx.profile.cards.erase(legend)
+	app.ctx.profile.cores = 10
+	app.ctx.profile.gold = 999999
+	var d := lobby.unit_detail
+	d.show_unit(legend)
+	d.fill_button.pressed.emit()
+	assert_true(d.fill_button.disabled and d.upgrade_button.disabled, "답을 기다리는 동안 막힘")
+	d.fill_button.pressed.emit()
+	app.ctx.advance(0.016)
+	var ups := _metas(mc).filter(func(m: Dictionary) -> bool: return m["op"] == "unit_upgrade")
+	assert_eq(ups.size(), 1, "두 번 눌러도 요청은 하나")
+	assert_eq([ups[0]["cores"], ups[0]["cost"]], [true, 1])
+	var gets := mc.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "profile_get").size()
+	_reply(mc, false, {"code": "PRICE_CHANGED"})
+	assert_false(d.busy)
+	assert_eq(lobby.toast.text_label.text, tr("PRICE_CHANGED"))
+	app.ctx.advance(0.016)
+	assert_gt(mc.sent.filter(func(m: Dictionary) -> bool: return m["t"] == "profile_get").size(), gets, "프로필 다시 받기")
+
+
 func test_server_offline_action_toasts() -> void:
 	var lobby := _lobby()
 	var mc := _boot_meta()

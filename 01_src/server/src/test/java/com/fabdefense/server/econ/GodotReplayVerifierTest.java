@@ -65,7 +65,7 @@ class GodotReplayVerifierTest {
         assumeTrue(Files.isDirectory(Path.of("../client/.godot")), "클라이언트 --import 안 됨");
         GodotReplayVerifier v = new GodotReplayVerifier(bin, Path.of("../client"), 120_000);
         ReplayVerifier.Result r = v.verify(Files.readString(rec));
-        assertEquals(10, r.wave());
+        assertEquals(11, r.wave()); // 294 §9: 적 체력이 낮아져 같은 6000턴에 한 웨이브 더 감
         assertEquals(6000, r.turns());
         // 289 §1: 서버가 셈한 데이터 해시가 Godot 재생의 data_hash와 같아야 판 버전 검사가 맞는다
         assertEquals(DataHash.of(Path.of("../client/data")), r.dataHash());

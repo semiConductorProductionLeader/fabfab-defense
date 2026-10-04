@@ -174,6 +174,12 @@ NOT_ENOUGH_GOLD,골드 부족,Not enough gold,ゴールド不足
 NOT_ENOUGH_SHARDS,부품 부족,Not enough parts,パーツ不足
 NOT_ENOUGH_CARDS,카드 부족,Not enough cards,カード不足
 NOT_ENOUGH_CORES,코어 부족,Not enough cores,コア不足
+UPGRADE_FILL,코어 {n}개로 채우기,Fill with {n} Cores,Qコア{n}個で補う
+UPGRADE_FILL_ONE,코어 {n}개로 채우기,Fill with {n} Core,Qコア{n}個で補う
+FILL_NEED_CORES,코어 {n}개 필요,Need {n} Cores,Qコア{n}個必要
+FILL_NEED_CORES_ONE,코어 {n}개 필요,Need {n} Core,Qコア{n}個必要
+FILL_NEED_GOLD,골드 {n} 필요,Need {n} gold,ゴールド{n}必要
+PRICE_CHANGED,값이 바뀌었어요. 다시 확인해 주세요,The price changed. Please check again,価格が変わりました。もう一度ご確認ください
 NOT_ENOUGH_DIAMONDS,다이아 부족,Not enough diamonds,ダイヤ不足
 ACQUIRE,획득,Acquire,獲得
 LEVEL_UP,레벨업,Level up,レベルアップ
@@ -285,8 +291,8 @@ PASS_BEN_EMOTES,전용 이모트 {n}종,{n} exclusive emotes,限定エモート{
 PASS_BEN_EMOTES_SUB,동료 화면에도 보여요,Your teammate sees them too,仲間の画面にも表示
 PASS_BEN_LEGEND,전설 상자 {n}개,{n} Legendary boxes,レジェンドボックス{n}個
 PASS_BEN_LEGEND_SUB,최종 보상 포함,Incl. the final reward,最終報酬を含む
-PASS_BEN_CORES,퀀텀 코어 {n}개,{n} Cores,Qコア{n}個
-PASS_BEN_CORES_SUB,상자 확정분 포함,Incl. guaranteed box cores,ボックス確定分を含む
+PASS_BEN_CORES,전설 카드 {c}장 · 코어 {n}개,{c} Legendary cards · {n} Cores,レジェンドカード{c}枚・Qコア{n}個
+PASS_BEN_CORES_SUB,상자 확정분 포함,Incl. guaranteed box rewards,ボックス確定分を含む
 PASS_BUY_PRICE,{price} 구매,Buy {price},{price}で購入
 PASS_BONUS_TITLE,보너스 상자,Bonus box,ボーナスボックス
 PASS_BONUS_DESC,최종 보상 뒤 경험치 {n}마다 하나,One per {n} XP after the final reward,最終報酬の後、経験値{n}ごとに1つ

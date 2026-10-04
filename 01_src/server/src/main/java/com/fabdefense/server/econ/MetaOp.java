@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * meta 요청 하나 (37 §6). 형식이 틀리면 BadRequest (→ error BAD_REQUEST, meta_result가 아니다).
- * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, box_open → n, relic_draw → n(1·10, 149 §4),
+ * op마다 쓰는 필드: unit_upgrade·facility_up·box_open·ad_reward·purchase → name, unit_upgrade → flag(코어로 채우기)·n(본 코어 값, 없으면 −1, 293 §3), box_open → n, relic_draw → n(1·10, 149 §4),
  * pass_claim → n(단계)·flag(프리미엄), solo_start → n(난이도)·flag(첫 판 슬롯 tutorial), match_result → matchId·recording·flag(포기)·claim(result, 224 §3-1),
  * tutorial_reward·wafer_refill·mail_list·pass_claim_all·attendance_claim → 인자 없음 (93 §4, 119 §3, 179 §3, 189 §4-2, 217 §4), mail_claim → name(우편 id 또는 "*"), ad_reward double_reward → matchId, purchase → receipt, daily_buy → n(칸)·day(화면이 본 날짜 번호, 85·리뷰 I-1)·refresh(본 새로 고침 횟수, 선택 — 없으면 0, 221 §3), daily_refresh → day·refresh (221 §3).
  * nickname → n(형용사 adj)·day(명사 noun) — adj()·noun()으로 읽는다 (272 §3-3). nick_intro_seen → 인자 없음 (278 §4).
@@ -37,7 +37,15 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
             throw new BadRequest("op");
         }
         return switch (op) {
-            case "unit_upgrade" -> of(id, op, string(m, "unit", MAX_STRING), 0, false, null, null, null);
+            // 293 §3: cores = 모자란 전설 카드를 코어로 채운다 (선택, 없으면 false — 옛 앱)
+            // 293 §3: cost = 화면이 본 채우기 코어 값 (선택, 없으면 −1 — 옛 앱·채우기 아님). 서버 값과 다르면 PRICE_CHANGED
+            case "unit_upgrade" -> {
+                int cost = m.has("cost") ? integer(m, "cost") : -1;
+                if (m.has("cost") && cost < 0) {
+                    throw new BadRequest("cost");
+                }
+                yield of(id, op, string(m, "unit", MAX_STRING), cost, m.has("cores") && bool(m, "cores"), null, null, null);
+            }
             case "facility_up" -> of(id, op, string(m, "facility", MAX_STRING), 0, false, null, null, null);
             case "box_open" -> {
                 int n = integer(m, "n");
