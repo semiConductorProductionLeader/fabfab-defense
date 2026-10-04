@@ -138,6 +138,7 @@ func test_unit_level_def_parsed() -> void:
 	var K := SimConst.MetaBonus
 	assert_eq(ul.legendary_unique, [[K.SKILL, 0], [K.SKILL, 0]], "143 §2")
 	assert_eq(ul.common_unique, [[K.SKILL, 0], [K.POWER, 2000]])
+	assert_eq(ul.per_level_late, [[SimConst.Grade.LEGENDARY, 9, 500]], "297: 전설은 9레벨부터 레벨마다 +5%")
 
 
 ## 143 §3: 기본 스킬 뒤에 해금 스킬을 레벨 순으로

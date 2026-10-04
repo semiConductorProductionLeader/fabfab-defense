@@ -51,8 +51,24 @@ func test_milestones_accumulate() -> void:
 func test_legendary_unique_bonus() -> void:
 	# 143 §2, 161 §1: 전설의 8·16레벨은 둘 다 스킬 해금 (숫자 보너스 없음)
 	assert_eq(_bonus(_sim({"server": 8}), 0, "server"), [11434, 0, 0, 0])
-	assert_eq(_bonus(_sim({"server": 16}), 0, "server"), [35939, 1000, 0, 0])
-	assert_eq(_bonus(_sim({"drone": 20}), 0, "drone"), [63371, 2000, 0, 0])
+	assert_eq(_bonus(_sim({"server": 16}), 0, "server"), [21664, 1000, 0, 0], "297: 9레벨부터 ×1.05")
+	assert_eq(_bonus(_sim({"drone": 20}), 0, "drone"), [31985, 2000, 0, 0], "297: 9레벨부터 ×1.05")
+
+
+## 297: 전설만 9레벨부터 레벨마다 ×1.05 (8레벨까지·다른 등급은 ×1.1 그대로). 단계마다 버림
+func test_legendary_late_growth() -> void:
+	# 1.1^7 = 19486 (8레벨까지 같음) → × 1.05: 20460 (9) · 23684 (12) · 26111 (14). 4레벨 구간 ×1.1, 12레벨 공격속도 +10% 그대로
+	assert_eq(_bonus(_sim({"gaming_pc": 9}), 0, "gaming_pc"), [12506, 0, 0, 0])
+	assert_eq(_bonus(_sim({"gaming_pc": 12}), 0, "gaming_pc"), [16052, 1000, 0, 0])
+	assert_eq(_bonus(_sim({"gaming_pc": 14}), 0, "gaming_pc"), [18722, 1000, 0, 0], "Lv14 ≈ 2.87배 (전 3.80배)")
+	assert_eq(_bonus(_sim({"silicon": 14}), 0, "silicon"), _bonus(_sim({"tungsten": 14}), 0, "tungsten"), "커먼·언커먼은 그대로")
+	assert_eq(_bonus(_sim({"tungsten": 14}), 0, "tungsten")[0], 27967, "1.1^13 단계마다 버림 → × 1.1 − 1")
+	# 레벨마다 피해가 오르는 것은 그대로 (전설도)
+	var prev := -1
+	for lv in range(1, 21):
+		var b: int = _bonus(_sim({"gaming_pc": lv}), 0, "gaming_pc")[0]
+		assert_gt(b, prev, "gaming_pc Lv %d" % lv)
+		prev = b
 
 
 func test_damage_and_interval_apply_bonus() -> void:

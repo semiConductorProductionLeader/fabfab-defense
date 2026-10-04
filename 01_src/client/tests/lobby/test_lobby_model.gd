@@ -103,6 +103,20 @@ func test_unit_stats_next_level_damage() -> void:
 	assert_eq(LobbyModel.unit_stats(p, meta, defs, "silicon")["next_damage"], 0, "최대 레벨")
 
 
+## 297: 전설의 다음 레벨 피해도 시뮬레이션과 같은 규칙 — 8 → 9는 +5% (전 +10%), 다른 등급은 그대로 +10%
+func test_unit_stats_next_level_damage_legendary_late() -> void:
+	var g := _u("gaming_pc")
+	p.unit_levels["gaming_pc"] = 8
+	var s8 := LobbyModel.unit_stats(p, meta, defs, "gaming_pc")
+	assert_eq(s8["damage"], g.damage * 21434 / 10000, "8레벨까지는 전처럼 1.1^7 × 1.1(4레벨 구간)")
+	assert_eq(s8["next_damage"], g.damage * 22506 / 10000, "9레벨: 19486 × 1.05 = 20460 → × 1.1")
+	p.unit_levels["gaming_pc"] = 9
+	assert_eq(LobbyModel.unit_stats(p, meta, defs, "gaming_pc")["damage"], s8["next_damage"])
+	var c := _u("silicon")
+	p.unit_levels["silicon"] = 8
+	assert_eq(LobbyModel.unit_stats(p, meta, defs, "silicon")["next_damage"], c.damage * 23577 / 10000, "커먼 9레벨은 1.1^8 × 1.1")
+
+
 func test_upgrade_button_states() -> void:
 	assert_eq(LobbyModel.upgrade_button(p, meta, defs, "silicon")["state"], LobbyModel.NO_CARDS)
 	p.cards["silicon"] = 2
