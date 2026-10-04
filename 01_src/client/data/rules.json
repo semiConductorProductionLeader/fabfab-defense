@@ -75,7 +75,7 @@
   ],
   "chip_draw_cost_step_div": 2,
   "coop_hp_bp": 17000,
-  "coop_boss_hp_bp": 22500,
+  "coop_boss_hp_bp": 20500,
   "coop_hp_from_wave": 11,
   "legendary_combine_wave": 13,
   "kill_reward_bp": [
