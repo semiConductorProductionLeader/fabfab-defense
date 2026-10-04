@@ -2,7 +2,8 @@ extends GutTest
 ## 8m 밸런스 (구현사항 111): 혼자 하기 경제 §2, 기본 유닛으로 초반 웨이브를 잡는지 §4
 
 
-## §2: 혼자 하기는 아무도 조작하지 않는 플레이어 몫(시작 코인·처치 보상)을 플레이어 0이 받는다
+## §2: 혼자 하기는 아무도 조작하지 않는 플레이어 몫(시작 코인)을 플레이어 0이 받는다.
+## 처치 보상은 303 §3부터 rules.kill_reward_bp [협동, 혼자] 배율 (혼자 1.2배·협동 0.8배, 나머지 이월)
 func test_solo_start_coins_go_to_player_zero() -> void:
 	var sim := TestSim.make(3, true)
 	var start := sim.defs.rules.start_coins
@@ -10,26 +11,28 @@ func test_solo_start_coins_go_to_player_zero() -> void:
 	assert_eq(sim.state.players[1].coins, 0)
 
 
-func test_solo_kill_reward_doubles_for_player_zero() -> void:
+func test_solo_kill_reward_uses_solo_bp_for_player_zero() -> void:
 	var sim := TestSim.make(3, true)
-	var e := TestSim.add_enemy(sim, "basic", 0, 0, 1)
+	var e := TestSim.add_enemy(sim, "tank", 0, 0, 1)
 	var before := sim.state.players[0].coins
 	e.hp = 0
 	EconomySystem.cleanup_kills(sim.state, sim.defs)
-	assert_eq(sim.state.players[0].coins, before + e.def.reward * 2)
+	var want: int = e.def.reward * int(sim.defs.rules.kill_reward_bp[1]) / SimConst.BP
+	assert_eq(want, 6, "탱크 5 × 1.2 (303 §3, 전 2배 10)")
+	assert_eq(sim.state.players[0].coins, before + want)
 	assert_eq(sim.state.players[1].coins, 0)
 	# 최종 리뷰: 처치 숫자(+n)는 실제로 받은 코인
 	var ev: Dictionary = sim.state.events.filter(func(x: Dictionary) -> bool: return x["type"] == SimConst.Ev.ENEMY_KILLED)[0]
-	assert_eq(ev["reward"], e.def.reward * 2)
+	assert_eq(ev["reward"], want)
 
 
 func test_coop_kill_event_reward_is_one_share() -> void:
 	var sim := TestSim.make(3, false)
-	var e := TestSim.add_enemy(sim, "basic", 0, 0, 1)
+	var e := TestSim.add_enemy(sim, "tank", 0, 0, 1)
 	e.hp = 0
 	EconomySystem.cleanup_kills(sim.state, sim.defs)
 	var ev: Dictionary = sim.state.events.filter(func(x: Dictionary) -> bool: return x["type"] == SimConst.Ev.ENEMY_KILLED)[0]
-	assert_eq(ev["reward"], e.def.reward)
+	assert_eq(ev["reward"], 4, "한 사람 몫: 탱크 5 × 0.8 (303 §3)")
 
 
 func test_coop_players_each_get_their_share() -> void:

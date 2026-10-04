@@ -131,8 +131,8 @@ func test_kill_rewards_both_players() -> void:
 	var e := TestSim.add_enemy(sim, "tank", 0, 0)
 	e.hp = 0
 	EconomySystem.cleanup_kills(sim.state, sim.defs)
-	assert_eq(sim.state.players[0].coins, 30)
-	assert_eq(sim.state.players[1].coins, 30)
+	assert_eq(sim.state.players[0].coins, 29)  # 25 + 탱크 5 × 0.8 (303 §3)
+	assert_eq(sim.state.players[1].coins, 29)
 	assert_true(sim.state.enemies.is_empty())
 
 

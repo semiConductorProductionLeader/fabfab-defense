@@ -50,8 +50,8 @@ func test_counter_levels() -> void:
 func test_slot_button_states() -> void:
 	var p := sim.state.players[0]
 	var b := HudModel.slot_button(sim.state, sim.defs, 0)
-	assert_eq([b["state"], b["cost"]], [HudModel.SLOT_READY, 10])
-	p.coins = 9
+	assert_eq([b["state"], b["cost"]], [HudModel.SLOT_READY, 11])  # 303 §4 (전 10)
+	p.coins = 10
 	assert_eq(HudModel.slot_button(sim.state, sim.defs, 0)["state"], HudModel.SLOT_NO_COINS)
 	p.coins = 100
 	for i in p.bench.size():
@@ -63,10 +63,10 @@ func test_slot_button_states() -> void:
 func test_slot_button_solo_cost_with_shared_defs() -> void:
 	var s := TestSim.make(7, true)
 	s.state.players[0].spin_count = 3
-	assert_eq(HudModel.slot_button(s.state, TestSim.defs(), 0)["cost"], 19, "294 §9: 혼자 하기 10 + (3 × 25) / 8")
+	assert_eq(HudModel.slot_button(s.state, TestSim.defs(), 0)["cost"], 20, "303 §4: 혼자 하기 11 + (3 × 26) / 8")
 	var c := TestSim.make(7, false)
 	c.state.players[0].spin_count = 3
-	assert_eq(HudModel.slot_button(c.state, TestSim.defs(), 0)["cost"], 17, "294 §9: 협동 10 + (3 × 19) / 8")
+	assert_eq(HudModel.slot_button(c.state, TestSim.defs(), 0)["cost"], 18, "303 §4: 협동 11 + (3 × 20) / 8")
 
 
 func test_slot_button_pending_state() -> void:

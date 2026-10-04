@@ -43,6 +43,7 @@ func init(config: MatchConfig, p_defs: Defs) -> void:
 		var mode := 1 if config.solo else 0  # 285 §2: [협동, 혼자 하기]
 		p.slot_step = r.slot_cost_step[mode]
 		p.chip_step = r.chip_draw_cost_step[mode]
+		p.kill_bp = r.kill_reward_bp[mode]  # 303 §3
 		p.relic_dmg_bp = RelicMath.total(defs.relics, relics[i], "dmg_bp")
 		p.relic_boss_bp = RelicMath.total(defs.relics, relics[i], "boss_dmg_bp")
 		p.bench.resize(r.bench_size + RelicMath.total(defs.relics, relics[i], "bench"))
@@ -107,7 +108,7 @@ func compute_hash() -> int:
 		for b in p.meta_bonus:
 			h.add_ints(b)
 		h.add_ints(p.unlock_counts)
-		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size(), p.slot_step, p.chip_step])
+		h.add_ints([p.relic_dmg_bp, p.relic_boss_bp, p.bench.size(), p.slot_step, p.chip_step, p.kill_bp, p.kill_carry])
 		h.add_ints(p.slot_rng.state())
 		h.add_ints(p.chip_rng.state())
 		h.add_int(p.pending_slot.size())

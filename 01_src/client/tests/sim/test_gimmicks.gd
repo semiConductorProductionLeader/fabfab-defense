@@ -110,7 +110,7 @@ func test_split_spawns_children_at_parent_position() -> void:
 		assert_eq([c.loop_id, c.progress, c.wave_number], [1, 4321, 3])
 		assert_eq(c.hp, _expected_hp("fast", 3))
 		assert_eq(c.max_hp, c.hp)
-	assert_eq(sim.state.players[0].coins, sim.defs.rules.start_coins + parent.def.reward)
+	assert_eq(sim.state.players[0].coins, sim.defs.rules.start_coins + parent.def.reward * int(sim.defs.rules.kill_reward_bp[0]) / SimConst.BP)
 
 
 func test_split_children_keep_id_order() -> void:

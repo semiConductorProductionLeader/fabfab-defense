@@ -16,11 +16,11 @@ func test_cmd_layout() -> void:
 func test_spin_costs_and_count() -> void:
 	var p := sim.state.players[0]
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(p.coins, 15)  # 첫 슬롯 10 (129 §1)
+	assert_eq(p.coins, 14)  # 첫 슬롯 11 (303 §4, 전 10)
 	assert_eq(p.pending_slot.size(), 3)
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.PICK_SLOT, 0, 0, 1)))
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.SPIN_SLOT, 0, 0)))
-	assert_eq(p.coins, 3)  # 협동 10 + (1×19)/8 = 12 (294 §9, 전 285 §2 11)
+	assert_eq(p.coins, 1)  # 협동 11 + (1×20)/8 = 13 (303 §4, 전 294 §9 12)
 	assert_eq(p.spin_count, 2)
 
 
@@ -112,27 +112,27 @@ func _spin_costs(s: Simulation, n: int) -> Array:
 func test_solo_slot_cost_rises_by_solo_step_rounded_down() -> void:
 	var s := TestSim.make(7, true)
 	assert_eq(s.state.players[0].slot_step, s.defs.rules.slot_cost_step[1])
-	assert_eq(_spin_costs(s, 6), [10, 13, 16, 19, 22, 25])  # 10 + (n × 25) / 8 (294 §9)
+	assert_eq(_spin_costs(s, 6), [11, 14, 17, 20, 24, 27])  # 11 + (n × 26) / 8 (303 §4, 전 294 §9 10 + n×25/8)
 
 
 func test_coop_slot_cost_rises_by_coop_step() -> void:
 	assert_eq(sim.state.players[0].slot_step, sim.defs.rules.slot_cost_step[0])
 	assert_eq(sim.state.players[1].slot_step, sim.defs.rules.slot_cost_step[0])
-	assert_eq(_spin_costs(sim, 7), [10, 12, 14, 17, 19, 21, 24])  # 10 + (n × 19) / 8 (294 §9)
+	assert_eq(_spin_costs(sim, 7), [11, 13, 16, 18, 21, 23, 26])  # 11 + (n × 20) / 8 (303 §4, 전 294 §9 10 + n×19/8)
 
 
 func test_solo_slot_cost_at_many_spins() -> void:
 	var s := TestSim.make(7, true)
 	var p := s.state.players[0]
 	p.spin_count = 50
-	assert_eq(SlotSystem.cost(s.defs, p), 166)
+	assert_eq(SlotSystem.cost(s.defs, p), 173)  # 303 §4 (전 166)
 	p.spin_count = 100
-	assert_eq(SlotSystem.cost(s.defs, p), 322)
+	assert_eq(SlotSystem.cost(s.defs, p), 336)  # 전 322
 
 
 func test_coop_slot_cost_at_many_spins() -> void:
 	var p := sim.state.players[0]
 	p.spin_count = 50
-	assert_eq(SlotSystem.cost(sim.defs, p), 128)
+	assert_eq(SlotSystem.cost(sim.defs, p), 136)  # 303 §4 (전 128)
 	p.spin_count = 100
-	assert_eq(SlotSystem.cost(sim.defs, p), 247)
+	assert_eq(SlotSystem.cost(sim.defs, p), 261)  # 전 247

@@ -83,3 +83,20 @@ func test_missing_subtree_state_zero() -> void:
 	var row := _row_for("gaming_pc")
 	assert_eq(row["materials"][3]["state"], 0)
 	assert_false(row["can_combine"])
+
+
+## 303 §4: 전설 레시피는 13웨이브 전 locked, 재료가 다 있어도 can_combine 거짓
+func test_legendary_row_locked_before_wave13() -> void:
+	for id in ["cpu", "gpu", "ram", "ssd"]:
+		TestSim.give(sim, 0, id)
+	sim.state.wave.number = 12
+	var row := _row_for("gaming_pc")
+	assert_true(row["locked"])
+	assert_eq(row["unlock_wave"], 13)
+	assert_false(row["can_combine"])
+	assert_eq(row["materials"].map(func(m: Dictionary) -> int: return m["state"]), [1, 1, 1, 1], "재료 표시는 그대로")
+	sim.state.wave.number = 13
+	row = _row_for("gaming_pc")
+	assert_false(row["locked"])
+	assert_true(row["can_combine"])
+	assert_false(_row_for("cpu")["locked"], "유니크는 잠기지 않음")

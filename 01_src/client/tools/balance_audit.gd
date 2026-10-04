@@ -92,7 +92,7 @@ class AuditBot extends BalanceBot:
 					best = i
 			return Cmd.make(Cmd.PICK_SLOT, s, p.id, best)
 		for r: RecipeDef in sim.defs.recipes:
-			if (pl["tree"] as Dictionary).has(r.result) and RecipeSystem.find_ingredients(p, r).size() == r.ingredients.size():
+			if (pl["tree"] as Dictionary).has(r.result) and not RecipeSystem.is_locked(sim.state, sim.defs, r) and RecipeSystem.find_ingredients(p, r).size() == r.ingredients.size():  # 303 잠금
 				return Cmd.make(Cmd.COMBINE, s, p.id, r.index)
 		var g := _upgrade_grade(p)
 		if g >= 0:

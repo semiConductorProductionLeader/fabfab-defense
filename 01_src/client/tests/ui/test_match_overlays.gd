@@ -828,6 +828,7 @@ func test_recipe_row_plain_combine_with_craft_band() -> void:
 	_give(0, "gpu", 1)
 	_give(0, "ram", 2)
 	_put(0, ["capacitor", "diode", "pcb"])
+	_state().wave.number = 13  # 전설 조합은 13웨이브부터 (303 §2)
 	var ro := _open_legendary()
 	var idx := _recipe_of("gaming_pc")
 	assert_true(ro.craft_band(idx, 3).visible, "SSD는 눌러서 만들 수 있음")
@@ -872,6 +873,7 @@ func test_recipe_stack_combines_material() -> void:
 	_give(0, "gpu", 1)
 	_give(0, "ram", 2)
 	_put(0, ["capacitor", "diode", "pcb"])
+	_state().wave.number = 13  # 전설 조합은 13웨이브부터 (303 §2)
 	var ro := _open_legendary()
 	_press(ro.material_cell(_recipe_of("gaming_pc"), 3))
 	screen.step(0.0)
@@ -970,15 +972,15 @@ func test_upgrade_overlay_draw_button_spends_coins_for_chips() -> void:
 	assert_eq(p.coins, 100 - screen.defs.rules.chip_draw_cost_base)
 	screen.step(0.0)
 	assert_string_contains(b.text, str(ChipSystem.cost(screen.defs, p)), "다음 값으로 바뀜")
-	assert_string_contains(b.text, "22", "혼자 하기 둘째 값 20 + 5 / 2 (260 §2)")
+	assert_string_contains(b.text, "30", "혼자 하기 둘째 값 20 + 20 / 2 (303 §5)")
 
 
-## 11j (260 §2, 285 §2, 294 §9): 혼자 하기 슬롯 버튼 글자 = 혼자 하기 값 (10 + (3 × 25) / 8 = 19)
+## 11j (260 §2, 285 §2, 294 §9, 303 §4): 혼자 하기 슬롯 버튼 글자 = 혼자 하기 값 (11 + (3 × 26) / 8 = 20)
 func test_solo_slot_button_shows_solo_cost() -> void:
 	_state().players[0].spin_count = 3
 	_state().players[0].coins = 100
 	screen.step(0.0)
-	assert_string_contains(screen.action_bar.slot_button.text, "19")
+	assert_string_contains(screen.action_bar.slot_button.text, "20")
 
 
 func test_draw_button_disabled_without_coins() -> void:
@@ -1081,3 +1083,49 @@ func test_result_double_ad_unusable() -> void:
 	assert_true(o.double_button.disabled)
 	assert_eq(o.double_button.text, tr("AD_UNAVAILABLE_SHORT"))
 	assert_null((o.double_button as UiButton).icon_tex)
+
+
+# ── 전설 조합 13웨이브부터 (구현사항 303 §4) ────────────────────────────────
+
+## 13웨이브 전 전설 줄 버튼은 꺼진 채 "13웨이브부터", 13웨이브부터 "조합"
+func test_legendary_row_locked_label() -> void:
+	for i in 4:
+		_give(0, ["cpu", "gpu", "ram", "ssd"][i], i)
+	_state().wave.number = 12
+	var ro := _open_legendary()
+	var idx := _recipe_of("gaming_pc")
+	var b := ro.combine_button(idx)
+	assert_true(b.disabled)
+	assert_eq(b.text, tr("RECIPE_LOCKED").format({"n": 13}))
+	assert_eq(ro.button_text(idx), b.text)
+	assert_ne(tr("RECIPE_LOCKED"), "RECIPE_LOCKED", "번역 키가 있다")
+	_state().wave.number = 13
+	screen.step(0.0)
+	assert_false(b.disabled)
+	assert_eq(b.text, tr("RECIPE"))
+	b.pressed.emit()
+	_steps(10)
+	assert_eq(_bench_ids(), ["gaming_pc"])
+
+
+## 세 언어 모두 잠금 글자가 있고 웨이브 수가 들어간다
+func test_legendary_locked_label_languages() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		var t := tr("RECIPE_LOCKED").format({"n": 13})
+		assert_true(t.contains("13"), "%s %s" % [loc, t])
+		assert_true(tr("RECIPE_LOCKED_TOAST").format({"n": 13}).contains("13"), loc)
+	TranslationServer.set_locale(prev)
+
+
+## 잠긴 명령이 그대로 들어가면(버튼이 막히기 전에 보낸 명령 등) 까닭을 토스트로
+func test_locked_combine_toast() -> void:
+	for i in 4:
+		_give(0, ["cpu", "gpu", "ram", "ssd"][i], i)
+	_state().wave.number = 12
+	screen.submit(Cmd.make(Cmd.COMBINE, 0, 0, _recipe_of("gaming_pc")))
+	_steps(10)
+	assert_true(screen.toast.visible)
+	assert_eq(screen.toast.text_label.text, tr("RECIPE_LOCKED_TOAST").format({"n": 13}))
+	assert_eq(_bench_ids(), ["cpu", "gpu", "ram", "ssd"])
