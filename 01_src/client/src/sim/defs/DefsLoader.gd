@@ -118,6 +118,7 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.slot_grade_bp = d["slot_grade_bp"]
 	r.bench_size = d["bench_size"]
 	r.range_max = d["range_max"]
+	r.splash_edge_bp = clampi(int(d.get("splash_edge_bp", SimConst.BP)), 0, SimConst.BP)
 	r.grade_upgrade_max = d["grade_upgrade_max"]
 	r.grade_upgrade_bp = d["grade_upgrade_bp"]
 	r.grade_upgrade_chip_costs = d["grade_upgrade_chip_costs"]

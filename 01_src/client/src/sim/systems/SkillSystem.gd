@@ -71,12 +71,13 @@ static func periodic(state: MatchState, defs: Defs, u: UnitState, upos: Vector2i
 				if s.radius <= 0:
 					continue
 				for j in enemies.size():
-					if MapModel.dist2(epos[j], upos) <= s.radius * s.radius:
-						_status(enemies[j], s, burn_total, bb)
+					var d2 := MapModel.dist2(epos[j], upos)
+					if d2 <= s.radius * s.radius:
+						_status(enemies[j], s, MapModel.falloff(burn_total, d2, s.radius, defs.rules.splash_edge_bp), bb)
 						hits.append(enemies[j].id)
 			E.GLOBAL_DAMAGE:
 				var dmg := _scaled(CombatSystem.roll_damage(state, defs, u), s.mult_bp, power_bp(state, defs, u))
-				_area_damage(enemies, epos, upos, _area_radius(u, s), dmg, bb, hits)
+				_area_damage(enemies, epos, upos, _area_radius(u, s), dmg, bb, hits, defs.rules.splash_edge_bp)
 
 
 static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: SkillDef, target: int, epos: Array[Vector2i], base: int) -> void:
@@ -95,8 +96,9 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 		E.AOE_BURST:
 			var dmg := _scaled(base, s.mult_bp, p)
 			for j in enemies.size():
-				if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
-					EnemyOps.damage(enemies[j], dmg, bb)
+				var d2 := MapModel.dist2(epos[j], epos[target])
+				if d2 <= s.radius * s.radius:
+					EnemyOps.damage(enemies[j], MapModel.falloff(dmg, d2, s.radius, defs.rules.splash_edge_bp), bb)
 					hits.append(enemies[j].id)
 		E.SELF_HASTE:
 			_buff(u, SimConst.BP, s.speed_bp, s.duration_ticks)
@@ -112,12 +114,13 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 				hits.append(tgt.id)
 			else:
 				for j in enemies.size():
-					if MapModel.dist2(epos[j], epos[target]) <= s.radius * s.radius:
-						_status(enemies[j], s, total, bb)
+					var d2 := MapModel.dist2(epos[j], epos[target])
+					if d2 <= s.radius * s.radius:
+						_status(enemies[j], s, MapModel.falloff(total, d2, s.radius, defs.rules.splash_edge_bp), bb)
 						hits.append(enemies[j].id)
 		E.GLOBAL_DAMAGE:
 			var dmg := _scaled(base, s.mult_bp, p)
-			_area_damage(enemies, epos, defs.map.tile_center(u.tile), _area_radius(u, s), dmg, bb, hits)
+			_area_damage(enemies, epos, defs.map.tile_center(u.tile), _area_radius(u, s), dmg, bb, hits, defs.rules.splash_edge_bp)
 		E.CHAIN:
 			hits.append(tgt.id)
 			_chain(enemies, epos, target, base * p / SimConst.BP, s, hits, bb, defs.rules.range_max)
@@ -132,11 +135,12 @@ static func _area_radius(u: UnitState, s: SkillDef) -> int:
 	return s.radius if s.radius > 0 else u.def.attack_range
 
 
-## center에서 radius 안의 살아 있는 적 전부에게 dmg (282 §2 — 전에는 판 위 모든 적)
-static func _area_damage(enemies: Array[EnemyState], epos: Array[Vector2i], center: Vector2i, radius: int, dmg: int, bb: int, hits: Array) -> void:
+## center에서 radius 안의 살아 있는 적 전부에게 dmg (282 §2 — 전에는 판 위 모든 적). 301 §3: 멀수록 줄어듦 (끝 edge_bp)
+static func _area_damage(enemies: Array[EnemyState], epos: Array[Vector2i], center: Vector2i, radius: int, dmg: int, bb: int, hits: Array, edge_bp: int = SimConst.BP) -> void:
 	for j in enemies.size():
-		if MapModel.dist2(epos[j], center) <= radius * radius:
-			EnemyOps.damage(enemies[j], dmg, bb)
+		var d2 := MapModel.dist2(epos[j], center)
+		if d2 <= radius * radius:
+			EnemyOps.damage(enemies[j], MapModel.falloff(dmg, d2, radius, edge_bp), bb)
 			hits.append(enemies[j].id)
 
 

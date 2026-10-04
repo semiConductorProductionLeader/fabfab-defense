@@ -66,16 +66,16 @@ func test_aoe_burst_hits_radius() -> void:
 	var near := _enemy_at(4, 0)
 	var far := _enemy_at(5, 0)
 	_combat()
-	assert_eq([target.hp, near.hp, far.hp], [10000 - 500 - 500, 10000 - 500, 10000])
+	assert_eq([target.hp, near.hp, far.hp], [10000 - 500 - 500, 10000 - 333, 10000], "301: 1000/1500 떨어진 적 500 × 66.7%")
 
 
 ## 282 §2: 전체 피해는 유닛 둘레 반경(2.5칸) 안의 적만 — 전에는 판 위 모두
 func test_global_damage_hits_only_within_radius() -> void:
-	_put(TestSim.with_skill("silicon", "gaming_pc_bsod", {"interval_ticks": 1}))  # 실리콘 10, ×1.0, 반경 2500
+	_put(TestSim.with_skill("silicon", "gaming_pc_bsod", {"interval_ticks": 1, "mult_bp": 10000}))  # 실리콘 10, ×1.0, 반경 2500
 	var a := _enemy_at(1, 0)  # (3,1)에서 2.24칸 — 실리콘 사거리(2칸) 밖, 반경 안
 	var b := _enemy_at(0, 4)  # 4.24칸
 	_combat()
-	assert_eq(a.hp, 10000 - 10, "반경 안")
+	assert_eq(a.hp, 10000 - 5, "반경 안 — 301: 2236/2500 떨어져 55%")
 	assert_eq(b.hp, 10000, "반경 밖은 안 맞는다")
 
 
@@ -97,15 +97,15 @@ func test_lifesteal_pays_owner_only() -> void:
 
 
 func test_every_n_fires_on_nth_attack() -> void:
-	var u := _put(TestSim.with_skill("capacitor", "capacitor_charge"))  # 22, n=4, ×1.5
+	var u := _put(TestSim.with_skill("capacitor", "capacitor_charge"))  # 24 (301), n=4, ×1.5
 	var e := _enemy_at(3, 0)
 	for i in 3:
 		u.cooldown = 0
 		_combat()
-	assert_eq(e.hp, 10000 - 66)
+	assert_eq(e.hp, 10000 - 72)
 	u.cooldown = 0
 	_combat()
-	assert_eq(e.hp, 10000 - 88 - 33)
+	assert_eq(e.hp, 10000 - 96 - 36)
 	assert_eq(u.atk_count, 4)
 
 
@@ -160,7 +160,7 @@ func test_on_attack_stun_with_radius_hits_around_target() -> void:
 
 ## 282 §2: 연쇄가 한 번 튀는 거리는 rules.range_max(2500) 안 — 전에는 제한 없음
 func test_chain_hops_within_range_max() -> void:
-	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000}))  # 500, 5번, ×0.75
+	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000, "hops": 5, "decay_bp": 7500}))  # 500, 5번, ×0.75 (301 데이터는 3번 ×0.35)
 	var target := _enemy_at(3, 0)
 	var a := _enemy_at(1, 0)  # (3,0)에서 2칸
 	var b := _enemy_at(0, 2)  # a(1,0)에서 거리² 5 → 2.24칸

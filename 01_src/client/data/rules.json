@@ -1,8 +1,8 @@
 {
   "counter_base": 100,
   "difficulty_hp_bp": [
-    6000,
-    9000
+    3700,
+    5550
   ],
   "wave_count": 50,
   "normal_wave_time_ms": 60000,
@@ -28,6 +28,7 @@
   ],
   "bench_size": 5,
   "range_max": 2500,
+  "splash_edge_bp": 5000,
   "grade_upgrade_max": 5,
   "grade_upgrade_bp": 1000,
   "grade_upgrade_chip_costs": [
@@ -73,8 +74,8 @@
     5
   ],
   "chip_draw_cost_step_div": 2,
-  "coop_hp_bp": 14000,
-  "coop_boss_hp_bp": 19500,
+  "coop_hp_bp": 17000,
+  "coop_boss_hp_bp": 22500,
   "coop_hp_from_wave": 11,
   "chip_draw_table": [
     [

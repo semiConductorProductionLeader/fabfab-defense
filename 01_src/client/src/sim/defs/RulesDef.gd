@@ -18,6 +18,8 @@ var slot_grade_bp: Array = []
 var bench_size: int
 ## 유닛 공격 사거리·스킬 범위 상한 (밀리칸, 구현사항 282 §1). 연쇄 스킬이 튀는 거리도 이 값 안
 var range_max: int
+## 범위 피해 가장자리 배율 bp (구현사항 301 §3): 가운데 100% → 반경 끝 이 값, 거리에 비례해 줄어든다. 10000이면 줄지 않음
+var splash_edge_bp: int = SimConst.BP
 var grade_upgrade_max: int
 var grade_upgrade_bp: int
 var grade_upgrade_chip_costs: Array = []

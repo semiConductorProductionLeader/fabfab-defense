@@ -17,7 +17,7 @@ func test_unit_conversion() -> void:
 	var c: UnitDef = defs.unit_by_id["conductor"]
 	assert_eq(c.attack_type, SimConst.AttackType.PIERCE)
 	assert_eq(c.pierce_chain, 3)
-	assert_eq(c.pierce_decay_bp, 9000)
+	assert_eq(c.pierce_decay_bp, 3500)  # 301: 9000 → 3500
 
 
 func test_units_by_grade() -> void:
@@ -73,8 +73,8 @@ func test_mode_cost_steps_and_coop_hp() -> void:
 	assert_eq(defs.rules.coop_hp_from_wave, 11)
 	assert_gt(defs.rules.coop_hp_bp, 10000)
 	assert_gt(defs.rules.coop_boss_hp_bp, defs.rules.coop_hp_bp)
-	# 294 §9: 보통 적 체력 6000 (전 10000), 어려움은 보통의 1.5배 그대로
-	assert_eq(defs.rules.difficulty_hp_bp, [6000, 9000])
+	# 301: 보통 적 체력 3700 (294 §9 6000, 전 10000), 어려움은 보통의 1.5배 그대로
+	assert_eq(defs.rules.difficulty_hp_bp, [3700, 5550])
 
 
 func test_recipes() -> void:

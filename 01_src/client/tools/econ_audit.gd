@@ -6,7 +6,7 @@ extends SceneTree
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
 ##        [--ad-free] [--dia=core|legendary|core+legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
-##        [--outcome=297|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
+##        [--outcome=301|297|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
 ## --dump (295): 그날 끝 프로필(재화·유닛 레벨·카드·설비·출석·패스 프리미엄)과 요약을 JSON으로 — --dump-out이 없으면 출력에.
 ##   운영자 프리셋(서버 admin/presets.json)은 tools/gen_admin_presets.gd가 이 값으로 만든다
 ## --focus (294): 전설 하나에 몰아 키움 — 코어는 모두 그 전설에, 그 전설을 먼저 강화. 이정표 focus_lv8·10·12·14 날
@@ -15,9 +15,21 @@ extends SceneTree
 ##   유닛 30종 Lv8·전설 Lv8·Lv16 날)
 
 const DAY := 86400
-## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~8 평균, 298 §3 — 294 §9 판 값 + 전설 9레벨부터 ×1.05(297)).
+## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~16 평균, 301 §6 — 범위·관통 피해 규칙 +
+## 적 체력 3700·협동 ×1.7/보스 ×2.25). 이긴 판은 도달 50으로 센다.
 ## [등급 레벨 합(커먼~전설 다섯), 협동 평균 도달, 협동 승률 bp, 협동 빠른 처치, 혼자 평균 도달, 혼자 승률 bp, 혼자 빠른 처치]
 const OUTCOME := [
+	[5, 27.8, 0, 1.0, 27.4, 0, 1.0],
+	[11, 28.4, 0, 1.0, 28.2, 0, 1.0],
+	[21, 30.7, 0, 1.0, 30.9, 0, 1.0],
+	[42, 45.6, 0, 2.0, 42.2, 0, 1.7],
+	[52, 50.0, 6875, 2.6, 48.5, 9375, 2.5],
+	[63, 50.0, 9375, 3.0, 48.5, 9375, 2.7],
+	[74, 50.0, 10000, 3.0, 48.6, 9375, 2.9],
+	[100, 50.0, 10000, 4.6, 49.0, 9375, 4.0],
+]
+## 298 §3 표 (297 판 값, 301 전) — `--outcome=297`
+const OUTCOME_297 := [
 	[5, 28.8, 0, 1.0, 29.2, 0, 0.5],
 	[11, 30.0, 0, 1.0, 30.0, 0, 0.9],
 	[21, 31.2, 0, 1.0, 32.5, 0, 1.0],
@@ -75,7 +87,7 @@ const OUTCOME_284 := [
 
 func _init() -> void:
 	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "297", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
+			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "301", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
 			"focus": "", "buy": [], "dump": [], "dump_out": ""}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="): o["days"] = int(a.substr(7))
@@ -170,7 +182,7 @@ static func snapshot(p: Profile, meta: MetaDefs, defs: Defs, now: int, oc: Array
 
 ## --outcome 이름 → 판 결과 표
 static func _table(name: String) -> Array:
-	return {"284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A}.get(name, OUTCOME)
+	return {"284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A, "297": OUTCOME_297}.get(name, OUTCOME)
 
 
 ## 지금 레벨 합 → [도달, 승률 bp, 빠른 처치] (OUTCOME 줄 사이 선형)

@@ -35,7 +35,7 @@ static func step(state: MatchState, defs: Defs) -> void:
 			SimConst.AttackType.PIERCE:
 				_pierce(enemies, epos, ti, d, dmg, boss_bp(state, u))
 			SimConst.AttackType.AOE:
-				_aoe(enemies, epos, ti, upos, d, dmg, boss_bp(state, u))
+				_aoe(enemies, epos, ti, upos, d, dmg, boss_bp(state, u), defs.rules.splash_edge_bp)
 		state.emit(SimConst.Ev.UNIT_ATTACK, {"unit_id": u.id, "target_id": enemies[ti].id})
 		u.atk_count += 1
 		SkillSystem.on_attack(state, defs, u, ti, epos, dmg)
@@ -126,12 +126,14 @@ static func _pierce(enemies: Array[EnemyState], epos: Array[Vector2i], first: in
 
 
 ## 범위: splash_radius가 있으면 대상 중심, 없으면 자기 중심 사거리 전체.
-static func _aoe(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, upos: Vector2i, d: UnitDef, dmg: int, bb: int) -> void:
+## 301 §3: 가운데에서 멀수록 피해가 줄어든다 (반경 끝 edge_bp). 대상 중심이면 주 대상은 늘 100%
+static func _aoe(enemies: Array[EnemyState], epos: Array[Vector2i], target: int, upos: Vector2i, d: UnitDef, dmg: int, bb: int, edge_bp: int = SimConst.BP) -> void:
 	var center := upos
 	var radius := d.attack_range
 	if d.splash_radius > 0:
 		center = epos[target]
 		radius = d.splash_radius
 	for i in enemies.size():
-		if enemies[i].hp > 0 and MapModel.dist2(epos[i], center) <= radius * radius:
-			EnemyOps.damage(enemies[i], dmg, bb)
+		var d2 := MapModel.dist2(epos[i], center)
+		if enemies[i].hp > 0 and d2 <= radius * radius:
+			EnemyOps.damage(enemies[i], MapModel.falloff(dmg, d2, radius, edge_bp), bb)

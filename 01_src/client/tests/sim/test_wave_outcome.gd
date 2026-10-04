@@ -31,7 +31,7 @@ func test_enemy_hp_scales_with_wave_and_difficulty() -> void:
 	hard.init(c, TestSim.defs())
 	hard.state.wave.number = 2
 	var e := WaveSystem.spawn_enemy(hard.state, hard.defs, hard.defs.enemy_by_id["basic"], 0, 10700)
-	assert_eq(e.hp, 97)  # ceil(ceil(100 × 1.07) × 0.9) = ceil(107 × 0.9) — 어려움 9000 (294 §9)
+	assert_eq(e.hp, 60)  # ceil(ceil(100 × 1.07) × 0.555) = ceil(107 × 0.555) — 어려움 5550 (301)
 
 
 func test_normal_wave_advances_after_time_limit() -> void:

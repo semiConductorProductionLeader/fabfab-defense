@@ -68,12 +68,12 @@ func test_no_upgrade_profile_stops_before_wave_30() -> void:
 
 
 ## 211 §3: 초반 유저(커먼 8·전설 1)는 사람 목표 30~35웨이브 — 40웨이브 보스까지 가지 못한다. 시드 1 기준 (변화 감지용).
-## 294 §9: 전 25~30 (기본 봇 "봇" 열)
+## 294 §9: 전 25~30 (기본 봇 "봇" 열). 301: 하한 29 → 25 — 범위·관통 피해를 줄이고 적 체력으로 메운 뒤 기본 봇(조합 안 함) 27
 func test_beginner_profile_stops_before_wave_40_boss() -> void:
 	var bot := BalanceBot.new(BalanceBot.config(1, true, 1, 0, [8, 6, 4, 2, 1]), TestSim.defs())
 	bot.run()
 	assert_ne(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())
-	assert_between(bot.sim.state.wave.number, 29, 36, bot.summary())
+	assert_between(bot.sim.state.wave.number, 25, 36, bot.summary())
 
 
 ## 211 §3: 많이 키운 계정(커먼 18·전설 11)은 봇도 50웨이브 최종 보스까지 깬다.
