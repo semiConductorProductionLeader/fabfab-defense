@@ -1847,7 +1847,7 @@ class EconomyTest {
     static IntegrityProperties integrity(int maxHeld, double minSample, double untrusted, int trustedAfter,
             int perMinute, int invalidPerHour, int sandbox, List<String> allow) {
         return new IntegrityProperties(7 * 24 * HOUR, HOUR, maxHeld, minSample, untrusted, trustedAfter, perMinute,
-                invalidPerHour, sandbox, allow);
+                invalidPerHour, sandbox, allow, List.of(), true);
     }
 
     /** 289 §4: 지급 저장 뒤 재생 고르기가 예외를 내도 자리 보상이 남아 다시 보냄은 같은 답, 한 번만 지급 */
@@ -1880,33 +1880,120 @@ class EconomyTest {
         assertEquals(g1, gold(again), "또 지급하지 않는다");
     }
 
-    /** 289 §1: 판 버전이 서버 버전과 다르면 보류. 일꾼은 재생·시도 없이 미루고, 7일 뒤 포기(우편) */
+    /** 289 §1-2: 서버가 모르는 판 버전은 판을 시작하지 않는다 (웨이퍼를 쓰지 않음, UPDATE_REQUIRED) */
     @Test
-    void otherVersionIsHeldAndPostponed() {
-        audit = TestEcon.audit(1, 0);
+    void unknownVersionCannotStart() {
+        eco.setServerVersion("p6-999");
+        Object w0 = data(send("A", "{'id':1,'op':'mail_list'}")).get("wafers");
+        Map<String, Object> r = send("A", "{'id':2,'op':'solo_start','difficulty':1}");
+        assertEquals("UPDATE_REQUIRED", r.get("code"));
+        assertEquals(w0, data(r).get("wafers"), "웨이퍼를 쓰지 않는다");
+        assertEquals(false, eco.acceptsVersion(VERSION));
+        assertEquals(true, eco.acceptsVersion("p6-999"));
+        // 시작한 뒤 서버가 바뀌어 모르는 버전이 된 판: 보류 줄 없이 거절
+        eco.setServerVersion(null);
+        String id = soloMatch();
+        eco.setServerVersion("p6-999");
+        assertEquals("UPDATE_REQUIRED", claimed("A", id, WIN).get("code"));
+        assertNull(store.audit(id, 0));
+    }
+
+    /**
+     * 289 §1-2: 받는 이전 버전(accepted-versions) 판은 바로 지급, 재생 줄은 done(version) — 기다리는 줄·보류 수에 안 든다.
+     * 재생으로 풀 수 없으니 싼 검사가 걸리거나 의심 계정이면 줄 없이 DENIED
+     */
+    @Test
+    void acceptedOldVersionPaysWithoutReplay() {
+        audit = TestEcon.audit(1, 1);
         eco = economy(TestEcon.props());
         eco.setServerVersion("p6-999");
+        eco.setIntegrity(IntegrityProperties.defaults().withAcceptedVersions(List.of(VERSION)));
+        assertEquals(true, eco.acceptsVersion(VERSION));
         String id = soloMatch();
         long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
-        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        Map<String, Object> r = claimed("A", id, WIN);
+        assertEquals(true, r.get("ok"));
+        assertTrue(gold(r) > g0, "바로 지급");
+        assertEquals("done", store.audit(id, 0).status(), "표본 1이어도 재생하지 않는다");
         assertEquals("version", store.audit(id, 0).reason());
-        assertEquals(g0, gold(send("A", "{'id':3,'op':'mail_list'}")), "바로 주지 않는다");
-        assertEquals(1, eco.auditTick());
-        assertEquals("held", store.audit(id, 0).status());
-        assertEquals(0, store.audit(id, 0).attempts(), "시도 수를 쓰지 않는다");
-        assertEquals(now + HOUR, store.audit(id, 0).notBefore(), "1시간 뒤 (그 버전 노드가 집게)");
-        assertEquals(0, verifier.seen.size(), "재생하지 않는다");
+        assertEquals(0, store.pendingAudits());
         assertEquals(0, eco.auditTick());
+        assertEquals(0, verifier.seen.size());
+        // 확인 못 함 표시가 있어도 (풀 길이가 없으니) 보류하지 않는다
+        store.addUnverified("A", now);
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+        // 싼 검사에 걸림: 줄 없이 DENIED
+        String odd = "{'outcome':1,'wave_reached':30,'fast_boss_kills':0,'units':[[],[]]}";
+        String bad = soloMatch();
+        assertEquals("DENIED", claimed("A", bad, odd).get("code"));
+        assertNull(store.audit(bad, 0));
+        // 의심 계정: DENIED
+        store.addFlag("A", "mismatch", now);
+        String flagged = soloMatch();
+        assertEquals("DENIED", claimed("A", flagged, WIN).get("code"));
+        assertNull(store.audit(flagged, 0));
+        assertEquals(0, store.heldSince("A", 0));
+    }
+
+    /**
+     * 289 §1-2: 배포 전에 만든 줄(이전 버전)은 재생하지 않고 미룬다 (까닭 version, 기다리는 줄·보류 수에서 빠짐).
+     * 7일 뒤: 지급한 줄은 done (unverified 표시 없음), 보류 줄은 error + 우편
+     */
+    @Test
+    void rowsFromPreviousVersionArePostponedThenDropped() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String paid = soloMatch();
+        assertEquals(true, claimed("A", paid, WIN).get("ok"));
+        assertEquals("queued", store.audit(paid, 0).status());
+        store.addFlag("B", "mismatch", now);
+        String held = (String) soloStart("B").get("match_id");
+        now += HOUR;
+        assertEquals("HELD", claimed("B", held, WIN).get("code"));
+        assertEquals(2, store.pendingAudits());
+        assertEquals(1, store.heldSince("B", 0));
+        // 새 데이터로 배포: 이전 버전은 받는 목록에
+        eco.setServerVersion("p6-999");
+        eco.setIntegrity(IntegrityProperties.defaults().withAcceptedVersions(List.of(VERSION)));
+        assertEquals(2, eco.auditTick());
+        for (String id : List.of(paid, held)) {
+            assertEquals("version", store.audit(id, 0).reason());
+            assertEquals(0, store.audit(id, 0).attempts(), "시도 수를 쓰지 않는다");
+            assertEquals(now + HOUR, store.audit(id, 0).notBefore(), "1시간 뒤 (그 버전 노드가 집게)");
+        }
+        assertEquals(0, verifier.seen.size(), "재생하지 않는다");
+        assertEquals(0, store.pendingAudits(), "기다리는 줄에 안 든다");
+        assertEquals(0, store.heldSince("B", 0), "보류 수에 안 든다");
         int mails = store.recentMails(100).size();
         now += 7 * 24 * HOUR;
-        assertEquals(1, eco.auditTick());
-        assertEquals("error", store.audit(id, 0).status());
-        assertEquals("version", store.audit(id, 0).reason());
-        assertEquals(mails + 1, store.recentMails(100).size(), "확인 못 함 우편");
-        assertEquals(0, store.unverified("A"), "지급하지 않은 줄은 표시 없음");
-        // 같은 버전이면 그대로 바로 지급
-        eco.setServerVersion(VERSION);
-        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+        assertEquals(2, eco.auditTick());
+        assertEquals("done", store.audit(paid, 0).status());
+        assertEquals(0, store.unverified("A"), "정직한 이전 앱 판: 표시 없음");
+        assertEquals("error", store.audit(held, 0).status());
+        assertEquals(mails + 1, store.recentMails(100).size(), "보류 줄은 확인 못 함 우편");
+        assertEquals(0, store.heldSince("B", 0));
+    }
+
+    /** 289 리뷰: 줄 깊이 확인이 첫 auditTick부터 돈다 (Long.MIN_VALUE 넘침으로 영영 안 돌던 것) */
+    @Test
+    void queueDepthIsCheckedEveryMinute() {
+        int[] calls = {0};
+        store = new MemoryAccountStore() {
+            @Override
+            public synchronized int pendingAudits() {
+                calls[0]++;
+                return super.pendingAudits();
+            }
+        };
+        eco = economy(TestEcon.props());
+        eco.auditTick();
+        assertEquals(1, calls[0], "첫 번에 본다");
+        now += 30_000;
+        eco.auditTick();
+        assertEquals(1, calls[0], "1분 안에는 다시 보지 않는다");
+        now += 30_000;
+        eco.auditTick();
+        assertEquals(2, calls[0]);
     }
 
     /** 289 §1: 확인 못 한 지급(unverified)이 있으면 다음 보상은 보류 → 재생이 맞으면 지급하고 표시를 푼다 */
@@ -2004,7 +2091,10 @@ class EconomyTest {
                 "다음 날");
     }
 
-    /** 289 §8: 결제 요청 1분 5번, 틀린 영수증 1시간 10번 — 넘으면 스토어에 묻지 않고 RATE_LIMITED */
+    /**
+     * 289 §8: 처음 보는 거래 1분 5번, 틀린 영수증 1시간 10번 — 넘으면 스토어에 묻지 않고 RATE_LIMITED.
+     * 이미 적힌 거래 다시(dup·RECEIPT_USED)는 세지 않는다
+     */
     @Test
     void purchaseAttemptsAreRateLimited() {
         int[] asked = {0};
@@ -2014,13 +2104,21 @@ class EconomyTest {
                     : ReceiptVerifier.Verdict.ok("apple:" + receipt, "production");
         };
         eco = economy(TestEcon.props());
-        for (int i = 1; i <= 5; i++) {
+        assertEquals(true, send("A", "{'id':20,'op':'purchase','product':'diamonds_s','receipt':'r1'}").get("ok"));
+        for (int i = 0; i < 8; i++) {
+            Map<String, Object> d = send("A", "{'id':" + (21 + i) + ",'op':'purchase','product':'diamonds_s','receipt':'r1'}");
+            assertEquals(true, d.get("ok"), "앱 시작 때 다시 보냄");
+            assertEquals(true, d.get("dup"));
+            assertEquals("RECEIPT_USED",
+                    send("D", "{'id':" + (31 + i) + ",'op':'purchase','product':'diamonds_s','receipt':'r1'}").get("code"));
+        }
+        for (int i = 2; i <= 5; i++) {
             assertEquals(true, send("A", "{'id':" + i + ",'op':'purchase','product':'diamonds_s','receipt':'r" + i + "'}")
                     .get("ok"));
         }
         assertEquals("RATE_LIMITED", send("A", "{'id':6,'op':'purchase','product':'diamonds_s','receipt':'r6'}")
                 .get("code"));
-        assertEquals(5, asked[0], "스토어에 묻지 않는다");
+        assertEquals(1 + 16 + 4, asked[0], "넘은 뒤에는 스토어에 묻지 않는다");
         assertEquals(true, send("B", "{'id':7,'op':'purchase','product':'diamonds_s','receipt':'r7'}").get("ok"),
                 "계정마다");
         now += 61_000;
@@ -2037,6 +2135,38 @@ class EconomyTest {
                 .get("code"), "틀린 영수증 10번: 1시간");
         now += HOUR;
         assertEquals(true, send("C", "{'id':11,'op':'purchase','product':'diamonds_s','receipt':'ok2'}").get("ok"));
+    }
+
+    /** 289 §8: 영수증만으로 거래 키를 알면(구글·가짜) 이미 적힌 거래는 스토어에 묻지도 세지도 않는다 */
+    @Test
+    void knownReceiptsSkipStoreAndLimit() {
+        int[] asked = {0};
+        receipts = new ReceiptVerifier() {
+            @Override
+            public Verdict verify(String product, String receipt) {
+                asked[0]++;
+                return Verdict.ok("google:" + receipt, "google");
+            }
+
+            @Override
+            public String knownTxKey(String receipt) {
+                return "google:" + receipt;
+            }
+        };
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 0.05, 0.5, 5, 1, 10, 5, List.of()));
+        assertEquals(true, send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'t1'}").get("ok"));
+        assertEquals(1, asked[0]);
+        for (int i = 0; i < 5; i++) {
+            assertEquals(true, send("A", "{'id':2,'op':'purchase','product':'diamonds_s','receipt':'t1'}").get("dup"));
+            assertEquals("RECEIPT_USED", send("B", "{'id':3,'op':'purchase','product':'diamonds_s','receipt':'t1'}")
+                    .get("code"));
+        }
+        assertEquals(1, asked[0], "스토어에 묻지 않는다");
+        assertEquals("RATE_LIMITED", send("A", "{'id':4,'op':'purchase','product':'diamonds_s','receipt':'t2'}")
+                .get("code"), "처음 보는 거래는 1분 1번");
+        assertEquals(true, send("B", "{'id':5,'op':'purchase','product':'diamonds_s','receipt':'t3'}").get("ok"),
+                "B의 RECEIPT_USED는 세지 않았다");
     }
 
     /** 289 §7: 구글 결제는 지급 뒤 서버 확인 (이미 확인된 것·실패는 건너뜀). 확인 실패가 지급을 막지 않는다 */

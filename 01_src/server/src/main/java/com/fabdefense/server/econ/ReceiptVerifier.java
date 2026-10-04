@@ -41,6 +41,14 @@ public interface ReceiptVerifier {
 
     Verdict verify(String product, String receipt);
 
+    /**
+     * 289 §8: 스토어에 묻지 않고 영수증 글만으로 아는 거래 키 (구글: "google:"+sha256(토큰), 가짜: 영수증 전체). 모르면 null.
+     * 이미 적힌 거래면 확인 없이 dup·RECEIPT_USED로 답한다 (지급 없음) — 다시 보냄을 결제 횟수에 세지 않는다
+     */
+    default String knownTxKey(String receipt) {
+        return null;
+    }
+
     /** 하루 상한을 세는 결제 환경 (289 §5) */
     java.util.List<String> SANDBOX_ENVS = java.util.List.of("sandbox", "google_test");
 }

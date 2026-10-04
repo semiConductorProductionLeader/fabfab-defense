@@ -360,6 +360,10 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		if res.get("code") == "NO_WAFERS":
 			l.open_wafers()
 			return
+		# 서버가 모르는 앱 데이터 버전 (289 §1-2): 판을 시작하지 않는다
+		if res.get("code") == "UPDATE_REQUIRED":
+			l.toast.show_text(tr("UPDATE_REQUIRED"), 4.0)
+			return
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return
 	var s := _new_match_screen()

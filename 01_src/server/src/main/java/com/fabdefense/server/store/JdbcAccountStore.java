@@ -455,7 +455,9 @@ public final class JdbcAccountStore implements AccountStore {
 
     @Override
     public int heldSince(String account, long since) {
+        // 289 §1-2: 버전 때문에 재생을 못 하는 줄(reason='version')은 세지 않는다 (정직한 이전 앱 판)
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM match_audits WHERE account_id = ? AND created_at >= ? "
+                + "AND (reason IS NULL OR reason <> 'version') "
                 + "AND (status IN ('held', 'granted', 'rejected') OR (status = 'error' AND reward = '{}'))",
                 Integer.class, account, since);
         return n == null ? 0 : n;
@@ -505,7 +507,8 @@ public final class JdbcAccountStore implements AccountStore {
     @Override
     public int pendingAudits() {
         Integer n = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM match_audits WHERE status IN ('queued', 'held', 'pair_wait')", Integer.class);
+                "SELECT COUNT(*) FROM match_audits WHERE status IN ('queued', 'held', 'pair_wait') "
+                        + "AND (reason IS NULL OR reason <> 'version')", Integer.class);
         return n == null ? 0 : n;
     }
 

@@ -515,6 +515,31 @@ func test_server_solo_no_wafers_opens_overlay() -> void:
 	assert_true((app.current as LobbyScreen).wafer_overlay.visible)
 
 
+## 289 §1-2: 서버가 모르는 앱 데이터 버전 — 업데이트 안내
+func test_server_solo_update_required_toasts() -> void:
+	var lobby := _lobby()
+	var mc := _boot_meta()
+	lobby.battle_tab.solo_button.pressed.emit()
+	app.ctx.advance(0.016)
+	_reply(mc, false, {"code": "UPDATE_REQUIRED"})
+	assert_true(app.current is LobbyScreen)
+	var l := app.current as LobbyScreen
+	assert_true(l.toast.visible)
+	assert_eq(l.toast.text_label.text, tr("UPDATE_REQUIRED"))
+	assert_ne(tr("UPDATE_REQUIRED"), "UPDATE_REQUIRED", "글이 있다")
+	assert_false(l.wafer_overlay.visible)
+
+
+## 289 §1-2: 협동 매칭이 UPDATE_REQUIRED로 거절되면 매칭 창에 업데이트 안내
+func test_server_random_update_required_shows_message() -> void:
+	var lobby := _lobby()
+	lobby.battle_tab.random_button.pressed.emit()
+	_conn().push({"t": "error", "code": "UPDATE_REQUIRED"})
+	lobby.step(0.016)
+	assert_eq(lobby.matchmaking.error_label.text, tr("UPDATE_REQUIRED"))
+	assert_false(lobby.wafer_overlay.visible)
+
+
 func test_server_solo_does_not_spend_locally() -> void:
 	var r := _server_solo()
 	assert_not_null(r[0])

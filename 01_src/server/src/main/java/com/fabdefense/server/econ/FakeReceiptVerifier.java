@@ -28,4 +28,9 @@ public final class FakeReceiptVerifier implements ReceiptVerifier {
         }
         return Verdict.ok(receipt, "fake");
     }
+
+    @Override
+    public String knownTxKey(String receipt) {
+        return enabled && receipt.startsWith("fake:") && receipt.length() <= MAX_LENGTH ? receipt : null;
+    }
 }

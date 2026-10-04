@@ -35,7 +35,9 @@ public class IntegrityConfig {
     @Bean(destroyMethod = "close")
     public Applied integrityApplied(Economy economy, EconProperties econ, IntegrityProperties integrity,
             AuthProperties auth, Environment env, GoogleReceiptVerifier google) {
-        checkFakeTokens(env.acceptsProfiles(Profiles.of("prod")), auth.fakeTokens());
+        boolean prod = env.acceptsProfiles(Profiles.of("prod"));
+        checkFakeTokens(prod, auth.fakeTokens());
+        checkVersions(prod, integrity.checkVersions());
         // 데이터 파일이 없으면 시작하지 않는다 (조용히 버전 검사를 끄지 않게)
         String version = DataHash.version(Path.of(econ.dataDir()));
         ExecutorService googleAckExecutor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -44,7 +46,11 @@ public class IntegrityConfig {
                     t.setDaemon(true);
                     return t;
                 });
-        economy.setServerVersion(version);
+        if (integrity.checkVersions()) {
+            economy.setServerVersion(version);
+        } else {
+            log.warn("보상 무결성: 판 버전 검사 꺼짐 (econ.integrity.check-versions=false — 개발·테스트만)");
+        }
         economy.setIntegrity(integrity);
         if (google.ready()) {
             economy.setGoogleAck((storeId, token) -> {
@@ -59,11 +65,24 @@ public class IntegrityConfig {
                 }
             });
         }
+        for (String v : integrity.acceptedVersions()) {
+            if (!v.startsWith(Economy.VERSION_PREFIX)) {
+                log.warn("ECON_ACCEPTED_VERSIONS: '{}' 는 판 버전 모양(p6-<해시>)이 아니다", v);
+            }
+        }
+        log.info("보상 무결성: 받는 이전 앱 판 버전 {} (289 §1-2, 배포 README)", integrity.acceptedVersions());
         log.info("보상 무결성: 서버 판 버전 {}, 보류 하루 {}·표본 바닥 {}·새 계정 혼자 표본 {}, 결제 {}/분, 샌드박스 하루 {} (허용 계정 {}), "
                 + "구글 서버 확인 {}", version, integrity.maxHeldPerDay(), integrity.minSample(),
                 integrity.untrustedSample(), integrity.purchasePerMinute(), integrity.sandboxDailyLimit(),
                 integrity.sandboxAccounts().size(), google.ready() ? "켬" : "끔 (서비스 계정 없음)");
         return new Applied(version, googleAckExecutor);
+    }
+
+    /** 운영(prod)에서 판 버전 검사 끄기 금지 (289 §1) */
+    public static void checkVersions(boolean prod, boolean checkVersions) {
+        if (prod && !checkVersions) {
+            throw new IllegalStateException("prod 설정에서 econ.integrity.check-versions=false 는 쓸 수 없다");
+        }
     }
 
     /** 운영(prod)에서 가짜 로그인 토큰 금지 (289 §12, 가짜 영수증 215 §6-6과 같게) */

@@ -112,6 +112,15 @@ public final class GoogleReceiptVerifier implements ReceiptVerifier {
     }
 
     @Override
+    public String knownTxKey(String receipt) {
+        if (!receipt.startsWith(PREFIX)) {
+            return null;
+        }
+        String token = receipt.substring(PREFIX.length());
+        return TOKEN.matcher(token).matches() ? PREFIX + sha256(token) : null;
+    }
+
+    @Override
     public Verdict verify(String product, String receipt) {
         if (!receipt.startsWith(PREFIX)) {
             return Verdict.INVALID;

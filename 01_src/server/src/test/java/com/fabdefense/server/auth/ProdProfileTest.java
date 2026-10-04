@@ -23,6 +23,8 @@ class ProdProfileTest {
     EconProperties econ;
     @Autowired
     DataSourceProperties ds;
+    @Autowired
+    com.fabdefense.server.econ.IntegrityProperties integrity;
 
     @Test
     void prodTurnsOffFakesAndReadsEnv() {
@@ -70,5 +72,9 @@ class ProdProfileTest {
         assertThrows(IllegalStateException.class, () -> com.fabdefense.server.econ.IntegrityConfig.checkFakeTokens(true, true));
         com.fabdefense.server.econ.IntegrityConfig.checkFakeTokens(false, true);
         com.fabdefense.server.econ.IntegrityConfig.checkFakeTokens(true, false);
+        // 289 §1: prod에서 판 버전 검사를 끌 수 없다 (테스트 config/application.yml이 꺼도 application-prod.yml이 켠다)
+        assertTrue(integrity.checkVersions());
+        assertThrows(IllegalStateException.class, () -> com.fabdefense.server.econ.IntegrityConfig.checkVersions(true, false));
+        com.fabdefense.server.econ.IntegrityConfig.checkVersions(false, false);
     }
 }

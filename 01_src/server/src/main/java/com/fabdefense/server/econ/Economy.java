@@ -94,7 +94,9 @@ public final class Economy {
     private final PurchaseLimiter purchaseLimiter = new PurchaseLimiter();
     /** 구글 결제 서버 확인 (storeId, 구매 토큰) — 잠금 밖, 실패는 로그만 (289 §7) */
     private volatile BiConsumer<String, String> googleAck;
-    private volatile long lastDepthCheckMs = Long.MIN_VALUE;
+    /** 0 = 아직 안 봄 (Long.MIN_VALUE는 now − 값이 넘쳐 음수가 되어 영영 보지 않았다, 289 리뷰) */
+    private volatile long lastDepthCheckMs;
+    private volatile boolean depthChecked;
     static final long DEPTH_CHECK_MS = 60_000;
 
     public void setServerVersion(String version) {
@@ -103,6 +105,23 @@ public final class Economy {
 
     public String serverVersion() {
         return serverVersion;
+    }
+
+    /** 판 버전 (289 §1-2): 서버 데이터와 같음 / 받는 이전 버전 (지급만, 재생 안 함) / 모름 (판 시작 거절) */
+    enum VersionKind { CURRENT, ACCEPTED, UNKNOWN }
+
+    VersionKind versionKind(String version) {
+        String sv = serverVersion;
+        if (sv == null || sv.equals(version)) {
+            return VersionKind.CURRENT; // 버전 검사를 걸지 않은 서버 (테스트·데이터 없음)는 모두 현재로
+        }
+        return version != null && integrity.acceptedVersions().contains(version) ? VersionKind.ACCEPTED
+                : VersionKind.UNKNOWN;
+    }
+
+    /** 이 앱 판 버전으로 판을 시작할 수 있나 (289 §1-2). 협동은 Lobby가 매칭 전에 묻는다 */
+    public boolean acceptsVersion(String version) {
+        return versionKind(version) != VersionKind.UNKNOWN;
     }
 
     public void setIntegrity(IntegrityProperties p) {
@@ -386,13 +405,30 @@ public final class Economy {
     private Map<String, Object> purchaseOp(String account, MetaOp op, long now) {
         long ms = nowMs.getAsLong();
         IntegrityProperties ip = integrity;
-        if (!purchaseLimiter.allow(account, ms, ip.purchasePerMinute(), ip.invalidPerHour())) {
+        // 289 §8 (리뷰 고침): 이미 적힌 거래(앱 시작 때 미처리 결제 다시 보냄·dup·RECEIPT_USED)는 세지 않는다.
+        // 영수증만으로 거래 키를 알 수 있으면(구글·가짜) 스토어에 묻지도 않는다 — 지급이 없는 답(dup·RECEIPT_USED)뿐이다.
+        // 세는 것: 처음 보는 거래로 스토어 확인을 부른 시도 (분당), 그중 틀린 영수증 (시간당)
+        String pre = receipts.knownTxKey(op.receipt());
+        if (pre != null && store.purchaseAccount(pre) != null) {
+            return locked(account, op.id(), p -> {
+                String owner = store.purchaseAccount(pre);
+                if (owner == null) {
+                    return Outcome.fail("VERIFY_UNAVAILABLE"); // 그사이 줄이 없어졌다: 확인 없이 지급하지 않는다 (앱이 다시 보낸다)
+                }
+                return owner.equals(account) ? Outcome.same(Map.of("items", List.of(), "dup", true))
+                        : Outcome.fail("RECEIPT_USED");
+            });
+        }
+        if (purchaseLimiter.blocked(account, ms, ip.purchasePerMinute(), ip.invalidPerHour())) {
             log.warn("purchase rate limited: account {}", account);
             return locked(account, op.id(), p -> Outcome.fail("RATE_LIMITED"));
         }
         ReceiptVerifier.Verdict v = receipts.verify(op.name(), op.receipt());
         if (v.status() == ReceiptVerifier.Status.INVALID) {
             purchaseLimiter.invalid(account, ms);
+            purchaseLimiter.count(account, ms);
+        } else if (v.status() == ReceiptVerifier.Status.OK && store.purchaseAccount(v.txKey()) == null) {
+            purchaseLimiter.count(account, ms);
         }
         Map<String, Object> reply = locked(account, op.id(), p -> purchase(account, p, op.name(), v, now));
         BiConsumer<String, String> ack = googleAck;
@@ -440,6 +476,11 @@ public final class Economy {
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
     private Outcome soloStart(String account, String version, ProfileDoc p, int difficulty, boolean tutorial, long now) {
+        if (!acceptsVersion(version)) {
+            // 289 §1-2: 서버가 모르는 데이터 버전 — 판 결과를 확인할 수 없다. 웨이퍼를 쓰기 전에 거절
+            log.info("solo_start refused: account {} version {} (server {})", account, version, serverVersion);
+            return Outcome.fail("UPDATE_REQUIRED");
+        }
         if (!MetaRules.waferSpend(p, data, now)) {
             return Outcome.fail("NO_WAFERS"); // 119 §3: 장부에 넣지 않는다
         }
@@ -565,19 +606,27 @@ public final class Economy {
                 paired(e.id, 1 - seat);
             }
         }
-        // 289 §1: 기기가 적은 판 버전이 이 서버 버전과 다르면 (재생할 수 없다) 바로 주지 않는다
-        String sv = serverVersion;
-        if (reason == null && sv != null && !sv.equals(e.version)) {
-            reason = "version";
+        // 289 §1-2: 판 버전. 받는 이전 버전은 재생할 수 없다 (서버에 그 데이터가 없다) — 보류 줄은 풀 길이 없으므로 만들지 않는다
+        VersionKind vk = versionKind(e.version);
+        if (vk == VersionKind.UNKNOWN) {
+            // 판 시작에서 거절한다 — 여기 오면 설정이 그 사이 바뀌었다
+            log.warn("match {} seat {} result from unknown version {}", e.id, seat, e.version);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("UPDATE_REQUIRED")), null, false);
         }
+        boolean oldVersion = vk == VersionKind.ACCEPTED;
         if (reason == null && store.flagCount(account) > 0) {
             reason = "flagged";
         }
-        if (reason == null && store.unverified(account) > 0) {
+        if (oldVersion && reason != null) {
+            // 싼 검사·짝 어긋남·의심 계정: 재생으로 풀 수 없으니 줄 없이 거절 (앱을 올리면 다시 받는다)
+            log.warn("match {} seat {} denied ({}): version {} cannot be replayed", e.id, seat, reason, e.version);
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("DENIED")), null, false);
+        }
+        if (reason == null && !oldVersion && store.unverified(account) > 0) {
             reason = "unverified"; // 289 §1: 지급했지만 확인하지 못한 줄이 있다
         }
         long now = nowMs.getAsLong();
-        if (reason == null && store.auditsSince(account, dayStartMs(now)) >= audit.dailyLimit()) {
+        if (reason == null && !oldVersion && store.auditsSince(account, dayStartMs(now)) >= audit.dailyLimit()) {
             reason = "daily_limit";
         }
         String claimJson = JSON.writeValueAsString(auditContext(e, cl, forfeit));
@@ -612,7 +661,10 @@ public final class Economy {
             String status;
             String why;
             long notBefore = now;
-            if (e.friend) {
+            if (oldVersion) {
+                status = "done"; // 289 §1-2: 이전 버전 — 재생할 수 없다 (기다리는 줄에 넣지 않는다)
+                why = "version";
+            } else if (e.friend) {
                 status = "queued";
                 why = "friend";
             } else if (!e.solo && pair == Pair.NONE && peek(e, seat) == null) {
@@ -849,7 +901,8 @@ public final class Economy {
     public int auditTick() {
         long now = nowMs.getAsLong();
         int started = 0;
-        if (now - lastDepthCheckMs >= DEPTH_CHECK_MS) {
+        if (!depthChecked || now - lastDepthCheckMs >= DEPTH_CHECK_MS) {
+            depthChecked = true;
             lastDepthCheckMs = now;
             int depth = store.pendingAudits();
             if (depth >= audit.maxPending()) {
@@ -918,12 +971,21 @@ public final class Economy {
         JsonNode ctx = JSON.readTree(a.claim());
         String sv = serverVersion;
         if (sv != null && !sv.equals(ctx.path("version").asString(""))) {
-            // 289 §1: 이 노드 버전으로는 재생할 수 없다 — 시도 수를 쓰지 않고 미룬다 (그 버전 노드가 집게). 너무 오래면 포기
+            // 289 §1-2: 이 노드 버전으로는 재생할 수 없다 (배포 전에 만든 줄, 여러 노드를 차례로 올리는 사이).
+            // 시도 수를 쓰지 않고 미룬다 (그 버전 노드가 집게). 까닭을 "version"으로 — 기다리는 줄 수·하루 보류 수에서 빠진다.
+            // 너무 오래면: 지급한 줄은 done (정직한 이전 앱 판 — unverified 표시 없음), 보류 줄은 error + 우편
             long now = nowMs.getAsLong();
             if (now - a.createdAt() >= integrity.versionHoldMs()) {
-                markError(a, "version", a.attempts());
+                if (a.status().equals("held")) {
+                    markError(a, "version", a.attempts());
+                } else if (store.updateAudit(a.matchId(), a.seat(), a.status(), "done", "version", null, a.attempts(),
+                        a.notBefore(), true, now)) {
+                    log.info("audit {} seat {} skipped: version {} not replayable", a.matchId(), a.seat(),
+                            ctx.path("version").asString(""));
+                    auditClients.remove(auditKey(a.matchId(), a.seat()));
+                }
             } else {
-                store.updateAudit(a.matchId(), a.seat(), a.status(), a.status(), a.reason(), null, a.attempts(),
+                store.updateAudit(a.matchId(), a.seat(), a.status(), a.status(), "version", null, a.attempts(),
                         now + integrity.versionRetryMs(), false, now);
             }
             return;

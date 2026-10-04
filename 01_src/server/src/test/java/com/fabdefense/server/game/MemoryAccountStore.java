@@ -376,6 +376,7 @@ public class MemoryAccountStore implements AccountStore {
     @Override
     public synchronized int heldSince(String account, long since) {
         return (int) audits.values().stream().filter(a -> a.account().equals(account) && a.createdAt() >= since
+                && !"version".equals(a.reason())
                 && (List.of("held", "granted", "rejected").contains(a.status())
                         || (a.status().equals("error") && a.reward().equals("{}")))).count();
     }
@@ -410,7 +411,8 @@ public class MemoryAccountStore implements AccountStore {
 
     @Override
     public synchronized int pendingAudits() {
-        return (int) audits.values().stream().filter(a -> AUDIT_DUE.contains(a.status())).count();
+        return (int) audits.values().stream()
+                .filter(a -> AUDIT_DUE.contains(a.status()) && !"version".equals(a.reason())).count();
     }
 
     @Override
