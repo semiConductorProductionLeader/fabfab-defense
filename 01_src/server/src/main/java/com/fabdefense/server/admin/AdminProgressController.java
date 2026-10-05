@@ -131,6 +131,8 @@ public class AdminProgressController {
         if (denied != null) {
             return denied;
         }
+        String noted = withPreset ? "progress.preset" : "progress.reset";
+        AdminActions.note(req, noted, id, "");
         if (!AdminAccountController.validId(id)) {
             return ResponseEntity.badRequest().body(Map.of("error", "id"));
         }
@@ -151,6 +153,7 @@ public class AdminProgressController {
         if (withPreset) {
             JsonNode name = body.get("preset");
             preset = name != null && name.isString() ? presets.get(name.asString()) : null;
+            AdminActions.note(req, noted, id, name != null && name.isString() ? name.asString() : "");
             if (preset == null) {
                 return ResponseEntity.badRequest().body(Map.of("error", "preset"));
             }

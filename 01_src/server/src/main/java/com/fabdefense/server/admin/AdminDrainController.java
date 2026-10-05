@@ -31,6 +31,7 @@ public class AdminDrainController {
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> start(HttpServletRequest req) {
+        AdminActions.note(req, "drain.start", "", "");
         ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         return denied != null ? denied : ResponseEntity.ok(body(lobby.startDrain(resultWindowMs)));
     }
@@ -43,6 +44,7 @@ public class AdminDrainController {
 
     @DeleteMapping
     public ResponseEntity<Map<String, Object>> stop(HttpServletRequest req) {
+        AdminActions.note(req, "drain.stop", "", "");
         ResponseEntity<Map<String, Object>> denied = guard.deny(req);
         return denied != null ? denied : ResponseEntity.ok(body(lobby.stopDrain(resultWindowMs)));
     }

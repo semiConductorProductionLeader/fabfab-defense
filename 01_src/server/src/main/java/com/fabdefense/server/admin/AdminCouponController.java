@@ -94,6 +94,7 @@ public class AdminCouponController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "coupon.create", "", "");
         JsonNode b = body(req);
         if (b == null) {
             return err(HttpStatus.BAD_REQUEST, "json");
@@ -141,6 +142,10 @@ public class AdminCouponController {
         if (maxUses == null || maxUses > MAX_USES) {
             return err(HttpStatus.BAD_REQUEST, "max_uses");
         }
+        String limits = "starts=" + starts + ", ends=" + ends + ", max_uses=" + maxUses
+                + (memo.isEmpty() ? "" : ", memo=" + memo);
+        AdminActions.note(req, "coupon.create", code == null ? "(auto)" : code,
+                "items=" + AdminActions.items(items) + ", " + limits);
         long id = 0;
         if (code != null) {
             id = store.create(code, memo, items, starts, ends, maxUses.intValue(), now);
@@ -156,6 +161,7 @@ public class AdminCouponController {
                 return err(HttpStatus.CONFLICT, "code exists");
             }
         }
+        AdminActions.note(req, "coupon.create", code, "c" + id + ", items=" + AdminActions.items(items) + ", " + limits);
         log.info("admin coupon c{} created ({})", id, code);
         return ResponseEntity.ok(Map.of("id", "c" + id, "code", code));
     }
@@ -166,6 +172,7 @@ public class AdminCouponController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "coupon.active", id, "");
         long n;
         try {
             n = Long.parseLong(id.startsWith("c") ? id.substring(1) : id);
@@ -177,6 +184,7 @@ public class AdminCouponController {
             return err(HttpStatus.BAD_REQUEST, "active");
         }
         boolean on = b.get("active").asBoolean();
+        AdminActions.note(req, "coupon.active", id, "active=" + on);
         if (!store.setActive(n, on)) {
             return err(HttpStatus.NOT_FOUND, "no such coupon");
         }

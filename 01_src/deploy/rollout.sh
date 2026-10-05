@@ -42,6 +42,10 @@ done
 for v in NODE_DIR GATEWAY_DIR; do
   [[ "${!v}" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "$v 모양이 틀림" >&2; exit 2; }
 done
+# 305 §5: 이 기계의 비밀 파일이 남에게 읽히면 경고만 (값은 읽지 않는다)
+# shellcheck source=backup_lib.sh
+. "$HERE/backup_lib.sh"
+bk_warn_perm "${SSH_KEY:-}" "$HOME/.config/fabfab/backup.key"
 
 WORK=$(mktemp -d)
 CUR_NODE=""
@@ -206,20 +210,24 @@ rollout_node() {
   local id=$1
   echo "== 노드 $id: $IMAGE"
   put_on "$id" "$NODE_DIR" "$HERE/node/compose.yaml" "$HERE/node/node.env.example" "$HERE/node/drain.sh" \
-    "$HERE/backup.sh" "$HERE/switch_db.sh"
-  local NID="$id" SKIP="${SKIP_PULL:-}" PRUNE="" NO_DRAIN="${NO_DRAIN:-}" DT
+    "$HERE/backup.sh" "$HERE/switch_db.sh" "$HERE/backup_lib.sh" "$HERE/restore.sh" "$HERE/node/backup.env.example" \
+    "$HERE/node/secure_node.sh"
+  local NID="$id" SKIP="${SKIP_PULL:-}" PRUNE="" NO_DRAIN="${NO_DRAIN:-}" DT SECURE_ARG=""
   [ -z "$LOCAL_ROOT" ] && PRUNE=1
+  [ -n "$LOCAL_ROOT" ] && SECURE_ARG=--local
   DT=$(drain_budget "$2")
   echo "  판을 기다리는 최대 ${DT}초"
   CUR_NODE="$id"
-  run_on "$id" "$NODE_DIR" "$(vars NID IMAGE SKIP PRUNE NO_DRAIN DT DRAIN_GRACE READY_TIMEOUT GHCR_PULL_USER GHCR_PULL_TOKEN)
+  run_on "$id" "$NODE_DIR" "$(vars NID IMAGE SKIP PRUNE NO_DRAIN DT DRAIN_GRACE READY_TIMEOUT GHCR_PULL_USER GHCR_PULL_TOKEN SECURE_ARG)
 set -euo pipefail
 umask 077
-chmod +x drain.sh
+chmod +x drain.sh backup.sh restore.sh switch_db.sh secure_node.sh
 [ -f .env ] || { echo \"노드 \$NID: .env가 없다 (node.env.example로 만든다)\" >&2; exit 1; }
 grep -q '^ADMIN_TOKEN=..*' .env || { echo \"노드 \$NID: .env의 ADMIN_TOKEN이 비었다 — 드레인할 수 없다\" >&2; exit 1; }
 got=\$(sed -n 's/^NODE_ID=//p' .env | tail -1)
 [ \"\$got\" = \"\$NID\" ] || { echo \"노드 \$NID: .env의 NODE_ID(\$got)가 다르다\" >&2; exit 1; }
+# 305 §5: 비밀 파일 권한·백업 cron·운영자 토큰 길이 (서비스는 다시 시작하지 않는다)
+./secure_node.sh \$SECURE_ARG || echo \"  경고: 노드 \$NID secure_node.sh 실패 — 배포는 계속\" >&2
 # 287 §5: 4GB 노드인데 SERVER_MEM_LIMIT가 없으면 서버가 기본 1200m에 묶인다 — 멈추지 않고 경고만
 memkb=\$(sed -n 's/^MemTotal: *\\([0-9]*\\).*/\\1/p' /proc/meminfo 2>/dev/null || true)
 if [ \"\${memkb:-0}\" -ge 3670016 ] && ! grep -q '^SERVER_MEM_LIMIT=' .env; then

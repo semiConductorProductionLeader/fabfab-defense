@@ -17,7 +17,7 @@ COMPOSE_PROFILES=local-db
 DB_URL=jdbc:postgresql://db:5432/fabdefense
 DB_USER=fab
 DB_PASSWORD=check-$(openssl rand -hex 8)
-ADMIN_TOKEN=check-$(openssl rand -hex 8)
+ADMIN_TOKEN=check-$(openssl rand -hex 20)
 IAP_GOOGLE_TEST_PURCHASES=true
 EOV
 DC=(docker compose -p fabcheck --env-file "$ENVF" -f compose.prod.yaml -f compose.check.yaml)

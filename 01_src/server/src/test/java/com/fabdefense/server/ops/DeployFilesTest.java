@@ -237,7 +237,7 @@ class DeployFilesTest {
         assertTrue(sw.contains("to_regclass('public.accounts')"), "서버가 빈 DB에 표를 만들었나");
         assertFalse(sw.contains("pg_restore") || sw.contains("pg_dump"), "데이터는 옮기지 않는다 (276 §0)");
         assertTrue(read(DEPLOY.resolve("rollout.sh")).contains("\"$HERE/switch_db.sh\""), "배포가 노드 폴더에 올린다");
-        assertTrue(backup.contains("url=$(val DB_URL)"), "백업할 DB는 DB_URL로 고른다 (컨테이너가 있는지가 아니라)");
+        assertTrue(backup.contains("url=$(bk_file_val DB_URL .env)"), "백업할 DB는 DB_URL로 고른다 (컨테이너가 있는지가 아니라)");
         String env = read(DEPLOY.resolve("node/node.env.example"));
         assertTrue(env.contains("NEW_DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require"));
         assertTrue(env.contains("#  DB_URL=jdbc:postgresql://<엔드포인트>:5432/fabdefense?sslmode=require"));
@@ -284,6 +284,91 @@ class DeployFilesTest {
         assertEquals(6, seen);
         String docker = read(DEPLOY.resolve("Dockerfile"));
         assertTrue(docker.contains("JAVA_TOOL_OPTIONS=\"-XX:MaxRAMPercentage=50 -XX:+ExitOnOutOfMemoryError\""));
+    }
+
+    /** 305 §1·§4: 액션은 커밋 SHA로, Godot zip은 sha256으로, 베이스 이미지는 digest로 고정 */
+    @Test
+    void supplyChainIsPinned() throws Exception {
+        Pattern uses = Pattern.compile("uses:\\s*(\\S+)(.*)");
+        int actions = 0;
+        for (String wf : List.of("ci.yml", "deploy.yml")) {
+            String text = read(ROOT.resolve(".github/workflows/" + wf));
+            Matcher m = uses.matcher(text);
+            while (m.find()) {
+                if (m.group(1).startsWith("./")) {
+                    continue;
+                }
+                assertTrue(m.group(1).matches("[\\w.-]+/[\\w./-]+@[0-9a-f]{40}"), wf + " SHA로 고정: " + m.group(1));
+                assertTrue(m.group(2).matches("\\s*# v[0-9.]+"), wf + " 버전 주석: " + m.group());
+                actions++;
+            }
+            int checkouts = text.split("actions/checkout@", -1).length - 1;
+            int noCreds = text.split("persist-credentials: false", -1).length - 1;
+            assertEquals(checkouts, noCreds, wf + " checkout은 토큰을 남기지 않는다");
+        }
+        assertTrue(actions >= 8);
+        String ci = read(ROOT.resolve(".github/workflows/ci.yml"));
+        assertTrue(ci.matches("(?s).*GODOT_SHA256: \"[0-9a-f]{64}\".*"));
+        assertEquals(ci.split("curl -fsSL", -1).length - 1, ci.split("sha256sum -c -", -1).length - 1,
+                "받은 Godot zip은 모두 sha256 확인");
+        String docker = read(DEPLOY.resolve("Dockerfile"));
+        for (String line : docker.split("\n")) {
+            if (line.startsWith("FROM ")) {
+                assertTrue(line.matches("FROM \\S+@sha256:[0-9a-f]{64}( AS \\w+)?"), line);
+            }
+        }
+        assertTrue(docker.contains("ARG GODOT_SHA256_X86_64=") && docker.contains("ARG GODOT_SHA256_ARM64="));
+        assertTrue(docker.contains("sha256sum -c"));
+        for (String f : List.of("node/compose.yaml", "gateway/compose.yaml", "compose.prod.yaml")) {
+            for (String line : read(DEPLOY.resolve(f)).split("\n")) {
+                String t = line.trim();
+                // 받아 오는 이미지만 (태그가 있는 것). ${SERVER_IMAGE}·여기서 빌드한 fabdefense-server는 뺀다
+                if (t.startsWith("image:") && !t.contains("${") && t.indexOf(':', 6) > 0) {
+                    assertTrue(t.matches("image: \\S+@sha256:[0-9a-f]{64}.*"), f + " " + t);
+                }
+            }
+        }
+        assertTrue(read(ROOT.resolve("01_src/server/gradle/wrapper/gradle-wrapper.properties"))
+                .matches("(?s).*distributionSha256Sum=[0-9a-f]{64}.*"));
+    }
+
+    /** 305 §2·§5: 백업은 암호화해 버킷에, 키는 backup.env, 되살리기 스크립트, 노드 권한 정리 */
+    @Test
+    void backupIsEncryptedOffsiteAndNodeIsLockedDown() throws Exception {
+        String backup = read(DEPLOY.resolve("backup.sh"));
+        String lib = read(DEPLOY.resolve("backup_lib.sh"));
+        String restore = read(DEPLOY.resolve("restore.sh"));
+        String secure = read(DEPLOY.resolve("node/secure_node.sh"));
+        String roll = read(DEPLOY.resolve("rollout.sh"));
+        for (String f : List.of("backup.sh", "restore.sh", "backup_check.sh", "node/secure_node.sh")) {
+            assertTrue(Files.isExecutable(DEPLOY.resolve(f)), f);
+        }
+        assertTrue(backup.contains("umask 077") && restore.contains("umask 077"));
+        assertTrue(backup.contains("BACKUP_AGE_RECIPIENT"), "버킷에는 암호문만");
+        assertTrue(backup.contains("평문은 올리지 않는다"));
+        assertTrue(lib.contains("-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY"), "키는 이름만 docker에 넘긴다");
+        assertTrue(lib.contains("amazon/aws-cli:") && lib.contains("@sha256:"));
+        for (String sh : List.of(backup, lib, restore, secure)) {
+            assertFalse(sh.contains("set -x"));
+            for (String line : sh.split("\n")) {
+                String t = line.trim();
+                if (t.startsWith("echo ") || t.startsWith("log ") || t.startsWith("die ")) {
+                    assertFalse(t.contains("SECRET_ACCESS_KEY") || t.contains("$AWS_"), "키를 화면에 쓰지 않는다: " + line);
+                }
+            }
+        }
+        assertTrue(restore.contains("--network none"), "scratch DB는 포트·네트워크 없이");
+        assertTrue(restore.contains("서버가 돌고 있다"), "컨테이너 덮어쓰기는 서버를 멈춘 뒤");
+        assertTrue(secure.contains("chmod 600") && secure.contains("chmod 2750") && secure.contains("# fab-backup"));
+        assertTrue(secure.contains("-lt 32"), "운영자 토큰 길이 경고");
+        for (String f : List.of("backup_lib.sh", "restore.sh", "node/backup.env.example", "node/secure_node.sh")) {
+            assertTrue(roll.contains("\"$HERE/" + f + "\""), "배포가 노드 폴더에 올린다: " + f);
+        }
+        assertTrue(roll.contains("./secure_node.sh"));
+        String env = read(DEPLOY.resolve("node/backup.env.example"));
+        assertTrue(env.contains("\nBACKUP_S3_SECRET_ACCESS_KEY=\n") && env.contains("\nBACKUP_AGE_RECIPIENT=\n"));
+        String nodeEnv = read(DEPLOY.resolve("node/node.env.example"));
+        assertFalse(nodeEnv.contains("BACKUP_S3_SECRET_ACCESS_KEY"), "버킷 키는 서버 컨테이너 환경(.env)에 두지 않는다");
     }
 
     /** 287 §5-2: 운영 설정은 X-Forwarded-*를 믿지 않는다 (AdminGuard 루프백 검사·IP 제한) */

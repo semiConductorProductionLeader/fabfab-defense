@@ -37,6 +37,7 @@ public class AdminAccountController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "account.delete", id, "");
         if (!validId(id)) {
             return ResponseEntity.badRequest().body(Map.of("error", "id"));
         }

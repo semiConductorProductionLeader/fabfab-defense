@@ -75,7 +75,9 @@ chmod 600 .env
 - `SERVER_IMAGE`는 비워 두거나 예시 그대로 — 첫 배포가 채운다
 - `ADMIN_PORT=8081` — 운영자 페이지용 관리 포트 (258, 이 기계 `127.0.0.1`에만 공개). 없어도 8081
 - **`SERVER_MEM_LIMIT`**: 2GB 노드는 비워 둔다(기본 1200m). **4GB 노드는 `SERVER_MEM_LIMIT=3200m`** (287 §5)
-- `secrets/`: 구글 결제 서비스 계정 JSON·애플 로그인 키 `apple_signin.p8` (맥에서 `scp -J` 로 보낸다, `chmod 644` — 서버는 uid 10001로 돈다)
+- `secrets/`: 구글 결제 서비스 계정 JSON·애플 로그인 키 `apple_signin.p8` (맥에서 `scp -J` 로 보낸다). 권한은 배포가 맞춘다 (305 §5, `secure_node.sh`): 폴더 `2750`·파일 `640`, 무리 `10001`(서버 컨테이너 사용자 — 읽을 수 있어야 한다, `sudo -n`으로 바꾼다). 손으로: `sudo chgrp -R 10001 secrets && sudo chmod 2750 secrets && chmod 640 secrets/*`. 남(other)은 읽지 못한다.
+- `ADMIN_TOKEN`은 **32자 이상** (305 §6 — 짧으면 서버가 관리 포트(운영자 페이지)를 열지 않고 로그에 `관리 포트 끔: ADMIN_TOKEN이 n자`). 드레인(8080)은 그대로 된다.
+- 배포마다 `secure_node.sh`가 `.env`·`.env.*`·`backup.env` `600`, `backups/` `700`(파일 `600`), `secrets/`를 위처럼 맞추고 백업 cron(§1-8)을 맞춘다. 서비스는 다시 시작하지 않는다.
 - 노드 폴더의 `compose.yaml`은 배포가 올린다.
 
 ### 1-7. 게이트웨이 준비
@@ -85,9 +87,34 @@ mkdir -p ~/fab/gateway && printf 'DOMAIN=api.<도메인>\n' > ~/fab/gateway/.env
 ```
 나머지(`compose.yaml`·`Caddyfile`·`gen_nodes.sh`·`nodes.caddy`·`NODES=` 줄)는 배포가 만든다.
 
+### 1-8. 기계 밖 암호화 백업 (305 §2 — 한 번, 맥에서)
+Lightsail 버킷(서울, `small_1_0` 월 $1, 비공개) + 그 버킷에만 쓰는 접근 키 + age 키. 값은 화면에 띄우지 않고 노드 `backup.env`로 바로 보낸다.
+**`.env`가 아니라 `backup.env`인 까닭:** `.env`의 줄은 모두 서버 컨테이너 환경 변수가 된다 — 버킷 키를 서버에 두지 않는다.
+```bash
+export AWS_PROFILE=fab AWS_REGION=ap-northeast-2
+B=fabfab-db-backups-$(openssl rand -hex 3)
+aws lightsail create-bucket --bucket-name "$B" --bundle-id small_1_0 >/dev/null
+# 접근 키: 비밀 키는 이때 한 번만 나온다 — 화면 대신 노드 backup.env로
+aws lightsail create-bucket-access-key --bucket-name "$B" --output json \
+  | python3 -c 'import json,sys; k=json.load(sys.stdin)["accessKey"]; print("BACKUP_S3_ACCESS_KEY_ID="+k["accessKeyId"]); print("BACKUP_S3_SECRET_ACCESS_KEY="+k["secretAccessKey"])' \
+  | ssh -F ~/.ssh/fab_config fab-n1 'umask 077; cat >> ~/fab/node/backup.env'
+# age 키: 개인키는 맥에만 (+ 오프라인 사본), 노드에는 공개키만
+AGE=$(cd 01_src/deploy && . ./backup_lib.sh && bk_age)
+umask 077; mkdir -p ~/.config/fabfab; "$(dirname "$AGE")/age-keygen" -o ~/.config/fabfab/backup.key 2>/dev/null
+printf 'BACKUP_S3_BUCKET=%s\nBACKUP_S3_REGION=ap-northeast-2\nBACKUP_AGE_RECIPIENT=%s\nBACKUP_SCHEDULE=15 19 * * *\n' \
+  "$B" "$("$(dirname "$AGE")/age-keygen" -y ~/.config/fabfab/backup.key)" \
+  | ssh -F ~/.ssh/fab_config fab-n1 'umask 077; cat >> ~/fab/node/backup.env'
+ssh -F ~/.ssh/fab_config fab-n1 'cut -d= -f1 ~/fab/node/backup.env'    # 이름만 본다
+```
+- **`~/.config/fabfab/backup.key`는 오프라인에도 한 벌** (암호 관리자·USB 등). 이것을 잃으면 버킷의 백업을 아무도 풀 수 없다. 노드에는 두지 않는다.
+- 다음 배포가 `secure_node.sh`로 crontab을 `BACKUP_SCHEDULE` 한 줄(`… ./backup.sh … # fab-backup`)로 맞춘다 (19:15 UTC = 한국 04:15). 노드가 여럿이면 `BACKUP_SCHEDULE`은 한 노드의 `backup.env`에만.
+- 버킷 보관: 매일 `daily/` 14개, 주마다(그 ISO 주 첫 백업) `weekly/` 8개 (`BACKUP_KEEP_DAILY`·`BACKUP_KEEP_WEEKLY`). 노드 로컬 `backups/`는 평문 덤프 7개 (`KEEP`).
+- 접근 키를 바꾸려면: 콘솔 → 스토리지 → 버킷 → 권한 → 접근 키 (둘까지) — 새 키를 위처럼 넣고 `backup.env`의 옛 두 줄을 지운 뒤 옛 키를 지운다.
+- 맥에서 미리 시험: `01_src/deploy/backup_check.sh` (도커 — 가짜 S3·일회용 DB, 2~3분).
+
 ## 2. GitHub 저장소 (비공개)
 1. 비공개 저장소를 만들고 이 저장소를 올린다 (`01_src/signing/`·`.env`·`*.p8`은 `.gitignore`로 빠진다 — 올리기 전에 `git status`로 한 번 더 본다).
-2. **Settings → Environments → New environment `production`**. (선택) Required reviewers에 나를 넣으면 배포 전 승인을 받는다. Deployment branches는 `main`만.
+2. **Settings → Environments → New environment `production`**. Deployment branches는 `main`만. **Required reviewers·대기 시간은 두지 않는다** (305 §1 — 혼자 운영하며 `main` 푸시가 곧 배포 승인이다. 바뀌면 그때 켠다).
 3. **Settings → Secrets and variables → Actions** (환경 `production`의 비밀값으로 넣는다):
 
 | 이름 | 값 |
@@ -102,6 +129,14 @@ mkdir -p ~/fab/gateway && printf 'DOMAIN=api.<도메인>\n' > ~/fab/gateway/.env
 - `ADMIN_TOKEN`·DB 비밀번호는 **GitHub에 두지 않는다** (노드 `.env`에만).
 - `DEPLOY_GATEWAY`·`DEPLOY_NODES`가 없으면 배포 단계는 건너뛰고 이미지만 올린다 — 인스턴스를 만들기 전 푸시도 초록.
 4. **Settings → Actions → General → Workflow permissions**: 기본(읽기)이면 된다. 이미지 올리기는 워크플로가 `packages: write`를 스스로 받는다.
+
+### 2-5. 고정 값 올리기 (305 §1·§4)
+액션·이미지·내려받는 파일은 바뀌지 않는 값으로 고정했다 (태그는 바뀔 수 있다). 올릴 때는 새 값을 재서 같은 커밋에 바꾼다 — `DeployFilesTest.supplyChainIsPinned`가 모양을 본다.
+- **액션** (`.github/workflows/*.yml`, `uses: 소유자/이름@<커밋 40자> # vX.Y.Z`): `gh api repos/<소유자>/<이름>/commits/<태그> --jq .sha` (태그가 가리키는 커밋).
+- **이미지** (`Dockerfile`의 `FROM`, compose 셋의 `postgres`·`caddy`, `backup_lib.sh`의 `amazon/aws-cli`): `docker buildx imagetools inspect <이미지:태그>`의 `Digest:` → `<이미지:태그>@sha256:…`. 이미지 줄이 바뀌면 다음 배포에서 그 컨테이너를 **한 번 다시 만든다** — 게이트웨이 caddy는 열린 WebSocket이 끊기고(앱은 다시 붙는다), 노드 db는 몇 초 멈춘다. 판이 없는 때에.
+- **Godot** (`ci.yml`의 `GODOT_SHA256`, `Dockerfile`의 `GODOT_SHA256_X86_64`·`GODOT_SHA256_ARM64`): 공식 릴리스의 `SHA512-SUMS.txt`와 대조한 뒤 `shasum -a 256 Godot_v<버전>-stable_linux.<arch>.zip`.
+- **Gradle** (`gradle-wrapper.properties`의 `distributionSha256Sum`): https://gradle.org/release-checksums/ 의 바이너리 값. `./gradlew wrapper --gradle-version …`이 값을 지우면 다시 넣는다.
+- **age** (`backup_lib.sh`의 `bk_age_sum`): 릴리스 tar.gz를 받아 `shasum -a 256`.
 
 ## 3. 배포
 - **자동:** `main`에 푸시 → Actions `Deploy`: `CI`(서버 테스트·클라이언트 GUT·e2e) → 이미지 `ghcr.io/<소유자>/<저장소>-server:<커밋>`·`:latest` (linux/amd64, `:latest`는 main에서만) → `rollout.sh gateway` → `rollout.sh nodes`.
@@ -142,10 +177,9 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 `tools/build_release.sh`는 이 값이 비면 멈춘다.
 
 ## 7. 운영 (노드 안, `~/fab/node`)
-- **백업** (노드 하나·`db` 컨테이너일 때, 하루 한 번): `crontab -e` →
-  `15 4 * * * cd $HOME/fab/node && ./backup.sh >> backups/backup.log 2>&1` (`backup.sh`는 배포가 노드 폴더에 올린다).
-  되살리기: `docker compose exec -T db pg_restore -U fab -d fabdefense --clean < backups/<파일>.dump`. 백업은 가끔 맥으로도 받아 둔다.
-  관리형 DB도 같은 cron으로 덤프한다 (`backup.sh`가 `.env`의 `DB_URL`을 보고 고른다 — 노드가 여럿이면 한 노드에서만). Lightsail 자동 백업(7일, 시점 복구)은 **DB를 지우면 같이 지워지므로** 따로 둔다 (276 §4, §8-4).
+- **백업** (305 §2, 하루 한 번): cron은 배포가 `backup.env`의 `BACKUP_SCHEDULE`로 맞춘다 (§1-8, `crontab -l`의 `# fab-backup` 줄). `backup.sh`: 덤프(`.env`의 `DB_URL`로 컨테이너·관리형을 고른다) → 목차 검사 → 로컬 `backups/` 7개 → age 암호화 → 버킷 `daily/`(+`weekly/`) → 크기 확인 → 보관 정리. 한 줄씩 `backups/backup.log`에 남는다. 버킷 설정이 없으면 `기계 밖 백업 꺼짐` 줄과 함께 로컬만, 버킷은 있는데 `BACKUP_AGE_RECIPIENT`가 없으면 실패한다(평문은 올리지 않는다).
+  손으로: `./backup.sh`, 버킷 목록: `./restore.sh list`. Lightsail 관리형 DB의 자동 백업(7일, 시점 복구)은 **DB를 지우면 같이 지워지므로** 이 백업을 따로 둔다 (276 §4, §8-4).
+  - 맥에서 확인: `ssh -F ~/.ssh/fab_config fab-n1 'tail -3 ~/fab/node/backups/backup.log'`.
 - **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다 (지표 칸(262), 결제·환불 보기 칸 — 최근 회수·계정 결제(268), 보기만, 쿠폰(280)·앱 버전(291)·계정 진행(295) 탭). **Ctrl-C로 터널을 닫는다.**
   - 하는 일: `ssh -L 127.0.0.1:9080:127.0.0.1:8081 fab-n1`(터널) → 노드 `.env`의 `ADMIN_TOKEN`을 셸 변수로만 읽음(화면에 안 나온다) → `http://127.0.0.1:9080/admin/#t=…`를 연다 (페이지가 주소에서 토큰을 곧바로 지우고 이 탭에만 둔다).
   - 노드 관리 포트 `ADMIN_PORT`(기본 8081)는 노드 compose가 **그 기계 `127.0.0.1`에만** 공개한다 — 게이트웨이·인터넷에서는 닿지 않는다. `/admin/**`만 받고 토큰도 필요하다. 노드 `.env`에 `ADMIN_PORT`가 없어도 compose가 8081을 쓴다 (배포 한 번이면 켜진다).
@@ -162,12 +196,12 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
       ProxyJump fab-gateway
     ```
   - 노드가 여럿이어도 한 노드면 된다 (우편은 DB). 다른 노드로: `ADMIN_HOST=fab-n2`.
-  - 개발 서버에서: `cd 01_src/server && ADMIN_TOKEN=dev-token ADMIN_PORT=8081 ./gradlew bootRun` 다음 `LOCAL=1 01_src/deploy/admin.sh` (토큰은 `ADMIN_TOKEN` 환경 변수나 `01_src/server/.env`).
+  - 개발 서버에서: `cd 01_src/server && ADMIN_TOKEN=$(openssl rand -hex 24) ADMIN_PORT=8081 ./gradlew bootRun` (32자 이상이어야 관리 포트가 열린다, 305 §6) 다음 `LOCAL=1 01_src/deploy/admin.sh` (토큰은 `ADMIN_TOKEN` 환경 변수나 `01_src/server/.env`).
   - **계정 진행 탭** (295 — 개발·시험 계정용): `admin.sh`로 연 페이지 → **계정 진행** 탭 → 계정 ID(앱 설정 화면의 계정 ID) "보기" → 요약(재화·등급 평균 레벨·전설·패스·권리·결제 수). **진행 초기화**(처음 상태 — 재화·카드·레벨·설비·패스 경험치·출석이 사라지고, 로그인 연결·닉네임·결제 기록·광고 건너뛰기·스타터 팩·이번 시즌 프리미엄·받은 우편·튜토리얼 보상 받음은 남는다) 또는 프리셋(무과금 7·30·60·120일, 과금 30·90일)을 골라 **프리셋 적용**. 확인 창에서 계정 ID를 다시 쳐야 단추가 켜진다. 되돌릴 수 없다 — 산 다이아도 사라지니 실제 유저 계정에는 쓰지 않는다. 앱이 켜져 있으면 바로 바뀐다 (다른 노드에 붙은 앱은 다음 요청에서). 서버 로그 `admin progress reset|preset account …`.
     - 프리셋 값 다시 만들기 (데이터·경제 점검이 바뀌면 — 클라이언트 테스트 `test_admin_presets`가 알려 준다): `cd 01_src/client && /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tools/gen_admin_presets.gd` → `01_src/server/src/main/resources/admin/presets.json`을 커밋하고 배포.
 - **운영자 우편 (셸)** (179): `docker compose exec -T server /app/send_mail.sh /dev/stdin < 우편.json` — 한 노드에서만 (DB에 쓴다).
 - **계정 삭제 요청** (240): `docker compose exec -T server sh -c 'curl -s -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" localhost:8080/admin/accounts/<계정 ID>'`. 요청 메일 주소로 확인 답장을 받은 뒤 지우고, 7일 안에 끝냈다고 답장한다.
-- **애플 토큰 폐기** (244): 노드마다 `secrets/apple_signin.p8` (`chmod 644`) → 배포 또는 `docker compose up -d`. 로그 `애플 토큰 폐기: 켬`.
+- **애플 토큰 폐기** (244): 노드마다 `secrets/apple_signin.p8` (권한은 배포가 `640`·무리 10001로, §1-6) → 배포 또는 `docker compose up -d`. 로그 `애플 토큰 폐기: 켬`.
 - **광고 확인(SSV)** (264 §7): AdMob 콘솔 → 앱 → 광고 단위(안드로이드·iOS 보상형 둘 다) → "서버 측 확인" → URL `https://api.<도메인>/ads/admob/ssv` → "확인"을 눌러 200을 본다 — 게이트웨이가 노드 묶음으로 넘긴다. `.env`의 `ADS_SSV_MODE`(기본 `log`)·`ADS_SSV_AD_UNITS`(광고 단위 id 두 개). 시작 로그 `광고 확인(SSV): log 방식`, 콜백이 오면 `ad_views` 줄, 콜백보다 먼저 지급하면 `ad granted before SSV callback` (log 방식에서 이 줄이 드물고 옛 앱(0.9.0 이하)이 거의 없으면 `enforce`로). 서명이 틀린 콜백은 403 + `AdMob SSV: 서명 확인 실패`.
 - **웹 쿠폰** (280 §3-6): 사이트 `/coupon/` 쪽이 `https://api.<도메인>/coupon/redeem`을 부른다 — 게이트웨이가 노드 묶음으로 넘긴다. `.env`의 `COUPON_WEB_ORIGINS`(기본 `https://factoryjamgames.com,https://www.factoryjamgames.com` — 사이트 주소가 바뀌면 고친다), 끄려면 `COUPON_WEB_ENABLED=false`(앱 쿠폰은 그대로). 시작 로그 `쿠폰: 웹 요청 켬`, 쓰면 `coupon <코드> redeemed by <계정> via web`. 쿠폰은 운영자 페이지 "쿠폰" 탭에서 만든다.
 - **환불 회수** (246): 애플은 앱스토어 커넥트 → 앱 → 앱 정보 → App Store Server Notifications에서 **Production·Sandbox 서버 URL 모두** `https://api.<도메인>/iap/apple/notifications`, **버전 2** — 게이트웨이가 노드 묶음으로 넘긴다. 확인: 샌드박스 환불 또는 "테스트 알림" 뒤 로그 `apple notification TEST`. 구글은 플레이 콘솔 → 사용자 및 권한에서 서비스 계정에 **"재무 데이터 보기"** 권한이 있어야 하고(246 §9, 없으면 401), 서버가 `IAP_GOOGLE_VOIDED_POLL_MS`(기본 3시간)마다 무효 구매를 조회한다 — 로그 `구글 무효 구매 조회: 켬`, `google voided poll: n voided`. **노드가 둘 이상이면 조회는 n1만** (다른 노드 `.env`는 `IAP_GOOGLE_VOIDED_POLL_MS=0`, 250 §3-1). 회수는 `purchase revoked …`, 같은 계정 환불이 3번을 넘으면 `refund review …` 경고(자동 정지 없음 — 보고 판단).
@@ -186,6 +220,25 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 - **연결·요청 제한** (287 §1·§2): IP당 연결 256·노드 4000, 연결마다 초당 메시지(릴레이 40·그 밖 10, ping은 세지 않음), IP당 등록 시간당 300, hello 10초. 넘으면 로그 `rate limited connection closed`. 바꾸려면 `.env`에 `GAME_MAX_CONNECTIONS_PER_IP`·`GAME_MAX_CONNECTIONS`·`GAME_REQUEST_RATE`·`GAME_REGISTER_PER_IP_HOUR` 등 (0 = 끔).
 - **⚠ IPv6(AAAA 레코드)를 열기 전에** (287 §9): 게이트웨이 Caddy는 도커 브리지 네트워크(`ports: 80:80`)라, 도커 IPv6가 꺼진 지금 IPv6로 온 연결은 도커 프록시를 거쳐 **모두 같은 사설 주소로** 보인다 → 모든 IPv6 사용자가 IP 열쇠 하나를 나눠 써 IP당 연결(256)·등록(시간당 300)·쿠폰 한도에 한꺼번에 걸린다. AAAA를 더하려면 먼저 게이트웨이 compose의 caddy를 `network_mode: host`로 바꾸거나(그때 `ports`는 지운다) 도커 데몬 IPv6 + `ip6tables`를 켜서 진짜 주소가 넘어오는지 본다 (`docker compose logs caddy`의 `remote_ip`). 지금은 A 레코드만.
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.
+- **운영 기록** (305 §3): 운영자 페이지의 바꾸는 요청(우편·쿠폰·앱 버전·결제 회수·계정 진행·드레인…)은 모두 DB `admin_audit`에 한 줄씩 남는다 (언제·노드·무엇·대상·결과·토큰 지문 — 토큰 값은 남기지 않는다). 운영자 페이지 **운영 기록** 탭에서 최근 것부터 본다 (보기만).
+
+### 7-1. 되살리기 (305 §2-4, `restore.sh`)
+개인키는 맥에만 있으므로 **암호문을 맥으로 받아 맥에서 푼다**. 먼저 늘 scratch(일회용 DB, 포트 없음)로 확인한다:
+```bash
+ssh -F ~/.ssh/fab_config fab-n1 'cd ~/fab/node && ./restore.sh fetch latest' > /tmp/fab.age   # latest-weekly 또는 객체 이름도
+01_src/deploy/restore.sh restore /tmp/fab.age            # 맥: 풀고 → scratch DB → 표마다 줄 수 → 치움 (--keep이면 남김)
+```
+진짜로 되살릴 때 (판이 없는 때, 백업 뒤의 쓰기는 사라진다는 것을 안 뒤에):
+1. 맥에서 풀어 평문 덤프를 노드로 (개인키는 노드로 보내지 않는다):
+   ```bash
+   AGE=$(cd 01_src/deploy && . ./backup_lib.sh && bk_age)
+   "$AGE" -d -i ~/.config/fabfab/backup.key /tmp/fab.age | ssh -F ~/.ssh/fab_config fab-n1 'umask 077; cat > ~/fab/node/backups/restore.dump'
+   ```
+2. **노드 db 컨테이너에 덮어쓰기:** 노드에서 `./drain.sh POST` → `./drain.sh GET`으로 판 0 → `docker compose stop server` → `./restore.sh restore backups/restore.dump --target container` ('restore'를 친다 — 표마다 줄 수가 나온다) → `docker compose up -d server` → `./drain.sh GET`(드레인은 새 서버에서 풀려 있다).
+3. **관리형 DB (빈 새 DB에):** 콘솔에서 새 DB를 만들고 노드에서 `read -rs PGPASSWORD; export PGPASSWORD PGUSER=fab` → `./restore.sh restore backups/restore.dump --target 'postgresql://<엔드포인트>:5432/fabdefense?sslmode=require'` → 노드마다 `.env` `DB_URL` → 배포.
+4. 끝나면 `backups/restore.dump`·`/tmp/fab.age`를 지운다.
+- 로컬 평문 덤프(`backups/fab-*.dump`)도 `restore.sh restore <파일>`로 같다 (풀기 없이).
+- 맥에서 미리 연습: `01_src/deploy/backup_check.sh`.
 
 ## 8. 관리형 DB로 바꾸기 (276 — 노드 안 컨테이너 DB → Lightsail 관리형 PostgreSQL, 빈 DB로 시작)
 지금 `fab-n1`의 `db` 컨테이너를 쓰고 있을 때 한 번. **노드를 4GB로 바꾸기(§9) 전에 먼저** 한다 — 새 노드가 처음부터 관리형 DB를 쓰면 노드 바꾸기는 멈춤 없이 된다.
@@ -233,7 +286,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
 
 ### 8-5. 되돌리기 · 옛 DB 치우기
 - **곧바로 문제가 보이면:** `./switch_db.sh rollback` ('rollback'을 친다) — 드레인 → `.env`를 바꾸기 전으로(지금 것은 `.env.after-switch-<시각>`) → `db` 컨테이너로 다시 켬. **바꾼 뒤 새 DB에 쓰인 것(새 계정·보상·결제)은 옛 DB에 없다** — 바꾼 직후에만 쓴다. 새 DB는 그대로 남으므로, 고친 뒤 다시 `./switch_db.sh run` 하면 그 데이터로 이어진다.
-- **관리형 DB 되살리기:** 콘솔의 시점 복구(7일 안, 새 DB가 생긴다 → 엔드포인트가 바뀌므로 노드마다 `.env` `DB_URL` → 배포), 또는 `backup.sh` 덤프를 빈 새 DB에 `docker run … pg_restore --no-owner --no-acl -d '<새 DB 주소>'`.
+- **관리형 DB 되살리기:** 콘솔의 시점 복구(7일 안, 새 DB가 생긴다 → 엔드포인트가 바뀌므로 노드마다 `.env` `DB_URL` → 배포), 또는 버킷 백업을 빈 새 DB에 `restore.sh … --target postgresql://…` (§7-1).
 - **옛 컨테이너 DB는 바로 지우지 않는다.** 한동안(권장 2주, 적어도 §9 노드 바꾸기 때까지) 두고 되돌리기·테스터 기록 확인에 쓴다. 치울 때:
   1. 마지막 덤프: `docker compose --profile local-db exec -T db pg_dump -U fab -d fabdefense -Fc > backups/old-container-db.dump` → 맥으로 받아 둔다 (`scp -F ~/.ssh/fab_config fab-n1:fab/node/backups/old-container-db.dump .`).
   2. `docker compose --profile local-db stop db && docker compose --profile local-db rm -f db`
@@ -247,9 +300,10 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
      ```bash
      ssh -F ~/.ssh/fab_config fab-n2 'mkdir -p ~/fab/node/secrets'
      scp -3 -F ~/.ssh/fab_config fab-n1:fab/node/.env fab-n2:fab/node/.env
-     scp -3 -F ~/.ssh/fab_config 'fab-n1:fab/node/secrets/*' fab-n2:fab/node/secrets/
+     ssh -F ~/.ssh/fab_config fab-n1 'cd ~/fab/node && sudo -n tar -cf - secrets' | ssh -F ~/.ssh/fab_config fab-n2 'cd ~/fab/node && tar -xf -'
      ```
-   - n2에서 `.env`의 **`NODE_ID=n2`, `NODE_BIND=<n2 사설 IP>`** 만 고친다 (`nano`, `chmod 600 .env`, `chmod 644 secrets/*`). `DB_*`는 n1과 같은 관리형 값, `COMPOSE_PROFILES` 줄이 없는지 본다.
+     (`secrets/`는 무리 10001·`640`이라 그대로 `scp`하면 권한이 바뀌어 읽기가 막힐 수 있어 `tar`로. 권한은 n2 첫 배포의 `secure_node.sh`가 맞춘다.)
+   - n2에서 `.env`의 **`NODE_ID=n2`, `NODE_BIND=<n2 사설 IP>`** 만 고친다 (`nano`, `chmod 600 .env` — `secrets/` 권한은 배포가 맞춘다). `DB_*`는 n1과 같은 관리형 값, `COMPOSE_PROFILES` 줄이 없는지 본다.
    - **⚠ `SERVER_MEM_LIMIT=3200m` 줄을 꼭 더한다** (287 §5: n1에서 복사한 `.env`에는 없다. 없으면 서버가 기본 1200m에 묶인다 — 배포 로그에 경고. 힙은 그 50%).
    - 구글 무효 구매 조회는 `n2`에서 켠다 (`IAP_GOOGLE_VOIDED_POLL_MS` 그대로) — `n1`을 곧 뺀다. 겹치는 동안 두 노드가 같은 구매를 보더라도 회수는 한 번만 된다 (조건부 저장, 276 §5).
 3. **GitHub 비밀값:** `DEPLOY_NODES="n1=<n1 사설 IP> n2=<n2 사설 IP>"`, `DEPLOY_KNOWN_HOSTS`에 n2 줄.
@@ -257,7 +311,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
 5. **n1 빼기:**
    - n1에서 `./drain.sh POST` → `./drain.sh GET`을 가끔 보며 `matches`·`open_results`·`rooms`가 0이 될 때까지 (최대 약 1시간, 새 판·새 연결은 n2로 간다).
    - 비밀값 `DEPLOY_NODES="n2=<n2 사설 IP>"` → Deploy 한 번 (게이트웨이 목록에서 n1이 빠진다. 앱이 기억한 `n1`은 248 §7-3 규칙으로 잊히고 `/ws`로 간다).
-   - n1에서 `docker compose stop server` (드레인이 끝났으므로 잃는 것 없음). 백업 cron은 n2로 옮긴다 (`crontab -e`, §7).
+   - n1에서 `docker compose stop server` (드레인이 끝났으므로 잃는 것 없음). 백업은 n2로 옮긴다: n1 `backup.env`를 n2로 (`scp -3`, 위처럼), n1 `backup.env`의 `BACKUP_SCHEDULE` 줄을 지우고 `crontab -e`로 `# fab-backup` 줄을 지운다 — n2는 다음 배포가 cron을 맞춘다 (§1-8).
    - 맥의 `~/.ssh/fab_config`에 `fab-n2`를 더하고 운영자 페이지는 `ADMIN_HOST=fab-n2 01_src/deploy/admin.sh` (또는 설정의 `fab-n1` 항목을 n2 IP로).
 6. **며칠 뒤:** n1의 `backups/`와 옛 컨테이너 DB 덤프(§8-5의 1)를 맥으로 받아 두고, 콘솔에서 n1 스냅샷 하나 → 인스턴스 `fab-n1` 지우기 (내 몫).
 - 겹치는 동안(드레인 시간)은 250의 여러 노드 한계(계정 잠금이 노드마다, 다른 노드 연결 로그아웃 안 됨)가 잠깐 있다 — 잃는 쓰기는 없다. 노드를 계속 둘로 쓸 거면 250을 먼저 한다.

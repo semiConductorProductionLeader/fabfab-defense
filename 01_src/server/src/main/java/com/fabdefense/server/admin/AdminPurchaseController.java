@@ -112,6 +112,7 @@ public class AdminPurchaseController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "purchase.google_poll", "", "");
         if (poller == null || !poller.enabled()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "google voided poll off"));
         }
@@ -127,6 +128,8 @@ public class AdminPurchaseController {
         if (denied != null) {
             return denied;
         }
+        String action = revoke ? "purchase.revoke" : "purchase.restore";
+        AdminActions.note(req, action, "", "");
         JsonNode body;
         try {
             body = readJson(req);
@@ -145,8 +148,10 @@ public class AdminPurchaseController {
             }
             reason = r.asString();
         }
+        AdminActions.note(req, action, tx.asString(), revoke ? "reason=" + reason : "");
         Economy.RefundResult result = revoke ? economy.revokePurchase(tx.asString(), reason)
                 : economy.restorePurchase(tx.asString());
+        AdminActions.note(req, action, tx.asString(), (revoke ? "reason=" + reason + ", " : "") + "result=" + result.name());
         log.info("admin purchase {} {} → {}", revoke ? "revoke" : "restore", tx.asString(), result);
         return ResponseEntity.ok(Map.of("result", result.name()));
     }
