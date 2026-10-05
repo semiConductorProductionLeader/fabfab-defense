@@ -800,10 +800,11 @@ func _put(zone: int, ids: Array) -> void:
 
 
 func _press(c: Control) -> void:
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.pressed = true
-	c.gui_input.emit(ev)
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		c.gui_input.emit(ev)
 
 
 func _bench_ids() -> Array:
@@ -1129,3 +1130,49 @@ func test_locked_combine_toast() -> void:
 	assert_true(screen.toast.visible)
 	assert_eq(screen.toast.text_label.text, tr("RECIPE_LOCKED_TOAST").format({"n": 13}))
 	assert_eq(_bench_ids(), ["cpu", "gpu", "ram", "ssd"])
+
+
+## 309 뒤: 한 등급 줄이 창보다 많으면 스크롤 — 마지막 줄까지 스크롤 안에 들어가고 창 밖으로 그리지 않는다
+func test_recipe_rows_scroll_inside_panel() -> void:
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	for g in RecipeOverlay.GRADES:
+		ro.select_grade(g)
+		screen.step(0.0)
+		var n := RecipeBookModel.rows(_state(), screen.defs, 0, g).size()
+		assert_eq(ro.scroll.position.y + ro.scroll.size.y, ro.panel.size.y - RecipeOverlay.LIST_BOTTOM, "스크롤은 창 안")
+		assert_true(ro.scroll.clip_contents, "넘는 줄은 잘려 보인다")
+		assert_eq(ro.scroll.get_child(0).custom_minimum_size.y, n * RecipeOverlay.ROW_H, "등급 %d: 줄 수만큼 내용 높이" % g)
+	ro.select_grade(3)
+	screen.step(0.0)
+	assert_gt(RecipeBookModel.rows(_state(), screen.defs, 0, 3).size() * RecipeOverlay.ROW_H, ro.scroll.size.y, "유니크는 창을 넘는다 (스크롤 필요)")
+
+
+## 스크롤을 시작하면 재료 칸 누름은 취소된다 (끌다 뗀 칸의 레시피 창이 뜨지 않음). 누르고 떼면 뜬다
+func test_recipe_material_tap_cancelled_by_scroll() -> void:
+	var ro := _open_legendary()
+	var cell := ro.material_cell(_recipe_of("gaming_pc"), 0)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	cell.gui_input.emit(down)
+	ro.scroll.scroll_started.emit()
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	cell.gui_input.emit(up)
+	assert_eq(ro.stack_depth(), 0, "스크롤한 뒤 뗌은 누름 아님")
+	_press(cell)
+	assert_eq(ro.stack_depth(), 1, "누르고 떼면 쌓인다")
+
+
+## 등급을 바꾸면 목록이 맨 위부터
+func test_recipe_grade_switch_resets_scroll() -> void:
+	screen.action_bar.recipe_button.pressed.emit()
+	var ro := screen.recipe_overlay
+	ro.select_grade(3)
+	screen.step(0.0)
+	ro.scroll.scroll_vertical = 100
+	ro.select_grade(4)
+	screen.step(0.0)
+	assert_eq(ro.scroll.scroll_vertical, 0)

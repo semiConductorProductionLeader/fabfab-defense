@@ -11,6 +11,9 @@ const ROW_H := 150.0
 const MISSING := Color(0.4, 0.4, 0.45)
 const MISSING_ICON_ALPHA := 0.35
 const BUTTON_X := 800.0
+## 줄 목록(스크롤)의 위·아래 (패널 안)
+const LIST_Y := 210.0
+const LIST_BOTTOM := 30.0
 ## 재료 칸 크기·간격: 3칸 (레어·유니크) / 4칸 (전설) — 전설 줄도 버튼과 겹치지 않게 (125 §4)
 const MAT_CELL := {3: 120.0, 4: 110.0}
 const MAT_STEP := {3: 150.0, 4: 130.0}
@@ -27,6 +30,10 @@ var grade := 2
 var _vd: ViewData
 var _tabs: Array[Button] = []
 var _rows_root: Control
+## 줄 목록 스크롤 (309: 한 등급 8줄이 창을 넘음)
+var scroll: TouchScroll
+## 누른(DOWN) 재료 칸 — 같은 칸에서 떼고 그새 스크롤하지 않았으면 레시피 창을 쌓는다
+var _pressed_mat := ""
 var _defs: Defs
 ## recipe_index → {button, result: Panel, mats: [Panel], bands: [Control], grades: [int]}
 var _rows := {}
@@ -47,10 +54,16 @@ func _init() -> void:
 		var b := UiKit.button(panel, Vector2(30 + i * 250, 110), Vector2(240, 80), tr("GRADE_%d" % GRADES[i]), 32)
 		b.pressed.connect(select_grade.bind(GRADES[i]))
 		_tabs.append(b)
+	# 줄이 창보다 많으면 (유니크 8줄, 309) 끌어서 내린다. 재료 칸 누름은 스크롤이 아닐 때만
+	scroll = TouchScroll.new()
+	scroll.position = Vector2(0, LIST_Y)
+	scroll.size = Vector2(panel.size.x, panel.size.y - LIST_Y - LIST_BOTTOM)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_started.connect(func() -> void: _pressed_mat = "")
+	panel.add_child(scroll)
 	_rows_root = Control.new()
-	_rows_root.position = Vector2(0, 210)
 	_rows_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(_rows_root)
+	scroll.add_child(_rows_root)
 	# 쌓인 창: 레시피북 패널을 덮는 어둡게 깔기 + 가운데 패널. 깔기(패널 밖)를 누르면 한 층 닫힌다
 	_sub_root = ColorRect.new()
 	(_sub_root as ColorRect).color = Color(0, 0, 0, 0.45)
@@ -103,6 +116,7 @@ func select_grade(g: int) -> void:
 		c.queue_free()
 		_rows_root.remove_child(c)
 	_rows.clear()
+	scroll.scroll_vertical = 0
 
 
 ## 열려 있는 동안 매 프레임 부른다. 줄이 없으면 만들고, 보유 표시·버튼 상태를 갱신한다.
@@ -112,6 +126,7 @@ func refresh(state: MatchState, defs: Defs, zone: int) -> void:
 	if _rows.is_empty():
 		for i in rows.size():
 			_build_row(i, rows[i], defs)
+		_rows_root.custom_minimum_size = Vector2(panel.size.x, rows.size() * ROW_H)
 	for r in rows:
 		var entry: Dictionary = _rows[r["recipe_index"]]
 		_show_materials(entry, r["materials"])
@@ -298,9 +313,15 @@ func craft_band(recipe_index: int, j: int) -> Control:
 
 ## 재료 칸 누름 → 그 재료의 레시피 창을 쌓는다 (레시피 없는 커먼·언커먼은 그대로)
 ## from_row = 누른 칸이 있던 레시피북 줄의 레시피 (쌓인 창 안의 칸이면 −1) — 길 글자의 처음
+## 누르고 같은 칸에서 뗄 때 (끌어서 스크롤했으면 아님)
 func _on_material_input(ev: InputEvent, id: String, from_row: int) -> void:
-	if Pointer.press(ev) != Pointer.DOWN:
+	var p := Pointer.press(ev)
+	if p == Pointer.DOWN:
+		_pressed_mat = "%s/%d" % [id, from_row]
 		return
+	if p != Pointer.UP or _pressed_mat != "%s/%d" % [id, from_row]:
+		return
+	_pressed_mat = ""
 	if _defs == null:
 		return
 	for rd in _defs.recipes:
