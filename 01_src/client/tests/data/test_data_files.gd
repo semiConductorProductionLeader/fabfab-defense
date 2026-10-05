@@ -40,6 +40,32 @@ func test_recipes_reference_existing_units() -> void:
 			assert_true(ids.has(ing), "레시피 재료 없음 " + ing)
 
 
+## 311 §2: 전설 레시피가 유니크 8종을 모두 4번씩 쓰고, 두 전설 레시피가 겹치는 재료는 많아야 2개.
+func test_legend_recipes_use_uniques_evenly() -> void:
+	var grade := {}
+	for u in raw["units"]:
+		grade[u["id"]] = u["grade"]
+	var uses := {}
+	for u in raw["units"]:
+		if u["grade"] == 3:
+			uses[u["id"]] = 0
+	var legends: Array = []
+	for r in raw["recipes"]:
+		if grade[r["result"]] == 4:
+			legends.append(r["ingredients"])
+			for ing in r["ingredients"]:
+				uses[ing] = uses.get(ing, 0) + 1
+	for id in uses:
+		assert_eq(uses[id], 4, "전설 레시피에 쓰인 횟수 " + id)
+	for i in legends.size():
+		for j in range(i + 1, legends.size()):
+			var common := 0
+			for ing in legends[i]:
+				if ing in legends[j]:
+					common += 1
+			assert_true(common <= 2, "전설 레시피 겹침 %d개: %s / %s" % [common, legends[i], legends[j]])
+
+
 func test_waves_reference_existing_enemies() -> void:
 	var ids := {}
 	for e in raw["enemies"]:
@@ -120,8 +146,8 @@ func test_skill_values_converted() -> void:
 	assert_eq([m["effect"], m["hops"], m["decay_bp"], m["proc_bp"]], [9, 3, 3500, 2500], "301: 5번 ×0.75 → 3번 ×0.35")
 	var b := _skill("psu_voltage_boost")
 	assert_eq([b["effect"], b["radius"], b["dmg_bp"], b["speed_bp"], b["duration_ms"]], [5, 2500, 12500, 12500, 3000], "282: 반경 2500, 버프 +25%")
-	var n := _skill("capacitor_charge")
-	assert_eq([n["trigger"], n["n"], n["effect"], n["mult_bp"]], [1, 4, 0, 15000])
+	var n := _skill("capacitor_discharge")
+	assert_eq([n["trigger"], n["n"], n["effect"], n["radius"]], [1, 4, 2, 1000], "311: 4번째마다 추가 피해 → 범위 폭발")
 	var x := _skill("supercomp_final_calc")
 	assert_eq([x["effect"], x["threshold_bp"]], [10, 2000])
 	var v := _skill("alloy_fracture")
@@ -151,17 +177,59 @@ func test_ranges_and_skill_radii_within_cap() -> void:
 				assert_true(int(s["radius"]) <= int(u["range"]), "%s: 지원형 스킬 반경 ≤ 사거리" % sid)
 
 
-## 282 §5: 전설 기본 스킬(6종 × 3)은 (효과, 발동 조건)이 유닛끼리 겹치지 않는다 — 18칸에 효과 13개라 효과만으로는 못 가른다
+## 282 §5: 전설 기본 스킬은 (효과, 발동 조건)이 유닛끼리 겹치지 않는다 — 칸이 효과(13개)보다 많아 효과만으로는 못 가른다.
+## 311 §3: 유니크(8종 × 2)도 같은 규칙
 func test_legend_base_skills_do_not_overlap() -> void:
-	var seen := {}
+	for g in [3, 4]:
+		var seen := {}
+		for u in raw["units"]:
+			if int(u["grade"]) != g:
+				continue
+			for sid in u["skill_ids"]:
+				var s := _skill(sid)
+				var key := "%d/%d" % [s["effect"], s["trigger"]]
+				assert_false(seen.has(key) and seen[key] != u["id"], "%s: 효과/발동 %s가 %s와 겹친다 (등급 %d)" % [sid, key, seen.get(key, ""), g])
+				seen[key] = u["id"]
+
+
+## 기본 스킬 (커먼은 기본 스킬이 없어 첫 해금 스킬)
+func _base_skills(u: Dictionary) -> Array:
+	return u["skill_ids"] if not u["skill_ids"].is_empty() else [u["unlocks"][0][1]]
+
+
+## 등급마다 효과 → 그 효과를 가진 유닛들. base_only면 기본 스킬만, 아니면 해금 스킬까지
+func _effect_units(g: int, base_only: bool) -> Dictionary:
+	var out := {}
 	for u in raw["units"]:
-		if int(u["grade"]) != 4:
+		if int(u["grade"]) != g:
 			continue
-		for sid in u["skill_ids"]:
-			var s := _skill(sid)
-			var key := "%d/%d" % [s["effect"], s["trigger"]]
-			assert_false(seen.has(key) and seen[key] != u["id"], "%s: 효과/발동 %s가 %s와 겹친다" % [sid, key, seen.get(key, "")])
-			seen[key] = u["id"]
+		var sids: Array = _base_skills(u) if base_only else u["skill_ids"] + u["unlocks"].map(func(e: Array) -> String: return e[1])
+		for sid in sids:
+			var e := int(_skill(sid)["effect"])
+			if not out.has(e):
+				out[e] = {}
+			out[e][u["id"]] = true
+	return out
+
+
+## 311 §3: 유닛마다 서명 효과 — 기본 스킬(커먼은 해금 스킬) 가운데 같은 등급 다른 유닛의 기본 스킬에 없는 효과가 적어도 하나
+func test_each_unit_has_signature_effect_in_grade() -> void:
+	for g in 5:
+		var eu := _effect_units(g, true)
+		for u in raw["units"]:
+			if int(u["grade"]) != g:
+				continue
+			var own := _base_skills(u).filter(func(sid: String) -> bool: return eu[int(_skill(sid)["effect"])].size() == 1)
+			assert_false(own.is_empty(), "%s: 같은 등급에 서명 효과가 없다" % u["id"])
+
+
+## 311 §3: 한 효과를 너무 많은 유닛이 나눠 갖지 않는다 — 해금 스킬까지 세어 커먼·언커먼·레어 2, 유니크 3, 전설 4
+func test_effect_spread_per_grade() -> void:
+	var cap := [2, 2, 2, 3, 4]
+	for g in 5:
+		var eu := _effect_units(g, false)
+		for e in eu:
+			assert_true(eu[e].size() <= cap[g], "등급 %d 효과 %d: %s" % [g, e, eu[e].keys()])
 
 
 func test_rules_skill_scaling() -> void:

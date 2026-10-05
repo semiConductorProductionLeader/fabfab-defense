@@ -6,7 +6,7 @@ extends SceneTree
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
 ##        [--ad-free] [--dia=core|legendary|core+legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
-##        [--outcome=307|301c|301|297|303|303g|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
+##        [--outcome=307|311|301c|301|297|303|303g|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
 ## --dump (295): 그날 끝 프로필(재화·유닛 레벨·카드·설비·출석·패스 프리미엄)과 요약을 JSON으로 — --dump-out이 없으면 출력에.
 ##   운영자 프리셋(서버 admin/presets.json)은 tools/gen_admin_presets.gd가 이 값으로 만든다
 ## --focus (294): 전설 하나에 몰아 키움 — 코어는 모두 그 전설에, 그 전설을 먼저 강화. 이정표 focus_lv8·10·12·14 날
@@ -30,6 +30,20 @@ const OUTCOME := [
 	[63, 50.0, 10000, 3.6, 50.0, 10000, 2.8],
 	[74, 50.0, 10000, 4.2, 50.0, 10000, 3.2],
 	[100, 50.0, 10000, 5.0, 50.0, 10000, 4.4],
+]
+## 311 §6 표 "311" (레시피 재배치·유닛별 서명 스킬 뒤, 시드 1~32 평균) — `--outcome=311`. 기록용: 32판으로 main 데이터와 견주면
+## 흔들림 안이라 기본 표(OUTCOME)는 307 그대로 둔다 (312 §2-13·§3-2). 시드 1~16만이면 37·42 줄이 흔들려 경제 이정표가 며칠씩 움직인다
+const OUTCOME_311 := [
+	[5, 28.5, 0, 1.0, 28.1, 0, 0.9],
+	[11, 28.9, 0, 1.0, 28.7, 0, 0.9],
+	[21, 32.2, 0, 1.0, 31.4, 0, 1.0],
+	[31, 37.5, 0, 1.7, 38.0, 312, 1.1],
+	[37, 44.0, 312, 2.1, 42.2, 312, 1.3],
+	[42, 46.8, 2500, 2.3, 46.5, 937, 1.7],
+	[52, 49.8, 8437, 3.2, 50.0, 10000, 2.3],
+	[63, 50.0, 10000, 3.8, 50.0, 10000, 2.8],
+	[74, 50.0, 10000, 4.1, 50.0, 10000, 3.5],
+	[100, 50.0, 10000, 5.0, 50.0, 10000, 4.6],
 ]
 ## 301 §8 표 "301c" (307 전 — 301 범위·관통 규칙과 303을 합친 뒤, 적 체력 3700·협동 ×1.7/보스 ×2.05) — `--outcome=301c`
 const OUTCOME_301C := [
@@ -232,7 +246,7 @@ static func snapshot(p: Profile, meta: MetaDefs, defs: Defs, now: int, oc: Array
 
 ## --outcome 이름 → 판 결과 표
 static func _table(name: String) -> Array:
-	return {"284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A, "297": OUTCOME_297, "301": OUTCOME_301,
+	return {"311": OUTCOME_311, "284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A, "297": OUTCOME_297, "301": OUTCOME_301,
 		"303": OUTCOME_303, "303g": OUTCOME_303G, "301c": OUTCOME_301C}.get(name, OUTCOME)
 
 

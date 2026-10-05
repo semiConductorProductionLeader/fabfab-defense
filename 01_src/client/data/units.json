@@ -316,7 +316,7 @@
     "splash_radius": 0,
     "sell_price": 35,
     "skill_ids": [
-      "transistor_overclock"
+      "transistor_turbo"
     ],
     "unlocks": [
       [
@@ -368,7 +368,7 @@
     "splash_radius": 1200,
     "sell_price": 35,
     "skill_ids": [
-      "capacitor_charge"
+      "capacitor_discharge"
     ],
     "unlocks": [
       [
@@ -420,7 +420,7 @@
     "splash_radius": 0,
     "sell_price": 35,
     "skill_ids": [
-      "ic_efficiency"
+      "ic_precision"
     ],
     "unlocks": [
       [
@@ -464,7 +464,7 @@
     },
     "grade": 3,
     "attack_type": 0,
-    "damage": 84,
+    "damage": 98,
     "range": 2500,
     "attack_interval_ms": 1111,
     "pierce_chain": 1,
@@ -473,7 +473,7 @@
     "sell_price": 80,
     "skill_ids": [
       "cpu_burst",
-      "cpu_critical"
+      "cpu_turbo_boost"
     ],
     "unlocks": [
       [
@@ -491,7 +491,7 @@
     },
     "grade": 3,
     "attack_type": 0,
-    "damage": 70,
+    "damage": 79,
     "range": 2500,
     "attack_interval_ms": 909,
     "pierce_chain": 1,
@@ -500,7 +500,7 @@
     "sell_price": 80,
     "skill_ids": [
       "gpu_parallel_render",
-      "gpu_pipeline_crit"
+      "gpu_pipeline_split"
     ],
     "unlocks": [
       [
@@ -527,7 +527,7 @@
     "sell_price": 80,
     "skill_ids": [
       "ram_cache_hit",
-      "ram_overclock"
+      "ram_memory_free"
     ],
     "unlocks": [
       [
@@ -572,7 +572,7 @@
     },
     "grade": 3,
     "attack_type": 1,
-    "damage": 55,
+    "damage": 86,
     "range": 2500,
     "attack_interval_ms": 1250,
     "pierce_chain": 1,
@@ -580,8 +580,8 @@
     "splash_radius": 1200,
     "sell_price": 80,
     "skill_ids": [
-      "mainboard_sync",
-      "mainboard_uplink"
+      "mainboard_reset",
+      "mainboard_power_cut"
     ],
     "unlocks": [
       [
@@ -608,7 +608,7 @@
     "sell_price": 80,
     "skill_ids": [
       "psu_voltage_boost",
-      "psu_overdrive"
+      "psu_brownout"
     ],
     "unlocks": [
       [
@@ -636,7 +636,7 @@
     "skill_ids": [
       "gaming_pc_overheat",
       "gaming_pc_gpu_flare",
-      "gaming_pc_bsod"
+      "gaming_pc_fan_failure"
     ],
     "unlocks": [
       [
@@ -658,7 +658,7 @@
     },
     "grade": 4,
     "attack_type": 0,
-    "damage": 600,
+    "damage": 640,
     "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 1,
@@ -667,7 +667,7 @@
     "sell_price": 200,
     "skill_ids": [
       "server_dataflood",
-      "server_memory_lag",
+      "server_traffic_block",
       "server_hosting"
     ],
     "unlocks": [
@@ -754,7 +754,7 @@
     },
     "grade": 4,
     "attack_type": 2,
-    "damage": 265,
+    "damage": 350,
     "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 4,
@@ -763,7 +763,7 @@
     "sell_price": 200,
     "skill_ids": [
       "drone_precision_strike",
-      "drone_thrust_boost",
+      "drone_homing_missile",
       "drone_chain_missile"
     ],
     "unlocks": [
@@ -854,7 +854,7 @@
     "sell_price": 80,
     "skill_ids": [
       "battery_discharge",
-      "battery_fast_charge"
+      "battery_overcharge"
     ],
     "unlocks": [
       [
@@ -872,7 +872,7 @@
     },
     "grade": 4,
     "attack_type": 0,
-    "damage": 250,
+    "damage": 270,
     "range": 2500,
     "attack_interval_ms": 714,
     "pierce_chain": 1,
@@ -880,7 +880,7 @@
     "splash_radius": 0,
     "sell_price": 200,
     "skill_ids": [
-      "game_console_combo",
+      "game_console_hot_streak",
       "game_console_button_mash",
       "game_console_game_over"
     ],
@@ -914,7 +914,7 @@
     "skill_ids": [
       "satellite_orbital_strike",
       "satellite_signal_jam",
-      "satellite_solar_charge"
+      "satellite_solar_flare"
     ],
     "unlocks": [
       [

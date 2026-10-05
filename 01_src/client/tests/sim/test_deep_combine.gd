@@ -1,11 +1,11 @@
 extends GutTest
 ## 구현사항 125 §2·§3: 한 번에 조합 (하위 레시피까지). 레시피 번호는 data/recipes.json 순서.
 ## 2 capacitor = silicon + indium + substrate, 6 cpu = transistor + ic + pcb,
-## 9 ssd = capacitor + diode + pcb, 12 gaming_pc = cpu + gpu + ram + ssd
+## 11 psu = resistor + capacitor + diode, 12 gaming_pc = cpu + gpu + ram + psu (311)
 
 const CAPACITOR := 2
 const CPU := 6
-const SSD := 9
+const PSU := 11
 const GAMING_PC := 12
 
 var sim: Simulation
@@ -56,21 +56,21 @@ func _units() -> Array:
 
 func test_legendary_crafts_missing_unique() -> void:
 	_give(["cpu", "gpu", "ram"])
-	_put(["capacitor", "diode", "pcb"])
+	_put(["resistor", "capacitor", "diode"])
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.COMBINE, 0, 0, GAMING_PC)), "b=0은 지금 규칙: 재료가 다 있어야")
 	assert_true(_deep(GAMING_PC))
 	assert_eq(_units(), ["gaming_pc"], "재료·하위 재료 모두 쓰고 결과 하나")
 	assert_eq(p.bench[0].def.id, "gaming_pc")
-	assert_eq(_combined()["steps"], [SSD])
+	assert_eq(_combined()["steps"], [PSU])
 	assert_eq(_combined()["recipe"], GAMING_PC)
 
 
 func test_two_levels_steps_post_order() -> void:
 	_give(["cpu", "gpu", "ram"])
-	_put(["diode", "pcb", "silicon", "indium", "substrate"])
+	_put(["resistor", "diode", "silicon", "indium", "substrate"])
 	assert_true(_deep(GAMING_PC))
 	assert_eq(_units(), ["gaming_pc"])
-	assert_eq(_combined()["steps"], [CAPACITOR, SSD], "하위부터")
+	assert_eq(_combined()["steps"], [CAPACITOR, PSU], "하위부터")
 
 
 func test_owned_unit_used_before_crafting() -> void:
@@ -91,7 +91,7 @@ func test_failed_subplan_releases_candidates() -> void:
 
 func test_failure_leaves_state_unchanged() -> void:
 	_give(["cpu", "gpu", "ram"])
-	_put(["diode", "pcb", "silicon", "indium"])
+	_put(["resistor", "diode", "silicon", "indium"])
 	var before := _units()
 	assert_false(_deep(GAMING_PC))
 	assert_eq(_units(), before)
@@ -116,7 +116,7 @@ func test_same_commands_same_hash() -> void:
 	for k in 2:
 		before_each()
 		_give(["cpu", "gpu", "ram"])
-		_put(["diode", "pcb", "silicon", "indium", "substrate"])
+		_put(["resistor", "diode", "silicon", "indium", "substrate"])
 		_deep(GAMING_PC)
 		hashes.append(sim.compute_hash())
 	assert_eq(hashes[0], hashes[1])

@@ -828,11 +828,11 @@ func test_recipe_row_plain_combine_with_craft_band() -> void:
 	_give(0, "cpu", 0)
 	_give(0, "gpu", 1)
 	_give(0, "ram", 2)
-	_put(0, ["capacitor", "diode", "pcb"])
+	_put(0, ["resistor", "capacitor", "diode"])
 	_state().wave.number = 13  # 전설 조합은 13웨이브부터 (303 §2)
 	var ro := _open_legendary()
 	var idx := _recipe_of("gaming_pc")
-	assert_true(ro.craft_band(idx, 3).visible, "SSD는 눌러서 만들 수 있음")
+	assert_true(ro.craft_band(idx, 3).visible, "PSU는 눌러서 만들 수 있음 (311)")
 	assert_false(ro.craft_band(idx, 0).visible)
 	var b := ro.combine_button(idx)
 	assert_true(b.disabled)
@@ -844,14 +844,14 @@ func test_recipe_stack_push_and_pop() -> void:
 	var ro := _open_legendary()
 	_press(ro.material_cell(_recipe_of("gaming_pc"), 3))
 	assert_eq(ro.stack_depth(), 1)
-	assert_eq(ro.stack_top(), _recipe_of("ssd"))
+	assert_eq(ro.stack_top(), _recipe_of("psu"))
 	assert_eq(ro.grade, 4, "탭은 그대로")
 	screen.step(0.0)
 	_press(ro.sub_material_cell(0))
 	assert_eq(ro.stack_depth(), 2)
-	assert_eq(ro.stack_top(), _recipe_of("capacitor"))
+	assert_eq(ro.stack_top(), _recipe_of("resistor"))
 	var path := ro.sub_path_label().text
-	for id in ["gaming_pc", "ssd", "capacitor"]:
+	for id in ["gaming_pc", "psu", "resistor"]:
 		assert_true(path.contains(screen.vd.name_of("units", id)), path)
 	screen.step(0.0)
 	_press(ro.sub_material_cell(0))
@@ -873,7 +873,7 @@ func test_recipe_stack_combines_material() -> void:
 	_give(0, "cpu", 0)
 	_give(0, "gpu", 1)
 	_give(0, "ram", 2)
-	_put(0, ["capacitor", "diode", "pcb"])
+	_put(0, ["resistor", "capacitor", "diode"])
 	_state().wave.number = 13  # 전설 조합은 13웨이브부터 (303 §2)
 	var ro := _open_legendary()
 	_press(ro.material_cell(_recipe_of("gaming_pc"), 3))
@@ -883,7 +883,7 @@ func test_recipe_stack_combines_material() -> void:
 	b.pressed.emit()
 	assert_eq(ro.stack_depth(), 0, "누르면 한 층 닫힘")
 	_steps(1)
-	assert_true(_bench_ids().has("ssd"))
+	assert_true(_bench_ids().has("psu"))
 	screen.step(0.0)
 	assert_false(ro.combine_button(_recipe_of("gaming_pc")).disabled, "이제 게이밍PC 조합 가능")
 
@@ -1091,7 +1091,7 @@ func test_result_double_ad_unusable() -> void:
 ## 13웨이브 전 전설 줄 버튼은 꺼진 채 "13웨이브부터", 13웨이브부터 "조합"
 func test_legendary_row_locked_label() -> void:
 	for i in 4:
-		_give(0, ["cpu", "gpu", "ram", "ssd"][i], i)
+		_give(0, ["cpu", "gpu", "ram", "psu"][i], i)
 	_state().wave.number = 12
 	var ro := _open_legendary()
 	var idx := _recipe_of("gaming_pc")
@@ -1123,13 +1123,13 @@ func test_legendary_locked_label_languages() -> void:
 ## 잠긴 명령이 그대로 들어가면(버튼이 막히기 전에 보낸 명령 등) 까닭을 토스트로
 func test_locked_combine_toast() -> void:
 	for i in 4:
-		_give(0, ["cpu", "gpu", "ram", "ssd"][i], i)
+		_give(0, ["cpu", "gpu", "ram", "psu"][i], i)
 	_state().wave.number = 12
 	screen.submit(Cmd.make(Cmd.COMBINE, 0, 0, _recipe_of("gaming_pc")))
 	_steps(10)
 	assert_true(screen.toast.visible)
 	assert_eq(screen.toast.text_label.text, tr("RECIPE_LOCKED_TOAST").format({"n": 13}))
-	assert_eq(_bench_ids(), ["cpu", "gpu", "ram", "ssd"])
+	assert_eq(_bench_ids(), ["cpu", "gpu", "ram", "psu"])
 
 
 ## 309 뒤: 한 등급 줄이 창보다 많으면 스크롤 — 마지막 줄까지 스크롤 안에 들어가고 창 밖으로 그리지 않는다

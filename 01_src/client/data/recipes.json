@@ -100,7 +100,7 @@
       "cpu",
       "gpu",
       "ram",
-      "ssd"
+      "psu"
     ],
     "result": "gaming_pc"
   },
@@ -117,23 +117,23 @@
     "ingredients": [
       "cpu",
       "gpu",
-      "mainboard",
-      "psu"
+      "npu",
+      "ssd"
     ],
     "result": "supercomp"
   },
   {
     "ingredients": [
-      "gpu",
+      "npu",
+      "battery",
       "ram",
-      "ssd",
-      "psu"
+      "ssd"
     ],
     "result": "smartphone"
   },
   {
     "ingredients": [
-      "cpu",
+      "battery",
       "ram",
       "mainboard",
       "psu"
@@ -142,10 +142,10 @@
   },
   {
     "ingredients": [
-      "cpu",
       "gpu",
-      "ram",
-      "mainboard"
+      "mainboard",
+      "psu",
+      "ssd"
     ],
     "result": "cooling_sys"
   },
@@ -169,7 +169,7 @@
     "ingredients": [
       "npu",
       "gpu",
-      "ssd",
+      "battery",
       "psu"
     ],
     "result": "game_console"

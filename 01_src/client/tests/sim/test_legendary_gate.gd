@@ -14,7 +14,7 @@ func before_each() -> void:
 
 
 func _gaming_pc_mats(player: int) -> void:
-	for id in ["cpu", "gpu", "ram", "ssd"]:
+	for id in ["cpu", "gpu", "ram", "psu"]:
 		TestSim.give(sim, player, id)
 
 
@@ -43,7 +43,7 @@ func test_before_wave13_rejected_without_change() -> void:
 	var before := sim.compute_hash()
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.COMBINE, 0, 0, GAMING_PC)))
 	assert_eq(sim.compute_hash(), before, "잠긴 명령은 상태를 바꾸지 않는다")
-	assert_eq(_bench_ids(0), ["cpu", "gpu", "ram", "ssd"])
+	assert_eq(_bench_ids(0), ["cpu", "gpu", "ram", "psu"])
 	var ev := _locked_events()
 	assert_eq(ev.size(), 1)
 	assert_eq(ev[0]["player"], 0)
@@ -86,7 +86,7 @@ func test_deep_combine_gated() -> void:
 	TestSim.give(sim, 0, "ram")
 	var tiles: Array = sim.defs.map.zone_tiles[0]
 	for i in 3:
-		TestSim.put(sim, 0, ["capacitor", "diode", "pcb"][i], tiles[i])
+		TestSim.put(sim, 0, ["resistor", "capacitor", "diode"][i], tiles[i])
 	sim.state.wave.number = 12
 	var before := sim.compute_hash()
 	assert_false(TestSim.apply(sim, Cmd.make(Cmd.COMBINE, 0, 0, GAMING_PC, 1)))
@@ -96,7 +96,7 @@ func test_deep_combine_gated() -> void:
 	sim.state.wave.number = 13
 	assert_true(TestSim.apply(sim, Cmd.make(Cmd.COMBINE, 0, 0, GAMING_PC, 1)))
 	assert_eq(_bench_ids(0), ["gaming_pc"])
-	assert_true(sim.state.players[0].tiles.is_empty(), "하위 재료(SSD)까지 만들어 썼다")
+	assert_true(sim.state.players[0].tiles.is_empty(), "하위 재료(PSU)까지 만들어 썼다")
 
 
 ## 협동: 두 플레이어 모두 같은 규칙, 이어받은 구역도
@@ -126,7 +126,7 @@ func test_rejected_command_is_deterministic_noop() -> void:
 	var a := TestSim.make(5, false)
 	var b := TestSim.make(5, false)
 	for s in [a, b]:
-		for id in ["cpu", "gpu", "ram", "ssd"]:
+		for id in ["cpu", "gpu", "ram", "psu"]:
 			TestSim.give(s, 0, id)
 	for t in 400:
 		a.step_tick([Cmd.make(Cmd.COMBINE, 0, 0, GAMING_PC)] if t % 20 == 0 else [])
@@ -162,7 +162,7 @@ func test_wave_from_rules() -> void:
 	var d := DefsLoader.build(raw)
 	var s := Simulation.new()
 	s.init(TestSim.config(), d)
-	for id in ["cpu", "gpu", "ram", "ssd"]:
+	for id in ["cpu", "gpu", "ram", "psu"]:
 		var u := s.state.new_unit(d.unit_by_id[id], 0)
 		s.state.players[0].bench[s.state.players[0].first_empty_bench()] = u
 	s.state.wave.number = 4
