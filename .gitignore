@@ -45,3 +45,6 @@ server-data/
 # AWS 콘솔에서 내려받은 액세스 키 (예: 02_doc/fab-cli_accessKeys.csv)
 *accessKeys*.csv
 *credentials*.csv
+
+# 기계 밖 백업 age 개인키 사본 (305) — 커밋 금지
+*.key
