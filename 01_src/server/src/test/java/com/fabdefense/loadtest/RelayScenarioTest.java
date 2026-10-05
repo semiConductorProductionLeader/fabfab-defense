@@ -84,6 +84,13 @@ class RelayScenarioTest {
     }
 
     @Test
+    void realAppVersionIsKeptAsIs() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:1/ws"),
+                "p6-123456", 20, 100);
+        assertEquals("p6-123456", s.stageVersion(100), "운영 설정 서버는 모르는 판 버전을 UPDATE_REQUIRED로 거절한다 (289 §1-2)");
+    }
+
+    @Test
     void unreachableServerCountsConnectFailures() {
         RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:1/ws"),
                 "load-test-it", 40, 100);
