@@ -1,9 +1,10 @@
 #!/bin/bash
 # 서버 부하 테스트 (구현사항 207 §5)
-#   tools/load_test.sh relay  [--pairs 50,100,200] [--turns 600] [--ramp 100] [--url ws://…/ws] [--out report.json]
+#   tools/load_test.sh relay  [--pairs 50,100,200] [--turns 600] [--ramp 100] [--url ws://…/ws] [--version p6-…] [--out report.json]
 #   tools/load_test.sh verify [--threads 1,2,4] [--count N] [--match-minutes 20] [--out report.json]
 # relay: --url이 없으면 서버를 빈 포트·메모리 DB로 따로 띄우고(개발자가 켠 8080 서버는 건드리지 않는다) 끝나면 끈다.
-#        1초마다 서버 CPU·RSS를 적어 단계별로 붙인다. --url이면 그 서버에 봇 계정이 판 수 × 2개 생긴다.
+#        1초마다 서버 CPU·RSS를 적어 단계별로 붙인다. --url이면 그 서버에 봇 계정이 판 수 × 2개 생기고,
+#        --version이 없으면 이 작업 트리의 판 버전(data_version.sh)으로 붙는다 (운영 설정 서버의 289 §1-2 검사).
 # verify: 봇이 끝까지 둔 녹화를 만들고 서버와 같은 검증기(헤드리스 Godot)를 동시 수별로 돌린다.
 set -uo pipefail
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
@@ -41,7 +42,8 @@ fi
 
 if has_arg --url "$@"; then
   echo "주의: --url 서버의 DB에 봇 계정이 (판 수 × 2)개씩 생긴다. 운영 서버에는 쓰지 않는다."
-  run_bots relay "$@"
+  # 운영 설정(prod) 서버는 모르는 판 버전의 판 시작을 UPDATE_REQUIRED로 거절한다 (289 §1-2) → 이 작업 트리의 진짜 판 버전으로
+  if has_arg --version "$@"; then run_bots relay "$@"; else run_bots relay --version "$(tools/data_version.sh)" "$@"; fi
   exit $?
 fi
 

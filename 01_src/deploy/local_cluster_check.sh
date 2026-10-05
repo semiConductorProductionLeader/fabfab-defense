@@ -40,6 +40,8 @@ docker run -d --name "$PG" --network "$NET" --network-alias pg -e POSTGRES_DB=fa
   -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:17-alpine >/dev/null || { echo "실패: PostgreSQL"; exit 1; }
 for i in $(seq 1 30); do docker exec "$PG" pg_isready -U fab -d fabdefense >/dev/null 2>&1 && break; sleep 1; done
 
+# e2e 클라이언트는 판을 1ms마다 한 턴으로 돌린다 (실제는 50ms): e2e_coop.sh처럼 판 시간 상한(ECON_MINTURNMS=0)과
+# 릴레이 토큰 통(GAME_RELAYRATE=0, 287 §2-1 — 켜 두면 턴 400쯤에서 RATE_LIMITED로 끊긴다)을 끈다. 그 밖 제한은 운영 기본값 그대로
 for n in n1 n2; do
   mkdir -p "$WORK/$n"
   cp "$DEPLOY_DIR/cluster-check/node.override.yaml" "$WORK/$n/compose.override.yaml"
@@ -55,6 +57,7 @@ DB_PASSWORD=$DB_PASSWORD
 ADMIN_TOKEN=$ADMIN_TOKEN
 IAP_GOOGLE_TEST_PURCHASES=true
 ECON_MINTURNMS=0
+GAME_RELAYRATE=0
 EOV
 done
 mkdir -p "$WORK/gateway"
