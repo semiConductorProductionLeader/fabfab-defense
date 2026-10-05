@@ -9,8 +9,8 @@ var meta: MetaDefs
 var defs: Defs
 var p: Profile
 ## 221 §2 확인 표 (날짜 20721, 칸 0~5 — 코어 칸 ""). 서버 MetaRulesTest와 같은 값
-const REFRESH_1 := ["gold", "indium", "silicon_wafer", "ic", "mainboard", ""]
-const REFRESH_2 := ["gold", "gold", "doping", "ic", "ssd", ""]
+const REFRESH_1 := ["gold", "indium", "silicon_wafer", "ic", "cpu", ""]  # 309: 유닛 34종으로 바뀜
+const REFRESH_2 := ["gold", "gold", "doping", "ic", "psu", ""]
 
 
 func before_all() -> void:
@@ -33,7 +33,7 @@ func test_day_index_and_seconds_left() -> void:
 
 ## §3 확인 표 — 서버 MetaRulesTest와 같은 값
 func test_pick_reference_table() -> void:
-	var want := {20721: ["gold", "germanium", "substrate", "transistor", "psu"],
+	var want := {20721: ["gold", "germanium", "substrate", "transistor", "ssd"],  # 309: 유닛 34종
 		20722: ["indium", "tungsten", "doping", "ic", "psu"]}
 	for day: int in want:
 		var got := []

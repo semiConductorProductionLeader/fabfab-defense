@@ -148,5 +148,39 @@
       "mainboard"
     ],
     "result": "cooling_sys"
+  },
+  {
+    "ingredients": [
+      "transistor",
+      "diode",
+      "pcb"
+    ],
+    "result": "npu"
+  },
+  {
+    "ingredients": [
+      "capacitor",
+      "resistor",
+      "ic"
+    ],
+    "result": "battery"
+  },
+  {
+    "ingredients": [
+      "npu",
+      "gpu",
+      "ssd",
+      "psu"
+    ],
+    "result": "game_console"
+  },
+  {
+    "ingredients": [
+      "battery",
+      "npu",
+      "cpu",
+      "mainboard"
+    ],
+    "result": "satellite"
   }
 ]

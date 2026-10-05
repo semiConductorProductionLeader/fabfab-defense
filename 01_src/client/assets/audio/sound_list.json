@@ -39,11 +39,11 @@
     "skill_buff": {"prompt": "gentle rising power-up shimmer, soft sparkle, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.25, "pitch": 0.05, "prio": 1}
   },
   "shot_families": {
-    "shot_pop": ["silicon", "germanium", "tungsten", "capacitor", "diode", "transistor", "supercomp", "ssd", "server", "smartphone"],
+    "shot_pop": ["silicon", "germanium", "tungsten", "capacitor", "diode", "transistor", "supercomp", "ssd", "server", "smartphone", "game_console"],
     "shot_toss": ["gold", "silicon_wafer", "alloy", "substrate", "resistor", "ic", "pcb", "ram", "mainboard"],
-    "shot_zap": ["copper", "conductor", "cpu", "gpu", "psu"],
+    "shot_zap": ["copper", "conductor", "cpu", "gpu", "psu", "npu", "battery"],
     "shot_splash": ["indium", "doping", "etching", "cooling_sys"],
-    "shot_blast": ["gaming_pc", "drone"]
+    "shot_blast": ["gaming_pc", "drone", "satellite"]
   },
   "shot_default": "shot_pop",
   "skill_families": {

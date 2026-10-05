@@ -201,6 +201,24 @@ const STYLES := {
 		{"k": "pulse", "s": "zap"},
 		{"k": "ring", "line": "wave", "w": 5.0},
 		{"k": "mark", "s": "crack", "px": 2.5, "col": Color("b07cff")}]},
+	# 309: NPU·배터리
+	"npu_inference": {"u": "npu", "fx": [
+		{"k": "mark", "to": "target", "s": "reticle", "px": 3.0, "sec": 0.4},
+		{"k": "parts", "parts": [{"s": "star", "n": 5, "d": [36, 64], "col": "gold"}]}]},
+	"npu_weakpoint": {"u": "npu", "fx": [
+		{"k": "mark", "s": "crack", "px": 2.5, "col": Color("b07cff")}]},
+	"npu_deep_learning": {"u": "npu", "fx": [
+		{"k": "pulse", "s": "chip"},
+		{"k": "parts", "parts": [{"s": "bit", "n": 6, "d": [32, 60], "col": ["a", "b"], "grav": 90.0, "px": 3.0}, {"s": "star", "n": 4, "d": [40, 70], "col": "gold"}]}]},
+	"battery_discharge": {"u": "battery", "fx": [
+		{"k": "ring", "line": "wave", "w": 5.0, "col": "b"},
+		{"k": "parts", "at": "area", "parts": [{"s": "zap", "n": 5, "d": [40, 76], "col": ["a", "b"], "life": 0.24}]}]},
+	"battery_fast_charge": {"u": "battery", "fx": [
+		{"k": "pulse", "s": "zap"},
+		{"k": "aura", "to": "self", "s": "up", "col": "a"}]},
+	"battery_thermal_runaway": {"u": "battery", "fx": [
+		{"k": "mark", "s": "flame", "px": 3.5, "col": Color("ff9a3a"), "b": Color("ffe45a")},
+		{"k": "parts", "parts": [{"s": "puff", "n": 4, "d": [20, 40], "col": [Color("c8ccd4")], "grav": -60.0, "life": 0.4}]}]},
 	# ── 전설 ──
 	"gaming_pc_overheat": {"u": "gaming_pc", "fx": [
 		{"k": "ring", "line": "solid", "w": 6.0},
@@ -302,6 +320,39 @@ const STYLES := {
 		{"k": "ring", "line": "double", "w": 8.0, "col": FROST},
 		{"k": "mark", "s": "iceblock", "px": 3.0, "sec": 1.0},
 		{"k": "word", "key": "SKILL_W_FREEZE", "col": "a"}]},
+	# 309: 게임 콘솔
+	"game_console_combo": {"u": "game_console", "fx": [
+		{"k": "parts", "parts": [{"s": "keycap", "n": 3, "d": [30, 56], "col": RGB, "grav": 120.0, "px": 3.0}, {"s": "star", "n": 3, "d": [36, 60], "col": "gold"}]}]},
+	"game_console_button_mash": {"u": "game_console", "fx": [
+		{"k": "pulse", "s": "keycap"},
+		{"k": "aura", "to": "self", "s": "up", "col": "a"}]},
+	"game_console_game_over": {"u": "game_console", "fx": [
+		{"k": "mark", "to": "target", "s": "skull", "px": 3.0, "sec": 0.6}]},
+	"game_console_multiplayer": {"u": "game_console", "fx": [
+		{"k": "pulse", "s": "keycap"},
+		{"k": "glow", "to": "allies", "col": "a"},
+		{"k": "aura", "to": "allies", "s": "keycap", "col": "a"}]},
+	"game_console_finisher": {"u": "game_console", "fx": [
+		{"k": "pulse", "s": "keycap"},
+		{"k": "drop", "s": "star", "px": 4.0, "h": 90.0, "col": "gold", "hit": [{"s": "fleck", "n": 8, "d": [36, 70], "col": RGB, "grav": 140.0}]}]},
+	# 309: 인공위성 — 하늘에서 떨어지는 신호·레이저
+	"satellite_orbital_strike": {"u": "satellite", "fx": [
+		{"k": "ring", "line": "double", "w": 6.0, "col": "b"},
+		{"k": "drop", "to": "hits", "s": "zap", "px": 3.0, "h": 90.0, "col": "b", "hit": [{"s": "spark", "n": 3, "d": [20, 40], "col": ["a", "b"]}]}]},
+	"satellite_signal_jam": {"u": "satellite", "fx": [
+		{"k": "ring", "line": "wave", "w": 4.0, "col": Color("6fe3ff")},
+		{"k": "mark", "to": "hits", "s": "antenna", "px": 3.0, "sec": 0.5}]},
+	"satellite_solar_charge": {"u": "satellite", "fx": [
+		{"k": "pulse", "s": "star"},
+		{"k": "aura", "to": "self", "s": "up", "col": "a"}]},
+	"satellite_gps_lock": {"u": "satellite", "fx": [
+		{"k": "ring", "line": "dash", "w": 4.0},
+		{"k": "mark", "to": "target", "s": "reticle", "px": 3.5, "sec": 0.7},
+		{"k": "mark", "s": "crack", "px": 2.5, "col": Color("b07cff")}]},
+	"satellite_orbital_laser": {"u": "satellite", "fx": [
+		{"k": "pulse", "s": "antenna"},
+		{"k": "ring", "line": "triple", "w": 6.0, "col": "b"},
+		{"k": "drop", "to": "hits", "s": "zap", "px": 3.5, "h": 110.0, "col": "a", "hit": [{"s": "glint", "n": 4, "d": [24, 46], "col": ["a", "w"]}]}]},
 }
 
 static var _cache := {}

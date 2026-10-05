@@ -48,7 +48,8 @@ def one(arg, spec, units):
         if re.search(r"^\s+%s\s+—" % ANIM, s, re.M):
             call("delete_animation", {"character_id": cid, "animation_type": ANIM})
         call("animate_character", {"character_id": cid, "mode": "v3", "animation_name": ANIM, "directions": ["south"],
-                                   "action_description": spec["attack"][str(u["attack_type"])], "frame_count": spec["frame_count"]})
+                                   "action_description": spec.get("attack_by_unit", {}).get(uid, spec["attack"][str(u["attack_type"])]),
+                                   "frame_count": spec["frame_count"]})
         print(uid, "attack 큐", flush=True)
         wait(cid, attack_ready, "attack")
     subprocess.run([sys.executable, os.path.join(HERE, "pack_unit_sheet.py"), uid, cid, ANIM], check=True)

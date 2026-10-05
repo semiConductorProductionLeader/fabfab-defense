@@ -11,7 +11,7 @@ func before_each() -> void:
 func test_rows_filter_by_result_grade() -> void:
 	for g in [2, 3, 4]:
 		var rows := RecipeBookModel.rows(sim.state, sim.defs, 0, g)
-		assert_eq(rows.size(), 6, "등급 %d" % g)
+		assert_eq(rows.size(), [6, 6, 6, 8, 8][g], "등급 %d" % g)  # 309
 		for r in rows:
 			assert_eq(sim.defs.unit_by_id[r["result"]].grade, g)
 

@@ -808,5 +808,123 @@
         "cooling_absolute_zero"
       ]
     ]
+  },
+  {
+    "id": "npu",
+    "name": {
+      "ko": "NPU",
+      "en": "NPU",
+      "ja": "NPU"
+    },
+    "grade": 3,
+    "attack_type": 0,
+    "damage": 115,
+    "range": 2500,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 80,
+    "skill_ids": [
+      "npu_inference",
+      "npu_weakpoint"
+    ],
+    "unlocks": [
+      [
+        8,
+        "npu_deep_learning"
+      ]
+    ]
+  },
+  {
+    "id": "battery",
+    "name": {
+      "ko": "배터리",
+      "en": "Battery",
+      "ja": "バッテリー"
+    },
+    "grade": 3,
+    "attack_type": 1,
+    "damage": 60,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 1000,
+    "sell_price": 80,
+    "skill_ids": [
+      "battery_discharge",
+      "battery_fast_charge"
+    ],
+    "unlocks": [
+      [
+        8,
+        "battery_thermal_runaway"
+      ]
+    ]
+  },
+  {
+    "id": "game_console",
+    "name": {
+      "ko": "게임 콘솔",
+      "en": "Game Console",
+      "ja": "ゲーム機"
+    },
+    "grade": 4,
+    "attack_type": 0,
+    "damage": 250,
+    "range": 2500,
+    "attack_interval_ms": 714,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 200,
+    "skill_ids": [
+      "game_console_combo",
+      "game_console_button_mash",
+      "game_console_game_over"
+    ],
+    "unlocks": [
+      [
+        8,
+        "game_console_multiplayer"
+      ],
+      [
+        16,
+        "game_console_finisher"
+      ]
+    ]
+  },
+  {
+    "id": "satellite",
+    "name": {
+      "ko": "인공위성",
+      "en": "Satellite",
+      "ja": "人工衛星"
+    },
+    "grade": 4,
+    "attack_type": 1,
+    "damage": 200,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 900,
+    "sell_price": 200,
+    "skill_ids": [
+      "satellite_orbital_strike",
+      "satellite_signal_jam",
+      "satellite_solar_charge"
+    ],
+    "unlocks": [
+      [
+        8,
+        "satellite_gps_lock"
+      ],
+      [
+        16,
+        "satellite_orbital_laser"
+      ]
+    ]
   }
 ]
