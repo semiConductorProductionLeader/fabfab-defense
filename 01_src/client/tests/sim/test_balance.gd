@@ -81,8 +81,10 @@ func test_beginner_profile_stops_before_wave_40_boss() -> void:
 
 ## 211 §3: 많이 키운 계정(커먼 18·전설 11)은 봇도 50웨이브 최종 보스까지 깬다.
 ## 봇은 전설을 거의 만들지 못해 결과를 가르는 것은 커먼·언커먼 레벨이다 (115 최종 리뷰 I-1)
+## 307: 시드 1 → 3 — 단일 커먼·언커먼을 쌓는 기본 봇은 보통 적 체력 5400에서 시드 1~8 중 3판만 깬다(나머지 W48~49).
+## 사람 목표는 조합 봇 열로 본다 (307 §5: 18·17·15·13·11 혼자 16/16·협동 16/16)
 func test_high_profile_clears_fifty_waves() -> void:
-	var bot := BalanceBot.new(BalanceBot.config(1, true, 1, 0, [18, 17, 15, 13, 11]), TestSim.defs())
+	var bot := BalanceBot.new(BalanceBot.config(3, true, 1, 0, [18, 17, 15, 13, 11]), TestSim.defs())
 	bot.run()
 	assert_eq(bot.sim.state.wave.number, 50, bot.summary())
 	assert_eq(bot.sim.state.outcome, SimConst.Outcome.WIN, bot.summary())

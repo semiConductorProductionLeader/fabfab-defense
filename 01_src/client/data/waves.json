@@ -219,7 +219,7 @@
     "wave": 10,
     "source_wave": 10,
     "is_boss": true,
-    "hp_bp": 16300,
+    "hp_bp": 11200,
     "entries": [
       {
         "enemy": "boss_scout",
@@ -521,7 +521,7 @@
     "wave": 20,
     "source_wave": 20,
     "is_boss": true,
-    "hp_bp": 22000,
+    "hp_bp": 15100,
     "entries": [
       {
         "enemy": "boss_splitter",
@@ -811,7 +811,7 @@
     "wave": 30,
     "source_wave": 0,
     "is_boss": true,
-    "hp_bp": 56000,
+    "hp_bp": 38400,
     "entries": [
       {
         "enemy": "boss_commander",
@@ -1131,7 +1131,7 @@
     "wave": 40,
     "source_wave": 40,
     "is_boss": true,
-    "hp_bp": 60000,
+    "hp_bp": 30000,
     "entries": [
       {
         "enemy": "boss_hacker",
@@ -1451,7 +1451,7 @@
     "wave": 50,
     "source_wave": 0,
     "is_boss": true,
-    "hp_bp": 90000,
+    "hp_bp": 50000,
     "entries": [
       {
         "enemy": "boss_overlord",

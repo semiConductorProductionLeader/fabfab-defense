@@ -61,12 +61,12 @@ func test_crit_adds_difference() -> void:
 
 
 func test_aoe_burst_hits_radius() -> void:
-	_put(TestSim.with_skill("server", "server_dataflood"))  # 500 (282), ×1.0, 반경 1500 (141)
+	_put(TestSim.with_skill("server", "server_dataflood"))  # 600, ×0.4, 반경 1000 (307: 500·×1.0·1500 → 600·×0.4·1000)
 	var target := _enemy_at(3, 0)
 	var near := _enemy_at(4, 0)
 	var far := _enemy_at(5, 0)
 	_combat()
-	assert_eq([target.hp, near.hp, far.hp], [10000 - 500 - 500, 10000 - 333, 10000], "301: 1000/1500 떨어진 적 500 × 66.7%")
+	assert_eq([target.hp, near.hp, far.hp], [10000 - 600 - 240, 10000 - 120, 10000], "307: 가장자리(1000) 적 240 × 50%")
 
 
 ## 282 §2: 전체 피해는 유닛 둘레 반경(2.5칸) 안의 적만 — 전에는 판 위 모두
@@ -160,17 +160,17 @@ func test_on_attack_stun_with_radius_hits_around_target() -> void:
 
 ## 282 §2: 연쇄가 한 번 튀는 거리는 rules.range_max(2500) 안 — 전에는 제한 없음
 func test_chain_hops_within_range_max() -> void:
-	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000, "hops": 5, "decay_bp": 7500}))  # 500, 5번, ×0.75 (301 데이터는 3번 ×0.35)
+	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000, "hops": 5, "decay_bp": 7500}))  # 600 (307), 5번, ×0.75 (301 데이터는 3번 ×0.35)
 	var target := _enemy_at(3, 0)
 	var a := _enemy_at(1, 0)  # (3,0)에서 2칸
 	var b := _enemy_at(0, 2)  # a(1,0)에서 거리² 5 → 2.24칸
 	var far := _enemy_at(0, 4)  # b(0,2)에서 2칸
 	var c := _enemy_at(7, 4)  # 어디서든 2.5칸 밖
 	_combat()
-	assert_eq(target.hp, 10000 - 500, "대상은 주 공격만")
-	assert_eq(a.hp, 10000 - 375)
-	assert_eq(b.hp, 10000 - 281)
-	assert_eq(far.hp, 10000 - 210)
+	assert_eq(target.hp, 10000 - 600, "대상은 주 공격만")
+	assert_eq(a.hp, 10000 - 450)
+	assert_eq(b.hp, 10000 - 337)
+	assert_eq(far.hp, 10000 - 252)
 	assert_eq(c.hp, 10000, "2.5칸 넘게 떨어진 적에게는 튀지 않는다")
 
 
@@ -275,7 +275,7 @@ func test_event_aoe_hits_only_radius() -> void:
 	_combat()
 	var ev := _ev("server_dataflood")
 	assert_eq(ev["hit_ids"], [target.id, near.id])
-	assert_eq(ev["radius"], 1500)
+	assert_eq(ev["radius"], 1000)
 
 
 func test_event_chain_hit_order() -> void:
