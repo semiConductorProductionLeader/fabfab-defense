@@ -65,15 +65,15 @@ func test_grade_upgrade_adds_damage_for_owner_only() -> void:
 
 
 func test_pierce_chains_with_decay() -> void:
-	TestSim.put(sim, 0, "conductor", TestSim.tile(sim, 3, 1))  # 13, 체인 3, ×0.35, 사거리 2500 (301)
+	TestSim.put(sim, 0, "conductor", TestSim.tile(sim, 3, 1))  # 13, 체인 3, ×0.7, 사거리 2500 (307: ×0.35 → ×0.7)
 	var a := _enemy_at(3, 0)
 	var b := _enemy_at(2, 0)
 	var c := _enemy_at(1, 0)
 	var d := _enemy_at(0, 3)
 	CombatSystem.step(sim.state, sim.defs)
 	assert_eq(a.hp, 1000 - 13)
-	assert_eq(b.hp, 1000 - 4)  # 13 × 0.35 = 4
-	assert_eq(c.hp, 1000 - 1)  # 4 × 0.35 = 1
+	assert_eq(b.hp, 1000 - 9)  # 13 × 0.7 = 9
+	assert_eq(c.hp, 1000 - 6)  # 9 × 0.7 = 6
 	assert_eq(d.hp, 1000, "체인 3회까지만")
 
 
@@ -94,13 +94,13 @@ func test_aoe_self_centered_hits_all_in_range() -> void:
 
 
 func test_aoe_splash_centered_on_target() -> void:
-	TestSim.put(sim, 0, "pcb", TestSim.tile(sim, 3, 1))  # AOE 28, 사거리 2500, splash 250 (301)
+	TestSim.put(sim, 0, "pcb", TestSim.tile(sim, 3, 1))  # AOE 28, 사거리 2500, splash 1100 (307: 250 → 1100)
 	var target := _enemy_at(3, 0)
 	var beside := TestSim.add_enemy(sim, "basic", 0, TestSim.progress_at(sim, 0, 3, 0) + 200, 1000)
 	var far := _enemy_at(4, 0)
 	CombatSystem.step(sim.state, sim.defs)
-	assert_eq(target.hp + beside.hp, 2000 - 28 - 16, "중심 28, 200 떨어진 적 28 × 60% = 16")
-	assert_eq(far.hp, 1000, "splash 250 밖")
+	assert_eq(target.hp + beside.hp, 2000 - 28 - 25, "중심 28, 200 떨어진 적 28 × 90.9% = 25")
+	assert_eq(far.hp, 1000 - 15, "1000 떨어진 적 28 × 54.5% = 15 (가장자리 1100에서 50%)")
 
 
 func test_splash_falloff_rule() -> void:
