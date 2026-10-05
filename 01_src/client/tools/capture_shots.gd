@@ -1,7 +1,7 @@
 extends SceneTree
 ## 유닛별 공격 탄 한 장 보기 (구현사항 236 §7, `--fx-gallery`). 창 모드로 실행한다:
 ##   Godot --path . --resolution 1080x1920 -s tools/capture_shots.gd -- --out=<폴더>
-## 30칸(3열 × 10줄): 칸마다 왼쪽 유닛 그림, 오른쪽 과녁 적(기본 적), 그 사이에 날아가는 탄 한 발과 과녁에서 터지는 중인 한 발, 위에 이름.
+## 34칸(3열 × 12줄, 309에서 30 → 34): 칸마다 왼쪽 유닛 그림, 오른쪽 과녁 적(기본 적), 그 사이에 날아가는 탄 한 발과 과녁에서 터지는 중인 한 발, 위에 이름.
 ## 세 장을 찍는다: shots_gallery_a (진행 55% · 닿고 0.07초), shots_gallery_b (30% · 0.14초), shots_gallery_crit (a와 같은 때, 치명타).
 ## 칸마다 ShotFx를 따로 둔다 (한 판의 개수 제한 64·240은 30칸을 한꺼번에 담지 못한다).
 ## `--skills` (구현사항 242 §9): 스킬 한 장 보기 — skills.json의 스킬마다 한 칸(4열 × 5줄 = 20칸씩 skills_gallery_0…3),
@@ -11,11 +11,11 @@ extends SceneTree
 ## 칸마다 DeathFx를 따로 둔다 (한 판의 개수 제한은 한 판 몫).
 
 const COLS := 3
-const ROWS := 10
-const CELL := Vector2(360, 192)
+const ROWS := 12
+const CELL := Vector2(360, 160)
 const UNIT_X := 64.0
 const TARGET_X := 300.0
-const FEET_Y := 170.0
+const FEET_Y := 142.0
 const FLOOR := Color("dcebd9")
 const BELT := Color("9aa1aa")
 const LINE := Color("241f36")

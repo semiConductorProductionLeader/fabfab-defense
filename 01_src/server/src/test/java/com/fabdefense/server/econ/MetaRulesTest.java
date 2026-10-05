@@ -681,7 +681,7 @@ class MetaRulesTest {
 
     @Test
     void dailyPickMatchesClientTable() {
-        String[] day0 = {"gold", "germanium", "substrate", "transistor", "psu"};
+        String[] day0 = {"gold", "germanium", "substrate", "transistor", "ssd"}; // 309: 유닛 34종
         String[] day1 = {"indium", "tungsten", "doping", "ic", "psu"};
         List<Map<String, Object>> a = MetaRules.dailyOffers(D, 20721);
         List<Map<String, Object>> b = MetaRules.dailyOffers(D, 20722);
@@ -701,8 +701,8 @@ class MetaRulesTest {
     @Test
     void dailyPickWithRefreshMatchesClientTable() {
         assertEquals(MetaRules.dailyOffers(D, 20721), MetaRules.dailyOffers(D, 20721, 0));
-        String[] r1 = {"gold", "indium", "silicon_wafer", "ic", "mainboard"};
-        String[] r2 = {"gold", "gold", "doping", "ic", "ssd"};
+        String[] r1 = {"gold", "indium", "silicon_wafer", "ic", "cpu"}; // 309
+        String[] r2 = {"gold", "gold", "doping", "ic", "psu"};
         List<Map<String, Object>> a = MetaRules.dailyOffers(D, 20721, 1);
         List<Map<String, Object>> b = MetaRules.dailyOffers(D, 20721, 2);
         for (int i = 0; i < 5; i++) {

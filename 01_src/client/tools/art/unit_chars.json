@@ -51,7 +51,14 @@
   "supercomp": "supercomputer buddy, a big wide cabinet body with glowing cyan panels and a crown of cooling pipes, cute face, little arms and legs",
   "smartphone": "smartphone buddy, a slim phone body in a pastel pink case whose screen shows its cute smiling face, little arms and legs",
   "drone": "drone buddy, a round white body with four little propellers on its head, cute face, tiny arms and legs, hovering",
-  "cooling_sys": "water cooling buddy, a round pump body with a clear blue coolant tank and tubes, cute face, little arms and legs"
+  "cooling_sys": "water cooling buddy, a round pump body with a clear blue coolant tank and tubes, cute face, little arms and legs",
+  "npu": "front-facing AI chip mascot, a square dark teal processor chip is the whole body with a glowing purple brain circuit pattern on its top half, rows of gold pins along its sides, a cute face with big round eyes on the lower front, perfectly symmetrical, stubby arms and legs",
+  "battery": "battery buddy, a chunky upright cylinder battery is the whole body, teal and lime wrapper with a big yellow lightning bolt on its belly, three glowing green charge bars on its chest, a small silver plus terminal nub on top of its head, a cute face with big round eyes, stubby arms and legs",
+  "game_console": "front-facing home game console mascot, a sleek white and navy blue console box standing upright is the whole body, a glowing blue power light stripe across its front, a big cute face with round eyes on the front panel, holding a little gamepad controller in its tiny hands, perfectly symmetrical, not a human, stubby arms and legs",
+  "satellite": "front-facing satellite mascot, a compact boxy gold-foil satellite body is the whole body, a simple cute face with two big round eyes and a small smile drawn directly on the gold foil front panel, no skin, no helmet, no opening, not a human, two short blue solar panel wings as arms, a little white dish antenna on top, stubby legs"
  },
- "frame_count": 6
+ "frame_count": 6,
+ "attack_by_unit": {
+  "satellite": "quick attack: its dish antenna glows and it bobs down while sending a bright signal beam downward, then returns to floating"
+ }
 }

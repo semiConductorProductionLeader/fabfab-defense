@@ -257,6 +257,19 @@ basic·elite·boss_commander·boss_hacker는 10t에서 바뀜 (위). 나머지 7
 | transistor | `2aff85a5-0ebe-407e-bfa6-c5ce884c7693` |
 | tungsten | `a1ffaeda-4964-48ab-bc78-a717e6bb5a56` |
 
+### 새 유닛 4종 (구현사항 309, 2026-10-05)
+
+같은 길(`gen_units.py`). 인공위성만 공격 설명을 `unit_chars.json` `attack_by_unit`으로 따로 준다 (접시 안테나가 빛나며 아래로 신호 빔).
+
+| 유닛 | character_id |
+|------|--------------|
+| npu | `3b4e5b2a-ca58-4f80-87b5-16aa4eb0ffe7` |
+| battery | `8a65c38d-b3ac-4a4b-b534-a97a4840f08e` |
+| game_console | `2f048832-94d2-4893-952f-57eb59bf35a2` |
+| satellite | `cacfac47-5456-415a-a533-665b48ce2b83` |
+
+쓰지 않은 것: vr_headset `2e87064b…`·lan_card `b0876c6a…` (후보에서 빠짐), 첫 인공위성 `a4ad947b…` (헬멧 쓴 사람 얼굴 — 물건 마스코트가 아님).
+
 ## 8l 카드 막대 (2026-09-26, 구현사항 109)
 
 | 파일 | 도구 | id |

@@ -22,7 +22,7 @@ func test_unit_conversion() -> void:
 
 func test_units_by_grade() -> void:
 	for g in SimConst.Grade.size():
-		assert_eq(defs.units_by_grade[g].size(), 6)
+		assert_eq(defs.units_by_grade[g].size(), [6, 6, 6, 8, 8][g])  # 309: 유니크·전설 8종
 	assert_eq(defs.units_by_grade[SimConst.Grade.COMMON][0].id, "silicon")
 
 
@@ -93,7 +93,7 @@ func test_unit_skills_resolved() -> void:
 	assert_eq(cpu.skills[0].id, "cpu_burst")
 	assert_eq(cpu.skills[1].id, "cpu_critical")
 	assert_eq(defs.unit_by_id["silicon"].skills.size(), 0)
-	assert_eq(defs.skills.size(), 79)
+	assert_eq(defs.skills.size(), 95)  # 309
 	assert_eq(defs.skill_by_id["cpu_critical"].effect, SimConst.Effect.CRIT)
 
 

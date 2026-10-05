@@ -9,8 +9,8 @@ func before_all() -> void:
 
 
 func test_counts() -> void:
-	assert_eq(raw["units"].size(), 30)
-	assert_eq(raw["recipes"].size(), 18)
+	assert_eq(raw["units"].size(), 34)  # 309: 유니크·전설 둘씩 더함
+	assert_eq(raw["recipes"].size(), 22)
 	assert_eq(raw["waves"].size(), raw["rules"]["wave_count"])
 
 
@@ -27,7 +27,7 @@ func test_unit_ids_unique_and_six_per_grade() -> void:
 		assert_false(ids.has(u["id"]), "중복 유닛 id " + u["id"])
 		ids[u["id"]] = true
 		per_grade[u["grade"]] += 1
-	assert_eq(per_grade, [6, 6, 6, 6, 6])
+	assert_eq(per_grade, [6, 6, 6, 8, 8])  # 309
 
 
 func test_recipes_reference_existing_units() -> void:
@@ -99,7 +99,7 @@ func _skill(id: String) -> Dictionary:
 
 
 func test_skills_file_has_all_catalog_skills() -> void:
-	assert_eq(raw["skills"].size(), 79, "143: 해금 36")
+	assert_eq(raw["skills"].size(), 95, "143: 해금 36, 309: +16 (해금 +6)")
 	for s in raw["skills"]:
 		for k in ["trigger", "n", "interval_ms", "proc_bp", "effect", "mult_bp", "radius", "duration_ms", "speed_bp", "dmg_bp", "hops", "decay_bp", "coin", "threshold_bp"]:
 			assert_typeof(s[k], TYPE_INT, "%s.%s" % [s["id"], k])
@@ -243,7 +243,7 @@ func test_unlocks_match_skill_milestones() -> void:
 			for lang in ["ko", "en", "ja"]:
 				assert_ne(String(skill_ids[e[1]]["name"].get(lang, "")), "", e[1] + " " + lang)
 		assert_eq(got, want, u["id"])
-	assert_eq(used.size(), 36)
+	assert_eq(used.size(), 42)  # 309: +6
 
 
 func test_product_ids_unique() -> void:

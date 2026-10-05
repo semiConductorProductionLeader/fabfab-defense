@@ -83,6 +83,12 @@ const STYLES := {
 		"hit": {"wide": 68.0, "parts": [{"s": "gear", "n": 3, "d": [40, 70], "col": "a", "spin": 10.0, "px": 3.0, "grav": 160.0}, {"s": "puff", "n": 4, "d": [30, 50], "col": "a", "grav": -50.0}]}},
 	"psu": {"a": Color("ffd83a"), "b": Color("3a3a4a"), "sprite": "zap", "orient": false, "arc": 0.1,
 		"hit": {"parts": [{"s": "spark", "n": 6, "d": [34, 60], "col": ["a", "w"], "life": 0.22}]}},
+	# 309: NPU — 보라 물결 신호(추론), 배터리 — 번개 덩이가 떨어져 넓게 방전
+	"npu": {"motion": "beam", "a": Color("e8dcff"), "b": Color("b07cff"), "width": 4.0, "wave": "sine", "amp": 5.0, "wl": 18.0, "edge": Color("b07cff"), "seg": 44.0,
+		"hit": {"parts": [{"s": "bit", "n": 5, "d": [32, 58], "col": ["b", Color("2ad8c8")], "grav": 100.0, "px": 3.0}, {"s": "star", "n": 3, "d": [36, 60], "col": "gold"}]}},
+	"battery": {"a": Color("b8ec3a"), "b": Color("ffe45a"), "sprite": "zap", "orient": false, "arc": 0.3, "arc_max": 50.0, "tail": "none",
+		"trail": {"s": "twinkle", "every": 0.03, "life": 0.14, "col": ["b", "w"], "drift": 8.0},
+		"hit": {"wide": 70.0, "parts": [{"s": "spark", "n": 6, "d": [44, 78], "col": ["a", "b", "w"], "life": 0.24}, {"s": "zap", "n": 2, "d": [30, 50], "col": "b", "life": 0.2, "px": 3.0}]}},
 	# ── 전설 (완성 기기) ──
 	"gaming_pc": {"a": Color("ff8a2a"), "b": Color("ff4ad8"), "sprite": "fireball", "orient": true, "arc": 0.1, "tail": "none",
 		"trail": {"s": "flame", "every": 0.022, "life": 0.18, "col": ["a", "b"], "drift": 10.0},
@@ -100,6 +106,13 @@ const STYLES := {
 	"cooling_sys": {"a": Color("8fe0ff"), "b": Color("ffffff"), "sprite": "snow", "spin": 8.0, "tail": "none",
 		"trail": {"s": "twinkle", "every": 0.03, "life": 0.2, "col": ["a", "w"], "drift": 10.0},
 		"hit": {"parts": [{"s": "puff", "n": 5, "d": [24, 46], "col": ["a", "w"], "grav": -40.0, "life": 0.36}, {"s": "snowlet", "n": 4, "d": [36, 60], "col": "a", "spin": 6.0}]}},
+	# 309: 게임 콘솔 — 버튼(키캡)을 빠르게 연타해 날림
+	"game_console": {"a": Color("4a8cff"), "b": Color("ff5a5a"), "sprite": "keycap", "copies": 2, "lag": 0.03, "spin": 10.0, "arc": 0.1, "tail": "none",
+		"hit": {"parts": [{"s": "fleck", "n": 6, "d": [32, 60], "col": RGB, "grav": 140.0, "life": 0.3}, {"s": "star", "n": 3, "d": [30, 54], "col": "gold"}]}},
+	# 309: 인공위성 — 높이 솟았다 떨어지는 신호탄 (하늘에서 내리꽂힘), 넓은 고리
+	"satellite": {"a": Color("ffd84a"), "b": Color("6fe3ff"), "sprite": "orb2", "arc": 0.7, "arc_max": 130.0, "tail": "none",
+		"trail": {"s": "twinkle", "every": 0.02, "life": 0.2, "col": ["a", "b", "w"], "drift": 6.0},
+		"hit": {"wide": 76.0, "parts": [{"s": "spark", "n": 6, "d": [44, 80], "col": ["a", "b", "w"], "life": 0.26}, {"s": "glint", "n": 3, "d": [30, 52], "col": "b"}]}},
 }
 
 static var _cache := {}
