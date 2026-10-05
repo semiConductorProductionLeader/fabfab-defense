@@ -49,8 +49,13 @@ if [ -z "$CODE" ] || [ -z "$NAME" ]; then
 	exit 1
 fi
 OUT="build/android/fabdefense-$NAME-$CODE.aab"
-mkdir -p build/android
+mkdir -p build/android/old
 touch build/.gdignore
+# 전에 만든 AAB는 old/로 (쌓아 두지 않는다). old/는 최근 3개만 남긴다
+for f in build/android/fabdefense-*.aab; do
+	[ -e "$f" ] && [ "$f" != "$OUT" ] && mv "$f" build/android/old/
+done
+ls -1t build/android/old/fabdefense-*.aab 2>/dev/null | tail -n +4 | while read -r f; do rm -f "$f"; done
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$SIGN_DIR/upload.keystore"
 export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$FAB_KEY_ALIAS"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$FAB_KEY_PASS"
