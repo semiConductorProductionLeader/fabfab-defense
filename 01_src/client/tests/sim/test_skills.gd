@@ -30,22 +30,22 @@ func _triggered(skill_id: String) -> int:
 
 
 func test_burst_damage() -> void:
-	_put(TestSim.with_skill("transistor", "transistor_overclock"))  # 35, ×1.0
+	_put(TestSim.with_skill("transistor", "silicon_refine"))  # 35, ×1.0
 	var e := _enemy_at(3, 0)
 	_combat()
 	assert_eq(e.hp, 10000 - 35 - 35)
 
 
 func test_burst_does_not_fire_when_proc_fails() -> void:
-	_put(TestSim.with_skill("transistor", "transistor_overclock", {"proc_bp": 0}))
+	_put(TestSim.with_skill("transistor", "silicon_refine", {"proc_bp": 0}))
 	var e := _enemy_at(3, 0)
 	_combat()
 	assert_eq(e.hp, 10000 - 35)
-	assert_eq(_triggered("transistor_overclock"), 0)
+	assert_eq(_triggered("silicon_refine"), 0)
 
 
 func test_on_attack_always_draws_once() -> void:
-	_put(TestSim.with_skill("transistor", "transistor_overclock"))
+	_put(TestSim.with_skill("transistor", "silicon_refine"))
 	_enemy_at(3, 0)
 	_combat()
 	var ref := DetRng.new(7, 3)
@@ -54,24 +54,24 @@ func test_on_attack_always_draws_once() -> void:
 
 
 func test_crit_adds_difference() -> void:
-	_put(TestSim.with_skill("cpu", "cpu_critical"))  # 84 (282), ×3.0
+	_put(TestSim.with_skill("cpu", "supercomp_overflow"))  # 98 (311), ×3.0
 	var e := _enemy_at(3, 0)
 	_combat()
-	assert_eq(e.hp, 10000 - 84 - 168)
+	assert_eq(e.hp, 10000 - 98 - 196)
 
 
 func test_aoe_burst_hits_radius() -> void:
-	_put(TestSim.with_skill("server", "server_dataflood"))  # 600, ×0.4, 반경 1000 (307: 500·×1.0·1500 → 600·×0.4·1000)
+	_put(TestSim.with_skill("server", "server_dataflood"))  # 640 (311), ×0.4, 반경 1000 (307: 500·×1.0·1500 → 600·×0.4·1000)
 	var target := _enemy_at(3, 0)
 	var near := _enemy_at(4, 0)
 	var far := _enemy_at(5, 0)
 	_combat()
-	assert_eq([target.hp, near.hp, far.hp], [10000 - 600 - 240, 10000 - 120, 10000], "307: 가장자리(1000) 적 240 × 50%")
+	assert_eq([target.hp, near.hp, far.hp], [10000 - 640 - 256, 10000 - 128, 10000], "307: 가장자리(1000) 적 256 × 50%")
 
 
 ## 282 §2: 전체 피해는 유닛 둘레 반경(2.5칸) 안의 적만 — 전에는 판 위 모두
 func test_global_damage_hits_only_within_radius() -> void:
-	_put(TestSim.with_skill("silicon", "gaming_pc_bsod", {"interval_ticks": 1, "mult_bp": 10000}))  # 실리콘 10, ×1.0, 반경 2500
+	_put(TestSim.with_skill("silicon", "ram_dump", {"interval_ticks": 1, "mult_bp": 10000}))  # 실리콘 10, ×1.0, 반경 2500
 	var a := _enemy_at(1, 0)  # (3,1)에서 2.24칸 — 실리콘 사거리(2칸) 밖, 반경 안
 	var b := _enemy_at(0, 4)  # 4.24칸
 	_combat()
@@ -97,7 +97,7 @@ func test_lifesteal_pays_owner_only() -> void:
 
 
 func test_every_n_fires_on_nth_attack() -> void:
-	var u := _put(TestSim.with_skill("capacitor", "capacitor_charge"))  # 24 (301), n=4, ×1.5
+	var u := _put(TestSim.with_skill("capacitor", "alloy_smash"))  # 24 (301), n=4, ×1.5
 	var e := _enemy_at(3, 0)
 	for i in 3:
 		u.cooldown = 0
@@ -160,17 +160,17 @@ func test_on_attack_stun_with_radius_hits_around_target() -> void:
 
 ## 282 §2: 연쇄가 한 번 튀는 거리는 rules.range_max(2500) 안 — 전에는 제한 없음
 func test_chain_hops_within_range_max() -> void:
-	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000, "hops": 5, "decay_bp": 7500}))  # 600 (307), 5번, ×0.75 (301 데이터는 3번 ×0.35)
+	_put(TestSim.with_skill("server", "drone_chain_missile", {"proc_bp": 10000, "hops": 5, "decay_bp": 7500}))  # 640 (311), 5번, ×0.75 (301 데이터는 3번 ×0.35)
 	var target := _enemy_at(3, 0)
 	var a := _enemy_at(1, 0)  # (3,0)에서 2칸
 	var b := _enemy_at(0, 2)  # a(1,0)에서 거리² 5 → 2.24칸
 	var far := _enemy_at(0, 4)  # b(0,2)에서 2칸
 	var c := _enemy_at(7, 4)  # 어디서든 2.5칸 밖
 	_combat()
-	assert_eq(target.hp, 10000 - 600, "대상은 주 공격만")
-	assert_eq(a.hp, 10000 - 450)
-	assert_eq(b.hp, 10000 - 337)
-	assert_eq(far.hp, 10000 - 252)
+	assert_eq(target.hp, 10000 - 640, "대상은 주 공격만")
+	assert_eq(a.hp, 10000 - 480)
+	assert_eq(b.hp, 10000 - 360)
+	assert_eq(far.hp, 10000 - 270)
 	assert_eq(c.hp, 10000, "2.5칸 넘게 떨어진 적에게는 튀지 않는다")
 
 
@@ -191,7 +191,7 @@ func test_execute_threshold() -> void:
 
 
 func test_on_kill_fires_once_per_attack() -> void:
-	_put(TestSim.with_skills("silicon", ["transistor_overclock", "ssd_rebate"]))
+	_put(TestSim.with_skills("silicon", ["silicon_refine", "ssd_rebate"]))
 	var e := _enemy_at(3, 0, 5)
 	var c0 := sim.state.players[0].coins
 	_combat()
@@ -220,30 +220,30 @@ func test_proc_and_power_scale_with_grade_level() -> void:
 
 func test_power_scales_skill_damage() -> void:
 	sim.state.players[0].grade_levels[2] = 2
-	_put(TestSim.with_skill("transistor", "transistor_overclock"))  # 35 → 42, ×1.2
+	_put(TestSim.with_skill("transistor", "silicon_refine"))  # 35 → 42, ×1.2
 	var e := _enemy_at(3, 0)
 	_combat()
 	assert_eq(e.hp, 10000 - 42 - 50)
 
 
 func test_skill_triggered_event() -> void:
-	var u := _put(TestSim.with_skill("transistor", "transistor_overclock"))
+	var u := _put(TestSim.with_skill("transistor", "silicon_refine"))
 	_enemy_at(3, 0)
 	_combat()
 	var found := false
 	for ev in sim.state.events:
 		if ev["type"] == SimConst.Ev.SKILL_TRIGGERED:
-			assert_eq([ev["unit_id"], ev["skill_id"]], [u.id, "transistor_overclock"])
+			assert_eq([ev["unit_id"], ev["skill_id"]], [u.id, "silicon_refine"])
 			found = true
 	assert_true(found)
 
 
 func test_support_unit_runs_periodic_only() -> void:
-	_put(TestSim.with_skill("psu", "psu_overdrive", {"interval_ticks": 1}))  # 기절 반경 2500
+	_put(TestSim.with_skill("psu", "psu_brownout", {"interval_ticks": 1}))  # 감속 ×0.6 2초, 반경 2500 (311)
 	var e := _enemy_at(3, 0)
 	_combat()
 	assert_eq(e.hp, 10000)
-	assert_eq(e.stun_ticks, 16)
+	assert_eq([e.slow_bp, e.slow_ticks], [6000, 40])
 	assert_false(TestSim.event_types(sim).has(SimConst.Ev.UNIT_ATTACK))
 
 
@@ -257,10 +257,10 @@ func _ev(skill_id: String) -> Dictionary:
 
 
 func test_event_single_target_fields() -> void:
-	_put(TestSim.with_skill("transistor", "transistor_overclock"))
+	_put(TestSim.with_skill("transistor", "silicon_refine"))
 	var e := _enemy_at(3, 0)
 	_combat()
-	var ev := _ev("transistor_overclock")
+	var ev := _ev("silicon_refine")
 	assert_eq(ev["effect"], SimConst.Effect.BURST_DAMAGE)
 	assert_eq(ev["target_id"], e.id)
 	assert_eq(ev["hit_ids"], [e.id])
@@ -288,12 +288,12 @@ func test_event_chain_hit_order() -> void:
 
 
 func test_event_global_hits_all_and_periodic_has_no_target() -> void:
-	_put(TestSim.with_skill("silicon", "gaming_pc_bsod", {"interval_ticks": 1}))
+	_put(TestSim.with_skill("silicon", "ram_dump", {"interval_ticks": 1}))
 	var a := _enemy_at(1, 0)
 	_enemy_at(7, 4)
 	var b := _enemy_at(5, 0)
 	_combat()
-	var ev := _ev("gaming_pc_bsod")
+	var ev := _ev("ram_dump")
 	assert_eq(ev["target_id"], -1)
 	assert_eq(ev["hit_ids"], [a.id, b.id], "반경 2.5칸 안만 (282)")
 

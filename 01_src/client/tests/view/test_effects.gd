@@ -278,7 +278,7 @@ func _styled(sid: String, effect: int, hits: Array = [5]) -> Dictionary:
 
 
 func test_styled_skill_uses_skill_view_without_text() -> void:
-	layer.skill_fx(_styled("cpu_critical", SE.CRIT), _where({5: Vector2(300, 400)}))
+	layer.skill_fx(_styled("npu_inference", SE.CRIT), _where({5: Vector2(300, 400)}))
 	assert_eq(_labels().size(), 0, "치명타! 글자 없음")
 	assert_eq(_sheets("skill_crit").size(), 0, "옛 시트 없음")
 	assert_true(layer.skill_view().busy())
@@ -286,7 +286,7 @@ func test_styled_skill_uses_skill_view_without_text() -> void:
 
 func test_styled_crit_still_marks_shot() -> void:
 	layer.shoot(Vector2.ZERO, Vector2(300, 400), 0, null, 1, 5)
-	layer.skill_fx(_styled("cpu_critical", SE.CRIT), _where({5: Vector2(300, 400)}))
+	layer.skill_fx(_styled("npu_inference", SE.CRIT), _where({5: Vector2(300, 400)}))
 	assert_true(layer.shots.is_crit(0))
 
 

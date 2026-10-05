@@ -70,11 +70,11 @@ func test_craftable_material_marked_but_row_needs_all_materials() -> void:
 	for id in ["cpu", "gpu", "ram"]:
 		TestSim.give(sim, 0, id)
 	for i in 3:
-		TestSim.put(sim, 0, ["capacitor", "diode", "pcb"][i], zt[i])
+		TestSim.put(sim, 0, ["resistor", "capacitor", "diode"][i], zt[i])
 	var row := _row_for("gaming_pc")
 	assert_eq(row["materials"].map(func(m: Dictionary) -> int: return m["state"]), [1, 1, 1, 2])
-	assert_false(row["can_combine"], "SSD를 먼저 조합해야 한다")
-	assert_true(_row_for("ssd")["can_combine"])
+	assert_false(row["can_combine"], "PSU를 먼저 조합해야 한다")
+	assert_true(_row_for("psu")["can_combine"])
 
 
 func test_missing_subtree_state_zero() -> void:
@@ -87,7 +87,7 @@ func test_missing_subtree_state_zero() -> void:
 
 ## 303 §4: 전설 레시피는 13웨이브 전 locked, 재료가 다 있어도 can_combine 거짓
 func test_legendary_row_locked_before_wave13() -> void:
-	for id in ["cpu", "gpu", "ram", "ssd"]:
+	for id in ["cpu", "gpu", "ram", "psu"]:
 		TestSim.give(sim, 0, id)
 	sim.state.wave.number = 12
 	var row := _row_for("gaming_pc")

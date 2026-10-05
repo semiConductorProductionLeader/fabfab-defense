@@ -108,8 +108,9 @@ const STYLES := {
 		{"k": "ring", "line": "wave", "w": 5.0},
 		{"k": "mark", "s": "bubbles", "px": 2.5}]},
 	# ── 레어 ──
-	"transistor_overclock": {"u": "transistor", "fx": [
-		{"k": "parts", "parts": [{"s": "chevron", "n": 5, "d": [34, 62], "col": ["a", "w"], "px": 3.0, "life": 0.3}]}]},
+	"transistor_turbo": {"u": "transistor", "fx": [
+		{"k": "parts", "at": "unit", "parts": [{"s": "chevron", "n": 5, "d": [30, 56], "col": ["a", "w"], "px": 3.0, "grav": -80.0, "life": 0.3}]},
+		{"k": "aura", "to": "self", "s": "chevron", "col": "a"}]},
 	"transistor_switching": {"u": "transistor", "fx": [
 		{"k": "aura", "to": "self", "s": "up"}]},
 	"resistor_strike": {"u": "resistor", "fx": [
@@ -118,9 +119,10 @@ const STYLES := {
 	"resistor_overload": {"u": "resistor", "fx": [
 		{"k": "mark", "to": "target", "s": "bigflame", "px": 3.0, "sec": 0.5, "col": Color("ff7a2a"), "b": Color("ffd84a"), "y": -20.0},
 		{"k": "parts", "parts": [{"s": "puff", "n": 5, "d": [24, 44], "col": [Color("9aa0aa"), Color("c8ccd4")], "grav": -60.0, "life": 0.4}]}]},
-	"capacitor_charge": {"u": "capacitor", "fx": [
+	"capacitor_discharge": {"u": "capacitor", "fx": [
+		{"k": "ring", "line": "solid", "w": 5.0, "col": "a"},
 		{"k": "link", "to": "hits", "line": "bolt", "w": 5.0, "col": "a", "sec": 0.4},
-		{"k": "parts", "parts": [{"s": "spark", "n": 6, "d": [34, 60], "col": ["a", "b", "w"], "life": 0.24}]}]},
+		{"k": "parts", "at": "area", "parts": [{"s": "spark", "n": 6, "d": [34, 60], "col": ["a", "b", "w"], "life": 0.24}]}]},
 	"capacitor_leak": {"u": "capacitor", "fx": [
 		{"k": "ring", "line": "double", "w": 4.0},
 		{"k": "parts", "at": "area", "parts": [{"s": "zap", "n": 4, "d": [40, 70], "col": "b", "life": 0.24}]}]},
@@ -130,8 +132,9 @@ const STYLES := {
 	"diode_reverse": {"u": "diode", "fx": [
 		{"k": "mark", "s": "arrow", "px": 4.0, "rot": PI, "sec": 0.9},
 		{"k": "parts", "parts": [{"s": "glint", "n": 4, "d": [26, 48], "col": ["a", "b"]}]}]},
-	"ic_efficiency": {"u": "ic", "fx": [
-		{"k": "parts", "parts": [{"s": "bit", "n": 8, "d": [30, 60], "col": [Color("6fe3ff"), Color("d6dde6")], "grav": 120.0, "px": 3.0}]}]},
+	"ic_precision": {"u": "ic", "fx": [
+		{"k": "mark", "to": "target", "s": "reticle", "px": 3.0, "sec": 0.4, "col": Color("6fe3ff")},
+		{"k": "parts", "parts": [{"s": "bit", "n": 6, "d": [30, 60], "col": [Color("6fe3ff"), Color("d6dde6")], "grav": 120.0, "px": 3.0}, {"s": "star", "n": 3, "d": [36, 60], "col": "gold"}]}]},
 	"ic_parallel": {"u": "ic", "fx": [
 		{"k": "mark", "to": "target", "s": "chip", "px": 3.5, "sec": 0.45, "x": -10.0, "y": -40.0},
 		{"k": "mark", "to": "target", "s": "chip", "px": 3.5, "sec": 0.45, "x": 10.0, "y": -48.0, "key": "chip2"},
@@ -148,23 +151,25 @@ const STYLES := {
 	"cpu_burst": {"u": "cpu", "fx": [
 		{"k": "pulse", "s": "clock"},
 		{"k": "aura", "to": "self", "s": "up", "col": "b"}]},
-	"cpu_critical": {"u": "cpu", "fx": [
-		{"k": "parts", "parts": [{"s": "byte", "n": 4, "d": [30, 54], "col": ["w", "b"], "px": 3.0}, {"s": "star", "n": 4, "d": [40, 70], "col": "gold"}]}]},
+	"cpu_turbo_boost": {"u": "cpu", "fx": [
+		{"k": "parts", "at": "unit", "parts": [{"s": "byte", "n": 4, "d": [30, 54], "col": ["w", "b"], "px": 3.0, "grav": -80.0}]},
+		{"k": "aura", "to": "self", "s": "chevron", "col": "a"}]},
 	"cpu_cache": {"u": "cpu", "fx": [
 		{"k": "drop", "s": "byte", "px": 4.0, "h": 80.0, "col": "b", "hit": [{"s": "bit", "n": 4, "d": [20, 40], "col": "b", "grav": 120.0}]},
 		{"k": "mark", "s": "crack", "px": 2.5, "col": Color("b07cff")}]},
 	"gpu_parallel_render": {"u": "gpu", "fx": [
 		{"k": "ring", "line": "triple", "w": 4.0},
 		{"k": "parts", "at": "area", "parts": [{"s": "bit", "n": 8, "d": [40, 76], "col": RGB, "grav": 100.0}]}]},
-	"gpu_pipeline_crit": {"u": "gpu", "fx": [
-		{"k": "mark", "to": "target", "s": "xcut", "px": 4.0, "sec": 0.4, "y": 0.0},
-		{"k": "parts", "parts": [{"s": "bit", "n": 6, "d": [34, 62], "col": RGB, "grav": 100.0}]}]},
+	"gpu_pipeline_split": {"u": "gpu", "fx": [
+		{"k": "chain", "line": "trace", "w": 4.0, "col": "a", "hit": [{"s": "bit", "n": 4, "d": [24, 44], "col": RGB, "grav": 100.0}]}]},
 	"gpu_raytrace": {"u": "gpu", "fx": [
 		{"k": "chain", "line": "ray", "w": 4.0, "col": "a", "hit": [{"s": "glint", "n": 3, "d": [20, 40], "col": ["w", "b"]}]}]},
 	"ram_cache_hit": {"u": "ram", "fx": [
 		{"k": "drop", "s": "ram", "px": 3.5, "hit": [{"s": "bit", "n": 6, "d": [30, 56], "col": ["a", Color("2e3140")], "grav": 140.0}]}]},
-	"ram_overclock": {"u": "ram", "fx": [
-		{"k": "aura", "to": "self", "s": "up"}]},
+	"ram_memory_free": {"u": "ram", "fx": [
+		{"k": "pulse", "s": "ram"},
+		{"k": "ring", "line": "dash", "w": 5.0, "col": "a"},
+		{"k": "parts", "at": "hits", "parts": [{"s": "bit", "n": 3, "d": [20, 40], "col": ["a", Color("2e3140")], "grav": 140.0}]}]},
 	"ram_dump": {"u": "ram", "fx": [
 		{"k": "ring", "line": "double", "w": 5.0, "col": "a"},
 		{"k": "drop", "to": "hits", "s": "ram", "px": 3.0, "h": 80.0, "hit": [{"s": "bit", "n": 3, "d": [20, 40], "col": ["a"], "grav": 140.0}]}]},
@@ -178,13 +183,13 @@ const STYLES := {
 	"ssd_trim": {"u": "ssd", "fx": [
 		{"k": "mark", "s": "byte", "px": 3.0},
 		{"k": "parts", "parts": [{"s": "bit", "n": 4, "d": [30, 50], "col": "a", "grav": 120.0}]}]},
-	"mainboard_sync": {"u": "mainboard", "fx": [
+	"mainboard_reset": {"u": "mainboard", "fx": [
 		{"k": "pulse", "s": "gear"},
-		{"k": "glow", "to": "allies", "col": "a"},
-		{"k": "aura", "to": "allies", "s": "gear"}]},
-	"mainboard_uplink": {"u": "mainboard", "fx": [
-		{"k": "pulse", "s": "gear"},
-		{"k": "aura", "to": "self", "s": "up"}]},
+		{"k": "ring", "line": "dash", "w": 5.0},
+		{"k": "mark", "s": "gear", "px": 3.0, "sec": 0.6, "spin": 4.0}]},
+	"mainboard_power_cut": {"u": "mainboard", "fx": [
+		{"k": "mark", "to": "target", "s": "plug", "px": 3.5, "sec": 0.5, "col": "b"},
+		{"k": "parts", "parts": [{"s": "spark", "n": 4, "d": [24, 44], "col": ["b", "w"], "life": 0.2}]}]},
 	"mainboard_power": {"u": "mainboard", "fx": [
 		{"k": "pulse", "s": "plug"},
 		{"k": "ring", "line": "double", "w": 5.0},
@@ -193,10 +198,10 @@ const STYLES := {
 		{"k": "pulse", "s": "zap"},
 		{"k": "glow", "to": "allies", "col": "a"},
 		{"k": "aura", "to": "allies", "s": "zap"}]},
-	"psu_overdrive": {"u": "psu", "fx": [
+	"psu_brownout": {"u": "psu", "fx": [
 		{"k": "pulse", "s": "zap"},
-		{"k": "ring", "line": "double", "w": 5.0},
-		{"k": "mark", "s": "zap", "px": 3.0, "sec": 0.8}]},
+		{"k": "ring", "line": "wave", "w": 5.0, "col": Color("8a8fa0")},
+		{"k": "mark", "s": "down", "px": 3.0, "sec": 0.8, "col": Color("8a8fa0")}]},
 	"psu_stable": {"u": "psu", "fx": [
 		{"k": "pulse", "s": "zap"},
 		{"k": "ring", "line": "wave", "w": 5.0},
@@ -213,9 +218,10 @@ const STYLES := {
 	"battery_discharge": {"u": "battery", "fx": [
 		{"k": "ring", "line": "wave", "w": 5.0, "col": "b"},
 		{"k": "parts", "at": "area", "parts": [{"s": "zap", "n": 5, "d": [40, 76], "col": ["a", "b"], "life": 0.24}]}]},
-	"battery_fast_charge": {"u": "battery", "fx": [
-		{"k": "pulse", "s": "zap"},
-		{"k": "aura", "to": "self", "s": "up", "col": "a"}]},
+	"battery_overcharge": {"u": "battery", "fx": [
+		{"k": "ring", "line": "solid", "w": 5.0, "col": Color("ff9a3a")},
+		{"k": "mark", "s": "flame", "px": 3.0, "col": Color("ff9a3a"), "b": Color("ffe45a")},
+		{"k": "parts", "at": "area", "parts": [{"s": "zap", "n": 4, "d": [30, 56], "col": ["a", "b"], "life": 0.24}]}]},
 	"battery_thermal_runaway": {"u": "battery", "fx": [
 		{"k": "mark", "s": "flame", "px": 3.5, "col": Color("ff9a3a"), "b": Color("ffe45a")},
 		{"k": "parts", "parts": [{"s": "puff", "n": 4, "d": [20, 40], "col": [Color("c8ccd4")], "grav": -60.0, "life": 0.4}]}]},
@@ -226,10 +232,11 @@ const STYLES := {
 	"gaming_pc_gpu_flare": {"u": "gaming_pc", "fx": [
 		{"k": "ring", "line": "triple", "w": 5.0, "col": RAINBOW},
 		{"k": "parts", "at": "area", "parts": [{"s": "fleck", "n": 10, "d": [40, 80], "col": RAINBOW, "grav": 150.0}, {"s": "star", "n": 3, "d": [40, 70], "col": "gold"}]}]},
-	"gaming_pc_bsod": {"u": "gaming_pc", "fx": [
+	"gaming_pc_fan_failure": {"u": "gaming_pc", "fx": [
 		{"k": "pulse"},
-		{"k": "ring", "line": "double", "w": 6.0, "col": Color("2a6cff")},
-		{"k": "panel", "to": "hits", "kind": "bsod", "col": Color("2a6cff")}]},
+		{"k": "ring", "line": "wave", "w": 6.0, "col": Color("ff7a2a")},
+		{"k": "mark", "s": "flame", "px": 3.0, "col": "a", "b": "b"},
+		{"k": "parts", "at": "unit", "parts": [{"s": "puff", "n": 5, "d": [24, 44], "col": [Color("9aa0aa"), Color("c8ccd4")], "grav": -70.0, "life": 0.45}]}]},
 	"gaming_pc_rgb": {"u": "gaming_pc", "fx": [
 		{"k": "aura", "to": "self", "s": "fleck", "col": RAINBOW}]},
 	"gaming_pc_meltdown": {"u": "gaming_pc", "fx": [
@@ -239,9 +246,10 @@ const STYLES := {
 	"server_dataflood": {"u": "server", "fx": [
 		{"k": "ring", "line": "wave", "w": 5.0},
 		{"k": "parts", "at": "area", "parts": [{"s": "packet", "n": 5, "d": [40, 72], "col": "a", "grav": 140.0}]}]},
-	"server_memory_lag": {"u": "server", "fx": [
-		{"k": "mark", "to": "target", "s": "packet", "px": 3.0, "sec": 0.9, "col": "b"},
-		{"k": "parts", "parts": [{"s": "droplet", "n": 3, "d": [16, 32], "col": "b", "grav": 280.0}]}]},
+	"server_traffic_block": {"u": "server", "fx": [
+		{"k": "ring", "line": "dash", "w": 5.0},
+		{"k": "mark", "s": "xcut", "px": 3.0, "sec": 0.5, "col": Color("ff5a5a")},
+		{"k": "parts", "at": "area", "parts": [{"s": "packet", "n": 4, "d": [20, 40], "col": "a", "grav": 120.0}]}]},
 	"server_hosting": {"u": "server", "fx": [
 		{"k": "rise", "s": "coin", "px": 3.0, "col": Color("ffc93a")},
 		{"k": "parts", "at": "unit", "parts": [{"s": "packet", "n": 3, "d": [20, 40], "col": "a", "grav": -60.0}]}]},
@@ -289,8 +297,8 @@ const STYLES := {
 		{"k": "aura", "to": "allies", "s": "down", "col": Color("5ad06a")}]},
 	"drone_precision_strike": {"u": "drone", "fx": [
 		{"k": "mark", "to": "target", "s": "reticle", "px": 3.5, "sec": 0.5, "col": "b", "y": 0.0}]},
-	"drone_thrust_boost": {"u": "drone", "fx": [
-		{"k": "aura", "to": "self", "s": "puff", "col": Color("e8eaef")}]},
+	"drone_homing_missile": {"u": "drone", "fx": [
+		{"k": "chain", "mode": "shot", "s": "missile", "px": 3.0, "hop": 0.09, "col": "a", "hit": [{"s": "puff", "n": 3, "d": [16, 32], "col": [Color("ff9a3a"), Color("ffd84a")], "grav": -60.0}]}]},
 	"drone_chain_missile": {"u": "drone", "fx": [
 		{"k": "fan", "s": "missile", "px": 3.0, "arc": 46.0, "stagger": 0.05, "hit": [{"s": "puff", "n": 3, "d": [16, 32], "col": [Color("ff9a3a"), Color("ffd84a")], "grav": -60.0}, {"s": "spark", "n": 2, "d": [24, 40], "col": [Color("ff9a3a")]}]}]},
 	"drone_bombard": {"u": "drone", "fx": [
@@ -321,8 +329,9 @@ const STYLES := {
 		{"k": "mark", "s": "iceblock", "px": 3.0, "sec": 1.0},
 		{"k": "word", "key": "SKILL_W_FREEZE", "col": "a"}]},
 	# 309: 게임 콘솔
-	"game_console_combo": {"u": "game_console", "fx": [
-		{"k": "parts", "parts": [{"s": "keycap", "n": 3, "d": [30, 56], "col": RGB, "grav": 120.0, "px": 3.0}, {"s": "star", "n": 3, "d": [36, 60], "col": "gold"}]}]},
+	"game_console_hot_streak": {"u": "game_console", "fx": [
+		{"k": "parts", "at": "unit", "parts": [{"s": "keycap", "n": 3, "d": [26, 50], "col": RGB, "grav": -60.0, "px": 3.0}]},
+		{"k": "aura", "to": "self", "s": "keycap", "col": RGB}]},
 	"game_console_button_mash": {"u": "game_console", "fx": [
 		{"k": "pulse", "s": "keycap"},
 		{"k": "aura", "to": "self", "s": "up", "col": "a"}]},
@@ -342,9 +351,10 @@ const STYLES := {
 	"satellite_signal_jam": {"u": "satellite", "fx": [
 		{"k": "ring", "line": "wave", "w": 4.0, "col": Color("6fe3ff")},
 		{"k": "mark", "to": "hits", "s": "antenna", "px": 3.0, "sec": 0.5}]},
-	"satellite_solar_charge": {"u": "satellite", "fx": [
+	"satellite_solar_flare": {"u": "satellite", "fx": [
 		{"k": "pulse", "s": "star"},
-		{"k": "aura", "to": "self", "s": "up", "col": "a"}]},
+		{"k": "ring", "line": "triple", "w": 5.0, "col": GOLD},
+		{"k": "parts", "at": "hits", "parts": [{"s": "glint", "n": 3, "d": [20, 40], "col": ["gold", "w"]}]}]},
 	"satellite_gps_lock": {"u": "satellite", "fx": [
 		{"k": "ring", "line": "dash", "w": 4.0},
 		{"k": "mark", "to": "target", "s": "reticle", "px": 3.5, "sec": 0.7},

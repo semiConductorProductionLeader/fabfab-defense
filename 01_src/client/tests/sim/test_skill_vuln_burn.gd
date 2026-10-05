@@ -20,13 +20,13 @@ func _put(def: UnitDef) -> UnitState:
 func _vuln(over := {}) -> UnitDef:
 	var o := {"effect": E.VULN, "dmg_bp": 12000, "duration_ticks": 60, "radius": 0, "mult_bp": 0}
 	o.merge(over, true)
-	return TestSim.with_skill("transistor", "transistor_overclock", o)  # 35
+	return TestSim.with_skill("transistor", "silicon_refine", o)  # 35
 
 
 func _burn(over := {}) -> UnitDef:
 	var o := {"effect": E.BURN, "mult_bp": 20000, "duration_ticks": 40, "radius": 0}
 	o.merge(over, true)
-	return TestSim.with_skill("transistor", "transistor_overclock", o)
+	return TestSim.with_skill("transistor", "silicon_refine", o)
 
 
 func test_vuln_marks_target_and_raises_damage_taken() -> void:
@@ -75,7 +75,7 @@ func test_vuln_radius_marks_around_target() -> void:
 
 
 func test_periodic_vuln_marks_around_self() -> void:
-	var d := TestSim.with_skill("psu", "psu_overdrive", {"effect": E.VULN, "dmg_bp": 12500, "duration_ticks": 30, "radius": 1500, "interval_ticks": 1})
+	var d := TestSim.with_skill("psu", "psu_brownout", {"effect": E.VULN, "dmg_bp": 12500, "duration_ticks": 30, "radius": 1500, "interval_ticks": 1})
 	TestSim.put_def(sim, 0, d, TestSim.tile(sim, 3, 1))
 	var near := _enemy_at(3, 0)
 	var far := _enemy_at(7, 4)

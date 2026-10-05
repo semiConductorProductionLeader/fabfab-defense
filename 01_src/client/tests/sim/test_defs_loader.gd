@@ -91,10 +91,10 @@ func test_unit_skills_resolved() -> void:
 	var cpu: UnitDef = defs.unit_by_id["cpu"]
 	assert_eq(cpu.skills.size(), 2)
 	assert_eq(cpu.skills[0].id, "cpu_burst")
-	assert_eq(cpu.skills[1].id, "cpu_critical")
+	assert_eq(cpu.skills[1].id, "cpu_turbo_boost")
 	assert_eq(defs.unit_by_id["silicon"].skills.size(), 0)
 	assert_eq(defs.skills.size(), 95)  # 309
-	assert_eq(defs.skill_by_id["cpu_critical"].effect, SimConst.Effect.CRIT)
+	assert_eq(defs.skill_by_id["cpu_turbo_boost"].effect, SimConst.Effect.SELF_HASTE)
 
 
 func test_skill_ms_converted_to_ticks() -> void:
@@ -105,7 +105,7 @@ func test_skill_ms_converted_to_ticks() -> void:
 	assert_eq(c.radius, 2500, "282: 3000 → 2500")
 	assert_eq(c.speed_bp, 6000)
 	assert_eq(defs.skill_by_id["cpu_burst"].duration_ticks, 30)
-	assert_eq(defs.skill_by_id["capacitor_charge"].n, 4)
+	assert_eq(defs.skill_by_id["capacitor_discharge"].n, 4)
 
 
 func test_enemy_gimmicks_parsed() -> void:
@@ -150,7 +150,7 @@ func test_unit_level_def_parsed() -> void:
 func test_all_skills_and_unlock_levels() -> void:
 	var g: UnitDef = defs.unit_by_id["gaming_pc"]
 	assert_eq(g.all_skills.map(func(s: SkillDef) -> String: return s.id),
-		["gaming_pc_overheat", "gaming_pc_gpu_flare", "gaming_pc_bsod", "gaming_pc_rgb", "gaming_pc_meltdown"])
+		["gaming_pc_overheat", "gaming_pc_gpu_flare", "gaming_pc_fan_failure", "gaming_pc_rgb", "gaming_pc_meltdown"])
 	assert_eq(g.skill_levels, [1, 1, 1, 8, 16])
 	assert_eq(g.skills.size(), 3, "기본 스킬은 그대로")
 	var si: UnitDef = defs.unit_by_id["silicon"]
@@ -169,5 +169,5 @@ func test_range_max_caps_unit_range_and_skill_radius() -> void:
 	var d := DefsLoader.build(raw)
 	assert_eq(d.unit_by_id["server"].attack_range, 2000, "2500 → 2000")
 	assert_eq(d.unit_by_id["copper"].attack_range, 1500, "상한 아래는 그대로")
-	assert_eq(d.skill_by_id["gaming_pc_bsod"].radius, 2000)
+	assert_eq(d.skill_by_id["gaming_pc_fan_failure"].radius, 2000)
 	assert_eq(d.skill_by_id["server_dataflood"].radius, 1000, "상한 아래는 그대로 (307: 1500 → 1000)")

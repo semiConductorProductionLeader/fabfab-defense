@@ -176,7 +176,7 @@ func test_throttled_zone_only_extends() -> void:
 
 
 func test_same_mark_on_same_enemy_is_one() -> void:
-	var sid := "server_memory_lag"
+	var sid := "resistor_strike"
 	fx.play(_ev(sid, 1, [10]), _where())
 	var m := fx.count_kind("mark")
 	assert_gt(m, 0)
