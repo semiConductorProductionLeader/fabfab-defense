@@ -59,6 +59,7 @@ public class AdminMailController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "mail.send", "", "");
         String body;
         try {
             body = readCapped(req);
@@ -74,6 +75,8 @@ public class AdminMailController {
         } catch (MailAdmin.Invalid e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+        AdminActions.note(req, "mail.send", m.target() == null ? "all" : m.target(),
+                "title=" + AdminActions.ko(m.title()) + ", items=" + AdminActions.items(m.items()) + ", days=" + m.days());
         long at = nowMs.getAsLong() / 1000;
         long expires = m.days() == 0 ? 0 : at + m.days() * 86400;
         long id = store.addMail(m.target(), m.title(), m.body(), m.items(), at, expires);
@@ -87,6 +90,7 @@ public class AdminMailController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "mail.delete", id, "");
         long n;
         try {
             n = Long.parseLong(id.startsWith("m") ? id.substring(1) : id);

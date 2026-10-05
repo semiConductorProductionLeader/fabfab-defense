@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <title>팹팹 운영자</title>
 <!-- 운영자 페이지 (구현사항 258 §4, 탭 §4-0, 지표 그래프 §4-6 · 지표 262 §5 · 결제·환불 268 §2 · 쿠폰 280 §4).
-     계정 진행 보기·초기화·프리셋 295 §6.
+     계정 진행 보기·초기화·프리셋 295 §6. 운영 기록(보기만) 305 §3-3.
      비밀 없음: 토큰은 주소 조각(#t=)으로 받아 sessionStorage에만 둔다. 탭 이름만 localStorage -->
 <style>
   :root {
@@ -153,6 +153,7 @@
     <button type="button" role="tab" id="tab-coupons" data-tab="coupons" aria-controls="p-coupons">쿠폰</button>
     <button type="button" role="tab" id="tab-app" data-tab="app" aria-controls="p-app">앱 버전</button>
     <button type="button" role="tab" id="tab-progress" data-tab="progress" aria-controls="p-progress">계정 진행</button>
+    <button type="button" role="tab" id="tab-actions" data-tab="actions" aria-controls="p-actions">운영 기록</button>
   </nav>
 </div>
 <main>
@@ -345,6 +346,20 @@
       <div class="ok hidden" id="pg-done-box"><span id="pg-done"></span></div>
     </section>
   </div>
+
+  <!-- 운영 기록 (305 §3-3): 운영자가 바꾼 요청(POST·PUT·PATCH·DELETE)마다 한 줄, 최신부터. 보기만 -->
+  <div id="p-actions" class="panel hidden" role="tabpanel" aria-labelledby="tab-actions">
+    <section class="card">
+      <div class="card-head"><h2>운영 기록 <span class="muted" style="font-weight:400;font-size:13px">보기만</span></h2>
+        <div class="tools"><button type="button" id="ac-load" class="small">새로 고침</button></div></div>
+      <p class="note">운영자 페이지·노드 셸(drain.sh 등)에서 바꾼 요청이 최신부터 남습니다. 읽기(보기)는 남지 않습니다. 토큰 지문 = 토큰 SHA-256 앞 12자 (토큰을 바꾸면 바뀜). 통로: 관리 포트(port)·노드 안(local).</p>
+      <div class="err" id="e-ac"></div>
+      <div id="ac-list"><p class="empty">불러오는 중…</p></div>
+      <div class="actions" style="justify-content:center;margin-top:8px">
+        <button type="button" id="ac-more" class="small hidden">더 보기</button>
+      </div>
+    </section>
+  </div>
 </main>
 
 <div id="overlay">
@@ -364,7 +379,7 @@
 (function () {
   var KEY = "fabAdminToken";
   var TAB_KEY = "fabAdminTab";
-  var TABS = ["compose", "sent", "stats", "pay", "coupons", "app", "progress"];
+  var TABS = ["compose", "sent", "stats", "pay", "coupons", "app", "progress", "actions"];
   var LANGS = [["ko", "한국어", "필수"], ["en", "영어", ""], ["ja", "일본어", ""]];
   var token = "";
   var opt = null;
@@ -456,6 +471,7 @@
       else if (name === "coupons") loadCoupons();
       else if (name === "app") loadAppVersions();
       else if (name === "progress") loadPresets();
+      else if (name === "actions") loadActions(false);
     } else if (name === "stats" && lastStats) {
       drawStats(lastStats); // 숨어 있는 동안 폭이 바뀌었을 수 있다
     }
@@ -1146,6 +1162,54 @@
     return el("div", { cls: "tbl" }, [t]);
   }
 
+  // ---------- 운영 기록 (305 §3-3) ----------
+  var acNext = null;
+  var acBody = null;
+  function acBusy(on) { $("ac-load").disabled = on; $("ac-more").disabled = on; }
+  function loadActions(more) {
+    setText("e-ac", "");
+    if (more && acNext === null) return;
+    acBusy(true);
+    api("GET", "/admin/actions?limit=50" + (more ? "&before=" + encodeURIComponent(acNext) : "")).then(function (r) {
+      acBusy(false);
+      var box = $("ac-list");
+      if (!r.ok || !r.json) {
+        setText("e-ac", errText(r));
+        if (!more) { box.textContent = ""; acBody = null; box.appendChild(el("p", { cls: "empty", text: "불러오지 못했습니다." })); }
+        return;
+      }
+      var rows = r.json.rows || [];
+      if (!more) {
+        box.textContent = "";
+        acBody = null;
+        if (!rows.length) box.appendChild(el("p", { cls: "empty", text: "기록이 없습니다." }));
+      }
+      if (rows.length && !acBody) {
+        var t = el("table");
+        t.appendChild(el("tr", {}, ["시각", "동작", "대상", "내용", "결과", "노드", "통로·IP", "토큰 지문"].map(function (h, i) {
+          return el("th", { cls: i === 3 ? "wrap" : "", text: h });
+        })));
+        acBody = t;
+        box.appendChild(el("div", { cls: "tbl" }, [t]));
+      }
+      rows.forEach(function (a) {
+        var ok = a.status >= 200 && a.status < 300;
+        acBody.appendChild(el("tr", {}, [
+          el("td", { text: whenMs(a.at_ms) }),
+          el("td", { text: a.action || "" }),
+          el("td", { text: a.target || "–" }),
+          el("td", { cls: "wrap", text: a.detail || "" }),
+          el("td", { cls: ok ? "" : "warn", text: String(a.status) }),
+          el("td", { text: a.node || "–" }),
+          el("td", { text: (a.via || "") + " " + (a.ip || "") }),
+          el("td", { cls: "code", text: a.actor || "" })
+        ]));
+      });
+      acNext = r.json.next_before === null || r.json.next_before === undefined ? null : r.json.next_before;
+      show("ac-more", acNext !== null);
+    });
+  }
+
   // ---------- 쿠폰 (280 §4) ----------
   var CP_ALPHA = /^[A-Z0-9]{4,20}$/;
   // 서버 정규화(280 §3-2)와 같은 규칙: NFKC, 공백·하이픈 무리·밑줄 빼기, 대문자
@@ -1576,6 +1640,8 @@
     $("pg-load").addEventListener("click", loadProgress);
     $("pg-account").addEventListener("keydown", function (e) { if (e.key === "Enter") loadProgress(); });
     $("pg-presets-load").addEventListener("click", loadPresets);
+    $("ac-load").addEventListener("click", function () { loadActions(false); });
+    $("ac-more").addEventListener("click", function () { loadActions(true); });
     $("pg-reset").addEventListener("click", function () { confirmProgress(null); });
     $("pg-apply").addEventListener("click", function () { var n = selectedPreset(); if (n) confirmProgress(n); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("overlay").classList.contains("show") && !$("cancel").disabled) closeConfirm(); });

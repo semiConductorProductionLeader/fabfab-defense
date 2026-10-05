@@ -20,7 +20,7 @@ GW_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0))
 BASE="http://127.0.0.1:$GW_PORT"
 WS="ws://127.0.0.1:$GW_PORT/ws"
 DB_PASSWORD="check-$(openssl rand -hex 8)"
-ADMIN_TOKEN="check-$(openssl rand -hex 8)"
+ADMIN_TOKEN="check-$(openssl rand -hex 20)"  # 305 §6: 관리 포트는 32자 이상만
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "통과: $1"; else echo "실패: $1 (기대 $3, 받음 $2)"; fail=1; fi; }
 dc() { local d=$1; shift; (cd "$WORK/$d" && docker compose "$@"); }
