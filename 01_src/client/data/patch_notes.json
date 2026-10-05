@@ -2,49 +2,19 @@
   "notes": [
     {
       "version": "1.0.0",
-      "date": "2026-10-03",
+      "date": "2026-10-11",
       "lines": {
         "ko": [
-          "유닛 사거리와 스킬 범위가 모두 최대 2.5칸이 됐어요. 사거리가 줄어든 유닛은 공격력이 올랐어요. 동료와는 가운데 길에서 힘을 모아요.",
-          "전설 유닛 스킬을 다듬었어요. 판 전체를 치던 스킬은 이제 유닛 주변 2.5칸에만 닿고, 겹치던 스킬은 서로 다른 역할로 바뀌었어요.",
-          "첫 전설 유닛이 협동·혼자 모두 15웨이브쯤 나오도록 슬롯 값을 맞췄어요. 협동 판 적은 그만큼 단단해졌고, 보스 체력과 몇몇 유닛 공격력도 다듬었어요.",
-          "판이 끝나면 받는 골드가 늘었어요 (웨이브당 10 → 13). 광고 보상 2배는 하루 3번이에요."
+          "팹팹 디펜스 정식 출시! 반짝 팹에 오신 걸 환영해요.",
+          "동료와 힘을 모아 50웨이브를 막아 보세요."
         ],
         "en": [
-          "Unit range and skill reach are now capped at 2.5 tiles. Units that lost range hit harder. Team up with your partner on the middle path.",
-          "Legendary skills reworked. Skills that hit the whole board now reach 2.5 tiles around the unit, and overlapping skills now have their own roles.",
-          "Slot costs now bring your first legendary at around wave 15 in both co-op and solo. Co-op enemies are tougher to match, and boss HP and some unit damage were tuned.",
-          "Match gold is up (13 per wave, was 10). Ad double rewards are now 3 per day."
+          "FabFab Defense is here! Welcome to the Sparkle Fab.",
+          "Team up with a partner and hold the line for 50 waves."
         ],
         "ja": [
-          "ユニットの射程とスキル範囲は最大2.5マスになりました。射程が短くなったユニットは攻撃力が上がりました。仲間とは真ん中の道で力を合わせましょう。",
-          "伝説ユニットのスキルを見直しました。盤面全体に届いていたスキルはユニットの周囲2.5マスまでになり、重なっていたスキルはそれぞれ別の役割になりました。",
-          "協力・ソロどちらも最初の伝説ユニットが15ウェーブ頃に出るようにスロット価格を調整しました。協力の敵はその分しぶとくなり、ボスの体力と一部ユニットの攻撃力も調整しました。",
-          "試合後にもらえるゴールドが増えました（1ウェーブ10 → 13）。広告の報酬2倍は1日3回になりました。"
-        ]
-      }
-    },
-    {
-      "version": "0.9.0",
-      "date": "2026-09-26",
-      "lines": {
-        "ko": [
-          "메시지 함이 생겼어요. 운영 선물과 보상을 우편으로 받아요.",
-          "상자를 열면 카드가 뒷면으로 깔리고, 눌러서 뒤집어요. 좋은 것은 빛이 먼저 보여요.",
-          "설비 부품은 이제 설비 뽑기와 스타터 팩에서만 나와요. 패스의 부품 보상은 다이아로 바뀌었어요.",
-          "새 무대 반짝 팹! 로비와 판이 반짝 팹 작업장으로 바뀌었어요."
-        ],
-        "en": [
-          "New mailbox! Gifts and rewards now arrive as mail.",
-          "Box cards now land face down. Tap to flip them, and rare ones glow first.",
-          "Equipment parts now come only from the equipment draw and the starter pack. Pass part rewards are now diamonds.",
-          "New stage: Sparkle Fab! The lobby and matches now take place in the Sparkle Fab workshop."
-        ],
-        "ja": [
-          "メッセージボックスが登場！運営からのプレゼントや報酬がメールで届きます。",
-          "ボックスを開けるとカードが裏向きで並び、タップでめくれます。いいものは先に光ります。",
-          "設備パーツは設備ガチャとスターターパックだけで手に入ります。パスのパーツ報酬はダイヤになりました。",
-          "新ステージ、キラキラファブ！ロビーとバトルがキラキラファブの作業場になりました。"
+          "ファブファブディフェンス正式リリース！キラキラファブへようこそ。",
+          "仲間と力を合わせて50ウェーブを守り抜こう。"
         ]
       }
     }
