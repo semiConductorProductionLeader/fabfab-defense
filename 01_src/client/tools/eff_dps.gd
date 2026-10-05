@@ -105,11 +105,18 @@ static func measure_crowd(defs: Defs, id: String, tile: int, solo: bool, level: 
 	var md := sim.defs
 	var wd: WaveDef = md.waves[wave_no - 1]
 	var plan: Array = []  # [틱, 적 def]
+	var ticks := md.rules.normal_wave_ticks
+	# 307: 혼자 하기 맵(루프 하나)은 실제 판처럼 같은 적을 반 간격 늦게 한 줄 더 낸다 (WaveSystem.start_wave와 같은 규칙).
+	# 전에는 한 줄만 내서 혼자 하기 무리가 실제의 절반 밀도였다 — 범위·관통 유닛 무리 값이 낮게 나왔다
+	var extra := maxi(0, SimConst.SPAWN_STREAMS - md.map.loop_paths.size())
 	for en: Dictionary in wd.entries:
 		var ed: EnemyDef = md.enemies[int(en["enemy_index"])]
+		var half := maxi(1, int(en["interval_ticks"]) / 2)
 		for k in int(en["count"]):
-			plan.append([int(en["delay_ticks"]) + k * int(en["interval_ticks"]), ed])
-	var ticks := md.rules.normal_wave_ticks
+			var t := int(en["delay_ticks"]) + k * int(en["interval_ticks"])
+			plan.append([t, ed])
+			for x in extra:
+				plan.append([mini(t + (x + 1) * half, ticks - 1) if t < ticks else t + (x + 1) * half, ed])
 	var total := 0
 	for t in ticks:
 		for p: Array in plan:

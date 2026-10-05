@@ -45,9 +45,9 @@ one() {  # 새 DB 메이저
   echo "======== 새 DB = PostgreSQL $v ========"
   port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
   pw_old="old$(openssl rand -hex 12)"; pw_new="new$(openssl rand -hex 12)"; pw_adm="adm$(openssl rand -hex 12)"
-  token="tok$(openssl rand -hex 12)"
+  token="tok$(openssl rand -hex 20)"  # 305 §6: 32자 이상
   rm -rf "$nd"; mkdir -p "$nd"
-  cp "$DEPLOY_DIR/node/compose.yaml" "$DEPLOY_DIR/node/drain.sh" "$DEPLOY_DIR/backup.sh" "$DEPLOY_DIR/switch_db.sh" "$nd/"
+  cp "$DEPLOY_DIR/node/compose.yaml" "$DEPLOY_DIR/node/drain.sh" "$DEPLOY_DIR/backup.sh" "$DEPLOY_DIR/backup_lib.sh" "$DEPLOY_DIR/switch_db.sh" "$nd/"
   cp "$DEPLOY_DIR/switch-check/node.override.yaml" "$nd/compose.override.yaml"
   cat > "$nd/.env" <<EOV
 COMPOSE_PROJECT_NAME=$proj

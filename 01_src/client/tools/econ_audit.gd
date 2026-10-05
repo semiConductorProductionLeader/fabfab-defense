@@ -6,7 +6,7 @@ extends SceneTree
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]
 ##        [--ad-free] [--dia=core|legendary|core+legendary|hold] [--shop-gold] [--seed=1] [--every=1,3,7,14,30,60,90,120,180]
-##        [--outcome=301c|301|297|303|303g|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
+##        [--outcome=307|301c|301|297|303|303g|294|294a|285|284] [--focus=gaming_pc] [--buy=diamonds_l:30 (여러 번)] [--dump=7,30 [--dump-out=파일.json]]
 ## --dump (295): 그날 끝 프로필(재화·유닛 레벨·카드·설비·출석·패스 프리미엄)과 요약을 JSON으로 — --dump-out이 없으면 출력에.
 ##   운영자 프리셋(서버 admin/presets.json)은 tools/gen_admin_presets.gd가 이 값으로 만든다
 ## --focus (294): 전설 하나에 몰아 키움 — 코어는 모두 그 전설에, 그 전설을 먼저 강화. 이정표 focus_lv8·10·12·14 날
@@ -15,10 +15,24 @@ extends SceneTree
 ##   전설 아닌 유닛 모두 Lv8 (이름은 all24_lv8 그대로 — 309부터 26종)·전설 Lv8·Lv16 날, win_first = 실제 첫 승 날 — 승률 누적이 1을 넘은 날 (301 §8))
 
 const DAY := 86400
-## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~16 평균, 301 §8 "301c" — 301 범위·관통 규칙과
-## 303 전설 13웨이브·코인 값을 합친 뒤, 적 체력 3700·협동 ×1.7/보스 ×2.05). 이긴 판은 도달 50으로 센다.
+## 등급 레벨 벡터 → 판 결과 (balance_audit.gd 조합 봇 --recipe, 보통, 시드 1~16 평균, 307 §5 "307" — 범위·관통 역할 나누기
+## (무리 단일의 105~120%·보스 45~60%, server 무리 줄임), 적 체력 5400·보스 웨이브 hp_bp 다시 맞춤(40·50웨이브 보스는 낮춤)·협동 ×1.65/보스 ×2.05).
+## 이긴 판은 도달 50으로 센다.
 ## [등급 레벨 합(커먼~전설 다섯), 협동 평균 도달, 협동 승률 bp, 협동 빠른 처치, 혼자 평균 도달, 혼자 승률 bp, 혼자 빠른 처치]
 const OUTCOME := [
+	[5, 28.0, 0, 1.0, 27.2, 0, 1.0],
+	[11, 29.0, 0, 1.0, 28.2, 0, 1.0],
+	[21, 32.0, 0, 1.0, 30.7, 0, 1.0],
+	[31, 37.2, 0, 1.8, 38.3, 0, 1.2],
+	[37, 43.2, 0, 2.1, 42.2, 0, 1.4],
+	[42, 46.1, 1250, 2.4, 45.4, 1250, 1.8],
+	[52, 49.9, 9375, 3.1, 49.9, 9375, 2.4],
+	[63, 50.0, 10000, 3.6, 50.0, 10000, 2.8],
+	[74, 50.0, 10000, 4.2, 50.0, 10000, 3.2],
+	[100, 50.0, 10000, 5.0, 50.0, 10000, 4.4],
+]
+## 301 §8 표 "301c" (307 전 — 301 범위·관통 규칙과 303을 합친 뒤, 적 체력 3700·협동 ×1.7/보스 ×2.05) — `--outcome=301c`
+const OUTCOME_301C := [
 	[5, 28.3, 0, 1.0, 27.1, 0, 1.0],
 	[11, 29.2, 0, 1.0, 27.9, 0, 1.0],
 	[21, 31.6, 0, 1.0, 30.2, 0, 1.0],
@@ -123,7 +137,7 @@ const OUTCOME_284 := [
 
 func _init() -> void:
 	var o := {"days": 180, "matches": 3, "coop": true, "ads": true, "starter": false, "premium": false, "ad_free": false,
-			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "301c", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
+			"dia": "core", "shop_gold": false, "seed": 1, "outcome": "307", "every": [1, 3, 7, 14, 30, 60, 90, 120, 180],
 			"focus": "", "buy": [], "dump": [], "dump_out": ""}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="): o["days"] = int(a.substr(7))
@@ -219,7 +233,7 @@ static func snapshot(p: Profile, meta: MetaDefs, defs: Defs, now: int, oc: Array
 ## --outcome 이름 → 판 결과 표
 static func _table(name: String) -> Array:
 	return {"284": OUTCOME_284, "285": OUTCOME_285, "294": OUTCOME_294, "294a": OUTCOME_294A, "297": OUTCOME_297, "301": OUTCOME_301,
-		"303": OUTCOME_303, "303g": OUTCOME_303G}.get(name, OUTCOME)
+		"303": OUTCOME_303, "303g": OUTCOME_303G, "301c": OUTCOME_301C}.get(name, OUTCOME)
 
 
 ## 지금 레벨 합 → [도달, 승률 bp, 빠른 처치] (OUTCOME 줄 사이 선형)

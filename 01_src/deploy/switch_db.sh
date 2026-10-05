@@ -99,7 +99,8 @@ src_sql() { DC exec -T db sh -c 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_US
 
 # 새 DB 질의: 일회용 postgres 컨테이너의 psql (PG_CLIENT_IMAGE). 비밀번호는 PGPASSWORD 환경 변수 이름만 넘긴다.
 # secrets/를 서버와 같은 /run/secrets로 붙인다 — verify-full의 sslrootcert 경로가 서버와 같게
-PG_IMAGE="${PG_CLIENT_IMAGE:-postgres:17-alpine}" NET="${PG_NET:-bridge}"
+# 305 §4-2: 기본 클라이언트 이미지는 digest 고정 (backup_lib.sh와 같게)
+PG_IMAGE="${PG_CLIENT_IMAGE:-postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24}" NET="${PG_NET:-bridge}"
 pgc() {
   local args=(--rm --network "$NET" -e PGPASSWORD -e PGCONNECT_TIMEOUT=10)
   [ -d secrets ] && args+=(-v "$HERE/secrets:/run/secrets:ro")

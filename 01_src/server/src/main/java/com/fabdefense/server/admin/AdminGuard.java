@@ -5,6 +5,8 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,10 +41,30 @@ public final class AdminGuard {
         if (!enabled()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
+        return authorized(req) ? null : ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    /** 토큰이 켜져 있고, 루프백·관리 포트로 왔고, 토큰이 같은가 (deny가 null인 것과 같다 — 운영 기록 305 §3-2) */
+    public boolean authorized(HttpServletRequest req) {
+        if (!enabled()) {
+            return false;
+        }
         String given = req.getHeader(HEADER);
         boolean from = loopback(req.getRemoteAddr()) || onAdminPort(req);
-        boolean ok = from && given != null && MessageDigest.isEqual(token, given.getBytes(StandardCharsets.UTF_8));
-        return ok ? null : ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        return from && given != null && MessageDigest.isEqual(token, given.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 토큰 지문: SHA-256(토큰) 앞 12자 16진 (305 §3-1). 토큰이 비면 "" */
+    public String fingerprint() {
+        if (!enabled()) {
+            return "";
+        }
+        try {
+            byte[] h = MessageDigest.getInstance("SHA-256").digest(token);
+            return HexFormat.of().formatHex(h).substring(0, 12);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

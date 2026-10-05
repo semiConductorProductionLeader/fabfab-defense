@@ -100,8 +100,15 @@ public final class RelayScenario {
                 lv.closedMidway.get(), unfinished, end - start, lv.lag, start, end, -1, -1, -1);
     }
 
-    /** 단계마다 다른 버전: Lobby 대기 키가 버전|난이도라 앞 단계에 남은 봇과 매칭되지 않는다 */
+    /**
+     * 단계마다 다른 버전: Lobby 대기 키가 버전|난이도라 앞 단계에 남은 봇과 매칭되지 않는다.
+     * 진짜 앱 판 버전("p6-…", load_test.sh가 --url일 때 data_version.sh로 준다)은 그대로 쓴다 — 운영 설정 서버는
+     * 모르는 버전의 판 시작을 UPDATE_REQUIRED로 거절한다 (289 §1-2). 그때 단계 사이는 closeAll이 남은 봇을 끊어 가른다.
+     */
     String stageVersion(int pairs) {
+        if (version.startsWith("p6-")) {
+            return version;
+        }
         return version + "-" + pairs + "-" + System.nanoTime();
     }
 

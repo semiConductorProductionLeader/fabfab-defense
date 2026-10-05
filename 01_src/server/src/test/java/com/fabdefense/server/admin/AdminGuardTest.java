@@ -77,11 +77,39 @@ class AdminGuardTest {
 
     @Test
     void connectorSettings() {
-        assertNull(AdminConnectorConfig.connector(0, 8080));
-        assertEquals(8081, AdminConnectorConfig.connector(8081, 8080).getPort());
-        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(8080, 8080));
-        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(70000, 8080));
-        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(-1, 8080));
+        assertNull(AdminConnectorConfig.connector(0, 8080, LONG_TOKEN));
+        assertEquals(8081, AdminConnectorConfig.connector(8081, 8080, LONG_TOKEN).getPort());
+        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(8080, 8080, LONG_TOKEN));
+        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(70000, 8080, LONG_TOKEN));
+        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(-1, 8080, LONG_TOKEN));
+    }
+
+    static final String LONG_TOKEN = "0123456789abcdef0123456789abcdef"; // 32자
+
+    /** 305 §6: 토큰이 비거나 32자보다 짧으면 관리 포트를 열지 않는다 (서버는 켜짐 — 예외 없음) */
+    @Test
+    void connectorNeedsLongToken() {
+        assertEquals(32, LONG_TOKEN.length());
+        assertEquals(8081, AdminConnectorConfig.connector(8081, 8080, LONG_TOKEN).getPort(), "32자면 연다");
+        assertNull(AdminConnectorConfig.connector(8081, 8080, LONG_TOKEN.substring(1)), "31자");
+        assertNull(AdminConnectorConfig.connector(8081, 8080, "dev-token"));
+        assertNull(AdminConnectorConfig.connector(8081, 8080, ""));
+        assertNull(AdminConnectorConfig.connector(8081, 8080, null));
+        assertThrows(IllegalStateException.class, () -> AdminConnectorConfig.connector(8080, 8080, ""),
+                "틀린 포트는 토큰과 상관없이 설정 오류");
+    }
+
+    @Test
+    void authorizedMatchesDenyAndFingerprint() {
+        AdminGuard g = new AdminGuard(new AdminProperties(TOKEN));
+        assertTrue(g.authorized(req("127.0.0.1", 0, TOKEN)));
+        assertFalse(g.authorized(req("127.0.0.1", 0, "nope")));
+        assertFalse(g.authorized(req("10.0.0.5", 0, TOKEN)));
+        assertFalse(new AdminGuard(new AdminProperties("")).authorized(req("127.0.0.1", 0, "")));
+        // SHA-256("guard-token") 앞 12자
+        assertEquals(12, g.fingerprint().length());
+        assertTrue(g.fingerprint().matches("[0-9a-f]{12}"));
+        assertEquals("", new AdminGuard(new AdminProperties("")).fingerprint());
     }
 
     @Test

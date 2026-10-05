@@ -83,8 +83,8 @@
     "damage": 6,
     "range": 2000,
     "attack_interval_ms": 1111,
-    "pierce_chain": 2,
-    "pierce_decay_bp": 6000,
+    "pierce_chain": 3,
+    "pierce_decay_bp": 7000,
     "splash_radius": 0,
     "sell_price": 8,
     "skill_ids": [],
@@ -108,7 +108,7 @@
     "range": 2000,
     "attack_interval_ms": 1429,
     "pierce_chain": 2,
-    "pierce_decay_bp": 5000,
+    "pierce_decay_bp": 9500,
     "splash_radius": 0,
     "sell_price": 8,
     "skill_ids": [],
@@ -234,7 +234,7 @@
     "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 3,
-    "pierce_decay_bp": 3500,
+    "pierce_decay_bp": 7000,
     "splash_radius": 0,
     "sell_price": 18,
     "skill_ids": [
@@ -286,7 +286,7 @@
     "range": 2500,
     "attack_interval_ms": 1111,
     "pierce_chain": 3,
-    "pierce_decay_bp": 6500,
+    "pierce_decay_bp": 10000,
     "splash_radius": 0,
     "sell_price": 18,
     "skill_ids": [
@@ -365,7 +365,7 @@
     "attack_interval_ms": 1250,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
-    "splash_radius": 450,
+    "splash_radius": 1200,
     "sell_price": 35,
     "skill_ids": [
       "capacitor_charge"
@@ -390,7 +390,7 @@
     "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 3,
-    "pierce_decay_bp": 4000,
+    "pierce_decay_bp": 7000,
     "splash_radius": 0,
     "sell_price": 35,
     "skill_ids": [
@@ -443,7 +443,7 @@
     "attack_interval_ms": 1111,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
-    "splash_radius": 250,
+    "splash_radius": 1100,
     "sell_price": 35,
     "skill_ids": [
       "pcb_circuit"
@@ -523,7 +523,7 @@
     "attack_interval_ms": 1429,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
-    "splash_radius": 400,
+    "splash_radius": 1250,
     "sell_price": 80,
     "skill_ids": [
       "ram_cache_hit",
@@ -549,7 +549,7 @@
     "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 4,
-    "pierce_decay_bp": 5000,
+    "pierce_decay_bp": 8500,
     "splash_radius": 0,
     "sell_price": 80,
     "skill_ids": [
@@ -577,7 +577,7 @@
     "attack_interval_ms": 1250,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
-    "splash_radius": 250,
+    "splash_radius": 1200,
     "sell_price": 80,
     "skill_ids": [
       "mainboard_sync",
@@ -631,7 +631,7 @@
     "attack_interval_ms": 2000,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
-    "splash_radius": 400,
+    "splash_radius": 900,
     "sell_price": 200,
     "skill_ids": [
       "gaming_pc_overheat",
@@ -658,7 +658,7 @@
     },
     "grade": 4,
     "attack_type": 0,
-    "damage": 500,
+    "damage": 600,
     "range": 2500,
     "attack_interval_ms": 1429,
     "pierce_chain": 1,
@@ -694,7 +694,7 @@
     "range": 2500,
     "attack_interval_ms": 1250,
     "pierce_chain": 5,
-    "pierce_decay_bp": 4500,
+    "pierce_decay_bp": 6000,
     "splash_radius": 0,
     "sell_price": 200,
     "skill_ids": [
@@ -722,12 +722,12 @@
     },
     "grade": 4,
     "attack_type": 1,
-    "damage": 410,
+    "damage": 385,
     "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 1,
     "pierce_decay_bp": 10000,
-    "splash_radius": 300,
+    "splash_radius": 900,
     "sell_price": 200,
     "skill_ids": [
       "smartphone_burst_alert",
@@ -758,7 +758,7 @@
     "range": 2500,
     "attack_interval_ms": 1667,
     "pierce_chain": 4,
-    "pierce_decay_bp": 2500,
+    "pierce_decay_bp": 5000,
     "splash_radius": 0,
     "sell_price": 200,
     "skill_ids": [

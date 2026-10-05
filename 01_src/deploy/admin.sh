@@ -9,6 +9,10 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+# 305 §5: 이 맥의 비밀 파일이 남에게 읽히면 경고만 (값은 읽지 않는다)
+# shellcheck source=backup_lib.sh
+. "$HERE/backup_lib.sh"
+bk_warn_perm "$HOME/.ssh/fab_deploy" "$HOME/.config/fabfab/backup.key" "$HERE/../server/.env"
 
 # 주소 조각에 넣을 수 있게 (영문·숫자·-._~ 밖은 %XX)
 urlencode() {
@@ -78,6 +82,8 @@ if [ "${LOCAL:-}" = 1 ]; then
     token=$(clean "$(grep -m1 '^ADMIN_TOKEN=' "$envf" | cut -d= -f2- || true)")
   fi
   [ -n "$token" ] || { echo "ADMIN_TOKEN이 없다 (환경 변수 또는 01_src/server/.env)" >&2; exit 2; }
+  # 305 §6: 32자보다 짧으면 서버가 관리 포트를 열지 않는다 (길이만 본다)
+  [ "${#token}" -ge 32 ] || echo "경고: ADMIN_TOKEN이 ${#token}자 — 32자 이상이어야 서버가 관리 포트를 연다 (openssl rand -hex 24)" >&2
   base="http://127.0.0.1:$port/admin/"
   wait_page "$base"
   open_page "$base" "$token"

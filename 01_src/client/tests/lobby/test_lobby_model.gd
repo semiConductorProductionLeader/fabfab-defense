@@ -384,7 +384,7 @@ func test_skill_rows_desc_text() -> void:
 	assert_eq(LobbyModel.skill_rows(p, defs, "cooling_sys")[3]["desc"], "주변 2.5칸 아군 공격 속도 +25% (3초)", "282: 속도만 올리는 버프")
 	assert_eq(LobbyModel.skill_rows(p, defs, "cpu")[0]["desc"], "1.5초 동안 공격 속도 +100%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "silicon_wafer")[0]["desc"], "코인 +2")
-	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["desc"], "주변 1.5칸에 폭발 피해 100%")
+	assert_eq(LobbyModel.skill_rows(p, defs, "server")[0]["desc"], "주변 1칸에 폭발 피해 40%", "307: 1.5칸 100% → 1칸 40%")
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[1]["desc"], "적 이동 속도 -40% (2초)", "282: 연쇄 → 감속")
 	assert_eq(LobbyModel.skill_rows(p, defs, "server")[2]["desc"], "코인 +3")
 	assert_eq(LobbyModel.skill_rows(p, defs, "drone")[2]["desc"], "3번 튕기는 공격 (튕길 때마다 35%)", "301: 5번 ×75% → 3번 ×35%")

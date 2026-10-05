@@ -64,6 +64,7 @@ public class AdminAppVersionController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "app_version.save", "", "");
         JsonNode b = body(req);
         if (b == null) {
             return err("json");
@@ -94,6 +95,7 @@ public class AdminAppVersionController {
         if (changes.isEmpty()) {
             return err("no changes");
         }
+        AdminActions.note(req, "app_version.save", "", changesText(changes));
         try {
             versions.save(changes, nowMs.getAsLong() / 1000);
         } catch (IllegalArgumentException e) {
@@ -108,8 +110,21 @@ public class AdminAppVersionController {
         if (denied != null) {
             return denied;
         }
+        AdminActions.note(req, "app_version.reset", "", "");
         versions.reset();
         return ResponseEntity.ok(view());
+    }
+
+    /** 운영 기록 요약 (305 §3-2): "ios.min=1.0.2, android.latest=(env)" — null은 환경 값 따르기, ""는 끔 */
+    static String changesText(Map<String, String> changes) {
+        StringBuilder sb = new StringBuilder();
+        changes.forEach((k, v) -> {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(k).append('=').append(v == null ? "(env)" : v.isEmpty() ? "(off)" : v);
+        });
+        return sb.toString();
     }
 
     private Map<String, Object> view() {

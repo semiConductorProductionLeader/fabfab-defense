@@ -17,7 +17,7 @@ func test_unit_conversion() -> void:
 	var c: UnitDef = defs.unit_by_id["conductor"]
 	assert_eq(c.attack_type, SimConst.AttackType.PIERCE)
 	assert_eq(c.pierce_chain, 3)
-	assert_eq(c.pierce_decay_bp, 3500)  # 301: 9000 → 3500
+	assert_eq(c.pierce_decay_bp, 7000)  # 301: 9000 → 3500, 307: → 7000
 
 
 func test_units_by_grade() -> void:
@@ -40,16 +40,16 @@ func test_wave_conversion() -> void:
 	assert_eq(w1.number, 1)
 	assert_eq(w1.hp_bp, 3000)  # 초반 완만 (구현사항 111 §1)
 	# 211 §3: 1~10웨이브 그대로, 11~29웨이브 × (1 + 0.05 × (N − 10)) (113 §3 값 위에), 31~49웨이브는 29웨이브에서 웨이브마다 × 1.05
-	assert_eq(defs.waves[9].hp_bp, 16300, "10웨이브 보스까지 그대로 (첫 판 흐름)")
+	assert_eq(defs.waves[9].hp_bp, 11200, "10웨이브 보스 — 307: 16300 × 3700/5400, 보스 체력 그대로")
 	assert_eq(defs.waves[10].hp_bp, 17800, "17000 × 1.05")
-	assert_eq(defs.waves[19].hp_bp, 22000, "20웨이브 보스 (285: 29000 → 22000)")
+	assert_eq(defs.waves[19].hp_bp, 15100, "20웨이브 보스 (285: 29000 → 22000, 307: × 3700/5400)")
 	assert_eq(defs.waves[20].hp_bp, 42200, "27200 × 1.55")
 	assert_eq(defs.waves[28].hp_bp, 133000, "68200 × 1.95")
-	assert_eq(defs.waves[29].hp_bp, 56000, "30웨이브 보스 사령관 (285: 66000 → 56000)")
+	assert_eq(defs.waves[29].hp_bp, 38400, "30웨이브 보스 사령관 (285: 66000 → 56000, 307: × 3700/5400)")
 	assert_eq(defs.waves[30].hp_bp, 146600, "133000 × 1.05²")
-	assert_eq(defs.waves[39].hp_bp, 60000, "40웨이브 해커 (260 §1: 85000 → 70000 → 80000, 285: → 60000)")
+	assert_eq(defs.waves[39].hp_bp, 30000, "40웨이브 해커 (260 §1: 85000 → 70000 → 80000, 285: → 60000, 307: → 30000 — 실제 체력 −27%)")
 	assert_eq(defs.waves[48].hp_bp, 352900, "133000 × 1.05²⁰")
-	assert_eq(defs.waves[49].hp_bp, 90000, "최종 보스 (보스는 기본 HP가 커서 hp_bp가 낮다, 115 §2)")
+	assert_eq(defs.waves[49].hp_bp, 50000, "최종 보스 (보스는 기본 HP가 커서 hp_bp가 낮다, 115 §2 — 307: 90000 → 50000, 실제 체력 −19%)")
 	assert_eq(defs.waves.size(), 50)
 	for n in [10, 20, 30, 40, 50]:
 		assert_true(defs.waves[n - 1].is_boss, "보스 웨이브 %d" % n)
@@ -78,8 +78,8 @@ func test_mode_cost_steps_and_coop_hp() -> void:
 	assert_eq(defs.rules.coop_hp_from_wave, 11)
 	assert_gt(defs.rules.coop_hp_bp, 10000)
 	assert_gt(defs.rules.coop_boss_hp_bp, defs.rules.coop_hp_bp)
-	# 301: 보통 적 체력 3700 (294 §9 6000, 전 10000), 어려움은 보통의 1.5배 그대로
-	assert_eq(defs.rules.difficulty_hp_bp, [3700, 5550])
+	# 307: 보통 적 체력 5400 (301 3700, 294 §9 6000, 전 10000), 어려움은 보통의 1.5배 그대로
+	assert_eq(defs.rules.difficulty_hp_bp, [5400, 8100])
 
 
 func test_recipes() -> void:
@@ -170,4 +170,4 @@ func test_range_max_caps_unit_range_and_skill_radius() -> void:
 	assert_eq(d.unit_by_id["server"].attack_range, 2000, "2500 → 2000")
 	assert_eq(d.unit_by_id["copper"].attack_range, 1500, "상한 아래는 그대로")
 	assert_eq(d.skill_by_id["gaming_pc_bsod"].radius, 2000)
-	assert_eq(d.skill_by_id["server_dataflood"].radius, 1500)
+	assert_eq(d.skill_by_id["server_dataflood"].radius, 1000, "상한 아래는 그대로 (307: 1500 → 1000)")

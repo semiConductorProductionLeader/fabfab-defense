@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   caddy:
-    image: caddy:2
+    image: caddy:2@sha256:0c994536bddb66445885237f1a5dcc1916bccea922661c76b4e9fc24061f9b52  # 2.11.4 — 305 §4-2 (올리는 법 README §2-5)
     ports:
       - "80:80"
       - "443:443"
