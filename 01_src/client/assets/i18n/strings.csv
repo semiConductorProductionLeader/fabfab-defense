@@ -397,6 +397,7 @@ ACCOUNT_LINK_FAIL,연결하지 못했어요,Couldn't link the account,連携で�
 ACCOUNT_SWITCH_CONFIRM,이 계정에 저장된 진행이 있어요. 그 진행으로 바꿀까요? 지금 기기의 게스트 진행은 사라져요.,This account already has saved progress. Switch to it? The guest progress on this device will be lost.,このアカウントには保存された進行があります。切り替えますか？この端末のゲスト進行は失われます。
 ACCOUNT_SWITCH_OK,계정을 바꿨어요,Switched account,アカウントを切り替えました
 ACCOUNT_ID,계정 ID: %s,Account ID: %s,アカウントID: %s
+APP_VERSION,버전 %s · 데이터 %s,Version %s · Data %s,バージョン %s・データ %s
 ACCOUNT_DELETE,계정 삭제,Delete account,アカウント削除
 ACCOUNT_DELETE_CONFIRM,계정을 삭제할까요? 모든 진행·재화·구매한 상품이 사라지고 되돌릴 수 없어요.,"Delete your account? All progress, currencies and purchased items will be lost. This can't be undone.",アカウントを削除しますか？すべての進行・通貨・購入したアイテムが失われ、元に戻せません。
 ACCOUNT_DELETE_CONFIRM2,정말 삭제할까요? 구글·애플 연결도 풀려요.,Really delete? Google and Apple links will be removed too.,本当に削除しますか？Google・Appleの連携も解除されます。

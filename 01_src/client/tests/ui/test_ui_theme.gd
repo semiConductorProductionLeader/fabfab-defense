@@ -350,3 +350,18 @@ func test_bar_skins_fit_bar_height() -> void:
 		assert_eq(UiTheme.kit_name(sb), n)
 		var tb := sb as StyleBoxTexture
 		assert_lt(tb.texture_margin_top + tb.texture_margin_bottom, UnitsTab.BAR.y, n)
+
+
+## 긴 토스트 글은 줄을 바꿔 칸 안에 들어간다 (업데이트 안내가 한 줄로 잘리던 것)
+func test_toast_long_text_wraps_and_grows() -> void:
+	var t := Toast.new()
+	add_child_autofree(t)
+	var mid := t.position.y + t.size.y / 2.0
+	t.show_text("짧은 글")
+	assert_eq(t.size.y, 100.0, "짧은 글은 그대로")
+	t.show_text(TranslationServer.translate("UPDATE_REQUIRED") + " " + TranslationServer.translate("UPDATE_REQUIRED"))
+	assert_eq(t.text_label.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	assert_gt(t.size.y, 100.0, "긴 글은 칸이 커진다")
+	assert_true(t.text_label.get_line_count() >= 2, "여러 줄")
+	assert_almost_eq(t.position.y + t.size.y / 2.0, mid, 0.5, "가운데 자리는 그대로")
+	assert_eq(t.text_label.size, t.size)

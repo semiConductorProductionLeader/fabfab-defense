@@ -13,6 +13,8 @@ var _font_size := 0
 
 const LINE_FONT := 40
 const LINE_PAD := 48.0
+## show_text 줄바꿈: 좌우·위아래 여백 합
+const WRAP_PAD := 40.0
 ## 한 줄 글자 말풍선 높이 (101 §4 인사 — 이모트 말풍선이 그림 칸으로 커진 뒤에도 전 높이 130 그대로, 177 §4)
 const LINE_H := 130.0
 ## 이모트 말풍선 (177 §4): 그림 128(32×4, 창 버튼 그림과 같게) + 좌우 28, 위 24 · 아래 24 + 크림 스킨 아래 턱 21
@@ -46,8 +48,12 @@ func _init(pos: Vector2 = Vector2(140, 300), box: Vector2 = Vector2(800, 100), c
 	add_child(icon_rect)
 
 
+## 칸보다 긴 글은 줄을 바꾸고 칸을 아래위로 키운다 (가운데 자리는 그대로) — 한 줄로 잘리던 업데이트 안내 등
 func show_text(text: String, seconds: float = 2.0) -> void:
-	_resize(_box, _font_size)
+	var font := text_label.get_theme_font("font")
+	var h := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, _box.x - WRAP_PAD, _font_size).y
+	_resize(Vector2(_box.x, maxf(_box.y, h + WRAP_PAD)), _font_size)
+	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	icon_rect.visible = false
 	text_label.text = text
 	_left = seconds
@@ -71,6 +77,7 @@ func show_line(text: String, seconds: float = 3.0) -> void:
 	var font := text_label.get_theme_font("font")
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.fs(LINE_FONT)).x
 	_resize(Vector2(maxf(_box.x, w + LINE_PAD), minf(_box.y, LINE_H)), UiTheme.fs(LINE_FONT))
+	text_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	icon_rect.visible = false
 	text_label.text = text
 	_left = seconds

@@ -33,6 +33,8 @@ signal coupon_requested(code: String)
 
 ## 내 이름 줄 높이 (272 §4-5)
 const NICK_ROW := 120
+## 맨 아래 앱 버전 글 높이
+const VERSION_ROW := 50
 ## 계정 줄이 있을 때 더하는 높이
 const ACCOUNT_ROW := 120
 ## 계정 삭제 줄이 있을 때 더하는 높이
@@ -63,6 +65,8 @@ var bgm_row: VolumeRow
 var vibration_button: Button
 var shake_button: Button
 var license_button: Button
+## 맨 아래 앱 버전·데이터 해시 글
+var version_label: Label
 ## 광고 개인정보 설정 (UMP가 요구하는 지역만, 없으면 null). 라이선스와 한 줄을 반씩 (264 §6-1)
 var ad_privacy_button: Button
 var patch_notes_button: Button
@@ -92,8 +96,8 @@ func setup(p_ctx: MetaContext) -> void:
 	var del_h := DELETE_ROW if deletable else 0
 	var coupon_h := COUPON_ROW if ctx.can_redeem_coupon() else 0
 	# 아래 줄들(약관·삭제·라이선스)은 쿠폰 줄만큼 내려간다: extra에 더해 같이 민다
-	build_panel(Vector2(90, 345 - (NICK_ROW + extra + coupon_h + del_h) / 2),
-			Vector2(900, NICK_ROW + 1180 + extra + coupon_h + del_h), tr("SETTINGS"))
+	build_panel(Vector2(90, 345 - (NICK_ROW + VERSION_ROW + extra + coupon_h + del_h) / 2),
+			Vector2(900, NICK_ROW + VERSION_ROW + 1180 + extra + coupon_h + del_h), tr("SETTINGS"))
 	_build_nick_row()
 	var l := UiKit.label(panel, Vector2(30, NICK_ROW + 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
@@ -153,7 +157,17 @@ func setup(p_ctx: MetaContext) -> void:
 	if privacy:
 		ad_privacy_button = UiKit.button(panel, Vector2(460, NICK_ROW + 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
 		ad_privacy_button.pressed.connect(func() -> void: ctx.ads.show_privacy_options())
+	version_label = UiKit.label(panel, Vector2(30, NICK_ROW + 1160 + extra + del_h), Vector2(840, VERSION_ROW), 26,
+			HORIZONTAL_ALIGNMENT_CENTER)
+	version_label.modulate.a = 0.6
+	version_label.text = version_text()
 	refresh()
+
+
+## 맨 아래 "버전 1.0.0 · 데이터 1a2b3c" — 데이터는 서버와 맞춰 보는 해시 앞 6자리 (문의·디버그용)
+static func version_text() -> String:
+	var v := str(ProjectSettings.get_setting("application/config/version", ""))
+	return TranslationServer.translate("APP_VERSION") % [v if v != "" else "-", "%06x" % (DataFiles.data_hash() & 0xFFFFFF)]
 
 
 ## 내 이름 줄: "내 이름" 작은 글 · 닉네임(크림 위 짙은 글) · 바꾸기 젤리 버튼
