@@ -44,6 +44,8 @@ var store: MetaStore
 var profile: Profile
 var ads: AdService
 var iap: IapService
+## 스토어 평가 (313 §3): setup은 가짜, create_default는 플랫폼 것
+var review: ReviewService
 var matchmaker: Matchmaker
 ## 서버 주소 ("" = 서버 없음, 가짜 매칭)
 var server_url := ""
@@ -112,6 +114,7 @@ static func create_default() -> MetaContext:
 	c.accounts = AccountStore.new(AccountStore.DEFAULT_PATH)
 	c.telemetry = Telemetry.new(Telemetry.DEFAULT_PATH)
 	c.social = SocialAuth.for_platform()
+	c.review = ReviewService.for_platform()
 	return c
 
 
@@ -130,6 +133,7 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	_fill_nickname()
 	_set_ads(FakeAds.new())
 	_set_iap(FakeIap.new())
+	review = FakeReview.new()
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
 	accounts = AccountStore.new()
@@ -619,7 +623,8 @@ func account_id() -> String:
 
 ## 계정 삭제 (240 §3-2). cb({ok, code}). 성공이면 새 프로필(언어·소리 크기·진동·흔들림·슬롯 건너뛰기만 남김)로 바꾸고 연결·우편을 비운다.
 ## 프로필을 싣고 올 요청이 남아 있으면 BUSY: 그 답(지운 계정 프로필)이 새 게스트를 덮는다
-const KEEP_SETTINGS_ON_DELETE := ["locale", "sfx_volume", "bgm_volume", "sfx_restore", "bgm_restore", "vibration", "shake", "slot_skip"]
+const KEEP_SETTINGS_ON_DELETE := ["locale", "sfx_volume", "bgm_volume", "sfx_restore", "bgm_restore", "vibration", "shake", "slot_skip",
+	"review_asked_n", "review_asked_at"]  # 평가 요청 횟수는 설치마다 (313 §2-2)
 
 
 func delete_account(cb: Callable) -> void:
@@ -702,6 +707,80 @@ func finish_nick_intro() -> void:
 	save()
 	if server != null:
 		_send_nick_intro_seen()
+
+
+# ── 스토어 평가 요청 (구현사항 313 §2) ──────────────────────────────────────
+
+## 설치마다 최대 이만큼
+const REVIEW_MAX_ASKS := 3
+## 요청 사이 간격 (초) — 60일
+const REVIEW_GAP_SEC := 60 * 86400
+## 끝낸 판이 이 배수일 때 (5·10·15…)
+const REVIEW_MATCH_STEP := 5
+
+
+## 판이 승패로 끝나 결과 창을 닫고 로비로 나왔다 (튜토리얼·포기·끊김은 부르지 않는다, 313 §2-1).
+## 끝낸·이긴 판을 세고 계기(first_win·match_5)가 있고 물을 수 있으면 review_due에 적어 둔다. 적은 계기, 없으면 ""
+func note_match_done(won: bool) -> String:
+	var s := profile.settings
+	s["review_matches"] = int(s.get("review_matches", 0)) + 1
+	if won:
+		s["review_wins"] = int(s.get("review_wins", 0)) + 1
+	var trigger := ""
+	if won and int(s["review_wins"]) == 1:
+		trigger = "first_win"
+	elif int(s["review_matches"]) % REVIEW_MATCH_STEP == 0:
+		trigger = "match_5"
+	if trigger != "" and review_can_ask():
+		s["review_due"] = trigger
+	save()
+	return trigger
+
+
+## 포기·끊김·결과 없이 나온 판 (313 §2-1): 걸려 있던 요청을 지운다
+func clear_review_due() -> void:
+	if str(profile.settings.get("review_due", "")) == "":
+		return
+	profile.settings["review_due"] = ""
+	save()
+
+
+## 로비가 띄울 계기 ("" = 없음)
+func review_due() -> String:
+	return str(profile.settings.get("review_due", ""))
+
+
+## 설치마다 3번, 60일 간격 (313 §2-2)
+func review_can_ask() -> bool:
+	var s := profile.settings
+	if int(s.get("review_asked_n", 0)) >= REVIEW_MAX_ASKS:
+		return false
+	var at := int(s.get("review_asked_at", 0))
+	return at == 0 or now() - at >= REVIEW_GAP_SEC
+
+
+## 로비 차례가 왔다 (313 §2-3): 물을 수 있으면 횟수·시각을 적고 OS 평가 창을 요청한다. 부른 계기, 안 불렀으면 ""
+func take_review_ask() -> String:
+	var trigger := review_due()
+	if trigger == "":
+		return ""
+	profile.settings["review_due"] = ""
+	if not review_can_ask():
+		save()
+		return ""
+	var n := int(profile.settings.get("review_asked_n", 0)) + 1
+	profile.settings["review_asked_n"] = n
+	profile.settings["review_asked_at"] = now()
+	save()
+	telemetry.track("review", "prompt", trigger, n)
+	review.request_review()
+	return trigger
+
+
+## 설정의 "평가 남기기" (313 §6): 스토어 평가 쓰기 쪽. 횟수와 무관. 열었으면 true
+func open_store_page(trigger := "manual") -> bool:
+	telemetry.track("review", "store_page", trigger)
+	return review.open_store_page() != ""
 
 
 ## 이름 창 "봤음" 요청: 보내는 중 (한 번에 하나), 거절되어 이번 실행 동안 멈춤 (278 §3·§5)
