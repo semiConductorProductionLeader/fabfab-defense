@@ -116,6 +116,11 @@ class PlayStatsTest {
         ev("A", day0 + 1, "match_wait", "random", "matched", 1000);
         ev("A", day0 + 1, "match_wait", "random", "matched", 3000);
         ev("A", day0 + 1, "match_wait", "random", "cancel", 5000);
+        // 313 §7: 스토어 평가 요청 — A는 두 번(첫 승리·5판째), B는 설정에서 스토어
+        ev("A", day0 + 1, "review", "prompt", "first_win", 1);
+        ev("A", day0 + 2, "review", "prompt", "match_5", 2);
+        ev("B", day0 + 2, "review", "store_page", "manual", 0);
+        ev("A", day0 + 2, "review", "store_page", "manual", 0);
         // 기간 밖 (세지 않음)
         ev("A", day0 - 1, "app_open", "ko", "first", 0);
         audit("old", "A", day0 - 1, claim("solo", 1, 40, false));
@@ -171,6 +176,18 @@ class PlayStatsTest {
         assertEquals(5.0, find(s.get("matching"), "result", "cancel").get("p50_sec"));
 
         @SuppressWarnings("unchecked")
+        List<Map<String, Object>> review = (List<Map<String, Object>>) s.get("review");
+        assertEquals(3, review.size(), "kind·trigger 묶음");
+        Map<String, Object> firstWin = find(review, "trigger", "first_win");
+        assertEquals("prompt", firstWin.get("kind"));
+        assertEquals(1L, firstWin.get("count"));
+        assertEquals(1L, firstWin.get("accounts"));
+        Map<String, Object> manual = find(review, "trigger", "manual");
+        assertEquals("store_page", manual.get("kind"));
+        assertEquals(2L, manual.get("count"));
+        assertEquals(2L, manual.get("accounts"));
+
+        @SuppressWarnings("unchecked")
         List<Map<String, Object>> versions = (List<Map<String, Object>>) s.get("versions");
         assertEquals(1, versions.size(), "최근 7일 app_open: A의 7일째(2일 전)만");
         assertEquals("1.0.3", versions.get(0).get("app"));
@@ -199,6 +216,7 @@ class PlayStatsTest {
         assertEquals(PlayStats.MAX_DAYS, ((List<?>) s.get("daily")).size());
         assertEquals(0L, find(s.get("funnel"), "step", "first_open").get("accounts"));
         assertEquals(List.of(), s.get("matching"));
+        assertEquals(List.of(), s.get("review"));
     }
 
     @Test

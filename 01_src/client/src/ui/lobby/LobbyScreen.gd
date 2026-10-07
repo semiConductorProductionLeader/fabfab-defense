@@ -876,6 +876,24 @@ func offer_attendance() -> void:
 	attendance.open()
 
 
+## 로비가 열릴 때 (App, 313 §2-3): 끝난 판이 계기(review_due)를 적어 뒀으면 OS 평가 창을 요청한다. 자동 창 차례의 맨 뒤 —
+## 튜토리얼 전은 아니고, 이름·패치노트·출석 창이나 그 밖의 보이는 창(우편함 등)이 떠 있으면 그 창을 닫을 때
+func offer_review() -> void:
+	if ctx.needs_tutorial() or ctx.review_due() == "":
+		return
+	for o: Overlay in [nickname_intro, patch_notes, attendance]:
+		if o.visible:
+			if not o.closed.is_connected(offer_review):
+				o.closed.connect(offer_review, CONNECT_ONE_SHOT)
+			return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			if not n.closed.is_connected(offer_review):
+				n.closed.connect(offer_review, CONNECT_ONE_SHOT)
+			return
+	ctx.take_review_ask()
+
+
 ## 로비가 열릴 때 (App): 돌아갈 수 있는 판이 있으면 묻는다 (27 §6)
 func offer_resume() -> void:
 	if ctx.server_url == "":

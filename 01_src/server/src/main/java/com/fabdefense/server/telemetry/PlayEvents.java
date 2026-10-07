@@ -25,9 +25,9 @@ import tools.jackson.databind.JsonNode;
 public final class PlayEvents implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(PlayEvents.class);
 
-    /** 받는 이벤트 이름 (262 §3 표, ad = 264 §8) */
+    /** 받는 이벤트 이름 (262 §3 표, ad = 264 §8, review = 313 §7) */
     public static final Set<String> NAMES = Set.of("app_open", "session_end", "screen", "tutorial", "match_start",
-            "match_wait", "ad");
+            "match_wait", "ad", "review");
     static final Pattern WORD = Pattern.compile("[a-z0-9_]{0,32}");
     static final Pattern SESSION = Pattern.compile("[0-9a-f]{1,16}");
     static final Pattern APP = Pattern.compile("[0-9A-Za-z._+-]{0,32}");

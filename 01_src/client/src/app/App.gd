@@ -340,7 +340,19 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 		l.offer_nickname_intro()  # 이름 → 패치노트 → 출석 (274 §2)
 		l.offer_patch_notes()
 		l.offer_attendance()
+		l.offer_review()  # 스토어 평가는 맨 뒤 (313 §2-3)
 	return l
+
+
+## 313 §2-1: 승패로 끝나 결과 창을 닫고 나온 판(lobby·retry, 튜토리얼 아님)만 센다. 포기·끊김·결과 없음은 걸린 요청을 지운다
+func _note_review_match(ms: MatchScreen, action: String) -> void:
+	var outcome: int = SimConst.Outcome.NONE
+	if ms != null and ms.session != null and not ms.tutorial:
+		outcome = ms.session.sim.state.outcome
+	if outcome != SimConst.Outcome.NONE and action in ["lobby", "retry"]:
+		ctx.note_match_done(outcome == SimConst.Outcome.WIN)
+	else:
+		ctx.clear_review_due()
 
 
 ## mode = "solo" | "random" | "friend" | "tutorial"(93·95). 협동(random·friend)은 가짜 동료 녹화로 연다 (구현사항 15 §6)
@@ -505,6 +517,7 @@ func _on_match_exit(action: String) -> void:
 		return
 	# 판을 떠났다 (결과·나가기·돌아갈 수 없음): 돌아갈 판은 없다
 	ctx.resume.clear()
+	_note_review_match(ms, action)
 	if action == "tutorial_done":
 		show_lobby().select_tab(LobbyScreen.TAB_BATTLE)
 		return

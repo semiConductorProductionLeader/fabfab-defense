@@ -173,6 +173,16 @@ public final class PlayStats {
         out.put("waves", waves);
 
         out.put("matching", matching(from, truncated));
+        // 스토어 평가 요청 (313 §7): kind = prompt(OS 창 요청) | store_page(설정에서 스토어 열기), trigger = first_win | match_5 | manual
+        out.put("review", jdbc.query("SELECT k, k2, COUNT(*), COUNT(DISTINCT account_id) FROM play_events "
+                + "WHERE name = 'review' AND at >= ? GROUP BY k, k2 ORDER BY 1, 2", (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("kind", rs.getString(1));
+                    m.put("trigger", rs.getString(2));
+                    m.put("count", rs.getLong(3));
+                    m.put("accounts", rs.getLong(4));
+                    return m;
+                }, from));
         out.put("versions", jdbc.query("SELECT app, os, COUNT(DISTINCT account_id) FROM play_events "
                 + "WHERE name = 'app_open' AND at >= ? GROUP BY app, os ORDER BY 3 DESC, 1, 2", (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();

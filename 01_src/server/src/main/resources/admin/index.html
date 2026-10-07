@@ -1032,6 +1032,12 @@
     mcard.appendChild(table(["종류", "결과", "수", "중앙값(초)", "90%(초)"], (s.matching || []).map(function (m) {
       return [m.kind, m.result, m.count, m.p50_sec, m.p90_sec];
     })));
+    mcard.appendChild(el("h3", { text: "스토어 평가 요청" }));
+    mcard.appendChild(table(["종류", "계기", "수", "계정"], (s.review || []).map(function (r) {
+      return [r.kind === "prompt" ? "OS 평가 창" : r.kind === "store_page" ? "스토어 열기" : r.kind,
+        r.trigger === "first_win" ? "첫 승리" : r.trigger === "match_5" ? "5판째" : r.trigger === "manual" ? "설정" : r.trigger,
+        r.count, r.accounts];
+    })));
     mcard.appendChild(el("h3", { text: "앱 버전·플랫폼 (최근 7일 계정)" }));
     mcard.appendChild(table(["버전", "플랫폼", "계정"], (s.versions || []).map(function (v) { return [v.app, v.os, v.accounts]; })));
 

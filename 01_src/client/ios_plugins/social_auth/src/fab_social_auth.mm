@@ -5,8 +5,8 @@
 //   signInGoogle(clientId, nonce) : ASWebAuthenticationSession + PKCE(S256) 로 구글 OIDC ID 토큰 (비밀값 없음).
 // 한 번에 하나만 연다. 신호는 호출마다 한 번, Godot 메인 스레드에서 (call_deferred).
 // macOS 빌드는 빈 확장이다 (편집기·테스트가 오류 없이 읽게): 싱글톤을 등록하지 않아 GDScript는 가짜 로그인을 쓴다.
-// 이 확장은 결제 싱글톤 FabBilling(fab_billing.mm, 구현사항 215 §4)도 함께 등록한다 — iOS 확장은 정적 링크라
-// godot-cpp 를 하나만 두려고 한 확장에 넣었다. 진입점(fab_social_auth_init)과 등록은 이 파일에 있다.
+// 이 확장은 결제 싱글톤 FabBilling(fab_billing.mm, 구현사항 215 §4)과 스토어 평가 싱글톤 FabReview(fab_review.mm, 313 §4)도
+// 함께 등록한다 — iOS 확장은 정적 링크라 godot-cpp 를 하나만 두려고 한 확장에 넣었다. 진입점(fab_social_auth_init)과 등록은 이 파일에 있다.
 
 #include <TargetConditionals.h>
 
@@ -422,6 +422,9 @@ void FabSocialAuth::signInGoogle(const String &p_client_id, const String &p_nonc
 // fab_billing.mm (결제 싱글톤 FabBilling)
 void fab_billing_register();
 void fab_billing_unregister();
+// fab_review.mm (스토어 평가 싱글톤 FabReview)
+void fab_review_register();
+void fab_review_unregister();
 #endif
 
 static void fab_social_auth_initialize(ModuleInitializationLevel p_level) {
@@ -433,6 +436,7 @@ static void fab_social_auth_initialize(ModuleInitializationLevel p_level) {
 	fab_singleton = memnew(FabSocialAuth);
 	Engine::get_singleton()->register_singleton("FabSocialAuth", fab_singleton);
 	fab_billing_register();
+	fab_review_register();
 #endif
 }
 
@@ -441,6 +445,7 @@ static void fab_social_auth_uninitialize(ModuleInitializationLevel p_level) {
 		return;
 	}
 #if TARGET_OS_IOS
+	fab_review_unregister();
 	fab_billing_unregister();
 	if (fab_singleton != nullptr) {
 		Engine::get_singleton()->unregister_singleton("FabSocialAuth");
