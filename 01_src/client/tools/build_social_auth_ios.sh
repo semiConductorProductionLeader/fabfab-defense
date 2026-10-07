@@ -1,7 +1,7 @@
 #!/bin/bash
-# iOS 로그인·결제 GDExtension을 다시 만든다 (구현사항 201 §3, 215 §4).
+# iOS 로그인·결제·스토어 평가 GDExtension을 다시 만든다 (구현사항 201 §3, 215 §4, 313 §4).
 # 결과: addons/fab_social_auth_ios/bin/fab_social_auth.ios.template_{debug,release}.xcframework (저장소에 넣는다)
-#   각 xcframework = 우리 코드(로그인·결제 .mm) + Swift(StoreKit 2) + godot-cpp 를 합친 정적 라이브러리 하나 (iOS arm64 기기).
+#   각 xcframework = 우리 코드(로그인·결제·평가 .mm) + Swift(StoreKit 2·평가 창) + godot-cpp 를 합친 정적 라이브러리 하나 (iOS arm64 기기).
 #   Swift 런타임은 앱이 링크한다 (Godot 내보내기 Xcode 프로젝트의 dummy.swift + Swift 오브젝트의 자동 링크).
 #      addons/fab_social_auth_ios/bin/fab_social_auth.macos.template_{debug,release}.framework
 #   macOS(universal)는 빈 확장이다 — 싱글톤을 등록하지 않는다. 편집기·테스트가 오류 없이 읽게 둔다.
@@ -30,7 +30,7 @@ fi
 (cd "$SRC" && "$GODOT" --headless --dump-extension-api >/dev/null 2>&1)
 [ -f "$SRC/extension_api.json" ] || { echo "extension_api.json 덤프 실패" >&2; exit 1; }
 
-# Swift (StoreKit 2): 정적 라이브러리 + ObjC 헤더. fab_billing.mm 이 헤더를 읽으므로 scons 보다 먼저.
+# Swift (StoreKit 2 + 평가 창): 정적 라이브러리 + ObjC 헤더 (모듈 하나 FabStoreKit). fab_billing.mm·fab_review.mm 이 헤더를 읽으므로 scons 보다 먼저.
 # 디버그·릴리스가 같은 것을 쓴다 (-O). -swift-version 5: Swift 6 엄격 동시성 오류를 피한다.
 build_swift() {
 	local sdk
@@ -40,7 +40,7 @@ build_swift() {
 		-parse-as-library -static -emit-library -module-name FabStoreKit \
 		-emit-objc-header -emit-objc-header-path "$SRC/build/swift/FabStoreKit-Swift.h" \
 		-swift-version 5 -O \
-		-o "$SRC/build/swift/libFabStoreKit.a" "$SRC/src/FabStoreKit.swift"
+		-o "$SRC/build/swift/libFabStoreKit.a" "$SRC/src/FabStoreKit.swift" "$SRC/src/FabReviewKit.swift"
 }
 
 # 처음부터 다시 (바인딩은 build_profile.json 의 클래스만 만든다 — 라이브러리 크기를 줄인다)
