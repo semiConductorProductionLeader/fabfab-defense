@@ -27,5 +27,6 @@ fi
 # Gradle 빌드 프리셋(Android)은 res://android/ 빌드 템플릿이 있어야 한다 (새 체크아웃이면 설치, build_release.sh와 같게)
 INSTALL=()
 [ -d android/build ] || INSTALL=(--install-android-build-template)
+tools/write_build_info.sh
 "$GODOT" --headless --path . ${INSTALL[@]+"${INSTALL[@]}"} --export-debug "$PRESET" "$OUT"
 ls -la "$OUT"

@@ -63,6 +63,7 @@ INSTALL=()
 [ -d android/build ] || INSTALL=(--install-android-build-template)
 rm -f dev_server.txt  # 개발 주소가 출시판에 들어가지 않게 (25 §6)
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
+tools/write_build_info.sh
 "$GODOT" --headless --path . ${INSTALL[@]+"${INSTALL[@]}"} --export-release "$PRESET" "$OUT"
 JAVA_HOME="${JAVA_HOME:-$HOME/Library/Java/JavaVirtualMachines/corretto-17.0.11/Contents/Home}"
 # `a | grep && echo`는 set -e가 실패를 무시하므로 if로 막는다 (서명 안 된 AAB를 성공으로 끝내지 않게)

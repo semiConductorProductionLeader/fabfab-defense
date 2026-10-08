@@ -6,6 +6,8 @@ extends RefCounted
 
 const DSN_SETTING := "fabdefense/crash/sentry_dsn"
 const RELEASE_PREFIX := "fabfab-defense@"
+## 빌드 식별자 파일 (tools/write_build_info.sh가 내보내기 직전에 씀): "<git 짧은 커밋> <UTC 시각>"
+const BUILD_INFO_PATH := "res://build_info.txt"
 const NO_ACCOUNT := "none"
 ## 계정이 바뀌었나 보는 간격 (초)
 const USER_CHECK_SEC := 5.0
@@ -32,6 +34,14 @@ static func enabled() -> bool:
 	return _on
 
 
+## 빌드 식별자 (dist): build_info.txt의 첫 낱말 (git 짧은 커밋, 커밋 안 된 변경이면 뒤에 "+"). 없으면 "" (에디터·테스트)
+static func build_id(path: String = BUILD_INFO_PATH) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var first := FileAccess.get_file_as_string(path).strip_edges().get_slice(" ", 0)
+	return first.validate_filename() if first != "" else ""
+
+
 ## App.boot: 조건이 맞으면 SDK를 켜고 계정 id를 넣는다. 아니면 아무것도 안 한다
 static func start(ctx: MetaContext) -> void:
 	if _on:
@@ -41,15 +51,23 @@ static func start(ctx: MetaContext) -> void:
 			has_sdk):
 		return
 	var sdk: Object = Engine.get_singleton("SentrySDK")
-	sdk.call("init", func(o: Object) -> void: configure(o, dsn(), app_version()))
+	sdk.call("init", func(o: Object) -> void: configure(o, dsn(), app_version(), build_id()))
 	_on = sdk.call("is_enabled") == true
 	if _on:
+		for k: String in tags():
+			sdk.call("set_tag", k, tags()[k])
 		sync_user(ctx.account_id() if ctx != null else "")
 
 
-## SentryOptions에 넣을 값 (262 §6-3). 없는 속성은 건너뛴다 (SDK 판이 바뀌어도 시작은 된다)
-static func options(p_dsn: String, version: String) -> Dictionary:
-	return {
+## 오류마다 붙는 태그 (262 §6-3 바뀜 1): 판 데이터 해시 — 어느 데이터 판에서 난 오류인지 (설정 창의 "데이터 %s"와 같은 값)
+static func tags() -> Dictionary:
+	return {"data_hash": "%06x" % (DataFiles.data_hash() & 0xFFFFFF)}
+
+
+## SentryOptions에 넣을 값 (262 §6-3). 없는 속성은 건너뛴다 (SDK 판이 바뀌어도 시작은 된다).
+## dist = 빌드 식별자(git 커밋) — 같은 release(1.0.0)의 빌드를 가른다. 빈 값이면 넣지 않는다
+static func options(p_dsn: String, version: String, dist: String = "") -> Dictionary:
+	var o := {
 		"dsn": p_dsn,
 		"release": RELEASE_PREFIX + version,
 		"environment": "production",
@@ -60,10 +78,13 @@ static func options(p_dsn: String, version: String) -> Dictionary:
 		"attach_scene_tree": false,
 		"traces_sample_rate": 0.0,
 	}
+	if dist != "":
+		o["dist"] = dist
+	return o
 
 
-static func configure(o: Object, p_dsn: String, version: String) -> void:
-	var opts := options(p_dsn, version)
+static func configure(o: Object, p_dsn: String, version: String, dist: String = "") -> void:
+	var opts := options(p_dsn, version, dist)
 	for k: String in opts:
 		if k in o:
 			o.set(k, opts[k])

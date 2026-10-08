@@ -22,5 +22,6 @@ if [ -n "${SERVER_URL:-}" ]; then
 	printf '%s\n' "$SERVER_URL" > dev_server.txt
 	echo "서버 주소: $SERVER_URL"
 fi
+tools/write_build_info.sh
 "$GODOT" --headless --path . --export-debug "iOS" "$OUT"
 ls -la "$OUT"

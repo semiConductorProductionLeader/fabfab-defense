@@ -53,3 +53,26 @@ func test_configure_real_options_when_sdk_present() -> void:
 	assert_false(o.get("godot_logger").get("include_variables"), "지역 변수 값 안 실음")
 	assert_eq(o.get("godot_logger").get("log_mask"), 0, "일반 로그 안 보냄")
 	assert_false(Engine.get_singleton("SentrySDK").call("is_enabled"), "테스트에서 SDK는 꺼진 채")
+
+
+## 262 §6-3 바뀜 1: 빌드 식별자(dist)·데이터 해시 태그
+func test_build_id_reads_first_word_or_empty() -> void:
+	assert_eq(CrashReport.build_id("user://no_such_build_info.txt"), "", "파일 없으면 빈 값")
+	var p := "user://build_info_test.txt"
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("a1b2c3d+ 20261009T1200Z\n")
+	f.close()
+	assert_eq(CrashReport.build_id(p), "a1b2c3d+")
+	DirAccess.remove_absolute(p)
+
+
+func test_options_dist_only_when_build_id_present() -> void:
+	assert_false(CrashReport.options("dsn-x", "1.0.0").has("dist"), "에디터·테스트에는 dist 없음")
+	assert_eq(CrashReport.options("dsn-x", "1.0.0", "a1b2c3d")["dist"], "a1b2c3d")
+
+
+func test_tags_carry_data_hash_like_settings_version_text() -> void:
+	var t := CrashReport.tags()
+	assert_eq(t.keys(), ["data_hash"], "태그는 데이터 해시 하나")
+	assert_eq(t["data_hash"].length(), 6)
+	assert_string_contains(SettingsOverlay.version_text(), t["data_hash"], "설정 창의 데이터 값과 같다")

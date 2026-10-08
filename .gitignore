@@ -48,3 +48,4 @@ server-data/
 
 # 기계 밖 백업 age 개인키 사본 (305) — 커밋 금지
 *.key
+01_src/client/build_info.txt

@@ -25,6 +25,7 @@ if [ -f dev_server.txt ]; then
 	mv dev_server.txt "$held"
 fi
 trap 'if [ -n "$held" ]; then mv "$held" dev_server.txt; fi' EXIT
+tools/write_build_info.sh
 "$GODOT" --headless --path . --export-release "iOS" "$OUT/fabdefense.ipa" > "$OUT/export.log" 2>&1 || true
 [ -d "$OUT/fabdefense.xcodeproj" ] || { echo "Xcode 프로젝트가 안 만들어졌다 ($OUT/export.log)"; exit 1; }
 
