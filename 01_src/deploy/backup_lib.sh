@@ -37,6 +37,37 @@ bk_conf() {
   printf '%s' "${v:-${2:-}}"
 }
 
+# 슬랙 알림 (구현사항 315 §6). $1 = 글. 웹훅(bk_conf SLACK_WEBHOOK_URL)이 없으면 아무것도 안 한다.
+# URL은 curl 설정(-K -)의 표준 입력으로만 넘긴다 — ps·로그에 안 나온다. 본문은 임시 파일(600) --data-binary @파일.
+# 실패해도 경고 한 줄뿐 (호출한 쪽의 종료 코드를 바꾸지 않는다)
+bk_slack() {
+  local hook body
+  hook=$(bk_conf SLACK_WEBHOOK_URL)
+  [ -n "$hook" ] || return 0
+  case "$hook" in https://*) ;; *) echo "$(bk_ts) 경고: SLACK_WEBHOOK_URL이 https://가 아니라 알리지 않음" >&2; return 0 ;; esac
+  mkdir -p backups
+  body=$(mktemp backups/.slack.XXXXXX) || { echo "$(bk_ts) 경고: 슬랙 알림 실패 (임시 파일)" >&2; return 0; }
+  chmod 600 "$body"
+  printf '{"text":%s}' "$(printf '%s' "$1" | bk_json_str)" > "$body"
+  if ! printf 'url = "%s"\n' "$hook" | curl -fsS -m 15 -o /dev/null -K - -H 'Content-Type: application/json' --data-binary "@$body"; then
+    echo "$(bk_ts) 경고: 슬랙 알림 실패" >&2
+  fi
+  rm -f "$body"
+  return 0
+}
+
+# 표준 입력을 JSON 문자열(따옴표 포함)로 — 역슬래시·따옴표·줄바꿈·탭만 바꾼다
+bk_json_str() {
+  local s
+  s=$(cat; printf x); s=${s%x}
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\r'/\\r}
+  s=${s//$'\t'/\\t}
+  printf '"%s"' "$s"
+}
+
 bk_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; else shasum -a 256 "$1" | awk '{print $1}'; fi
 }
