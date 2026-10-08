@@ -138,3 +138,36 @@ jobs:
       - name: SSH 키 지움
         if: always()
         run: rm -f ~/.ssh/deploy_key
+
+  notify:
+    name: 슬랙 알림
+    # 결과를 슬랙으로 (구현사항 248 §9-2 바뀜 1). 웹훅 비밀값이 없으면 건너뛴다. 실패해도 배포 결과는 바꾸지 않는다
+    needs: [ci, image, rollout]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: 보냄
+        env:
+          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          CI_RESULT: ${{ needs.ci.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
+          ROLLOUT_RESULT: ${{ needs.rollout.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+          SUBJECT: ${{ github.event.head_commit.message || '수동 실행' }}
+        run: |
+          [ -n "$WEBHOOK" ] || { echo "SLACK_WEBHOOK_URL 없음 — 건너뜀"; exit 0; }
+          mark() { case "$1" in success) echo "✅";; skipped) echo "⏭️";; cancelled) echo "⛔";; *) echo "❌";; esac; }
+          if [ "$ROLLOUT_RESULT" = success ]; then head="🚀 배포 완료"
+          elif [ "$ROLLOUT_RESULT" = skipped ] && [ "$IMAGE_RESULT" = success ]; then head="📦 이미지만 (배포 건너뜀)"
+          else head="🔥 배포 실패"; fi
+          data="$(01_src/server/tools/data_version.sh 2>/dev/null || echo '?')"
+          first="$(printf '%s' "$SUBJECT" | head -n1 | cut -c1-120)"
+          text="$(printf '%s — %s\n`%s` · 판 데이터 `%s`\n테스트 %s · 이미지 %s · 배포 %s · <%s|로그>' \
+            "$head" "${first:-$SHA}" "${SHA:0:7}" "$data" "$(mark "$CI_RESULT")" "$(mark "$IMAGE_RESULT")" "$(mark "$ROLLOUT_RESULT")" "$RUN_URL")"
+          payload="$(jq -cn --arg t "$text" '{text: $t}')"
+          curl -fsS -m 15 -X POST -H 'Content-type: application/json' --data "$payload" "$WEBHOOK" >/dev/null || echo "슬랙 보내기 실패 (무시)"

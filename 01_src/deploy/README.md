@@ -125,6 +125,7 @@ ssh -F ~/.ssh/fab_config fab-n1 'cut -d= -f1 ~/fab/node/backup.env'    # 이름�
 | `DEPLOY_NODES` | `n1=<n1 사설 IP>` (둘이면 `n1=10.0.0.11 n2=10.0.0.12`) |
 | `DEPLOY_DOMAIN` | `api.<도메인>` (배포 뒤 게이트웨이 → 노드 길 확인, 선택) |
 | `GHCR_PULL_USER`·`GHCR_PULL_TOKEN` | 내 GitHub 사용자 이름 · **classic PAT, `read:packages`만** (노드가 비공개 이미지를 받는다). 없으면 노드마다 한 번 `docker login ghcr.io` 해 둔다 |
+| `SLACK_WEBHOOK_URL` | (선택, **저장소** 비밀값 — 환경 `production` 아님) 슬랙 Incoming Webhook URL. 있으면 `notify` 일이 배포 결과(커밋·판 데이터 버전·테스트/이미지/배포 결과·로그 링크)를 보낸다. 없으면 건너뛴다 (248 §9-2 바뀜 1, 2026-10-09) |
 
 - `ADMIN_TOKEN`·DB 비밀번호는 **GitHub에 두지 않는다** (노드 `.env`에만).
 - `DEPLOY_GATEWAY`·`DEPLOY_NODES`가 없으면 배포 단계는 건너뛰고 이미지만 올린다 — 인스턴스를 만들기 전 푸시도 초록.

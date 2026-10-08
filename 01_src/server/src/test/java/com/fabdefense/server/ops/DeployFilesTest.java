@@ -21,7 +21,7 @@ class DeployFilesTest {
     static final Path ROOT = Path.of("../..");
     static final Path DEPLOY = ROOT.resolve("01_src/deploy");
     static final Set<String> SECRETS = Set.of("GITHUB_TOKEN", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS", "DEPLOY_GATEWAY",
-            "DEPLOY_NODES", "DEPLOY_DOMAIN", "GHCR_PULL_USER", "GHCR_PULL_TOKEN");
+            "DEPLOY_NODES", "DEPLOY_DOMAIN", "GHCR_PULL_USER", "GHCR_PULL_TOKEN", "SLACK_WEBHOOK_URL");
 
     static String read(Path p) throws Exception {
         return Files.readString(p);
