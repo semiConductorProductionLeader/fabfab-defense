@@ -145,3 +145,17 @@ coupon:
   web-enabled: ${COUPON_WEB_ENABLED:true}
   # CORS로 받는 출처 (쉼표). 사이트 factoryjamgames.com
   web-origins: ${COUPON_WEB_ORIGINS:https://factoryjamgames.com,https://www.factoryjamgames.com}
+ops:
+  slack:
+    # 운영 슬랙 알림 (315 §2): 결제·환불 회수·아침 요약. 노드 .env의 SLACK_WEBHOOK_URL (GitHub 비밀값과 같은 이름). 비면 끔. 로그에 찍지 않는다
+    webhook: ${SLACK_WEBHOOK_URL:}
+    # 결제·환불만 따로 받을 채널의 웹훅 (선택). 비면 위 webhook으로
+    webhook-sales: ${SLACK_WEBHOOK_URL_SALES:}
+    # 아침 요약 시각 (시)·하루 경계
+    digest-hour: 9
+    digest-zone: Asia/Seoul
+    # 보내기 대기열 상한·분당 상한 (넘는 것은 버리고 경고 한 줄)
+    queue: 100
+    per-minute: 20
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000

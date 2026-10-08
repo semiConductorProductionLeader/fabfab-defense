@@ -10,6 +10,7 @@
 # 3) 로컬: backups/fab-<UTC>.dump (600), 최근 KEEP(기본 7)개.
 # 4) 기계 밖 (backup.env에 BACKUP_S3_BUCKET이 있을 때): age 공개키(BACKUP_AGE_RECIPIENT)로 암호화 → 버킷 daily/ (그 ISO 주 첫 백업은 weekly/에도)
 #    → 크기 확인 → daily 14·weekly 8개만 남김. 개인키는 노드에 없다 (맥 ~/.config/fabfab/backup.key + 오프라인 사본).
+# 5) 슬랙 (315 §6, SLACK_WEBHOOK_URL이 backup.env나 .env에 있을 때): 실패하면 🔥 한 줄, 일요일(UTC) 성공은 ✅ 주간 한 줄. 웹훅은 찍지 않는다.
 # 되살리기: restore.sh (README §7-1). 노드가 여럿이면 BACKUP_SCHEDULE은 한 노드에만.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -20,7 +21,23 @@ KEEP="${KEEP:-7}"
 CF=compose.prod.yaml
 [ -f "$CF" ] || CF=compose.yaml
 
-fail() { echo "$(bk_ts) 실패: $*" >&2; exit 1; }
+# 실패 까닭은 EXIT 트랩이 슬랙에 보낸다 (315 §6). fail의 글에는 비밀이 없다 (이름·크기·객체 이름만)
+why=""
+fail() { why="$*"; echo "$(bk_ts) 실패: $*" >&2; exit 1; }
+host=$(hostname -s 2>/dev/null || hostname)
+done_msg=""
+out=""
+enc=""
+on_exit() {
+  local rc=$?
+  [ -z "$out" ] || rm -f "$out.part" ${enc:+"$enc"}
+  if [ "$rc" != 0 ]; then
+    bk_slack "🔥 백업 실패 ($host) — ${why:-종료 코드 $rc}"
+  elif [ -n "$done_msg" ] && [ "$(date -u +%u)" = 7 ]; then
+    bk_slack "✅ 백업 정상 (주간, $host) — $done_msg"
+  fi
+}
+trap on_exit EXIT
 
 url=$(bk_file_val DB_URL .env)
 re='^jdbc:postgresql://([A-Za-z0-9.-]+)(:([0-9]+))?/([A-Za-z0-9_]+)(\?(.*))?$'
@@ -29,8 +46,6 @@ chmod 700 backups
 stamp=${BACKUP_STAMP:-$(date -u +%Y%m%d-%H%M)}  # BACKUP_STAMP: 시험(backup_check.sh)만
 [[ "$stamp" =~ ^[0-9]{8}-[0-9]{4}$ ]] || fail "BACKUP_STAMP 모양: YYYYmmdd-HHMM"
 out="backups/fab-$stamp.dump"
-enc=""
-trap 'rm -f "$out.part" ${enc:+"$enc"}' EXIT
 PG_IMAGE="${PG_CLIENT_IMAGE:-$BK_PG_IMAGE_DEFAULT}"
 
 # 기계 밖 설정을 먼저 본다 — 틀렸으면 덤프 전에 멈춘다 (평문을 밖으로 보내지 않는다)
@@ -119,6 +134,7 @@ else
 fi
 
 echo "$(bk_ts) $msg"
+done_msg="$msg"
 # 오래된 로컬 덤프부터 지운다 (migrate-*·old-*.dump는 남긴다)
 ls -1t backups/fab-*.dump | tail -n +"$((KEEP + 1))" | xargs -r rm -f
 chmod 600 backups/* 2>/dev/null || true

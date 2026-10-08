@@ -371,6 +371,39 @@ class DeployFilesTest {
         assertFalse(nodeEnv.contains("BACKUP_S3_SECRET_ACCESS_KEY"), "버킷 키는 서버 컨테이너 환경(.env)에 두지 않는다");
     }
 
+    /** 315 §6·§7: 백업 실패 슬랙 알림 — 웹훅은 curl 설정의 표준 입력으로만, 화면에 안 쓴다. 선택 환경 변수는 예시·README에 */
+    @Test
+    void backupSlackNotifyKeepsWebhookOffScreen() throws Exception {
+        String backup = read(DEPLOY.resolve("backup.sh"));
+        String lib = read(DEPLOY.resolve("backup_lib.sh"));
+        assertTrue(lib.contains("hook=$(bk_conf SLACK_WEBHOOK_URL)"), "backup.env 먼저, 없으면 .env");
+        assertTrue(lib.contains("| curl -fsS -m 15 -o /dev/null -K - "), "URL은 -K - 표준 입력으로 (ps에 안 나온다)");
+        assertTrue(lib.contains("--data-binary \"@$body\""), "본문은 파일로");
+        assertTrue(lib.contains("case \"$hook\" in https://*)"), "평문 http://로는 보내지 않는다");
+        assertTrue(backup.contains("trap on_exit EXIT"));
+        assertTrue(backup.contains("bk_slack \"🔥 백업 실패 ($host) — ${why:-종료 코드 $rc}\""));
+        assertTrue(backup.contains("[ \"$(date -u +%u)\" = 7 ]") && backup.contains("✅ 백업 정상 (주간, $host)"));
+        for (String sh : List.of(backup, lib)) {
+            for (String line : sh.split("\n")) {
+                String t = line.trim();
+                if (t.startsWith("echo ") || t.startsWith("fail ") || t.contains("bk_slack \"")) {
+                    assertFalse(t.contains("$hook") || t.contains("SLACK_WEBHOOK_URL\""), "웹훅을 화면·슬랙에 쓰지 않는다: " + line);
+                }
+                assertFalse(t.startsWith("curl") && t.contains("$hook"), "URL을 인자로 넘기지 않는다: " + line);
+            }
+        }
+        for (String env : new String[] {"prod.env.example", "node/node.env.example"}) {
+            String e = read(DEPLOY.resolve(env));
+            assertTrue(e.contains("\n# SLACK_WEBHOOK_URL=\n") && e.contains("\n# SLACK_WEBHOOK_URL_SALES=\n"), env + ": 선택(주석)");
+        }
+        String readme = read(DEPLOY.resolve("README.md"));
+        assertTrue(readme.contains("**슬랙 알림** (315, 선택)") && readme.contains("SLACK_WEBHOOK_URL_SALES"));
+        assertTrue(readme.contains("서버 다운 알림은 여기 없다"), "가동 감시는 바깥 (315 §1)");
+        String yml = read(ROOT.resolve("01_src/server/src/main/resources/application.yml"));
+        assertTrue(yml.contains("webhook: ${SLACK_WEBHOOK_URL:}") && yml.contains("webhook-sales: ${SLACK_WEBHOOK_URL_SALES:}"),
+                "같은 이름의 환경 변수, 기본 빈 값");
+    }
+
     /** 287 §5-2: 운영 설정은 X-Forwarded-*를 믿지 않는다 (AdminGuard 루프백 검사·IP 제한) */
     @Test
     @SuppressWarnings("unchecked")

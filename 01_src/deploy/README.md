@@ -125,7 +125,7 @@ ssh -F ~/.ssh/fab_config fab-n1 'cut -d= -f1 ~/fab/node/backup.env'    # 이름�
 | `DEPLOY_NODES` | `n1=<n1 사설 IP>` (둘이면 `n1=10.0.0.11 n2=10.0.0.12`) |
 | `DEPLOY_DOMAIN` | `api.<도메인>` (배포 뒤 게이트웨이 → 노드 길 확인, 선택) |
 | `GHCR_PULL_USER`·`GHCR_PULL_TOKEN` | 내 GitHub 사용자 이름 · **classic PAT, `read:packages`만** (노드가 비공개 이미지를 받는다). 없으면 노드마다 한 번 `docker login ghcr.io` 해 둔다 |
-| `SLACK_WEBHOOK_URL` | (선택, **저장소** 비밀값 — 환경 `production` 아님) 슬랙 Incoming Webhook URL. 있으면 `notify` 일이 배포 결과(커밋·판 데이터 버전·테스트/이미지/배포 결과·로그 링크)를 보낸다. 없으면 건너뛴다 (248 §9-2 바뀜 1, 2026-10-09) |
+| `SLACK_WEBHOOK_URL` | (선택, **저장소** 비밀값 — 환경 `production` 아님) 슬랙 Incoming Webhook URL. 있으면 `notify` 일이 배포 결과(커밋·판 데이터 버전·테스트/이미지/배포 결과·로그 링크)를 보낸다. 없으면 건너뛴다 (248 §9-2 바뀜 1, 2026-10-09). **같은 값을 노드 `.env`에도** 넣으면 운영 알림(결제·환불·아침 요약·백업 실패, 315 — §7 "슬랙 알림")이 켜진다 |
 
 - `ADMIN_TOKEN`·DB 비밀번호는 **GitHub에 두지 않는다** (노드 `.env`에만).
 - `DEPLOY_GATEWAY`·`DEPLOY_NODES`가 없으면 배포 단계는 건너뛰고 이미지만 올린다 — 인스턴스를 만들기 전 푸시도 초록.
@@ -221,6 +221,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 - **연결·요청 제한** (287 §1·§2): IP당 연결 256·노드 4000, 연결마다 초당 메시지(릴레이 40·그 밖 10, ping은 세지 않음), IP당 등록 시간당 300, hello 10초. 넘으면 로그 `rate limited connection closed`. 바꾸려면 `.env`에 `GAME_MAX_CONNECTIONS_PER_IP`·`GAME_MAX_CONNECTIONS`·`GAME_REQUEST_RATE`·`GAME_REGISTER_PER_IP_HOUR` 등 (0 = 끔).
 - **⚠ IPv6(AAAA 레코드)를 열기 전에** (287 §9): 게이트웨이 Caddy는 도커 브리지 네트워크(`ports: 80:80`)라, 도커 IPv6가 꺼진 지금 IPv6로 온 연결은 도커 프록시를 거쳐 **모두 같은 사설 주소로** 보인다 → 모든 IPv6 사용자가 IP 열쇠 하나를 나눠 써 IP당 연결(256)·등록(시간당 300)·쿠폰 한도에 한꺼번에 걸린다. AAAA를 더하려면 먼저 게이트웨이 compose의 caddy를 `network_mode: host`로 바꾸거나(그때 `ports`는 지운다) 도커 데몬 IPv6 + `ip6tables`를 켜서 진짜 주소가 넘어오는지 본다 (`docker compose logs caddy`의 `remote_ip`). 지금은 A 레코드만.
 - **게이트웨이** (`~/fab/gateway`): `docker compose logs caddy` (오류만 남긴다). 설정을 손으로 바꾸면 `./gen_nodes.sh && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.
+- **슬랙 알림** (315, 선택): 노드 `.env`에 `SLACK_WEBHOOK_URL=`(GitHub 비밀값과 같은 웹훅) 한 줄 → 배포(또는 `docker compose up -d`). 비면 모두 꺼진다 (시작 로그 `운영 슬랙 알림: 끔`). 켜지면 — 서버: 실제 결제마다 `💳 결제 <상품> (<스토어>) <기준가> · 계정 <앞 4자>…` (샌드박스·구글 테스트는 안 보내고 요약에 "테스트"로만), 환불 회수 `↩️ 환불 회수 …`, 매일 09:00 KST `☀️ 아침 요약` 6줄(어제 계정·판·결제·광고·서버 — 노드가 여럿이어도 DB `app_settings`의 `ops.digest_sent` 줄을 먼저 잡은 노드 하나만). `backup.sh`: 실패하면 `🔥 백업 실패 (<호스트>) — <까닭>`, 일요일(UTC) 성공은 `✅ 백업 정상 (주간, …)`. 결제·환불만 다른 채널로 받으려면 `SLACK_WEBHOOK_URL_SALES=`(선택, 비면 기본 웹훅). 웹훅 값은 로그·`ps`에 나오지 않는다. **서버 다운 알림은 여기 없다** — 바깥 가동 감시(UptimeRobot 등)로 `https://api.<도메인>/healthz`를 본다.
 - **운영 기록** (305 §3): 운영자 페이지의 바꾸는 요청(우편·쿠폰·앱 버전·결제 회수·계정 진행·드레인…)은 모두 DB `admin_audit`에 한 줄씩 남는다 (언제·노드·무엇·대상·결과·토큰 지문 — 토큰 값은 남기지 않는다). 운영자 페이지 **운영 기록** 탭에서 최근 것부터 본다 (보기만).
 
 ### 7-1. 되살리기 (305 §2-4, `restore.sh`)
