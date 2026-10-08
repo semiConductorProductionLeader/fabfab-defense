@@ -17,6 +17,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.random.RandomGenerator;
@@ -432,6 +433,9 @@ public final class Economy {
             purchaseLimiter.count(account, ms);
         }
         Map<String, Object> reply = locked(account, op.id(), p -> purchase(account, p, op.name(), v, now));
+        if (Boolean.TRUE.equals(reply.get("ok")) && !Boolean.TRUE.equals(reply.get("dup"))) {
+            notifyPurchase(new PurchaseEvent(account, op.name(), v.env(), v.txKey())); // 315 §4-1: 지급한 것만, 잠금 밖
+        }
         BiConsumer<String, String> ack = googleAck;
         if (ack != null && Boolean.TRUE.equals(reply.get("ok")) && v.storeId() != null && !v.acknowledged()) {
             try {
@@ -1359,6 +1363,51 @@ public final class Economy {
     // ---- 계정 삭제 (240 §2-1) ----
 
     /** 계정 잠금 안에서 지운다: 같은 계정의 meta 요청이 읽고 쓰는 사이에 끼지 않게. 애플 토큰도 돌려준다 (244 §4-5) */
+    // ---- 운영 알림 갈고리 (315 §4) ----
+
+    /** 지급이 끝난 결제 (복원·다시 보낸 영수증은 없음). env = 영수증 환경 (289 §5) */
+    public record PurchaseEvent(String account, String product, String env, String txKey) {
+    }
+
+    /** 환불 회수(REVOKED) 또는 되돌림(restored). deleted = 지운 계정의 줄만 표시한 경우 */
+    public record RefundEvent(String account, String product, String reason, String txKey, boolean deleted,
+            boolean restored) {
+    }
+
+    private volatile Consumer<PurchaseEvent> purchaseListener;
+    private volatile Consumer<RefundEvent> refundListener;
+
+    /** 결제 알림 (OpsConfig가 건다). 계정 잠금 밖에서 부르고 예외는 삼킨다 */
+    public void onPurchase(Consumer<PurchaseEvent> listener) {
+        this.purchaseListener = listener;
+    }
+
+    public void onRefund(Consumer<RefundEvent> listener) {
+        this.refundListener = listener;
+    }
+
+    private void notifyPurchase(PurchaseEvent e) {
+        Consumer<PurchaseEvent> l = purchaseListener;
+        if (l != null) {
+            try {
+                l.accept(e);
+            } catch (RuntimeException ex) {
+                log.warn("purchase listener failed", ex);
+            }
+        }
+    }
+
+    private void notifyRefund(RefundEvent e) {
+        Consumer<RefundEvent> l = refundListener;
+        if (l != null) {
+            try {
+                l.accept(e);
+            } catch (RuntimeException ex) {
+                log.warn("refund listener failed", ex);
+            }
+        }
+    }
+
     // ---- 환불 회수 (246 §3~§7) ----
 
     public enum RefundResult { REVOKED, ALREADY, UNKNOWN, RESTORED, NOT_REVOKED }
@@ -1394,6 +1443,9 @@ public final class Economy {
             boolean marked = store.markPurchaseRevoked(txKey, now, reason);
             log.warn("refund: purchase {} {} of a deleted account marked revoked ({})", row.product(), abbrev(txKey),
                     reason);
+            if (marked) {
+                notifyRefund(new RefundEvent(account, row.product(), reason, txKey, true, false));
+            }
             return marked ? RefundResult.REVOKED : RefundResult.ALREADY;
         }
         Map<String, Object> profileMsg;
@@ -1426,6 +1478,7 @@ public final class Economy {
         log.warn("purchase revoked: account {} product {} tx {} reason {} detail {}", account, row.product(),
                 abbrev(txKey), reason, detailJson);
         afterRefund(account, 1, "refund_revoked", profileMsg);
+        notifyRefund(new RefundEvent(account, row.product(), reason, txKey, false, false));
         return RefundResult.REVOKED;
     }
 
@@ -1460,6 +1513,7 @@ public final class Economy {
         }
         log.warn("purchase restored: account {} product {} tx {}", account, row.product(), abbrev(txKey));
         afterRefund(account, -1, "refund_restored", profileMsg);
+        notifyRefund(new RefundEvent(account, row.product(), null, txKey, false, true));
         return RefundResult.RESTORED;
     }
 

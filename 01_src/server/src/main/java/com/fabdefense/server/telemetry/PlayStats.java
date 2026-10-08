@@ -46,11 +46,11 @@ public final class PlayStats {
         this.offsetMs = dayOffsetMinutes * 60_000L;
     }
 
-    long day(long at) {
+    public long day(long at) {
         return Math.floorDiv(at + offsetMs, DAY_MS);
     }
 
-    long dayStart(long day) {
+    public long dayStart(long day) {
         return day * DAY_MS - offsetMs;
     }
 
@@ -193,6 +193,50 @@ public final class PlayStats {
                 }, now - 7 * DAY_MS));
         out.put("truncated", truncated[0]);
         return out;
+    }
+
+    /**
+     * 하루치 요약 (구현사항 315 §4-3): compute와 같은 출처·같은 정의로 [from, to) ms 범위(보통 KST 하루)만 센다.
+     * starts = match_start k → 수, finished = 모드(auditMode) → {끝, 승} (포기는 승이 아님), reviewPrompts = review/prompt 수
+     */
+    public record DaySummary(long newAccounts, long active, Map<String, Long> starts, Map<String, long[]> finished,
+            long reviewPrompts) {
+    }
+
+    public DaySummary daySummary(long from, long to) {
+        Long created = jdbc.queryForObject("SELECT COUNT(*) FROM accounts WHERE created_at >= ? AND created_at < ?",
+                Long.class, from, to);
+        Set<String> active = new HashSet<>();
+        jdbc.query("SELECT DISTINCT account_id FROM play_events WHERE at >= ? AND at < ? "
+                + "AND name IN ('app_open', 'session_end')", rs -> {
+                    active.add(rs.getString(1));
+                }, from, to);
+        jdbc.query("SELECT DISTINCT account_id FROM match_audits WHERE created_at >= ? AND created_at < ?", rs -> {
+            active.add(rs.getString(1));
+        }, from, to);
+        Map<String, Long> starts = new LinkedHashMap<>();
+        jdbc.query("SELECT k, COUNT(*) FROM play_events WHERE name = 'match_start' AND at >= ? AND at < ? GROUP BY k",
+                rs -> {
+                    starts.put(rs.getString(1), rs.getLong(2));
+                }, from, to);
+        Map<String, long[]> finished = new LinkedHashMap<>();
+        capped.query("SELECT claim FROM match_audits WHERE created_at >= ? AND created_at < ?", rs -> {
+            JsonNode c;
+            try {
+                c = JSON.readTree(rs.getString(1));
+            } catch (RuntimeException e) {
+                return;
+            }
+            long[] f = finished.computeIfAbsent(auditMode(c), m -> new long[2]);
+            f[0]++;
+            if (!c.path("forfeit").asBoolean(false) && c.path("claim").path("outcome").asInt(0) == 1) {
+                f[1]++;
+            }
+        }, from, to);
+        Long prompts = jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'review' AND k = 'prompt' "
+                + "AND at >= ? AND at < ?", Long.class, from, to);
+        return new DaySummary(created == null ? 0 : created, active.size(), starts, finished,
+                prompts == null ? 0 : prompts);
     }
 
     /** 옛 줄은 mode가 없다: coop으로 가른다 */
