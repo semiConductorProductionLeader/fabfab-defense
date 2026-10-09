@@ -2,7 +2,7 @@
 # 운영자 페이지 열기 (구현사항 258 §6) — 맥에서:
 #   01_src/deploy/admin.sh             운영 노드: SSH 터널 → 노드 관리 포트(127.0.0.1:8081) → 브라우저. Ctrl-C로 터널을 닫는다
 #   LOCAL=1 01_src/deploy/admin.sh     맥에서 띄운 개발 서버 (ADMIN_TOKEN·ADMIN_PORT로 띄운 것)
-# 환경 변수 (운영): SSH_CONFIG(기본 ~/.ssh/fab_config), ADMIN_HOST(기본 fab-n1 — 그 설정의 Host 이름),
+# 환경 변수 (운영): SSH_CONFIG(기본 ~/.ssh/fab_config), ADMIN_HOST(기본 fab-n2 — 그 설정의 Host 이름),
 #   NODE_DIR(기본 fab/node, 홈 기준), REMOTE_PORT(노드 관리 포트, 기본 8081), LOCAL_PORT(맥 쪽, 기본 9080)
 # 환경 변수 (로컬): ADMIN_PORT(기본 8081), ADMIN_TOKEN(없으면 01_src/server/.env의 ADMIN_TOKEN= 줄)
 # 토큰은 셸 변수에만 둔다 — 화면·파일에 쓰지 않는다. 브라우저에는 주소 조각(#t=)으로 넘기고, 페이지가 곧바로 주소에서 지운다.
@@ -92,7 +92,7 @@ if [ "${LOCAL:-}" = 1 ]; then
 fi
 
 SSH_CONFIG=${SSH_CONFIG:-$HOME/.ssh/fab_config}
-ADMIN_HOST=${ADMIN_HOST:-fab-n1}
+ADMIN_HOST=${ADMIN_HOST:-fab-n2}
 NODE_DIR=${NODE_DIR:-fab/node}
 REMOTE_PORT=${REMOTE_PORT:-8081}
 LOCAL_PORT=${LOCAL_PORT:-9080}
