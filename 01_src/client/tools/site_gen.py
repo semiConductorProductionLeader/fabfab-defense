@@ -305,16 +305,71 @@ def unit_chip(u, lang, root):
     return '<a href="#unit-%s"><img src="%simg/units/%s.png" alt="">%s</a>' % (u["id"], root, u["id"], esc(u["name"][lang]))
 
 
+# 도감 상세 창 (319 바뀜 1): 타일을 누르면 <dialog>에 그 유닛 카드를 복사해 연다. 주소는 #unit-<id>로 바꿔 둔다
+# (공유·뒤로 가기). 스크립트가 없으면 CSS :target으로 같은 카드가 화면 위에 뜬다.
+UNITS_JS = """<script>
+(function () {
+  var d = document.getElementById('sheet'), body = document.getElementById('sheet-body');
+  if (!d || !d.showModal) return;
+  document.documentElement.classList.add('js');
+  function open(id, push) {
+    var src = document.getElementById('unit-' + id);
+    if (!src) return;
+    body.innerHTML = src.innerHTML;
+    d.className = src.className;
+    if (!d.open) d.showModal();
+    d.scrollTop = 0;
+    if (push) history.replaceState(null, '', '#unit-' + id);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#unit-"]');
+    if (!a) return;
+    e.preventDefault();
+    open(a.getAttribute('href').slice(6), true);
+  });
+  d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('.sheet-close')) d.close(); });
+  d.addEventListener('close', function () { if (location.hash.indexOf('#unit-') === 0) history.replaceState(null, '', location.pathname); });
+  if (location.hash.indexOf('#unit-') === 0) open(location.hash.slice(6), false);
+})();
+</script>
+"""
+
+
+def unit_card(u, d, lang, root, made_by, by_id):
+    """상세 카드 한 장 (창 안에 들어가는 내용) — 수치 세 칸, 스킬, 만드는 법(재료)"""
+    csv_s, t, g = d["csv"], d["site"][lang], u["grade"]
+    out = '    <article class="unit g%d" id="unit-%s">\n' % (g, u["id"])
+    out += '      <div class="unit-head"><img src="%simg/units/%s.png" alt="%s" loading="lazy"><div>\n' % (root, u["id"], esc(u["name"][lang]))
+    out += '        <h3>%s</h3>\n        <span class="tag g%d">%s</span><span class="tag">%s</span>\n      </div></div>\n' % (
+        esc(u["name"][lang]), g, esc(csv_s["GRADE_%d" % g][lang]), esc(csv_s["ATK_%d" % u["attack_type"]][lang]))
+    out += '      <ul class="stats">\n'
+    out += '        <li><span>%s</span><b>%d</b></li>\n' % (esc(csv_s["STAT_DAMAGE"][lang]), u["damage"])
+    out += '        <li><span>%s</span><b>%s</b></li>\n' % (
+        esc(csv_s["STAT_RANGE"][lang]), esc(fmt(csv_s["STAT_RANGE_V"][lang], {"n": num_text(u["range"] / float(TILE), 1)})))
+    out += '        <li><span>%s</span><b>%s</b></li>\n      </ul>\n' % (
+        esc(csv_s["STAT_INTERVAL"][lang]), esc(fmt(csv_s["STAT_INTERVAL_V"][lang], {"n": secs(u["attack_interval_ms"])})))
+    rows = [(sid, 0) for sid in u["skill_ids"]] + [(sid, lv) for lv, sid in u["unlocks"]]
+    out += '      <h4>%s</h4>\n      <ul class="skills">\n' % esc(t["skills_head"])
+    if not rows:
+        out += '        <li>%s</li>\n' % esc(csv_s["SKILL_NONE"][lang])
+    for sid, lv in rows:
+        s = d["skills"][sid]
+        lock = '<span class="lock">%s</span>' % esc(fmt(csv_s["SKILL_UNLOCK_AT"][lang], {"lv": lv})) if lv else ""
+        out += '        <li><b>%s</b>%s<span class="when">%s</span><span class="desc">%s</span></li>\n' % (
+            esc(s["name"][lang]), lock, esc(skill_trigger_text(s, csv_s, lang)), esc(skill_desc_text(s, csv_s, lang)))
+    out += '      </ul>\n'
+    if u["id"] in made_by:
+        r = made_by[u["id"]]
+        parts = ' <span class="plus">+</span> '.join(unit_chip(by_id[x], lang, root) for x in r["ingredients"])
+        out += '      <h4>%s</h4>\n      <p class="recipe">%s</p>\n' % (esc(t["recipe_from"]), parts)
+    return out + '    </article>\n'
+
+
 def page_units(lang, d):
     site, t, root, csv_s = d["site"], d["site"][lang], rel_root(lang, "units"), d["csv"]
     c = counts(d)
     by_id = {u["id"]: u for u in d["units"]}
-    made_by = {}   # result id → recipe
-    uses = {}      # ingredient id → [recipe]
-    for r in d["recipes"]:
-        made_by[r["result"]] = r
-        for x in r["ingredients"]:
-            uses.setdefault(x, []).append(r)
+    made_by = {r["result"]: r for r in d["recipes"]}   # 결과 id → 레시피 (319 바뀜 1: "이 유닛으로 만드는 것"은 뺐다)
     title = "%s — %s" % (t["units_title"], t["site_name"])
     out = head(lang, "units", title, fmt(t["units_desc"], c), root)
     out += header(lang, "units", site, root) + stores(lang, site)
@@ -324,41 +379,20 @@ def page_units(lang, d):
         out += '    <a href="#grade-%d">%s %d</a>\n' % (g, esc(csv_s["GRADE_%d" % g][lang]), len(grades[g]))
     out += '  </nav>\n'
     for g in range(5):
-        out += '  <h2 class="grade-head" id="grade-%d"><span class="tag g%d">%s</span><small>%d</small></h2>\n  <div class="units">\n' % (
+        out += '  <h2 class="grade-head g%d" id="grade-%d">%s<small>%d</small></h2>\n  <div class="tiles">\n' % (
             g, g, esc(csv_s["GRADE_%d" % g][lang]), len(grades[g]))
         for u in grades[g]:
-            out += '    <article class="unit" id="unit-%s">\n      <div class="unit-head"><img src="%simg/units/%s.png" alt="%s" loading="lazy"><div>\n' % (
-                u["id"], root, u["id"], esc(u["name"][lang]))
-            out += '        <h3>%s</h3>\n        <span class="tag g%d">%s</span><span class="tag">%s</span>\n      </div></div>\n' % (
-                esc(u["name"][lang]), g, esc(csv_s["GRADE_%d" % g][lang]), esc(csv_s["ATK_%d" % u["attack_type"]][lang]))
-            out += '      <ul class="stats"><li>%s <b>%d</b></li><li>%s <b>%s</b></li><li>%s <b>%s</b></li></ul>\n' % (
-                esc(csv_s["STAT_DAMAGE"][lang]), u["damage"],
-                esc(csv_s["STAT_RANGE"][lang]), esc(fmt(csv_s["STAT_RANGE_V"][lang], {"n": num_text(u["range"] / float(TILE), 1)})),
-                esc(csv_s["STAT_INTERVAL"][lang]), esc(fmt(csv_s["STAT_INTERVAL_V"][lang], {"n": secs(u["attack_interval_ms"])})))
-            rows = [(sid, 0) for sid in u["skill_ids"]] + [(sid, lv) for lv, sid in u["unlocks"]]
-            out += '      <h4>%s</h4>\n      <ul class="skills">\n' % esc(t["skills_head"])
-            if not rows:
-                out += '        <li>%s</li>\n' % esc(csv_s["SKILL_NONE"][lang])
-            for sid, lv in rows:
-                s = d["skills"][sid]
-                lock = '<span class="lock">%s</span>' % esc(fmt(csv_s["SKILL_UNLOCK_AT"][lang], {"lv": lv})) if lv else ""
-                out += '        <li><b>%s</b>%s · <span class="when">%s</span><span class="desc">%s</span></li>\n' % (
-                    esc(s["name"][lang]), lock, esc(skill_trigger_text(s, csv_s, lang)), esc(skill_desc_text(s, csv_s, lang)))
-            out += '      </ul>\n'
-            if u["id"] in made_by:
-                r = made_by[u["id"]]
-                parts = ' <span class="plus">+</span> '.join(unit_chip(by_id[x], lang, root) for x in r["ingredients"])
-                out += '      <h4>%s</h4>\n      <p class="recipe">%s <span class="arrow">→</span> <span class="self">%s</span></p>\n' % (
-                    esc(t["recipe_from"]), parts, esc(u["name"][lang]))
-            if u["id"] in uses:
-                out += '      <h4>%s</h4>\n' % esc(t["recipe_into"])
-                for r in uses[u["id"]]:
-                    others = [x for x in r["ingredients"] if x != u["id"]]
-                    parts = ' <span class="plus">+</span> '.join(unit_chip(by_id[x], lang, root) for x in others)
-                    out += '      <p class="recipe">%s <span class="arrow">←</span> <span class="self">%s</span> <span class="plus">+</span> %s</p>\n' % (
-                        unit_chip(by_id[r["result"]], lang, root), esc(u["name"][lang]), parts)
-            out += '    </article>\n'
+            out += '    <a class="tile g%d" href="#unit-%s"><img src="%simg/units/%s.png" alt="" loading="lazy"><span>%s</span><small>%s</small></a>\n' % (
+                g, u["id"], root, u["id"], esc(u["name"][lang]), esc(csv_s["ATK_%d" % u["attack_type"]][lang]))
         out += '  </div>\n'
+    # 상세 카드 (검색에 잡히게 장 안에 둔다 — 보통은 숨기고 창으로 연다)
+    out += '  <div class="details">\n'
+    for u in d["units"]:
+        out += unit_card(u, d, lang, root, made_by, by_id)
+    out += '  </div>\n'
+    out += ('  <dialog id="sheet"><button class="sheet-close" type="button" aria-label="%s">✕</button>'
+            '<div id="sheet-body"></div></dialog>\n') % esc(t["close"])
+    out += UNITS_JS
     return out + footer(lang, site, root)
 
 

@@ -37,8 +37,8 @@
     "units_desc": "팹팹 디펜스 유닛 도감 — 유닛 {units}종의 등급·공격 타입·스킬·조합식.",
     "units_lead": "유닛 {units}종 · 조합 {recipes}가지. 수치는 강화 전 기본값이에요.",
     "skills_head": "스킬",
-    "recipe_from": "조합식",
-    "recipe_into": "이 유닛으로 만드는 것",
+    "recipe_from": "만드는 법",
+    "close": "닫기",
     "about_title": "개발사",
     "about_desc": "팩토리잼 — 팹팹 디펜스를 만드는 1인 개발 스튜디오.",
     "about_paras": [
@@ -84,8 +84,8 @@
     "units_desc": "FabFab Defense unit encyclopedia — grade, attack type, skills and recipes for all {units} units.",
     "units_lead": "{units} units · {recipes} recipes. Numbers are base values before upgrades.",
     "skills_head": "Skills",
-    "recipe_from": "Recipe",
-    "recipe_into": "Used to make",
+    "recipe_from": "How to make",
+    "close": "Close",
     "about_title": "Developer",
     "about_desc": "factoryjam — the solo studio behind FabFab Defense.",
     "about_paras": [
@@ -131,8 +131,8 @@
     "units_desc": "ファブファブディフェンス ユニット図鑑 — ユニット{units}種のグレード・攻撃タイプ・スキル・レシピ。",
     "units_lead": "ユニット{units}種 · レシピ{recipes}種。数値は強化前の基本値です。",
     "skills_head": "スキル",
-    "recipe_from": "レシピ",
-    "recipe_into": "このユニットで作れるもの",
+    "recipe_from": "作り方",
+    "close": "閉じる",
     "about_title": "開発者",
     "about_desc": "factoryjam — ファブファブディフェンスを作る個人開発スタジオ。",
     "about_paras": [

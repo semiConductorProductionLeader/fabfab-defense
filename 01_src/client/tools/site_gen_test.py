@@ -121,21 +121,27 @@ class SiteGenTest(unittest.TestCase):
             for u in self.d["units"]:
                 self.assertIn('id="unit-%s"' % u["id"], h, (lang, u["id"]))
                 self.assertIn("<h3>%s</h3>" % site_gen.esc(u["name"][lang]), h)
-            self.assertEqual(h.count('<article class="unit"'), 34)
+            self.assertEqual(len(re.findall(r'<article class="unit g[0-4]"', h)), 34)
+            self.assertEqual(len(re.findall(r'<a class="tile g[0-4]" href="#unit-', h)), 34, "타일 34개 (319 바뀜 1)")
+            self.assertIn('<dialog id="sheet">', h)
         for u in self.d["units"]:
             self.assertTrue(os.path.isfile(os.path.join(self.out, "img", "units", u["id"] + ".png")), u["id"])
         self.assertEqual(len(os.listdir(os.path.join(self.out, "img", "units"))), 34)
 
-    def test_recipes_both_directions(self):
+    def test_recipes_ingredients_only(self):
+        # 319 바뀜 1: 결과 카드에 재료만 ("이 유닛으로 만드는 것"은 뺐다)
         self.assertEqual(len(self.d["recipes"]), 22)
+        made = {r["result"] for r in self.d["recipes"]}
         for lang in site_gen.LANGS:
             h = self.read(lang, "units")
-            cards = {m.group(1): m.group(0) for m in re.finditer(r'<article class="unit" id="unit-([a-z_]+)">.*?</article>', h, re.S)}
+            cards = {m.group(1): m.group(0) for m in re.finditer(r'<article class="unit g[0-4]" id="unit-([a-z_]+)">.*?</article>', h, re.S)}
+            self.assertEqual(len(cards), 34)
             for r in self.d["recipes"]:
-                res = cards[r["result"]]
                 for x in r["ingredients"]:
-                    self.assertIn('href="#unit-%s"' % x, res, (lang, r))
-                    self.assertIn('href="#unit-%s"' % r["result"], cards[x], (lang, x, r["result"]))
+                    self.assertIn('href="#unit-%s"' % x, cards[r["result"]], (lang, r))
+            for uid, card in cards.items():
+                self.assertEqual('class="recipe"' in card, uid in made, (lang, uid))
+                self.assertEqual(card.count('class="recipe"'), 1 if uid in made else 0, (lang, uid))
 
     def test_grade_sections(self):
         h = self.read("ko", "units")
