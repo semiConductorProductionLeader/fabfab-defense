@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""site_gen.py 시험 (구현사항 319 §9).  python3 tools/site_gen_test.py"""
+import copy
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import site_gen  # noqa: E402
+import site_check  # noqa: E402
+
+STORE = os.path.join(os.path.dirname(site_gen.CLIENT), "store")
+
+
+def fake_site(out):
+    """publish_site.sh가 생성기 전에 놓는 것(약관·img)을 흉내 낸다"""
+    for p in site_gen.LEGAL:
+        os.makedirs(os.path.join(out, p))
+        with open(os.path.join(out, p, "index.html"), "w") as f:
+            f.write("<html><body></body></html>")
+    os.makedirs(os.path.join(out, "img"))
+    for name in ["icon_512.png", "feature_ko.png", "feature_en.png", "feature_ja.png"]:
+        shutil.copyfile(os.path.join(STORE, name), os.path.join(out, "img", name))
+    shutil.copytree(os.path.join(STORE, "screens"), os.path.join(out, "img", "screens"))
+
+
+class SiteGenTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.d = site_gen.load_all()
+        cls.out = tempfile.mkdtemp(prefix="site_gen_test_")
+        fake_site(cls.out)
+        cls.made = site_gen.generate(cls.out, cls.d)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.out)
+
+    def read(self, lang, page):
+        path = os.path.join(self.out, site_gen.prefix(lang), page, "index.html")
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    # --- 틀 ---
+    def test_same_pages_per_language(self):
+        for lang in site_gen.LANGS:
+            for page in site_gen.PAGES:
+                self.assertTrue(os.path.isfile(os.path.join(self.out, site_gen.prefix(lang), page, "index.html")), (lang, page))
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "site.css")))
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "sitemap.xml")))
+
+    def test_frame_on_every_page(self):
+        for lang in site_gen.LANGS:
+            for page in site_gen.PAGES:
+                h = self.read(lang, page)
+                self.assertIn('<html lang="%s">' % lang, h)
+                self.assertIn('class="menu"', h)
+                self.assertIn('class="langs"', h)
+                self.assertIn(site_gen.load_site_strings()["play_url"], h)
+                self.assertIn('class="store disabled"', h, "App Store 주소가 없으면 회색 버튼")
+                self.assertNotIn('href="#"', h)
+                self.assertIn('class="biz"', h)
+                self.assertIn("청학로 24" if lang == "ko" else ("Cheonghak-ro" if lang == "en" else "清鶴路24"), h)
+                for l in site_gen.LANGS:
+                    self.assertIn('hreflang="%s"' % l, h)
+                self.assertIn('rel="canonical" href="%s%s"' % (site_gen.BASE_URL, site_gen.page_url(lang, page)), h)
+
+    def test_no_unfilled_placeholders(self):
+        for lang in site_gen.LANGS:
+            for page in site_gen.PAGES:
+                self.assertIsNone(re.search(r"\{[a-z]+\}", self.read(lang, page)), (lang, page))
+
+    def test_launch_wording_not_stale(self):
+        h = self.read("ko", "")
+        self.assertNotIn("비공개 테스트", h)
+        self.assertNotIn("30종", h)
+        self.assertIn("34종", h)
+        self.assertIn("50웨이브", h)
+
+    def test_no_broken_links(self):
+        self.assertEqual(site_check.check(self.out), [])
+
+    def test_sitemap(self):
+        with open(os.path.join(self.out, "sitemap.xml"), encoding="utf-8") as f:
+            s = f.read()
+        self.assertEqual(s.count("<loc>"), 12 + 5)
+        self.assertIn("<loc>https://factoryjamgames.com/en/units/</loc>", s)
+
+    # --- 업데이트 소식 ---
+    def test_updates_match_patch_notes(self):
+        for lang in site_gen.LANGS:
+            h = self.read(lang, "updates")
+            for n in self.d["notes"]:
+                self.assertIn('id="v%s"' % n["version"], h)
+                for line in n["lines"][lang]:
+                    self.assertIn(site_gen.esc(line), h)
+            self.assertIn(site_gen.fmt(self.d["csv"]["PATCH_HEADER"][lang], {"v": self.d["notes"][0]["version"], "date": self.d["notes"][0]["date"]}), h)
+
+    def test_fail_when_a_language_is_empty(self):
+        d = copy.deepcopy(self.d)
+        d["notes"][0]["lines"]["ja"] = []
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
+        d = copy.deepcopy(self.d)
+        d["site"]["en"]["about_paras"][1] = ""
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
+        d = copy.deepcopy(self.d)
+        d["skills"]["cpu_burst"]["name"]["ja"] = ""
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
+
+    # --- 도감 ---
+    def test_every_unit_has_a_card_and_sprite(self):
+        self.assertEqual(len(self.d["units"]), 34)
+        for lang in site_gen.LANGS:
+            h = self.read(lang, "units")
+            for u in self.d["units"]:
+                self.assertIn('id="unit-%s"' % u["id"], h, (lang, u["id"]))
+                self.assertIn("<h3>%s</h3>" % site_gen.esc(u["name"][lang]), h)
+            self.assertEqual(h.count('<article class="unit"'), 34)
+        for u in self.d["units"]:
+            self.assertTrue(os.path.isfile(os.path.join(self.out, "img", "units", u["id"] + ".png")), u["id"])
+        self.assertEqual(len(os.listdir(os.path.join(self.out, "img", "units"))), 34)
+
+    def test_recipes_both_directions(self):
+        self.assertEqual(len(self.d["recipes"]), 22)
+        for lang in site_gen.LANGS:
+            h = self.read(lang, "units")
+            cards = {m.group(1): m.group(0) for m in re.finditer(r'<article class="unit" id="unit-([a-z_]+)">.*?</article>', h, re.S)}
+            for r in self.d["recipes"]:
+                res = cards[r["result"]]
+                for x in r["ingredients"]:
+                    self.assertIn('href="#unit-%s"' % x, res, (lang, r))
+                    self.assertIn('href="#unit-%s"' % r["result"], cards[x], (lang, x, r["result"]))
+
+    def test_grade_sections(self):
+        h = self.read("ko", "units")
+        for g, (name, n) in enumerate([("커먼", 6), ("언커먼", 6), ("레어", 6), ("유니크", 8), ("전설", 8)]):
+            self.assertIn('id="grade-%d"' % g, h)
+            self.assertIn('<a href="#grade-%d">%s %d</a>' % (g, name, n), h)
+
+    def test_skill_text_matches_game(self):
+        """tests/lobby/test_lobby_model.gd의 고정값과 같은 공식인지"""
+        s, c = self.d["skills"], self.d["csv"]
+        u = {x["id"]: x for x in self.d["units"]}
+        first = lambda uid: s[u[uid]["skill_ids"][0]]
+        self.assertEqual(site_gen.skill_trigger_text(first("gaming_pc"), c, "ko"), "공격 시 30%")
+        self.assertEqual(site_gen.skill_trigger_text(first("capacitor"), c, "ko"), "4번째 공격마다")
+        self.assertEqual(site_gen.skill_trigger_text(first("psu"), c, "ko"), "4초마다")
+        self.assertEqual(site_gen.skill_trigger_text(first("cooling_sys"), c, "ko"), "1.5초마다")
+        self.assertEqual(site_gen.skill_desc_text(first("gaming_pc"), c, "ko"), "과열: 3초 동안 피해 100%")
+        self.assertEqual(site_gen.skill_desc_text(s[u["gaming_pc"]["skill_ids"][1]], c, "ko"), "주변 1.5칸에 폭발 피해 80%")
+        self.assertEqual(site_gen.skill_desc_text(s[u["gaming_pc"]["skill_ids"][2]], c, "ko"), "주변 2.5칸 적 과열: 3초 동안 피해 30%")
+        self.assertEqual(site_gen.skill_desc_text(first("alloy"), c, "ko"), "적이 받는 피해 +15% (3초)")
+        self.assertEqual(site_gen.skill_desc_text(s[u["supercomp"]["skill_ids"][1]], c, "ko"), "주변 1.5칸 적이 받는 피해 +25% (4초)")
+        self.assertEqual(site_gen.skill_desc_text(first("psu"), c, "ko"), "주변 2.5칸 아군 피해·속도 +25% (3초)")
+        self.assertEqual(site_gen.skill_desc_text(s[u["psu"]["skill_ids"][1]], c, "ko"), "주변 2.5칸 적 이동 속도 -40% (2초)")
+        self.assertEqual(site_gen.skill_desc_text(first("resistor"), c, "ko"), "적 이동 속도 -35% (2초)")
+        self.assertEqual(site_gen.skill_desc_text(first("diode"), c, "ko"), "적 기절 0.5초")
+        self.assertEqual(site_gen.skill_desc_text(first("cooling_sys"), c, "ko"), "주변 2.5칸 적 이동 속도 -40% (1.8초)")
+        self.assertEqual(site_gen.skill_desc_text(s["cooling_coolant"], c, "ko"), "주변 2.5칸 아군 공격 속도 +25% (3초)")
+        self.assertEqual(site_gen.skill_desc_text(first("cpu"), c, "ko"), "1.5초 동안 공격 속도 +100%")
+        self.assertEqual(site_gen.skill_desc_text(first("cpu"), c, "en"), "Attack speed +100% for 1.5s")
+
+    def test_unlock_tags(self):
+        h = self.read("ko", "units")
+        self.assertEqual(h.count('<span class="lock">Lv8 해금</span>'), 34)
+        self.assertEqual(h.count('<span class="lock">Lv16 해금</span>'), 8)
+
+    def test_strings_not_empty(self):
+        site = self.d["site"]
+        for lang in site_gen.LANGS:
+            self.assertEqual(set(site[lang].keys()), set(site["ko"].keys()), lang)
+        for key in ["GRADE_0", "ATK_3", "STAT_RANGE_V", "SKILL_UNLOCK_AT", "PATCH_HEADER"] + site_gen.EFFECT_KEYS:
+            for lang in site_gen.LANGS:
+                self.assertTrue(self.d["csv"][key][lang].strip(), (key, lang))
+
+    def test_num_text_like_godot(self):
+        self.assertEqual(site_gen.num_text(2.0, 1), "2")
+        self.assertEqual(site_gen.num_text(1.5, 1), "1.5")
+        self.assertEqual(site_gen.num_text(10.0, 1), "10")
+        self.assertEqual(site_gen.secs(1800), "1.8")
+        self.assertEqual(site_gen.idiv(-7, 2), -3)
+
+
+if __name__ == "__main__":
+    unittest.main()

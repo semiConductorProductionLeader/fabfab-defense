@@ -6,7 +6,7 @@
 
 - ✅ **개인정보처리방침 공개 URL**: `https://semiconductorproductionleader.github.io/fabfab-privacy/privacy/` — Play에는 이 주소를 넣는다.
   - 사이트 첫 화면 `https://semiconductorproductionleader.github.io/fabfab-privacy/`은 게임 소개 페이지(한영일, 대표 그래픽·스크린샷, 방침 버튼)다. 스토어 설정의 **웹사이트** 칸에 넣는다.
-  - GitHub `semiConductorProductionLeader/fabfab-privacy` (Pages). 소개(`site_index.html`)·방침·그림을 고치면 `tools/publish_site.sh`로 다시 올린다.
+  - GitHub `semiConductorProductionLeader/fabfab-privacy` (Pages). 소개·도감·업데이트는 `tools/site_gen.py`가 게임 데이터와 `store/site/`에서 만든다(319). 글·방침·그림·게임 데이터를 고치면 `tools/publish_site.sh`로 다시 올린다.
   - (223) 같은 사이트에 **이용약관** `…/fabfab-privacy/terms/`(`terms.html`), **환불 정책** `…/fabfab-privacy/refund/`(`refund_policy.html`). 게임 설정 화면의 약관 줄이 이 셋을 연다. 사업자 정보(상호·대표자·사업자등록번호·통신판매업 신고번호·주소)는 세 쪽 맨 아래 `id="biz"` 한 곳씩 — 바꿀 때 세 쪽을 같이 고친다(`check_store.py`가 셋이 같은지 본다).
 - (참고) Play는 로그인 없이 열리는 웹 주소를 요구한다. 다른 방법:
   - 연락처 이메일(`rlaxodn5235@gmail.com`)은 이미 들어 있다. 아래 중 하나로 올린다.
