@@ -143,6 +143,39 @@ class AdminMailControllerTest {
         assertEquals(1, store.mailsFor("ACC1", NOW_MS / 1000).size());
     }
 
+    /** 179 §3 바뀜 3: 한 통 보기·고치기 — 제목·본문·아이템만, 받는 사람·기한 그대로, 같은 검사, 지난 우편은 404 */
+    @Test
+    void showsAndEditsContent() {
+        String id = (String) ctl.send(req("127.0.0.1", TOKEN, OK_BODY)).getBody().get("id");
+        var one = ctl.one(req("127.0.0.1", TOKEN), id);
+        assertEquals(200, one.getStatusCode().value());
+        assertTrue(((String) one.getBody().get("body")).contains("고마워요"));
+        assertEquals("*", one.getBody().get("to"));
+        assertEquals(404, ctl.one(req("127.0.0.1", TOKEN), "m999").getStatusCode().value());
+        assertEquals(403, ctl.one(req("203.0.113.5", TOKEN), id).getStatusCode().value());
+
+        String edit = j("{'title':{'ko':'고친 제목','en':'Fixed'},'body':{'ko':'고친 본문'},"
+                + "'items':[{'kind':'gold','amount':500}]}");
+        assertEquals(200, ctl.edit(req("127.0.0.1", TOKEN, edit), id).getStatusCode().value());
+        var m = store.mailsFor("ACC1", NOW_MS / 1000).get(0);
+        assertTrue(m.title().contains("고친 제목") && m.body().contains("고친 본문"));
+        assertTrue(m.items().contains("\"min\":500") && !m.items().contains("diamonds"), m.items());
+        assertEquals(null, m.target(), "받는 사람 그대로");
+        assertEquals(NOW_MS / 1000 + 7 * 86400, m.expires(), "기한 그대로");
+
+        for (String bad : List.of("nope", j("{'title':{'en':'t'},'body':{'ko':'b'},'items':[]}"),
+                j("{'title':{'ko':'t'},'body':{'ko':'b'},'items':[{'kind':'wafers','amount':1}]}"),
+                j("{'title':{'ko':'t'},'body':{'ko':'b'}}"))) {
+            assertEquals(400, ctl.edit(req("127.0.0.1", TOKEN, bad), id).getStatusCode().value(), bad);
+        }
+        assertTrue(store.mailsFor("ACC1", NOW_MS / 1000).get(0).title().contains("고친 제목"), "거절된 고치기는 그대로");
+        assertEquals(403, ctl.edit(req("203.0.113.5", TOKEN, edit), id).getStatusCode().value());
+        assertEquals(404, ctl.edit(req("127.0.0.1", TOKEN, edit), "m999").getStatusCode().value());
+        long old = store.addMail(null, "{}", "{}", "[]", NOW_MS / 1000 - 100, NOW_MS / 1000 - 1);
+        assertEquals(404, ctl.edit(req("127.0.0.1", TOKEN, edit), "m" + old).getStatusCode().value(), "지난 우편");
+        assertEquals("{}", store.findMail(old).title());
+    }
+
     /** 최종 리뷰 I-1: 큰 몸은 읽지 않고 거절 */
     @Test
     void rejectsOversizedBody() {

@@ -127,6 +127,7 @@
   .nodeline b { color: var(--text); font-weight: 600; }
 
   .notice { padding: 28px 16px; text-align: center; }
+  .card.editing { border-color: var(--accent); background: #e7f0fb; }
   #overlay { position: fixed; inset: 0; z-index: 10; background: rgba(15, 20, 35, .55); display: none; align-items: center; justify-content: center; padding: 16px; }
   #overlay.show { display: flex; }
   #confirm { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; overflow-wrap: anywhere; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
@@ -164,6 +165,13 @@
 
   <!-- 우편 쓰기 (258 §4-2·§4-3) -->
   <div id="p-compose" class="panel hidden" role="tabpanel" aria-labelledby="tab-compose">
+    <!-- 보낸 우편 고치기 (179 §3 바뀜 3): 이 칸이 보이면 아래 쓰기 칸이 그 우편을 고친다 -->
+    <section id="edit-box" class="card editing hidden">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <span><b id="edit-what"></b> 고치는 중 — 제목·본문·아이템만 바뀝니다. 받는 사람·기한은 그대로 (기한은 보낸 우편의 "기한" 버튼). 이미 받은 사람은 다시 받지 않습니다.</span>
+        <button type="button" class="small" id="edit-cancel">고치기 그만두기</button>
+      </div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>받는 사람</h2></div>
       <div class="seg">
@@ -618,7 +626,7 @@
     var items = readItems(MAIL_ITEMS, "e-items");
     if (items === null) bad = true;
     mail.items = items || [];
-    mail.days = intIn($("days").value, 0, opt.limits.max_days);
+    mail.days = editing ? 0 : intIn($("days").value, 0, opt.limits.max_days);  // 고칠 때는 기한을 보내지 않는다
     if (mail.days === null) { setText("e-days", "기한은 0 ~ " + opt.limits.max_days + "일 정수"); bad = true; }
     return bad ? null : mail;
   }
@@ -640,6 +648,10 @@
       }
     });
     pair("아이템", mail.items.length ? mail.items.map(itemText).join("\n") : "없음 (글만 있는 우편)");
+    if (editing) {
+      openConfirm(editing + " 우편을 이렇게 고칩니다", "고치기 저장", saveEdit);
+      return;
+    }
     pair("기한", mail.days === 0 ? "기한 없음" : mail.days + "일");
     openConfirm("이 우편을 보냅니다", "보내기", send);
   }
@@ -666,6 +678,91 @@
       if (r.ok) {
         closeConfirm();
         setSent("보냄: " + (r.json && r.json.id ? r.json.id : "?") + (mail.to === "*" ? " (모든 유저)" : " (계정 " + mail.to + ")"));
+        loaded.sent = true;
+        loadList();
+      } else {
+        $("send").disabled = false;
+        setText("e-confirm", errText(r));
+      }
+    });
+  }
+
+  // ---------- 보낸 우편 고치기 (179 §3 바뀜 3) ----------
+  var editing = null;  // 고치는 우편 id ("m12") 또는 null
+  function clearCompose() {
+    LANGS.forEach(function (l) {
+      ["title", "body"].forEach(function (f) {
+        var input = $(f + "-" + l[0]);
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+      });
+    });
+    $("items").textContent = "";
+    itemCount(MAIL_ITEMS);
+    ["e-to", "e-title", "e-body", "e-items", "e-days", "e-send"].forEach(function (id) { setText(id, ""); });
+  }
+  // 저장된 아이템(정리된 모양: amount → min)을 쓰기 칸 한 줄로
+  function fillItem(it) {
+    addItem(MAIL_ITEMS);
+    var rows = $("items").children, row = rows[rows.length - 1];
+    var kind = row.querySelector("select");
+    kind.value = it.kind;
+    kind.dispatchEvent(new Event("change"));
+    var f = row.querySelectorAll(".row")[1].children;
+    if (it.kind === "cards") { f[0].value = String(it.grade); f[1].value = String(it.count); }
+    else if (it.kind === "box") { f[0].value = it.id; }
+    else {
+      f[0].value = String(it.amount !== undefined ? it.amount : it.min);
+      if (it.kind === "relic_shards") f[1].value = it.facility_id || "";
+    }
+  }
+  function setEditing(id, to) {
+    editing = id;
+    show("edit-box", !!id);
+    setText("edit-what", id ? id + (to === "*" ? " (모든 유저)" : " (계정 " + to + ")") : "");
+    document.querySelectorAll("input[name=to]").forEach(function (r) { r.disabled = !!id; });
+    $("account").disabled = !!id;
+    $("days").disabled = !!id;
+    setText("review", id ? "고치기 전 확인" : "보내기 전 확인");
+  }
+  function startEdit(id, btn) {
+    btn.disabled = true;
+    api("GET", "/admin/mail/" + encodeURIComponent(id)).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok || !r.json) { setText("e-list", id + " 불러오기 실패 — " + errText(r)); return; }
+      var m = r.json, title = parse(m.title) || {}, body = parse(m.body) || {}, items = parse(m.items) || [];
+      clearCompose();
+      setSent("");
+      document.querySelector("input[name=to][value=" + (m.to === "*" ? "all" : "one") + "]").checked = true;
+      $("account").value = m.to === "*" ? "" : m.to;
+      show("account", m.to !== "*");
+      LANGS.forEach(function (l) {
+        [["title", title], ["body", body]].forEach(function (f) {
+          var input = $(f[0] + "-" + l[0]);
+          input.value = f[1][l[0]] || "";
+          input.dispatchEvent(new Event("input"));
+        });
+      });
+      items.forEach(fillItem);
+      setEditing(m.id, m.to);
+      openTab("compose");
+    });
+  }
+  function stopEdit() {
+    setEditing(null);
+    clearCompose();
+  }
+  function saveEdit() {
+    if (!pending || !editing) return;
+    var id = editing, mail = pending;
+    $("send").disabled = true;
+    $("cancel").disabled = true;
+    api("PUT", "/admin/mail/" + encodeURIComponent(id), { title: mail.title, body: mail.body, items: mail.items }).then(function (r) {
+      $("cancel").disabled = false;
+      if (r.ok) {
+        closeConfirm();
+        stopEdit();
+        setSent("고침: " + id);
         loaded.sent = true;
         loadList();
       } else {
@@ -703,13 +800,15 @@
         var exp = el("button", { type: "button", cls: "small", text: "기한" });
         exp.addEventListener("click", function () { changeExpiry(m.id, exp); });
         var gone = m.expires && m.expires * 1000 <= Date.now();
+        var fix = el("button", { type: "button", cls: "small", text: "고치기" });
+        fix.addEventListener("click", function () { startEdit(m.id, fix); });
         list.appendChild(el("div", { cls: "mail" }, [
           el("div", { cls: "body" }, [
             el("div", { cls: "title" }, [to, el("span", { cls: "muted", text: m.id + " · " }), t]),
             el("div", { text: itemLine }),
             el("div", { cls: "meta", text: "보냄 " + when(m.at) + " · " + (m.expires ? (gone ? "기한 지남 " : "기한 ") + when(m.expires) : "기한 없음") })
           ]),
-          el("div", { cls: "actions" }, gone ? [del] : [exp, del])
+          el("div", { cls: "actions" }, gone ? [del] : [fix, exp, del])
         ]));
       });
     });
@@ -720,6 +819,7 @@
     btn.disabled = true;
     api("DELETE", "/admin/mail/" + encodeURIComponent(id)).then(function (r) {
       if (!r.ok) { btn.disabled = false; setText("e-list", id + " 지우기 실패 — " + errText(r)); return; }
+      if (editing === id) stopEdit();
       loadList();
     });
   }
@@ -1639,6 +1739,7 @@
     });
     $("additem").addEventListener("click", function () { addItem(MAIL_ITEMS); });
     $("review").addEventListener("click", review);
+    $("edit-cancel").addEventListener("click", stopEdit);
     $("send").addEventListener("click", function () { if (confirmGo) confirmGo(); });
     $("cp-additem").addEventListener("click", function () { addItem(COUPON_ITEMS); });
     $("cp-review").addEventListener("click", reviewCoupon);

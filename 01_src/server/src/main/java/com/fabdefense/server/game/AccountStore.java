@@ -124,6 +124,12 @@ public interface AccountStore {
     /** 없으면 false */
     boolean deleteMail(long id);
 
+    /** 한 통 (기한 지난 것도). 없으면 null */
+    StoredMail findMail(long id);
+
+    /** 제목·본문·아이템을 바꾼다 (179 §3 바뀜 3). 없거나 이미 기한이 지났으면 false (updateMailExpires와 같은 까닭) */
+    boolean updateMailContent(long id, String title, String body, String items, long now);
+
     /**
      * 기한만 바꾼다 (expires 0 = 기한 없음). 없거나 이미 기한이 지났으면 false — 지난 우편의 받기 기록은
      * Mailbox.claim이 지우므로 다시 살리면 두 번 받을 수 있다 (179 §3 바뀜 2)

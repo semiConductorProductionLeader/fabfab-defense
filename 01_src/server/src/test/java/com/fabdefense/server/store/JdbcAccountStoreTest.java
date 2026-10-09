@@ -150,6 +150,12 @@ class JdbcAccountStoreTest {
         assertFalse(store.updateMailExpires(b, 0, 300), "지난 우편은 살리지 않음");
         assertEquals(300, store.recentMails(10).stream().filter(x -> x.id() == b).findFirst().orElseThrow().expires());
         assertFalse(store.updateMailExpires(999, 0, 0));
+        assertTrue(store.updateMailContent(c, "{\"ko\":\"t2\"}", "{\"ko\":\"b2\"}", "[]", 200), "고치기 (바뀜 3)");
+        assertEquals("{\"ko\":\"b2\"}", store.findMail(c).body());
+        assertEquals("ACC2", store.findMail(c).target());
+        assertFalse(store.updateMailContent(b, "{}", "{}", "[]", 300), "지난 우편은 못 고침");
+        assertFalse(store.updateMailContent(999, "{}", "{}", "[]", 0));
+        assertNull(store.findMail(999));
         assertTrue(store.deleteMail(a));
         assertFalse(store.deleteMail(a));
         assertEquals(List.of(), store.mailsFor("ACC3", 200));

@@ -45,6 +45,25 @@ public final class MailAdmin {
     private MailAdmin() {
     }
 
+    /** 고친 내용 (179 §3 바뀜 3): 제목·본문·아이템. 받는 사람·기한은 그대로 */
+    public record Content(String title, String body, String items) {
+    }
+
+    /** 고치기 몸 {title, body, items} — 보내기와 같은 검사 */
+    public static Content parseContent(String raw, MetaData d) throws Invalid {
+        JsonNode b;
+        try {
+            b = JSON.readTree(raw);
+        } catch (RuntimeException e) {
+            throw new Invalid("json");
+        }
+        if (b == null || !b.isObject()) {
+            throw new Invalid("json");
+        }
+        return new Content(text(b.get("title"), "title", MAX_TITLE), text(b.get("body"), "body", MAX_BODY),
+                items(b.get("items"), d));
+    }
+
     /** 기한 바꾸기 몸 {days: 0..365} (179 §3 바뀜 2). 0 = 기한 없음 */
     public static long parseDays(String raw) throws Invalid {
         JsonNode b;

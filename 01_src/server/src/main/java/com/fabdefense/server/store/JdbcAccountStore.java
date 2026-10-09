@@ -319,6 +319,17 @@ public final class JdbcAccountStore implements AccountStore {
     }
 
     @Override
+    public StoredMail findMail(long id) {
+        return jdbc.query(MAIL_COLS + "WHERE id = ?", JdbcAccountStore::mailRow, id).stream().findFirst().orElse(null);
+    }
+
+    @Override
+    public boolean updateMailContent(long id, String title, String body, String items, long now) {
+        return jdbc.update("UPDATE mails SET title = ?, body = ?, items = ? WHERE id = ? AND (expires = 0 OR expires > ?)",
+                title, body, items, id, now) > 0;
+    }
+
+    @Override
     public boolean updateMailExpires(long id, long expires, long now) {
         return jdbc.update("UPDATE mails SET expires = ? WHERE id = ? AND (expires = 0 OR expires > ?)",
                 expires, id, now) > 0;
