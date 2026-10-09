@@ -15,6 +15,7 @@
 - 238의 한 대 구성(`compose.prod.yaml`·`Caddyfile`·`local_check.sh`·`upload.sh`)은 남아 있다 — 이미지·재생 확인용. 운영은 아래.
 
 > **지금 (2026-10-09):** `fab-gateway` + 노드 **`fab-n2`(4GB) 하나** + 관리형 PostgreSQL 17 `fab-db`. §8·§9를 마쳐 `fab-n1`은 지웠다 (마지막 스냅샷 `fab-n1-final-20261009`, 옛 컨테이너 DB 덤프는 맥 `~/.config/fabfab/n1-old-container-db-20261009.dump`). 아래 보기의 `fab-n1`은 **노드 하나를 뜻하는 이름**이다 — 지금은 `fab-n2`로 읽는다 (`admin.sh` 기본 `ADMIN_HOST`도 `fab-n2`).
+> **알람 (2026-10-09):** Lightsail 알람 `fab-db-free-storage-low` — `fab-db` 여유 공간 8GB 미만이면 메일(`rlaxodn5235@gmail.com`, Lightsail 연락처). 보기: `aws --profile fab lightsail get-alarms`. 차면: 플레이 기록 보관(`TELEMETRY_RETENTION_DAYS`, 기본 90일)을 줄이거나 스냅샷 → 큰 DB 플랜으로 새로 만들기 (DB 용량은 그 자리에서 못 늘린다).
 
 > **⚠ 4GB 노드는 `.env`에 `SERVER_MEM_LIMIT=3200m`이 꼭 있어야 한다** (287 §5). 없으면 서버 컨테이너가 기본 1200m(2GB 노드 + DB 컨테이너 몫)에 묶여 4GB를 쓰지 못한다. 배포(`rollout.sh`)·`switch_db.sh`가 기계 메모리 ≥ 3.5GB인데 이 줄이 없으면 경고를 낸다.
 
