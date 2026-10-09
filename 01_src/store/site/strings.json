@@ -3,6 +3,11 @@
   "play_url": "https://play.google.com/store/apps/details?id=com.factoryjam.fabfabdefense",
   "app_store_url": "",
   "email": "rlaxodn5235@gmail.com",
+  "cafe": {
+    "_": "공식 네이버 카페 (2026-10-09). 카페가 한국어라 글이 있는 언어(ko)에만 보인다",
+    "url": "https://cafe.naver.com/fabfabdefense",
+    "ko": {"label": "공식 카페", "more": "공식 카페 →", "more_sub": "공략 · 협동 파티 모집 · 쿠폰 소식 (네이버 카페)"}
+  },
   "ko": {
     "site_name": "팹팹 디펜스",
     "brand": "FabFab Defense",

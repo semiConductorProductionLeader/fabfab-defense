@@ -243,9 +243,18 @@ def stores(lang, site):
     return out
 
 
+def cafe(lang, site):
+    """공식 카페 글 (주소가 있고 그 언어 글이 있을 때 — 지금은 한국어만), 없으면 None"""
+    c = site.get("cafe") or {}
+    return dict(c[lang], url=c["url"]) if c.get("url") and lang in c else None
+
+
 def footer(lang, site, root):
     t = site[lang]
     links = " ·\n      ".join('<a href="%s%s/">%s</a>' % (root, p, esc(label)) for p, label in zip(LEGAL, t["footer_legal"]))
+    c = cafe(lang, site)
+    if c:
+        links += ' ·\n      <a href="%s" target="_blank" rel="noopener">%s</a>' % (esc(c["url"]), esc(c["label"]))
     return """  <footer>
     <p>© 2026 factoryjam ·
       %s ·
@@ -283,6 +292,9 @@ def page_home(lang, d):
     out += '  </div>\n  <div class="more">\n'
     out += '    <a href="%s%sunits/"><strong>%s</strong><span>%s</span></a>\n' % (root, prefix(lang), esc(t["more_units"]), esc(fmt(t["more_units_sub"], c)))
     out += '    <a href="%s%supdates/"><strong>%s</strong><span>%s</span></a>\n' % (root, prefix(lang), esc(t["more_updates"]), esc(t["more_updates_sub"]))
+    c = cafe(lang, site)
+    if c:  # 네이버 카페는 한국어라 한국어 쪽에만
+        out += '    <a href="%s" target="_blank" rel="noopener"><strong>%s</strong><span>%s</span></a>\n' % (esc(c["url"]), esc(c["more"]), esc(c["more_sub"]))
     out += '  </div>\n'
     return out + footer(lang, site, root)
 
@@ -404,7 +416,11 @@ def page_about(lang, d):
     out += '  <section class="about">\n  <h1>%s</h1>\n' % esc(t["about_title"])
     for p in t["about_paras"]:
         out += '  <p>%s</p>\n' % esc(p)
-    out += '  <p><b>%s:</b> <a href="mailto:%s">%s</a></p>\n  </section>\n' % (esc(t["about_contact"]), esc(site["email"]), esc(site["email"]))
+    out += '  <p><b>%s:</b> <a href="mailto:%s">%s</a></p>\n' % (esc(t["about_contact"]), esc(site["email"]), esc(site["email"]))
+    c = cafe(lang, site)
+    if c:
+        out += '  <p><b>%s:</b> <a href="%s" target="_blank" rel="noopener">%s</a></p>\n' % (esc(c["label"]), esc(c["url"]), esc(c["url"].replace("https://", "")))
+    out += '  </section>\n'
     return out + footer(lang, site, root)
 
 

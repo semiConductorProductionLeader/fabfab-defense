@@ -80,6 +80,14 @@ class SiteGenTest(unittest.TestCase):
         self.assertIn("34종", h)
         self.assertIn("50웨이브", h)
 
+    def test_cafe_link_korean_only(self):
+        url = "https://cafe.naver.com/fabfabdefense"
+        for page in ["", "about"]:
+            self.assertIn(url, self.read("ko", page), page)
+            self.assertIn('rel="noopener"', self.read("ko", page), page)
+            for lang in ["en", "ja"]:
+                self.assertNotIn(url, self.read(lang, page), (lang, page))
+
     def test_no_broken_links(self):
         self.assertEqual(site_check.check(self.out), [])
 

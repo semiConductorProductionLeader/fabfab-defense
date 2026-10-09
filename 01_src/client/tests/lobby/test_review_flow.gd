@@ -234,7 +234,15 @@ func test_no_offers_keeps_due() -> void:
 
 ## §6: 설정의 "평가 남기기" — 스토어 주소가 있을 때만, 라이선스 줄 아래, 누르면 스토어
 func test_settings_rate_row() -> void:
+	var prev := TranslationServer.get_locale()
 	var l := _lobby()
+	app.ctx.profile.settings["locale"] = "en"  # 카페 단추는 한국어만 — 이 시험은 평가 줄 하나만 본다 (다시 그릴 때 App이 이 값으로 언어를 정함)
+	TranslationServer.set_locale("en")
+	l.rebuild_requested.emit()  # 설정 창은 로비와 같이 그려진다 — 언어를 정한 뒤 다시 그린다
+	await wait_process_frames(2)
+	l = app.current as LobbyScreen
+	if l.settings.visible:
+		l.settings.close()
 	l.settings_button.pressed.emit()
 	assert_null(l.settings.rate_button, "주소가 없는 빌드엔 줄이 없다")
 	var h0 := l.settings.panel.size.y
@@ -253,6 +261,45 @@ func test_settings_rate_row() -> void:
 	assert_gt(s.rate_button.position.y, s.license_button.position.y + s.license_button.size.y - 1, "라이선스 아래")
 	assert_gt(s.version_label.position.y, s.rate_button.position.y + s.rate_button.size.y - 1, "버전 글은 그 아래")
 	assert_lt(s.version_label.position.y + s.version_label.size.y, s.panel.size.y + 1, "패널 안")
+	assert_null(s.cafe_button, "영어 기기엔 카페 단추가 없다")
 	s.rate_button.pressed.emit()
 	assert_eq(_fake().opened, ["fake://store/review"])
 	assert_eq(app.ctx.profile.settings["review_asked_n"], 0, "횟수와 무관")
+	TranslationServer.set_locale(prev)
+
+
+## 2026-10-09: 한국어 기기는 같은 줄에 "공식 카페" — 평가가 없으면 줄 전체, 있으면 반씩
+func test_settings_cafe_button() -> void:
+	var prev := TranslationServer.get_locale()
+	var l := _lobby()
+	app.ctx.profile.settings["locale"] = "ko"
+	TranslationServer.set_locale("ko")
+	l.rebuild_requested.emit()  # 설정 창은 로비와 같이 그려진다 — 언어를 정한 뒤 다시 그린다
+	await wait_process_frames(2)
+	l = app.current as LobbyScreen
+	if l.settings.visible:
+		l.settings.close()
+	l.settings_button.pressed.emit()
+	var s := l.settings
+	assert_null(s.rate_button)
+	assert_not_null(s.cafe_button)
+	assert_eq(s.cafe_button.text, tr("OFFICIAL_CAFE"))
+	assert_eq(s.cafe_button.size.x, 840.0, "평가가 없으면 줄 전체")
+	assert_gt(s.cafe_button.position.y, s.license_button.position.y + s.license_button.size.y - 1, "라이선스 아래")
+	assert_gt(s.version_label.position.y, s.cafe_button.position.y + s.cafe_button.size.y - 1, "버전 글은 그 아래")
+	var opened: Array[String] = []
+	s.open_url = func(url: String) -> void: opened.append(url)
+	s.cafe_button.pressed.emit()
+	assert_eq(opened, [SettingsOverlay.CAFE_URL])
+	var h0 := s.panel.size.y
+	s.close()
+	_fake().available_override = true
+	l.rebuild_requested.emit()
+	await wait_process_frames(2)
+	var s2 := (app.current as LobbyScreen).settings
+	assert_not_null(s2.rate_button)
+	assert_not_null(s2.cafe_button)
+	assert_eq(s2.panel.size.y, h0, "한 줄을 나눠 쓴다 — 패널은 그대로")
+	assert_eq(s2.rate_button.position.y, s2.cafe_button.position.y)
+	assert_gt(s2.cafe_button.position.x, s2.rate_button.position.x + s2.rate_button.size.x - 1, "평가 오른쪽")
+	TranslationServer.set_locale(prev)

@@ -52,6 +52,8 @@ const DANGER_COLOR := Color(0.85, 0.2, 0.2)
 const SITE_URL := "https://semiconductorproductionleader.github.io/fabfab-privacy/"
 ## 약관 줄 버튼 → 사이트 안 경로 (순서대로 한 줄)
 const LEGAL_PAGES := {"TERMS": "terms/", "PRIVACY_POLICY": "privacy/", "REFUND_POLICY": "refund/"}
+## 공식 네이버 카페 (2026-10-09). 한국어 기기에서만 "평가 남기기" 줄에 보인다 (카페가 한국어라)
+const CAFE_URL := "https://cafe.naver.com/fabfabdefense"
 
 const LOCALE_NAMES := {"": "LANG_AUTO", "ko": "한국어", "en": "English", "ja": "日本語"}
 
@@ -73,6 +75,7 @@ var rate_button: Button
 var version_label: Label
 ## 광고 개인정보 설정 (UMP가 요구하는 지역만, 없으면 null). 라이선스와 한 줄을 반씩 (264 §6-1)
 var ad_privacy_button: Button
+var cafe_button: Button
 var patch_notes_button: Button
 ## 구매 복원 (스토어 결제일 때만, 없으면 null). 패치노트와 한 줄을 반씩 (215 §3-5)
 var restore_button: Button
@@ -99,7 +102,9 @@ func setup(p_ctx: MetaContext) -> void:
 	var deletable := ctx.can_delete_account()
 	var del_h := DELETE_ROW if deletable else 0
 	var coupon_h := COUPON_ROW if ctx.can_redeem_coupon() else 0
-	var rate_h := RATE_ROW if ctx.review.available() else 0
+	var rateable := ctx.review.available()
+	var cafe := cafe_shown(TranslationServer.get_locale())
+	var rate_h := RATE_ROW if rateable or cafe else 0  # 평가·카페가 한 줄을 나눠 쓴다
 	# 아래 줄들(약관·삭제·라이선스)은 쿠폰 줄만큼 내려간다: extra에 더해 같이 민다
 	build_panel(Vector2(90, 345 - (NICK_ROW + VERSION_ROW + extra + coupon_h + del_h + rate_h) / 2),
 			Vector2(900, NICK_ROW + VERSION_ROW + 1180 + extra + coupon_h + del_h + rate_h), tr("SETTINGS"))
@@ -162,9 +167,15 @@ func setup(p_ctx: MetaContext) -> void:
 	if privacy:
 		ad_privacy_button = UiKit.button(panel, Vector2(460, NICK_ROW + 1060 + extra + del_h), Vector2(410, 90), tr("AD_PRIVACY"), 30)
 		ad_privacy_button.pressed.connect(func() -> void: ctx.ads.show_privacy_options())
-	if rate_h > 0:
-		rate_button = UiKit.button(panel, Vector2(30, NICK_ROW + 1170 + extra + del_h), Vector2(840, 90), tr("RATE_APP"), 34)
+	var both := rateable and cafe
+	if rateable:
+		rate_button = UiKit.button(panel, Vector2(30, NICK_ROW + 1170 + extra + del_h), Vector2(410 if both else 840, 90),
+				tr("RATE_APP"), 34)
 		rate_button.pressed.connect(func() -> void: ctx.open_store_page("manual"))
+	if cafe:
+		cafe_button = UiKit.button(panel, Vector2(460 if both else 30, NICK_ROW + 1170 + extra + del_h),
+				Vector2(410 if both else 840, 90), tr("OFFICIAL_CAFE"), 34)
+		cafe_button.pressed.connect(func() -> void: open_url.call(CAFE_URL))
 	version_label = UiKit.label(panel, Vector2(30, NICK_ROW + 1160 + extra + del_h + rate_h), Vector2(840, VERSION_ROW), 26,
 			HORIZONTAL_ALIGNMENT_CENTER)
 	version_label.modulate.a = 0.6
@@ -263,6 +274,11 @@ func _layout_delete_row(with_logout: bool) -> void:
 	account_id_label.size.x = 270 if with_logout else 420
 	delete_button.position.x = 600 if with_logout else 460
 	delete_button.size.x = 270 if with_logout else 410
+
+
+## 카페 단추를 보일 언어 (한국어만)
+static func cafe_shown(locale: String) -> bool:
+	return locale.begins_with("ko")
 
 
 ## 약관 쪽 주소: 사이트 경로 + 쪽 안의 언어 절 (#ko·#en·#ja, 모르는 언어는 영어)
