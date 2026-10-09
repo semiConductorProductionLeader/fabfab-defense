@@ -143,10 +143,10 @@ class PlayEventsTest {
     }
 
     @Test
-    void purgeRemovesOldRows() {
+    void purgeRemovesOldRows() {  // 기본 보관 90일 (262 §4-4, 2026-10-09 바뀜)
         store.insert(List.of(
-                new PlayEventStore.Row("A", now - 181 * PlayEvents.DAY_MS, "app_open", "ko", "", 0, "a", "1", "iOS", 0),
-                new PlayEventStore.Row("A", now - 179 * PlayEvents.DAY_MS, "app_open", "ko", "", 0, "a", "1", "iOS", 0)));
+                new PlayEventStore.Row("A", now - 91 * PlayEvents.DAY_MS, "app_open", "ko", "", 0, "a", "1", "iOS", 0),
+                new PlayEventStore.Row("A", now - 89 * PlayEvents.DAY_MS, "app_open", "ko", "", 0, "a", "1", "iOS", 0)));
         assertEquals(1, events.purge());
         assertEquals(1, rows());
     }

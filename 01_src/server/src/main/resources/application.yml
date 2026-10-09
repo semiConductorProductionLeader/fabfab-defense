@@ -119,7 +119,7 @@ telemetry:
   # 플레이 기록 (262 §4-4): 클라이언트 events → play_events 표. 끄면 welcome에 깃발이 없어 클라이언트가 보내지 않는다
   enabled: ${TELEMETRY_ENABLED:true}
   # 이보다 오래된 줄을 매일 지운다
-  retention-days: ${TELEMETRY_RETENTION_DAYS:180}
+  retention-days: ${TELEMETRY_RETENTION_DAYS:90}
   max-batch: 50
   hourly-limit: 600
   queue: 10000
