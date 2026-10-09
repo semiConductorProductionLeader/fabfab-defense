@@ -351,6 +351,12 @@ class DeployFilesTest {
         String restore = read(DEPLOY.resolve("restore.sh"));
         String secure = read(DEPLOY.resolve("node/secure_node.sh"));
         String roll = read(DEPLOY.resolve("rollout.sh"));
+        // 7-3 되돌리기: 노드에 같이 가고, 드레인 없이 SERVER_IMAGE만 바꿔 다시 만든다
+        String rb = read(DEPLOY.resolve("node/rollback.sh"));
+        assertTrue(read(DEPLOY.resolve("rollout.sh")).contains("\"$HERE/node/rollback.sh\""), "rollout이 노드에 보낸다");
+        assertTrue(rb.contains("--force-recreate server") && rb.contains("/readyz") && !rb.contains("drain.sh"));
+        assertTrue(rb.contains(".env.before-rollback-"));
+        assertTrue(Files.isExecutable(DEPLOY.resolve("node/rollback.sh")));
         for (String f : List.of("backup.sh", "restore.sh", "backup_check.sh", "node/secure_node.sh")) {
             assertTrue(Files.isExecutable(DEPLOY.resolve(f)), f);
         }

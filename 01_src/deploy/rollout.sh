@@ -211,7 +211,7 @@ rollout_node() {
   echo "== 노드 $id: $IMAGE"
   put_on "$id" "$NODE_DIR" "$HERE/node/compose.yaml" "$HERE/node/node.env.example" "$HERE/node/drain.sh" \
     "$HERE/backup.sh" "$HERE/switch_db.sh" "$HERE/backup_lib.sh" "$HERE/restore.sh" "$HERE/node/backup.env.example" \
-    "$HERE/node/secure_node.sh"
+    "$HERE/node/secure_node.sh" "$HERE/node/rollback.sh"
   local NID="$id" SKIP="${SKIP_PULL:-}" PRUNE="" NO_DRAIN="${NO_DRAIN:-}" DT SECURE_ARG=""
   [ -z "$LOCAL_ROOT" ] && PRUNE=1
   [ -n "$LOCAL_ROOT" ] && SECURE_ARG=--local
