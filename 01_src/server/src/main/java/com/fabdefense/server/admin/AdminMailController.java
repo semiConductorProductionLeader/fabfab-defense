@@ -17,13 +17,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 운영자 우편 (구현사항 179 §3): POST 보내기, DELETE 지우기, GET 최근 100통.
+ * 운영자 우편 (구현사항 179 §3): POST 보내기, DELETE 지우기, PATCH 기한 바꾸기 (바뀜 2), GET 최근 100통.
  * 보호는 AdminGuard (258 §3-2): 토큰 설정이 비면 404, 루프백 또는 관리 포트 + X-Admin-Token (틀리면 403).
  */
 @RestController
@@ -102,6 +103,45 @@ public class AdminMailController {
         }
         log.info("admin mail m{} deleted", n);
         return ResponseEntity.ok(Map.of("deleted", "m" + n));
+    }
+
+    /**
+     * 기한 바꾸기 {days}: 지금부터 days일 뒤 (0 = 기한 없음). 이미 지난 우편은 404 — 지난 우편의 받기 기록은
+     * 지워지므로 다시 살리면 두 번 받을 수 있다 (179 §3 바뀜 2). 그때는 새로 보낸다.
+     */
+    @PatchMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> expires(HttpServletRequest req, @PathVariable String id) {
+        ResponseEntity<Map<String, Object>> denied = guard.deny(req);
+        if (denied != null) {
+            return denied;
+        }
+        AdminActions.note(req, "mail.expires", id, "");
+        long n;
+        try {
+            n = Long.parseLong(id.startsWith("m") ? id.substring(1) : id);
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "id"));
+        }
+        long days;
+        try {
+            String body = readCapped(req);
+            if (body == null) {
+                return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(Map.of("error", "body too large"));
+            }
+            days = MailAdmin.parseDays(body);
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "body"));
+        } catch (MailAdmin.Invalid e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+        AdminActions.note(req, "mail.expires", "m" + n, "days=" + days);
+        long now = nowMs.getAsLong() / 1000;
+        long expires = days == 0 ? 0 : now + days * 86400;
+        if (!store.updateMailExpires(n, expires, now)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "no such mail or already expired"));
+        }
+        log.info("admin mail m{} expires → {}", n, expires);
+        return ResponseEntity.ok(Map.of("id", "m" + n, "expires", expires));
     }
 
     @GetMapping

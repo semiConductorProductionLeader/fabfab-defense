@@ -127,7 +127,7 @@ class JdbcAccountStoreTest {
         assertEquals("B", store.purchaseAccount("google:x"));
     }
 
-    /** 179 §3: 우편 표 — 모두·계정 앞, 기한, 지우기, 최근 목록 */
+    /** 179 §3: 우편 표 — 모두·계정 앞, 기한, 기한 바꾸기, 지우기, 최근 목록 */
     @Test
     void mailsAreStoredPerTargetAndExpire() {
         long a = store.addMail(null, "{\"ko\":\"t\"}", "{\"ko\":\"b\"}", "[]", 100, 0);
@@ -143,6 +143,13 @@ class JdbcAccountStoreTest {
         assertEquals(500, m.expires());
         assertTrue(m.items().contains("gold"));
         assertEquals(List.of(c, b, a), store.recentMails(10).stream().map(x -> x.id()).toList(), "새것부터");
+        assertTrue(store.updateMailExpires(b, 0, 200), "기한 바꾸기 (179 §3 바뀜 2)");
+        assertEquals(List.of(a, b), store.mailsFor("ACC1", 500).stream().map(x -> x.id()).sorted().toList(), "기한 없앰");
+        assertTrue(store.updateMailExpires(b, 300, 200));
+        assertEquals(List.of(a), store.mailsFor("ACC1", 300).stream().map(x -> x.id()).toList());
+        assertFalse(store.updateMailExpires(b, 0, 300), "지난 우편은 살리지 않음");
+        assertEquals(300, store.recentMails(10).stream().filter(x -> x.id() == b).findFirst().orElseThrow().expires());
+        assertFalse(store.updateMailExpires(999, 0, 0));
         assertTrue(store.deleteMail(a));
         assertFalse(store.deleteMail(a));
         assertEquals(List.of(), store.mailsFor("ACC3", 200));

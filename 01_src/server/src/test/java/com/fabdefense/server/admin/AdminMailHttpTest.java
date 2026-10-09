@@ -37,5 +37,12 @@ class AdminMailHttpTest {
         assertEquals(200, r.statusCode(), r.body());
         assertTrue(r.body().contains("\"id\":\"m"), r.body());
         assertEquals(400, post("it-token", "{\"to\":\"*\"}").statusCode());
+        String id = r.body().replaceAll(".*\"id\":\"(m\\d+)\".*", "$1");
+        HttpRequest patch = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/admin/mail/" + id))
+                .header("Content-Type", "application/json").header(AdminMailController.HEADER, "it-token")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"days\":0}")).build();
+        HttpResponse<String> p = HttpClient.newHttpClient().send(patch, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, p.statusCode(), p.body());
+        assertTrue(p.body().contains("\"expires\":0"), p.body());
     }
 }

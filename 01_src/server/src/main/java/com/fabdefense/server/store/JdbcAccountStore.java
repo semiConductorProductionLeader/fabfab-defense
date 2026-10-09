@@ -319,6 +319,12 @@ public final class JdbcAccountStore implements AccountStore {
     }
 
     @Override
+    public boolean updateMailExpires(long id, long expires, long now) {
+        return jdbc.update("UPDATE mails SET expires = ? WHERE id = ? AND (expires = 0 OR expires > ?)",
+                expires, id, now) > 0;
+    }
+
+    @Override
     public List<StoredMail> recentMails(int limit) {
         return jdbc.query(MAIL_COLS + "ORDER BY id DESC LIMIT ?", JdbcAccountStore::mailRow, limit);
     }

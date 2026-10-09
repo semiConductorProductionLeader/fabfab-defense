@@ -700,13 +700,16 @@
         var to = m.to === "*" ? el("span", { cls: "pill all", text: "모두" }) : el("span", { cls: "pill", text: "계정 " + m.to });
         var del = el("button", { type: "button", cls: "danger small", text: "지우기" });
         del.addEventListener("click", function () { remove(m.id, del); });
+        var exp = el("button", { type: "button", cls: "small", text: "기한" });
+        exp.addEventListener("click", function () { changeExpiry(m.id, exp); });
+        var gone = m.expires && m.expires * 1000 <= Date.now();
         list.appendChild(el("div", { cls: "mail" }, [
           el("div", { cls: "body" }, [
             el("div", { cls: "title" }, [to, el("span", { cls: "muted", text: m.id + " · " }), t]),
             el("div", { text: itemLine }),
-            el("div", { cls: "meta", text: "보냄 " + when(m.at) + " · " + (m.expires ? "기한 " + when(m.expires) : "기한 없음") })
+            el("div", { cls: "meta", text: "보냄 " + when(m.at) + " · " + (m.expires ? (gone ? "기한 지남 " : "기한 ") + when(m.expires) : "기한 없음") })
           ]),
-          del
+          el("div", { cls: "actions" }, gone ? [del] : [exp, del])
         ]));
       });
     });
@@ -717,6 +720,19 @@
     btn.disabled = true;
     api("DELETE", "/admin/mail/" + encodeURIComponent(id)).then(function (r) {
       if (!r.ok) { btn.disabled = false; setText("e-list", id + " 지우기 실패 — " + errText(r)); return; }
+      loadList();
+    });
+  }
+
+  // 기한 바꾸기 (179 §3 바뀜 2): 지금부터 며칠 뒤, 0 = 기한 없음. 이미 지난 우편은 버튼이 없다 (서버도 404 — 받기 기록이 지워져 두 번 받을 수 있어서)
+  function changeExpiry(id, btn) {
+    var v = prompt(id + " 기한을 지금부터 며칠 뒤로 바꿀까요? (0 = 기한 없음, 최대 365)", "7");
+    if (v === null) return;
+    var days = Number(String(v).trim());
+    if (!/^\d+$/.test(String(v).trim()) || days > 365) { setText("e-list", "기한은 0~365 사이 정수"); return; }
+    btn.disabled = true;
+    api("PATCH", "/admin/mail/" + encodeURIComponent(id), { days: days }).then(function (r) {
+      if (!r.ok) { btn.disabled = false; setText("e-list", id + " 기한 바꾸기 실패 — " + errText(r)); return; }
       loadList();
     });
   }

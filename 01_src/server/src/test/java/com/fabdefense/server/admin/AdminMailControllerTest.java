@@ -120,6 +120,29 @@ class AdminMailControllerTest {
         assertEquals(List.of(), store.mailsFor("ACC1", NOW_MS / 1000));
     }
 
+    /** 179 §3 바뀜 2: 기한 바꾸기 — 지금부터 days일, 0 = 없음, 지난 우편은 살리지 않음 (받기 기록이 지워져 두 번 받음) */
+    @Test
+    void changesExpiry() {
+        String id = (String) ctl.send(req("127.0.0.1", TOKEN, OK_BODY)).getBody().get("id");
+        var r = ctl.expires(req("127.0.0.1", TOKEN, "{\"days\":30}"), id);
+        assertEquals(200, r.getStatusCode().value());
+        assertEquals(NOW_MS / 1000 + 30 * 86400, store.mailsFor("ACC1", NOW_MS / 1000).get(0).expires());
+        assertEquals(200, ctl.expires(req("127.0.0.1", TOKEN, "{\"days\":0}"), id).getStatusCode().value());
+        assertEquals(0, store.mailsFor("ACC1", NOW_MS / 1000).get(0).expires());
+        long later = NOW_MS / 1000 + 400L * 86400;
+        assertEquals(1, store.mailsFor("ACC1", later).size(), "기한 없음이면 오래 뒤에도 보임");
+        for (String bad : List.of("{\"days\":-1}", "{\"days\":366}", "{\"days\":1.5}", "{}", "nope")) {
+            assertEquals(400, ctl.expires(req("127.0.0.1", TOKEN, bad), id).getStatusCode().value(), bad);
+        }
+        assertEquals(404, ctl.expires(req("127.0.0.1", TOKEN, "{\"days\":1}"), "m999").getStatusCode().value());
+        assertEquals(400, ctl.expires(req("127.0.0.1", TOKEN, "{\"days\":1}"), "mx").getStatusCode().value());
+        assertEquals(403, ctl.expires(req("203.0.113.5", TOKEN, "{\"days\":1}"), id).getStatusCode().value());
+        assertEquals(0, store.mailsFor("ACC1", NOW_MS / 1000).get(0).expires(), "거절된 요청은 바꾸지 않음");
+        long old = store.addMail(null, "{}", "{}", "[]", NOW_MS / 1000 - 100, NOW_MS / 1000 - 1);
+        assertEquals(404, ctl.expires(req("127.0.0.1", TOKEN, "{\"days\":7}"), "m" + old).getStatusCode().value(), "지난 우편");
+        assertEquals(1, store.mailsFor("ACC1", NOW_MS / 1000).size());
+    }
+
     /** 최종 리뷰 I-1: 큰 몸은 읽지 않고 거절 */
     @Test
     void rejectsOversizedBody() {

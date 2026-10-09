@@ -239,6 +239,18 @@ public class MemoryAccountStore implements AccountStore {
     }
 
     @Override
+    public synchronized boolean updateMailExpires(long id, long expires, long now) {
+        for (int i = 0; i < mails.size(); i++) {
+            StoredMail m = mails.get(i);
+            if (m.id() == id && (m.expires() == 0 || m.expires() > now)) {
+                mails.set(i, new StoredMail(m.id(), m.target(), m.title(), m.body(), m.items(), m.at(), expires));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public synchronized List<StoredMail> recentMails(int limit) {
         return mails.reversed().stream().limit(limit).toList();
     }

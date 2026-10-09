@@ -45,6 +45,21 @@ public final class MailAdmin {
     private MailAdmin() {
     }
 
+    /** 기한 바꾸기 몸 {days: 0..365} (179 §3 바뀜 2). 0 = 기한 없음 */
+    public static long parseDays(String raw) throws Invalid {
+        JsonNode b;
+        try {
+            b = JSON.readTree(raw);
+        } catch (RuntimeException e) {
+            throw new Invalid("json");
+        }
+        JsonNode days = b == null || !b.isObject() ? null : b.get("days");
+        if (days == null || !days.isIntegralNumber() || days.asLong() < 0 || days.asLong() > MAX_DAYS) {
+            throw new Invalid("days");
+        }
+        return days.asLong();
+    }
+
     public static Mail parse(String raw, MetaData d, Predicate<String> accountExists) throws Invalid {
         JsonNode b;
         try {
