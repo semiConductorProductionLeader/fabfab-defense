@@ -313,9 +313,9 @@ public final class Economy {
         };
     }
 
-    /** 게임 안 우편 + DB 우편(모두·이 계정 앞, 기한이 남은 것), 179 §1·3 */
+    /** DB 우편(모두·이 계정 앞, 기한이 남은 것), 179 §1·3 — 게임 안 우편(mail.json)은 2026-10-09에 뺐다, 운영자 우편만 */
     private List<JsonNode> mails(String account, long now) {
-        List<JsonNode> out = new ArrayList<>(data.gameMails());
+        List<JsonNode> out = new ArrayList<>();
         for (AccountStore.StoredMail sm : store.mailsFor(account, now)) {
             ObjectNode m = JSON.createObjectNode();
             m.put("id", "m" + sm.id());

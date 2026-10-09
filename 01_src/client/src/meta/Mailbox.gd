@@ -4,15 +4,8 @@ extends RefCounted
 ## 우편: {id, title: {ko,en,ja}, body, items: [항목], at, expires (0 = 기한 없음)}
 
 const MAX := 100
-const GAME_MAIL_PATH := "res://data/mail.json"
-
-
-## 게임 안 우편 (data/mail.json). 판 데이터 해시에는 들지 않는다 (179 §1)
-static func game_mails() -> Array:
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(GAME_MAIL_PATH))
-	if not (d is Dictionary) or not (d.get("mails") is Array):
-		return []
-	return DataFiles.to_ints(d["mails"])
+## 우편은 서버(운영자 우편, DB)에서만 온다 — 게임 안 우편(data/mail.json)은 2026-10-09에 뺐다 (179 §1 바뀜).
+## 서버가 없을 때(가짜 매칭·테스트)는 빈 함이다.
 
 
 ## 기기 언어의 글. 없으면 en, 그다음 ko ("en_US" 같은 지역 붙은 이름도 앞 두 글자로)

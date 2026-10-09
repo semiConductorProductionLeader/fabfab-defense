@@ -1673,7 +1673,7 @@ class EconomyTest {
     }
 
     @Test
-    void mailListMergesGameAndStoredMailsForAccount() {
+    void mailListStoredMailsForAccount() {
         long sec = now / 1000;
         store.addMail(null, "{\"ko\":\"모두\"}", "{\"ko\":\"b\"}", "[]", sec - 10, 0);
         long mine = store.addMail("A", "{\"ko\":\"나\"}", "{\"ko\":\"b\"}", "[]", sec - 5, sec + 86400);
@@ -1683,19 +1683,21 @@ class EconomyTest {
         long rev = storedRev("A");
         Map<String, Object> r = send("A", "{'id':2,'op':'mail_list'}");
         assertEquals(true, r.get("ok"));
-        assertEquals(List.of("m" + mine, "m1", "welcome"), mailIds(r), "새것부터, 남의 것·기한 지난 것 빼고");
+        assertEquals(List.of("m" + mine, "m1"), mailIds(r), "새것부터, 남의 것·기한 지난 것 빼고 (게임 안 우편은 없다)");
         assertEquals(rev, storedRev("A"), "목록은 프로필을 바꾸지 않는다");
     }
 
     @Test
     @SuppressWarnings("unchecked")
     void mailClaimGrantsOnceAndRecords() {
-        Map<String, Object> r = send("A", "{'id':1,'op':'mail_claim','mail':'welcome'}");
+        long id = store.addMail(null, "{\"ko\":\"환영\"}", "{\"ko\":\"b\"}",
+                "[{\"kind\":\"gold\",\"min\":1000,\"max\":1000}]", now / 1000, 0);
+        Map<String, Object> r = send("A", "{'id':1,'op':'mail_claim','mail':'m" + id + "'}");
         assertEquals(true, r.get("ok"));
         assertEquals(List.of(Map.of("kind", "gold", "amount", 1000L)), r.get("items"));
         assertEquals(1500L, gold(r));
-        assertEquals(List.of("welcome"), data(r).get("mail_claimed"));
-        assertEquals("DENIED", send("A", "{'id':2,'op':'mail_claim','mail':'welcome'}").get("code"), "두 번은 안 된다");
+        assertEquals(List.of("m" + id), data(r).get("mail_claimed"));
+        assertEquals("DENIED", send("A", "{'id':2,'op':'mail_claim','mail':'m" + id + "'}").get("code"), "두 번은 안 된다");
         assertEquals(List.of(), mailIds(send("A", "{'id':3,'op':'mail_list'}")));
         assertEquals("DENIED", send("A", "{'id':4,'op':'mail_claim','mail':'*'}").get("code"), "받을 것이 없다");
     }
@@ -1711,8 +1713,7 @@ class EconomyTest {
         Map<String, Object> r = send("A", "{'id':1,'op':'mail_claim','mail':'*'}");
         assertEquals(true, r.get("ok"));
         assertEquals(150L, data(r).get("diamonds"));
-        assertEquals(List.of("m" + id, "welcome"), ((List<String>) data(r).get("mail_claimed")).stream().sorted().toList(),
-                "기한 지난 우편은 받지 않는다");
+        assertEquals(List.of("m" + id), data(r).get("mail_claimed"), "기한 지난 우편은 받지 않는다");
         assertEquals("DENIED", send("B", "{'id':1,'op':'mail_claim','mail':'m" + id + "'}").get("code"),
                 "남의 우편");
     }
