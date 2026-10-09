@@ -39,6 +39,13 @@ func _app(guide_done: bool) -> LobbyScreen:
 	return app.show_lobby()
 
 
+## 운영자 환영 우편처럼 생긴 우편 한 통을 (서버 없이) 목록에 넣는다 — 서버 mail_list 답과 같은 모양
+func _welcome() -> void:
+	app.ctx.mails = [{"id": "m1", "title": {"ko": "반짝 팹에 오신 것을 환영해요!"}, "body": {"ko": "작은 선물이에요."},
+		"items": [{"kind": "gold", "min": 1000, "max": 1000}], "at": app.ctx.now(), "expires": 0}]
+	app.ctx.mail_changed.emit()
+
+
 func _texts(n: Node) -> Array[String]:
 	var out: Array[String] = []
 	for c in n.find_children("*", "Label", true, false):
@@ -54,7 +61,9 @@ func test_battle_buttons_and_badge() -> void:
 	assert_not_null(b.notes_button)
 	assert_lt(b.mail_button.position.y, b.notes_button.position.y, "세로로")
 	assert_lt(b.mail_button.position.x + b.mail_button.size.x, b.hero.position.x + 1, "공장 그림 왼쪽")
-	assert_true(b.mail_badge.visible, "환영 우편 1통")
+	assert_false(b.mail_badge.visible, "서버 없음 = 우편 없음 (게임 안 우편은 2026-10-09에 뺐다)")
+	_welcome()
+	assert_true(b.mail_badge.visible, "운영자 환영 우편 1통")
 	assert_eq(b.mail_badge_label.text, "1")
 	b.set_mail_count(120)
 	assert_eq(b.mail_badge_label.text, "99+")
@@ -67,6 +76,7 @@ func test_mail_overlay_claim() -> void:
 	var l := _app(true)
 	l.patch_notes.close()
 	l.battle_tab.mail_button.pressed.emit()
+	_welcome()  # 열면 refresh_mail로 비우므로(서버 없음) 그 뒤에 넣는다
 	var m := l.mail_overlay
 	assert_true(m.visible)
 	assert_eq(m.title_label.text, "메시지 함")

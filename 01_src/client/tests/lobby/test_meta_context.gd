@@ -987,27 +987,19 @@ func test_server_claim_tutorial() -> void:
 	assert_eq(_last(conns)["op"], "tutorial_reward")
 
 
-## 179 §4: 로컬 메시지 함 = 게임 안 우편
-func test_local_mail_refresh_and_claim() -> void:
+## 179 §4 바뀜 (2026-10-09): 서버가 없으면 메시지 함은 비어 있다 (우편은 서버 운영자 우편뿐)
+func test_local_mail_is_empty() -> void:
 	var c := _ctx()
 	var seen := [0]
 	c.mail_changed.connect(func() -> void: seen[0] += 1)
 	c.refresh_mail()
 	assert_eq(seen[0], 1)
-	assert_eq(c.mails.map(func(m: Dictionary) -> String: return m["id"]), ["welcome"])
+	assert_eq(c.mails, [])
 	var got := []
-	c.claim_mail("welcome", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
-	assert_true(got[0][0])
-	assert_eq(got[0][1]["items"], [{"kind": "gold", "amount": 1000}])
-	assert_eq(c.profile.gold, 1500)
-	assert_eq(c.mails, [], "받은 우편은 사라진다")
-	assert_eq(seen[0], 2)
-	var again := MetaContext.new()
-	again.setup(LocalMetaStore.new(PATH), func() -> int: return E, RandomNumberGenerator.new())
-	assert_eq(again.profile.mail_claimed, ["welcome"], "저장된다")
 	c.claim_mail("*", func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
-	assert_false(got[1][0], "받을 것이 없으면 실패")
-	assert_eq(got[1][1]["code"], "DENIED")
+	assert_false(got[0][0], "받을 것이 없으면 실패")
+	assert_eq(got[0][1]["code"], "DENIED")
+	assert_eq(c.profile.gold, 500, "재화 그대로")
 
 
 ## 179 §3·4: 서버 요청 모양. 받기 성공이면 그 우편을 목록에서 뺀다

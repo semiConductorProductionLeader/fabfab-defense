@@ -101,21 +101,10 @@ func test_profile_round_trip() -> void:
 	assert_eq(Profile.from_dict({"mail_claimed": ["a", 3, null]}, meta).mail_claimed, ["a"], "글자만")
 
 
-## 179 §1: 게임 안 우편 — 환영 우편 (골드 1000, 기한 없음), 3개 언어
-func test_game_mail_file() -> void:
-	var mails := Mailbox.game_mails()
-	assert_gt(mails.size(), 0)
-	var ids := {}
-	for m in mails:
-		assert_false(ids.has(m["id"]), "id 겹침 없음")
-		ids[m["id"]] = true
-		for k in ["title", "body"]:
-			for loc in ["ko", "en", "ja"]:
-				assert_ne(str(m[k].get(loc, "")), "", "%s %s %s" % [m["id"], k, loc])
-		assert_true(m["at"] is int and m["expires"] is int)
-	var w: Dictionary = mails.filter(func(m: Dictionary) -> bool: return m["id"] == "welcome")[0]
-	assert_eq(w["items"], [{"kind": "gold", "min": 1000, "max": 1000}])
-	assert_eq(w["expires"], 0)
+## 179 §1 바뀜 (2026-10-09): 게임 안 우편 파일은 없다 — 우편은 서버(운영자 우편)에서만
+func test_no_game_mail_file() -> void:
+	assert_false(FileAccess.file_exists("res://data/mail.json"))
+	assert_false("game_mails" in Mailbox, "게임 안 우편 읽기는 없다")
 
 
 ## 179 §4: 패치노트 파일 — 새것이 맨 앞, 3개 언어 줄 수 같음
@@ -132,7 +121,6 @@ func test_patch_notes_file() -> void:
 			assert_eq(n["lines"][loc].size(), k, "%s %s" % [n["version"], loc])
 
 
-## 우편·패치노트는 판 데이터 해시에 들지 않는다 (179 §1)
+## 패치노트는 판 데이터 해시에 들지 않는다 (179 §1)
 func test_not_in_data_hash_files() -> void:
-	assert_false(DataFiles.FILES.values().has("mail.json"))
 	assert_false(DataFiles.FILES.values().has("patch_notes.json"))

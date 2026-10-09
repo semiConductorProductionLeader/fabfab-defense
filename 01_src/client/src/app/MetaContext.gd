@@ -413,7 +413,7 @@ func claim_attendance(cb: Callable) -> void:
 	_local_done(ok, {"items": items}, cb)
 
 
-## 메시지 함 새로 받기 (179 §4). 서버면 mail_list, 아니면 게임 안 우편
+## 메시지 함 새로 받기 (179 §4). 서버면 mail_list, 아니면 빈 함 (우편은 서버에만 있다)
 func refresh_mail() -> void:
 	if server != null:
 		_request("mail_list", {}, func(ok: bool, m: Dictionary) -> void:
@@ -421,7 +421,7 @@ func refresh_mail() -> void:
 				mails = m["mails"]
 				mail_changed.emit())
 		return
-	mails = Mailbox.visible(profile, Mailbox.game_mails(), now())
+	mails = []
 	mail_changed.emit()
 
 
@@ -434,10 +434,10 @@ func claim_mail(id: String, cb: Callable) -> void:
 				mail_changed.emit()
 			_reply(cb, ok, m))
 		return
-	var game := Mailbox.game_mails()
-	var res := Mailbox.claim(profile, meta, defs, game, id, now(), rng)
+	# 서버가 없으면 지금 들고 있는 목록(테스트가 넣은 것)에서만 받는다
+	var res := Mailbox.claim(profile, meta, defs, mails, id, now(), rng)
 	if res["ok"]:
-		mails = Mailbox.visible(profile, game, now())
+		mails = Mailbox.visible(profile, mails, now())
 		mail_changed.emit()
 	_local_done(res["ok"], {"items": res["items"]}, cb)
 

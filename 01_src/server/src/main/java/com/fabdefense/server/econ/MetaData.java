@@ -28,8 +28,6 @@ public final class MetaData {
     private final Map<Integer, List<Unit>> unitsByGrade = new HashMap<>();
     private final int freeMaxSpeed;
     private final int passMaxSpeed;
-    /** 게임 안 우편 (data/mail.json, 179 §1). 파일이 없으면 빈 목록 */
-    private final List<JsonNode> gameMails = new ArrayList<>();
     /** 웨이브 수·보스 웨이브·한 배속의 턴당 틱 (rules.json) */
     private final int waveCount;
     private final List<Integer> bossWaves = new ArrayList<>();
@@ -104,21 +102,11 @@ public final class MetaData {
             d.loadWaves(read(waves), rules);
         }
         d.nicknames = new Nicknames(read(dir.resolve("nickname_words.json")));
-        Path mail = dir.resolve("mail.json");
-        if (Files.exists(mail)) {
-            for (JsonNode m : read(mail).get("mails")) {
-                d.gameMails.add(m);
-            }
-        }
         return d;
     }
 
     public Nicknames nicknames() {
         return nicknames;
-    }
-
-    public List<JsonNode> gameMails() {
-        return List.copyOf(gameMails);
     }
 
     private static JsonNode read(Path p) {
