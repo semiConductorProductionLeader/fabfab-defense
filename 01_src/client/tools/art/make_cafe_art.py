@@ -3,6 +3,7 @@
 
   python3 tools/art/make_cafe_art.py                 → 01_src/store/cafe/ 에 기본 크기들
   python3 tools/art/make_cafe_art.py 1080x300 ...    → 그 크기들만 (카페 꾸미기 화면이 권장 크기를 알려 주면)
+  python3 tools/art/make_cafe_art.py press           → 01_src/store/press/ 에 프레스킷 로고 (319 바뀜 2)
 
 - 아이콘: 스토어 아이콘과 같은 것 (정사각 512).
 - 배너: 도트를 정수 배(3·2·1)로 키운 타이틀 배경 + 가운데 로고. 로고가 들어가는 가장 큰 배율에서 위아래(엠블럼 위 글자) → 옆으로(엠블럼 | 글자) → 글자만 차례로 고른다.
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_store_art import BG_DIM, UI, icon, scene  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[3] / "store" / "cafe"
+PRESS = OUT.parent / "press"
 ## 기본으로 만드는 배너 (이름, 크기). 카페가 요구하는 크기가 다르면 인자로 다시 만든다
 DEFAULTS = [("banner_wide", (1600, 400)), ("banner_cover", (1280, 720)), ("banner_feature", (1024, 500))]
 ## scene()이 줄 수 있는 원본 크기 (하늘+마을 360×640을 세 장 이은 띠, 아래끝 TOWN_BOTTOM=380)
@@ -56,8 +58,29 @@ def _draw(w, h, bw, bh, scale, shape, cw, ch, em, word, overlap, gap):
     return img.resize((bw * scale, bh * scale), Image.NEAREST).crop((0, 0, w, h)).convert("RGB")
 
 
+def press_logos(scale=4):
+    """프레스킷 로고 (319 바뀜 2): 엠블럼만, 언어별 엠블럼+글자(위아래). 투명 배경, 도트를 정수 배로 키운다"""
+    PRESS.mkdir(parents=True, exist_ok=True)
+    em = Image.open(UI / "logo_emblem.png").convert("RGBA")
+    em = em.crop(em.getbbox())
+    big = lambda im: im.resize((im.width * scale, im.height * scale), Image.NEAREST)
+    big(em).save(PRESS / "logo_emblem.png")
+    for lang in ("ko", "en", "ja"):
+        word = Image.open(UI / ("logo_word_%s.png" % lang)).convert("RGBA")
+        word = word.crop(word.getbbox())
+        overlap = 10
+        img = Image.new("RGBA", (max(em.width, word.width), em.height + word.height - overlap))
+        img.alpha_composite(em, ((img.width - em.width) // 2, 0))
+        img.alpha_composite(word, ((img.width - word.width) // 2, em.height - overlap))
+        big(img).save(PRESS / ("logo_%s.png" % lang))
+        print("→", PRESS / ("logo_%s.png" % lang))
+
+
 def main(args):
     OUT.mkdir(parents=True, exist_ok=True)
+    if args == ["press"]:
+        press_logos()
+        return
     if args:
         todo = [("banner_%s" % a, tuple(int(v) for v in a.lower().split("x"))) for a in args]
     else:

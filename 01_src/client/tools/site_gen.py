@@ -4,8 +4,8 @@
     python3 tools/site_gen.py <출력 폴더>
 
 읽는 것: data/{units,skills,recipes,patch_notes}.json, assets/i18n/strings.csv, assets/sprites/units/**,
-../store/site/{strings.json,site.css}. 쓰는 것: 언어별(ko=뿌리, en/, ja/) 랜딩·updates·units·about, site.css,
-sitemap.xml, img/units/<id>.png. 이미 있는 다른 파일(약관·img/)은 건드리지 않는다.
+../store/site/{strings.json,site.css}, ../store/press/logo_*.png. 쓰는 것: 언어별(ko=뿌리, en/, ja/) 랜딩·updates·units·about·press,
+site.css, sitemap.xml, img/units/<id>.png, img/press/logo_*.png, img/presskit.zip. 이미 있는 다른 파일(약관·img/)은 건드리지 않는다.
 스킬 글은 게임 LobbyModel.skill_trigger_text·skill_desc_text와 같은 공식(강화 보너스 0).
 """
 import csv
@@ -14,12 +14,15 @@ import json
 import os
 import shutil
 import sys
+import zipfile
 
 CLIENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(CLIENT, "data")
 STRINGS_CSV = os.path.join(CLIENT, "assets", "i18n", "strings.csv")
 SPRITES = os.path.join(CLIENT, "assets", "sprites", "units")
-SITE_SRC = os.path.join(os.path.dirname(CLIENT), "store", "site")
+STORE = os.path.join(os.path.dirname(CLIENT), "store")
+SITE_SRC = os.path.join(STORE, "site")
+PRESS_SRC = os.path.join(STORE, "press")   # 프레스킷 로고 (tools/art/make_cafe_art.py press, 319 바뀜 2)
 
 LANGS = ["ko", "en", "ja"]
 BASE_URL = "https://factoryjamgames.com"
@@ -33,7 +36,9 @@ EFFECT_KEYS = ["SKILL_E_BURST", "SKILL_E_CRIT", "SKILL_E_AOE", "SKILL_E_HASTE", 
 E_CRIT, E_HASTE, E_BUFF, E_SLOW, E_STUN, E_VULN, E_BURN = 1, 3, 5, 6, 7, 11, 12
 T_ON_ATTACK, T_EVERY_N, T_PERIODIC, T_ON_KILL = 0, 1, 2, 3
 # 장 이름 → 언어별 경로 조각. 뿌리(ko)는 빈 접두사
-PAGES = ["", "updates", "units", "about"]
+PAGES = ["", "updates", "units", "about", "press"]
+SHOTS = ["01_title", "02_coop", "03_match", "04_unit", "05_shop"]
+PRESS_LOGOS = ["logo_emblem.png", "logo_ko.png", "logo_en.png", "logo_ja.png"]
 LEGAL = ["privacy", "terms", "refund", "delete", "coupon"]
 
 
@@ -252,6 +257,7 @@ def cafe(lang, site):
 def footer(lang, site, root):
     t = site[lang]
     links = " ·\n      ".join('<a href="%s%s/">%s</a>' % (root, p, esc(label)) for p, label in zip(LEGAL, t["footer_legal"]))
+    links += ' ·\n      <a href="%s%spress/">%s</a>' % (root, prefix(lang), esc(t["nav_press"]))
     c = cafe(lang, site)
     if c:
         links += ' ·\n      <a href="%s" target="_blank" rel="noopener">%s</a>' % (esc(c["url"]), esc(c["label"]))
@@ -287,7 +293,7 @@ def page_home(lang, d):
     for h, p in t["features"]:
         out += '    <div class="feature"><h3>%s</h3><p>%s</p></div>\n' % (esc(fmt(h, c)), esc(fmt(p, c)))
     out += '  </div>\n  <div class="shots">\n'
-    for i, name in enumerate(["01_title", "02_coop", "03_match", "04_unit", "05_shop"], 1):
+    for i, name in enumerate(SHOTS, 1):
         out += '    <img src="%simg/screens/%s/%s.png" alt="%s %d" loading="lazy">\n' % (root, lang, name, esc(t["h1"]), i)
     out += '  </div>\n  <div class="more">\n'
     out += '    <a href="%s%sunits/"><strong>%s</strong><span>%s</span></a>\n' % (root, prefix(lang), esc(t["more_units"]), esc(fmt(t["more_units_sub"], c)))
@@ -420,8 +426,64 @@ def page_about(lang, d):
     c = cafe(lang, site)
     if c:
         out += '  <p><b>%s:</b> <a href="%s" target="_blank" rel="noopener">%s</a></p>\n' % (esc(c["label"]), esc(c["url"]), esc(c["url"].replace("https://", "")))
+    out += '  <p><a href="%s%spress/">%s →</a></p>\n' % (root, prefix(lang), esc(t["press_title"]))
     out += '  </section>\n'
     return out + footer(lang, site, root)
+
+
+def page_press(lang, d):
+    """프레스킷 (319 바뀜 2): 한눈 정보, 소개, 특징, 그림(누르면 원본), 전부 받기(ZIP), 연락처"""
+    site, t, root = d["site"], d["site"][lang], rel_root(lang, "press")
+    c = counts(d)
+    title = "%s — %s" % (t["press_title"], t["site_name"])
+    out = head(lang, "press", title, t["press_desc"], root)
+    out += header(lang, "press", site, root) + stores(lang, site)
+    out += '  <section class="press">\n  <h1>%s</h1>\n  <p class="lead">%s</p>\n' % (esc(t["press_title"]), esc(t["press_lead"]))
+    out += '  <p><a class="store" href="%simg/presskit.zip" download>⬇ %s</a></p>\n' % (root, esc(t["press_download"]))
+    out += '  <h2>%s</h2>\n  <dl class="facts">\n' % esc(t["press_facts_head"])
+    for k, v in t["press_facts"]:
+        out += '    <dt>%s</dt><dd>%s</dd>\n' % (esc(k), esc(fmt(v, c)))
+    out += '    <dt>%s</dt><dd><a href="%s/">%s</a></dd>\n' % (esc(t["press_site"]), BASE_URL, esc(BASE_URL.replace("https://", "")))
+    out += '    <dt>%s</dt><dd><a href="mailto:%s">%s</a></dd>\n' % (esc(t["about_contact"]), esc(site["email"]), esc(site["email"]))
+    cf = cafe(lang, site)
+    if cf:
+        out += '    <dt>%s</dt><dd><a href="%s" target="_blank" rel="noopener">%s</a></dd>\n' % (esc(cf["label"]), esc(cf["url"]), esc(cf["url"].replace("https://", "")))
+    out += '  </dl>\n  <h2>%s</h2>\n' % esc(t["press_about_head"])
+    for p in t["press_about"]:
+        out += '  <p>%s</p>\n' % esc(fmt(p, c))
+    out += '  <h2>%s</h2>\n  <ul>\n' % esc(t["press_features_head"])
+    for h, p in t["features"]:
+        out += '    <li><b>%s</b> — %s</li>\n' % (esc(fmt(h, c)), esc(fmt(p, c)))
+    out += '  </ul>\n  <h2>%s</h2>\n  <div class="press-imgs">\n' % esc(t["press_images_head"])
+    imgs = [("img/press/logo_%s.png" % lang, t["press_logo"]), ("img/press/logo_emblem.png", t["press_emblem"]),
+            ("img/feature_%s.png" % lang, t["press_keyart"]), ("img/icon_512.png", t["press_icon"])]
+    for src, label in imgs:
+        out += '    <a href="%s%s" target="_blank"><img src="%s%s" alt="%s" loading="lazy"><span>%s</span></a>\n' % (
+            root, src, root, src, esc(label), esc(label))
+    out += '  </div>\n  <div class="shots">\n'
+    for i, name in enumerate(SHOTS, 1):
+        out += '    <a href="%simg/screens/%s/%s.png" target="_blank"><img src="%simg/screens/%s/%s.png" alt="%s %d" loading="lazy"></a>\n' % (
+            root, lang, name, root, lang, name, esc(t["h1"]), i)
+    out += '  </div>\n  <p class="lead">%s</p>\n  </section>\n' % esc(t["press_terms"])
+    return out + footer(lang, site, root)
+
+
+def presskit_zip(path):
+    """그림 전부 (로고·대표 그래픽·아이콘·세 언어 스크린샷). 시각을 고정해 내용이 같으면 같은 파일"""
+    files = [(os.path.join(PRESS_SRC, n), "logo/" + n) for n in PRESS_LOGOS]
+    files += [(os.path.join(STORE, "feature_%s.png" % l), "key_art/feature_%s.png" % l) for l in LANGS]
+    files += [(os.path.join(STORE, "icon_512.png"), "icon_512.png")]
+    files += [(os.path.join(STORE, "screens", l, n + ".png"), "screenshots/%s/%s.png" % (l, n)) for l in LANGS for n in SHOTS]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:   # PNG는 이미 압축돼 있다
+        for src, name in files:
+            if not os.path.isfile(src):
+                raise GenError("그림 없음: %s" % src)
+            info = zipfile.ZipInfo("fabfab_defense_presskit/" + name, (2026, 1, 1, 0, 0, 0))
+            info.external_attr = 0o644 << 16
+            with open(src, "rb") as f:
+                z.writestr(info, f.read())
+    return [name for _, name in files]
 
 
 def sitemap():
@@ -442,7 +504,7 @@ def generate(out_dir, d=None):
     """out_dir에 장·CSS·sitemap·그림을 쓴다. 만든 파일 경로 목록을 돌려준다."""
     d = d or load_all()
     made = []
-    builders = {"": page_home, "updates": page_updates, "units": page_units, "about": page_about}
+    builders = {"": page_home, "updates": page_updates, "units": page_units, "about": page_about, "press": page_press}
     for lang in LANGS:
         for page, build in builders.items():
             path = os.path.join(out_dir, prefix(lang), page, "index.html")
@@ -452,6 +514,16 @@ def generate(out_dir, d=None):
     made.append(os.path.join(out_dir, "site.css"))
     write(os.path.join(out_dir, "sitemap.xml"), sitemap())
     made.append(os.path.join(out_dir, "sitemap.xml"))
+    press_dir = os.path.join(out_dir, "img", "press")
+    os.makedirs(press_dir, exist_ok=True)
+    for n in PRESS_LOGOS:
+        src = os.path.join(PRESS_SRC, n)
+        if not os.path.isfile(src):
+            raise GenError("그림 없음: %s (tools/art/make_cafe_art.py press)" % src)
+        shutil.copyfile(src, os.path.join(press_dir, n))
+        made.append(os.path.join(press_dir, n))
+    presskit_zip(os.path.join(out_dir, "img", "presskit.zip"))
+    made.append(os.path.join(out_dir, "img", "presskit.zip"))
     img_dir = os.path.join(out_dir, "img", "units")
     os.makedirs(img_dir, exist_ok=True)
     for u in d["units"]:

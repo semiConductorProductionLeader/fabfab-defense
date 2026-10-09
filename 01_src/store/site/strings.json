@@ -53,6 +53,37 @@
     ],
     "about_contact": "문의",
     "footer_legal": ["개인정보처리방침", "이용약관", "환불 정책", "계정 삭제", "쿠폰"],
+    "nav_press": "보도자료",
+    "press_title": "프레스킷",
+    "press_desc": "팹팹 디펜스 프레스킷 — 게임 정보, 소개 글, 로고·대표 그래픽·스크린샷 내려받기.",
+    "press_lead": "기사·영상·방송에 아래 글과 그림을 자유롭게 써 주세요. 더 필요한 자료나 인터뷰는 이메일로 연락 주세요.",
+    "press_download": "그림 전부 받기 (ZIP)",
+    "press_facts_head": "한눈에 보기",
+    "press_facts": [
+      ["게임", "팹팹 디펜스 (FabFab Defense)"],
+      ["개발", "팩토리잼 — 1인 개발, 대한민국 인천"],
+      ["출시", "2026년 10월 15일 (iOS) · Android 곧 출시"],
+      ["플랫폼", "iPhone · iPad · Android"],
+      ["장르", "실시간 협동 타워 디펜스 (온라인 2인 협동 · 혼자 플레이)"],
+      ["가격", "무료 (인앱 결제, 선택형 보상 광고)"],
+      ["언어", "한국어 · English · 日本語"],
+      ["규모", "유닛 {units}종 · 조합 {recipes}가지 · 50웨이브, 한 판 12~15분"]
+    ],
+    "press_site": "홈페이지",
+    "press_about_head": "게임 소개",
+    "press_about": [
+      "팹팹 디펜스는 광석과 부품이 살아 움직이는 반도체 공장을 무대로, 두 사람이 실시간으로 함께 막는 협동 타워 디펜스입니다. 8자 모양 맵을 반씩 나눠 지키고, 두 갈래 적이 모두 지나가는 가운데 공유 길목에서 서로를 돕습니다.",
+      "처치 보상은 두 사람 모두에게 똑같이 주어져, 막타 경쟁 없이 협동만 남습니다. 랜덤 매칭으로 처음 만난 동료와, 또는 방 코드로 친구와 함께 할 수 있고, 혼자서도 시작할 수 있습니다.",
+      "슬롯으로 구리·실리콘·금 같은 원소 친구를 뽑고, 레시피북대로 조합해 트랜지스터 → CPU → 게이밍 PC까지 키웁니다. 유닛 {units}종, 다섯 등급의 픽셀아트 마스코트가 등장합니다.",
+      "전작 「슬롯: 반도체 디펜스」의 세계와 유닛을 이어받아, 1인 개발 스튜디오 팩토리잼이 기획부터 서버 운영까지 혼자 만들었습니다."
+    ],
+    "press_features_head": "특징",
+    "press_images_head": "그림",
+    "press_logo": "로고",
+    "press_emblem": "엠블럼",
+    "press_keyart": "대표 그래픽",
+    "press_icon": "앱 아이콘",
+    "press_terms": "그림은 원본 크기로 열려요 (누르기). 게임 소개·리뷰·방송 목적이라면 따로 허락 없이 쓰셔도 됩니다.",
     "biz": "팩토리잼 · 대표자 김태우 · 사업자등록번호 777-19-02508 · 통신판매업 신고 제2026-인천연수구-0217호<br>인천광역시 연수구 청학로 24 (우 21902)"
   },
   "en": {
@@ -100,6 +131,37 @@
     ],
     "about_contact": "Contact",
     "footer_legal": ["Privacy Policy", "Terms of Service", "Refund Policy", "Delete Account", "Coupon"],
+    "nav_press": "Press",
+    "press_title": "Press kit",
+    "press_desc": "FabFab Defense press kit — fact sheet, description, logos, key art and screenshots to download.",
+    "press_lead": "Feel free to use the text and images below in articles, videos and streams. For more material or an interview, please email us.",
+    "press_download": "Download all images (ZIP)",
+    "press_facts_head": "Fact sheet",
+    "press_facts": [
+      ["Title", "FabFab Defense (팹팹 디펜스)"],
+      ["Developer", "factoryjam — solo developer, Incheon, Korea"],
+      ["Release", "October 15, 2026 (iOS) · Android coming soon"],
+      ["Platforms", "iPhone · iPad · Android"],
+      ["Genre", "Real-time co-op tower defense (online 2-player co-op · solo)"],
+      ["Price", "Free to play (in-app purchases, optional rewarded ads)"],
+      ["Languages", "English · Korean · Japanese"],
+      ["Content", "{units} units · {recipes} recipes · 50 waves, 12–15 minute runs"]
+    ],
+    "press_site": "Website",
+    "press_about_head": "About the game",
+    "press_about": [
+      "FabFab Defense is a real-time co-op tower defense game for two, set in a semiconductor fab where ores and parts come to life. Players split a figure-8 map, each guarding a half, and help each other in the shared lane where enemies from both loops pass.",
+      "Every kill rewards both players equally, so there is no last-hit racing — only teamwork. Play with a random partner, invite a friend with a room code, or start solo.",
+      "Spin the slot to summon element buddies like Copper, Silicon and Gold, then combine them by recipe into a Transistor → CPU → Gaming PC. {units} pixel-art mascots across five grades.",
+      "Carrying on the world and units of the earlier Slot: Semiconductor Defense, it was made end to end — design to server operations — by factoryjam, a one-person studio."
+    ],
+    "press_features_head": "Features",
+    "press_images_head": "Images",
+    "press_logo": "Logo",
+    "press_emblem": "Emblem",
+    "press_keyart": "Key art",
+    "press_icon": "App icon",
+    "press_terms": "Click an image to open it at full size. You may use these images for coverage, reviews and streams without asking.",
     "biz": "factoryjam · Representative: Taewoo Kim · Business registration no. 777-19-02508 · Mail-order business report no. 2026-Incheon Yeonsu-gu-0217<br>24 Cheonghak-ro, Yeonsu-gu, Incheon 21902, Republic of Korea"
   },
   "ja": {
@@ -147,6 +209,37 @@
     ],
     "about_contact": "お問い合わせ",
     "footer_legal": ["プライバシーポリシー", "利用規約", "返金ポリシー", "アカウント削除", "クーポン"],
+    "nav_press": "プレス",
+    "press_title": "プレスキット",
+    "press_desc": "ファブファブディフェンス プレスキット — ゲーム情報、紹介文、ロゴ・キーアート・スクリーンショットのダウンロード。",
+    "press_lead": "記事・動画・配信で下記の文章と画像を自由にお使いください。追加の素材やインタビューはメールでご連絡ください。",
+    "press_download": "画像をまとめてダウンロード (ZIP)",
+    "press_facts_head": "概要",
+    "press_facts": [
+      ["タイトル", "ファブファブディフェンス (FabFab Defense)"],
+      ["開発", "factoryjam — 個人開発、韓国・仁川"],
+      ["リリース", "2026年10月15日 (iOS) · Android 近日公開"],
+      ["プラットフォーム", "iPhone · iPad · Android"],
+      ["ジャンル", "リアルタイム協力タワーディフェンス (オンライン2人協力 · ソロ)"],
+      ["価格", "基本無料 (アプリ内課金、任意のリワード広告)"],
+      ["言語", "日本語 · English · 한국어"],
+      ["ボリューム", "ユニット{units}種 · レシピ{recipes}種 · 50ウェーブ、1プレイ12〜15分"]
+    ],
+    "press_site": "公式サイト",
+    "press_about_head": "ゲーム紹介",
+    "press_about": [
+      "ファブファブディフェンスは、鉱石と部品が動き出す半導体工場を舞台に、ふたりでリアルタイムに守る協力タワーディフェンスです。8の字マップを半分ずつ守り、両方の敵が通る真ん中の共有ルートで助け合います。",
+      "撃破報酬はふたりとも同じだけ獲得。ラストヒットの奪い合いはなく、協力だけが残ります。ランダムマッチで出会った仲間と、ルームコードで友だちと、ひとりでも始められます。",
+      "スロットで銅・シリコン・金などの元素の仲間を引き、レシピどおりに合成してトランジスタ → CPU → ゲーミングPCへ。ユニット{units}種、5段階のドット絵マスコットが登場します。",
+      "前作「スロット：半導体ディフェンス」の世界とユニットを受け継ぎ、個人開発スタジオ factoryjam が企画からサーバー運営までひとりで作りました。"
+    ],
+    "press_features_head": "特徴",
+    "press_images_head": "画像",
+    "press_logo": "ロゴ",
+    "press_emblem": "エンブレム",
+    "press_keyart": "キーアート",
+    "press_icon": "アプリアイコン",
+    "press_terms": "画像をクリックすると原寸で開きます。紹介・レビュー・配信目的であれば許可なくお使いいただけます。",
     "biz": "factoryjam · 代表者 キム・テウ · 事業者登録番号 777-19-02508 · 通信販売業申告 第2026-仁川延寿区-0217号<br>大韓民国 仁川広域市 延寿区 清鶴路24 (〒21902)"
   }
 }

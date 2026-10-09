@@ -88,13 +88,43 @@ class SiteGenTest(unittest.TestCase):
             for lang in ["en", "ja"]:
                 self.assertNotIn(url, self.read(lang, page), (lang, page))
 
+    # --- 프레스킷 (319 바뀜 2) ---
+    def test_press_page(self):
+        for lang in site_gen.LANGS:
+            h = self.read(lang, "press")
+            t = self.d["site"][lang]
+            self.assertIn('href="%simg/presskit.zip"' % site_gen.rel_root(lang, "press"), h)
+            self.assertEqual(h.count("<dt>"), len(t["press_facts"]) + 2 + (1 if lang == "ko" else 0), "사실 + 홈페이지·연락처 (+ 카페)")
+            self.assertIn("img/press/logo_%s.png" % lang, h)
+            self.assertIn("34", h)
+            for page in site_gen.PAGES:
+                self.assertIn('%spress/">' % site_gen.prefix(lang), self.read(lang, page), "바닥글에 프레스킷")
+
+    def test_presskit_zip(self):
+        import zipfile
+        with zipfile.ZipFile(os.path.join(self.out, "img", "presskit.zip")) as z:
+            names = z.namelist()
+            self.assertIsNone(z.testzip())
+        self.assertEqual(len(names), 4 + 3 + 1 + 15)
+        self.assertIn("fabfab_defense_presskit/logo/logo_ko.png", names)
+        self.assertIn("fabfab_defense_presskit/screenshots/ja/05_shop.png", names)
+        a = os.path.join(self.out, "a.zip")
+        b = os.path.join(self.out, "b.zip")
+        site_gen.presskit_zip(a)
+        site_gen.presskit_zip(b)
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            self.assertEqual(fa.read(), fb.read(), "같은 그림이면 같은 파일 (페이지 저장소에 헛 변경 없음)")
+        os.remove(a)
+        os.remove(b)
+
     def test_no_broken_links(self):
         self.assertEqual(site_check.check(self.out), [])
 
     def test_sitemap(self):
         with open(os.path.join(self.out, "sitemap.xml"), encoding="utf-8") as f:
             s = f.read()
-        self.assertEqual(s.count("<loc>"), 12 + 5)
+        self.assertEqual(s.count("<loc>"), 15 + 5)
+        self.assertIn("<loc>https://factoryjamgames.com/ja/press/</loc>", s)
         self.assertIn("<loc>https://factoryjamgames.com/en/units/</loc>", s)
 
     # --- 업데이트 소식 ---

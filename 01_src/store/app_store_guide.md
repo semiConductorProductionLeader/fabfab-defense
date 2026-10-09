@@ -152,7 +152,7 @@ Contact: rlaxodn5235@gmail.com
 ■ 슬롯으로 뽑고, 레시피로 키우고
 • 슬롯을 돌려 구리·실리콘·금 같은 원소 친구를 뽑아요.
 • 레시피북을 보며 조합하면 트랜지스터 → CPU → 게이밍 PC까지 점점 강해집니다.
-• 등급은 커먼부터 전설까지 다섯 단계, 유닛은 30종이에요.
+• 등급은 커먼부터 전설까지 다섯 단계, 유닛은 34종이에요.
 
 ■ 키우는 재미
 • 유닛을 강화하면 8레벨에 새 스킬이 열리고, 전설 유닛은 16레벨에 각성 스킬까지!
@@ -177,7 +177,7 @@ Contact: rlaxodn5235@gmail.com
 ### 이 버전의 새로운 기능
 팹팹 디펜스가 처음 나왔어요!
 • 랜덤 매칭·방 코드로 친구와 실시간 협동.
-• 혼자 하기, 유닛 30종, 50웨이브와 보스 다섯.
+• 혼자 하기, 유닛 34종, 50웨이브와 보스 다섯.
 • 불편한 점이나 버그는 rlaxodn5235@gmail.com 으로 알려 주세요.
 
 ---
@@ -207,7 +207,7 @@ Defend it together with a friend — or on your own.
 ■ Spin, combine, grow
 • Spin the slot to summon element buddies like Copper, Silicon and Gold.
 • Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
-• 30 units across five grades, from Common to Legendary.
+• 34 units across five grades, from Common to Legendary.
 
 ■ Level up your crew
 • Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
@@ -232,7 +232,7 @@ tower,multiplayer,friends,duo,2player,realtime,strategy,merge,pixel,chip,factory
 ### 이 버전의 새로운 기능
 FabFab Defense is here!
 • Real-time co-op with random matchmaking or room codes for friends.
-• Solo mode, 30 units, 50 waves and five bosses.
+• Solo mode, 34 units, 50 waves and five bosses.
 • Send bugs and feedback to rlaxodn5235@gmail.com.
 
 ---
@@ -262,7 +262,7 @@ FabFab Defense is here!
 ■ スロットで引いて、レシピで育てる
 • スロットを回して、銅・シリコン・金などの元素の仲間を召喚。
 • レシピブックを見ながら合成すると、トランジスタ → CPU → ゲーミングPCへと強くなります。
-• レア度はコモンからレジェンドまで5段階、ユニットは全30種。
+• レア度はコモンからレジェンドまで5段階、ユニットは全34種。
 
 ■ 育てる楽しさ
 • ユニットを強化するとLv8で新スキルが解放。レジェンドはLv16で覚醒スキルも！
@@ -287,7 +287,7 @@ FabFab Defense is here!
 ### 이 버전의 새로운 기능
 ファブファブディフェンス、リリースしました！
 • ランダムマッチ・ルームコードでフレンドとリアルタイム協力。
-• ひとりでモード、ユニット30種、50ウェーブと5体のボス。
+• ひとりでモード、ユニット34種、50ウェーブと5体のボス。
 • 不具合やご意見は rlaxodn5235@gmail.com までお送りください。
 
 ---

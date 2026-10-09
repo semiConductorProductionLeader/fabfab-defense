@@ -23,7 +23,7 @@ Defend it together with a friend — or on your own.
 ■ Spin, combine, grow
 • Spin the slot to summon element buddies like Copper, Silicon and Gold.
 • Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
-• 30 units across five grades, from Common to Legendary.
+• 34 units across five grades, from Common to Legendary.
 
 ■ Level up your crew
 • Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
