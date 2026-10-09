@@ -417,7 +417,7 @@ class DeployFilesTest {
 
     /** 317: README가 여러 노드 공유 상태를 250(남은 일)이 아니라 317(한 것)로 가리킨다 */
     @Test
-    void readmePointsToSharedStateDoc() throws IOException {
+    void readmePointsToSharedStateDoc() throws Exception {
         String readme = read(DEPLOY.resolve("README.md"));
         assertTrue(readme.contains("**317**로 DB에 옮겼다"), "§4 노드 더하기");
         assertTrue(readme.contains("317 뒤에는 노드 둘이 같은 상태를 본다"), "§9 겹치는 동안");
