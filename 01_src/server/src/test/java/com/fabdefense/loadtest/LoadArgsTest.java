@@ -20,6 +20,20 @@ class LoadArgsTest {
         assertNull(a.string("out"));
     }
 
+    /** 207 바뀜 1: DB 길 봇 (기본 끔)·DB 자원 표본 */
+    @Test
+    void metaAndDbStats() {
+        LoadArgs d = LoadArgs.parse(new String[] {"relay", "--url", "u"});
+        assertEquals(0, d.integer("meta-sec"), "기본은 207 §3 그대로");
+        assertNull(d.string("db-stats"));
+        LoadArgs a = LoadArgs.parse(new String[] {"relay", "--url", "u", "--meta-sec", "20", "--db-stats", "db.txt"});
+        assertEquals(20, a.integer("meta-sec"));
+        assertEquals("db.txt", a.string("db-stats"));
+        assertThrows(IllegalArgumentException.class,
+                () -> LoadArgs.parse(new String[] {"verify", "--recording", "r", "--godot", "g", "--client-dir", "c",
+                        "--meta-sec", "1"}), "verify에는 없다");
+    }
+
     @Test
     void listsAndOverrides() {
         LoadArgs a = LoadArgs.parse(new String[] {"relay", "--url", "u", "--pairs", "10,50", "--turns", "200"});

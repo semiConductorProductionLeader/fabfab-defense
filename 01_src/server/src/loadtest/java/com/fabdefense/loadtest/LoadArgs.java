@@ -9,7 +9,9 @@ import java.util.Map;
 public final class LoadArgs {
     private static final Map<String, Map<String, String>> DEFAULTS = Map.of(
             "relay", defaults("url", null, "pairs", "50,100,200", "turns", "600", "ramp", "100",
-                    "rest-sec", "5", "version", "load-test", "out", null, "server-stats", null),
+                    "rest-sec", "5", "version", "load-test", "out", null, "server-stats", null,
+                    // 바뀜 1: 봇마다 메타·텔레메트리·판 결과 (0 = 끔), DB 자원 표본 파일
+                    "meta-sec", "0", "db-stats", null),
             "verify", defaults("recording", null, "godot", null, "client-dir", null, "threads", "1,2,4",
                     "count", "0", "match-minutes", "20", "timeout-ms", "120000", "out", null));
     private static final Map<String, List<String>> REQUIRED = Map.of(
