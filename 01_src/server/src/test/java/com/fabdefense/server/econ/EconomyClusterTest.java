@@ -239,4 +239,108 @@ class EconomyClusterTest {
         assertNull(store.matches.get(id), "다른 노드가 치워도 된다");
         assertEquals("UNKNOWN_MATCH", claimed(n2, c2, "A", id, WIN).get("code"));
     }
+    /** 최종 리뷰 1: 줄 충돌로 다른 노드의 보상을 답한 뒤 그 자리에 보상이 남는다 — 다음 요청은 DB를 안 보고 같은 답 */
+    @Test
+    void elsewhereRewardFillsSeat() {
+        int[] blind = {0};
+        store = new MemoryAccountStore() {
+            @Override
+            public synchronized AccountStore.Audit audit(String matchId, int seat) {
+                if (blind[0] > 0) {
+                    blind[0]--;
+                    return null;
+                }
+                return super.audit(matchId, seat);
+            }
+        };
+        n1 = node("n1", 0);
+        n2 = node("n2", 0);
+        String id = soloOn(n1, c1);
+        Map<String, Object> r = claimed(n1, c1, "A", id, WIN);
+        blind[0] = 1;
+        Map<String, Object> race = claimed(n2, c2, "A", id, WIN);
+        assertEquals(r.get("reward"), race.get("reward"));
+        blind[0] = 1;
+        Map<String, Object> again = claimed(n2, c2, "A", id, WIN);
+        assertEquals(1, blind[0], "자리에 보상이 있어 줄을 다시 읽지 않는다");
+        assertEquals(r.get("reward"), again.get("reward"));
+        assertEquals(gold(race), gold(again));
+    }
+
+    /** 최종 리뷰 2: 보류 줄을 넣으려는데 다른 노드가 이미 지급했다 → 그 보상으로 ok; 지급하려는데 보류 줄이 있다 → HELD */
+    @Test
+    void auditRowConflictAnswersFromRow() {
+        int[] blind = {0};
+        boolean[] flagged = {false};
+        store = new MemoryAccountStore() {
+            @Override
+            public synchronized AccountStore.Audit audit(String matchId, int seat) {
+                if (blind[0] > 0) {
+                    blind[0]--;
+                    return null;
+                }
+                return super.audit(matchId, seat);
+            }
+
+            @Override
+            public synchronized int flagCount(String account) {
+                return flagged[0] ? 1 : 0;
+            }
+        };
+        n1 = node("n1", 0);
+        n2 = node("n2", 0);
+        // 지급 줄이 먼저, 다른 노드는 의심 계정이라 보류하려 한다
+        String id = soloOn(n1, c1);
+        Map<String, Object> r = claimed(n1, c1, "A", id, WIN);
+        assertEquals(true, r.get("ok"));
+        flagged[0] = true;
+        blind[0] = 1;
+        Map<String, Object> held = claimed(n2, c2, "A", id, WIN);
+        assertEquals(true, held.get("ok"), "이미 지급한 줄 → 같은 보상: " + held);
+        assertEquals(r.get("reward"), held.get("reward"));
+        assertEquals(gold(r), gold(held), "지급 없음");
+        assertEquals("done", store.audit(id, 0).status());
+        // 보류 줄이 먼저, 다른 노드는 지급하려 한다
+        String id2 = soloOn(n1, c1);
+        assertEquals("HELD", claimed(n1, c1, "A", id2, WIN).get("code"));
+        flagged[0] = false;
+        blind[0] = 1;
+        Map<String, Object> grant = claimed(n2, c2, "A", id2, WIN);
+        assertEquals("HELD", grant.get("code"), "보류 줄 → HELD (DENIED 아님): " + grant);
+        assertEquals(gold(r), gold(grant), "지급 없음");
+        assertEquals("held", store.audit(id2, 0).status());
+        assertEquals("HELD", claimed(n2, c2, "A", id2, WIN).get("code"), "자리도 보류");
+    }
+
+    /** 최종 리뷰 3: 판 노드가 기록을 쓰기 전에 되살린 협동 판 머리 — 기록이 생기면 다시 읽어 바로 지급 (no_log 보류가 아님) */
+    @Test
+    void lateCoopLogRefreshesLoadedHeader() {
+        MatchLog log = coopOn(n1, "M");
+        MatchBook.Entry early = n2.book().get("M");
+        assertTrue(MatchBook.loaded(early) && early.log == null, "기록 없이 되살림");
+        log.hash(0, 29_999, 1);
+        log.hash(1, 29_999, 1);
+        n1.book().ended("M");
+        n1.book().flushEnded();
+        Map<String, Object> r = claimed(n2, c2, "A", "M", WIN);
+        assertEquals(true, r.get("ok"), "기록을 다시 읽어 지급: " + r);
+        assertEquals("pair_wait", store.audit("M", 0).status());
+        assertNotNull(n2.book().get("M").log);
+    }
+
+    /** 최종 리뷰 8: 보류를 다른 노드의 재생이 풀어 지급 → 보류를 답한 노드도 줄을 다시 봐 같은 보상, profile 사건 */
+    @Test
+    void heldGrantedElsewhereRefreshesSeat() {
+        store.addFlag("A", "test", now);
+        String id = soloOn(n1, c1);
+        assertEquals("HELD", claimed(n1, c1, "A", id, WIN).get("code"));
+        now += Economy.AUDIT_ORPHAN_MS + 1;
+        assertEquals(1, n2.auditTick(), "주인이 오래 안 집은 보류를 n2가 재생");
+        assertEquals("granted", store.audit(id, 0).status());
+        assertTrue(store.nodeEvents.stream().anyMatch(ev -> ev.kind().equals("profile") && ev.account().equals("A")
+                && ev.node().equals("n2")), "n2가 profile 사건을 남긴다: " + store.nodeEvents);
+        Map<String, Object> again = claimed(n1, c1, "A", id, WIN);
+        assertEquals(true, again.get("ok"), "n1 자리의 보류를 줄로 푼다: " + again);
+        assertNotNull(again.get("reward"));
+    }
 }

@@ -533,7 +533,7 @@ public final class Economy {
             return;
         }
         MatchBook.Seat s = e.seats[seat];
-        hydrate(e, seat);
+        hydrate(e, seat, false);
         MetaRules.Reward done;
         boolean held;
         boolean revoked;
@@ -581,6 +581,26 @@ public final class Economy {
 
     /** 요청 하나의 답: 지급했으면 granted, 보류면 held */
     private record Settled(Map<String, Object> reply, MetaRules.Reward granted, boolean held) {
+    }
+
+    /** 317 §4-2: 줄을 넣으려다 다른 노드의 줄과 부딪혔다 — 그 줄대로 자리를 맞추고 그 상태로 답한다 (지급·보류·되돌림) */
+    private Settled settledElsewhere(String account, MetaOp op, MatchBook.Entry e, int seat) {
+        hydrate(e, seat, true);
+        MetaRules.Reward r;
+        boolean held;
+        synchronized (e) {
+            r = e.seats[seat].reward;
+            held = e.seats[seat].held;
+        }
+        log.info("match {} seat {}: audit row already written elsewhere ({})", e.id, seat,
+                r != null ? "granted" : held ? "held" : "revoked");
+        if (r != null) {
+            return new Settled(locked(account, op.id(), p -> Outcome.same(Map.of("reward", r.toMap()))), r, false);
+        }
+        if (held) {
+            return new Settled(locked(account, op.id(), p -> Outcome.fail("HELD")), null, true);
+        }
+        return new Settled(locked(account, op.id(), p -> Outcome.fail("DENIED")), null, false);
     }
 
     /** 224 §3-2의 2.~7.: 녹화 검사 → 청구 → 의심 검사 → 협동 비교 → 지급 또는 보류 → 재생 줄 */
@@ -661,8 +681,10 @@ public final class Economy {
             return new Settled(locked(account, op.id(), p -> Outcome.fail("DENIED")), null, false);
         }
         if (reason != null) {
-            store.addAudit(new AccountStore.Audit(e.id, seat, account, "held", reason, claimJson, "{}", rec, 0, now,
-                    now), auditNode);
+            if (!store.addAudit(new AccountStore.Audit(e.id, seat, account, "held", reason, claimJson, "{}", rec, 0,
+                    now, now), auditNode)) {
+                return settledElsewhere(account, op, e, seat); // 다른 노드가 먼저 줄을 넣었다 (최종 리뷰 2)
+            }
             auditClients.put(key, c);
             log.info("match {} seat {} reward held: {}", e.id, seat, reason);
             return new Settled(locked(account, op.id(), p -> Outcome.fail("HELD")), null, true);
@@ -704,11 +726,13 @@ public final class Economy {
                     wy, claimJson, rewardJson(boosted[0], p.passSeason, 0), st.equals("done") ? "" : rec, 0, nb, now));
         });
         if (reply.get("code") != null) {
-            return new Settled(reply, null, false); // 다른 노드가 먼저 처리해 줄이 있었다 (DENIED: 보류·되돌림 줄)
+            // 다른 노드가 먼저 처리해 줄이 있었다 (HELD: 보류 줄, DENIED: 되돌림 줄) — 자리도 그 줄대로
+            hydrate(e, seat, true);
+            return new Settled(reply, null, false);
         }
         if (reply.remove(ELSEWHERE) != null) {
-            // 다른 노드의 지급을 같은 보상으로 답했다 — 자리에는 그 보상을 적는다
-            hydrate(e, seat);
+            // 다른 노드의 지급을 같은 보상으로 답했다 — 자리에는 그 보상을 적는다 (처리 중 표시는 무시: 최종 리뷰 1)
+            hydrate(e, seat, true);
             MetaRules.Reward r;
             synchronized (e) {
                 r = e.seats[seat].reward;
@@ -863,12 +887,13 @@ public final class Economy {
 
     /**
      * 317 §4-1: 메모리 자리가 비어 있으면 DB 재생 줄로 맞춘다 — 다른 노드(또는 다시 켜기 전의 이 노드)가 지급·보류·되돌림·2배했을
-     * 수 있다. 줄이 없으면 그대로 (처음 결과). 잠금 밖(DB)
+     * 수 있다. 보류 자리도 다시 본다 (다른 노드의 재생이 풀었을 수 있다 — 최종 리뷰 8). 줄이 없으면 그대로 (처음 결과).
+     * 잠금 밖(DB). force = 이 요청이 처리 중(verifying)이어도 맞춘다 (줄 충돌을 안 뒤)
      */
-    private void hydrate(MatchBook.Entry e, int seat) {
+    private void hydrate(MatchBook.Entry e, int seat, boolean force) {
         MatchBook.Seat s = e.seats[seat];
         synchronized (e) {
-            if (s.reward != null || s.held || s.revoked || s.verifying) {
+            if (s.reward != null || s.revoked || (!force && s.verifying)) {
                 return;
             }
         }
@@ -880,15 +905,22 @@ public final class Economy {
         JsonNode rw = JSON.readTree(row.reward() == null || row.reward().isBlank() ? "{}" : row.reward());
         long doubled = rw.path("doubled").asLong(0);
         synchronized (e) {
-            if (s.reward != null || s.held || s.revoked || s.verifying) {
+            if (s.reward != null || s.revoked || (!force && s.verifying)) {
                 return;
             }
             switch (row.status()) {
                 case "held" -> s.held = true;
-                case "revoked", "rejected" -> s.revoked = true;
+                case "revoked", "rejected" -> {
+                    s.revoked = true;
+                    s.held = false;
+                }
                 default -> {
+                    if (r == null) {
+                        return;
+                    }
                     s.reward = r;
-                    if (r != null && (doubled > 0 || rw.has("doubled_items"))) {
+                    s.held = false;
+                    if (doubled > 0 || rw.has("doubled_items")) {
                         s.doubled = new MetaRules.Reward(doubled, 0, 0, cardsOf(rw.path("doubled_items")), false);
                     }
                 }
@@ -1255,6 +1287,19 @@ public final class Economy {
         if (c != null) {
             send(c, profileMsg);
         }
+        profileChangedElsewhere(account);
+    }
+
+    /** 317 §3: 재생이 프로필을 바꿨다 — 다른 노드에 붙은 연결도 profile을 받게 사건을 남긴다 (최종 리뷰 8) */
+    private void profileChangedElsewhere(String account) {
+        if (auditNode.isEmpty()) {
+            return;
+        }
+        try {
+            nodeEvent("profile", account);
+        } catch (RuntimeException ex) {
+            log.warn("profile node event for {} failed", account, ex);
+        }
     }
 
     /** 지급한 판이 재생과 다름: 준 것을 빼고(289 §3: 0 아래로도 — 환불 회수와 같게), 계정 표시, 우편 (224 §4-3) */
@@ -1320,6 +1365,7 @@ public final class Economy {
         if (c != null) {
             send(c, profileMsg);
         }
+        profileChangedElsewhere(account);
     }
 
     /** 글만 있는 우편 (179, 224 §4-3), 30일 */
@@ -1402,7 +1448,7 @@ public final class Economy {
             return locked(account, op.id(), p -> Outcome.fail("UNKNOWN_MATCH"));
         }
         MatchBook.Seat s = e.seats[seat];
-        hydrate(e, seat);
+        hydrate(e, seat, false);
         String day = day(nowSec());
         long[] extraGold = {0};
         List<List<Map<String, Object>>> extraCards = new ArrayList<>(List.of(List.of()));
@@ -1779,7 +1825,9 @@ public final class Economy {
                     MetaRules.Reward r = row == null ? null : rewardOf(row);
                     log.info("match {} seat {}: already settled elsewhere ({})", o.audit().matchId(),
                             o.audit().seat(), row == null ? "no row" : row.status());
-                    o = r == null ? Outcome.fail("DENIED") : Outcome.same(Map.of("reward", r.toMap(), ELSEWHERE, true));
+                    o = row != null && row.status().equals("held") ? Outcome.fail("HELD")
+                            : r == null ? Outcome.fail("DENIED")
+                            : Outcome.same(Map.of("reward", r.toMap(), ELSEWHERE, true));
                     shown = ProfileDoc.fromJson(JSON.readTree(l.json()));
                 }
             } else if (o.code() == null && o.changed() && o.purchase() != null) {

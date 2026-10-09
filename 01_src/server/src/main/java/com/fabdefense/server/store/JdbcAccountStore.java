@@ -28,12 +28,17 @@ public final class JdbcAccountStore implements AccountStore {
 
     /** 판 설정 JSON·협동 입력 기록 상한 (317 §4-1 — 기록은 match_audits.recording과 같다) */
     static final int MAX_MATCH_CONFIG = 20_000;
+    /** 계정 잠금 트랜잭션(withProfileLock) 시한, 초 */
+    static final int LOCK_TIMEOUT_S = 15;
     static final int MAX_MATCH_LOG = 8_000_000;
 
     public JdbcAccountStore(DataSource ds) {
         this.jdbc = new JdbcTemplate(ds);
         DataSourceTransactionManager tm = new DataSourceTransactionManager(ds);
         this.lockTx = new TransactionTemplate(tm);
+        // 잠금 트랜잭션은 커넥션을 쥔 채 다른 노드의 줄 잠금을 기다린다 — 그쪽이 멈춰도 풀을 다 잠식하지 않게 시한 (문장 시한으로
+        // 적용, 최종 리뷰 9)
+        this.lockTx.setTimeout(LOCK_TIMEOUT_S);
         // 317 §2: 다른 트랜잭션은 모두 NESTED(저장점) — withProfileLock 안에서 불려 실패(키 충돌·rollbackOnly)해도 바깥 잠금
         // 트랜잭션을 버리지 않는다 (PostgreSQL은 실패한 문장 하나가 트랜잭션 전체를 버린다). 바깥이 없으면 보통 트랜잭션
         this.tx = new TransactionTemplate(tm);

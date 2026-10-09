@@ -174,6 +174,12 @@ public final class MatchBook {
         if (m == null) {
             return null;
         }
+        Entry e = entryOf(m);
+        Entry prev = entries.putIfAbsent(id, e);
+        return prev != null ? prev : e;
+    }
+
+    private static Entry entryOf(com.fabdefense.server.game.AccountStore.StoredMatch m) {
         @SuppressWarnings("unchecked")
         Map<String, Object> config = JSON.readValue(m.config(), java.util.LinkedHashMap.class);
         MatchLog log = m.solo() ? null : m.log() == null ? null : MatchLog.fromJson(m.log());
@@ -187,8 +193,29 @@ public final class MatchBook {
         if (m.endedAt() != null) {
             e.endedMs = m.endedAt();
         }
-        Entry prev = entries.putIfAbsent(id, e);
-        return prev != null ? prev : e;
+        return e;
+    }
+
+    /**
+     * 317 §4-3: DB에서 되살린 협동 판이 판 노드가 끝내기 전(기록 없음·ended_at 없음)에 캐시됐으면 다시 본다 — 기록이 생겼으면 새
+     * 머리로 바꾼다 (자리 상태는 줄에서 다시 되살린다). 아니면 이 노드로 오는 그 판의 결과가 TTL 내내 no_log 보류가 된다 (최종
+     * 리뷰 3)
+     */
+    private Entry refresh(Entry e) {
+        com.fabdefense.server.game.AccountStore st = store;
+        if (st == null || !e.loaded || e.solo || e.log != null || e.endedMs != 0) {
+            return e;
+        }
+        com.fabdefense.server.game.AccountStore.StoredMatch m = st.loadMatch(e.id);
+        if (m == null || (m.log() == null && m.endedAt() == null)) {
+            return e;
+        }
+        Entry fresh = entryOf(m);
+        if (entries.replace(e.id, e, fresh)) {
+            return fresh;
+        }
+        Entry cur = entries.get(e.id);
+        return cur != null ? cur : fresh;
     }
 
     /** 끝난 협동 판의 기록을 DB에 (잠금 밖, Lobby.flushDb·sweep). 혼자 하기는 ended_at만 */
@@ -256,6 +283,8 @@ public final class MatchBook {
             if (e == null) {
                 return null;
             }
+        } else {
+            e = refresh(e);
         }
         if (expired(e)) {
             entries.remove(id, e);

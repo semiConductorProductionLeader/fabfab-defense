@@ -1115,7 +1115,8 @@ class EconomyTest {
         assertEquals(1, store.flagCount("A"));
         assertEquals(g0, gold(send("A", "{'id':3,'op':'mail_list'}")));
         assertEquals(1, store.mails.size());
-        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        // 317: 보류 자리는 줄을 다시 본다 — rejected 줄은 어느 노드에서나 DENIED (전에는 메모리의 보류 표시로 HELD)
+        assertEquals("DENIED", claimed("A", id, WIN).get("code"));
     }
 
     /** 224 §4-3: 지급한 판이 재생과 다르면 되돌림 (2배 포함, 0 아래로 안 감), 표시, 우편 */

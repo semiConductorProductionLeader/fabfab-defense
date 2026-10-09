@@ -131,7 +131,9 @@ cd "$WORK/n2" && exec docker compose exec -T server sh -c 'printf "header = \\"X
 EOS
 python3 cluster-check/shared_state_check.py --ws "$WS" --version "$VERSION" \
   --stop-n1 "cd '$WORK/n1' && docker compose stop server" --start-n1 "cd '$WORK/n1' && docker compose start server" \
-  --delete "sh '$WORK/delete_account.sh' {id}" | sed 's/^/  /' | tee "$WORK/shared.txt"
+  --delete "sh '$WORK/delete_account.sh' {id}" 2>&1 | sed 's/^/  /' | tee "$WORK/shared.txt"
+# 파이썬이 예외로 죽어도(소켓 시한 등) 실패로 (pipefail은 아래 grep이 덮으므로 PIPESTATUS로)
+[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "실패: shared_state_check.py 비정상 종료"; fail=1; }
 grep -q "^  실패" "$WORK/shared.txt" && fail=1
 grep -q "logged out here by node n2" <(dc n1 logs server 2>/dev/null) && echo "통과: n1이 n2의 logout 사건을 읽음 (로그)" \
   || { echo "실패: n1 로그에 logout 사건 처리가 없다"; fail=1; }
