@@ -160,7 +160,7 @@ ssh -F ~/.ssh/fab_config fab-n1 'cut -d= -f1 ~/fab/node/backup.env'    # 이름�
 2. 새 인스턴스 `fab-n2` → 1-4·1-5(키·호스트 키 줄 더함)·1-6 (`NODE_ID=n2`).
 3. GitHub 비밀값 `DEPLOY_NODES`에 `n2=<사설 IP>`를 더하고, `DEPLOY_KNOWN_HOSTS`에 호스트 키 줄을 더한다.
 4. Actions → Deploy → Run workflow. 게이트웨이는 설정을 **다시 읽기만** 한다 (열린 판은 끊기지 않는다).
-- 여러 노드에서 아직 남은 일(경제 잠금·다른 노드 연결 로그아웃·판 장부)은 `250` — 노드를 늘리기 전에 확인한다.
+- 노드마다 따로였던 상태(계정 잠금·다른 노드 연결 로그아웃·판 장부·구글 무효 구매 조회)는 **317**로 DB에 옮겼다 — 노드를 늘려도 같은 계정·같은 판을 어느 노드가 받아도 된다. 새 표(`node_events`·`match_book`)는 서버가 켜질 때 스스로 만든다 (`CREATE TABLE IF NOT EXISTS`). 구글 무효 구매 조회는 노드 하나가 임대로 맡으므로 `.env`에서 끌 것 없음.
 
 ## 5. 확인
 ```bash
@@ -277,7 +277,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
 ```bash
 ./switch_db.sh run          # 'switch'를 쳐서 시작
 ```
-1. 드레인 — 새 판을 안 받고, 지금 판·끝난 판의 결과·친구 방이 0이 될 때까지 기다린다 (최대 `DRAIN_TIMEOUT` 3600초, 판이 없으면 20초).
+1. 드레인 — 새 판을 안 받고, 지금 판·친구 방이 0이 될 때까지 기다린다 (최대 `DRAIN_TIMEOUT` 3600초, 판이 없으면 20초. 317 뒤 `open_results`는 늘 0 — 판 결과는 DB 장부라 어느 노드나 받는다).
 2. `.env` 바꿈 (전 것은 `.env.before-switch-<시각>`): `COMPOSE_PROFILES` 줄 지움, `DB_URL`·`DB_USER`·`DB_PASSWORD` = 새 값, `NEW_DB_*` 줄 지움.
 3. 서버 다시 만듦 → 빈 DB에 표를 만들고 `/readyz` 200 → 새 DB에 서버 연결·표가 보임. **여기서 안 되면 저절로 옛 DB로 되돌린다.**
 - 서버가 꺼져 있는 시간은 몇십 초. 앱은 잠깐 끊겼다가 다시 붙고 새 게스트가 된다.
@@ -321,7 +321,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
    - n1에서 `docker compose stop server` (드레인이 끝났으므로 잃는 것 없음). 백업은 n2로 옮긴다: n1 `backup.env`를 n2로 (`scp -3`, 위처럼), n1 `backup.env`의 `BACKUP_SCHEDULE` 줄을 지우고 `crontab -e`로 `# fab-backup` 줄을 지운다 — n2는 다음 배포가 cron을 맞춘다 (§1-8).
    - 맥의 `~/.ssh/fab_config`에 `fab-n2`를 더하고 운영자 페이지는 `ADMIN_HOST=fab-n2 01_src/deploy/admin.sh` (또는 설정의 `fab-n1` 항목을 n2 IP로).
 6. **며칠 뒤:** n1의 `backups/`와 옛 컨테이너 DB 덤프(§8-5의 1)를 맥으로 받아 두고, n1 스냅샷 하나 → 인스턴스 `fab-n1` 지우기. CLI: `AWS_PROFILE=fab aws lightsail create-instance-snapshot --instance-name fab-n1 --instance-snapshot-name fab-n1-final-<날짜>` → `available`이 되면 `aws lightsail delete-instance --instance-name fab-n1` (고정 IP는 게이트웨이에만 있으니 남는 과금 없음). 2026-10-09에 했다.
-- 겹치는 동안(드레인 시간)은 250의 여러 노드 한계(계정 잠금이 노드마다, 다른 노드 연결 로그아웃 안 됨)가 잠깐 있다 — 잃는 쓰기는 없다. 노드를 계속 둘로 쓸 거면 250을 먼저 한다.
+- 겹치는 동안(드레인 시간)도 317 뒤에는 노드 둘이 같은 상태를 본다 (계정 잠금은 DB 줄, 로그아웃·프로필은 `node_events`, 판 장부는 `match_book`). 다만 **317 전 이미지와 뒤 이미지가 섞인 동안**(처음 317을 올리는 배포의 드레인 시간)은 옛 노드가 DB 장부를 모르므로 250의 한계가 잠깐 있다 — 잃는 쓰기는 없다.
 
 ## 10. 판 버전 (`ECON_ACCEPTED_VERSIONS`, 289 §1-2)
 

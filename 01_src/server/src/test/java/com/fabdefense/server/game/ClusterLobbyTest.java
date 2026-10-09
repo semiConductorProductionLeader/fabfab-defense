@@ -351,8 +351,7 @@ class ClusterLobbyTest {
         n1.startDrain(3_600_000);
         Lobby.DrainStatus s = n1.drainStatus(3_600_000);
         assertEquals(1, s.matches());
-        assertEquals(1, s.openResults(), "보상을 안 받은 판");
-        assertEquals(0, n1.drainStatus(0).openResults(), "창 밖이면 세지 않는다");
+        assertEquals(0, s.openResults(), "317 §4-4: 장부가 DB라 이 노드에서만 받을 결과가 없다 — 늘 0");
     }
 
     @Test
@@ -431,5 +430,87 @@ class ClusterLobbyTest {
         assertEquals("BAD_REQUEST", p.c.last("error").get("code"));
         n1.handle(p.c, j("{'t':'find_random','difficulty':0,'ticket':'" + "x".repeat(33) + "'}"));
         assertEquals(2, p.c.of("error").size());
+    }
+
+    // ---- 노드 사이 사건 (317 §3) ----
+
+    /** 317 §3: n2에서 계정을 지우면 n1에 붙은 같은 계정의 연결도 다음 sweep에 로그아웃 (AUTH_REQUIRED) */
+    @Test
+    void deleteOnOtherNodeLogsOutHere() {
+        Player a = enter(n1, true);
+        n1.handle(a.c, profileGet());
+        assertNotNull(a.c.last("profile"));
+        Player b = enter(n1, true);
+        assertTrue(n2.deleteAccount(a.account));
+        assertEquals(1, accountsStore.nodeEvents.size());
+        assertEquals("logout", accountsStore.nodeEvents.get(0).kind());
+        assertEquals("n2", accountsStore.nodeEvents.get(0).node());
+        n2.sweep();
+        n1.sweep();
+        n1.handle(a.c, profileGet());
+        assertEquals("AUTH_REQUIRED", a.c.last("error").get("code"), "다른 노드의 logout 사건");
+        n1.handle(b.c, profileGet());
+        assertNotNull(b.c.last("profile"), "다른 계정은 그대로");
+        n1.sweep();
+        assertEquals(1, b.c.of("profile").size(), "사건은 한 번만 처리");
+    }
+
+    /** 317 §3: logout 사건이 오기 전에 지운 계정의 요청이 오면 DB가 막는다 (29 §3) → 로그인을 풀고 AUTH_REQUIRED, 연결은 산다 */
+    @Test
+    void deletedElsewhereBeforeSweepIsLoggedOutOnRequest() {
+        Player a = enter(n1, true);
+        assertTrue(n2.deleteAccount(a.account));
+        n1.handle(a.c, profileGet());
+        assertEquals("AUTH_REQUIRED", a.c.last("error").get("code"));
+        assertNull(a.c.last("profile"));
+        a.c.sent.clear();
+        n1.handle(a.c, profileGet());
+        assertEquals("AUTH_REQUIRED", a.c.last("error").get("code"), "로그인이 풀렸다");
+        int before = n1.clientCount();
+        n1.sweep();
+        n1.handle(a.c, j("{'t':'ping'}"));
+        assertEquals(before, n1.clientCount(), "연결은 산다 (앱이 다시 로그인한다)");
+    }
+
+    /** 317 §3: profile 사건 — 그 계정의 연결이 있는 노드만 새 프로필을 보낸다, 자기 사건은 다시 읽지 않는다 */
+    @Test
+    void profileEventPushesToOtherNodeConnections() {
+        Player a = enter(n1, true);
+        Player b = enter(n1, true);
+        a.c.sent.clear();
+        n2.pushProfile(a.account, Map.of("t", "profile", "rev", 9L));
+        assertEquals(1, accountsStore.nodeEvents.size());
+        assertEquals("profile", accountsStore.nodeEvents.get(0).kind());
+        n2.sweep();
+        n1.sweep();
+        Map<String, Object> got = a.c.last("profile");
+        assertNotNull(got, "n1의 연결이 받는다");
+        assertNotEquals(9L, got.get("rev"), "DB에서 읽은 지금 프로필 (다른 노드의 메시지 그대로가 아니다)");
+        assertNull(b.c.last("profile"));
+        assertEquals(1, accountsStore.nodeEvents.size(), "받은 쪽은 사건을 다시 적지 않는다 (핑퐁 없음)");
+        n1.sweep();
+        assertEquals(1, a.c.of("profile").size(), "한 번만");
+        n1.pushProfile(a.account, Map.of("t", "profile", "rev", 10L));
+        assertEquals(10L, a.c.last("profile").get("rev"), "이 노드의 연결은 바로 받는다");
+        assertEquals(2, accountsStore.nodeEvents.size());
+        n1.sweep();
+        assertEquals(2, a.c.of("profile").size(), "자기 사건은 읽지 않는다");
+    }
+
+    /** 317 §3: 켜기 전 사건은 건너뛴다 */
+    @Test
+    void nodeStartsAfterOldEvents() {
+        Player a = enter(n1, true);
+        accountsStore.addNodeEvent("logout", a.account, "n9", now);
+        Lobby n3 = node("n3");
+        n3.sweep();
+        n1.sweep();
+        n1.handle(a.c, profileGet());
+        assertEquals("AUTH_REQUIRED", a.c.last("error").get("code"), "n1은 켜진 뒤의 사건이라 처리");
+        Player b = enter(n3, true);
+        accountsStore.addNodeEvent("logout", b.account, "n9", now);
+        n3.sweep();
+        n3.handle(b.c, profileGet());
+        assertEquals("AUTH_REQUIRED", b.c.last("error").get("code"));
     }
 }

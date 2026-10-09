@@ -542,4 +542,200 @@ class JdbcAccountStoreTest {
                 .map(AccountStore.Audit::matchId).sorted().toList());
         assertEquals(1, store.auditsWithStatus("error", 1).size());
     }
+
+    // ---- 여러 노드 공유 상태 (317) ----
+
+    static AccountStore.Audit audit(String match, int seat, String account, String status) {
+        return new AccountStore.Audit(match, seat, account, status, "", "{}", "{}", "", 0, 0, 0);
+    }
+
+    /** 317 §2: 잠금 안의 저장은 같은 트랜잭션 — 몸통이 예외를 내면 저장도 되돌아간다, 처음 프로필(줄 없음)도 돈다 */
+    @Test
+    void profileLockWrapsBodyInTransaction() {
+        assertEquals("first", store.withProfileLock("A", () -> {
+            assertTrue(store.putProfile("A", 1, "{\"a\":1}", 1), "줄이 없어도 (처음 프로필)");
+            return "first";
+        }));
+        assertEquals(1, store.loadProfile("A").rev());
+        assertThrows(IllegalStateException.class, () -> store.withProfileLock("A", () -> {
+            assertTrue(store.putProfile("A", 2, "{\"a\":2}", 2));
+            throw new IllegalStateException("boom");
+        }));
+        assertEquals(1, store.loadProfile("A").rev(), "몸통이 예외면 저장도 되돌린다");
+        assertTrue(store.withProfileLock("A", () -> store.putProfile("A", 2, "{\"a\":2}", 3)));
+        assertEquals(2, store.loadProfile("A").rev());
+    }
+
+    /**
+     * 317 §2: 잠금 트랜잭션 안에서 안쪽 실패(키 충돌·쿠폰 NOT_FOUND의 rollbackOnly)가 나도 바깥은 계속 간다 — PostgreSQL은 실패한
+     * 문장이 트랜잭션을 버리므로 안쪽은 저장점이어야 한다
+     */
+    @Test
+    void innerFailuresDoNotPoisonProfileLock() {
+        store.createAccount("A", "h", 1);
+        store.putProfile("A", 1, "{}", 1);
+        store.addAudit(audit("m", 0, "A", "done"));
+        com.fabdefense.server.coupon.CouponStore coupons = new com.fabdefense.server.coupon.CouponStore(ds);
+        com.fabdefense.server.ads.AdViewStore ads = new com.fabdefense.server.ads.AdViewStore(ds);
+        assertTrue(ads.claim("n1", "A", "gold", 5));
+        Boolean done = store.withProfileLock("A", () -> {
+            assertFalse(store.createAccount("A", "h2", 2), "계정 키 충돌");
+            assertFalse(store.addAudit(audit("m", 0, "A", "done")), "재생 줄 키 충돌");
+            assertTrue(store.addPurchase("r1", "A", "p", 3));
+            assertFalse(store.addPurchase("r1", "A", "p", 3), "구매 키 충돌");
+            assertTrue(store.linkIdentity("g", "s", "A", 3));
+            assertFalse(store.linkIdentity("g", "s", "B", 3), "연결 키 충돌");
+            store.addFlag("A", "x", 4);
+            store.addFlag("A", "y", 4);
+            store.addUnverified("A", 4);
+            store.setIapCursor("c", 1);
+            store.setIapCursor("c", 2);
+            assertTrue(store.claimLease("l", 10, 20));
+            assertFalse(store.claimLease("l", 11, 21), "임대 중");
+            assertTrue(store.addMatch(new AccountStore.StoredMatch("M", "n1", "v", true, false, 0, "{}", List.of("A"), 1,
+                    null, null)));
+            assertFalse(store.addMatch(new AccountStore.StoredMatch("M", "n1", "v", true, false, 0, "{}", List.of("A"), 1,
+                    null, null)), "판 머리 키 충돌");
+            assertFalse(store.putProfileAddAudit("A", 2, "{\"g\":1}", 5, audit("m", 0, "A", "done"), "n1"),
+                    "줄이 이미 있으면 false");
+            assertEquals(1, store.loadProfile("A").rev(), "프로필 그대로");
+            assertEquals(com.fabdefense.server.coupon.CouponStore.Code.NOT_FOUND,
+                    coupons.redeem("NOPE", "A", "app", 1).code(), "쿠폰 실패 (안쪽 rollbackOnly)");
+            assertFalse(ads.claim("n1", "A", "gold", 6), "이미 쓴 광고 줄 (안쪽 INSERT 충돌 뒤 UPDATE 0)");
+            assertEquals(com.fabdefense.server.ads.AdViewStore.Ssv.RECORDED, ads.recordSsv("n1", "A", "gold", "t", 6));
+            assertEquals(com.fabdefense.server.ads.AdViewStore.Ssv.AGAIN, ads.recordSsv("n1", "A", "gold", "t", 6));
+            assertEquals(com.fabdefense.server.ads.AdViewStore.Ssv.RECORDED, ads.recordSsv("n2", "B", "gold", "t", 6));
+            assertFalse(ads.claim("n2", "A", "gold", 7), "다른 계정의 줄은 못 쓴다 (안쪽 INSERT 충돌 뒤)");
+            // 안쪽이 다 실패한 뒤에도 바깥 트랜잭션은 산다
+            assertTrue(store.putProfile("A", 2, "{\"g\":2}", 7));
+            return true;
+        });
+        assertTrue(done);
+        assertEquals(new StoredProfile(2, "{\"g\":2}"), store.loadProfile("A"), "바깥 저장이 남는다");
+        assertEquals(2, store.flagCount("A"));
+        assertEquals(1, store.unverified("A"));
+        assertEquals(2L, store.iapCursor("c"));
+        assertNotNull(store.loadMatch("M"));
+    }
+
+    /** 317 §2: 두 스레드가 같은 계정을 잠그면 차례로 — 둘 다 성공, rev +2 (잠금 없이는 하나가 rev 충돌로 진다) */
+    @Test
+    void profileLockSerializesThreads() throws Exception {
+        store.putProfile("A", 1, "{}", 1);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        boolean[] ok = new boolean[2];
+        Thread[] ts = new Thread[2];
+        for (int i = 0; i < 2; i++) {
+            int k = i;
+            ts[i] = new Thread(() -> {
+                try {
+                    barrier.await();
+                    ok[k] = store.withProfileLock("A", () -> {
+                        long rev = store.loadProfile("A").rev();
+                        try {
+                            Thread.sleep(50); // 읽기와 저장 사이 — 잠금이 없으면 둘이 같은 rev를 읽는다
+                        } catch (InterruptedException e) {
+                            throw new RuntimeException(e);
+                        }
+                        return store.putProfile("A", rev + 1, "{\"k\":" + k + "}", 2);
+                    });
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            ts[i].start();
+        }
+        for (Thread t : ts) {
+            t.join();
+        }
+        assertTrue(ok[0] && ok[1], "둘 다 저장");
+        assertEquals(3, store.loadProfile("A").rev());
+    }
+
+    /** 317 §4-2: 지급 + 재생 줄 한 트랜잭션 — 줄 충돌이면 둘 다 안 함(false), rev가 틀리면 줄도 되돌리고 예외 */
+    @Test
+    void profileAddAuditIsAtomic() {
+        store.putProfile("A", 1, "{}", 1);
+        assertThrows(IllegalStateException.class,
+                () -> store.putProfileAddAudit("A", 1, "{\"g\":1}", 5, audit("m", 0, "A", "done"), "n1"));
+        assertNull(store.audit("m", 0), "rev가 틀리면 줄도 되돌린다");
+        assertTrue(store.putProfileAddAudit("A", 2, "{\"g\":1}", 5, audit("m", 0, "A", "done"), "n1"));
+        assertEquals(new StoredProfile(2, "{\"g\":1}"), store.loadProfile("A"));
+        assertFalse(store.putProfileAddAudit("A", 3, "{\"g\":2}", 6, audit("m", 0, "A", "done"), "n2"),
+                "다른 노드가 먼저 넣은 줄");
+        assertEquals(2, store.loadProfile("A").rev(), "지급도 없다");
+    }
+
+    /** 317 §3: 노드 사이 사건 — 자기 노드 것은 빼고 id 차례로, 치우기 */
+    @Test
+    void nodeEvents() {
+        assertEquals(0, store.lastNodeEventId());
+        store.addNodeEvent("logout", "A", "n1", 100);
+        store.addNodeEvent("profile", "B", "n2", 200);
+        store.addNodeEvent("logout", "C", "n1", 300);
+        long last = store.lastNodeEventId();
+        assertTrue(last >= 3);
+        List<AccountStore.NodeEvent> forN2 = store.nodeEvents(0, "n2", 10);
+        assertEquals(List.of("A", "C"), forN2.stream().map(AccountStore.NodeEvent::account).toList(), "n2는 n1 것만");
+        assertEquals("logout", forN2.get(0).kind());
+        assertEquals("n1", forN2.get(0).node());
+        assertEquals(List.of("B"), store.nodeEvents(0, "n1", 10).stream().map(AccountStore.NodeEvent::account).toList());
+        assertEquals(List.of("C"), store.nodeEvents(forN2.get(0).id(), "n2", 10).stream()
+                .map(AccountStore.NodeEvent::account).toList(), "id 뒤만");
+        assertEquals(1, store.nodeEvents(0, "n2", 1).size(), "limit");
+        assertTrue(store.nodeEvents(last, "n2", 10).isEmpty());
+        store.purgeNodeEvents(250);
+        assertEquals(List.of("C"), store.nodeEvents(0, "n2", 10).stream().map(AccountStore.NodeEvent::account).toList(),
+                "created_at < 250 치움");
+        assertEquals(last, store.lastNodeEventId(), "치워도 마지막 id는 그대로");
+    }
+
+    /** 317 §4-1: 판 머리 넣기·끝내기(기록)·읽기·지우기·치우기 */
+    @Test
+    void matchBookRows() {
+        AccountStore.StoredMatch m = new AccountStore.StoredMatch("M1", "n1", "v1", false, true, 2, "{\"seed_value\":7}",
+                List.of("A", "B"), 1000, null, null);
+        assertTrue(store.addMatch(m));
+        assertFalse(store.addMatch(m), "같은 id는 한 번");
+        AccountStore.StoredMatch got = store.loadMatch("M1");
+        assertEquals("n1", got.node());
+        assertEquals("v1", got.version());
+        assertFalse(got.solo());
+        assertTrue(got.friend());
+        assertEquals(2, got.difficulty());
+        assertEquals("{\"seed_value\":7}", got.config());
+        assertEquals(List.of("A", "B"), got.accounts());
+        assertEquals(1000, got.startedAt());
+        assertNull(got.endedAt());
+        assertNull(got.log());
+        assertNull(store.loadMatch("none"));
+        assertTrue(store.endMatch("M1", 2000, "{\"v\":1}"));
+        assertFalse(store.endMatch("M1", 2500, "{\"v\":2}"), "끝은 한 번");
+        got = store.loadMatch("M1");
+        assertEquals(2000L, got.endedAt());
+        assertEquals("{\"v\":1}", got.log());
+        assertTrue(store.addMatch(new AccountStore.StoredMatch("S", "n1", "v1", true, false, 0, "{}", List.of("A", ""),
+                3000, null, null)));
+        assertEquals(List.of("A", ""), store.loadMatch("S").accounts(), "빈 자리는 빈 문자열");
+        assertTrue(store.endMatch("S", 3500, null), "기록 없이 끝");
+        assertNull(store.loadMatch("S").log());
+        assertEquals(1, store.purgeMatches(2000), "started_at < 2000");
+        assertNull(store.loadMatch("M1"));
+        assertNotNull(store.loadMatch("S"));
+        store.deleteMatch("S");
+        assertNull(store.loadMatch("S"));
+        assertThrows(IllegalArgumentException.class, () -> store.addMatch(new AccountStore.StoredMatch("X", "n1", "v",
+                true, false, 0, "x".repeat(JdbcAccountStore.MAX_MATCH_CONFIG + 1), List.of("A"), 1, null, null)));
+    }
+
+    /** 317 §5: 임대 선점은 하나만 — 끝 시각이 지나야 다음 */
+    @Test
+    void leaseClaimedOnce() {
+        assertTrue(store.claimLease("g", 100, 160));
+        assertFalse(store.claimLease("g", 150, 210));
+        assertFalse(store.claimLease("g", 160, 220), "num < now 라야");
+        assertTrue(store.claimLease("g", 161, 221));
+        assertFalse(store.claimLease("g", 200, 260));
+        assertTrue(store.claimLease("other", 200, 260), "이름마다 따로");
+    }
 }

@@ -49,7 +49,9 @@ public final class RecordingCheck {
         if (turns == null || !turns.isArray()) {
             return Checked.fail("turns");
         }
-        MatchLog.View log = e.solo ? null : e.log.view();
+        // 317 §4-3: 협동인데 기록이 없으면(판 노드가 사라짐) 기록 비교 없이 모양만 본다 — settle이 보류(no_log) → 재생
+        boolean noLog = !e.solo && e.log == null;
+        MatchLog.View log = e.solo || noLog ? null : e.log.view();
         List<List<Integer>> rows = new ArrayList<>(turns.size());
         Set<Long> seen = new HashSet<>();
         for (JsonNode row : turns) {
@@ -68,8 +70,8 @@ public final class RecordingCheck {
             List<Integer> cmds = r.subList(2, r.size());
             String err;
             if (p == SENDER_SYSTEM) {
-                err = log == null ? "system row in solo" : system(t, cmds, log);
-            } else if (p == 0 || (p == 1 && log != null)) {
+                err = noLog ? systemShape(cmds) : log == null ? "system row in solo" : system(t, cmds, log);
+            } else if (p == 0 || (p == 1 && !e.solo)) {
                 err = player(p, t, cmds, log);
             } else {
                 err = "row player";
@@ -97,6 +99,21 @@ public final class RecordingCheck {
         }
         if (log != null && !same(cmds, log.at(p, t))) {
             return "differs from relay";
+        }
+        return null;
+    }
+
+    /** 기록이 없을 때(317 §4-3) 시스템 줄은 수·모양만 (끊김 구간은 모른다 — 재생이 판가름한다) */
+    private static String systemShape(List<Integer> cmds) {
+        if (cmds.size() > MAX_SYSTEM_CMDS * CMD_SIZE) {
+            return "system count";
+        }
+        for (int i = 0; i < cmds.size(); i += CMD_SIZE) {
+            int target = cmds.get(i + 2);
+            if (!SYSTEM_OPS.contains(cmds.get(i)) || cmds.get(i + 1) != SENDER_SYSTEM || target < 0
+                    || target >= MatchLog.SEATS || cmds.get(i + 3) != 0 || cmds.get(i + 4) != 0) {
+                return "system shape";
+            }
         }
         return null;
     }

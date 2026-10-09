@@ -415,6 +415,16 @@ class DeployFilesTest {
                 "같은 이름의 환경 변수, 기본 빈 값");
     }
 
+    /** 317: README가 여러 노드 공유 상태를 250(남은 일)이 아니라 317(한 것)로 가리킨다 */
+    @Test
+    void readmePointsToSharedStateDoc() throws Exception {
+        String readme = read(DEPLOY.resolve("README.md"));
+        assertTrue(readme.contains("**317**로 DB에 옮겼다"), "§4 노드 더하기");
+        assertTrue(readme.contains("317 뒤에는 노드 둘이 같은 상태를 본다"), "§9 겹치는 동안");
+        assertFalse(readme.contains("250을 먼저 한다"), "남은 일이 아니다");
+        assertTrue(readme.contains("`open_results`는 늘 0"), "§8 드레인 설명");
+    }
+
     /** 287 §5-2: 운영 설정은 X-Forwarded-*를 믿지 않는다 (AdminGuard 루프백 검사·IP 제한) */
     @Test
     @SuppressWarnings("unchecked")

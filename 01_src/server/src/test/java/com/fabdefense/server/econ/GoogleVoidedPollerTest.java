@@ -164,4 +164,24 @@ class GoogleVoidedPollerTest {
         assertEquals(String.valueOf(now.get() - GoogleVoidedPoller.MAX_BACK_MS), queries.get(0).get("startTime"));
         assertEquals(now.get(), store.iapCursor(GoogleVoidedPoller.CURSOR));
     }
+
+    /** 317 §5: 주기 실행은 노드 하나만 — 임대 줄을 먼저 잡은 쪽만 조회한다. pollNow(손으로)는 선점 없이 */
+    @Test
+    void scheduledPollTakesLease() {
+        pages.put("", "{}");
+        long poll = 60_000;
+        assertEquals(0, poller.scheduledPoll(poll), "처음: 임대를 잡고 조회");
+        assertEquals(1, queries.size());
+        GoogleVoidedPoller other = new GoogleVoidedPoller(poller.source(), eco, store, now::get, 0);
+        now.addAndGet(1000);
+        assertEquals(-2, other.scheduledPoll(poll), "다른 노드: 임대 중이라 조회하지 않는다");
+        assertEquals(1, queries.size());
+        assertEquals(0, other.pollNow(), "손으로 돌리는 것은 선점 없이");
+        assertEquals(2, queries.size());
+        now.addAndGet(poll);
+        assertEquals(0, other.scheduledPoll(poll), "임대가 끝나면 누구든");
+        assertEquals(3, queries.size());
+        assertEquals(-2, poller.scheduledPoll(poll));
+        other.close();
+    }
 }

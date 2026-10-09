@@ -85,6 +85,48 @@ class MatchLogTest {
         assertTrue(log.view().dropped()[1], "끊긴 적 있음");
     }
 
+    /** 317 §4-1: toJson/fromJson 왕복 — 턴·끊김 구간(열린 것 포함)·떠남·해시·어긋남 수가 그대로, 되살린 뒤 옛 턴은 거절 */
+    @Test
+    void jsonRoundTrip() {
+        MatchLog log = new MatchLog();
+        log.add(0, 3, List.of(1, 0, 0, 0, 0));
+        log.add(0, 7, List.of());
+        log.add(1, 4, List.of(3, 1, 0, 0, 0));
+        log.add(1, 500, List.of());
+        log.dropped(1);
+        log.add(1, 700, List.of(2, 0, 0, 0, 0)); // 닫힌 구간
+        log.add(1, 900, List.of());
+        log.dropped(1); // 열린 구간
+        log.left(0);
+        log.hash(0, 19, 5);
+        log.hash(1, 19, 5);
+        log.hash(0, 39, 8);
+        log.hash(1, 39, 7);
+        String json = log.toJson();
+        MatchLog back = MatchLog.fromJson(json);
+        MatchLog.View a = log.view();
+        MatchLog.View b = back.view();
+        for (int s = 0; s < 2; s++) {
+            assertEquals(a.windows().get(s), b.windows().get(s), "구간 " + s);
+            assertEquals(a.dropped()[s], b.dropped()[s]);
+            assertEquals(a.left()[s], b.left()[s]);
+            for (int turn : a.turnsOf(s)) {
+                assertArrayEquals(a.at(s, turn), b.at(s, turn), "턴 " + s + "/" + turn);
+            }
+        }
+        assertArrayEquals(new int[] {1, 0, 0, 0, 0}, b.at(0, 3));
+        assertNull(b.at(0, 7), "빈 턴은 적지 않는다 (원래도)");
+        assertNull(b.at(0, 4));
+        assertTrue(b.droppedAt(1, 950), "열린 구간");
+        assertEquals(5L, back.hashAt(0, 19));
+        assertEquals(7L, back.hashAt(1, 39));
+        assertEquals(1, back.hashMismatches());
+        assertEquals(2, back.hashesCompared());
+        assertEquals(MatchLog.Add.REJECT, back.add(0, 3, List.of(9, 0, 0, 0, 0)), "받은 턴은 다시 받지 않는다");
+        assertEquals(MatchLog.Add.KEEP, back.add(0, 8, List.of(9, 0, 0, 0, 0)));
+        assertEquals(json, MatchLog.fromJson(json).toJson(), "두 번 왕복해도 같다");
+    }
+
     /** 224 §3-4: 자리별 해시, 턴마다 처음 것 (두 번째는 나르지 않는다, 287 §3-2), 두 자리가 다 보낸 턴의 어긋남 수 */
     @Test
     void hashesPerSeatAndMismatches() {

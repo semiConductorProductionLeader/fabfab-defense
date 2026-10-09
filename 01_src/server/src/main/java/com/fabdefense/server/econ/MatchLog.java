@@ -160,6 +160,87 @@ public final class MatchLog {
         return left[seat];
     }
 
+    /**
+     * 판이 끝난 뒤 DB에 두는 꼴 (317 §4-1): 자리별 턴 → 명령, dropped·left, 끊김 구간(열린 구간은 to = -1), 자리별 해시,
+     * 어긋남 수. 다른 노드가 fromJson으로 되살려 결과 검사(RecordingCheck·settle)에 쓴다
+     */
+    public synchronized String toJson() {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        List<Map<String, int[]>> ts = new ArrayList<>();
+        List<Map<String, Long>> hs = new ArrayList<>();
+        List<List<int[]>> ws = new ArrayList<>();
+        for (int s = 0; s < SEATS; s++) {
+            Map<String, int[]> t = new java.util.TreeMap<>();
+            turns[s].forEach((k, v) -> t.put(Integer.toString(k), v));
+            ts.add(t);
+            Map<String, Long> h = new java.util.TreeMap<>();
+            hashes[s].forEach((k, v) -> h.put(Integer.toString(k), v));
+            hs.add(h);
+            List<int[]> w = new ArrayList<>();
+            for (Window x : windows[s]) {
+                w.add(new int[] {x.from(), x.to()});
+            }
+            if (openFrom[s] >= 0) {
+                w.add(new int[] {openFrom[s], -1});
+            }
+            ws.add(w);
+        }
+        m.put("v", 1);
+        m.put("turns", ts);
+        m.put("dropped", dropped);
+        m.put("left", left);
+        m.put("windows", ws);
+        m.put("last_turn", lastTurn);
+        m.put("hashes", hs);
+        m.put("mismatches", hashMismatches);
+        m.put("compared", hashesCompared);
+        return JSON.writeValueAsString(m);
+    }
+
+    /** toJson의 반대. 되살린 기록은 더 넣지 않는다 (판은 끝났다) */
+    public static MatchLog fromJson(String json) {
+        tools.jackson.databind.JsonNode n = JSON.readTree(json);
+        MatchLog l = new MatchLog();
+        for (int s = 0; s < SEATS; s++) {
+            tools.jackson.databind.JsonNode t = n.path("turns").path(s);
+            for (var it = t.properties().iterator(); it.hasNext();) {
+                var e = it.next();
+                int turn = Integer.parseInt(e.getKey());
+                int[] a = new int[e.getValue().size()];
+                for (int i = 0; i < a.length; i++) {
+                    a[i] = e.getValue().get(i).asInt();
+                }
+                l.turns[s].put(turn, a);
+                l.ints[s] += a.length;
+                l.seen[s].set(turn);
+            }
+            l.dropped[s] = n.path("dropped").path(s).asBoolean(false);
+            l.left[s] = n.path("left").path(s).asBoolean(false);
+            l.lastTurn[s] = n.path("last_turn").path(s).asInt(-1);
+            for (tools.jackson.databind.JsonNode w : n.path("windows").path(s)) {
+                int to = w.path(1).asInt(-1);
+                if (to < 0) {
+                    l.openFrom[s] = w.path(0).asInt(0);
+                } else {
+                    l.windows[s].add(new Window(w.path(0).asInt(0), to));
+                }
+            }
+            tools.jackson.databind.JsonNode h = n.path("hashes").path(s);
+            for (var it = h.properties().iterator(); it.hasNext();) {
+                var e = it.next();
+                int turn = Integer.parseInt(e.getKey());
+                l.hashes[s].put(turn, e.getValue().asLong());
+                l.hashSeen[s].set(turn);
+            }
+        }
+        l.hashMismatches = n.path("mismatches").asInt(0);
+        l.hashesCompared = n.path("compared").asInt(0);
+        return l;
+    }
+
+    private static final tools.jackson.databind.ObjectMapper JSON = tools.jackson.databind.json.JsonMapper.builder()
+            .build();
+
     /** 사본: int[]는 나눠 쓴다 (넣은 뒤 바꾸지 않는다) */
     public synchronized View view() {
         List<List<Window>> ws = new ArrayList<>();

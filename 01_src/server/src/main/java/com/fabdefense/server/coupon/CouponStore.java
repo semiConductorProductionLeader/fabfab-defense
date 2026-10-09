@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,6 +53,8 @@ public final class CouponStore {
     public CouponStore(DataSource ds) {
         this.jdbc = new JdbcTemplate(ds);
         this.tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
+        // 317 §2: 계정 잠금 트랜잭션(withProfileLock) 안에서 불린다 — 저장점으로, 실패(NOT_FOUND 등 rollbackOnly·키 충돌)가 바깥을 깨지 않게
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
         createSchema(jdbc);
     }
 

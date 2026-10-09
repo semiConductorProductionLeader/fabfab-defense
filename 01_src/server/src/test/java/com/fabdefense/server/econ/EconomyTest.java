@@ -1115,7 +1115,8 @@ class EconomyTest {
         assertEquals(1, store.flagCount("A"));
         assertEquals(g0, gold(send("A", "{'id':3,'op':'mail_list'}")));
         assertEquals(1, store.mails.size());
-        assertEquals("HELD", claimed("A", id, WIN).get("code"));
+        // 317: 보류 자리는 줄을 다시 본다 — rejected 줄은 어느 노드에서나 DENIED (전에는 메모리의 보류 표시로 HELD)
+        assertEquals("DENIED", claimed("A", id, WIN).get("code"));
     }
 
     /** 224 §4-3: 지급한 판이 재생과 다르면 되돌림 (2배 포함, 0 아래로 안 감), 표시, 우편 */
@@ -1854,9 +1855,12 @@ class EconomyTest {
                 invalidPerHour, sandbox, allow, List.of(), true);
     }
 
-    /** 289 §4: 지급 저장 뒤 재생 고르기가 예외를 내도 자리 보상이 남아 다시 보냄은 같은 답, 한 번만 지급 */
+    /**
+     * 317 §4-2 (289 §4를 바꿈): 지급과 재생 줄은 한 트랜잭션 — 줄 쪽이 예외를 내면 지급도 없다 (VERIFY_UNAVAILABLE), 다시 보내면
+     * 그때 한 번 지급
+     */
     @Test
-    void grantedRewardSurvivesAuditFailure() {
+    void auditFailureGrantsNothing() {
         boolean[] boom = {false};
         store = new MemoryAccountStore() {
             @Override
@@ -1873,15 +1877,18 @@ class EconomyTest {
         long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
         boom[0] = true;
         Map<String, Object> r = claimed("A", id, WIN);
-        assertEquals(true, r.get("ok"), "지급한 답을 보낸다 (VERIFY_UNAVAILABLE 아님)");
-        long g1 = gold(r);
-        assertTrue(g1 > g0);
+        assertEquals("VERIFY_UNAVAILABLE", r.get("code"), "줄을 못 쓰면 지급도 없다");
+        assertEquals(g0, gold(send("A", "{'id':3,'op':'mail_list'}")), "재화 그대로");
         assertNull(store.audit(id, 0), "줄 쓰기는 실패");
         boom[0] = false;
         Map<String, Object> again = claimed("A", id, WIN);
-        assertEquals(true, again.get("ok"));
-        assertEquals(r.get("reward"), again.get("reward"), "같은 보상");
-        assertEquals(g1, gold(again), "또 지급하지 않는다");
+        assertEquals(true, again.get("ok"), "다시 보내면 지급");
+        long g1 = gold(again);
+        assertTrue(g1 > g0);
+        assertNotNull(store.audit(id, 0));
+        Map<String, Object> third = claimed("A", id, WIN);
+        assertEquals(again.get("reward"), third.get("reward"), "같은 보상");
+        assertEquals(g1, gold(third), "또 지급하지 않는다");
     }
 
     /** 289 §1-2: 서버가 모르는 판 버전은 판을 시작하지 않는다 (웨이퍼를 쓰지 않음, UPDATE_REQUIRED) */
