@@ -31,19 +31,30 @@ public final class RelayScenario {
     static final long ECHO_WAIT_MS = 5000;
     /** 단계 끝에 닫기 답을 기다리는 시간. 넘으면 끊는다 (다음 단계에 연결이 남지 않게) */
     static final long CLOSE_WAIT_MS = 2000;
+    /** 바뀜 1: 판 결과 답을 기다리는 시간. 넘으면 result:TIMEOUT으로 세고 나간다 */
+    static final long RESULT_WAIT_MS = 20000;
+    /** 바뀜 1: 진 판 (클라이언트 SimConst.Outcome.LOSE_COUNTER) */
+    static final int OUTCOME_LOSE = 2;
 
     private final HttpClient http;
     private final URI url;
     private final String version;
     private final int turns;
     private final int ramp;
+    /** 바뀜 1: 메타·텔레메트리 간격(초). 0이면 끔 — 판 결과도 보내지 않는다 (207 §3 그대로) */
+    private final int metaSec;
 
     public RelayScenario(HttpClient http, URI url, String version, int turns, int ramp) {
+        this(http, url, version, turns, ramp, 0);
+    }
+
+    public RelayScenario(HttpClient http, URI url, String version, int turns, int ramp, int metaSec) {
         this.http = http;
         this.url = url;
         this.version = version;
         this.turns = turns;
         this.ramp = Math.max(1, ramp);
+        this.metaSec = Math.max(0, metaSec);
     }
 
     private volatile List<BotClient> lastClients = List.of();
@@ -55,7 +66,8 @@ public final class RelayScenario {
         Level lv = new Level(pairs * 2, stageVersion(pairs));
         long start = System.currentTimeMillis();
         long connectMs = lv.bots.size() * 1000L / ramp;
-        long deadline = start + connectMs + MATCH_WAIT_MS + turns * TICK_MS + TAIL_MS;
+        long deadline = start + connectMs + MATCH_WAIT_MS + turns * TICK_MS + TAIL_MS
+                + (metaSec > 0 ? RESULT_WAIT_MS : 0);
         ScheduledExecutorService sched = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "load-bots");
             t.setDaemon(true);
@@ -97,7 +109,8 @@ public final class RelayScenario {
         closeAll(lv);
         return new RelayResult(pairs, lv.connected.get(), lv.connectFailed.get(), lv.register, lv.match, lv.delay,
                 lv.turn, lv.sent.get(), lv.echoed.get(), lv.partner.get(), new TreeMap<>(lv.errors),
-                lv.closedMidway.get(), unfinished, end - start, lv.lag, start, end, -1, -1, -1);
+                lv.closedMidway.get(), unfinished, end - start, lv.lag, start, end, -1, -1, -1, lv.meta, lv.result,
+                -1, -1, -1);
     }
 
     /**
@@ -221,11 +234,15 @@ public final class RelayScenario {
                 lv.register.add((now - b.stepAt) / 1e6);
                 b.phase = Phase.WAITING;
                 b.stepAt = now;
+                if (metaSec > 0) {
+                    lobby(b);
+                }
                 b.client.send(Map.of("t", "find_random", "difficulty", 0));
             }
             case "matched" -> {
                 lv.match.add((now - b.stepAt) / 1e6);
                 lv.delay.add(m.path("delay").asInt());
+                b.matchId = m.path("match_id").asString("");
                 b.player = m.path("player").asInt();
                 b.phase = Phase.PLAYING;
             }
@@ -239,6 +256,25 @@ public final class RelayScenario {
                     b.echoed++;
                 } else {
                     lv.partner.incrementAndGet();
+                }
+            }
+            case "meta_result" -> {
+                Long at = b.pending.remove(m.path("id").asLong(-1));
+                if (at == null) {
+                    return;
+                }
+                boolean result = m.path("id").asLong(-1) == b.resultId;
+                (result ? lv.result : lv.meta).add((now - at) / 1e6);
+                if (!m.path("ok").asBoolean(false)) {
+                    lv.errors.merge("meta:" + m.path("code").asString("?"), 1, Integer::sum);
+                }
+                if (result) {
+                    b.resultDone = true;
+                }
+            }
+            case "events_result" -> {
+                if (!m.path("ok").asBoolean(false)) {
+                    lv.errors.merge("events:" + m.path("code").asString("?"), 1, Integer::sum);
                 }
             }
             case "error" -> {
@@ -266,6 +302,10 @@ public final class RelayScenario {
         if (c == null || b.phase == Phase.DONE || b.phase == Phase.FAILED) {
             return;
         }
+        if (metaSec > 0 && (b.phase == Phase.WAITING || (b.phase == Phase.PLAYING && b.next < turns))
+                && now >= b.metaAt) {
+            periodic(b, now);
+        }
         if (b.phase == Phase.PLAYING) {
             if (b.next < turns) {
                 int n = b.next++;
@@ -280,6 +320,16 @@ public final class RelayScenario {
                     b.stepAt = now;
                 }
             } else if (b.echoed >= turns || now - b.stepAt > ECHO_WAIT_MS * 1_000_000) {
+                if (metaSec > 0 && b.resultId < 0) {
+                    sendResult(b, now);
+                    return;
+                }
+                if (metaSec > 0 && !b.resultDone && now - b.resultAt <= RESULT_WAIT_MS * 1_000_000) {
+                    return;
+                }
+                if (metaSec > 0 && !b.resultDone) {
+                    lv.errors.merge("result:TIMEOUT", 1, Integer::sum);
+                }
                 b.phase = Phase.DONE;
                 c.send(Map.of("t", "leave"));
                 c.close();
@@ -290,6 +340,66 @@ public final class RelayScenario {
             b.pingAt = now;
             c.send(Map.of("t", "ping"));
         }
+    }
+
+    // ---- 바뀜 1: DB 길 (메타·텔레메트리·판 결과) ----
+
+    /** 로비에 들어온 사람 몫: 프로필, 출석·이름 창(쓰기), 우편 목록(줄 잠금), 텔레메트리 묶음 */
+    private void lobby(Bot b) {
+        b.metaAt = System.nanoTime() + metaSec * 1_000_000_000L;
+        b.client.send(Map.of("t", "profile_get"));
+        meta(b, Map.of("op", "attendance_claim"));
+        meta(b, Map.of("op", "nick_intro_seen"));
+        meta(b, Map.of("op", "mail_list"));
+        events(b, List.of(event("app_open", "ko", "first", 0), event("screen", "title", "", 0),
+                event("screen", "lobby", "", 0), event("match_wait", "random", "matched", 3000)));
+    }
+
+    /** metaSec마다 우편 목록, 세 번째마다 텔레메트리 묶음 (스케줄러 스레드) */
+    private void periodic(Bot b, long now) {
+        b.metaAt = now + metaSec * 1_000_000_000L;
+        meta(b, Map.of("op", "mail_list"));
+        if (++b.metaRound % 3 == 0) {
+            events(b, List.of(event("match_start", "random", "", 0), event("screen", "lobby", "", 0)));
+        }
+    }
+
+    /** 판 끝: 빈 입력 녹화 + 진 판 청구 (서버 기록과 같아 싼 검사를 지난다 — 지급 + 재생 줄 한 트랜잭션, 317 §4-2) */
+    private void sendResult(Bot b, long now) {
+        Map<String, Object> rec = Map.of("version", 1, "final_turn", turns, "final_hash", 0, "turns", List.of());
+        Map<String, Object> claim = Map.of("outcome", OUTCOME_LOSE, "wave_reached", 1, "fast_boss_kills", 0,
+                "units", List.of(List.of(), List.of()));
+        b.resultAt = now;
+        b.resultId = b.ids.incrementAndGet(); // 답이 보내기보다 먼저 와도 판 결과로 알아보게 먼저 적는다
+        meta(b, b.resultId, Map.of("op", "match_result", "match_id", b.matchId == null ? "" : b.matchId,
+                "forfeit", false, "recording", rec, "result", claim));
+    }
+
+    /** meta 요청 하나 (id를 붙이고 보낸 때를 적는다) */
+    private void meta(Bot b, Map<String, Object> op) {
+        meta(b, b.ids.incrementAndGet(), op);
+    }
+
+    private void meta(Bot b, long id, Map<String, Object> op) {
+        BotClient c = b.client;
+        Map<String, Object> m = new java.util.HashMap<>(op);
+        m.put("t", "meta");
+        m.put("id", id);
+        b.pending.put(id, System.nanoTime());
+        if (c != null) {
+            c.send(m);
+        }
+    }
+
+    private void events(Bot b, List<Map<String, Object>> ev) {
+        BotClient c = b.client;
+        if (c != null) {
+            c.send(Map.of("t", "events", "id", b.ids.incrementAndGet(), "app", "load-test", "os", "Linux", "ev", ev));
+        }
+    }
+
+    private Map<String, Object> event(String n, String k, String k2, long v) {
+        return Map.of("n", n, "k", k, "k2", k2, "v", v, "ts", System.currentTimeMillis(), "s", "10ad7e57");
     }
 
     private static void sleep(long ms) {
@@ -314,6 +424,15 @@ public final class RelayScenario {
         volatile int hop;
         volatile String ticket;
         final AtomicLongArray sentAt = new AtomicLongArray(turns);
+        // 바뀜 1
+        volatile String matchId;
+        final AtomicLong ids = new AtomicLong();
+        final Map<Long, Long> pending = new ConcurrentHashMap<>();
+        volatile long resultId = -1;
+        volatile boolean resultDone;
+        volatile long resultAt;
+        volatile long metaAt;
+        int metaRound;
     }
 
     final class Level {
@@ -331,6 +450,8 @@ public final class RelayScenario {
         final Stats delay = new Stats();
         final Stats turn = new Stats();
         final Stats lag = new Stats();
+        final Stats meta = new Stats();
+        final Stats result = new Stats();
         final String version;
         volatile boolean ended;
 

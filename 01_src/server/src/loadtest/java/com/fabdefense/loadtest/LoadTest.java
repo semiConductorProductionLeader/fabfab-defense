@@ -33,19 +33,26 @@ public final class LoadTest {
 
     static void relay(LoadArgs a) throws IOException {
         RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create(a.string("url")), a.string("version"),
-                a.integer("turns"), a.integer("ramp"));
+                a.integer("turns"), a.integer("ramp"), a.integer("meta-sec"));
         List<Integer> levels = a.ints("pairs");
         List<RelayResult> rs = new ArrayList<>();
         for (int i = 0; i < levels.size(); i++) {
             System.err.printf("[relay] 동시 판 %d (%d턴)…%n", levels.get(i), a.integer("turns"));
             rs.add(s.run(levels.get(i)));
             System.err.printf("[relay]   턴 왕복 p99 %.1fms%n", rs.getLast().turn().p99());
+            if (rs.getLast().result().count() > 0) {
+                System.err.printf("[relay]   메타 p99 %.0fms, 판 결과 p99 %.0fms%n", rs.getLast().meta().p99(),
+                        rs.getLast().result().p99());
+            }
             if (i + 1 < levels.size()) {
                 sleep(a.integer("rest-sec") * 1000L);
             }
         }
         if (a.string("server-stats") != null) {
             rs = Report.withServerStats(rs, readSamples(Path.of(a.string("server-stats"))));
+        }
+        if (a.string("db-stats") != null) {
+            rs = Report.withDbStats(rs, readSamples(Path.of(a.string("db-stats"))));
         }
         System.out.print(Report.relayTable(rs));
         System.out.println(Report.relayVerdict(rs));

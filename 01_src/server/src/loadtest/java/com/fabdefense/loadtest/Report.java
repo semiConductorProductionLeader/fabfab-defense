@@ -28,6 +28,13 @@ public final class Report {
                     r.cpuAvg() < 0 ? "        -" : String.format("%4.0f/%-4.0f", r.cpuAvg(), r.cpuMax()),
                     r.rssMaxMb() < 0 ? "-" : String.format("%.0fMB", r.rssMaxMb()),
                     r.lag().p99(), r.botLimited() ? "봇 한계" : r.passes() ? "통과" : "넘음"));
+            if (r.meta().count() > 0 || r.result().count() > 0 || r.dbCpuAvg() >= 0) {
+                // 바뀜 1: 메타 왕복·판 결과 왕복 (--meta-sec), DB 자원 (--db-stats)
+                b.append(String.format("       메타 %d개 p50/p99 %.0f/%.0fms · 판 결과 %d개 p50/p99 %.0f/%.0fms · DB CPU %s · DB 메모리 %s%n",
+                        r.meta().count(), r.meta().p50(), r.meta().p99(), r.result().count(), r.result().p50(),
+                        r.result().p99(), r.dbCpuAvg() < 0 ? "-" : String.format("%.0f/%.0f%%", r.dbCpuAvg(), r.dbCpuMax()),
+                        r.dbMemMaxMb() < 0 ? "-" : String.format("%.0fMB", r.dbMemMaxMb())));
+            }
             if (!r.errors().isEmpty()) {
                 b.append("       오류: ").append(r.errors()).append('\n');
             }
@@ -66,21 +73,37 @@ public final class Report {
     public static List<RelayResult> withServerStats(List<RelayResult> rs, List<double[]> samples) {
         List<RelayResult> out = new ArrayList<>();
         for (RelayResult r : rs) {
-            double sum = 0;
-            double max = -1;
-            double rss = -1;
-            int n = 0;
-            for (double[] s : samples) {
-                if (s[0] >= r.startMs() && s[0] <= r.endMs()) {
-                    sum += s[1];
-                    max = Math.max(max, s[1]);
-                    rss = Math.max(rss, s[2] / 1024.0);
-                    n++;
-                }
-            }
-            out.add(n == 0 ? r : r.withServer(sum / n, max, rss));
+            double[] a = window(r, samples);
+            out.add(a == null ? r : r.withServer(a[0], a[1], a[2]));
         }
         return out;
+    }
+
+    /** 바뀜 1: DB 자원 표본 [유닉스ms, cpu%, memKB]을 단계 시간 구간으로 잘라 붙인다 */
+    public static List<RelayResult> withDbStats(List<RelayResult> rs, List<double[]> samples) {
+        List<RelayResult> out = new ArrayList<>();
+        for (RelayResult r : rs) {
+            double[] a = window(r, samples);
+            out.add(a == null ? r : r.withDb(a[0], a[1], a[2]));
+        }
+        return out;
+    }
+
+    /** 단계 구간 안 표본의 {cpu 평균, cpu 최대, 메모리 최대 MB}. 표본이 없으면 null */
+    private static double[] window(RelayResult r, List<double[]> samples) {
+        double sum = 0;
+        double max = -1;
+        double mem = -1;
+        int n = 0;
+        for (double[] s : samples) {
+            if (s[0] >= r.startMs() && s[0] <= r.endMs()) {
+                sum += s[1];
+                max = Math.max(max, s[1]);
+                mem = Math.max(mem, s[2] / 1024.0);
+                n++;
+            }
+        }
+        return n == 0 ? null : new double[] {sum / n, max, mem};
     }
 
     public static String verifyTable(List<VerifyResult> rs) {
@@ -146,6 +169,17 @@ public final class Report {
             m.put("cpu_avg", r.cpuAvg());
             m.put("cpu_max", r.cpuMax());
             m.put("rss_max_mb", r.rssMaxMb());
+            m.put("meta_count", r.meta().count());
+            m.put("meta_p50_ms", r.meta().count() == 0 ? -1 : r.meta().p50());
+            m.put("meta_p99_ms", r.meta().count() == 0 ? -1 : r.meta().p99());
+            m.put("result_count", r.result().count());
+            m.put("result_p50_ms", r.result().count() == 0 ? -1 : r.result().p50());
+            m.put("result_p99_ms", r.result().count() == 0 ? -1 : r.result().p99());
+            m.put("db_cpu_avg", r.dbCpuAvg());
+            m.put("db_cpu_max", r.dbCpuMax());
+            m.put("db_mem_max_mb", r.dbMemMaxMb());
+            m.put("start_ms", r.startMs());
+            m.put("end_ms", r.endMs());
             m.put("passes", r.passes());
             levels.add(m);
         }

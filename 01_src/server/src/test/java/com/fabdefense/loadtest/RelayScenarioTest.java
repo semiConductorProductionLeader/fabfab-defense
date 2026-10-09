@@ -39,6 +39,20 @@ class RelayScenarioTest {
         assertTrue(r.lag().p99() < RelayResult.LAG_LIMIT_MS);
     }
 
+    /** 207 바뀜 1: 봇마다 로비 메타·텔레메트리·판 중 우편 목록·판 결과 (지급 + 재생 줄 한 트랜잭션) */
+    @Test
+    void metaScenarioSettlesEveryResult() {
+        RelayScenario s = new RelayScenario(HttpClient.newHttpClient(), URI.create("ws://127.0.0.1:" + port + "/ws"),
+                "load-test-meta", 40, 100, 1);
+        RelayResult r = s.run(2);
+        assertTrue(r.errors().isEmpty(), "메타·텔레메트리·판 결과 모두 ok: " + r.errors());
+        assertEquals(4, r.result().count(), "판 결과 4개 모두 답");
+        assertTrue(r.meta().count() >= 12, "로비 메타 3개 × 봇 4: " + r.meta().count());
+        assertEquals(160, r.echoedTurns());
+        assertEquals(0, r.unfinished());
+        assertTrue(r.passes(), "판정 통과");
+    }
+
     /** 248 §6: redirect의 노드 주소 */
     @Test
     void nodeUrlFollowsGatewayPath() {

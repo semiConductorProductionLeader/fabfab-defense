@@ -28,6 +28,29 @@ class ReportTest {
                 0, 0, end - start, of(1), start, end, -1, -1, -1);
     }
 
+    /** 207 바뀜 1: DB 표본을 단계 구간으로 잘라 붙이고, 메타·DB 열과 JSON 키 */
+    @Test
+    void dbStatsAndMetaColumns() throws Exception {
+        RelayResult base = level(10, 20, 1000, 2000);
+        RelayResult r = new RelayResult(base.pairs(), base.connected(), 0, base.register(), base.match(), base.delay(),
+                base.turn(), 100, 100, 100, Map.of(), 0, 0, 1000, of(1), 1000, 2000, -1, -1, -1, of(10, 30), of(50),
+                -1, -1, -1);
+        List<RelayResult> rs = Report.withDbStats(List.of(r), List.of(new double[] {500, 90, 999999},
+                new double[] {1500, 40, 204800}, new double[] {1800, 60, 102400}));
+        assertEquals(50, rs.getFirst().dbCpuAvg(), 1e-9);
+        assertEquals(60, rs.getFirst().dbCpuMax(), 1e-9);
+        assertEquals(200, rs.getFirst().dbMemMaxMb(), 1e-9, "구간 밖 표본은 뺀다");
+        String table = Report.relayTable(rs);
+        assertTrue(table.contains("메타 2개"), table);
+        assertTrue(table.contains("DB CPU 50/60%"), table);
+        JsonNode j = JsonMapper.builder().build().readTree(Report.relayJson(rs)).get("levels").get(0);
+        assertEquals(2, j.get("meta_count").asInt());
+        assertEquals(50, j.get("result_p99_ms").asDouble(), 1e-9);
+        assertEquals(200, j.get("db_mem_max_mb").asDouble(), 1e-9);
+        assertEquals(-1, JsonMapper.builder().build().readTree(Report.relayJson(List.of(base))).get("levels").get(0)
+                .get("meta_p99_ms").asDouble(), 1e-9, "메타가 없으면 −1");
+    }
+
     @Test
     void verdictLargestPassing() {
         String v = Report.relayVerdict(List.of(level(10, 20, 0, 1), level(50, 60, 0, 1), level(100, 400, 0, 1)));
