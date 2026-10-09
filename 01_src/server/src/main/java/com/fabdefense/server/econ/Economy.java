@@ -78,6 +78,7 @@ public final class Economy {
         this.verifyExecutor = verifyExecutor;
         this.props = props;
         this.book = new MatchBook(nowMs, props.resultTtlMs(), props.maxOpenSolo());
+        this.book.attach(store, ""); // 장부는 DB (317 §4-1), 메모리는 캐시
         for (int i = 0; i < LOCKS; i++) {
             locks[i] = new Object();
         }
@@ -143,9 +144,19 @@ public final class Economy {
     private record Purchase(String txKey, String product, List<Map<String, Object>> items, String env) {
     }
 
-    private record Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase) {
+    private record Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase,
+            AccountStore.Audit audit) {
         Outcome(String code, boolean changed, Map<String, Object> extra) {
-            this(code, changed, extra, null);
+            this(code, changed, extra, null, null);
+        }
+
+        Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase) {
+            this(code, changed, extra, purchase, null);
+        }
+
+        /** 지급 + 재생 줄 한 트랜잭션 (317 §4-2) */
+        static Outcome granted(Map<String, Object> extra, AccountStore.Audit audit) {
+            return new Outcome(null, true, extra, null, audit);
         }
 
         static Outcome ok(Map<String, Object> extra) {
@@ -168,22 +179,21 @@ public final class Economy {
 
     /** profile 메시지 (없으면 시작 프로필을 만들어 저장) */
     public Map<String, Object> profile(String account) {
-        synchronized (lock(account)) {
+        return withAccount(account, () -> {
             Loaded l = load(account);
             return msg("profile", "rev", l.rev(), "data", l.doc().toMap());
-        }
+        });
     }
 
     /** 매칭 요청의 판 값 (37 §4 협동 판 값) */
     public Meta matchMeta(String account) {
-        MetaRules.SlotMeta s;
-        List<Long> nick;
-        synchronized (lock(account)) {
+        return withAccount(account, () -> {
             ProfileDoc p = load(account).doc();
-            s = MetaRules.slotMeta(p, data, nowSec());
-            nick = p.hasNickname() ? List.of(p.nickA, p.nickN, p.nickNum) : null; // 272 §3-2: names로만 간다
-        }
-        return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), ints(s.unitLevels()), ints(s.relicLevels()), nick);
+            MetaRules.SlotMeta s = MetaRules.slotMeta(p, data, nowSec());
+            List<Long> nick = p.hasNickname() ? List.of(p.nickA, p.nickN, p.nickNum) : null; // 272 §3-2: names로만 간다
+            return new Meta((int) s.facilityBonus(), (int) s.maxSpeed(), ints(s.unitLevels()), ints(s.relicLevels()),
+                    nick);
+        });
     }
 
     /** 운영자 페이지 계정 보기 (272 §3-4): ko 글. 프로필이나 닉네임이 없으면 null (프로필을 만들지 않는다) */
@@ -204,15 +214,19 @@ public final class Economy {
 
     /** 협동 매칭 요청 전 (119 §3): 판 하나를 시작할 웨이퍼가 있나 */
     public boolean canStartCoop(String account) {
-        synchronized (lock(account)) {
-            return MetaRules.waferCount(load(account).doc(), data, nowSec()) >= MetaRules.wafer(data, "cost");
-        }
+        return withAccount(account,
+                () -> MetaRules.waferCount(load(account).doc(), data, nowSec()) >= MetaRules.wafer(data, "cost"));
     }
 
     /** 협동 매칭 성립 (Lobby.start, Lobby 잠금 안): 장부에 넣는다. accounts는 자리 순서 (메모리뿐) */
     public void coopStarted(String id, String version, Map<String, Object> config, int difficulty, MatchLog matchLog,
             List<String> accounts, boolean friend) {
-        book.add(id, version, config, false, difficulty, matchLog, accounts, friend);
+        book.add(id, version, config, false, difficulty, matchLog, accounts, friend, false);
+    }
+
+    /** 협동 판 머리를 DB에 (317 §4-1): Lobby 잠금 밖, coopSpend 앞 */
+    public void coopPersist(String id) {
+        book.persist(id);
     }
 
     /**
@@ -234,7 +248,7 @@ public final class Economy {
      * 판은 그대로, 그 자리의 판 결과·2배는 DENIED (공짜 판이 되지 않게)
      */
     private Map<String, Object> spendCoop(String id, String account) {
-        synchronized (lock(account)) {
+        return withAccount(account, () -> {
             Loaded l = load(account);
             if (!MetaRules.waferSpend(l.doc(), data, nowSec())) {
                 MatchBook.Entry e = book.get(id);
@@ -251,7 +265,7 @@ public final class Economy {
             long rev = l.rev() + 1;
             save(account, rev, l.doc());
             return msg("profile", "rev", rev, "data", l.doc().toMap());
-        }
+        });
     }
 
     // ---- 요청 ----
@@ -519,6 +533,7 @@ public final class Economy {
             return;
         }
         MatchBook.Seat s = e.seats[seat];
+        hydrate(e, seat);
         MetaRules.Reward done;
         boolean held;
         boolean revoked;
@@ -532,7 +547,7 @@ public final class Economy {
                     s.waiters.add(new MatchBook.Waiter(c, op.id()));
                     return;
                 }
-                left = !e.solo && e.log.isLeft(seat);
+                left = !e.solo && e.log != null && e.log.isLeft(seat);
                 s.verifying = !left;
             }
         }
@@ -595,7 +610,10 @@ public final class Economy {
             reason = "forfeit_outcome"; // 포기는 판이 안 끝난 채다 (최종 리뷰 M2)
         }
         Pair pair = Pair.NONE;
-        if (!e.solo) {
+        if (!e.solo && e.log == null) {
+            // 317 §4-3: 판 노드가 기록을 남기기 전에 사라졌다 — 서버 기록과 비교할 수 없으니 보류 → 재생
+            reason = reason == null ? "no_log" : reason;
+        } else if (!e.solo) {
             if (reason == null && e.log.hashMismatches() > 0) {
                 reason = "desync";
             }
@@ -650,46 +668,58 @@ public final class Economy {
             return new Settled(locked(account, op.id(), p -> Outcome.fail("HELD")), null, true);
         }
         Granting g = granting(cl, e.difficulty, !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")), seat, forfeit);
+        // 재생할지 (224 §2 표): 친구 방 늘, 짝 없는 협동은 짝 기다림, 그 밖은 표본 — 지급 전에 정한다 (317 §4-2: 줄은 지급과
+        // 한 트랜잭션)
+        String status;
+        String why;
+        long notBefore = now;
+        if (oldVersion) {
+            status = "done"; // 289 §1-2: 이전 버전 — 재생할 수 없다 (기다리는 줄에 넣지 않는다)
+            why = "version";
+        } else if (e.friend) {
+            status = "queued";
+            why = "friend";
+        } else if (!e.solo && pair == Pair.NONE && peek(e, seat) == null) {
+            status = "pair_wait";
+            why = "unpaired";
+            notBefore = now + audit.pairWaitMs();
+        } else if (!e.solo && pair == Pair.NONE && !cl.sameMatch(peek(e, seat))) {
+            // 지급하는 사이 짝이 다른 청구를 냈다
+            status = "queued";
+            why = "pair_mismatch";
+        } else if (sampled(sampleRate(e, account))) {
+            status = "queued";
+            why = "sample";
+        } else {
+            status = "done";
+            why = null;
+        }
+        String st = status;
+        String wy = why;
+        long nb = notBefore;
         MetaRules.Reward[] boosted = new MetaRules.Reward[1];
-        long[] season = new long[1];
         Map<String, Object> reply = locked(account, op.id(), p -> {
             boosted[0] = applyGranting(p, g);
-            season[0] = p.passSeason;
-            return Outcome.ok(Map.of("reward", boosted[0].toMap()));
+            return Outcome.granted(Map.of("reward", boosted[0].toMap()), new AccountStore.Audit(e.id, seat, account, st,
+                    wy, claimJson, rewardJson(boosted[0], p.passSeason, 0), st.equals("done") ? "" : rec, 0, nb, now));
         });
-        // 289 §4: 지급은 저장됐다 — 곧바로 자리 보상을 적는다. 아래(재생 고르기·줄 쓰기)가 실패해도 다시 보냄이 또 지급하지 않게
+        if (reply.get("code") != null) {
+            return new Settled(reply, null, false); // 다른 노드가 먼저 처리해 줄이 있었다 (DENIED: 보류·되돌림 줄)
+        }
+        if (reply.remove(ELSEWHERE) != null) {
+            // 다른 노드의 지급을 같은 보상으로 답했다 — 자리에는 그 보상을 적는다
+            hydrate(e, seat);
+            MetaRules.Reward r;
+            synchronized (e) {
+                r = e.seats[seat].reward;
+            }
+            return new Settled(reply, r, false);
+        }
+        // 289 §4: 지급·줄은 저장됐다 — 곧바로 자리 보상을 적는다. 아래가 실패해도 다시 보냄이 또 지급하지 않게
         synchronized (e) {
             e.seats[seat].reward = boosted[0];
         }
         try {
-            // 재생할지 (224 §2 표): 친구 방 늘, 짝 없는 협동은 짝 기다림, 그 밖은 표본
-            String status;
-            String why;
-            long notBefore = now;
-            if (oldVersion) {
-                status = "done"; // 289 §1-2: 이전 버전 — 재생할 수 없다 (기다리는 줄에 넣지 않는다)
-                why = "version";
-            } else if (e.friend) {
-                status = "queued";
-                why = "friend";
-            } else if (!e.solo && pair == Pair.NONE && peek(e, seat) == null) {
-                status = "pair_wait";
-                why = "unpaired";
-                notBefore = now + audit.pairWaitMs();
-            } else if (!e.solo && pair == Pair.NONE && !cl.sameMatch(peek(e, seat))) {
-                // 지급하는 사이 짝이 다른 청구를 냈다
-                status = "queued";
-                why = "pair_mismatch";
-            } else if (sampled(sampleRate(e, account))) {
-                status = "queued";
-                why = "sample";
-            } else {
-                status = "done";
-                why = null;
-            }
-            store.addAudit(new AccountStore.Audit(e.id, seat, account, status, why, claimJson,
-                    rewardJson(boosted[0], season[0], 0), status.equals("done") ? "" : rec, 0, notBefore, now),
-                    auditNode);
             if (!status.equals("done")) {
                 auditClients.put(key, c);
             }
@@ -806,6 +836,66 @@ public final class Economy {
         return e.solo ? "solo" : "random";
     }
 
+    /** 재생 줄의 reward JSON → 보상 (317 §4-1 수화). 보류·되돌림 줄(reward 없음)이면 null */
+    static MetaRules.Reward rewardOf(AccountStore.Audit row) {
+        String st = row.status();
+        if (st.equals("held") || st.equals("revoked") || st.equals("rejected") || row.reward() == null
+                || row.reward().isBlank()) {
+            return null;
+        }
+        JsonNode rw = JSON.readTree(row.reward());
+        if (!rw.has("gold")) {
+            return null;
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (JsonNode it : rw.path("items")) {
+            // 정수는 Long으로 (지급 때의 모양과 같게 — 같은 답인지 비교하는 쪽이 있다)
+            Map<String, Object> m = new LinkedHashMap<>();
+            for (Map.Entry<String, JsonNode> f : it.properties()) {
+                JsonNode v = f.getValue();
+                m.put(f.getKey(), v.isIntegralNumber() ? (Object) v.asLong() : JSON.convertValue(v, Object.class));
+            }
+            items.add(m);
+        }
+        return new MetaRules.Reward(rw.path("gold").asLong(0), rw.path("xp").asLong(0), rw.path("bonus_xp").asLong(0),
+                items, rw.path("first_win").asBoolean(false), cardsOf(rw.path("double_cards")));
+    }
+
+    /**
+     * 317 §4-1: 메모리 자리가 비어 있으면 DB 재생 줄로 맞춘다 — 다른 노드(또는 다시 켜기 전의 이 노드)가 지급·보류·되돌림·2배했을
+     * 수 있다. 줄이 없으면 그대로 (처음 결과). 잠금 밖(DB)
+     */
+    private void hydrate(MatchBook.Entry e, int seat) {
+        MatchBook.Seat s = e.seats[seat];
+        synchronized (e) {
+            if (s.reward != null || s.held || s.revoked || s.verifying) {
+                return;
+            }
+        }
+        AccountStore.Audit row = store.audit(e.id, seat);
+        if (row == null) {
+            return;
+        }
+        MetaRules.Reward r = rewardOf(row);
+        JsonNode rw = JSON.readTree(row.reward() == null || row.reward().isBlank() ? "{}" : row.reward());
+        long doubled = rw.path("doubled").asLong(0);
+        synchronized (e) {
+            if (s.reward != null || s.held || s.revoked || s.verifying) {
+                return;
+            }
+            switch (row.status()) {
+                case "held" -> s.held = true;
+                case "revoked", "rejected" -> s.revoked = true;
+                default -> {
+                    s.reward = r;
+                    if (r != null && (doubled > 0 || rw.has("doubled_items"))) {
+                        s.doubled = new MetaRules.Reward(doubled, 0, 0, cardsOf(rw.path("doubled_items")), false);
+                    }
+                }
+            }
+        }
+    }
+
     private static String rewardJson(MetaRules.Reward r, long season, long doubled) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("gold", r.gold());
@@ -814,8 +904,14 @@ public final class Economy {
         m.put("items", r.items());
         m.put("doubled", doubled);
         m.put("double_cards", r.doubleCards());
+        // 317 §4-1: 다른 노드가 줄에서 같은 답을 되살리게 (옛 줄에는 없다 → 0·false)
+        m.put("bonus_xp", r.bonusXp());
+        m.put("first_win", r.firstWin());
         return JSON.writeValueAsString(m);
     }
+
+    /** 317 §4-2: 다른 노드가 먼저 지급한 결과라는 표시 (답에서 뺀다) */
+    private static final String ELSEWHERE = "_elsewhere";
 
     private static String auditKey(String matchId, int seat) {
         return matchId + "#" + seat;
@@ -967,7 +1063,33 @@ public final class Economy {
     /** 여러 노드 (248 §11-1): 재생 줄에 적을 이 노드 이름 */
     public void setNode(String node) {
         this.auditNode = node == null ? "" : node;
+        book.attach(store, this.auditNode);
     }
+    // ---- 노드 사이 사건 (317 §3) ----
+
+    /** 사건 하나 (kind = logout·profile). 이 노드 이름으로 */
+    public void nodeEvent(String kind, String account) {
+        store.addNodeEvent(kind, account, auditNode, nowMs.getAsLong());
+    }
+
+    /** 다른 노드가 쓴 사건 (id > afterId) */
+    public List<AccountStore.NodeEvent> nodeEvents(long afterId, int limit) {
+        return store.nodeEvents(afterId, auditNode, limit);
+    }
+
+    public long lastNodeEventId() {
+        return store.lastNodeEventId();
+    }
+
+    /** sweep마다: 오래된 사건·만료 판 머리 치우기 (멱등) */
+    public void purgeShared(long now) {
+        store.purgeNodeEvents(now - NODE_EVENT_KEEP_MS);
+        book.purgeDb();
+    }
+
+    /** 노드 사이 사건을 두는 시간 (sweep-ms보다 훨씬 길다) */
+    static final long NODE_EVENT_KEEP_MS = 10 * 60_000;
+
     /** 재생 선점 시간 = 재생 제한 시간 + 이만큼 (248 §11-1) */
     static final long AUDIT_LEASE_SLACK_MS = 60_000;
 
@@ -1090,21 +1212,27 @@ public final class Economy {
     }
 
     /** 보류 판이 재생에서 맞음: 지금 지급 (프로필 저장 + 줄 granted 한 트랜잭션), 우편, 연결이 있으면 profile */
+    private record Pushed(MetaRules.Reward reward, Map<String, Object> profileMsg) {
+    }
+
     private void grantHeld(AccountStore.Audit a, Granting g) {
         String account = a.account();
-        Map<String, Object> profileMsg;
-        MetaRules.Reward b;
-        synchronized (lock(account)) {
+        Pushed done = withAccount(account, () -> {
             Loaded l = load(account);
-            b = applyGranting(l.doc(), g);
+            MetaRules.Reward r = applyGranting(l.doc(), g);
             long rev = l.rev() + 1;
             String json = JSON.writeValueAsString(l.doc().toMap());
             if (!store.putProfileWithAudit(account, rev, json, nowMs.getAsLong(), a.matchId(), a.seat(), "held",
-                    "granted", a.reason(), rewardJson(b, l.doc().passSeason, 0))) {
-                return; // 다른 곳이 먼저 처리했다
+                    "granted", a.reason(), rewardJson(r, l.doc().passSeason, 0))) {
+                return null; // 다른 곳이 먼저 처리했다
             }
-            profileMsg = msg("profile", "rev", rev, "data", l.doc().toMap());
+            return new Pushed(r, msg("profile", "rev", rev, "data", l.doc().toMap()));
+        });
+        if (done == null) {
+            return;
         }
+        MetaRules.Reward b = done.reward();
+        Map<String, Object> profileMsg = done.profileMsg();
         MatchBook.Entry e = book.get(a.matchId());
         if (e != null && a.seat() < e.seats.length) {
             synchronized (e) {
@@ -1133,14 +1261,12 @@ public final class Economy {
     private void revoke(AccountStore.Audit snap, String diff) {
         String account = snap.account();
         long now = nowMs.getAsLong();
-        Map<String, Object> profileMsg;
-        AccountStore.Audit a;
-        synchronized (lock(account)) {
+        Pushed done = withAccount(account, () -> {
             // 줄을 다시 읽는다: 대기열에 있는 사이 광고 2배가 doubled를 더했을 수 있다 (최종 리뷰 C1).
             // 2배도 같은 계정 잠금 안에서 하므로 여기서 본 값 뒤로 더 줄 길이 없다
-            a = store.audit(snap.matchId(), snap.seat());
+            AccountStore.Audit a = store.audit(snap.matchId(), snap.seat());
             if (a == null || !a.status().equals(snap.status())) {
-                return;
+                return null;
             }
             JsonNode rw = JSON.readTree(a.reward());
             Loaded l = load(account);
@@ -1172,16 +1298,21 @@ public final class Economy {
             String json = JSON.writeValueAsString(p.toMap());
             if (!store.putProfileWithAudit(account, rev, json, now, a.matchId(), a.seat(), a.status(), "revoked",
                     "mismatch", null)) {
-                return;
+                return null;
             }
-            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
             MatchBook.Entry e = book.get(a.matchId());
             if (e != null) {
                 synchronized (e) {
                     e.seats[a.seat()].revoked = true;
                 }
             }
+            return new Pushed(null, msg("profile", "rev", rev, "data", p.toMap()));
+        });
+        if (done == null) {
+            return;
         }
+        AccountStore.Audit a = snap;
+        Map<String, Object> profileMsg = done.profileMsg();
         store.addFlag(account, "mismatch", now);
         log.warn("audit {} seat {} reward revoked, account {} flagged: {}", a.matchId(), a.seat(), account, diff);
         mail(account, "revoked", null);
@@ -1271,6 +1402,7 @@ public final class Economy {
             return locked(account, op.id(), p -> Outcome.fail("UNKNOWN_MATCH"));
         }
         MatchBook.Seat s = e.seats[seat];
+        hydrate(e, seat);
         String day = day(nowSec());
         long[] extraGold = {0};
         List<List<Map<String, Object>>> extraCards = new ArrayList<>(List.of(List.of()));
@@ -1278,7 +1410,14 @@ public final class Economy {
             // 재생 줄이 DB의 진실 (248 §11-1): 다른 노드가 되돌리거나 보류를 지급했을 수 있다 — 메모리 자리만 믿지 않는다
             AccountStore.Audit row = store.audit(e.id, seat);
             String st = row == null ? "" : row.status();
+            JsonNode rowReward = JSON.readTree(row == null || row.reward() == null || row.reward().isBlank() ? "{}"
+                    : row.reward());
             synchronized (e) {
+                if (s.doubled == null && (rowReward.path("doubled").asLong(0) > 0 || rowReward.has("doubled_items"))) {
+                    // 317 §4-1: 다른 노드가 이미 2배를 줬다 — 줄이 진실
+                    s.doubled = new MetaRules.Reward(rowReward.path("doubled").asLong(0), 0, 0,
+                            cardsOf(rowReward.path("doubled_items")), false);
+                }
                 if (s.doubled != null) {
                     return Outcome.same(Map.of("reward", s.doubled.toMap(), "items", s.doubled.items()));
                 }
@@ -1448,33 +1587,38 @@ public final class Economy {
             }
             return marked ? RefundResult.REVOKED : RefundResult.ALREADY;
         }
-        Map<String, Object> profileMsg;
-        String detailJson;
-        synchronized (lock(account)) {
-            row = store.purchase(txKey); // 잠금 안에서 다시 (다른 쪽이 먼저 회수했거나 계정이 지워졌을 수 있다)
-            if (row == null || row.revokedAt() != null) {
-                return RefundResult.ALREADY;
+        RefundOut out = withAccount(account, () -> {
+            AccountStore.StoredPurchase row2 = store.purchase(txKey); // 잠금 안에서 다시 (다른 쪽이 먼저 회수했거나 계정이 지워졌을 수 있다)
+            if (row2 == null || row2.revokedAt() != null) {
+                return RefundOut.early(RefundResult.ALREADY);
             }
-            if (!account.equals(row.account())) {
+            if (!account.equals(row2.account())) {
                 // 그 사이 계정 삭제(같은 잠금): 줄만 회수 표시
-                return store.markPurchaseRevoked(txKey, now, reason) ? RefundResult.REVOKED : RefundResult.ALREADY;
+                return RefundOut.early(store.markPurchaseRevoked(txKey, now, reason) ? RefundResult.REVOKED
+                        : RefundResult.ALREADY);
             }
             Loaded l = load(account);
             ProfileDoc p = l.doc();
-            JsonNode items = row.items() == null ? null : JSON.readTree(row.items());
-            Map<String, Object> detail = RefundRules.revoke(p, data, row.product(), items,
-                    Math.floorDiv(row.at(), 1000), Math.floorDiv(now, 1000));
+            JsonNode items = row2.items() == null ? null : JSON.readTree(row2.items());
+            Map<String, Object> detail = RefundRules.revoke(p, data, row2.product(), items,
+                    Math.floorDiv(row2.at(), 1000), Math.floorDiv(now, 1000));
             if (items == null) {
                 detail.put("from_definition", true); // 옛 줄: 정의의 고정 값만 (246 §2-1)
             }
-            detailJson = JSON.writeValueAsString(detail);
+            String detailJson = JSON.writeValueAsString(detail);
             long rev = l.rev() + 1;
             String json = JSON.writeValueAsString(p.toMap());
             if (!store.putProfileWithRevoke(account, rev, json, now, txKey, true, reason, detailJson)) {
-                return RefundResult.ALREADY;
+                return RefundOut.early(RefundResult.ALREADY);
             }
-            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+            return new RefundOut(null, row2, msg("profile", "rev", rev, "data", p.toMap()), detailJson);
+        });
+        if (out.early() != null) {
+            return out.early();
         }
+        row = out.row();
+        Map<String, Object> profileMsg = out.profileMsg();
+        String detailJson = out.detail();
         log.warn("purchase revoked: account {} product {} tx {} reason {} detail {}", account, row.product(),
                 abbrev(txKey), reason, detailJson);
         afterRefund(account, 1, "refund_revoked", profileMsg);
@@ -1494,27 +1638,39 @@ public final class Economy {
         }
         String account = row.account();
         long now = nowMs.getAsLong();
-        Map<String, Object> profileMsg;
-        synchronized (lock(account)) {
-            row = store.purchase(txKey);
-            if (row == null || row.revokedAt() == null || !account.equals(row.account())) {
-                return RefundResult.NOT_REVOKED;
+        RefundOut out = withAccount(account, () -> {
+            AccountStore.StoredPurchase row2 = store.purchase(txKey);
+            if (row2 == null || row2.revokedAt() == null || !account.equals(row2.account())) {
+                return RefundOut.early(RefundResult.NOT_REVOKED);
             }
             Loaded l = load(account);
             ProfileDoc p = l.doc();
-            RefundRules.restore(p, data, row.revokeDetail() == null ? null : JSON.readTree(row.revokeDetail()),
+            RefundRules.restore(p, data, row2.revokeDetail() == null ? null : JSON.readTree(row2.revokeDetail()),
                     Math.floorDiv(now, 1000));
             long rev = l.rev() + 1;
             String json = JSON.writeValueAsString(p.toMap());
             if (!store.putProfileWithRevoke(account, rev, json, now, txKey, false, null, null)) {
-                return RefundResult.NOT_REVOKED;
+                return RefundOut.early(RefundResult.NOT_REVOKED);
             }
-            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
+            return new RefundOut(null, row2, msg("profile", "rev", rev, "data", p.toMap()), null);
+        });
+        if (out.early() != null) {
+            return out.early();
         }
+        row = out.row();
+        Map<String, Object> profileMsg = out.profileMsg();
         log.warn("purchase restored: account {} product {} tx {}", account, row.product(), abbrev(txKey));
         afterRefund(account, -1, "refund_restored", profileMsg);
         notifyRefund(new RefundEvent(account, row.product(), null, txKey, false, true));
         return RefundResult.RESTORED;
+    }
+
+    /** 회수·되돌림의 잠금 안 결과: early가 있으면 그것으로 끝 */
+    private record RefundOut(RefundResult early, AccountStore.StoredPurchase row, Map<String, Object> profileMsg,
+            String detail) {
+        static RefundOut early(RefundResult r) {
+            return new RefundOut(r, null, null, null);
+        }
     }
 
     /** 잠금 밖: 환불 횟수·검토 로그·우편·밀어 주기. 회수는 이미 저장됐으므로 여기 실패는 로그만 */
@@ -1550,9 +1706,7 @@ public final class Economy {
     }
 
     public AccountStore.Deletion deleteAccount(String account) {
-        synchronized (lock(account)) {
-            return store.deleteAccount(account, nowMs.getAsLong());
-        }
+        return withAccount(account, () -> store.deleteAccount(account, nowMs.getAsLong()));
     }
 
     // ---- 운영자 진행 초기화·프리셋 (295 §3-3) ----
@@ -1577,17 +1731,14 @@ public final class Economy {
      * 아무것도 바뀌지 않는다
      */
     Rewritten adminRewrite(String account, java.util.function.BiFunction<ProfileDoc, Long, ProfileDoc> fn) {
-        Map<String, Object> profileMsg;
-        Rewritten out;
-        synchronized (lock(account)) {
+        Rewritten out = withAccount(account, () -> {
             Loaded l = load(account);
             ProfileDoc p = fn.apply(l.doc(), nowSec());
             long rev = l.rev() + 1;
             save(account, rev, p);
-            profileMsg = msg("profile", "rev", rev, "data", p.toMap());
-            out = new Rewritten(rev, p);
-        }
-        pushProfile(account, profileMsg);
+            return new Rewritten(rev, p);
+        });
+        pushProfile(account, msg("profile", "rev", out.rev(), "data", out.doc().toMap()));
         return out;
     }
 
@@ -1613,12 +1764,25 @@ public final class Economy {
 
     /** 계정 잠금 안에서 읽기 → fn → (바뀌었으면) 저장 → meta_result */
     private Map<String, Object> locked(String account, long id, Function<ProfileDoc, Outcome> fn) {
-        synchronized (lock(account)) {
+        return withAccount(account, () -> {
             Loaded l = load(account);
             Outcome o = fn.apply(l.doc());
             long rev = l.rev();
             ProfileDoc shown = l.doc();
-            if (o.code() == null && o.changed() && o.purchase() != null) {
+            if (o.code() == null && o.changed() && o.audit() != null) {
+                // 지급 + 재생 줄 한 트랜잭션 (317 §4-2). 줄이 이미 있으면 다른 노드가 먼저 지급했다 → 그 줄의 보상으로 같은 답
+                String json = JSON.writeValueAsString(shown.toMap());
+                if (store.putProfileAddAudit(account, rev + 1, json, nowMs.getAsLong(), o.audit(), auditNode)) {
+                    rev++;
+                } else {
+                    AccountStore.Audit row = store.audit(o.audit().matchId(), o.audit().seat());
+                    MetaRules.Reward r = row == null ? null : rewardOf(row);
+                    log.info("match {} seat {}: already settled elsewhere ({})", o.audit().matchId(),
+                            o.audit().seat(), row == null ? "no row" : row.status());
+                    o = r == null ? Outcome.fail("DENIED") : Outcome.same(Map.of("reward", r.toMap(), ELSEWHERE, true));
+                    shown = ProfileDoc.fromJson(JSON.readTree(l.json()));
+                }
+            } else if (o.code() == null && o.changed() && o.purchase() != null) {
                 // 거래 기록 + 프로필 저장 한 트랜잭션 (215 §6-5). 거래가 겹치면 둘 다 안 됨 → RECEIPT_USED
                 String json = JSON.writeValueAsString(shown.toMap());
                 if (store.putProfileWithPurchase(account, rev + 1, json, nowMs.getAsLong(), o.purchase().txKey(),
@@ -1642,6 +1806,25 @@ public final class Economy {
             m.put("data", shown.toMap());
             m.putAll(o.extra());
             return m;
+        });
+    }
+
+    /**
+     * 계정 잠금 (37 §3 → 317 §2): 이 노드 JVM 잠금 안에서 DB profiles 줄 잠금 트랜잭션 — 다른 노드의 같은 계정 쓰기와도 차례가
+     * 된다. 처음 프로필(줄 없음)은 잠글 것이 없어 두 노드가 같이 rev 1을 넣을 수 있다 → 진 쪽의 "profile rev conflict"를 한 번
+     * 잡아 다시 한다 (두 번째는 줄이 있어 잠긴다)
+     */
+    private <T> T withAccount(String account, java.util.function.Supplier<T> body) {
+        synchronized (lock(account)) {
+            try {
+                return store.withProfileLock(account, body);
+            } catch (IllegalStateException first) {
+                if (first.getMessage() == null || !first.getMessage().startsWith("profile rev conflict")) {
+                    throw first;
+                }
+                log.info("account {}: profile rev conflict, retrying once", account);
+                return store.withProfileLock(account, body);
+            }
         }
     }
 

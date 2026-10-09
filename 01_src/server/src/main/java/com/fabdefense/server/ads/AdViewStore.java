@@ -4,6 +4,9 @@ import java.util.List;
 import javax.sql.DataSource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 광고 확인 표 `ad_views` (구현사항 264 §7-3). 한 줄 = 광고 한 번(nonce). 구글 콜백(ssv_at)과 지급(claimed_at)을 짝 맞춘다.
@@ -29,8 +32,13 @@ public final class AdViewStore {
 
     private final JdbcTemplate jdbc;
 
+    /** 317 §2: 계정 잠금 트랜잭션 안에서 불린다 — INSERT 키 충돌을 저장점 안에 가둔다 (PostgreSQL은 실패한 문장이 트랜잭션을 버린다) */
+    private final TransactionTemplate savepoint;
+
     public AdViewStore(DataSource ds) {
         this.jdbc = new JdbcTemplate(ds);
+        this.savepoint = new TransactionTemplate(new DataSourceTransactionManager(ds));
+        this.savepoint.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
         createSchema(jdbc);
     }
 
@@ -64,9 +72,10 @@ public final class AdViewStore {
                 return r.account().equals(account) && r.kind().equals(kind) ? Ssv.AGAIN : Ssv.MISMATCH;
             }
             try {
-                int n = jdbc.update("INSERT INTO ad_views (nonce, account_id, kind, created_at, ssv_at, claimed_at, tx) "
-                        + "SELECT ?, ?, ?, ?, ?, 0, ?" + NOT_DELETED, nonce, account, kind, now, now, t, account);
-                return n > 0 ? Ssv.RECORDED : Ssv.DELETED;
+                Integer n = savepoint.execute(st -> jdbc.update("INSERT INTO ad_views (nonce, account_id, kind, created_at, "
+                        + "ssv_at, claimed_at, tx) SELECT ?, ?, ?, ?, ?, 0, ?" + NOT_DELETED, nonce, account, kind, now, now, t,
+                        account));
+                return n != null && n > 0 ? Ssv.RECORDED : Ssv.DELETED;
             } catch (DuplicateKeyException e) {
                 // 그사이 지급이 줄을 만들었다: 한 번 더 (UPDATE로 짝 맞춤)
             }
@@ -85,8 +94,9 @@ public final class AdViewStore {
                 return false;
             }
             try {
-                return jdbc.update("INSERT INTO ad_views (nonce, account_id, kind, created_at, ssv_at, claimed_at, tx) "
-                        + "VALUES (?, ?, ?, ?, 0, ?, '')", nonce, account, kind, now, now) > 0;
+                Integer n = savepoint.execute(st -> jdbc.update("INSERT INTO ad_views (nonce, account_id, kind, created_at, "
+                        + "ssv_at, claimed_at, tx) VALUES (?, ?, ?, ?, 0, ?, '')", nonce, account, kind, now, now));
+                return n != null && n > 0;
             } catch (DuplicateKeyException e) {
                 // 그사이 콜백이 줄을 만들었다: 한 번 더
             }

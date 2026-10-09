@@ -487,4 +487,109 @@ public class MemoryAccountStore implements AccountStore {
         pending.keySet().removeIf(k -> k.endsWith("/" + account));
         pending.values().removeIf(p -> account.equals(p.target()));
     }
+
+    // ---- 여러 노드 공유 상태 (317) ----
+
+    /** 시험: withProfileLock 호출 수 */
+    public int profileLocks;
+    public final List<NodeEvent> nodeEvents = new java.util.ArrayList<>();
+    private final List<Long> nodeEventTimes = new java.util.ArrayList<>();
+    private long nextNodeEvent = 1;
+    public final Map<String, StoredMatch> matches = new java.util.LinkedHashMap<>();
+    /** 시험: 판 머리를 넣지 못하게 (DB 없는 옛 노드 흉내) */
+    public boolean dropMatches;
+
+    @Override
+    public <T> T withProfileLock(String id, java.util.function.Supplier<T> body) {
+        synchronized (this) {
+            profileLocks++;
+        }
+        return body.get();
+    }
+
+    @Override
+    public synchronized boolean putProfileAddAudit(String id, long rev, String data, long now, Audit a, String node) {
+        if (!addAudit(a, node)) {
+            return false;
+        }
+        StoredProfile old = profiles.get(id);
+        if (old != null && old.rev() >= rev) {
+            audits.remove(akey(a.matchId(), a.seat()));
+            throw new IllegalStateException("profile rev conflict");
+        }
+        profiles.put(id, new StoredProfile(rev, data));
+        return true;
+    }
+
+    @Override
+    public synchronized void addNodeEvent(String kind, String account, String node, long now) {
+        nodeEvents.add(new NodeEvent(nextNodeEvent++, kind, account, node));
+        nodeEventTimes.add(now);
+    }
+
+    @Override
+    public synchronized List<NodeEvent> nodeEvents(long afterId, String node, int limit) {
+        return nodeEvents.stream().filter(e -> e.id() > afterId && !e.node().equals(node)).limit(limit).toList();
+    }
+
+    @Override
+    public synchronized long lastNodeEventId() {
+        return nextNodeEvent - 1;
+    }
+
+    @Override
+    public synchronized void purgeNodeEvents(long before) {
+        for (int i = nodeEvents.size() - 1; i >= 0; i--) {
+            if (nodeEventTimes.get(i) < before) {
+                nodeEvents.remove(i);
+                nodeEventTimes.remove(i);
+            }
+        }
+    }
+
+    @Override
+    public synchronized boolean addMatch(StoredMatch m) {
+        if (dropMatches) {
+            return true;
+        }
+        return matches.putIfAbsent(m.id(), m) == null;
+    }
+
+    @Override
+    public synchronized boolean endMatch(String id, long now, String log) {
+        StoredMatch m = matches.get(id);
+        if (m == null || m.endedAt() != null) {
+            return false;
+        }
+        matches.put(id, new StoredMatch(m.id(), m.node(), m.version(), m.solo(), m.friend(), m.difficulty(), m.config(),
+                m.accounts(), m.startedAt(), now, log));
+        return true;
+    }
+
+    @Override
+    public synchronized StoredMatch loadMatch(String id) {
+        return matches.get(id);
+    }
+
+    @Override
+    public synchronized void deleteMatch(String id) {
+        matches.remove(id);
+    }
+
+    @Override
+    public synchronized int purgeMatches(long before) {
+        int n = matches.size();
+        matches.values().removeIf(m -> m.startedAt() < before);
+        return n - matches.size();
+    }
+
+    @Override
+    public synchronized boolean claimLease(String name, long now, long until) {
+        Long cur = iapState.get(name);
+        if (cur != null && cur >= now) {
+            return false;
+        }
+        iapState.put(name, until);
+        return true;
+    }
 }

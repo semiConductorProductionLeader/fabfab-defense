@@ -100,6 +100,25 @@ class JdbcClusterStoreTest {
         assertEquals("n2", store.roomNode("ABCDEF", later));
     }
 
+    /** 317 §6: 오래 꺼진 노드 줄은 heartbeat가 지운다 (staleMs×10). 잠깐 늦은 노드 줄은 남는다 */
+    @Test
+    void deadNodeRowsArePurged() {
+        store.nodeSeen("n1", true, now);
+        store.nodeSeen("n2", true, now);
+        long later = now + STALE * 2;
+        store.heartbeat("n2", List.of(), List.of(), later, 15_000, 30_000);
+        assertEquals(2, rows("cluster_nodes"), "staleMs의 2배는 남긴다 (재시작 중일 수 있다)");
+        assertFalse(store.otherReady("n2", later), "그래도 보이지는 않는다");
+        long dead = now + STALE * JdbcClusterStore.NODE_PURGE_MULT + 1;
+        store.heartbeat("n2", List.of(), List.of(), dead, 15_000, 30_000);
+        assertEquals(1, rows("cluster_nodes"), "n1 줄은 지워진다 (자기 줄은 안 지운다)");
+        store.nodeSeen("n2", true, dead);
+        assertEquals(1, rows("cluster_nodes"));
+        store.nodeSeen("n1", true, dead + 1);
+        assertEquals(2, rows("cluster_nodes"), "다시 켜면 다시 생긴다");
+        assertTrue(store.otherReady("n2", dead + 1));
+    }
+
     @Test
     void heartbeatReopensClaimsAndDropsOrphans() {
         store.takeOrPut("k", "a", "n1", true, Scope.ANY, now);

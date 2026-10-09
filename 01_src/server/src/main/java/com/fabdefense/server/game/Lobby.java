@@ -143,9 +143,17 @@ public class Lobby {
         this.registerLimiter = new WindowLimiter(REGISTER_WINDOW_MS, LIMIT_KEYS, props.registerPerIpHour());
         if (economy != null) {
             economy.onProfilePush(this::pushProfile);
+            if (cluster != null) {
+                economy.setNode(cluster.nodeId()); // 사건·줄에 적을 이 노드 이름 (WsConfig도 같은 값을 준다)
+                lastNodeEvent = economy.lastNodeEventId(); // 켜기 전 사건은 건너뛴다 (317 §3)
+            }
         }
         refreshNode(false);
     }
+
+    /** 마지막으로 읽은 노드 사이 사건 id (317 §3) */
+    private volatile long lastNodeEvent;
+    static final int NODE_EVENT_BATCH = 200;
 
     /** 단조 ms (System.nanoTime 기반 — 벽시계·DB 시각이 아니다) */
     public static long monoMs() {
@@ -237,15 +245,72 @@ public class Lobby {
         this.telemetry = t;
     }
 
-    /** 이 계정으로 로그인한 연결 모두에 (환불 회수 뒤 프로필, 246 §7). 로비 잠금 없이 */
+    /**
+     * 이 계정으로 로그인한 연결 모두에 (환불 회수 뒤 프로필, 246 §7). 로비 잠금 없이. 여러 노드면 다른 노드의 연결도 받게
+     * profile 사건을 적는다 (317 §3)
+     */
     public void pushProfile(String account, Map<String, Object> msg) {
+        sendToAccount(account, msg);
+        if (cluster != null) {
+            try {
+                economy.nodeEvent("profile", account);
+            } catch (RuntimeException ex) {
+                log.warn("node event profile {}: {}", account, ex.toString());
+            }
+        }
+    }
+
+    /** 이 노드의 그 계정 연결 모두에. 보낸 수 */
+    private int sendToAccount(String account, Map<String, Object> msg) {
+        int n = 0;
         for (Map.Entry<Client, State> e : clients.entrySet()) {
             if (account.equals(e.getValue().account)) {
                 try {
                     e.getKey().send(msg);
+                    n++;
                 } catch (RuntimeException ex) {
                     log.debug("profile push failed", ex);
                 }
+            }
+        }
+        return n;
+    }
+
+    private boolean hasAccount(String account) {
+        for (State st : clients.values()) {
+            if (account.equals(st.account)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 다른 노드가 쓴 사건 (317 §3, sweep마다): logout → 그 계정 연결의 로그인을 푼다, profile → 그 계정 연결이 있으면 새
+     * 프로필을 보낸다. 잠금 밖
+     */
+    void pollNodeEvents() {
+        if (cluster == null || economy == null) {
+            return;
+        }
+        List<AccountStore.NodeEvent> events = economy.nodeEvents(lastNodeEvent, NODE_EVENT_BATCH);
+        for (AccountStore.NodeEvent ev : events) {
+            lastNodeEvent = Math.max(lastNodeEvent, ev.id());
+            try {
+                switch (ev.kind()) {
+                    case "logout" -> {
+                        logoutAll(ev.account());
+                        log.info("account {} logged out here by node {}", ev.account(), ev.node());
+                    }
+                    case "profile" -> {
+                        if (hasAccount(ev.account())) {
+                            sendToAccount(ev.account(), economy.profile(ev.account()));
+                        }
+                    }
+                    default -> log.debug("node event {} ignored", ev.kind());
+                }
+            } catch (RuntimeException ex) {
+                log.warn("node event {} {}: {}", ev.kind(), ev.account(), ex.toString());
             }
         }
     }
@@ -309,6 +374,14 @@ public class Lobby {
             }
         } catch (BadRequest e) {
             c.send(Messages.error("BAD_REQUEST"));
+        } catch (IllegalStateException e) {
+            if (st.account == null || e.getMessage() == null || !e.getMessage().startsWith("deleted account")) {
+                throw e;
+            }
+            // 317 §3: 다른 노드가 지운 계정의 요청이 logout 사건보다 먼저 왔다 (DB가 막았다, 29 §3) — 로그인을 풀고 알린다
+            log.info("account {} deleted elsewhere — logged out", st.account);
+            logoutAll(st.account);
+            c.send(Messages.error("AUTH_REQUIRED"));
         } finally {
             recordLeave(st);
             Runnable r = st.afterLock;
@@ -330,6 +403,13 @@ public class Lobby {
                 r.run();
             } catch (RuntimeException e) {
                 log.warn("cluster store: {}", e.toString());
+            }
+        }
+        if (economy != null) {
+            try {
+                economy.book().flushEnded(); // 끝난 협동 판의 기록 (317 §4-1)
+            } catch (RuntimeException e) {
+                log.warn("match book: {}", e.toString());
             }
         }
     }
@@ -513,6 +593,9 @@ public class Lobby {
                     d.appleRefreshTokens().size());
         }
         logoutAll(account);
+        if (cluster != null) {
+            economy.nodeEvent("logout", account); // 다른 노드의 연결도 (317 §3)
+        }
         flushDb();
         log.info("account deleted {}{}", account, existed ? "" : " (none)");
         return existed;
@@ -1015,9 +1098,8 @@ public class Lobby {
 
     public synchronized DrainStatus drainStatus(long resultWindowMs) {
         int waiting = queues.values().stream().mapToInt(Deque::size).sum();
-        return new DrainStatus(nodeId(), draining, matches.size(),
-                economy.book().openCount(resultWindowMs, DRAIN_RESULT_GRACE_MS, drainSince),
-                rooms.size(), waiting, clients.size());
+        // 317 §4-4: 장부가 DB라 이 노드 메모리에만 있어 잃을 결과가 없다 — open_results는 0 (필드는 남긴다)
+        return new DrainStatus(nodeId(), draining, matches.size(), 0, rooms.size(), waiting, clients.size());
     }
 
     /**
@@ -1074,6 +1156,10 @@ public class Lobby {
         try {
             store.heartbeat(cluster.nodeId(), tickets, codes, now, cluster.claimTimeoutMs(), ORPHAN_MS);
             refreshNode(true);
+            pollNodeEvents(); // 317 §3
+            if (economy != null) {
+                economy.purgeShared(economy.book().now()); // 317 §3·§4-1 (벽시계: 사건·판 머리는 벽시계로 적는다)
+            }
             Set<String> stuck = new HashSet<>();
             if (!draining) {
                 for (Waiting w : movable) {
@@ -1224,7 +1310,14 @@ public class Lobby {
         }
         List<String> accs = List.of(seats.get(0).account(), seats.get(1).account());
         List<Client> clientsOf = List.of(cs);
-        return () -> economy.coopSpend(id, accs, clientsOf);
+        return () -> {
+            try {
+                economy.coopPersist(id); // 판 머리를 DB에 (317 §4-1) — 잠금 밖
+            } catch (RuntimeException ex) {
+                log.warn("match {} book persist failed", id, ex);
+            }
+            economy.coopSpend(id, accs, clientsOf);
+        };
     }
 
     private Map<String, Object> config(List<Waiting> seats, int difficulty) {

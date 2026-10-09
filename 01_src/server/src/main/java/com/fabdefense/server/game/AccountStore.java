@@ -255,4 +255,56 @@ public interface AccountStore {
      */
     boolean putProfileWithAudit(String id, long rev, String data, long now, String matchId, int seat, String expect,
             String status, String reason, String reward);
+
+    // ---- 여러 노드 공유 상태 (317) ----
+
+    /**
+     * 계정 잠금 (317 §2): 이 계정의 profiles 줄을 잠근 트랜잭션 안에서 body. 다른 노드의 같은 계정 쓰기는 body가 끝날
+     * 때까지 기다린다. 줄이 아직 없으면(처음 프로필) 잠글 것이 없다 — 그때의 INSERT 충돌은 putProfile이 false로 알린다
+     */
+    <T> T withProfileLock(String id, java.util.function.Supplier<T> body);
+
+    /**
+     * 지급 저장 + 재생 줄 넣기 한 트랜잭션 (317 §4-2). 줄 (match_id, seat)이 이미 있으면(다른 노드가 먼저 지급) 둘 다 안 하고
+     * false. rev가 맞지 않으면 되돌리고 IllegalStateException
+     */
+    boolean putProfileAddAudit(String id, long rev, String data, long now, Audit a, String node);
+
+    /** 노드 사이 사건 (317 §3): kind = logout·profile */
+    record NodeEvent(long id, String kind, String account, String node) {
+    }
+
+    void addNodeEvent(String kind, String account, String node, long now);
+
+    /** id > afterId이고 이 노드가 쓰지 않은 줄, id 순 limit개 */
+    List<NodeEvent> nodeEvents(long afterId, String node, int limit);
+
+    /** 가장 큰 사건 id (없으면 0) — 켤 때 이전 줄을 건너뛰려고 */
+    long lastNodeEventId();
+
+    void purgeNodeEvents(long before);
+
+    /** 판 머리 (317 §4-1). accounts는 자리 순서, log는 협동 입력 기록(끝나기 전엔 null) */
+    record StoredMatch(String id, String node, String version, boolean solo, boolean friend, int difficulty,
+            String config, List<String> accounts, long startedAt, Long endedAt, String log) {
+    }
+
+    /** 이미 있으면 false */
+    boolean addMatch(StoredMatch m);
+
+    /** 판이 끝났다: ended_at과 협동 기록 (혼자 하기는 log null). 줄이 없으면 false */
+    boolean endMatch(String id, long now, String log);
+
+    StoredMatch loadMatch(String id);
+
+    void deleteMatch(String id);
+
+    /** started_at < before 줄 지우기. 지운 수 */
+    int purgeMatches(long before);
+
+    /**
+     * 임대 선점 (317 §5): iap_state 줄 name의 값(임대 끝 시각)이 now보다 과거이면(또는 줄이 없으면) until로 바꾸고 true.
+     * 여러 노드 중 하나만 true
+     */
+    boolean claimLease(String name, long now, long until);
 }

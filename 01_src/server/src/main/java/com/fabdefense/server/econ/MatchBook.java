@@ -54,6 +54,9 @@ public final class MatchBook {
         final Seat[] seats;
         /** 협동 판이 끝난(판 목록에서 빠진) 때, 아직이면 0 (248 §4-5 드레인) */
         volatile long endedMs;
+        /** DB에서 되살린 판 (다른 노드가 열었다, 317 §4-1) */
+        boolean loaded;
+        /** 자리 상태를 DB 재생 줄로 맞췄다 (317 §4-1 수화) */
 
         Entry(String id, String version, Map<String, Object> config, boolean solo, int difficulty, long startedMs,
                 MatchLog log, List<String> accounts, boolean friend) {
@@ -83,6 +86,15 @@ public final class MatchBook {
     static final long PURGE_INTERVAL_MS = 1000;
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
+    /** DB 장부 (317 §4): 메모리는 캐시. null이면 메모리뿐 (시험) */
+    private volatile com.fabdefense.server.game.AccountStore store;
+    private volatile String node = "";
+    /** 끝났지만 아직 DB에 적지 않은 협동 판 (Lobby 잠금 안에서 쌓고 잠금 밖 flushEnded가 적는다) */
+    private final java.util.concurrent.ConcurrentLinkedQueue<String> endedPending =
+            new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private volatile long lastDbPurge = Long.MIN_VALUE / 2;
+    private static final tools.jackson.databind.ObjectMapper JSON = tools.jackson.databind.json.JsonMapper.builder()
+            .build();
     /** 계정별 혼자 하기 판 id (넣은 순서) */
     private final Map<String, ArrayDeque<String>> soloOf = new ConcurrentHashMap<>();
     private final LongSupplier nowMs;
@@ -104,6 +116,15 @@ public final class MatchBook {
 
     public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
             MatchLog log, List<String> accounts, boolean friend) {
+        Entry e = add(id, version, config, solo, difficulty, log, accounts, friend, true);
+        return e;
+    }
+
+    /**
+     * persist = false면 메모리에만 (Lobby 잠금 안에서 부를 때 — 29 §3: DB는 잠금 밖) → 잠금 밖에서 persist(id)
+     */
+    public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
+            MatchLog log, List<String> accounts, boolean friend, boolean persist) {
         long now = nowMs.getAsLong();
         synchronized (this) {
             if (now - lastPurge >= PURGE_INTERVAL_MS) {
@@ -116,7 +137,85 @@ public final class MatchBook {
         if (solo) {
             capSolo(accounts.get(0), id);
         }
+        if (persist) {
+            persist(id);
+        }
         return e;
+    }
+
+    /** DB 장부를 쓴다 (317 §4-1). 잠금 밖 */
+    public void attach(com.fabdefense.server.game.AccountStore store, String node) {
+        this.store = store;
+        this.node = node == null ? "" : node;
+    }
+
+    /** 판 머리를 DB에 (잠금 밖). 메모리에 없으면(그사이 만료·capSolo) 아무것도 안 한다 */
+    public void persist(String id) {
+        com.fabdefense.server.game.AccountStore st = store;
+        Entry e = st == null ? null : entries.get(id);
+        if (e == null) {
+            return;
+        }
+        List<String> accs = new ArrayList<>();
+        for (Seat s : e.seats) {
+            accs.add(s.account == null ? "" : s.account);
+        }
+        st.addMatch(new com.fabdefense.server.game.AccountStore.StoredMatch(e.id, node, e.version, e.solo, e.friend,
+                e.difficulty, JSON.writeValueAsString(e.config), accs, e.startedMs, null, null));
+    }
+
+    /** 메모리에 없는 판을 DB에서 (317 §4-1). 없으면 null. 협동 기록은 저장된 것(아직이면 null — §4-3) */
+    private Entry load(String id) {
+        com.fabdefense.server.game.AccountStore st = store;
+        if (st == null) {
+            return null;
+        }
+        com.fabdefense.server.game.AccountStore.StoredMatch m = st.loadMatch(id);
+        if (m == null) {
+            return null;
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> config = JSON.readValue(m.config(), java.util.LinkedHashMap.class);
+        MatchLog log = m.solo() ? null : m.log() == null ? null : MatchLog.fromJson(m.log());
+        List<String> accs = new ArrayList<>();
+        for (String a : m.accounts()) {
+            accs.add(a.isEmpty() ? null : a);
+        }
+        Entry e = new Entry(m.id(), m.version(), config, m.solo(), m.difficulty(), m.startedAt(), log, accs,
+                m.friend());
+        e.loaded = true;
+        if (m.endedAt() != null) {
+            e.endedMs = m.endedAt();
+        }
+        Entry prev = entries.putIfAbsent(id, e);
+        return prev != null ? prev : e;
+    }
+
+    /** 끝난 협동 판의 기록을 DB에 (잠금 밖, Lobby.flushDb·sweep). 혼자 하기는 ended_at만 */
+    public void flushEnded() {
+        com.fabdefense.server.game.AccountStore st = store;
+        String id;
+        while ((id = endedPending.poll()) != null) {
+            Entry e = entries.get(id);
+            if (st == null || e == null) {
+                continue;
+            }
+            st.endMatch(id, e.endedMs, e.log == null ? null : e.log.toJson());
+        }
+    }
+
+    /** 만료 줄 DB 치우기 (sweep마다, 멱등). 지운 수 */
+    public int purgeDb() {
+        com.fabdefense.server.game.AccountStore st = store;
+        if (st == null) {
+            return 0;
+        }
+        long now = nowMs.getAsLong();
+        if (now - lastDbPurge < PURGE_INTERVAL_MS) {
+            return 0;
+        }
+        lastDbPurge = now;
+        return st.purgeMatches(now - ttlMs);
     }
 
     /** 계정의 혼자 하기 판이 maxOpenSolo를 넘으면 검증 중이 아닌 오래된 판부터 뺀다 (최종 리뷰 I3) */
@@ -140,6 +239,10 @@ public final class MatchBook {
                 if (!old.equals(id) && !busy) {
                     entries.remove(old);
                     it.remove();
+                    com.fabdefense.server.game.AccountStore st = store;
+                    if (st != null) {
+                        st.deleteMatch(old); // DB 줄도 — 되살아나 상한을 넘지 않게 (317 §4-1)
+                    }
                 }
             }
         }
@@ -149,7 +252,10 @@ public final class MatchBook {
     public Entry get(String id) {
         Entry e = entries.get(id);
         if (e == null) {
-            return null;
+            e = load(id);
+            if (e == null) {
+                return null;
+            }
         }
         if (expired(e)) {
             entries.remove(id, e);
@@ -172,7 +278,13 @@ public final class MatchBook {
         Entry e = entries.get(id);
         if (e != null && e.endedMs == 0) {
             e.endedMs = nowMs.getAsLong();
+            endedPending.add(id);
         }
+    }
+
+    /** DB에 적어 둔 기록이 있는지·끝났는지 모르는 채 DB에서 되살린 판 (317 §4-3: 협동인데 log가 없으면 보류 → 재생) */
+    public static boolean loaded(Entry e) {
+        return e.loaded;
     }
 
     public int openCount(long windowMs) {

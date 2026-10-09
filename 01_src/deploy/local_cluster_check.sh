@@ -4,7 +4,9 @@
 #  1) 게이트웨이 /healthz ok, /admin/mail·/nope 404, /ws/n/n1·n2 악수 101, /ws/n/zz 404
 #  2) 협동 판이 노드를 넘어 모임: e2e 클라이언트 둘 (play, reward — 판 결과가 판 노드로, 보상 = 기기 계산), 서버 로그에 redirect
 #  3) 릴레이 봇 5판 (게이트웨이 /ws, 봇도 redirect를 따른다)
-#  4) 드레인: n1 드레인 → /readyz 503, 새 /ws는 n2로만, /ws/n/n1은 그대로 → rollout.sh nodes n1 → 다시 준비
+#  4) 노드 둘 공유 상태 (317 §7): 같은 계정 동시 쓰기(둘 다 ok, rev +2), n1을 내린 뒤 n1의 판 결과를 n2로(ok·보상·다시 보내면 같은 답),
+#     n2에서 계정을 지우면 n1 연결이 sweep 뒤 AUTH_REQUIRED; 협동 판 기록이 match_book에 남음 (DB 조회)
+#  5) 드레인: n1 드레인 → /readyz 503, 새 /ws는 n2로만, /ws/n/n1은 그대로 → rollout.sh nodes n1 → 다시 준비
 set -uo pipefail
 cd "$(dirname "$0")"
 DEPLOY_DIR=$(pwd)
@@ -116,6 +118,24 @@ echo "  redirect ${redirects}번"
 echo "== 릴레이 봇 5판"
 (cd "$SRC_DIR/server" && tools/load_test.sh relay --pairs 5 --turns 200 --url "$WS") > "$WORK/relay.txt" 2>&1
 grep -q "통과" "$WORK/relay.txt" && echo "통과: 릴레이 5판" || { echo "실패: 릴레이"; tail -20 "$WORK/relay.txt"; fail=1; }
+
+echo "== 노드 둘 공유 상태 (317 §7)"
+psql() { docker exec "$PG" psql -U fab -d fabdefense -tAc "$1" 2>/dev/null | tr -d ' '; }
+check "협동 판 기록이 match_book에 (판 끝 저장)" "$([ "$(psql "SELECT COUNT(*) FROM match_book WHERE NOT solo AND log IS NOT NULL")" -ge 1 ] && echo yes)" "yes"
+check "판 결과 줄(match_audits)이 판 머리와 짝" "$([ "$(psql "SELECT COUNT(*) FROM match_audits a JOIN match_book b ON a.match_id = b.id")" -ge 2 ] && echo yes)" "yes"
+VERSION=$(cd "$SRC_DIR/server" && tools/data_version.sh)
+# 계정 삭제는 n2 컨테이너 안에서 (토큰은 컨테이너의 환경 변수 → curl 설정의 표준 입력, drain.sh와 같은 꼴)
+cat > "$WORK/delete_account.sh" <<EOS
+#!/bin/sh
+cd "$WORK/n2" && exec docker compose exec -T server sh -c 'printf "header = \\"X-Admin-Token: %s\\"\\n" "\$ADMIN_TOKEN" | curl -s -o /dev/null -w "%{http_code}" -K - -X DELETE "http://127.0.0.1:8080/admin/accounts/\$1"' del "\$1"
+EOS
+python3 cluster-check/shared_state_check.py --ws "$WS" --version "$VERSION" \
+  --stop-n1 "cd '$WORK/n1' && docker compose stop server" --start-n1 "cd '$WORK/n1' && docker compose start server" \
+  --delete "sh '$WORK/delete_account.sh' {id}" | sed 's/^/  /' | tee "$WORK/shared.txt"
+grep -q "^  실패" "$WORK/shared.txt" && fail=1
+grep -q "logged out here by node n2" <(dc n1 logs server 2>/dev/null) && echo "통과: n1이 n2의 logout 사건을 읽음 (로그)" \
+  || { echo "실패: n1 로그에 logout 사건 처리가 없다"; fail=1; }
+check "꺼졌다 켜진 n1의 cluster_nodes 줄은 둘뿐" "$(psql "SELECT COUNT(*) FROM cluster_nodes")" "2"
 
 echo "== 드레인"
 admin() { (cd "$WORK/n1" && ./drain.sh "$1"); }

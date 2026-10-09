@@ -176,7 +176,12 @@ public final class JdbcClusterStore implements ClusterStore {
         // 꺼진 노드의 줄
         jdbc.update("DELETE FROM match_queue WHERE seen_at < ?", now - staleMs);
         jdbc.update("DELETE FROM room_codes WHERE seen_at < ?", now - staleMs);
+        // 오래 꺼진 노드의 줄은 표에서도 뺀다 (317 §6: ×10 — 잠깐 늦은 노드는 남긴다, otherReady는 어차피 staleMs만 본다)
+        jdbc.update("DELETE FROM cluster_nodes WHERE node_id <> ? AND seen_at < ?", node, now - staleMs * NODE_PURGE_MULT);
     }
+
+    /** 꺼진 노드 줄을 지우는 기준 = staleMs의 몇 배 (317 §6) */
+    public static final int NODE_PURGE_MULT = 10;
 
     @Override
     public void nodeSeen(String node, boolean ready, long now) {

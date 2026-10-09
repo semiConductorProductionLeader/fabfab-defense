@@ -54,11 +54,31 @@ public final class GoogleVoidedPoller implements AutoCloseable {
         // 첫 조회는 시작 1분 뒤 (시작을 늦추지 않게)
         timer.scheduleWithFixedDelay(() -> {
             try {
-                pollNow();
+                scheduledPoll(pollMs);
             } catch (RuntimeException ex) {
                 log.error("google voided poll failed", ex); // 상태는 pollNow가 적었다
             }
         }, Math.min(pollMs, 60_000L), pollMs, TimeUnit.MILLISECONDS);
+    }
+
+    /** 노드 사이 선점 줄 이름 (iap_state, num = 임대 끝 시각). 317 §5 */
+    public static final String LEASE = "google_voided_lease";
+
+    /**
+     * 주기 실행: 여러 노드 중 하나만 조회하게 `iap_state` 줄을 선점한다 (317 §5). 임대는 pollMs의 ¾ — 같은 노드의 다음 주기(pollMs 뒤)는
+     * 꼭 이기고, 다른 노드는 그 사이 진다. 선점 못 하면 −2 (상태에 안 적는다). 테스트용 package-private
+     */
+    int scheduledPoll(long pollMs) {
+        long now = nowMs.getAsLong();
+        if (!store.claimLease(LEASE, now, now + pollMs * 3 / 4)) {
+            log.debug("google voided poll: another node holds the lease");
+            return -2;
+        }
+        return pollNow();
+    }
+
+    Source source() {
+        return source;
     }
 
     public boolean enabled() {
