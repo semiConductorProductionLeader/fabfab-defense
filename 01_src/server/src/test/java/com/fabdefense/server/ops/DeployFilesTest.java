@@ -207,6 +207,17 @@ class DeployFilesTest {
             }
         }
         assertTrue(Files.isExecutable(DEPLOY.resolve("admin.sh")));
+        // db_tunnel.sh: 관리형 DB 터널 — 맥 쪽 127.0.0.1에만, 비밀번호는 클립보드로만 (echo에 싣지 않는다)
+        String tun = read(DEPLOY.resolve("db_tunnel.sh"));
+        assertTrue(tun.contains("ExitOnForwardFailure=yes"));
+        assertTrue(tun.contains("-L \"127.0.0.1:$LOCAL_PORT:$host:$port\""), "맥 쪽은 127.0.0.1에만");
+        assertTrue(tun.contains("trap cleanup EXIT"));
+        assertTrue(tun.contains("| pbcopy"));
+        for (String line : tun.split("\n")) {
+            String t = line.trim();
+            if (t.startsWith("echo")) assertFalse(t.contains("$(") && t.contains("PW_FILE"), "비밀번호를 화면에 쓰지 않는다: " + line);
+        }
+        assertTrue(Files.isExecutable(DEPLOY.resolve("db_tunnel.sh")));
     }
 
     /** 276 §3·§4·§9: DB 옮기기·백업 스크립트는 비밀번호를 명령줄·화면에 싣지 않고, 한 트랜잭션 복원·행 수 비교·되돌리기 덫이 있다 */
