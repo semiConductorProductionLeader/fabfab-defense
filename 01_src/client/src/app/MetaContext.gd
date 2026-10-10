@@ -81,6 +81,11 @@ var ad_fail_code := ""
 ## 서버가 광고 확인으로 거절한 코드들 → ad_fail_code = AD_UNVERIFIED_CODE (264 §7-5)
 const AD_SERVER_CODES := ["AD_PENDING", "AD_UNVERIFIED", "AD_USED"]
 const AD_UNVERIFIED_CODE := "UNVERIFIED"
+## 서버가 광고 보상을 거절함 (321 §1-1): 닿지 않음 / 그 밖 (DENIED 등)
+const AD_OFFLINE_CODE := "OFFLINE"
+const AD_SERVER_CODE := "SERVER"
+## 닿지 않은 까닭이 요청이 잦아 끊김이면 (287 §6) — 로비 토스트(_note_failure)와 같은 글자
+const AD_RATE_LIMITED_CODE := "RATE_LIMITED"
 ## AD_PENDING이면 이만큼 뒤에 다시, 이만큼 번 (264 §4-4)
 const AD_PENDING_WAIT_SEC := 2.0
 const AD_PENDING_TRIES := 5
@@ -1014,6 +1019,12 @@ func ad_fail_text() -> String:
 			return "AD_UNAVAILABLE"
 		AD_UNVERIFIED_CODE:
 			return "AD_CHECK_FAILED"
+		AD_OFFLINE_CODE:
+			return "SERVER_UNREACHABLE"
+		AD_RATE_LIMITED_CODE:
+			return "RATE_LIMITED"
+		AD_SERVER_CODE:
+			return "AD_UNAVAILABLE"
 	return "AD_NOT_FINISHED"
 
 
@@ -1262,9 +1273,13 @@ func _on_ad_finished(kind: String, rewarded: bool) -> void:
 		_ad_request("ad_reward", args, func(ok: bool, m: Dictionary) -> void:
 			ad_pending = ""
 			profile_changed.emit()
-			var refused := _ad_refused(ok, m)
+			if not _ad_refused(ok, m) and not ok:
+				# 321 §1-1: 확인 거절 밖의 실패(DENIED·OFFLINE…)도 받은 것이 없다 — 빈 보상 창 대신 안내
+				ad_fail_code = AD_SERVER_CODE
+				if m.get("code") == "OFFLINE":
+					ad_fail_code = AD_RATE_LIMITED_CODE if m.get("reason") == "RATE_LIMITED" else AD_OFFLINE_CODE
 			var got: Array = m.get("items", []) if ok else []
-			ad_finished.emit(kind, not refused, got))
+			ad_finished.emit(kind, ok, got))
 		return
 	ad_pending = ""
 	var items := []

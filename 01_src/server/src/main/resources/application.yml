@@ -28,6 +28,9 @@ spring:
     url: jdbc:h2:file:./server-data/fabdefense
     username: sa
     password: ""
+    hikari:
+      # DB가 멈추면 웹소켓 스레드가 30초씩 묶이지 않게 5초 뒤 실패 (208 §5, 321 §2-3)
+      connection-timeout: 5000
 econ:
   # 서버 재화·재생 검증 (37 §3). 경로는 실행 위치(01_src/server) 기준
   data-dir: ../client/data

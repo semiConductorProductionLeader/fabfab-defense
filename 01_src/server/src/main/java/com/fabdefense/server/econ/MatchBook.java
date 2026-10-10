@@ -249,6 +249,11 @@ public final class MatchBook {
     private void capSolo(String account, String id) {
         ArrayDeque<String> q = soloOf.computeIfAbsent(account, k -> new ArrayDeque<>());
         synchronized (q) {
+            if (soloOf.get(account) != q) {
+                // 321 §2-2: 그사이 sweepMemory가 빈 큐를 지웠다 — 새 큐로 다시
+                capSolo(account, id);
+                return;
+            }
             q.addLast(id);
             q.removeIf(x -> !entries.containsKey(x));
             var it = q.iterator();
@@ -358,5 +363,29 @@ public final class MatchBook {
 
     private void purge() {
         entries.values().removeIf(this::expired);
+    }
+
+    /** 321 §2-2: 메모리 장부에 있고 만료 전 (DB를 읽지 않는다) */
+    public boolean inMemory(String id) {
+        Entry e = entries.get(id);
+        return e != null && !expired(e);
+    }
+
+    /** 321 §2-2: 만료 판을 빼고, 혼자 하기 큐에서 없는 판·빈 큐를 지운다 (메모리뿐, 주기로) */
+    public void sweepMemory() {
+        purge();
+        soloOf.forEach((account, q) -> {
+            synchronized (q) {
+                q.removeIf(x -> !entries.containsKey(x));
+                if (q.isEmpty()) {
+                    soloOf.remove(account, q);
+                }
+            }
+        });
+    }
+
+    /** 시험: 혼자 하기 큐가 남은 계정 수 */
+    int soloAccounts() {
+        return soloOf.size();
     }
 }

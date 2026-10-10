@@ -94,6 +94,12 @@ public class WsConfig implements WebSocketConfigurer {
         return new ExecutorTimers();
     }
 
+    /** 연결마다 ping·hello 시한 (321 §2-4): 판 타이머와 따로, 일은 가상 스레드에서 */
+    @Bean(destroyMethod = "close")
+    public ExecutorTimers socketTimers() {
+        return ExecutorTimers.offloading("socket-timers");
+    }
+
     @Bean
     public AccountStore accountStore() {
         return new JdbcAccountStore(dataSource);
@@ -250,7 +256,7 @@ public class WsConfig implements WebSocketConfigurer {
 
     @Bean
     public GameSocketHandler gameSocketHandler() {
-        return new GameSocketHandler(lobby(), JsonMapper.builder().build(), timers(), props.rttPingMs(),
+        return new GameSocketHandler(lobby(), JsonMapper.builder().build(), socketTimers(), props.rttPingMs(),
                 props.helloTimeoutMs(), connectionLimiter(), ASSEMBLY_BUDGET_CHARS);
     }
 

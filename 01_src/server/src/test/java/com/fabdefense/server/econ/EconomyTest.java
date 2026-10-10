@@ -734,6 +734,35 @@ class EconomyTest {
         assertEquals("UNKNOWN_MATCH", result("A", id, rec(TURNS, "[]"), false).get("code"));
     }
 
+    /** 321 §2-2: 재생 수는 0이면 지우고, 주기 치우기가 만료 판의 받을 연결·혼자 하기 큐를 지운다 */
+    @Test
+    void memoryListsAreSwept() {
+        audit = TestEcon.audit(1, 0);
+        manualExecutor = true;
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        result("A", id, rec(TURNS, "[]"), false);
+        assertEquals(List.of(0, 1, 1), sizes(), "재생 기다림: 받을 연결 하나, 큐 하나");
+        assertEquals(1, eco.auditTick());
+        assertEquals(List.of(1, 1, 1), sizes());
+        pending.remove().run();
+        assertEquals(List.of(0, 0, 1), sizes(), "재생이 끝나면 재생 수 0 → 지움");
+        String id2 = soloMatch();
+        result("A", id2, rec(TURNS, "[]"), false);
+        now += 3 * HOUR;
+        eco.auditTick();
+        assertEquals(0, sizes().get(1), "만료 판의 받을 연결");
+        assertEquals(0, sizes().get(2), "만료 판만 있던 혼자 하기 큐");
+        while (!pending.isEmpty()) {
+            pending.remove().run();
+        }
+        assertEquals(List.of(0, 0, 0), sizes());
+    }
+
+    List<Integer> sizes() {
+        return java.util.Arrays.stream(eco.memorySizes()).boxed().toList();
+    }
+
     @Test
     void replayProblemsRetryThenGiveUp() {
         audit = TestEcon.audit(1, 0);
@@ -1364,6 +1393,58 @@ class EconomyTest {
         assertEquals(Map.of("gold", 1425L, "xp", 0L, "bonus_xp", 0L), gx(again.get("reward")));
         assertEquals(3350L, gold(again) - boxGold0);
         assertEquals(r.get("rev"), again.get("rev"));
+    }
+
+    /**
+     * 321 §2-1: 2배 트랜잭션이 rev 충돌로 되돌려지면 (DB는 프로필·재생 줄을 함께 되돌린다) 메모리 자리도 "준 것"으로 남지 않아
+     * 한 번 다시 하기에서 골드가 실제로 들어간다
+     */
+    @Test
+    void doubleRewardRetriedAfterRevConflictGrants() {
+        boolean[] conflict = {false};
+        store = new MemoryAccountStore() {
+            @Override
+            public <T> T withProfileLock(String id, java.util.function.Supplier<T> body) {
+                Map<String, StoredProfile> p0;
+                Map<String, Audit> a0;
+                synchronized (this) {
+                    p0 = new java.util.HashMap<>(profiles);
+                    a0 = new java.util.LinkedHashMap<>(audits);
+                }
+                try {
+                    return super.withProfileLock(id, body);
+                } catch (RuntimeException ex) {
+                    synchronized (this) {  // 트랜잭션 되돌리기 흉내
+                        profiles.clear();
+                        profiles.putAll(p0);
+                        audits.clear();
+                        audits.putAll(a0);
+                    }
+                    throw ex;
+                }
+            }
+
+            @Override
+            public synchronized boolean putProfile(String id, long rev, String data, long now) {
+                if (conflict[0]) {
+                    conflict[0] = false;
+                    return false;
+                }
+                return super.putProfile(id, rev, data, now);
+            }
+        };
+        eco = economy(TestEcon.props());
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        long boxGold0 = boxGold(result("A", id, rec(TURNS, "[]"), false));
+        conflict[0] = true;
+        Map<String, Object> r = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(Map.of("gold", 1425L, "xp", 0L, "bonus_xp", 0L), gx(r.get("reward")));
+        assertEquals(3350L, gold(r) - boxGold0, "다시 하기에서 2배 골드가 들어간다");
+        assertEquals(1425L, TestJson.JSON.readTree(store.audit(id, 0).reward()).path("doubled").asLong(), "줄에도 한 번");
+        Map<String, Object> again = send("A", "{'id':4,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(3350L, gold(again) - boxGold0, "두 번째는 같은 값, 지급 없음");
     }
 
     /** 149 §3: 유물 보너스를 지급 전에 붙이고, 답·다시 묻기·광고 2배가 모두 붙인 값을 쓴다 */

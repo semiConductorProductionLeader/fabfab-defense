@@ -1418,6 +1418,23 @@ func test_server_ad_pending_retries_then_fails() -> void:
 	assert_eq([c.ad_pending, c.ad_fail_code, c.ad_fail_text()], ["", MetaContext.AD_UNVERIFIED_CODE, "AD_CHECK_FAILED"])
 
 
+## 321 §1-1: 서버가 DENIED·OFFLINE으로 거절하면 받은 것 없음 + 안내 (빈 보상 창 아님)
+func test_server_ad_refused_is_not_rewarded() -> void:
+	for pair in [[{"code": "DENIED"}, MetaContext.AD_SERVER_CODE, "AD_UNAVAILABLE"],
+			[{"code": "OFFLINE"}, MetaContext.AD_OFFLINE_CODE, "SERVER_UNREACHABLE"],
+			[{"code": "OFFLINE", "reason": "RATE_LIMITED"}, MetaContext.AD_RATE_LIMITED_CODE, "RATE_LIMITED"]]:
+		var conns := []
+		var c := _server_ctx(conns)
+		_boot(c, conns)
+		var fin := []
+		c.ad_finished.connect(func(kind: String, rewarded: bool, items: Array) -> void: fin.append([kind, rewarded, items]))
+		c.show_ad("free_box")
+		c.advance(0.016)
+		_answer(c, conns, false, Profile.new_from(c.meta), 1, pair[0])
+		assert_eq(fin, [["free_box", false, []]], str(pair[0]))
+		assert_eq([c.ad_pending, c.ad_fail_code, c.ad_fail_text()], ["", pair[1], pair[2]], str(pair[0]))
+
+
 func test_server_ad_pending_then_granted() -> void:
 	var conns := []
 	var c := _server_ctx(conns)

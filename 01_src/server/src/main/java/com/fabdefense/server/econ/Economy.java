@@ -15,7 +15,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -47,8 +46,8 @@ public final class Economy {
     private final ReplayVerifier verifier;
     private final ReceiptVerifier receipts;
     private final Executor verifyExecutor;
-    /** 계정마다 검증 중인 판 결과 수 */
-    private final Map<String, AtomicInteger> verifying = new ConcurrentHashMap<>();
+    /** 계정마다 검증 중인 판 결과 수 (0이 되면 지운다 — 321 §2-2) */
+    private final Map<String, Integer> verifying = new ConcurrentHashMap<>();
     private final MatchBook book;
     private final EconProperties props;
     private final AuditProperties audit;
@@ -1030,6 +1029,23 @@ public final class Economy {
 
     // ---- 뒤 재생 (224 §4, ReplayAuditor가 주기로 부른다) ----
 
+    private void releaseVerify(String account) {
+        verifying.computeIfPresent(account, (k, v) -> v <= 1 ? null : v - 1);
+    }
+
+    /**
+     * 321 §2-2: 주기 메모리 치우기 (DB를 읽지 않는다) — 만료 판·빈 혼자 하기 큐, 메모리 장부에 없는 판의 재생 결과 받을 연결
+     */
+    void sweepMemory() {
+        book.sweepMemory();
+        auditClients.keySet().removeIf(k -> !book.inMemory(k.substring(0, k.lastIndexOf('#'))));
+    }
+
+    /** 시험: 메모리 목록 크기 [verifying, auditClients, 혼자 하기 큐 계정] */
+    int[] memorySizes() {
+        return new int[] {verifying.size(), auditClients.size(), book.soloAccounts()};
+    }
+
     /** 기다리는 줄을 읽어 검증 실행기에 넣는다. 넣은 수 */
     public int auditTick() {
         long now = nowMs.getAsLong();
@@ -1037,6 +1053,7 @@ public final class Economy {
         if (!depthChecked || now - lastDepthCheckMs >= DEPTH_CHECK_MS) {
             depthChecked = true;
             lastDepthCheckMs = now;
+            sweepMemory();
             int depth = store.pendingAudits();
             if (depth >= audit.maxPending()) {
                 // 289 §2: 줄이 넘친다 (표본은 바닥까지 줄었다)
@@ -1049,16 +1066,16 @@ public final class Economy {
             if (!inFlight.add(key)) {
                 continue;
             }
-            AtomicInteger n = verifying.computeIfAbsent(a.account(), k -> new AtomicInteger());
-            if (n.incrementAndGet() > props.maxVerifyPerAccount()) {
-                n.decrementAndGet();
+            String account = a.account();
+            if (verifying.merge(account, 1, Integer::sum) > props.maxVerifyPerAccount()) {
+                releaseVerify(account);
                 inFlight.remove(key);
                 continue;
             }
             // 여러 노드: DB에서 이 줄을 선점한 노드만 재생한다 (248 §11-1). 재생 중에 노드가 죽으면 lease 뒤 다른 노드가 잡는다
             long lease = now + props.verifyTimeoutMs() + AUDIT_LEASE_SLACK_MS;
             if (!store.claimAudit(a.matchId(), a.seat(), a.status(), a.notBefore(), lease)) {
-                n.decrementAndGet();
+                releaseVerify(account);
                 inFlight.remove(key);
                 continue;
             }
@@ -1071,13 +1088,13 @@ public final class Economy {
                     } catch (RuntimeException ex) {
                         log.error("audit {} failed", key, ex);
                     } finally {
-                        n.decrementAndGet();
+                        releaseVerify(account);
                         inFlight.remove(key);
                     }
                 });
                 started++;
             } catch (RejectedExecutionException ex) {
-                n.decrementAndGet();
+                releaseVerify(account);
                 inFlight.remove(key);
                 store.claimAudit(a.matchId(), a.seat(), a.status(), lease, a.notBefore()); // 선점을 되돌린다
                 break; // 대기열이 찼다: 다음 번에 (줄은 DB에 그대로)
@@ -1452,7 +1469,10 @@ public final class Economy {
         String day = day(nowSec());
         long[] extraGold = {0};
         List<List<Map<String, Object>>> extraCards = new ArrayList<>(List.of(List.of()));
+        // 321 §2-1: 준 2배는 저장이 확정된 뒤에만 메모리 자리에 적는다 (되돌려진 시도·rev 충돌 다시 하기가 "준 것"으로 남지 않게)
+        MetaRules.Reward[] granted = {null};
         Map<String, Object> reply = locked(account, op.id(), p -> {
+            granted[0] = null;
             // 재생 줄이 DB의 진실 (248 §11-1): 다른 노드가 되돌리거나 보류를 지급했을 수 있다 — 메모리 자리만 믿지 않는다
             AccountStore.Audit row = store.audit(e.id, seat);
             String st = row == null ? "" : row.status();
@@ -1492,24 +1512,51 @@ public final class Economy {
                 MetaRules.Reward extra = new MetaRules.Reward(base, 0, 0, cards, false);
                 MetaRules.applyReward(p, data, nowSec(), extra, false);
                 MetaRules.grantCards(p, cards);
-                s.doubled = extra;
+                granted[0] = extra;
                 extraGold[0] = extra.gold();
                 extraCards.set(0, extra.items());
             }
             // 계정 잠금 안에서 적는다: 되돌리기(같은 잠금)가 이 골드·카드를 놓치지 않게 (최종 리뷰 C1)
-            noteDoubled(e.id, seat, extraGold[0], extraCards.get(0));
+            if (!noteDoubled(e.id, seat, extraGold[0], extraCards.get(0))) {
+                // 321 리뷰: 줄에 못 적었으면 다음 요청이 줄로 막지 못한다 — 이때만 잠금 안에서 메모리 자리를 먼저 적는다
+                synchronized (e) {
+                    s.doubled = granted[0];
+                }
+            }
             return Outcome.ok(Map.of("reward", new MetaRules.Reward(extraGold[0], 0, 0, extraCards.get(0), false).toMap(),
                     "items", extraCards.get(0)));
         });
+        if (granted[0] != null && Boolean.TRUE.equals(reply.get("ok"))) {
+            synchronized (e) {
+                if (s.doubled == null) {
+                    s.doubled = granted[0];
+                }
+            }
+        }
         return reply;
     }
 
-    /** 2배로 더 준 골드·카드를 재생 줄에 적는다 (224 §5, 266 §4: 되돌리기 대상) */
-    private void noteDoubled(String matchId, int seat, long gold, List<Map<String, Object>> cards) {
-        AccountStore.Audit a = store.audit(matchId, seat);
-        if (a == null) {
-            return;
+    /**
+     * 2배로 더 준 골드·카드를 재생 줄에 적는다 (224 §5, 266 §4: 되돌리기 대상). 그사이 재생이 줄 상태를 바꿨으면 새로 읽어 한 번 더
+     * (321 리뷰). 적었으면 true
+     */
+    private boolean noteDoubled(String matchId, int seat, long gold, List<Map<String, Object>> cards) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            AccountStore.Audit a = store.audit(matchId, seat);
+            if (a == null) {
+                return false;
+            }
+            if (noteDoubled(a, gold, cards)) {
+                return true;
+            }
         }
+        log.warn("audit {} seat {} doubled gold not noted (status changed)", matchId, seat);
+        return false;
+    }
+
+    private boolean noteDoubled(AccountStore.Audit a, long gold, List<Map<String, Object>> cards) {
+        String matchId = a.matchId();
+        int seat = a.seat();
         ObjectNode rw = (ObjectNode) JSON.readTree(a.reward());
         rw.put("doubled", rw.path("doubled").asLong(0) + gold);
         if (!cards.isEmpty()) {
@@ -1519,10 +1566,8 @@ public final class Economy {
                 di.add(JSON.valueToTree(it));
             }
         }
-        if (!store.updateAudit(matchId, seat, a.status(), a.status(), a.reason(), JSON.writeValueAsString(rw),
-                a.attempts(), a.notBefore(), false, nowMs.getAsLong())) {
-            log.warn("audit {} seat {} doubled gold not noted (status changed)", matchId, seat);
-        }
+        return store.updateAudit(matchId, seat, a.status(), a.status(), a.reason(), JSON.writeValueAsString(rw),
+                a.attempts(), a.notBefore(), false, nowMs.getAsLong());
     }
 
     /** 재생 줄의 카드 목록(JSON) → 지급 모양 {kind: cards, amount(Long), unit_id}. 배열이 아니면 빈 목록 */
