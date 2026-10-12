@@ -59,8 +59,13 @@ class SiteGenTest(unittest.TestCase):
                 self.assertIn('<html lang="%s">' % lang, h)
                 self.assertIn('class="menu"', h)
                 self.assertIn('class="langs"', h)
-                self.assertIn(site_gen.load_site_strings()["play_url"], h)
-                self.assertIn('class="store disabled"', h, "App Store 주소가 없으면 회색 버튼")
+                site = site_gen.load_site_strings()
+                self.assertIn(site["play_url"], h)
+                if site.get("app_store_url"):
+                    self.assertIn('href="%s"' % site["app_store_url"], h)
+                    self.assertNotIn('class="store disabled"', h)
+                else:
+                    self.assertIn('class="store disabled"', h, "App Store 주소가 없으면 회색 버튼")
                 self.assertNotIn('href="#"', h)
                 self.assertIn('class="biz"', h)
                 self.assertIn("청학로 24" if lang == "ko" else ("Cheonghak-ro" if lang == "en" else "清鶴路24"), h)
