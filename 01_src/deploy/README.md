@@ -157,10 +157,13 @@ ssh -F ~/.ssh/fab_config fab-n1 'cut -d= -f1 ~/fab/node/backup.env'    # 이름�
   게이트웨이 설정만: `… 01_src/deploy/rollout.sh gateway`.
 
 ## 4. 노드 더하기 (수평 확장)
-1. 관리형 PostgreSQL로 바꾼다 (노드 둘부터, 1-3) — **§8** (`switch_db.sh`). 노드를 큰 것으로 바꾸는 것은 **§9**.
-2. 새 인스턴스 `fab-n2` → 1-4·1-5(키·호스트 키 줄 더함)·1-6 (`NODE_ID=n2`).
-3. GitHub 비밀값 `DEPLOY_NODES`에 `n2=<사설 IP>`를 더하고, `DEPLOY_KNOWN_HOSTS`에 호스트 키 줄을 더한다.
-4. Actions → Deploy → Run workflow. 게이트웨이는 설정을 **다시 읽기만** 한다 (열린 판은 끊기지 않는다).
+1. 관리형 PostgreSQL로 바꾼다 (노드 둘부터, 1-3) — **§8** (`switch_db.sh`). 노드를 큰 것으로 바꾸는 것은 **§9**. (2026-10-09부터 운영은 관리형 + `NODE_ID=n2` — 노드 이름이 있는 모드라 매칭 대기표도 이미 DB다. 노드를 더해도 도는 코드 길은 같다.)
+2. 새 인스턴스 (지금 없는 이름, 예: `fab-n3`) → 1-4·1-5(키·호스트 키 줄 더함)·1-6 (`NODE_ID=n3`). `.env`·`secrets/`는 §9의 2처럼 있는 노드에서 `scp -3`·`tar`로 복사하고 `NODE_ID`·`NODE_BIND`만 고친다 (`SERVER_MEM_LIMIT` 줄 확인). **`backup.env`는 복사하지 않는다** — 백업은 한 노드만 (§1-8).
+   - **빠른 길 — 있는 노드의 스냅샷에서 만들기:** Docker·배포 키·`.env`·`secrets/`가 이미 있다. 새 인스턴스에서 `NODE_ID`·`NODE_BIND`만 고치고, **`backup.env`를 지우고 `crontab -e`로 `# fab-backup` 줄도 지운다** (`secure_node.sh`는 `BACKUP_SCHEDULE`이 없으면 cron을 건드리지 않아 복제된 줄이 남는다). 호스트 키는 새 인스턴스에서 새로 받는다.
+3. GitHub 비밀값 `DEPLOY_NODES`에 **새 노드를 맨 앞에** 더한다: `"n3=<n3 사설 IP> n2=<n2 사설 IP>"`. `DEPLOY_KNOWN_HOSTS`에 호스트 키 줄을 더한다.
+   - 까닭: 배포는 목록 차례로 노드를 바꾸고, 바꾸는 노드는 판이 끝날 때까지(최대 약 55분) 드레인한다. 있는 노드가 앞이면 그동안 새 판을 받을 노드가 없다 (새 노드는 아직 안 켜짐 — 노드 하나일 때 배포와 같다). 새 노드가 앞이면 새 노드가 먼저 켜지고, 있는 노드를 비우는 동안 새 판은 새 노드로 간다.
+4. Actions → Deploy → Run workflow. 게이트웨이는 설정을 **다시 읽기만** 한다 (열린 판은 끊기지 않는다). 아직 안 켜진 노드는 게이트웨이 헬스 체크(`/readyz`)가 빼므로 그사이 연결은 있는 노드로 간다.
+   - **있는 노드를 아예 건드리지 않으려면** (맥에서, §3 맨 아래 모양): `NODES="n3=… n2=…" … rollout.sh gateway` → `NODES="n3=… n2=…" IMAGE=<지금 운영 이미지> … rollout.sh nodes n3` (뒤 인자 = 그 노드만). 그다음 비밀값을 3처럼 맞춰 둔다.
 - 노드마다 따로였던 상태(계정 잠금·다른 노드 연결 로그아웃·판 장부·구글 무효 구매 조회)는 **317**로 DB에 옮겼다 — 노드를 늘려도 같은 계정·같은 판을 어느 노드가 받아도 된다. 새 표(`node_events`·`match_book`)는 서버가 켜질 때 스스로 만든다 (`CREATE TABLE IF NOT EXISTS`). 구글 무효 구매 조회는 노드 하나가 임대로 맡으므로 `.env`에서 끌 것 없음.
 
 ## 5. 확인
