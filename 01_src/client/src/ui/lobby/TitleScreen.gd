@@ -169,7 +169,10 @@ func show_login(providers: Array) -> void:
 	var x := 0.0
 	for i in providers.size():
 		var p: String = providers[i]
-		var b := UiKit.button(login_panel, Vector2(x, i * (LOGIN_BTN.y + LOGIN_GAP)), LOGIN_BTN, tr("LOGIN_APPLE" if p == "apple" else "LOGIN_GOOGLE"), LOGIN_FONT, "apple_logo" if p == "apple" else "google_logo")
+		var at := Vector2(x, i * (LOGIN_BTN.y + LOGIN_GAP))
+		# 애플은 HIG 모양 (201 바뀜 1: 검정·애플이 준 로고), 구글은 젤리 + G
+		var b: Button = AppleSignInButton.make(login_panel, at, LOGIN_BTN, tr("LOGIN_APPLE"), LOGIN_FONT) if p == "apple" \
+				else UiKit.button(login_panel, at, LOGIN_BTN, tr("LOGIN_GOOGLE"), LOGIN_FONT, "google_logo")
 		b.pressed.connect(func() -> void: login_pressed.emit(p))
 		login_buttons.append(b)
 	guest_button = UiKit.button(login_panel, Vector2(x, h - LOGIN_BTN.y), LOGIN_BTN, tr("LOGIN_GUEST"), LOGIN_FONT, "", &"TealButton")

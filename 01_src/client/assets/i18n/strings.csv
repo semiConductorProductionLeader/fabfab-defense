@@ -391,9 +391,9 @@ EMOTE_CHEER,가자!,Let's go!,行こう！
 EMOTE_CROWN,최고야!,The best!,最高！
 EMOTE_PASS_ONLY,시즌 패스,Season Pass,シーズンパス
 ACCOUNT_LINK_GOOGLE,구글로 연결,Link Google,Googleで連携
-ACCOUNT_LINK_APPLE,애플로 연결,Link Apple,Appleで連携
+ACCOUNT_LINK_APPLE,Apple로 로그인,Sign in with Apple,Appleでサインイン
 ACCOUNT_LINKED_GOOGLE,구글 연결됨,Google linked,Google連携済み
-ACCOUNT_LINKED_APPLE,애플 연결됨,Apple linked,Apple連携済み
+ACCOUNT_LINKED_APPLE,Apple 연결됨,Apple linked,Apple連携済み
 ACCOUNT_LINK_OK,계정을 연결했어요,Account linked,アカウントを連携しました
 ACCOUNT_LINK_FAIL,연결하지 못했어요,Couldn't link the account,連携できませんでした
 ACCOUNT_SWITCH_CONFIRM,이 계정에 저장된 진행이 있어요. 그 진행으로 바꿀까요? 지금 기기의 게스트 진행은 사라져요.,This account already has saved progress. Switch to it? The guest progress on this device will be lost.,このアカウントには保存された進行があります。切り替えますか？この端末のゲスト進行は失われます。
@@ -417,7 +417,7 @@ REWARD_CARDS_FIRST_WIN,카드 {n}장 · 첫 승리 상자,Cards {n} · First win
 OPEN_ITEMS,열기,Open,開ける
 RESULT_ITEMS_TITLE,판 보상,Match rewards,対戦報酬
 LOGIN_GOOGLE,구글로 시작,Continue with Google,Googleで始める
-LOGIN_APPLE,애플로 시작,Continue with Apple,Appleで始める
+LOGIN_APPLE,Apple로 계속하기,Continue with Apple,Appleで続ける
 LOGIN_GUEST,게스트로 시작,Play as guest,ゲストで始める
 LOGIN_BUSY,로그인 중…,Signing in…,ログイン中…
 PURCHASE_NOTICE,"구매 후 7일 안에 쓰지 않은 상품은 청약철회할 수 있어요. 쓴 상품, 일부를 쓴 묶음은 철회할 수 없어요.",Unused items can be cancelled within 7 days of purchase. Used items or partly used bundles can't be cancelled.,購入後7日以内の未使用の商品はキャンセルできます。使用済み・一部使用済みのセットはキャンセルできません。

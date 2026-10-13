@@ -128,7 +128,10 @@ func setup(p_ctx: MetaContext) -> void:
 	for k in n:
 		var p: String = providers[k]
 		var w := (840 - 20 * (n - 1)) / n
-		var b := UiKit.button(panel, Vector2(30 + k * (w + 20), NICK_ROW + 840), Vector2(w, 100), "", 34)
+		var at := Vector2(30 + k * (w + 20), NICK_ROW + 840)
+		# 애플 연결은 애플 로그인 버튼 모양 (201 바뀜 1). 연결되면 보통 버튼 글 "Apple 연결됨"
+		var b: Button = AppleSignInButton.make(panel, at, Vector2(w, 100), "", 34) if p == "apple" \
+				else UiKit.button(panel, at, Vector2(w, 100), "", 34)
 		b.pressed.connect(func() -> void: link_requested.emit(p))
 		account_buttons[p] = b
 	# 계정 줄 글·로그아웃 보이기가 연결 상태에 따라 바뀐다 (252 §3-3)
@@ -262,6 +265,8 @@ func refresh() -> void:
 		var linked := ctx.linked.has(p)
 		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())
 		account_buttons[p].disabled = linked
+		if account_buttons[p] is AppleSignInButton:
+			account_buttons[p].apple_style = not linked
 	if account_id_label != null:
 		var id := ctx.account_id()
 		account_id_label.text = tr("ACCOUNT_ID") % (id if id != "" else "-")

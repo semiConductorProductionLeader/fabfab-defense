@@ -84,7 +84,11 @@ func test_account_row_shows_providers_and_linked_state() -> void:
 	var s := l.settings
 	assert_eq(s.account_buttons.keys(), ["google", "apple"])
 	assert_eq(s.account_buttons["google"].text, "구글로 연결")
-	assert_eq(s.account_buttons["apple"].text, "애플로 연결")
+	assert_eq(s.account_buttons["apple"].text, "Apple로 로그인")
+	assert_true(s.account_buttons["apple"] is AppleSignInButton, "201 바뀜 1: 애플 로그인 버튼 모양")
+	assert_true(s.account_buttons["apple"].apple_style)
+	assert_eq(s.account_buttons["apple"].size, s.account_buttons["google"].size, "구글 반쪽과 같은 크기")
+	assert_eq(s.account_buttons["apple"].layout_parts()["box"].size, s.account_buttons["google"].size, "보이는 검은 칸도 같은 크기")
 	assert_gt(s.patch_notes_button.position.y, s.account_buttons["google"].position.y, "계정 줄 아래로")
 	var bottom := s.license_button.position.y + s.license_button.size.y
 	assert_lt(bottom, s.panel.size.y, "창 안에")
@@ -101,7 +105,9 @@ func test_opening_settings_asks_status() -> void:
 	l.settings.open()
 	_answer_auth("status", {"ok": true, "linked": ["apple"]})
 	assert_eq(app.ctx.linked, ["apple"])
-	assert_eq(l.settings.account_buttons["apple"].text, "애플 연결됨")
+	assert_eq(l.settings.account_buttons["apple"].text, "Apple 연결됨")
+	assert_false(l.settings.account_buttons["apple"].apple_style, "연결됨은 로그인 버튼이 아니라 보통 버튼 글")
+	assert_true(l.settings.account_buttons["apple"].disabled)
 
 
 func test_link_success_shows_toast() -> void:

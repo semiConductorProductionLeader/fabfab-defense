@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd0mowj62qvs0"
-path="res://.godot/imported/apple_logo.png-400e7a016b5a70dd3b7a656ca68251ea.ctex"
+uid="uid://b0u2r4pwgxdmo"
+path="res://.godot/imported/siwa_logo_white.svg-b292cc8783dfa9c249158831125936e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/apple_logo.png"
-dest_files=["res://.godot/imported/apple_logo.png-400e7a016b5a70dd3b7a656ca68251ea.ctex"]
+source_file="res://assets/sprites/ui/siwa_logo_white.svg"
+dest_files=["res://.godot/imported/siwa_logo_white.svg-b292cc8783dfa9c249158831125936e3.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=3.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

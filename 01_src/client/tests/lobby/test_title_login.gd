@@ -39,12 +39,62 @@ func test_show_login_buttons_in_provider_order_then_guest() -> void:
 func test_login_buttons_have_brand_logos() -> void:
 	var t := _title()
 	t.show_login(["apple", "google"])
-	var apple: UiButton = t.login_buttons[0]
-	assert_not_null(apple.icon_tex, "애플로 시작에 애플 로고")
-	assert_eq(apple.icon_tex.resource_path, UiKit.ICON_DIR + "apple_logo.png")
+	assert_true(t.login_buttons[0] is AppleSignInButton, "201 바뀜 1: 애플 HIG 모양")
+	var apple: AppleSignInButton = t.login_buttons[0]
+	assert_eq(apple.icon_tex.resource_path, "res://assets/sprites/ui/siwa_logo_white.svg", "애플이 준 로고 그림")
+	assert_eq(apple.text, tr("LOGIN_APPLE"))
 	assert_eq((t.login_buttons[1] as UiButton).icon_tex.resource_path, UiKit.ICON_DIR + "google_logo.png", "구글로 시작에 G 로고")
 	var lp := apple.layout_parts()
 	assert_gt((lp["icon"] as Rect2).size.x, 0.0, "로고가 글자와 함께 보인다")
+
+
+## 201 바뀜 1 (애플 HIG custom button): 로고 높이 = 버튼 높이, 글자 43%, 흰 글자·외곽선 없음, 양옆 8% 여백
+func test_apple_button_follows_hig_proportions() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		UiTheme.apply_locale_font(loc)
+		var t := _title()
+		t.show_login(["apple", "google"])
+		await wait_process_frames(2)
+		var b: AppleSignInButton = t.login_buttons[0]
+		var p := b.layout_parts()
+		var box: Rect2 = p["box"]
+		var icon: Rect2 = p["icon"]
+		assert_eq(box, Rect2(Vector2.ZERO, b.size), "%s: 젤리 버튼과 같은 칸" % loc)
+		assert_eq(b.size, (t.login_buttons[1] as Control).size, "구글 버튼과 같은 크기")
+		assert_eq(icon.size.y, box.size.y, "%s: 로고 높이 = 버튼 높이" % loc)
+		assert_eq(icon.position.y, box.position.y)
+		assert_lte(int(p["font_size"]), roundi(box.size.y * AppleSignInButton.TITLE_RATIO), "%s: 글자 43%% (안 들어가면 그보다 작게)" % loc)
+		assert_gte(int(p["font_size"]), roundi(box.size.y * 0.35), "%s: 많이 줄지 않는다" % loc)
+		assert_eq(p["text_color"], Color.WHITE)
+		assert_eq(p["outline_size"], 0, "외곽선 없음")
+		var font := b.get_theme_font(&"font")
+		var tw := font.get_string_size(b.atr(b.text), HORIZONTAL_ALIGNMENT_LEFT, -1, p["font_size"]).x
+		var right := b.size.x - ((p["text_pos"] as Vector2).x + tw)
+		assert_gte(right, b.size.x * AppleSignInButton.SIDE_MARGIN - 1.0, "%s: 오른쪽 여백 8%% 이상" % loc)
+		assert_gte(icon.position.x, b.size.x * AppleSignInButton.SIDE_MARGIN - 1.0, "%s: 왼쪽 여백" % loc)
+	TranslationServer.set_locale(prev)
+	UiTheme.apply_locale_font(prev)
+
+
+## 좁은 칸(설정 반 줄)이면 칸·로고 높이는 그대로, 글자만 줄여 양옆 8%를 지킨다
+func test_apple_button_shrinks_only_title_when_narrow() -> void:
+	var holder := Control.new()
+	add_child_autofree(holder)
+	var b := AppleSignInButton.make(holder, Vector2.ZERO, Vector2(410, 100), "Sign in with Apple", 34)
+	var p := b.layout_parts()
+	var icon: Rect2 = p["icon"]
+	assert_eq(p["box"], Rect2(0, 0, 410, 100), "칸은 그대로 (옆 젤리 버튼과 같은 크기)")
+	assert_eq(icon.size.y, 100.0, "로고 높이 = 버튼 높이")
+	assert_lt(int(p["font_size"]), roundi(100 * AppleSignInButton.TITLE_RATIO), "안 들어가면 글자만 줄인다")
+	var tw := b.get_theme_font(&"font").get_string_size("Sign in with Apple", HORIZONTAL_ALIGNMENT_LEFT, -1, p["font_size"]).x
+	assert_lte(icon.size.x + tw, 410 * (1.0 - 2.0 * AppleSignInButton.SIDE_MARGIN) + 0.5, "양옆 8% 여백")
+	b.disabled = true
+	assert_eq((b.layout_parts()["icon_color"] as Color).a, AppleSignInButton.OFF_ALPHA, "꺼지면 로고·글자만 흐리게")
+	b.apple_style = false
+	assert_null(b.icon_tex, "보통 버튼으로")
+	assert_eq(b.base_font, b.plain_font)
 
 
 func test_tap_ignored_while_login_open() -> void:
