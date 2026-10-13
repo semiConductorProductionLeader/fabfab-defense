@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fabdefense.server.econ.Economy.RefundResult;
 import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.BadRequest;
 import com.fabdefense.server.game.FakeClient;
@@ -330,6 +331,131 @@ class EconomyTest {
         Map<String, Object> r = send("A", "{'id':2,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:2'}");
         assertEquals("DENIED", r.get("code"));
         assertNull(store.purchaseAccount("fake:ad_free:2"));
+    }
+
+    static boolean adFree(Map<String, Object> m) {
+        return Boolean.TRUE.equals(data(m).get("ad_free"));
+    }
+
+    static long diamonds(Map<String, Object> m) {
+        return ((Number) data(m).get("diamonds")).longValue();
+    }
+
+    /** 323 §2: 다른 계정에서 광고 건너뛰기 복원 → 지금 계정으로 옮김 (다이아 없음), 앞 계정은 꺼짐 */
+    @Test
+    void adFreeRestoreMovesToRestoringAccount() {
+        List<String> pushed = new ArrayList<>();
+        eco.onProfilePush((acc, msg) -> pushed.add(acc));
+        String buy = "{'id':1,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}";
+        Map<String, Object> a = send("A", buy);
+        assertEquals(true, a.get("ok"));
+        assertTrue(adFree(a));
+        long aDia = diamonds(a);
+        long bDia = diamonds(eco.profile("B"));
+        Map<String, Object> b = send("B", buy);
+        assertEquals(true, b.get("ok"));
+        assertEquals(true, b.get("moved"));
+        assertNull(b.get("dup"));
+        assertEquals(List.of(), b.get("items"));
+        assertTrue(adFree(b));
+        assertEquals(bDia, diamonds(b), "다이아는 다시 주지 않는다");
+        assertEquals("B", store.purchaseAccount("fake:ad_free:1"));
+        Map<String, Object> pa = eco.profile("A");
+        assertFalse(adFree(pa), "앞 계정은 꺼짐");
+        assertEquals(aDia, diamonds(pa), "앞 계정 다이아는 그대로");
+        assertEquals(List.of("A"), pushed, "앞 계정 연결에 profile");
+        // 다시 보냄 = dup, A가 다시 복원하면 A로 돌아온다
+        assertEquals(true, send("B", buy).get("dup"));
+        Map<String, Object> back = send("A", buy);
+        assertEquals(true, back.get("moved"));
+        assertTrue(adFree(back));
+        assertEquals(aDia, diamonds(back));
+        assertFalse(adFree(eco.profile("B")));
+    }
+
+    /** 323 §1: 소모 상품·회수된 줄·이미 가진 계정은 옮기지 않는다 */
+    @Test
+    void restoreMovesOnlyLiveNonConsumables() {
+        send("A", "{'id':1,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}");
+        assertEquals("RECEIPT_USED",
+                send("B", "{'id':2,'op':'purchase','product':'diamonds_s','receipt':'fake:diamonds_s:1'}").get("code"));
+        // 회수된 광고 건너뛰기
+        send("A", "{'id':3,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}");
+        assertEquals(RefundResult.REVOKED, eco.revokePurchase("fake:ad_free:1", "apple_refund"));
+        Map<String, Object> r = send("C", "{'id':4,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}");
+        assertEquals("RECEIPT_USED", r.get("code"));
+        assertFalse(adFree(r));
+        assertEquals("A", store.purchaseAccount("fake:ad_free:1"));
+        // D가 자기 것으로 이미 가졌다 → 옮기지 않고 dup, E 것은 그대로
+        send("E", "{'id':5,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:5'}");
+        send("D", "{'id':6,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:6'}");
+        r = send("D", "{'id':7,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:5'}");
+        assertEquals(true, r.get("dup"));
+        assertEquals("E", store.purchaseAccount("fake:ad_free:5"));
+        assertTrue(adFree(eco.profile("E")));
+    }
+
+    /** 323 §0: 지운 계정의 줄도 옮긴다. 앞 계정에 다른 살아 있는 줄이 있으면 그대로 둔다 */
+    @Test
+    void restoreMovesFromDeletedAndKeepsOtherOwnPurchase() {
+        store.createAccount("A", "h", now);
+        send("A", "{'id':1,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}");
+        store.deleteAccount("A", now);
+        assertEquals(AccountStore.DELETED_ACCOUNT, store.purchaseAccount("fake:ad_free:1"));
+        Map<String, Object> r = send("B", "{'id':2,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}");
+        assertEquals(true, r.get("moved"));
+        assertTrue(adFree(r));
+        assertEquals("B", store.purchaseAccount("fake:ad_free:1"));
+        // C가 두 번 샀다(다른 스토어 계정): 하나를 옮겨 가도 C는 그대로
+        send("C", "{'id':3,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:3'}");
+        store.addPurchase("fake:ad_free:4", "C", "ad_free", now);
+        assertEquals(true, send("D", "{'id':4,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:3'}")
+                .get("moved"));
+        assertTrue(adFree(eco.profile("C")));
+    }
+
+    /** 323 §1: 영수증만으로 거래 키를 알아도(구글) 다른 계정의 비소모 상품은 스토어에 묻는다. 틀리면 아무것도 안 바뀜 */
+    @Test
+    void knownReceiptMoveStillAsksStore() {
+        String[] verdict = {"OK"};
+        int[] asked = {0};
+        receipts = new ReceiptVerifier() {
+            @Override
+            public Verdict verify(String product, String receipt) {
+                asked[0]++;
+                return verdict[0].equals("OK") ? Verdict.ok("google:" + receipt, "google") : Verdict.INVALID;
+            }
+
+            @Override
+            public String knownTxKey(String receipt) {
+                return "google:" + receipt;
+            }
+        };
+        eco = economy(TestEcon.props());
+        assertEquals(true, send("A", "{'id':1,'op':'purchase','product':'ad_free','receipt':'t1'}").get("ok"));
+        assertEquals(1, asked[0]);
+        assertEquals(true, send("A", "{'id':2,'op':'purchase','product':'ad_free','receipt':'t1'}").get("dup"));
+        assertEquals(1, asked[0], "같은 계정 다시는 묻지 않는다");
+        verdict[0] = "INVALID";
+        Map<String, Object> r = send("B", "{'id':3,'op':'purchase','product':'ad_free','receipt':'t1'}");
+        assertEquals("RECEIPT_INVALID", r.get("code"));
+        assertEquals(2, asked[0]);
+        assertEquals("A", store.purchaseAccount("google:t1"));
+        assertTrue(adFree(eco.profile("A")));
+        verdict[0] = "OK";
+        assertEquals(true, send("B", "{'id':4,'op':'purchase','product':'ad_free','receipt':'t1'}").get("moved"));
+        assertEquals(3, asked[0]);
+        assertEquals("B", store.purchaseAccount("google:t1"));
+    }
+
+    /** 323 §2: 옮기기는 결제 슬랙에 가지 않는다 (새 매출이 아니다) */
+    @Test
+    void moveIsNotReportedAsSale() {
+        List<String> sales = new ArrayList<>();
+        eco.onPurchase(e -> sales.add(e.account()));
+        send("A", "{'id':1,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}");
+        send("B", "{'id':2,'op':'purchase','product':'ad_free','receipt':'fake:ad_free:1'}");
+        assertEquals(List.of("A"), sales);
     }
 
     /** 215 §6-5: 같은 계정 두 번 = dup, 스토어 확인 못 함 = VERIFY_UNAVAILABLE·기록 없음 */

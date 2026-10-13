@@ -655,6 +655,36 @@ public final class JdbcAccountStore implements AccountStore {
     }
 
     @Override
+    public boolean putProfileWithMove(String id, long rev, String data, long now, String txKey, String from) {
+        // 줄 계정 바꾸기 → 프로필 조건부 저장 (323 §2). 줄이 안 바뀌면 되돌리고 false, rev가 안 맞으면 되돌리고 예외
+        Boolean done = tx.execute(st -> {
+            if (jdbc.update("UPDATE purchases SET account_id = ? WHERE receipt = ? AND account_id = ? AND revoked_at IS NULL",
+                    id, txKey, from) == 0) {
+                st.setRollbackOnly();
+                return false;
+            }
+            if (update(id, rev, data, now)) {
+                return true;
+            }
+            Integer rows = jdbc.queryForObject("SELECT COUNT(*) FROM profiles WHERE account_id = ?", Integer.class, id);
+            if (rows != null && rows > 0) {
+                throw new IllegalStateException("profile rev conflict: " + id + " " + rev);
+            }
+            insertProfile(id, rev, data, now);
+            return true;
+        });
+        return Boolean.TRUE.equals(done);
+    }
+
+    @Override
+    public boolean hasActivePurchase(String account, String product) {
+        Integer n = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM purchases WHERE account_id = ? AND product = ? AND revoked_at IS NULL",
+                Integer.class, account, product);
+        return n != null && n > 0;
+    }
+
+    @Override
     public boolean markPurchaseRevoked(String txKey, long now, String reason) {
         return jdbc.update("UPDATE purchases SET revoked_at = ?, revoke_reason = ? WHERE receipt = ? AND revoked_at IS NULL",
                 now, reason, txKey) > 0;

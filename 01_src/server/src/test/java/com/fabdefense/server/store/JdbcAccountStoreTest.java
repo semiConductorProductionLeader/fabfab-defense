@@ -127,6 +127,37 @@ class JdbcAccountStoreTest {
         assertEquals("B", store.purchaseAccount("google:x"));
     }
 
+    /** 323 §2: 결제 줄 옮기기와 프로필 저장은 한 트랜잭션. 앞 계정이 아니거나 회수된 줄이면 둘 다 안 됨 */
+    @Test
+    void purchaseMovesWithProfile() {
+        assertTrue(store.putProfileWithPurchase("A", 1, "{\"a\":1}", 1, "apple:9", "ad_free"));
+        assertTrue(store.putProfile("B", 1, "{\"b\":0}", 1));
+        assertTrue(store.hasActivePurchase("A", "ad_free"));
+        assertFalse(store.hasActivePurchase("A", "diamonds_s"));
+        assertFalse(store.hasActivePurchase("B", "ad_free"));
+        assertFalse(store.putProfileWithMove("B", 2, "{\"b\":1}", 2, "apple:9", "C"), "앞 계정이 다르면 안 됨");
+        assertEquals(new StoredProfile(1, "{\"b\":0}"), store.loadProfile("B"));
+        assertFalse(store.putProfileWithMove("B", 2, "{\"b\":1}", 2, "nope", "A"), "줄 없음");
+        assertThrows(IllegalStateException.class, () -> store.putProfileWithMove("B", 1, "{\"b\":9}", 2, "apple:9", "A"),
+                "rev가 안 맞으면 예외");
+        assertEquals("A", store.purchaseAccount("apple:9"), "예외면 줄도 되돌린다");
+        assertTrue(store.putProfileWithMove("B", 2, "{\"b\":1}", 3, "apple:9", "A"));
+        assertEquals("B", store.purchaseAccount("apple:9"));
+        assertEquals(new StoredProfile(2, "{\"b\":1}"), store.loadProfile("B"));
+        assertEquals(1L, store.purchase("apple:9").at(), "결제 시각은 그대로");
+        assertFalse(store.hasActivePurchase("A", "ad_free"));
+        assertTrue(store.hasActivePurchase("B", "ad_free"));
+        // 프로필이 없는 계정으로도 옮긴다
+        assertTrue(store.putProfileWithMove("C", 1, "{\"c\":1}", 4, "apple:9", "B"));
+        assertEquals("C", store.purchaseAccount("apple:9"));
+        // 회수된 줄은 옮기지 않는다
+        assertTrue(store.markPurchaseRevoked("apple:9", 5, "apple_refund"));
+        assertFalse(store.hasActivePurchase("C", "ad_free"));
+        assertFalse(store.putProfileWithMove("B", 3, "{\"b\":2}", 6, "apple:9", "C"));
+        assertEquals("C", store.purchaseAccount("apple:9"));
+        assertEquals(2, store.loadProfile("B").rev());
+    }
+
     /** 179 §3: 우편 표 — 모두·계정 앞, 기한, 기한 바꾸기, 지우기, 최근 목록 */
     @Test
     void mailsAreStoredPerTargetAndExpire() {

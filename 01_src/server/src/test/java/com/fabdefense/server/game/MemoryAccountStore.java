@@ -191,6 +191,32 @@ public class MemoryAccountStore implements AccountStore {
     }
 
     @Override
+    public synchronized boolean putProfileWithMove(String id, long rev, String data, long now, String txKey,
+            String from) {
+        StoredPurchase r = purchase(txKey);
+        if (r == null || !r.account().equals(from) || r.revokedAt() != null) {
+            return false;
+        }
+        StoredProfile old = profiles.get(id);
+        if (old != null && old.rev() >= rev) {
+            throw new IllegalStateException("profile rev conflict");
+        }
+        if (old == null && deleted.contains(id)) {
+            throw new IllegalStateException("deleted account");
+        }
+        purchases.put(txKey, id);
+        purchaseRows.put(txKey, withAccount(r, id));
+        profiles.put(id, new StoredProfile(rev, data));
+        return true;
+    }
+
+    @Override
+    public synchronized boolean hasActivePurchase(String account, String product) {
+        return purchaseRows.values().stream()
+                .anyMatch(r -> r.account().equals(account) && r.product().equals(product) && r.revokedAt() == null);
+    }
+
+    @Override
     public synchronized int addRefund(String account, int delta, long now) {
         if (deleted.contains(account)) {
             return 0;

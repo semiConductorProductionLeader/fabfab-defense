@@ -143,19 +143,28 @@ public final class Economy {
     private record Purchase(String txKey, String product, List<Map<String, Object>> items, String env) {
     }
 
+    /** 저장과 한 트랜잭션으로 옮길 결제 줄 (323 §2): from = 앞 계정 */
+    private record Move(String txKey, String from) {
+    }
+
     private record Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase,
-            AccountStore.Audit audit) {
+            AccountStore.Audit audit, Move move) {
         Outcome(String code, boolean changed, Map<String, Object> extra) {
-            this(code, changed, extra, null, null);
+            this(code, changed, extra, null, null, null);
         }
 
         Outcome(String code, boolean changed, Map<String, Object> extra, Purchase purchase) {
-            this(code, changed, extra, purchase, null);
+            this(code, changed, extra, purchase, null, null);
         }
 
         /** 지급 + 재생 줄 한 트랜잭션 (317 §4-2) */
         static Outcome granted(Map<String, Object> extra, AccountStore.Audit audit) {
-            return new Outcome(null, true, extra, null, audit);
+            return new Outcome(null, true, extra, null, audit, null);
+        }
+
+        /** 권리 켜기 + 결제 줄 옮기기 한 트랜잭션 (323 §2) */
+        static Outcome moved(Move move) {
+            return new Outcome(null, true, Map.of("items", List.of(), "moved", true), null, null, move);
         }
 
         static Outcome ok(Map<String, Object> extra) {
@@ -424,7 +433,10 @@ public final class Economy {
         // 영수증만으로 거래 키를 알 수 있으면(구글·가짜) 스토어에 묻지도 않는다 — 지급이 없는 답(dup·RECEIPT_USED)뿐이다.
         // 세는 것: 처음 보는 거래로 스토어 확인을 부른 시도 (분당), 그중 틀린 영수증 (시간당)
         String pre = receipts.knownTxKey(op.receipt());
-        if (pre != null && store.purchaseAccount(pre) != null) {
+        String preOwner = pre == null ? null : store.purchaseAccount(pre);
+        // 323 §1: 다른 계정 것인 비소모 상품은 지름길을 타지 않는다 — 스토어 확인 뒤 옮길 수 있다 (환불된 토큰을 옮기지 않게)
+        boolean mayMove = preOwner != null && !preOwner.equals(account) && MetaRules.MOVABLE_PRODUCTS.contains(op.name());
+        if (preOwner != null && !mayMove) {
             return locked(account, op.id(), p -> {
                 String owner = store.purchaseAccount(pre);
                 if (owner == null) {
@@ -442,11 +454,23 @@ public final class Economy {
         if (v.status() == ReceiptVerifier.Status.INVALID) {
             purchaseLimiter.invalid(account, ms);
             purchaseLimiter.count(account, ms);
-        } else if (v.status() == ReceiptVerifier.Status.OK && store.purchaseAccount(v.txKey()) == null) {
-            purchaseLimiter.count(account, ms);
+        } else if (v.status() == ReceiptVerifier.Status.OK) {
+            String owner = store.purchaseAccount(v.txKey());
+            if (owner == null || (!owner.equals(account) && MetaRules.MOVABLE_PRODUCTS.contains(op.name()))) {
+                purchaseLimiter.count(account, ms); // 처음 보는 거래, 또는 옮기기 시도 (323 §2)
+            }
         }
-        Map<String, Object> reply = locked(account, op.id(), p -> purchase(account, p, op.name(), v, now));
-        if (Boolean.TRUE.equals(reply.get("ok")) && !Boolean.TRUE.equals(reply.get("dup"))) {
+        String[] movedFrom = {null};
+        Map<String, Object> reply = locked(account, op.id(), p -> {
+            Outcome o = purchase(account, p, op.name(), v, now);
+            movedFrom[0] = o.move() == null ? null : o.move().from();
+            return o;
+        });
+        boolean ok = Boolean.TRUE.equals(reply.get("ok"));
+        if (ok && Boolean.TRUE.equals(reply.get("moved"))) {
+            log.info("purchase moved {} {} -> {}", op.name(), movedFrom[0], account);
+            clearMovedFrom(movedFrom[0], op.name()); // 323 §2: 잠금 밖, 앞 계정 잠금으로. 새 매출이 아니라 슬랙 없음
+        } else if (ok && !Boolean.TRUE.equals(reply.get("dup"))) {
             notifyPurchase(new PurchaseEvent(account, op.name(), v.env(), v.txKey())); // 315 §4-1: 지급한 것만, 잠금 밖
         }
         BiConsumer<String, String> ack = googleAck;
@@ -462,7 +486,7 @@ public final class Economy {
 
     /**
      * 결제 (37 §3, 215 §6-5): 확인 실패 → RECEIPT_INVALID / VERIFY_UNAVAILABLE. 같은 거래: 같은 계정이면 지급 없이 ok·dup,
-     * 다른 계정이면 RECEIPT_USED. 살 수 없으면 DENIED(기록 없음). 아니면 지급하고 거래 기록과 프로필 저장을 한 트랜잭션으로 (locked).
+     * 다른 계정이면 RECEIPT_USED (비소모 상품은 이 계정으로 옮긴다, 323). 살 수 없으면 DENIED(기록 없음). 아니면 지급하고 거래 기록과 프로필 저장을 한 트랜잭션으로 (locked).
      */
     private Outcome purchase(String account, ProfileDoc p, String product, ReceiptVerifier.Verdict v, long now) {
         if (v.status() == ReceiptVerifier.Status.UNAVAILABLE) {
@@ -474,8 +498,10 @@ public final class Economy {
         String tx = v.txKey();
         String owner = store.purchaseAccount(tx);
         if (owner != null) {
-            return owner.equals(account) ? Outcome.same(Map.of("items", List.of(), "dup", true))
-                    : Outcome.fail("RECEIPT_USED");
+            if (owner.equals(account)) {
+                return Outcome.same(Map.of("items", List.of(), "dup", true));
+            }
+            return moveOnRestore(account, p, product, tx, now);
         }
         if (!MetaRules.canBuy(p, data, product, now)) {
             return Outcome.fail("DENIED");
@@ -490,6 +516,50 @@ public final class Economy {
         List<Map<String, Object>> items = MetaRules.grantProductItems(p, data, product, now, rng);
         log.info("purchase ok {} {} {} {}", account, product, v.env(), tx.length() > 80 ? tx.substring(0, 80) : tx);
         return new Outcome(null, true, Map.of("items", items), new Purchase(tx, product, items, v.env()));
+    }
+
+    /**
+     * 다른 계정에 적힌 확인된 거래 (323 §1·§2): 비소모 상품이고 회수되지 않았으면 권리를 이 계정으로 옮긴다 (항목은 다시 주지 않는다).
+     * 이미 가졌으면 옮기지 않고 dup. 그 밖은 RECEIPT_USED. 앞 계정 끄기는 잠금 밖에서 (clearMovedFrom)
+     */
+    private Outcome moveOnRestore(String account, ProfileDoc p, String product, String tx, long now) {
+        AccountStore.StoredPurchase row = store.purchase(tx);
+        if (row == null || !MetaRules.MOVABLE_PRODUCTS.contains(product) || !product.equals(row.product())
+                || row.revokedAt() != null || row.account().equals(account)) {
+            return Outcome.fail("RECEIPT_USED");
+        }
+        if (!MetaRules.grantMoved(p, data, product, now)) {
+            return Outcome.same(Map.of("items", List.of(), "dup", true)); // 이미 가짐: 앞 계정 것을 빼앗지 않는다
+        }
+        return Outcome.moved(new Move(tx, row.account()));
+    }
+
+    /** 옮겨 간 앞 계정 (323 §2): 살아 있는 같은 상품 줄이 없으면 권리를 끄고 그 노드 연결에 profile. 실패는 로그만 */
+    private void clearMovedFrom(String from, String product) {
+        if (AccountStore.DELETED_ACCOUNT.equals(from)) {
+            return;
+        }
+        try {
+            Map<String, Object> profileMsg = withAccount(from, () -> {
+                if (store.loadProfile(from) == null || store.hasActivePurchase(from, product)) {
+                    return null;
+                }
+                Loaded l = load(from);
+                ProfileDoc p = l.doc();
+                if (!MetaRules.dropMoved(p, data, product, nowSec())) {
+                    return null;
+                }
+                long rev = l.rev() + 1;
+                save(from, rev, p);
+                return msg("profile", "rev", rev, "data", p.toMap());
+            });
+            if (profileMsg != null) {
+                log.info("purchase moved away: account {} lost {}", from, product);
+                pushProfile(from, profileMsg);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("clearing moved {} from {} failed", product, from, ex);
+        }
     }
 
     /** 혼자 하기 (37 §4): 서버 프로필 값·서버 씨앗으로 설정을 만들고 장부에 넣는다 */
@@ -1880,6 +1950,16 @@ public final class Economy {
                 String json = JSON.writeValueAsString(shown.toMap());
                 if (store.putProfileWithPurchase(account, rev + 1, json, nowMs.getAsLong(), o.purchase().txKey(),
                         o.purchase().product(), JSON.writeValueAsString(o.purchase().items()), o.purchase().env())) {
+                    rev++;
+                } else {
+                    o = Outcome.fail("RECEIPT_USED");
+                    shown = ProfileDoc.fromJson(JSON.readTree(l.json()));
+                }
+            } else if (o.code() == null && o.changed() && o.move() != null) {
+                // 결제 줄 옮기기 + 프로필 저장 한 트랜잭션 (323 §2). 그사이 줄이 회수·다른 복원이면 둘 다 안 됨 → RECEIPT_USED
+                String json = JSON.writeValueAsString(shown.toMap());
+                if (store.putProfileWithMove(account, rev + 1, json, nowMs.getAsLong(), o.move().txKey(),
+                        o.move().from())) {
                     rev++;
                 } else {
                     o = Outcome.fail("RECEIPT_USED");

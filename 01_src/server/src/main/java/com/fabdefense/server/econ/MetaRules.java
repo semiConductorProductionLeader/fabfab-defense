@@ -942,6 +942,29 @@ public final class MetaRules {
         return out;
     }
 
+    /** 복원하면 지금 게임 계정으로 옮기는 상품 — 스토어 비소모 상품 (323 §1, 215 §2-3) */
+    public static final java.util.Set<String> MOVABLE_PRODUCTS = java.util.Set.of("ad_free");
+
+    /** 옮긴 권리를 켠다 (323 §2): 다이아 등 항목은 다시 주지 않는다. 이미 가졌으면 false */
+    public static boolean grantMoved(ProfileDoc p, MetaData d, String id, long now) {
+        if (!id.equals("ad_free") || p.adFree) {
+            return false;
+        }
+        waferSync(p, d, now); // 늘어난 상한으로 지금부터 회복 (215 §2-3)
+        p.adFree = true;
+        return true;
+    }
+
+    /** 옮겨 간 권리를 끈다 (323 §2): 옛 상한으로 지금까지 회복한 뒤 상한을 내린다 (환불 회수 246 §4와 같다). 없었으면 false */
+    public static boolean dropMoved(ProfileDoc p, MetaData d, String id, long now) {
+        if (!id.equals("ad_free") || !p.adFree) {
+            return false;
+        }
+        waferSync(p, d, now);
+        p.adFree = false;
+        return true;
+    }
+
     public static boolean canBuy(ProfileDoc p, MetaData d, String id, long now) {
         if (d.product(id) == null) {
             return false;

@@ -100,6 +100,15 @@ public interface AccountStore {
     /** 프로필 없이 줄만 회수 표시 (지운 계정). 이미 회수면 false */
     boolean markPurchaseRevoked(String txKey, long now, String reason);
 
+    /**
+     * 비소모 상품 복원 옮기기 (323 §2): 결제 줄의 계정 from → id + 프로필 조건부 저장 한 트랜잭션. 줄이 없거나 from 것이 아니거나
+     * 회수됐으면 둘 다 안 하고 false. rev가 맞지 않으면 되돌리고 IllegalStateException
+     */
+    boolean putProfileWithMove(String id, long rev, String data, long now, String txKey, String from);
+
+    /** 이 계정에 그 상품의 회수되지 않은 결제 줄이 있나 (323 §2) */
+    boolean hasActivePurchase(String account, String product);
+
     /** 환불 횟수 += delta (0 아래로 안 감), 새 값. 계정 표시 count는 그대로 (246 §2-2) */
     int addRefund(String account, int delta, long now);
 
