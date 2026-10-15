@@ -1,7 +1,7 @@
 {
   "_": "사이트에만 있는 글 (구현사항 319 §1). 게임 안과 같은 글(등급·공격 타입·스킬·스탯)은 strings.csv에서 읽는다. {units}·{recipes}는 생성기가 데이터 수로 채운다.",
   "play_url": "https://play.google.com/store/apps/details?id=com.factoryjam.fabfabdefense",
-  "app_store_url": "https://apps.apple.com/app/id6816638757",
+  "app_store_url": "",
   "email": "rlaxodn5235@gmail.com",
   "cafe": {
     "_": "공식 네이버 카페 (2026-10-09). 카페가 한국어라 글이 있는 언어(ko)에만 보인다",
@@ -19,7 +19,7 @@
     "nav_about": "개발사",
     "store_play": "Google Play",
     "store_ios": "App Store",
-    "store_ios_pending": "App Store · 심사 중",
+    "store_ios_pending": "App Store · 곧 출시",
     "store_hint": "정식 출시 · 무료 다운로드",
     "home_title": "팹팹 디펜스 — 둘이 함께 막는 실시간 협동 디펜스",
     "home_desc": "광석 친구들과 반도체를 키워라! 2인 실시간 협동 타워 디펜스. 유닛 {units}종, 50웨이브, 무료.",
@@ -62,7 +62,7 @@
     "press_facts": [
       ["게임", "팹팹 디펜스 (FabFab Defense)"],
       ["개발", "팩토리잼 — 1인 개발, 대한민국 인천"],
-      ["출시", "2026년 10월 15일 (iOS · Android)"],
+      ["출시", "2026년 10월 15일 Android · iOS 곧 출시"],
       ["플랫폼", "iPhone · iPad · Android"],
       ["장르", "실시간 협동 타워 디펜스 (온라인 2인 협동 · 혼자 플레이)"],
       ["가격", "무료 (인앱 결제, 선택형 보상 광고)"],
@@ -97,7 +97,7 @@
     "nav_about": "Developer",
     "store_play": "Google Play",
     "store_ios": "App Store",
-    "store_ios_pending": "App Store · In review",
+    "store_ios_pending": "App Store · Coming soon",
     "store_hint": "Out now · Free to play",
     "home_title": "FabFab Defense — real-time co-op tower defense for two",
     "home_desc": "Grow chips with ore buddies! Two-player real-time co-op tower defense. {units} units, 50 waves, free to play.",
@@ -140,7 +140,7 @@
     "press_facts": [
       ["Title", "FabFab Defense (팹팹 디펜스)"],
       ["Developer", "factoryjam — solo developer, Incheon, Korea"],
-      ["Release", "October 15, 2026 (iOS · Android)"],
+      ["Release", "October 15, 2026 on Android · iOS coming soon"],
       ["Platforms", "iPhone · iPad · Android"],
       ["Genre", "Real-time co-op tower defense (online 2-player co-op · solo)"],
       ["Price", "Free to play (in-app purchases, optional rewarded ads)"],
@@ -175,7 +175,7 @@
     "nav_about": "開発者",
     "store_play": "Google Play",
     "store_ios": "App Store",
-    "store_ios_pending": "App Store · 審査中",
+    "store_ios_pending": "App Store · 近日配信",
     "store_hint": "正式リリース · 無料ダウンロード",
     "home_title": "ファブファブディフェンス — ふたりで守るリアルタイム協力ディフェンス",
     "home_desc": "鉱石の仲間と半導体を育てよう！2人リアルタイム協力タワーディフェンス。ユニット{units}種、50ウェーブ、無料。",
@@ -218,7 +218,7 @@
     "press_facts": [
       ["タイトル", "ファブファブディフェンス (FabFab Defense)"],
       ["開発", "factoryjam — 個人開発、韓国・仁川"],
-      ["リリース", "2026年10月15日 (iOS · Android)"],
+      ["リリース", "2026年10月15日 Android · iOSは近日配信"],
       ["プラットフォーム", "iPhone · iPad · Android"],
       ["ジャンル", "リアルタイム協力タワーディフェンス (オンライン2人協力 · ソロ)"],
       ["価格", "基本無料 (アプリ内課金、任意のリワード広告)"],
