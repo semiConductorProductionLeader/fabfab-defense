@@ -128,7 +128,9 @@ class SiteGenTest(unittest.TestCase):
     def test_sitemap(self):
         with open(os.path.join(self.out, "sitemap.xml"), encoding="utf-8") as f:
             s = f.read()
-        self.assertEqual(s.count("<loc>"), 15 + 5)
+        self.assertEqual(s.count("<loc>"), 18 + 5)
+        self.assertIn("<loc>https://factoryjamgames.com/odds/</loc>", s)
+        self.assertIn("<loc>https://factoryjamgames.com/ja/odds/</loc>", s)
         self.assertIn("<loc>https://factoryjamgames.com/ja/press/</loc>", s)
         self.assertIn("<loc>https://factoryjamgames.com/en/units/</loc>", s)
 
@@ -234,6 +236,77 @@ class SiteGenTest(unittest.TestCase):
         self.assertEqual(site_gen.num_text(10.0, 1), "10")
         self.assertEqual(site_gen.secs(1800), "1.8")
         self.assertEqual(site_gen.idiv(-7, 2), -3)
+
+
+    # --- 확률 정보 (325) ---
+    def test_odds_link_on_every_page(self):
+        for lang in site_gen.LANGS:
+            for page in site_gen.PAGES:
+                h = self.read(lang, page)
+                self.assertIn('%sodds/">%s</a>' % (site_gen.rel_root(lang, page) + site_gen.prefix(lang),
+                                                   site_gen.esc(self.d["site"][lang]["nav_odds"])), h, (lang, page))
+
+    def test_odds_boxes_match_meta(self):
+        csv_s = self.d["csv"]
+        for lang in site_gen.LANGS:
+            h = self.read(lang, "odds")
+            for b in self.d["meta"]["boxes"]:
+                self.assertIn('id="box-%s"' % b["id"], h)
+                for r in b["table"]:
+                    self.assertIn(site_gen.esc(site_gen.item_text(r["item"], lang, csv_s)), h)
+                    self.assertIn(">%s<" % site_gen.percent_text(r["bp"]), h)
+        h = self.read("ko", "odds")
+        # 지금 값 고정 (게임 확률 창과 같은 글)
+        self.assertIn("<td>커먼 카드 3</td><td><span class=\"pill\">60.00%</span>", h)
+        self.assertIn("<td>전설 카드 2</td><td><span class=\"pill\">5.00%</span>", h)
+        self.assertIn("<td>퀀텀 코어 1</td><td><span class=\"pill sure\">확정</span>", h)
+        self.assertIn("일반 상자 · 다이아 60", h)
+        self.assertIn("6회 뽑기", h)
+
+    def test_odds_draw_and_starter_even(self):
+        self.assertEqual(site_gen.percent_text(site_gen.even_bp(7)), "14.29%")
+        self.assertEqual(site_gen.percent_text(site_gen.even_bp(6)), "16.67%")
+        self.assertEqual(site_gen.percent_text(site_gen.even_bp(8)), "12.50%")
+        self.assertEqual(site_gen.percent_text(site_gen.even_bp(4)), "25.00%")
+        self.assertEqual(site_gen.percent_text(10000), "100.00%")
+        self.assertEqual(site_gen.percent_text(5), "0.05%")
+        h = self.read("ko", "odds")
+        self.assertEqual(h.count("<td>칠러 부품 3~6</td><td><span class=\"pill\">14.29%</span>"), 1, "설비 뽑기")
+        self.assertEqual(h.count("<td>칠러 부품 10</td><td><span class=\"pill\">14.29%</span>"), 1, "스타터 팩")
+        self.assertIn("부품 수(3~6개)는 고르게 정해집니다 (각 25.00%)", h)
+        self.assertIn("설비 뽑기 · 다이아 50", h)
+
+    def test_odds_unit_cards_per_grade(self):
+        for lang in site_gen.LANGS:
+            h = self.read(lang, "odds")
+            for g in range(5):
+                us = [u for u in self.d["units"] if u["grade"] == g]
+                self.assertIn(site_gen.esc(", ".join(u["name"][lang] for u in us)), h, (lang, g))
+                self.assertIn('<td>%d</td><td><span class="pill">%s</span>' % (len(us), site_gen.percent_text(site_gen.even_bp(len(us)))), h)
+
+    def test_odds_basis_is_latest_note(self):
+        n = self.d["notes"][0]
+        for lang in site_gen.LANGS:
+            self.assertIn(site_gen.esc(site_gen.fmt(self.d["site"][lang]["odds_basis"], {"v": n["version"], "date": n["date"]})),
+                          self.read(lang, "odds"))
+
+    def test_fail_when_odds_do_not_sum(self):
+        d = copy.deepcopy(self.d)
+        d["meta"]["boxes"][0]["table"][0]["bp"] -= 1
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
+        d = copy.deepcopy(self.d)
+        d["meta"]["pass"]["bonus"]["table"][0]["bp"] += 1
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
+        d = copy.deepcopy(self.d)
+        d["csv"]["FAC_CHILLER"]["ja"] = ""
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
+        d = copy.deepcopy(self.d)
+        d["meta"]["relic_draw"]["cost_kind"] = "gold"
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
 
 
 if __name__ == "__main__":
