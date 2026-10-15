@@ -49,3 +49,6 @@ server-data/
 # 기계 밖 백업 age 개인키 사본 (305) — 커밋 금지
 *.key
 01_src/client/build_info.txt
+
+# 쇼츠 영상 (327) — tools/make_shorts.py로 다시 만든다. 자막 글(captions.json)만 저장소에
+01_src/store/shorts/*.mp4

@@ -1,0 +1,48 @@
+{
+  "_note": "쇼츠 영상 자막 (구현사항 327). tools/make_shorts.py가 읽는다. hook = 처음 약 3초, moment = 클립 규칙이 정한 순간 2초.",
+  "ko": {
+    "font": "NanumSquareRoundEB.ttf",
+    "logo": "logo_ko.png",
+    "tag": "확률형 아이템 포함",
+    "end_line": "친구랑 둘이 막는 실시간 협동 디펜스",
+    "end_cta": "Google Play 무료",
+    "end_ios": "App Store 곧 출시",
+    "clips": {
+      "legend": {"hook": "유니크 4개를 모으면…", "moment": "전설 탄생!"},
+      "boss": {"hook": "친구랑 같이 잡는 보스", "moment": "보스 처치!"},
+      "slot": {"hook": "슬롯 돌려서 유닛 모으기", "moment": "모아서 조합!"},
+      "late": {"hook": "50웨이브까지 버틸 수 있을까?"},
+      "win": {"hook": "둘이서 50웨이브 끝까지!"}
+    }
+  },
+  "en": {
+    "font": "NanumSquareRoundEB.ttf",
+    "logo": "logo_en.png",
+    "tag": "Includes random items",
+    "end_line": "Real-time co-op tower defense for two",
+    "end_cta": "Free on Google Play",
+    "end_ios": "App Store coming soon",
+    "clips": {
+      "legend": {"hook": "Collect 4 uniques…", "moment": "LEGENDARY!"},
+      "boss": {"hook": "Take the boss down together", "moment": "Boss down!"},
+      "slot": {"hook": "Spin the slot, collect units", "moment": "Combine them!"},
+      "late": {"hook": "Can you survive 50 waves?"},
+      "win": {"hook": "Two players, all 50 waves!"}
+    }
+  },
+  "ja": {
+    "font": "MPLUSRounded1c-ExtraBold.ttf",
+    "logo": "logo_ja.png",
+    "tag": "ランダム型アイテムあり",
+    "end_line": "ふたりで守るリアルタイム協力ディフェンス",
+    "end_cta": "Google Playで無料",
+    "end_ios": "App Store 近日公開",
+    "clips": {
+      "legend": {"hook": "ユニーク4体を集めると…", "moment": "レジェンド誕生！"},
+      "boss": {"hook": "ふたりで倒すボス", "moment": "ボス撃破！"},
+      "slot": {"hook": "スロットを回してユニット集め", "moment": "集めて合成！"},
+      "late": {"hook": "50ウェーブまで耐えられる？"},
+      "win": {"hook": "ふたりで50ウェーブ完走！"}
+    }
+  }
+}
