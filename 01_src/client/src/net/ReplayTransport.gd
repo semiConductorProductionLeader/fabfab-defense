@@ -16,6 +16,9 @@ var reconnect_at_turn := -1
 ## 튜토리얼: 켜져 있는 동안 동료는 빈 입력, 풀면 붙잡은 턴만큼 녹화를 늦춰 튼다 (구현사항 97 §2)
 var hold_partner := false
 var _held := 0
+## 녹화가 지금 데이터로 만든 것이 아닐 때 (서버에서 받은 데이터, 329 §4-5): 녹화 대신 이 함수가 동료 입력을 낸다.
+## func() -> Array (그 턴에 동료가 낼 명령들). 보낸 사람은 동료로 고친다
+var live_partner := Callable()
 
 var _inbox := []
 var _rng: RandomNumberGenerator
@@ -45,7 +48,19 @@ func send_turn(turn: int, commands: PackedInt32Array) -> void:
 			_held += 1
 			_deliver(Transport.turn_msg(partner, turn, PackedInt32Array()))
 		else:
-			_deliver(Transport.turn_msg(partner, turn, recording.inputs_for(turn - _held, partner)))
+			_deliver(Transport.turn_msg(partner, turn, _partner_inputs(turn)))
+
+
+func _partner_inputs(turn: int) -> PackedInt32Array:
+	if not live_partner.is_valid():
+		return recording.inputs_for(turn - _held, partner)
+	var flat := PackedInt32Array()
+	for c: PackedInt32Array in live_partner.call():
+		var x := c.duplicate()
+		if x.size() == Cmd.SIZE:
+			x[1] = partner
+		flat.append_array(x)
+	return flat
 
 
 func send_hash(turn: int, h: int) -> void:

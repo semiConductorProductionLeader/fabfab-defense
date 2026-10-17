@@ -471,7 +471,7 @@ public class Lobby {
         this.appVersions = v;
     }
 
-    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3). 플레이 기록을 받으면 events (262 §3-2). 앱 버전 정책 app은 hello가 (291) */
+    /** 여러 노드 모드만 node·draining을 싣는다 (248 §4-3). 플레이 기록을 받으면 events (262 §3-2). 앱 버전 정책 app은 hello가 (291). 데이터 버전 data (329) */
     private Map<String, Object> welcome() {
         Map<String, Object> w = Messages.msg("welcome");
         PlayEvents t = telemetry;
@@ -483,6 +483,11 @@ public class Lobby {
             if (draining) {
                 w.put("draining", true);
             }
+        }
+        // 329 §3-4: 이 노드의 데이터 판 버전 — 앱이 다르면 data_get으로 받는다
+        String data = economy == null ? null : economy.dataVersion();
+        if (data != null) {
+            w.put("data", data);
         }
         return w;
     }

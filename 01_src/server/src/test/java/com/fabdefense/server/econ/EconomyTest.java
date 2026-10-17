@@ -2,6 +2,7 @@ package com.fabdefense.server.econ;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,6 +14,8 @@ import com.fabdefense.server.game.BadRequest;
 import com.fabdefense.server.game.FakeClient;
 import com.fabdefense.server.game.Meta;
 import com.fabdefense.server.game.MemoryAccountStore;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,6 +25,7 @@ import java.util.Map;
 import java.util.Queue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** 37 §9 EconomyTest: 메모리 저장소, 가짜 시계·검증기, 같은 스레드 실행기 */
 class EconomyTest {
@@ -2190,6 +2194,141 @@ class EconomyTest {
         assertEquals("error", store.audit(held, 0).status());
         assertEquals(mails + 1, store.recentMails(100).size(), "보류 줄은 확인 못 함 우편");
         assertEquals(0, store.heldSince("B", 0));
+    }
+
+    /** 329 §3-2·§3-3: 장부에 있는 같은 앞머리 버전은 현재 — 바로 지급하고, 표본 재생은 그 버전 데이터를 푼 폴더로 */
+    @Test
+    void registryVersionIsReplayedWithItsData(@TempDir Path tmp) throws Exception {
+        Path real = Path.of("../client/data");
+        DataSets.Bundle b = DataSets.fromDir(real);
+        audit = TestEcon.audit(1, 0);
+        verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, DataHash.of(real)));
+        eco = economy(TestEcon.props());
+        eco.setServerVersion("p6-999");
+        assertEquals(false, eco.acceptsVersion(b.version()), "장부가 없으면 모르는 버전");
+        Map<String, String> rows = new LinkedHashMap<>(Map.of(b.version(), b.z(), "p7-5", b.z()));
+        DataSets.Store mem = new DataSets.Store() {
+            @Override
+            public boolean put(String version, String bundle, long nowMs) {
+                rows.putIfAbsent(version, bundle);
+                return true;
+            }
+
+            @Override
+            public Map<String, String> readAll() {
+                return rows;
+            }
+        };
+        eco.setDataSets(new DataSets(mem, DataSets.fromDir(real), tmp, () -> now));
+        assertEquals(true, eco.acceptsVersion(b.version()));
+        assertEquals(false, eco.acceptsVersion("p7-5"), "앞머리가 다른 장부 줄은 이 코드로 재생할 수 없다");
+        eco.meta(c, "A", b.version(), MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"solo_start\",\"difficulty\":1}")));
+        String id = (String) c.last("meta_result").get("match_id");
+        now += HOUR;
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        Map<String, Object> r = claimed("A", id, WIN);
+        assertEquals(true, r.get("ok"));
+        assertTrue(gold(r) > g0, "바로 지급");
+        assertEquals("queued", store.audit(id, 0).status(), "표본 1: 재생 줄");
+        assertEquals(1, eco.auditTick());
+        assertEquals(java.util.Arrays.asList(tmp.resolve(b.version())), verifier.dirs, "그 버전 폴더로 재생");
+        assertEquals(DataHash.of(real), DataHash.of(tmp.resolve(b.version())));
+        assertEquals("ok", store.audit(id, 0).status());
+    }
+
+    /** 329 §3-3 (리뷰 고침): 장부의 다른 버전 판은 청구 웨이브 한도·Plausibility를 그 버전 규칙으로 본다 (웨이브 수가 바뀐 조정) */
+    @Test
+    void registryVersionResultIsCheckedWithItsRules(@TempDir Path tmp) throws Exception {
+        Path real = Path.of("../client/data");
+        Path old = tmp.resolve("old");
+        Files.createDirectories(old);
+        for (String f : DataHash.FILES) {
+            Files.copy(real.resolve(f), old.resolve(f));
+        }
+        int waves = MetaData.load(real).waveCount();
+        String rules = Files.readString(old.resolve("rules.json"));
+        String changed = rules.replaceFirst("\"wave_count\": *[0-9]+", "\"wave_count\": " + (waves + 5));
+        assertNotEquals(rules, changed, "wave_count를 찾았다");
+        Files.writeString(old.resolve("rules.json"), changed);
+        DataSets.Bundle b = DataSets.fromDir(old);
+        DataSets.Bundle own = DataSets.fromDir(real);
+        eco = economy(TestEcon.props());
+        eco.setServerVersion(own.version());
+        Map<String, String> rows = new LinkedHashMap<>(Map.of(b.version(), b.z(), own.version(), own.z()));
+        eco.setDataSets(new DataSets(new DataSets.Store() {
+            @Override
+            public boolean put(String version, String bundle, long nowMs) {
+                return true;
+            }
+
+            @Override
+            public Map<String, String> readAll() {
+                return rows;
+            }
+        }, own, tmp.resolve("unpack"), () -> now));
+        assertEquals(waves + 5, eco.checkData(b.version()).waveCount(), "그 버전 규칙");
+        assertEquals(waves, eco.checkData(own.version()).waveCount(), "이 노드 버전은 노드 데이터");
+        assertEquals(waves, eco.checkData("p6-1").waveCount(), "장부에 없으면 노드 데이터");
+        String win55 = "{'outcome':1,'wave_reached':" + (waves + 5) + ",'fast_boss_kills':0,'units':[[],[]]}";
+        eco.meta(c, "A", b.version(), MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"solo_start\",\"difficulty\":1}")));
+        String id = (String) c.last("meta_result").get("match_id");
+        now += HOUR;
+        long g0 = gold(send("A", "{'id':2,'op':'mail_list'}"));
+        Map<String, Object> r = claimed("A", id, win55);
+        assertEquals(true, r.get("ok"), "옛 버전의 끝 웨이브 승리: " + r);
+        assertTrue(gold(r) > g0);
+        // 같은 청구라도 이 노드 버전 판이면 이 노드 웨이브 한도를 넘는다
+        eco.meta(c, "B", own.version(), MetaOp.parse(TestJson.tree("{\"id\":3,\"op\":\"solo_start\",\"difficulty\":1}")));
+        String id2 = (String) c.last("meta_result").get("match_id");
+        now += HOUR;
+        assertEquals("VERIFY_FAILED", claimed("B", id2, win55).get("code"));
+    }
+
+    /** 329 §3-3: 장부 묶음을 풀어 보니 해시가 버전과 다르면 그 버전은 재생하지 않고 289처럼 미룬다 */
+    @Test
+    void registryBundleWithWrongHashIsPostponed(@TempDir Path tmp) throws Exception {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        String id = soloMatch();
+        assertEquals(true, claimed("A", id, WIN).get("ok"));
+        eco.setServerVersion("p6-999");
+        DataSets.Bundle real = DataSets.fromDir(Path.of("../client/data"));
+        // VERSION(p6-123) 줄에 다른 데이터 묶음
+        eco.setDataSets(new DataSets(new DataSets.Store() {
+            @Override
+            public boolean put(String version, String bundle, long nowMs) {
+                return true;
+            }
+
+            @Override
+            public Map<String, String> readAll() {
+                return Map.of(VERSION, real.z());
+            }
+        }, real, tmp, () -> now));
+        assertEquals(1, eco.auditTick());
+        assertEquals("version", store.audit(id, 0).reason());
+        assertEquals(0, verifier.seen.size(), "재생하지 않는다");
+    }
+
+    /** 329 §3-5: data_get은 장부 묶음을 bundle로 (프로필 없음), 없으면 NOT_FOUND, 모양이 틀리면 BAD_REQUEST */
+    @Test
+    void dataGetServesBundles(@TempDir Path tmp) throws Exception {
+        assertNull(eco.dataVersion());
+        assertEquals("NOT_FOUND", send("A", "{'id':1,'op':'data_get','version':'p6-1'}").get("code"), "장부 없음");
+        DataSets.Bundle b = DataSets.fromDir(Path.of("../client/data"));
+        eco.setDataSets(new DataSets(null, b, tmp, () -> now));
+        assertEquals(b.version(), eco.dataVersion());
+        Map<String, Object> r = send("A", "{'id':2,'op':'data_get','version':'" + b.version() + "'}");
+        assertEquals(true, r.get("ok"));
+        assertEquals(2L, ((Number) r.get("id")).longValue());
+        assertEquals(Map.of("v", b.version(), "z", b.z()), r.get("bundle"));
+        assertNull(r.get("data"), "프로필을 싣지 않는다 (앱이 프로필로 받지 않게)");
+        assertEquals("NOT_FOUND", send("A", "{'id':3,'op':'data_get','version':'p6-1'}").get("code"));
+        for (String bad : List.of("'../x'", "'p6-'", "'P6-1'", "5", "''")) {
+            assertThrows(BadRequest.class,
+                    () -> MetaOp.parse(TestJson.tree(("{'id':4,'op':'data_get','version':" + bad + "}").replace('\'', '"'))), bad);
+        }
+        assertThrows(BadRequest.class, () -> MetaOp.parse(TestJson.tree("{\"id\":4,\"op\":\"data_get\"}")));
     }
 
     /** 289 리뷰: 줄 깊이 확인이 첫 auditTick부터 돈다 (Long.MIN_VALUE 넘침으로 영영 안 돌던 것) */

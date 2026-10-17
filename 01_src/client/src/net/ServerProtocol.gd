@@ -8,9 +8,19 @@ const PROTOCOL := 6
 const AD_DAY_OFFSET_SEC := 32400
 
 
-## 게임 로직 버전: 프로토콜 + 데이터 해시. 서버는 같은 문자열끼리만 매칭한다 (배경 §5)
+## 게임 로직 버전: 프로토콜 + 데이터 해시. 서버는 같은 문자열끼리만 매칭한다 (배경 §5). 지금 데이터 폴더 (329 §4-1)
 static func logic_version() -> String:
-	return "p%d-%d" % [PROTOCOL, DataFiles.data_hash()]
+	return version_of(DataFiles.data_hash())
+
+
+## 데이터 해시 → 판 버전 "p<PROTOCOL>-<해시>"
+static func version_of(data_hash: int) -> String:
+	return "%s%d" % [version_prefix(), data_hash]
+
+
+## 이 앱 코드의 판 버전 앞머리 (329 §4-2: 앞머리가 다른 데이터는 받지 않는다)
+static func version_prefix() -> String:
+	return "p%d-" % PROTOCOL
 
 
 ## 연결을 열고 처음 보낼 메시지 (29 §5). 계정이 있으면 로그인, 없고 register면 등록.

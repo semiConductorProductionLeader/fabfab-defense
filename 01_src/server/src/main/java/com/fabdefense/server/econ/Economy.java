@@ -5,6 +5,7 @@ import com.fabdefense.server.coupon.Coupons;
 import com.fabdefense.server.game.AccountStore;
 import com.fabdefense.server.game.Client;
 import com.fabdefense.server.game.Meta;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -116,8 +117,78 @@ public final class Economy {
         if (sv == null || sv.equals(version)) {
             return VersionKind.CURRENT; // 버전 검사를 걸지 않은 서버 (테스트·데이터 없음)는 모두 현재로
         }
+        if (replayable(version)) {
+            return VersionKind.CURRENT; // 329 §3-2: 장부에 있는 같은 앞머리 버전 — 그 데이터로 재생한다
+        }
         return version != null && integrity.acceptedVersions().contains(version) ? VersionKind.ACCEPTED
                 : VersionKind.UNKNOWN;
+    }
+
+    /** 장부에 있고 이 노드 코드(앞머리)로 재생할 수 있는 다른 버전 (329 §3-2) */
+    private boolean replayable(String version) {
+        DataSets ds = dataSets;
+        return ds != null && version != null && version.startsWith(VERSION_PREFIX) && ds.has(version);
+    }
+
+    // ---- 데이터 핫 업데이트 (329) ----
+
+    /** 데이터 묶음 장부. null이면 알리지도 내려주지도 않는다 (DataSetConfig가 건다) */
+    private volatile DataSets dataSets;
+
+    public void setDataSets(DataSets ds) {
+        this.dataSets = ds;
+    }
+
+    /** 다른 버전 판을 재생할 데이터 폴더 (329 §3-3). 장부에 없거나 풀지 못하면 null */
+    private Path replayDir(String version) {
+        DataSets ds = dataSets;
+        return replayable(version) && ds != null ? ds.dirFor(version) : null;
+    }
+
+    /** 판 버전마다 결과 검사용 데이터 (329 §3-3, 장부의 다른 버전만) */
+    private final Map<String, MetaData> versionData = new ConcurrentHashMap<>();
+
+    /**
+     * 판 결과의 싼 검사(청구 웨이브 한도·Plausibility)에 쓸 데이터: 장부에 있는 다른 버전이면 그 버전 데이터,
+     * 아니면(이 노드 버전·받는 이전 버전·풀지 못함) 이 노드 데이터
+     */
+    MetaData checkData(String version) {
+        DataSets ds = dataSets;
+        if (ds == null || version == null || version.equals(ds.ownVersion()) || !replayable(version)) {
+            return data;
+        }
+        MetaData d = versionData.get(version);
+        if (d != null) {
+            return d;
+        }
+        Path dir = ds.dirFor(version);
+        if (dir == null) {
+            return data;
+        }
+        try {
+            d = MetaData.forChecks(dir);
+        } catch (RuntimeException ex) {
+            log.error("data set {}: cannot read rules for result checks, using this node's", version, ex);
+            return data;
+        }
+        versionData.put(version, d);
+        return d;
+    }
+
+    /** welcome.data (329 §3-4): 이 노드의 판 버전. 장부가 없으면 null */
+    public String dataVersion() {
+        DataSets ds = dataSets;
+        return ds == null ? null : ds.ownVersion();
+    }
+
+    /** meta data_get (329 §3-5): 계정 잠금·프로필 없이 장부에서 바로 */
+    private Map<String, Object> dataGet(MetaOp op) {
+        DataSets ds = dataSets;
+        String z = ds == null ? null : ds.bundle(op.name());
+        if (z == null) {
+            return msg("meta_result", "id", op.id(), "ok", false, "code", "NOT_FOUND");
+        }
+        return msg("meta_result", "id", op.id(), "ok", true, "bundle", Map.of("v", op.name(), "z", z));
     }
 
     /** 이 앱 판 버전으로 판을 시작할 수 있나 (289 §1-2). 협동은 Lobby가 매칭 전에 묻는다 */
@@ -282,6 +353,10 @@ public final class Economy {
     public void meta(Client c, String account, String version, MetaOp op) {
         if (op.op().equals("match_result")) {
             matchResult(c, account, op);
+            return;
+        }
+        if (op.op().equals("data_get")) {
+            send(c, dataGet(op));
             return;
         }
         send(c, handle(account, version, op));
@@ -679,7 +754,9 @@ public final class Economy {
             log.warn("match {} recording rejected: {}", e.id, ch.error());
             return new Settled(locked(account, op.id(), p -> Outcome.fail("VERIFY_FAILED")), null, false);
         }
-        Claim.Parsed pc = Claim.parse(op.claim(), op.recording(), ch.finalTurn(), data.waveCount());
+        // 329 §3-3: 웨이브 수·보스·유닛·웨이브 시간은 그 판 버전의 데이터로 본다 (보상 값은 이 노드 데이터, 329 §5)
+        MetaData vd = checkData(e.version);
+        Claim.Parsed pc = Claim.parse(op.claim(), op.recording(), ch.finalTurn(), vd.waveCount());
         if (pc.error() != null) {
             log.warn("match {} claim rejected: {}", e.id, pc.error());
             return new Settled(locked(account, op.id(), p -> Outcome.fail("VERIFY_FAILED")), null, false);
@@ -694,7 +771,7 @@ public final class Economy {
         if (cl.outcome() == MetaRules.OUTCOME_NONE && !forfeit) {
             return new Settled(locked(account, op.id(), p -> Outcome.fail("NOT_FINISHED")), null, false);
         }
-        String reason = Plausibility.check(cl, data, e.config);
+        String reason = Plausibility.check(cl, vd, e.config);
         if (reason == null && forfeit && cl.outcome() != MetaRules.OUTCOME_NONE) {
             reason = "forfeit_outcome"; // 포기는 판이 안 끝난 채다 (최종 리뷰 M2)
         }
@@ -1216,7 +1293,12 @@ public final class Economy {
     private void runAudit(AccountStore.Audit a) {
         JsonNode ctx = JSON.readTree(a.claim());
         String sv = serverVersion;
-        if (sv != null && !sv.equals(ctx.path("version").asString(""))) {
+        String rowVersion = ctx.path("version").asString("");
+        // 329 §3-3: 장부에 있는 다른 버전은 그 데이터를 풀어 재생한다 (풀지 못하면 아래처럼 미룬다).
+        // 버전 검사를 끈 서버(개발)도 장부 버전은 그 데이터로 — 개발 DB 장부에는 지난 데이터가 쌓인다
+        String own = sv != null ? sv : dataVersion();
+        Path dataDir = own != null && !own.equals(rowVersion) ? replayDir(rowVersion) : null;
+        if (sv != null && !sv.equals(rowVersion) && dataDir == null) {
             // 289 §1-2: 이 노드 버전으로는 재생할 수 없다 (배포 전에 만든 줄, 여러 노드를 차례로 올리는 사이).
             // 시도 수를 쓰지 않고 미룬다 (그 버전 노드가 집게). 까닭을 "version"으로 — 기다리는 줄 수·하루 보류 수에서 빠진다.
             // 너무 오래면: 지급한 줄은 done (정직한 이전 앱 판 — unverified 표시 없음), 보류 줄은 error + 우편
@@ -1240,7 +1322,7 @@ public final class Economy {
         Claim cl = cn == null || cn.isNull() ? null : Claim.fromJson(cn);
         ReplayVerifier.Result r;
         try {
-            r = verifier.verify(a.recording());
+            r = verifier.verify(a.recording(), dataDir);
         } catch (Exception ex) {
             log.warn("audit {} seat {} replay failed", a.matchId(), a.seat(), ex);
             retry(a, "replay_error");

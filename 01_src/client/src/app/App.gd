@@ -67,6 +67,8 @@ func boot(args: PackedStringArray) -> void:
 		ctx.match_reward_done.connect(_on_match_reward_done)
 	if not ctx.app_update.changed.is_connected(refresh_update):
 		ctx.app_update.changed.connect(refresh_update)
+	if not ctx.data_changed.is_connected(_on_data_changed):
+		ctx.data_changed.connect(_on_data_changed)
 	var o := MatchScreen.parse_args(args)
 	if o.get("fake_coop", false):
 		start_match("random", o.get("local", 0), o)
@@ -142,8 +144,21 @@ func _notification(what: int) -> void:
 			if ctx != null:
 				ctx.save()
 				ctx.telemetry.pause()
+				ctx.data_boot_done()  # 데이터를 읽고 화면까지 왔다 — 끄거나 내린 것은 멈춘 것이 아니다 (329 §4-6)
 			if current is MatchScreen:
 				(current as MatchScreen).touch_resume()
+
+
+## 데이터를 바꿨다 (329 §4-5): 오류 보고의 데이터 해시 태그
+func _on_data_changed(_version: String) -> void:
+	CrashReport.refresh_tags()
+
+
+## 앱 끄기 (뒤로 가기·로비 끄기): 켜기 표시를 지운다 — 멈춘 것이 아니다 (329 §4-6)
+func _quit() -> void:
+	if ctx != null:
+		ctx.data_boot_done()
+	quit_fn.call()
 
 
 ## Android 뒤로 가기 (구현사항 17 §5)
@@ -151,12 +166,12 @@ func back() -> void:
 	# 업데이트 창 (291 §5-3): 강제면 앱을 끈다 (타이틀과 같게), 권장이면 나중에
 	if update_overlay != null and update_overlay.visible:
 		if update_overlay.is_forced():
-			quit_fn.call()
+			_quit()
 		else:
 			update_overlay.close()
 		return
 	if current is TitleScreen or current is SplashScreen:
-		quit_fn.call()
+		_quit()
 	elif current != null and current.has_method("back"):
 		current.back()
 
@@ -318,13 +333,14 @@ func _on_start_login(t: TitleScreen, res: Dictionary) -> void:
 
 ## offers = 이름 정하기·패치노트·출석 자동 창. 로비를 열자마자 다른 창(설정·매칭·웨이퍼)을 띄우는 길은 false (217 최종 리뷰 I-1)
 func show_lobby(offers: bool = true) -> LobbyScreen:
+	ctx.apply_pending_data()  # 받아 둔 데이터로 (329 §4-5): 판이 없고 로비를 새로 만드는 때
 	var l := LobbyScreen.new(ctx)
 	l.auto_process = auto_process
 	l.play_requested.connect(start_match)
 	l.rejoined.connect(start_rejoined)
 	l.account_deleted.connect(func() -> void: show_title().toast.show_text(tr("ACCOUNT_DELETED")))
 	l.logged_out.connect(func() -> void: show_title().toast.show_text(tr("LOGGED_OUT")))
-	l.quit_requested.connect(func() -> void: quit_fn.call())
+	l.quit_requested.connect(_quit)
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
 		show_lobby(false).settings.open())
@@ -341,6 +357,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 		l.offer_patch_notes()
 		l.offer_attendance()
 		l.offer_review()  # 스토어 평가는 맨 뒤 (313 §2-3)
+	ctx.data_boot_done()  # 이 데이터로 로비까지 왔다 (329 §4-6)
 	return l
 
 
@@ -388,7 +405,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 			"node": node})
 		return
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
-	var t := ReplayTransport.new(rec, local_player)
+	var t := _partner_transport(rec, local_player, s)
 	t.latency_polls = opts.get("latency", 0)
 	t.loss_bp = opts.get("loss", 0)
 	t.disconnect_at_turn = opts.get("drop_at", -1)
@@ -396,6 +413,22 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	var cfg := MatchSetup.fake_coop(p, ctx.meta, ctx.defs, ctx.now(), rec.config, local_player)
 	s.names = seat_names(local_player, ctx.matchmaker.names, true)
 	s.start(cfg, local_player, t, ctx.defs.rules.input_delay_turns)
+
+
+## 녹화 동료 (11 §8·93 §2). 녹화는 앱 데이터로 만든 것이라, 서버에서 받은 데이터로 하는 중이면 (329 §4-5)
+## 녹화 명령이 맞지 않는다 (코인·자리가 달라 거절) — 그때는 동료 봇이 판 상태를 보고 그 자리에서 둔다 (서버에 올리지 않는 판)
+func _partner_transport(rec: Recording, local_player: int, s: MatchScreen) -> ReplayTransport:
+	var t := ReplayTransport.new(rec, local_player)
+	if rec.data_hash != DataFiles.data_hash():
+		var partner := 1 - local_player
+		var last := [-1]
+		t.live_partner = func() -> Array:
+			var d := s.session
+			if d == null or d.turn == last[0]:
+				return []
+			last[0] = d.turn
+			return PartnerBot.commands(d.sim.state, ctx.defs, partner)
+	return t
 
 
 ## 협동 튜토리얼 판 (93 §2): 녹화 동료 + 설정 tutorial. 서버에 올리지 않는다
@@ -407,7 +440,7 @@ func _start_tutorial() -> void:
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
 	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
 	cfg.tutorial = true
-	var t := ReplayTransport.new(rec, 0)
+	var t := _partner_transport(rec, 0, s)
 	s.names = seat_names(0, [], true)  # 녹화 동료도 그럴듯한 닉네임 (272 §4-4)
 	t.hold_partner = true  # 내 설명이 끝날 때까지 동료 멈춤 (97 §2)
 	s.start(cfg, 0, t, ctx.defs.rules.input_delay_turns)

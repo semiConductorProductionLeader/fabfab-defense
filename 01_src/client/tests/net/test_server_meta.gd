@@ -557,3 +557,51 @@ func test_probe_landing_on_request_node_sends_there() -> void:
 	_conn().push({"t": "welcome", "node": "n5"})
 	sm.advance(0.016)
 	assert_eq(_last_sent()["op"], "match_result")
+
+
+## 329 §3-4·§4-4: welcome의 data → 신호 data_version
+func test_welcome_data_emits_data_version() -> void:
+	var seen: Array = []
+	sm.data_version.connect(func(v: String) -> void: seen.append(v))
+	sm.start()
+	sm.advance(0.016)
+	_conn().push({"t": "welcome"})
+	sm.advance(0.016)
+	assert_eq(seen, [], "옛 서버: data 없음")
+	_conn().push({"t": "welcome", "data": "p6-42"})
+	sm.advance(0.016)
+	assert_eq(seen, ["p6-42"])
+
+
+## 329 §4-5: 데이터를 바꾼 뒤 쉬는 연결을 닫는다 — 다음 요청은 새 연결(새 hello). 기다리는 요청이 있으면 그대로
+func test_reconnect_closes_only_idle_connection() -> void:
+	_boot()
+	var first := _conn()
+	sm.request("mail_list", {}, _cb)
+	sm.advance(0.016)
+	sm.reconnect()
+	assert_false(first.is_closed(), "답을 기다린다")
+	first.push({"t": "meta_result", "id": int(_last_sent()["id"]), "ok": true, "mails": []})
+	sm.advance(0.016)
+	sm.reconnect()
+	assert_true(first.is_closed())
+	sm.request("mail_list", {}, _cb)
+	sm.advance(0.016)
+	assert_ne(_conn(), first, "새 연결")
+	assert_eq(_types(_conn())[0], "hello")
+
+
+## 329 §4-4: data_get 답(bundle)은 프로필로 받지 않는다. 계정 바꾸기를 막지 않는다
+func test_data_get_does_not_adopt_or_block_switch() -> void:
+	_boot()
+	var n := adopted.size()
+	sm.request("data_get", {"version": "p6-1"}, _cb)
+	sm.advance(0.016)
+	assert_true(sm.can_switch())
+	assert_eq(_last_sent()["op"], "data_get")
+	assert_eq(_last_sent()["version"], "p6-1")
+	_conn().push({"t": "meta_result", "id": int(_last_sent()["id"]), "ok": true, "bundle": {"v": "p6-1", "z": "x"}})
+	sm.advance(0.016)
+	assert_eq(adopted.size(), n)
+	assert_eq(calls.back()[0], true)
+	assert_eq(calls.back()[1]["bundle"]["v"], "p6-1")

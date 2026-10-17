@@ -10,6 +10,8 @@ extends RefCounted
 signal adopted(data: Dictionary, rev: int)
 ## 서버 앱 버전 정책 (291 §3): welcome·hello AUTH_FAILED의 app {ios: {min, latest}, android: {…}}
 signal app_policy(app: Dictionary)
+## 서버 데이터 판 버전 (329 §3-4·§4-4): welcome의 data
+signal data_version(version: String)
 
 const REQUEST_TIMEOUT_MS := 15000
 ## match_result는 서버가 녹화를 다시 돌린 뒤 답한다 (37 §5)
@@ -99,11 +101,11 @@ func auth(op: String, args: Dictionary, cb: Callable) -> void:
 
 
 ## 계정을 바꿔도 되나 (최종 리뷰 I2): 프로필을 싣고 올 요청(meta·profile_get)이 남아 있지 않다.
-## 남아 있으면 그 답(옛 계정 프로필)이 새 계정을 덮고, 판 결과 보상은 버린 게스트로 간다. 우편 목록·auth는 괜찮다
+## 남아 있으면 그 답(옛 계정 프로필)이 새 계정을 덮고, 판 결과 보상은 버린 게스트로 간다. 우편 목록·데이터 받기(329)·auth는 괜찮다
 func can_switch() -> bool:
 	for q in _queue + _waiting:
 		var t: String = q["msg"]["t"]
-		if t == "profile_get" or (t == "meta" and q["msg"]["op"] != "mail_list"):
+		if t == "profile_get" or (t == "meta" and not q["msg"]["op"] in ["mail_list", "data_get"]):
 			return false
 	return true
 
@@ -162,6 +164,13 @@ func _expire_events() -> void:
 
 func is_idle() -> bool:
 	return _queue.is_empty() and _waiting.is_empty()
+
+
+## 데이터를 바꾼 뒤 (329 §4-5): 쉬는 연결을 닫는다 — 다음 요청의 hello가 새 판 버전을 싣는다. 기다리는 요청이 있으면 아무것도 안 함
+func reconnect() -> void:
+	if conn != null and is_idle():
+		conn.close()
+		conn = null
 
 
 func advance(delta_sec: float) -> void:
@@ -242,6 +251,8 @@ func _poll() -> void:
 			"registered":
 				accounts.save(url, str(m["account_id"]), str(m["secret"]))
 			"welcome":
+				if m.get("data") is String:
+					data_version.emit(m["data"])
 				_events_conn = conn if m.get("events") == true else null
 				_welcome_node = str(m.get("node", ""))
 				if _conn_node != "" or (_probe_for != "" and _welcome_node == _probe_for):

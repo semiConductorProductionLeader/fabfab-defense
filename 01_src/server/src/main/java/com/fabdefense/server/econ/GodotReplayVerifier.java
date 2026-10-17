@@ -75,13 +75,18 @@ public final class GodotReplayVerifier implements ReplayVerifier {
 
     @Override
     public Result verify(String recordingJson) throws Exception {
+        return verify(recordingJson, null);
+    }
+
+    /** dataDir가 있으면 verify_replay.gd에 --data-dir=를 준다 (329 §3-3) */
+    @Override
+    public Result verify(String recordingJson, Path dataDir) throws Exception {
         Path in = Files.createTempFile("fd-replay-", ".json");
         Path out = Files.createTempFile("fd-replay-", ".out");
         Process proc = null;
         try {
             Files.writeString(in, recordingJson, StandardCharsets.UTF_8);
-            proc = new ProcessBuilder(godotBin, "--headless", "--path", clientDir.toString(), "-s",
-                    "res://tools/verify_replay.gd", "--", in.toAbsolutePath().toString())
+            proc = new ProcessBuilder(command(in, dataDir))
                     .redirectErrorStream(true)
                     .redirectOutput(out.toFile())
                     .start();
@@ -99,6 +104,16 @@ public final class GodotReplayVerifier implements ReplayVerifier {
             Files.deleteIfExists(in);
             Files.deleteIfExists(out);
         }
+    }
+
+    /** Godot 실행 줄. 데이터 폴더는 녹화 파일 뒤에 --data-dir=&lt;절대 경로&gt; */
+    List<String> command(Path recording, Path dataDir) {
+        List<String> cmd = new ArrayList<>(List.of(godotBin, "--headless", "--path", clientDir.toString(), "-s",
+                "res://tools/verify_replay.gd", "--", recording.toAbsolutePath().toString()));
+        if (dataDir != null) {
+            cmd.add("--data-dir=" + dataDir.toAbsolutePath());
+        }
+        return cmd;
     }
 
     /** [[id…], …] → 자리별 목록. 없거나 모양이 다르면 빈 목록 (213 §3: 쓴 유닛 없이) */

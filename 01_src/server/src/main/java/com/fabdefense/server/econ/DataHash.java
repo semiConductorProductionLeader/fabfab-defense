@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 클라이언트 데이터 해시 (구현사항 289 §1, 클라이언트 DataFiles.data_hash): 데이터 파일 9개를 이 순서로 바이트 그대로
@@ -32,6 +33,18 @@ public final class DataHash {
                 throw new UncheckedIOException("data file " + f, e);
             }
             for (byte b : bytes) {
+                h ^= b & 0xFF;
+                h = (h * PRIME) & MASK32;
+            }
+        }
+        return h;
+    }
+
+    /** 파일 이름 → 바이트 (FILES 이름이 모두 있어야 한다) */
+    public static long of(Map<String, byte[]> files) {
+        long h = OFFSET;
+        for (String f : FILES) {
+            for (byte b : files.get(f)) {
                 h ^= b & 0xFF;
                 h = (h * PRIME) & MASK32;
             }

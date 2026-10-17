@@ -67,6 +67,8 @@ func unit_attack_frames(id: String) -> SpriteFrames:
 	if not _grades.has(id):
 		return null
 	var sheet: Texture2D = load(_path(id, "_attack"))
+	if sheet == null:
+		return null
 	var fw := sheet.get_width() / 3
 	var fh := sheet.get_height() / 2
 	var sf := SpriteFrames.new()

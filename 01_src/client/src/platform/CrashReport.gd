@@ -60,6 +60,15 @@ static func start(ctx: MetaContext) -> void:
 
 
 ## 오류마다 붙는 태그 (262 §6-3 바뀜 1): 판 데이터 해시 — 어느 데이터 판에서 난 오류인지 (설정 창의 "데이터 %s"와 같은 값)
+## 데이터를 바꾼 뒤 (329 §4-5): 판 데이터 해시 태그를 새 값으로
+static func refresh_tags() -> void:
+	if not _on:
+		return
+	var sdk: Object = Engine.get_singleton("SentrySDK")
+	for k: String in tags():
+		sdk.call("set_tag", k, tags()[k])
+
+
 static func tags() -> Dictionary:
 	return {"data_hash": "%06x" % (DataFiles.data_hash() & 0xFFFFFF)}
 

@@ -163,3 +163,16 @@ func test_replay_hold_partner() -> void:
 	assert_eq(p[0]["turn"], 3)
 	assert_eq(p[0]["commands"], _rec().inputs_for(0, 1), "녹화 턴 0이 내 턴 3에")
 	assert_eq(p[1]["commands"], _rec().inputs_for(1, 1))
+
+
+## 329 리뷰 고침: 받은 데이터 판에서는 녹화 대신 live_partner가 동료 입력을 낸다 (보낸 사람은 동료로)
+func test_replay_live_partner_replaces_recording() -> void:
+	var t := ReplayTransport.new(_rec(), 0)
+	t.live_partner = func() -> Array: return [Cmd.make(Cmd.DRAW_CHIPS, 0, 0)]
+	t.send_turn(1, PackedInt32Array())
+	var p := _turns(t.poll()).filter(func(m: Dictionary) -> bool: return m["player_id"] == 1)
+	assert_eq(p[0]["commands"], Cmd.make(Cmd.DRAW_CHIPS, 1, 0), "녹화(SPIN_SLOT) 대신, 보낸 사람 1")
+	t.hold_partner = true
+	t.send_turn(2, PackedInt32Array())
+	p = _turns(t.poll()).filter(func(m: Dictionary) -> bool: return m["player_id"] == 1)
+	assert_eq(p[0]["commands"].size(), 0, "붙잡는 중은 그대로 빈 입력")

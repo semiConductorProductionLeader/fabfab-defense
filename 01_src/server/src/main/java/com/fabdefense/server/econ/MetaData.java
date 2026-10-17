@@ -95,13 +95,19 @@ public final class MetaData {
     }
 
     public static MetaData load(Path dir) {
+        MetaData d = forChecks(dir);
+        d.nicknames = new Nicknames(read(dir.resolve("nickname_words.json")));
+        return d;
+    }
+
+    /** 판 결과 검사용 (329 §3-3): 장부의 다른 판 버전 폴더 — 9파일뿐이라 닉네임 단어는 없다 (nicknames() = null) */
+    public static MetaData forChecks(Path dir) {
         JsonNode rules = read(dir.resolve("rules.json"));
         MetaData d = new MetaData(read(dir.resolve("meta.json")), read(dir.resolve("units.json")), rules);
         Path waves = dir.resolve("waves.json");
         if (Files.exists(waves)) {
             d.loadWaves(read(waves), rules);
         }
-        d.nicknames = new Nicknames(read(dir.resolve("nickname_words.json")));
         return d;
     }
 

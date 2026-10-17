@@ -1,4 +1,4 @@
-# 테스트 (구현사항 248 §9-1): 서버 JUnit, 클라이언트 GUT(헤드리스 Godot), 끝에서 끝(e2e_coop.sh).
+# 테스트 (구현사항 248 §9-1): 서버 JUnit, 클라이언트 GUT(헤드리스 Godot), 끝에서 끝(e2e_coop.sh, e2e_data.sh — 329).
 # 도는 때: PR(열기·새 커밋), main 푸시는 deploy.yml이 이 파일을 불러서(workflow_call), 그 밖은 수동.
 # 가지 푸시(push)는 받지 않는다 — PR이 열린 가지는 push와 pull_request로 같은 일을 두 번 돈다.
 name: CI
@@ -114,10 +114,18 @@ jobs:
         env:
           GODOT: /home/runner/godot/godot
         run: 01_src/client/tools/e2e_coop.sh
+      - name: e2e_data.sh
+        # 329 §6: 데이터 핫 업데이트 — 바꾼 데이터 사본으로 서버를 켜고 앱이 받아 바꾸는지
+        if: ${{ !cancelled() }}
+        env:
+          GODOT: /home/runner/godot/godot
+        run: 01_src/client/tools/e2e_data.sh
       - name: e2e 로그
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-logs
-          path: 01_src/client/build/e2e/
+          path: |
+            01_src/client/build/e2e/
+            01_src/client/build/e2e_data/
           retention-days: 7

@@ -70,4 +70,31 @@ class GodotReplayVerifierTest {
         // 289 §1: 서버가 셈한 데이터 해시가 Godot 재생의 data_hash와 같아야 판 버전 검사가 맞는다
         assertEquals(DataHash.of(Path.of("../client/data")), r.dataHash());
     }
+
+    /** 329 §3-3: 다른 데이터 폴더로 재생 (--data-dir) — 결과의 data_hash가 그 폴더 해시 */
+    @Test
+    void realGodotReplaysWithOtherDataDir(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        String bin = System.getenv("GODOT");
+        if (bin == null) {
+            bin = "/Applications/Godot.app/Contents/MacOS/Godot";
+        }
+        Path rec = Path.of("../client/assets/replays/partner_bot.json");
+        assumeTrue(Files.isExecutable(Path.of(bin)) && Files.exists(rec), "Godot 없음");
+        assumeTrue(Files.isDirectory(Path.of("../client/.godot")), "클라이언트 --import 안 됨");
+        try (var files = Files.list(Path.of("../client/data"))) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".json")).toList()) {
+                Files.copy(f, tmp.resolve(f.getFileName()));
+            }
+        }
+        Path rules = tmp.resolve("rules.json");
+        String text = Files.readString(rules);
+        String changed = text.replaceFirst("\"start_coins\": *([0-9]+)", "\"start_coins\": 1$1");
+        assertEquals(false, changed.equals(text), "start_coins를 찾았다");
+        Files.writeString(rules, changed);
+        GodotReplayVerifier v = new GodotReplayVerifier(bin, Path.of("../client"), 120_000);
+        ReplayVerifier.Result r = v.verify(Files.readString(rec), tmp);
+        assertEquals(6000, r.turns());
+        assertEquals(DataHash.of(tmp), r.dataHash());
+        assertEquals(false, DataHash.of(tmp) == DataHash.of(Path.of("../client/data")));
+    }
 }

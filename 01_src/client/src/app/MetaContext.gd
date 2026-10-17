@@ -22,10 +22,13 @@ signal request_failed(code: String)
 signal mail_changed
 ## 연결된 외부 계정이 바뀌었다 (181 §5)
 signal account_changed
+## 받은 데이터로 바꿨다 (329 §4-5): 새 판 버전
+signal data_changed(version: String)
 
-## 데이터는 바뀌지 않으므로 프로세스에서 한 번만 읽는다
+## 데이터는 폴더를 바꿀 때만 바뀌므로 (329 §4-1) 폴더 세대마다 한 번만 읽는다
 static var _raw_cache: Dictionary = {}
 static var _defs_cache: Defs = null
+static var _cache_gen := -1
 
 ## 구매 복원 (224 §8): 복원 중, 시작부터 초, 마지막 거래부터 초.
 ## 거래가 하나도 안 왔으면 RESTORE_MIN까지는 기다린다 (스토어 암호 창·느린 복원, 최종 리뷰 M6)
@@ -108,13 +111,25 @@ var _linking := false
 const LOGIN_WAIT_MS := 5000
 var _login_wait := 0.0
 var _login_cb := Callable()
+## 받은 데이터 저장 (329 §4-3). create_default만 — setup은 null (시험이 넣는다), null이면 받지 않는다
+var data_cache: DataCache
+## 바꾸기를 기다리는 데이터 {version, files} 또는 앱 데이터로 돌아가기 {version, embedded: true} (329 §4-4). 없으면 {}
+var _pending_data := {}
+## 받는 중인 버전 ("" = 없음)
+var _data_fetching := ""
+## 이번 실행에 받다 실패한 버전 {버전: true} — 다시 묻지 않는다 (닿지 않음은 빼고)
+var _data_failed := {}
 
 
 static func create_default() -> MetaContext:
 	var c := MetaContext.new()
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
+	# 329 §4-3: 데이터를 읽기 전에 받아 저장한 데이터를 고른다 (맞지 않으면 앱 데이터)
+	var cache := DataCache.new()
+	cache.pick()
 	c.setup(LocalMetaStore.new(), func() -> int: return int(Time.get_unix_time_from_system()), rng)
+	c.data_cache = cache
 	c.utc_offset_sec = int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 	c.accounts = AccountStore.new(AccountStore.DEFAULT_PATH)
 	c.telemetry = Telemetry.new(Telemetry.DEFAULT_PATH)
@@ -124,13 +139,7 @@ static func create_default() -> MetaContext:
 
 
 func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) -> void:
-	if _raw_cache.is_empty():
-		_raw_cache = DataFiles.load_raw()
-		_defs_cache = DefsLoader.build(_raw_cache)
-	raw = _raw_cache
-	defs = _defs_cache
-	meta = MetaDefs.new(raw["meta"])
-	vd = ViewData.new(raw)
+	_use_data()
 	store = p_store
 	clock = p_clock
 	rng = p_rng
@@ -146,6 +155,105 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	resume.now_unix_fn = func() -> int: return now()
 
 
+## 지금 데이터 폴더의 데이터 (정적 캐시 — 폴더 세대가 바뀌었으면 다시 읽는다, 329 §4-5)
+func _use_data() -> void:
+	if _raw_cache.is_empty() or _cache_gen != DataFiles.generation():
+		_raw_cache = DataFiles.load_raw()
+		_defs_cache = DefsLoader.build(_raw_cache)
+		_cache_gen = DataFiles.generation()
+	raw = _raw_cache
+	defs = _defs_cache
+	meta = MetaDefs.new(raw["meta"])
+	vd = ViewData.new(raw)
+
+
+## 서버가 알린 데이터 버전 (329 §4-4): 다르면 받아(풀고 해시만 확인) 메모리에 둔다.
+## 검사·바꾸기는 로비를 새로 열 때 (apply_pending_data) — 판 중에 온 welcome에서 무거운 검사로 프레임이 끊기지 않게
+func _on_data_version(v: String) -> void:
+	if data_cache == null or server == null or not v.begins_with(ServerProtocol.version_prefix()):
+		return
+	if v == ServerProtocol.logic_version():
+		_pending_data = {}  # 서버가 지금 데이터로 돌아왔다 (받아 둔 것은 버린다)
+		return
+	if _data_failed.has(v) or _data_fetching == v or str(_pending_data.get("version", "")) == v or data_cache.is_blocked(v):
+		return
+	if v == ServerProtocol.version_of(DataFiles.embedded_hash()):
+		_pending_data = {"version": v, "embedded": true}  # 서버를 되돌렸다: 앱 데이터로
+		return
+	_data_fetching = v
+	server.request("data_get", {"version": v}, func(ok: bool, m: Dictionary) -> void: _on_data_got(v, ok, m))
+
+
+func _on_data_got(v: String, ok: bool, m: Dictionary) -> void:
+	if _data_fetching == v:
+		_data_fetching = ""
+	if not ok:
+		# 서버에 없음·모양 틀림만 이번 실행에 다시 묻지 않는다. 닿지 않음·로그아웃 등은 다음 welcome에 다시
+		if m.get("code", "") in ["NOT_FOUND", "BAD_REQUEST"]:
+			_data_failed[v] = true
+		print("data update %s: not received (%s)" % [v, m.get("code", "")])
+		return
+	var b: Variant = m.get("bundle")
+	var res := {"error": "bundle"}
+	if b is Dictionary and str(b.get("v", "")) == v:
+		res = DataBundle.decode(v, str(b.get("z", "")))
+	if res.has("error"):
+		_data_failed[v] = true
+		printerr("data update %s rejected: %s" % [v, res["error"]])
+		return
+	_pending_data = {"version": v, "files": res["files"]}
+
+
+## 바꾸기를 기다리는 데이터 버전 ("" = 없음)
+func pending_data_version() -> String:
+	return str(_pending_data.get("version", ""))
+
+
+## 받아 둔 데이터로 바꾼다 (329 §4-5). App.show_lobby가 로비를 만들기 전에 부른다. 바꿨으면 true.
+## 돌아갈 판이 있거나(재접속은 같은 판 버전) 메타 연결이 답을 기다리면 다음 로비로 미룬다
+func apply_pending_data() -> bool:
+	if _pending_data.is_empty() or data_cache == null:
+		return false
+	if not resume.resumable(server_url).is_empty() or (server != null and not server.is_idle()):
+		return false
+	var v: String = _pending_data["version"]
+	var back: bool = _pending_data.get("embedded", false)
+	var files: Dictionary = _pending_data.get("files", {})
+	_pending_data = {}
+	var err := "" if back else DataBundle.check(files, DataFiles.read_files(DataFiles.DIR))
+	if err != "":
+		_data_failed[v] = true
+		printerr("data update %s rejected: %s" % [v, err])
+		return false
+	if back:
+		data_cache.clear()
+		DataFiles.use_dir(DataFiles.DIR)
+	elif not data_cache.write(v, files):
+		_data_failed[v] = true
+		printerr("data update %s: could not save" % v)
+		return false
+	else:
+		data_cache.mark_booting(v)  # 이 데이터로 로비까지 못 가면 다음 실행은 앱 데이터·이 버전은 막음 (329 §4-6)
+		DataFiles.use_dir(data_cache.dir_of(v))
+		if ServerProtocol.logic_version() != v:
+			_data_failed[v] = true
+			printerr("data update %s: saved files differ, back to app data" % v)
+			data_cache.clear()
+			DataFiles.use_dir(DataFiles.DIR)
+	_use_data()
+	if server != null:
+		server.reconnect()  # 다음 요청의 hello가 새 판 버전을 싣는다
+	print("data now %s" % ServerProtocol.logic_version())
+	data_changed.emit(ServerProtocol.logic_version())
+	return true
+
+
+## 로비까지 왔다 (329 §4-6): 켜기 표시를 지운다
+func data_boot_done() -> void:
+	if data_cache != null:
+		data_cache.boot_done()
+
+
 ## 서버 매칭을 쓴다 (구현사항 25 §6). 빈 주소면 가짜 매칭 그대로
 func use_server(url: String) -> void:
 	if url == "":
@@ -159,6 +267,7 @@ func use_server(url: String) -> void:
 	server.connection_factory = func() -> ServerConnection: return connection_factory.call()
 	server.adopted.connect(_on_adopted)
 	server.app_policy.connect(func(app: Dictionary) -> void: app_update.apply_policy(app, os_name))
+	server.data_version.connect(_on_data_version)
 	server.start()
 	telemetry.server = server
 	# 실제 결제는 서버가 있어야 한다 (영수증 확인·지급, 215 §3-1). 네이티브 결제가 없으면 가짜 그대로

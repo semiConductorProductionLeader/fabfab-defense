@@ -3,12 +3,15 @@ package com.fabdefense.server.game;
 import static com.fabdefense.server.game.TestMsgs.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fabdefense.server.econ.DataSets;
 import com.fabdefense.server.econ.Economy;
 import com.fabdefense.server.econ.IntegrityProperties;
 import com.fabdefense.server.econ.TestEcon;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** 289 §1-2: 서버가 모르는 앱 데이터 버전은 협동 매칭·친구 방을 시작하지 않는다 (UPDATE_REQUIRED) */
 class LobbyVersionTest {
@@ -38,5 +41,23 @@ class LobbyVersionTest {
             lobby.handle(ok, createRoom(1));
             assertNotNull(ok.last("room_created"), v);
         }
+    }
+
+    /** 329 §3-4: welcome에 이 노드 데이터 버전 data (장부가 없으면 싣지 않는다) */
+    @Test
+    void welcomeCarriesDataVersion(@TempDir Path tmp) throws Exception {
+        MemoryAccountStore store = new MemoryAccountStore();
+        Accounts accounts = new Accounts(store, new Random(3), () -> 1000L, TestProps.props());
+        Economy eco = TestEcon.economy(store, () -> 1000L);
+        Lobby lobby = new Lobby(TestProps.props(), new Random(7), new FakeTimers(), accounts, eco);
+        FakeClient before = new FakeClient();
+        lobby.handle(before, hello("p6-1"));
+        assertNotNull(before.last("welcome"));
+        assertFalse(before.last("welcome").containsKey("data"));
+        DataSets.Bundle b = DataSets.fromDir(Path.of("../client/data"));
+        eco.setDataSets(new DataSets(null, b, tmp, () -> 0L));
+        FakeClient c = new FakeClient();
+        lobby.handle(c, hello("p6-1"));
+        assertEquals(b.version(), c.last("welcome").get("data"));
     }
 }
