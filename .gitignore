@@ -56,3 +56,5 @@ server-data/
 01_src/store/screens_play/ko/
 01_src/store/screens_play/en/
 01_src/store/screens_play/ja/
+# 파이썬 도구 전용 환경 (play_listing.py — google-auth)
+01_src/client/tools/.venv/
