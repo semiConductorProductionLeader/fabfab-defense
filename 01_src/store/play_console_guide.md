@@ -78,10 +78,10 @@ Play Console → **앱 만들기**
 | 앱 이름·짧은 설명·자세한 설명 | `listing_en.md` (각 `##` 아래) |
 | 앱 아이콘 (512×512) | `icon_512.png` |
 | 그래픽 이미지 (1024×500) | `feature_en.png` |
-| 휴대전화 스크린샷 (2~8장) | `screens/en/01_title.png` … `05_shop.png` |
+| 휴대전화 스크린샷 (2~8장) | `screens_play/en/01_coop.png` … `05_modes.png` (꾸민 스크린샷, 331 — `python3 tools/art/make_play_screens.py`로 만든다. 옛 날 화면 `screens/en/`은 홈페이지·프레스킷용) |
 | 태블릿 스크린샷 | 비워 둔다 (선택) |
 
-- **번역 추가**: "번역 관리" → 한국어(ko-KR), 일본어(ja-JP)를 추가하고 `listing_ko.md`·`listing_ja.md`, `feature_ko/ja.png`, `screens/ko|ja/`를 넣는다. 번역마다 그래픽·스크린샷을 따로 올릴 수 있다 (안 올리면 영어 그림이 보인다).
+- **번역 추가**: "번역 관리" → 한국어(ko-KR), 일본어(ja-JP)를 추가하고 `listing_ko.md`·`listing_ja.md`, `feature_ko/ja.png`, `screens_play/ko|ja/`를 넣는다. 번역마다 그래픽·스크린샷을 따로 올릴 수 있다 (안 올리면 영어 그림이 보인다).
 - **스토어 설정**: 앱 카테고리 **전략** (또는 캐주얼), 태그 "타워 디펜스"·"협동", 연락처 이메일 `rlaxodn5235@gmail.com`, 웹사이트 `https://semiconductorproductionleader.github.io/fabfab-privacy/`.
 
 ## 6. 비공개 테스트 트랙

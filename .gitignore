@@ -52,3 +52,7 @@ server-data/
 
 # 쇼츠 영상 (327) — tools/make_shorts.py로 다시 만든다. 자막 글(captions.json)만 저장소에
 01_src/store/shorts/*.mp4
+# Play 꾸민 스크린샷 (331) — tools/art/make_play_screens.py로 다시 만든다. 원본(raw)·마스코트(art)·글만 저장소에
+01_src/store/screens_play/ko/
+01_src/store/screens_play/en/
+01_src/store/screens_play/ja/
