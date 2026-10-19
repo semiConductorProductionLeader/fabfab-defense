@@ -43,9 +43,8 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-FabFab Defense is here! Welcome to the Sparkle Fab.
-• Real-time 2-player co-op: random matchmaking, or room codes for friends
-• Play solo too — 34 units, 50 waves and five bosses
-• Launch gift: claim 300 diamonds and 1,000 gold from your Mailbox
-• No forced ads — rewarded ads only when you choose
+Version 1.0.1
+• Balance updates now arrive without an app update
+• Fixed Google sign-in not working
+• Stability improvements
 • Send bugs and feedback to rlaxodn5235@gmail.com

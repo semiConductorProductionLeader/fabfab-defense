@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.1",
+      "date": "2026-10-20",
+      "lines": {
+        "ko": [
+          "이제 밸런스 조정을 앱 업데이트 없이 바로 받아요.",
+          "구글 로그인이 안 되던 문제를 고쳤어요."
+        ],
+        "en": [
+          "Balance updates now arrive without an app update.",
+          "Fixed Google sign-in not working."
+        ],
+        "ja": [
+          "バランス調整をアプリ更新なしで受け取れるようになりました。",
+          "Googleログインできない問題を修正しました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.0",
       "date": "2026-10-15",
       "lines": {
