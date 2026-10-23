@@ -1,7 +1,7 @@
 class_name BattleTab
 extends Control
 ## 전투 탭 = 전투 대기 화면 (구현사항 65): 가운데 공장 무대 (난이도 알약은 첫 버전에서 뺌, 113 §2),
-## 큰 "같이 하기!"(랜덤 매칭) 버튼, 그 아래 친구 초대·혼자 하기. 아래 묶음은 탭 아래에 붙는다.
+## 큰 "바로 시작!"(혼자 하기) 버튼, 그 아래 랜덤 매칭·친구 초대 (332). 아래 묶음은 탭 아래에 붙는다.
 
 signal mode_pressed(mode: String)
 ## 메시지 함·패치노트 버튼 (179 §4)
@@ -18,8 +18,10 @@ const HERO_SCALE := 4.0
 const HERO_TOP := 24.0
 ## 탭 아래에서 시작 버튼 위까지 (65 §2, 카운터 한도·배속 말풍선은 뺌)
 const BOTTOM_GROUP := 450.0
-## 친구·혼자 줄 높이 (107 §1: 글자 1.3배에 혼자 아이콘 3배 + 글자가 들어가게 160 → 190)
+## 랜덤·친구 줄 높이 (107 §1: 160 → 190)
 const ROW_H := 190.0
+## 랜덤·친구 버튼 폭 (332 §1: 같은 크기 둘, 간격 20)
+const ROW_W := 470.0
 ## 왼쪽 위 세로 아이콘 버튼 (179 §4): 공장 그림(x 156부터) 왼쪽 빈자리
 const SIDE_POS := Vector2(16, 16)
 const SIDE_SIZE := Vector2(130, 110)
@@ -69,13 +71,15 @@ func setup(p_ctx: MetaContext) -> void:
 	fab_sign = FabSign.make()
 	if fab_sign != null:
 		add_child(fab_sign)
-	# 협동 먼저 (65 §1): 가장 큰 버튼 = 랜덤 매칭
-	random_button = UiKit.button(self, Vector2(60, 0), Vector2(960, 220), tr("COOP_START"), 64, "mode_random", &"PrimaryButton")
-	friend_button = UiKit.button(self, Vector2(60, 0), Vector2(690, ROW_H), tr("MODE_FRIEND"), 48, "mode_friend", &"OrangeButton")
-	solo_button = UiKit.button(self, Vector2(770, 0), Vector2(250, ROW_H), tr("MODE_SOLO"), 32, "mode_solo", &"",
-			UiButton.ICON_TOP)
-	# 아이콘 그림은 32칸 안에 여백을 둬서 (잘려 보이지 않게, 105 §4) 3배로 그려 크기를 맞춘다
-	(solo_button as UiButton).icon_px = 96
+	# 솔로 먼저 (332 §1, 65 §1 바뀜): 가장 큰 버튼 = 혼자 하기, 그 아래 협동 둘
+	solo_button = UiKit.button(self, Vector2(60, 0), Vector2(960, 220), tr("PLAY_NOW"), 64, "mode_solo", &"PrimaryButton")
+	# 혼자 아이콘은 32칸 안 여백이 커서 (105 §4) 큰 버튼에서는 4배로 그려 크기를 맞춘다
+	(solo_button as UiButton).icon_px = 128
+	random_button = UiKit.button(self, Vector2(60, 0), Vector2(ROW_W, ROW_H), tr("MODE_RANDOM"), 44, "mode_random", &"OrangeButton")
+	friend_button = UiKit.button(self, Vector2(60 + ROW_W + 20, 0), Vector2(ROW_W, ROW_H), tr("MODE_FRIEND"), 44, "mode_friend", &"")
+	# 아래 줄 아이콘은 64로 고정 — 긴 글자(영어·일본어)는 아이콘 대신 글자가 줄어든다
+	for b: UiButton in [random_button, friend_button]:
+		b.icon_px = 64
 	solo_button.pressed.connect(func() -> void: mode_pressed.emit("solo"))
 	random_button.pressed.connect(func() -> void: mode_pressed.emit("random"))
 	friend_button.pressed.connect(func() -> void: mode_pressed.emit("friend"))
@@ -111,9 +115,9 @@ func _layout() -> void:
 	if fab_sign != null:
 		var sign_y := hero.position.y + hero.size.y - FabSign.OVERLAP if hero != null else HERO_TOP
 		fab_sign.position = Vector2(floorf((1080 - fab_sign.size.x) / 2), sign_y)
-	random_button.position.y = h - BOTTOM_GROUP
+	solo_button.position.y = h - BOTTOM_GROUP
+	random_button.position.y = h - ROW_H - 20
 	friend_button.position.y = h - ROW_H - 20
-	solo_button.position.y = h - ROW_H - 20
 
 
 func _build_nick() -> void:

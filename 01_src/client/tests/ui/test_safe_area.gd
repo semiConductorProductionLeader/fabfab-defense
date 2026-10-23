@@ -84,9 +84,9 @@ func test_battle_tab_short_with_notch() -> void:
 	var l := _lobby()
 	l.fit_height(1920, 110, 0)
 	var b := l.battle_tab
-	assert_lt(b.hero.position.y + b.hero.size.y, b.random_button.position.y + 1.0)
+	assert_lt(b.hero.position.y + b.hero.size.y, b.solo_button.position.y + 1.0)
 	assert_gte(b.hero.position.y, 0.0)
-	assert_lte(b.solo_button.position.y + b.solo_button.size.y, b.size.y, "시작 줄이 탭 안")
+	assert_lte(b.friend_button.position.y + b.friend_button.size.y, b.size.y, "아래 줄이 탭 안")
 	assert_lte(l.toast.position.y + l.toast.size.y, l.tab_buttons[0].position.y, "토스트는 탭 줄 위")
 
 

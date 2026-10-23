@@ -63,7 +63,7 @@ func test_pause_writes_session_end() -> void:
 
 func test_tutorial_start_steps_and_done() -> void:
 	app = _app()
-	_lobby().battle_tab.random_button.pressed.emit()
+	_lobby().battle_tab.solo_button.pressed.emit()  # 332 §2: 튜토리얼 전 큰 버튼
 	var s := app.current as MatchScreen
 	assert_true(s.tutorial)
 	assert_eq(_keys("match_start"), ["tutorial"])
@@ -83,7 +83,7 @@ func test_tutorial_start_steps_and_done() -> void:
 
 func test_tutorial_skip() -> void:
 	app = _app()
-	_lobby().battle_tab.random_button.pressed.emit()
+	_lobby().battle_tab.solo_button.pressed.emit()  # 332 §2: 튜토리얼 전 큰 버튼
 	var s := app.current as MatchScreen
 	s.step(0.05)
 	s._quit_tutorial()

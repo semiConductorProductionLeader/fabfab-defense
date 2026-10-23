@@ -932,19 +932,16 @@ func _on_reconnect_leave() -> void:
 func open_mode(mode: String) -> void:
 	ctx.resume.clear()
 	# 튜토리얼 판은 웨이퍼를 쓰지 않는다. 그 밖은 모자라면 판 대신 충전 창 (119 §4)
-	var tutorial := mode == "random" and ctx.needs_tutorial()
+	var tutorial := mode == "solo" and ctx.needs_tutorial()
 	if not tutorial and not ctx.can_play():
 		open_wafers()
 		return
 	match mode:
 		"solo":
-			play_requested.emit("solo", 0)
+			# 튜토리얼 전이면 큰 버튼이 협동 튜토리얼 판 (95 §2, 332 §2)
+			play_requested.emit("tutorial" if tutorial else "solo", 0)
 		"random":
-			# 튜토리얼 전이면 매칭 대신 협동 튜토리얼 판 (95 §2)
-			if ctx.needs_tutorial():
-				play_requested.emit("tutorial", 0)
-			else:
-				matchmaking.begin()
+			matchmaking.begin()
 		"friend":
 			friend_room.begin()
 
@@ -994,7 +991,7 @@ func step(delta: float) -> void:
 	_update_guide(delta)
 
 
-## 튜토리얼 전·전투 탭·팝업 없음일 때만 같이 하기 안내 (95 §2)
+## 튜토리얼 전·전투 탭·팝업 없음일 때만 큰 시작 버튼 안내 (95 §2, 332 §2)
 func _update_guide(delta: float) -> void:
 	var show := ctx.needs_tutorial() and tab == TAB_BATTLE
 	if show:
@@ -1005,7 +1002,7 @@ func _update_guide(delta: float) -> void:
 	if not show:
 		guide_view.hide_step()
 		return
-	var b := battle_tab.random_button
+	var b := battle_tab.solo_button
 	guide_view.show_step(tr("GUIDE_LOBBY_START"), Rect2(b.global_position - global_position, b.size))
 	guide_view.advance(delta)
 

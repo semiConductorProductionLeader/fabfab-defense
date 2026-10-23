@@ -654,7 +654,7 @@ func test_tutorial_is_free_even_when_short() -> void:
 	(a.current as TitleScreen).tap()
 	var lobby := a.current as LobbyScreen
 	if lobby != null:
-		lobby.battle_tab.random_button.pressed.emit()
+		lobby.battle_tab.solo_button.pressed.emit()
 	assert_true(a.current is MatchScreen, "튜토리얼 판")
 	assert_eq(c.profile.wafers, 0)
 

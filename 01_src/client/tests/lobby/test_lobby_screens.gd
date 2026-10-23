@@ -308,7 +308,7 @@ func test_tab_icon_follows_selection() -> void:
 	assert_true(l.tab_buttons[LobbyScreen.TAB_UNITS].button_pressed, "같은 탭을 다시 눌러도 고른 채")
 
 
-## 61 §5·65 §2: 모드 버튼 아이콘 — 혼자 버튼만 아이콘 위
+## 61 §5·65 §2·332 §1: 모드 버튼 아이콘 — 셋 다 아이콘 왼쪽, 아이콘·글자가 버튼 안
 func test_mode_buttons_have_icons() -> void:
 	var b := _lobby().battle_tab
 	var names := ["mode_solo", "mode_random", "mode_friend"]
@@ -317,22 +317,16 @@ func test_mode_buttons_have_icons() -> void:
 		var u := btns[k] as UiButton
 		assert_not_null(u)
 		assert_eq(u.icon_tex, UiKit.icon(names[k]))
-	assert_eq((b.solo_button as UiButton).icon_layout, UiButton.ICON_TOP)
-	assert_eq((b.random_button as UiButton).icon_layout, UiButton.ICON_LEFT)
-	assert_eq((b.friend_button as UiButton).icon_layout, UiButton.ICON_LEFT)
-	# 105 §4: 여백 있는 혼자 아이콘을 3배(96)로, 아이콘·글자가 버튼 안
-	var solo := b.solo_button as UiButton
-	var p := solo.layout_parts()
-	assert_eq(p["icon"].size, Vector2(96, 96))
-	var inner := Rect2(Vector2.ZERO, solo.size)
-	assert_true(inner.encloses(p["icon"]), "아이콘이 버튼 안 %s" % p["icon"])
+		assert_eq(u.icon_layout, UiButton.ICON_LEFT)
+		var p := u.layout_parts()
+		assert_true(Rect2(Vector2.ZERO, u.size).encloses(p["icon"]), "%s 아이콘이 버튼 안 %s" % [names[k], p["icon"]])
+		assert_gt(p["icon"].size.x, 0.0)
+	assert_eq((b.solo_button as UiButton).layout_parts()["icon"].size, Vector2(128, 128), "여백 큰 혼자 아이콘은 4배")
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		solo.text = tr("MODE_SOLO")
-		p = solo.layout_parts()
-		var f := solo.get_theme_font(&"font")
-		assert_lte(p["text_pos"].y + f.get_descent(p["font_size"]), solo.size.y, "%s 글자가 버튼 안" % loc)
-		assert_gte(p["text_pos"].y - f.get_ascent(p["font_size"]), p["icon"].end.y, "%s 글자가 아이콘 아래" % loc)
+		for u: UiButton in [b.random_button, b.friend_button]:
+			u.text = tr("MODE_RANDOM" if u == b.random_button else "MODE_FRIEND")
+			assert_eq(u.layout_parts()["icon"].size, Vector2(64, 64), "%s %s 아이콘이 줄지 않음" % [loc, u.text])
 	TranslationServer.set_locale("ko")
 
 
@@ -1768,24 +1762,24 @@ func test_shop_diamond_two_rows_badge_clear() -> void:
 	assert_lt(last.position.y + last.size.y, s.section_ribbons["SHOP_SPECIAL"].position.y, "다음 섹션 위")
 
 
-## 65 §2: 협동 먼저 — 시작(랜덤 매칭) 초록, 친구 주황, 혼자 파랑
+## 332 §1: 솔로 먼저 — 시작(혼자 하기) 초록, 랜덤 매칭 주황, 친구 파랑
 func test_battle_tab_button_kinds() -> void:
 	var lobby := _lobby()
 	var b := lobby.battle_tab
-	assert_eq(b.random_button.theme_type_variation, &"PrimaryButton")
-	assert_eq(b.friend_button.theme_type_variation, &"OrangeButton")
-	assert_eq(b.solo_button.theme_type_variation, &"")
-	assert_eq(b.random_button.text, tr("COOP_START"))
-	assert_ne(tr("COOP_START"), "COOP_START", "문자열 있음")
-	# 105 §3: "같이 하기!" → "협동 시작!", "친구 초대" → "친구와 함께"
-	assert_eq(b.random_button.text, "협동 시작!")
+	assert_eq(b.solo_button.theme_type_variation, &"PrimaryButton")
+	assert_eq(b.random_button.theme_type_variation, &"OrangeButton")
+	assert_eq(b.friend_button.theme_type_variation, &"")
+	assert_eq(b.solo_button.text, tr("PLAY_NOW"))
+	assert_ne(tr("PLAY_NOW"), "PLAY_NOW", "문자열 있음")
+	assert_eq(b.solo_button.text, "바로 시작!")
+	assert_eq(b.random_button.text, "랜덤 매칭")
 	assert_eq(b.friend_button.text, "친구와 함께")
 	for loc in ["en", "ja"]:
 		TranslationServer.set_locale(loc)
-		assert_eq([tr("COOP_START"), tr("MODE_FRIEND")], {"en": ["Start Co-op!", "With a Friend"], "ja": ["協力スタート!", "フレンドと一緒に"]}[loc])
-		assert_string_contains(tr("GUIDE_LOBBY_START"), tr("COOP_START"))
+		assert_eq([tr("PLAY_NOW"), tr("MODE_RANDOM"), tr("MODE_FRIEND")], {"en": ["Play Now!", "Random match", "With a Friend"], "ja": ["今すぐプレイ!", "ランダムマッチ", "フレンドと一緒に"]}[loc])
+		assert_string_contains(tr("GUIDE_LOBBY_START"), tr("PLAY_NOW"))
 	TranslationServer.set_locale("ko")
-	assert_string_contains(tr("GUIDE_LOBBY_START"), tr("COOP_START"))
+	assert_string_contains(tr("GUIDE_LOBBY_START"), tr("PLAY_NOW"))
 	assert_eq(lobby.theme, UiTheme.shared())
 
 
@@ -1920,18 +1914,18 @@ func _check_battle_layout(b: BattleTab, h: float) -> void:
 	assert_false("info_card" in b, "옛 정보 카드 없음")
 	assert_false("info_bubble" in b, "카운터 한도·배속 말풍선 없음")
 	var hero := Rect2(b.hero.position, b.hero.size)
-	var start := Rect2(b.random_button.position, b.random_button.size)
+	# 332 §1: 시작 = 혼자 하기, 그 아래 한 줄에 랜덤·친구 같은 크기
+	var start := Rect2(b.solo_button.position, b.solo_button.size)
+	var random := Rect2(b.random_button.position, b.random_button.size)
 	var friend := Rect2(b.friend_button.position, b.friend_button.size)
-	var solo := Rect2(b.solo_button.position, b.solo_button.size)
 	assert_gte(hero.position.y, top, "그림은 위 여백 아래")
 	assert_lte(hero.end.y, start.position.y, "그림 아래 시작")
-	assert_lte(start.end.y, friend.position.y, "시작 아래 친구")
-	assert_eq(friend.position.y, solo.position.y, "친구·혼자 한 줄")
-	assert_lte(friend.end.x, solo.position.x)
-	var area := start.get_area()
-	assert_gt(area, friend.get_area(), "시작 버튼이 가장 큼")
-	assert_gt(friend.get_area(), solo.get_area())
-	for r: Rect2 in [hero, start, friend, solo]:
+	assert_lte(start.end.y, random.position.y, "시작 아래 랜덤")
+	assert_eq(random.position.y, friend.position.y, "랜덤·친구 한 줄")
+	assert_lte(random.end.x, friend.position.x)
+	assert_eq(random.size, friend.size, "같은 크기")
+	assert_gt(start.get_area(), random.get_area(), "시작 버튼이 가장 큼")
+	for r: Rect2 in [hero, start, random, friend]:
 		assert_true(Rect2(0, 0, 1080, h).encloses(r), str(r))
 
 
@@ -1946,8 +1940,8 @@ func test_battle_tab_text_fits() -> void:
 		var b := BattleTab.new()
 		b.setup(app.ctx)
 		l.add_child(b)
-		starts[b.random_button.text] = true
-		for btn: UiButton in [b.random_button, b.friend_button, b.solo_button]:
+		starts[b.solo_button.text] = true
+		for btn: UiButton in [b.solo_button, b.random_button, b.friend_button]:
 			var p := btn.layout_parts()
 			var fs: int = p["font_size"]
 			var tw := btn.get_theme_font("font").get_string_size(btn.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

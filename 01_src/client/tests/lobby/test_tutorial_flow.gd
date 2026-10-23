@@ -44,9 +44,9 @@ func _lobby() -> LobbyScreen:
 
 func _tutorial() -> MatchScreen:
 	app = _app()
-	_lobby().battle_tab.random_button.pressed.emit()
+	_lobby().battle_tab.solo_button.pressed.emit()
 	var s := app.current as MatchScreen
-	assert_not_null(s, "같이 하기 → 튜토리얼 판")
+	assert_not_null(s, "바로 시작 → 튜토리얼 판 (332 §2)")
 	s.step(0.05)
 	return s
 
@@ -205,7 +205,7 @@ func test_lobby_retries_pending_claim() -> void:
 	assert_true(l.toast.visible)
 
 
-## 95 §1·§2: 타이틀은 로비, 전투 탭 안내가 같이 하기를 가리킨다
+## 95 §1·§2·332 §2: 타이틀은 로비, 전투 탭 안내가 큰 시작 버튼을 가리킨다
 func test_title_goes_to_lobby_with_start_guide() -> void:
 	app = _app()
 	var l := _lobby()
@@ -215,8 +215,8 @@ func test_title_goes_to_lobby_with_start_guide() -> void:
 	assert_eq(v.get_index(), 0, "팝업이 위에 덮게 첫 자식")
 	assert_true(v.visible)
 	assert_eq(v.label.text, tr("GUIDE_LOBBY_START"))
-	var btn := l.battle_tab.random_button.get_global_rect()
-	assert_true(v.glow.get_global_rect().encloses(btn), "빛 테두리가 같이 하기 둘레")
+	var btn := l.battle_tab.solo_button.get_global_rect()
+	assert_true(v.glow.get_global_rect().encloses(btn), "빛 테두리가 바로 시작 둘레")
 	assert_true(Rect2(Vector2.ZERO, l.size).encloses(v.bubble.get_global_rect()), "말풍선이 화면 안")
 	assert_false(v.bubble.get_global_rect().intersects(btn), "말풍선이 버튼을 가리지 않음")
 	var sb: StyleBoxFlat = v.glow.get_theme_stylebox("panel")
@@ -253,9 +253,16 @@ func test_lobby_skip_ends_guide_then_normal_matching() -> void:
 	assert_true(l.matchmaking.visible, "보통 매칭")
 
 
-func test_solo_is_normal_solo_while_tutorial_pending() -> void:
+func test_random_is_normal_matching_while_tutorial_pending() -> void:
+	# 332 §2: 튜토리얼 전 탈출구는 랜덤 매칭 (전에는 혼자 하기)
 	app = _app()
-	_lobby().battle_tab.solo_button.pressed.emit()
+	var l := _lobby()
+	assert_true(app.ctx.needs_tutorial())
+	l.battle_tab.random_button.pressed.emit()
+	assert_eq(app.current, l, "튜토리얼 판이 아니라")
+	assert_true(l.matchmaking.visible, "보통 매칭")
+	# 매칭 대기의 혼자 시작 = 보통 혼자 판
+	l.matchmaking.solo_button.pressed.emit()
 	var s := app.current as MatchScreen
 	assert_not_null(s)
 	assert_false(s.tutorial)
@@ -264,9 +271,9 @@ func test_solo_is_normal_solo_while_tutorial_pending() -> void:
 	assert_null(s.guide)
 	assert_false(s.guide_view.visible)
 	s.exit_requested.emit("lobby")
-	var l := app.current as LobbyScreen
-	l.step(0.016)
-	assert_true(l.guide_view.visible, "돌아온 로비에 다시 안내")
+	var back := app.current as LobbyScreen
+	back.step(0.016)
+	assert_true(back.guide_view.visible, "돌아온 로비에 다시 안내")
 
 
 func test_lobby_guide_text_fits_all_locales() -> void:

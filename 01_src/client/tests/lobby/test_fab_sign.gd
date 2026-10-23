@@ -19,7 +19,7 @@ func test_sign_under_hero() -> void:
 		assert_eq(s.size, Vector2(464, 128))
 		assert_eq(s.position.x, 308.0, "가운데")
 		assert_eq(s.position.y, b.hero.position.y + b.hero.size.y - FabSign.OVERLAP, "받침판 아래 꼭짓점을 조금 덮음 (H %s)" % h)
-		assert_lte(s.position.y + s.size.y, b.random_button.position.y, "시작 버튼 위")
+		assert_lte(s.position.y + s.size.y, b.solo_button.position.y, "시작 버튼 위")
 		assert_true(Rect2(0, 0, 1080, h).encloses(Rect2(s.position, s.size)))
 		assert_eq(s.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 		for c: Control in [s.label, s.badge, s.badge_glow]:
