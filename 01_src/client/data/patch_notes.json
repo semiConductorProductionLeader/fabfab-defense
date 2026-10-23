@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.2",
+      "date": "2026-10-25",
+      "lines": {
+        "ko": [
+          "로비의 \"바로 시작!\"으로 기다림 없이 바로 판을 시작해요.",
+          "랜덤 매칭·친구와 함께는 그 아래 버튼으로 옮겼어요."
+        ],
+        "en": [
+          "Tap \"Play Now!\" in the lobby to start a match right away.",
+          "Random match and With a Friend moved to the buttons below."
+        ],
+        "ja": [
+          "ロビーの「今すぐプレイ!」で待たずにすぐゲームを始められます。",
+          "ランダムマッチ・フレンドと一緒には下のボタンに移りました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.1",
       "date": "2026-10-20",
       "lines": {
