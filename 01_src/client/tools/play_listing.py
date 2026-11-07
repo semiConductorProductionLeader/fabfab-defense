@@ -5,6 +5,7 @@
   tools/.venv/bin/python tools/play_listing.py --upload          시험: 지우고 다섯 장 올리고 검사까지 한 뒤 반영하지 않고 버린다
   tools/.venv/bin/python tools/play_listing.py --upload --commit 반영: 스토어에 보인다 (구글 검토 뒤, 보통 몇 시간~하루)
   --langs ko,en,ja  (기본 셋)
+  --short           스크린샷 대신 짧은 설명 (../store/listing_<언어>.md의 "## 짧은 설명", 331 §6 바뀜 1) — 단계는 같다
 
 - 올리는 그림: ../store/screens_play/<언어>/0N_*.png (tools/art/make_play_screens.py가 만든다), 1080×1920 다섯 장, 이름 순서가 보이는 순서.
 - 키: 서비스 계정 JSON ~/.config/fabfab/play-publisher.json (PLAY_PUBLISHER_KEY로 바꾼다). 저장소 밖, chmod 600.
@@ -61,6 +62,23 @@ def local_shots(lang):
     return files
 
 
+def local_short(lang):
+    path = os.path.join(os.path.dirname(PLAY), f"listing_{lang}.md")
+    with open(path, encoding="utf-8") as fp:
+        lines = fp.read().split("\n")
+    if "## 짧은 설명" not in lines:
+        sys.exit(f"{path}: '## 짧은 설명'이 없다")
+    body = []
+    for ln in lines[lines.index("## 짧은 설명") + 1:]:
+        if ln.startswith("## "):
+            break
+        body.append(ln)
+    text = "\n".join(body).strip()
+    if not text or len(text) > 80:
+        sys.exit(f"{path}: 짧은 설명이 비었거나 80자를 넘는다 ({len(text)}자)")
+    return text
+
+
 def sha256(path):
     with open(path, "rb") as fp:
         return hashlib.sha256(fp.read()).hexdigest()
@@ -76,11 +94,12 @@ def main():
     ap.add_argument("--langs", default="ko,en,ja")
     ap.add_argument("--upload", action="store_true")
     ap.add_argument("--commit", action="store_true")
+    ap.add_argument("--short", action="store_true")
     a = ap.parse_args()
     if a.commit and not a.upload:
         sys.exit("--commit은 --upload와 함께")
     langs = a.langs.split(",")
-    files = {l: local_shots(l) for l in langs}
+    files = {l: local_short(l) if a.short else local_shots(l) for l in langs}
     if not os.path.exists(KEY):
         sys.exit(f"키 파일이 없다: {KEY} (331 §6)")
     creds = service_account.Credentials.from_service_account_file(KEY, scopes=[SCOPE])
@@ -95,6 +114,17 @@ def main():
             pl = LANG[l]
             if pl not in have:
                 raise ApiError(f"{pl} 등록정보가 없다 — Play Console에서 번역을 먼저 추가")
+            if a.short:
+                path = f"{API}/edits/{eid}/listings/{pl}"
+                now = call(s, "GET", path).get("shortDescription", "")
+                print(f"{pl}: 지금 「{now}」\n{' ' * len(pl)}  로컬 「{files[l]}」 ({'같음' if now == files[l] else '다름'})")
+                if not a.upload:
+                    continue
+                call(s, "PATCH", path, json={"shortDescription": files[l]})
+                if call(s, "GET", path).get("shortDescription", "") != files[l]:
+                    raise ApiError(f"{pl}: 올린 뒤 검사 실패")
+                print(f"{pl}: 짧은 설명 올림, 확인")
+                continue
             path = f"{API}/edits/{eid}/listings/{pl}/phoneScreenshots"
             now = call(s, "GET", path).get("images", [])
             print(f"{pl}: 지금 {len(now)}장, 로컬과 {'같음' if same(now, files[l]) else '다름'}")

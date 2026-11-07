@@ -7,7 +7,7 @@
 FabFab Defense: Co-op TD
 
 ## 짧은 설명
-Grow chips with ore buddies! Real-time co-op tower defense for two.
+Grow chips with ore buddies! Jump in solo, or team up for co-op defense.
 
 ## 자세한 설명
 Enemy robots are storming a semiconductor factory where ores and parts come to life!
