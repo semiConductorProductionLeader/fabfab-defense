@@ -155,7 +155,8 @@ class DeployFilesTest {
         for (String env : new String[] {"prod.env.example", "node/node.env.example"}) {
             String e = read(DEPLOY.resolve(env));
             assertTrue(e.contains("\nADS_SSV_MODE=log\n"), env);
-            assertTrue(e.contains("\nADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1749080332,"
+            assertTrue(e.contains("\nADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1973035488,"
+                    + "ca-app-pub-8624014654298499/1749080332,"
                     + "ca-app-pub-8624014654298499/3417385227\n"), env);
         }
         assertFalse(caddy.contains("/admin {"), "관리자 경로는 넘기지 않는다");

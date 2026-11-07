@@ -2,7 +2,7 @@ extends GutTest
 ## 구현사항 264: 광고 서비스 (FakeAds·UnavailableAds·AdMobAds 흐름·고르기·id·내보내기)
 
 const Rules := preload("res://addons/fab_ads/export_rules.gd")
-const REAL_ANDROID_APP := "ca-app-pub-8624014654298499~6171455353"
+const REAL_ANDROID_APP := "ca-app-pub-8624014654298499~4427808433"
 const REAL_IOS_APP := "ca-app-pub-8624014654298499~2295875244"
 
 var _saved := {}
@@ -148,7 +148,7 @@ func test_ads_config_ids() -> void:
 	assert_eq(AdsConfig.rewarded_unit("android", true), "ca-app-pub-3940256099942544/5224354917")
 	assert_eq(AdsConfig.rewarded_unit("ios", true), "ca-app-pub-3940256099942544/1712485313")
 	assert_eq(AdsConfig.app_id("android", false), REAL_ANDROID_APP)
-	assert_eq(AdsConfig.rewarded_unit("android", false), "ca-app-pub-8624014654298499/1749080332")
+	assert_eq(AdsConfig.rewarded_unit("android", false), "ca-app-pub-8624014654298499/1973035488")
 	assert_eq(AdsConfig.app_id("ios", false), REAL_IOS_APP)
 	assert_eq(AdsConfig.rewarded_unit("ios", false), "ca-app-pub-8624014654298499/3417385227")
 	_set_setting("fabdefense/ads/ios_app_id", "  ")

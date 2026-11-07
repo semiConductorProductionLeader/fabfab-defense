@@ -43,7 +43,6 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-Version 1.0.2
-• Tap "Play Now!" in the lobby to start a match right away
-• Random match and With a Friend moved to the buttons below
+Version 1.0.3
+• Fixed reward ads often failing to show
 • Send bugs and feedback to rlaxodn5235@gmail.com

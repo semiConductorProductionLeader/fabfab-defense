@@ -62,12 +62,14 @@
 
 | 키 | 뜻 | 지금 값 |
 |---|---|---|
-| `fabdefense/ads/android_app_id` | 출시 안드로이드 앱 id `ca-app-pub-…~…` | `ca-app-pub-8624014654298499~6171455353` |
-| `fabdefense/ads/android_rewarded` | 출시 안드로이드 보상형 광고 단위 id `ca-app-pub-…/…` | `ca-app-pub-8624014654298499/1749080332` |
+| `fabdefense/ads/android_app_id` | 출시 안드로이드 앱 id `ca-app-pub-…~…` | `ca-app-pub-8624014654298499~4427808433` |
+| `fabdefense/ads/android_rewarded` | 출시 안드로이드 보상형 광고 단위 id `ca-app-pub-…/…` | `ca-app-pub-8624014654298499/1973035488` |
 | `fabdefense/ads/ios_app_id` | 출시 iOS 앱 id | `ca-app-pub-8624014654298499~2295875244` |
 | `fabdefense/ads/ios_rewarded` | 출시 iOS 보상형 광고 단위 id | `ca-app-pub-8624014654298499/3417385227` |
 
 > 2026-10-03 바뀜 (개발자가 AdMob 안드로이드 앱·보상형 단위를 만듦): 안드로이드 출시 id를 넣었다. 앱 id·단위 id는 앱 안에 그대로 들어가는 공개 값이라 비밀이 아니다. 안드로이드 앱은 "지원되는 스토어에 등록되지 않음"(아직 게시 전)으로 만들었고 파트너 입찰은 꺼져 있다. 같은 날 iOS 앱·단위도 만들어 넣었다 (마찬가지로 스토어 미등록·파트너 입찰 꺼짐). 값을 다시 비우면 §3-2 규칙대로 그 플랫폼 출시 빌드에는 SDK가 들어가지 않고 "광고 없음"이 된다 (테스트로 확인).
+
+> 2026-11-07 바뀜 2 (안드로이드 AdMob 앱 바꿈, 1.0.3 코드 11): 옛 안드로이드 앱 `~6171455353`(단위 `/1749080332`)은 "광고 게재 제한됨"이었다 — 스토어 미등록이라 app-ads.txt 확인을 못 받는다. 그런데 Play 등록정보는 이미 같은 계정의 다른 AdMob 앱 `~4427808433`("팹팹 디펜스: 협동 디펜스", 게시 뒤 AdMob이 저절로 만든 것)에 연결돼 있고, 등록정보 하나는 AdMob 앱 하나에만 연결된다. 그래서 옛 앱을 연결하지 않고 `~4427808433`에 보상형 단위 `/1973035488`(이름 `rewarded`, 리워드 1 "Reward", 서버 측 확인 URL 같은 주소 — 확인 통과, 게재빈도·최소 eCPM 기본)을 새로 만들어 안드로이드 출시 id를 바꿨다. 1.0.2 이하 앱은 옛 단위를 계속 쓰므로 서버 `ADS_SSV_AD_UNITS`에 옛 단위도 남긴다 (§11-3). iOS는 그대로 (11/07 App Store 연결).
 
 어느 빌드가 어느 id를 쓰나:
 
@@ -316,7 +318,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 3. **id 넣기** (`01_src/client/project.godot` `[fabdefense]`):
    - 안드로이드 `ads/android_app_id`·`ads/android_rewarded` — **끝남**
    - iOS `ads/ios_app_id`·`ads/ios_rewarded` — **끝남**
-   - 서버 `prod.env`: `ADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1749080332,ca-app-pub-8624014654298499/3417385227` (`prod.env.example`에 넣어 둠, 지금은 `ADS_SSV_MODE=log`)
+   - 서버 `prod.env`: `ADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1973035488,ca-app-pub-8624014654298499/1749080332,ca-app-pub-8624014654298499/3417385227` (안드로이드 1.0.3~·안드로이드 ~1.0.2·iOS, `prod.env.example`에 넣어 둠, 지금은 `ADS_SSV_MODE=log` — enforce 때 옛 안드로이드 단위는 옛 앱이 거의 없어지면 뺀다)
 4. **결제·세금**: AdMob "결제" → 지급 정보·세금 정보(미국 세금 W-8BEN 등), 지급 기준액.
 5. **app-ads.txt**: 게시자 id `pub-8624014654298499`를 `01_src/store/app-ads.txt`에 넣어 둠 → `https://factoryjamgames.com/app-ads.txt`로 올림 — **끝남** (2026-10-03: 처리방침 사이트(GitHub Pages)를 이 도메인으로 옮김, `publish_site.sh`가 CNAME·app-ads.txt를 넣음, Cloudflare 루트 A 4개 + `www` CNAME, 모두 DNS only — `www`가 없으면 GitHub 인증서가 안 나온다) → 두 스토어의 개발자 웹사이트를 `https://factoryjamgames.com`으로 (남음).
 6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 기본 언어 영어 — GDPR 메시지는 유럽 언어만 고를 수 있다, 처리방침 `https://factoryjamgames.com/privacy/`, 동의/동의 안 함/옵션 관리, "동의 안 함" 모든 나라), 게시 — **끝남** (2026-10-03). (미국 주 법·IDFA 설명 메시지는 만들지 않음.)

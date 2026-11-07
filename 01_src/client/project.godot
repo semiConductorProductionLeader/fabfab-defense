@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="FabFab Defense"
-config/version="1.0.2"
+config/version="1.0.3"
 run/main_scene="res://scenes/Main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Realtime Defense"
@@ -40,8 +40,8 @@ enabled=PackedStringArray("res://addons/fab_ads/plugin.cfg", "res://addons/fab_b
 
 [fabdefense]
 
-ads/android_app_id="ca-app-pub-8624014654298499~6171455353"
-ads/android_rewarded="ca-app-pub-8624014654298499/1749080332"
+ads/android_app_id="ca-app-pub-8624014654298499~4427808433"
+ads/android_rewarded="ca-app-pub-8624014654298499/1973035488"
 ads/ios_app_id="ca-app-pub-8624014654298499~2295875244"
 ads/ios_rewarded="ca-app-pub-8624014654298499/3417385227"
 network/server_url=""
