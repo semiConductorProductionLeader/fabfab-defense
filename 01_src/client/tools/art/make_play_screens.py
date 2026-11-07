@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Play 스토어 꾸민 스크린샷 (구현사항 331): 게임 화면 + 위 큰 글 + 마스코트 말풍선.
 
-  python3 tools/art/make_play_screens.py [--lang ko,en,ja] [--shots coop,boss,slot,unit,modes]
-  → 01_src/store/screens_play/<lang>/NN_<shot>.png (1080×1920 RGB)
+  python3 tools/art/make_play_screens.py [--lang ko,en,ja] [--shots coop,boss,slot,unit,modes] [--device play|iphone]
+  → play:   01_src/store/screens_play/<lang>/NN_<shot>.png (1080×1920 RGB)
+    iphone: 01_src/store/screens_ios/iphone_deco/<lang>/NN_<shot>.png (1242×2688 RGB, 331 §8 — 폭 1080으로 짜서 키운다)
 
 - 게임 화면 원본: 01_src/store/screens_play/raw/<lang>/<shot>.png (331 §3에 찍는 법).
 - 마스코트: 01_src/store/screens_play/art/*.png (PixelLab, 아이콘 엠블럼 실리콘·구리 콤비).
@@ -22,7 +23,8 @@ PLAY = os.path.join(STORE, "screens_play")
 SPR = os.path.join(ROOT, "assets", "sprites")
 FONTS = os.path.join(ROOT, "assets", "fonts")
 
-W, H = 1080, 1920
+W, H = 1080, 1920  # H는 --device에 따라 바뀐다 (아이폰은 늘어난 높이를 게임 화면 틀이 가져간다)
+DEVICES = {"play": ((1080, 1920), PLAY), "iphone": ((1242, 2688), os.path.join(STORE, "screens_ios", "iphone_deco"))}
 NAVY = (20, 33, 61)
 WHITE = (255, 255, 255)
 YELLOW = (255, 216, 77)
@@ -39,9 +41,9 @@ LAYOUT = {
              "bubble": (720, 1720, "left"), "boss": True},
     "slot": {"crop": (0, 0, 1080, 1360), "mascot": ("copper_chip", 860, 1902, True),
              "bubble": (390, 1745, "right"), "chain": ["silicon", "transistor", "cpu", "gaming_pc"]},
-    "unit": {"crop": (0, 350, 1080, 1710), "mascot": ("silicon_point", 210, 1902, False),
+    "unit": {"crop": (0, 350, 1080, 1710), "top": 125, "mascot": ("silicon_point", 210, 1902, False),
              "bubble": (700, 1720, "left")},
-    "modes": {"crop": (0, 360, 1080, 1720), "mascot": ("copper_cheer", 870, 1902, False),
+    "modes": {"crop": (0, 360, 1080, 1720), "top": 125, "mascot": ("copper_cheer", 870, 1902, False),
               "bubble": (380, 1720, "right")},
 }
 GRADE_OF = {"silicon": ("common", (170, 180, 196)), "transistor": ("rare", (84, 156, 240)),
@@ -67,7 +69,9 @@ def nearest(im, k):
 
 def background():
     t = os.path.join(SPR, "bg", "title")
-    bg = nearest(Image.open(os.path.join(t, "sky.png")).convert("RGBA"), 3)
+    sky = nearest(Image.open(os.path.join(t, "sky.png")).convert("RGBA"), 3)
+    bg = Image.new("RGBA", (W, H), sky.getpixel((0, sky.height - 1)))  # 하늘 아래는 한 색 — 높이가 늘면 그 색으로 채운다
+    bg.paste(sky, (0, 0))
     # 햇살: 위 가운데에서 퍼지는 옅은 빛줄기 (글 뒤를 밝게)
     rays = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(rays)
@@ -84,7 +88,7 @@ def background():
     for name, x, y in [("cloud_1", -60, 250), ("cloud_4", 820, 140), ("cloud_2", 760, 1480),
                        ("cloud_5", -90, 1300), ("cloud_0", 40, 40)]:
         c = nearest(Image.open(os.path.join(t, name + ".png")).convert("RGBA"), 3)
-        bg.alpha_composite(c, (x, y))
+        bg.alpha_composite(c, (x, y + (H - 1920 if y > 1000 else 0)))
     return bg
 
 
@@ -228,13 +232,23 @@ def mascot(img, name, fx, fy, flip, scale=MASCOT_SCALE):
 
 # ---------- 한 장 ----------
 
+def taller(lay, raw_h, extra):
+    """늘어난 틀 높이만큼 원본을 더 자른다: 아래로 먼저, 모자라면 위로 (장마다 정한 위끝까지)."""
+    x0, y0, x1, y1 = lay["crop"]
+    want = y1 - y0 + round(extra * (x1 - x0) / FRAME_MAX[0])
+    y1 = min(raw_h, y0 + want)
+    y0 = max(lay.get("top", 0), min(y0, y1 - want))
+    return (x0, y0, x1, y1)
+
+
 def compose(lang, cap, shot):
     lay = LAYOUT[shot]
     text = cap["shots"][shot]
+    extra = H - 1920
     img = background()
     title(img, cap, text["title"])
     raw = Image.open(os.path.join(PLAY, "raw", lang, shot + ".png")).convert("RGB")
-    fr = framed(raw, lay["crop"])
+    fr = framed(raw, taller(lay, raw.height, extra), (FRAME_MAX[0], FRAME_MAX[1] + extra))
     fx = (W - fr.width) // 2
     img.alpha_composite(fr, (fx, FRAME_Y))
     box = (fx, FRAME_Y, fx + fr.width, FRAME_Y + fr.height)
@@ -243,10 +257,11 @@ def compose(lang, cap, shot):
     if lay.get("chain"):
         chain_art(img, lay["chain"], box[3] - 70)
     for sx, sy, s in [(70, 470, 7), (1012, 860, 6), (60, 1180, 5), (1020, 1300, 7)]:
-        sparkle(img, sx, sy, s)
+        sparkle(img, sx, round(sy * H / 1920), s)
     name, mx, my, flip = lay["mascot"]
-    ml, mr = mascot(img, name, mx, my, flip)
+    ml, mr = mascot(img, name, mx, my + extra, flip)
     bx, by, tail = lay["bubble"]
+    by += extra
     # 말풍선은 마스코트 옆 빈 곳에만 (꼬리 쪽이 마스코트)
     area = (mr + 24, W - 30) if tail == "left" else (30, ml - 24)
     bubble(img, cap, text["say"], bx, by, tail, area)
@@ -258,13 +273,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", default="ko,en,ja")
     ap.add_argument("--shots", default=",".join(ORDER))
+    ap.add_argument("--device", default="play", choices=sorted(DEVICES))
     a = ap.parse_args()
+    global H
+    size, root = DEVICES[a.device]
+    H = round(size[1] * W / size[0])
     caps = json.load(open(os.path.join(PLAY, "captions.json"), encoding="utf-8"))
     for lang in a.lang.split(","):
-        os.makedirs(os.path.join(PLAY, lang), exist_ok=True)
+        os.makedirs(os.path.join(root, lang), exist_ok=True)
         for shot in a.shots.split(","):
-            out = os.path.join(PLAY, lang, "%02d_%s.png" % (ORDER.index(shot) + 1, shot))
-            compose(lang, caps[lang], shot).save(out, optimize=True)
+            out = os.path.join(root, lang, "%02d_%s.png" % (ORDER.index(shot) + 1, shot))
+            img = compose(lang, caps[lang], shot)
+            if img.size != size:
+                img = img.resize(size, Image.LANCZOS)
+            img.save(out, optimize=True)
             print(os.path.relpath(out, os.path.dirname(STORE)))
 
 
