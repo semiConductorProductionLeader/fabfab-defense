@@ -160,9 +160,9 @@ def bubble(img, cap, text, cx, cy, tail, area):
 
 # ---------- 게임 화면 틀 ----------
 
-def framed(raw, crop):
+def framed(raw, crop, frame_max=FRAME_MAX):
     shot = raw.crop(crop)
-    k = min(FRAME_MAX[0] / shot.width, FRAME_MAX[1] / shot.height)
+    k = min(frame_max[0] / shot.width, frame_max[1] / shot.height)
     shot = shot.resize((round(shot.width * k), round(shot.height * k)), Image.LANCZOS)
     ring, edge, rad = 9, 11, 34
     fw, fh = shot.width + (ring + edge) * 2, shot.height + (ring + edge) * 2
@@ -213,12 +213,12 @@ def chain_art(img, units, cy):
     img.alpha_composite(lay)
 
 
-def mascot(img, name, fx, fy, flip):
+def mascot(img, name, fx, fy, flip, scale=MASCOT_SCALE):
     art = Image.open(os.path.join(PLAY, "art", name + ".png")).convert("RGBA")
     art = art.crop(art.getbbox())
     if flip:
         art = art.transpose(Image.FLIP_LEFT_RIGHT)
-    art = nearest(art, MASCOT_SCALE)
+    art = nearest(art, scale)
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(sh).ellipse((fx - art.width * 0.38, fy - 26, fx + art.width * 0.38, fy + 10), fill=NAVY + (90,))
     img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6)))
