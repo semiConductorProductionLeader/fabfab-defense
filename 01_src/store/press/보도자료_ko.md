@@ -2,7 +2,7 @@
 
 > 보낼 때: 아래 "제보 메일" 본문에 이 보도자료를 붙이고, 그림은 첨부 대신 프레스킷 주소로 (메일이 무거우면 걸러진다).
 > 프레스킷: https://factoryjamgames.com/press/ (그림 전부 ZIP: https://factoryjamgames.com/img/presskit.zip)
-> 보낼 날: 안드로이드가 열린 다음 날(10/16) 오전. 2026-10-15 안드로이드 먼저 출시(iOS는 애플 심사 대기) — 글을 그에 맞췄다. iOS가 열리면 [출시 정보]의 App Store 줄에 주소를 넣는다.
+> 보낼 날: 안드로이드가 열린 다음 날(10/16) 오전. 2026-10-15 안드로이드 먼저 출시(iOS는 애플 심사 대기) — 글을 그에 맞췄다. iOS는 2026-11-07에 열려 [출시 정보]의 출시일·App Store 줄을 고쳤다 (본문 첫 문단은 10/16에 보낸 그대로 둔다).
 > 숫자 근거: 유닛 34종·조합 22가지는 `client/data/units.json`·`recipes.json`. 바뀌면 고친다.
 
 ---
@@ -28,13 +28,13 @@
 - 게임명: 팹팹 디펜스 (FabFab Defense)
 - 장르: 실시간 협동 타워 디펜스 (온라인 2인 협동, 혼자 플레이)
 - 플랫폼: iOS (iPhone·iPad), Android
-- 출시일: 2026년 10월 15일 (Android), iOS 곧 출시
+- 출시일: 2026년 10월 15일 (Android), 2026년 11월 7일 (iOS)
 - 가격: 무료 (인앱 결제, 선택형 보상 광고)
 - 지원 언어: 한국어, 영어, 일본어
 - 개발·서비스: 팩토리잼 (1인 개발, 인천)
 - 홈페이지: https://factoryjamgames.com
 - 프레스킷 (로고·스크린샷): https://factoryjamgames.com/press/
-- App Store: 곧 출시 (심사 중)
+- App Store: https://apps.apple.com/app/id6816638757
 - Google Play: https://play.google.com/store/apps/details?id=com.factoryjam.fabfabdefense
 - 문의: rlaxodn5235@gmail.com
 
