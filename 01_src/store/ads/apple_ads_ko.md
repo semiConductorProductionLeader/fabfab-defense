@@ -14,7 +14,7 @@
 - 지금 버전(1.0.2)의 스크린샷은 새 버전 심사 없이 못 바꾼다. 그래서 꾸민 다섯 장(`screens_ios/iphone_deco/ko/`, 331 §8)을 **맞춤 제품 페이지**로 따로 심사받아 광고에 쓴다.
 - 광고에는 스크린샷이 그대로 나온다. 다섯 장 모두 오른쪽 위에 "확률형 아이템 포함"이 있어 광고 표시가 된다.
 
-## 맞춤 제품 페이지 (App Store Connect — Claude가 API로 만든다, 심사 내기 전에 개발자에게 묻는다)
+## 맞춤 제품 페이지 (App Store Connect — Claude가 API로 만든다, 심사 내기 전에 개발자에게 묻는다 → 11/09 개발자 OK)
 | 칸 | 값 |
 |---|---|
 | 이름 | `KR_ads_deco_1107` (밖에 안 보인다) |
@@ -23,6 +23,10 @@
 | 프로모션 텍스트 | 혼자 바로 시작, 친구와는 실시간 협동! 광석 친구들을 슬롯으로 뽑고 조합해 전설까지 키워요. 10웨이브마다 보스, 50웨이브에 도전! 확률형 아이템 포함 |
 
 - 앱 바이너리 없이 이 페이지만 심사받는다. 통과하면 광고 만들 때 "광고 변형"에서 고른다.
+- **2026-11-09 만들어 심사에 냄** (API, 심사 제출 `dc3f1cba…` → WAITING_FOR_REVIEW). 페이지 id `09ba61a6-bee0-472c-8b4f-ef2e2a2bd76c`, 주소 `https://apps.apple.com/app/id6816638757?ppid=09ba61a6-bee0-472c-8b4f-ef2e2a2bd76c`.
+  - API는 앱의 기본 언어(en-US) 현지화를 꼭 달라고 한다 → en-US(영어 꾸민 스크린샷 `iphone_deco/en/` + 영어 프로모션 텍스트)와 ko 두 언어로 만듦.
+  - 아이패드 스크린샷은 지금 스토어 것을 그대로 (en-US는 1.0.2 버전에서 복사, ko는 1.0.2 ko 아이패드 다섯 장을 내려받아 다시 올림). 광고는 아이폰만이라 보이지 않는다.
+  - en-US 프로모션 텍스트: Play solo now, or team up with a friend in real-time co-op! Draw ore buddies and combine them into legends. A boss every 10 waves, up to wave 50! Includes random items
 
 ## 캠페인 설정
 | 칸 | 값 |
