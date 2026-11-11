@@ -7,8 +7,8 @@
     "entries": [
       {
         "enemy": "basic",
-        "count": 60,
-        "interval_ms": 966,
+        "count": 30,
+        "interval_ms": 1932,
         "delay_ms": 0
       }
     ]
@@ -21,15 +21,15 @@
     "entries": [
       {
         "enemy": "basic",
-        "count": 40,
-        "interval_ms": 1425,
+        "count": 20,
+        "interval_ms": 2850,
         "delay_ms": 0
       },
       {
         "enemy": "fast",
-        "count": 20,
-        "interval_ms": 2850,
-        "delay_ms": 2850
+        "count": 10,
+        "interval_ms": 5700,
+        "delay_ms": 5700
       }
     ]
   },

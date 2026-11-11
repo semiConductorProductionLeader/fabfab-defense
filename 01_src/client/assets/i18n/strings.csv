@@ -330,6 +330,8 @@ RESULT_ROW_KILLS,처치,Kills,撃破
 RESULT_ROW_FAST,빠른 보스 처치,Fast boss kills,ボス速攻撃破
 GUIDE_SLOT,코인으로 슬롯을 돌려 유닛을 뽑아요!,Spin the slot with coins to get a unit!,コインでスロットを回してユニットをゲット！
 GUIDE_PLACE,보관함의 유닛을 끌어서 내 구역 빈 칸에 놓아요,Drag a unit from your storage onto an empty tile in your zone,保管箱のユニットを自分のエリアの空きマスへドラッグ
+COACH_PLACE,길 바로 옆 칸에 놓아야 적을 공격해요!,Units only attack from tiles next to the path!,道のすぐ横のマスに置くと敵を攻撃するよ！
+COACH_MOVE,여기서는 적에게 닿지 않아요! 길 옆 칸으로 옮겨요,Enemies are out of reach here! Move it next to the path,ここからは敵に届かない！道の横のマスへ動かそう
 GUIDE_MORE,조합하려면 재료 3개가 필요해요! 슬롯을 더 돌려요,Combining needs 3 ingredients! Spin the slot again,合成には素材が3つ必要！スロットをもっと回そう
 GUIDE_PICK,셋 중 하나를 골라 보관함에 넣어요,Pick one of the three for your storage,3つから1つ選んで保管箱へ
 GUIDE_COMBINE_TAP,조합 버튼을 눌러요!,Tap Combine!,合成ボタンを押そう！

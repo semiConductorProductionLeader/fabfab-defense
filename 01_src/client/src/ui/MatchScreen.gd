@@ -81,6 +81,8 @@ var confirm: ConfirmOverlay
 ## 첫 판 안내 (구현사항 89). ctx가 있고 안내를 다 보지 않았을 때만 guide가 있다
 var guide: MatchGuide
 var guide_view: GuideView
+## 혼자 하기 도우미 (구현사항 333). 89 안내가 없는 혼자 판에서 coach_done 전에만 있다
+var coach: SoloCoach
 ## 협동 튜토리얼 판 (구현사항 93). App이 start 전에 켠다
 var tutorial := false
 ## 튜토리얼이 끝나 판을 멈췄다 (완료 창)
@@ -285,6 +287,9 @@ func _begin(transport: Transport, local_player: int) -> void:
 		# 튜토리얼 전이면 판 안내 없음: 끝내거나 건너뛰면 튜토리얼 보상을 모르고 잃는다 (95 최종 리뷰 I1)
 		var show: bool = ctx != null and not gs.get("guide_done", false) and not ctx.needs_tutorial()
 		guide = MatchGuide.new(gs.get("guide_steps", [])) if show else null
+	# 혼자 하기 도우미 (333 §2): 혼자 판에서 5웨이브에 한 번 닿을 때까지
+	var coach_on: bool = guide == null and ctx != null and session.recording.config.solo and not gs.get("coach_done", false)
+	coach = SoloCoach.new() if coach_on else null
 	_refresh()
 
 
@@ -1294,6 +1299,9 @@ func _on_emote() -> void:
 ## 팝업이 열려 있으면 규칙은 멈추고(보인 시간을 세지 않는다), 슬롯 고르기·조합·강화 팝업이면
 ## 팝업 위에서 누를 곳을 가리킨다 (101 §2)
 func _update_guide(delta: float) -> void:
+	if guide == null and coach != null:
+		_update_coach(delta)
+		return
 	if guide == null:
 		guide_view.hide_step()
 		overlay_root.move_child(guide_view, 0)
@@ -1401,6 +1409,9 @@ func _save_guide() -> void:
 
 
 func _on_guide_skip() -> void:
+	if guide == null and coach != null:
+		_finish_coach()
+		return
 	if guide == null:
 		return
 	if tutorial:
@@ -1409,6 +1420,58 @@ func _on_guide_skip() -> void:
 	guide.skip_all()
 	_save_guide()
 	guide_view.hide_step()
+
+
+# ── 혼자 하기 도우미 (구현사항 333) ──────────────────────────
+
+## 팝업이 열려 있으면 숨긴다. 혼자 판에서 5웨이브에 닿으면 끝 (333 §2)
+func _update_coach(delta: float) -> void:
+	overlay_root.move_child(guide_view, 0)
+	var st := session.sim.state
+	if st.wave.number >= SoloCoach.DONE_WAVE:
+		_finish_coach()
+		return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			guide_view.hide_step()
+			return
+	var h := coach.update(st, session.sim.defs, active_zone, delta)
+	if h.is_empty():
+		guide_view.hide_step()
+		return
+	var target: Rect2
+	var drop := Rect2()
+	match h["id"]:
+		"slot":
+			target = _local_rect(action_bar.slot_button)
+		"place":
+			target = bench_bar.slot_rect(h["bench"])
+			drop = _tile_rect(h["to"])
+		_:
+			target = _tile_rect(h["from_tile"])
+			drop = _tile_rect(h["to"])
+	guide_view.set_fill(true)
+	guide_view.skip_button.visible = true
+	guide_view.show_step(tr("GUIDE_SLOT" if h["id"] == "slot" else "COACH_" + str(h["id"]).to_upper()), target, guide_bottom_limit(target))
+	if drop.has_area() and not _dragging:
+		guide_view.show_drag(target.get_center(), drop)
+	else:
+		guide_view.hide_drag()
+	guide_view.advance(delta)
+
+
+## 도우미 끝 (5웨이브 또는 건너뛰기): 기기 값 coach_done
+func _finish_coach() -> void:
+	coach = null
+	guide_view.hide_step()
+	ctx.profile.settings["coach_done"] = true
+	ctx.save()
+
+
+## 판 칸 사각형 (이 화면 좌표)
+func _tile_rect(t: int) -> Rect2:
+	var half := Vector2(ViewTransform.TILE_W, vt.tile_h) / 2.0
+	return Rect2(vt.tile_center_px(t) - half, half * 2.0)
 
 
 ## 보관함 아래 버튼을 가리킬 때 말풍선은 보관함 칸 위에서 멈춘다 (최종 리뷰 I1)
@@ -1477,8 +1540,7 @@ func _drag_drop_rect() -> Rect2:
 			best_c = c
 	if best == -1:
 		return Rect2()
-	var half := Vector2(ViewTransform.TILE_W, vt.tile_h) / 2.0
-	return Rect2(best_c - half, half * 2.0)
+	return _tile_rect(best)
 
 
 # ── 협동 튜토리얼 (구현사항 93) ──────────────────────────────

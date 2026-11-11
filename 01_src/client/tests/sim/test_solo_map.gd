@@ -74,7 +74,7 @@ func test_solo_wave_spawns_same_count_as_coop_all_on_loop_0() -> void:
 		for ev in c.state.events:
 			if ev["type"] == SimConst.Ev.ENEMY_SPAWNED and c.state.wave.number == 1:
 				c_count += 1
-	assert_eq(c_count, 120)
+	assert_eq(c_count, 2 * int(c.defs.waves[0].entries[0]["count"]), "두 루프에 1웨이브 수만큼씩")
 	assert_eq(s_count, c_count)
 
 
@@ -86,7 +86,7 @@ func test_solo_second_stream_is_half_interval_later() -> void:
 	var times := []
 	for row in s.state.wave.schedule:
 		times.append(row[0])
-	assert_eq(times.size(), 120)
+	assert_eq(times.size(), 2 * int(e["count"]))
 	assert_eq(times.slice(0, 4), [0, half, e["interval_ticks"], e["interval_ticks"] + half])
 
 

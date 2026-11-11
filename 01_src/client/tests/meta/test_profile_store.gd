@@ -141,6 +141,17 @@ func test_guide_settings_round_trip() -> void:
 	assert_eq(r.settings["guide_steps"], ["place"], "글자만")
 
 
+## 333 §2: 혼자 하기 도우미 끝 표시 왕복, 옛 저장·틀린 값은 안 끝남
+func test_coach_done_round_trip() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.settings["coach_done"], false)
+	p.settings["coach_done"] = true
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.settings["coach_done"], true)
+	assert_eq(Profile.from_dict({"settings": {}}, meta).settings["coach_done"], false, "옛 저장")
+	assert_eq(Profile.from_dict({"settings": {"coach_done": "yes"}}, meta).settings["coach_done"], false)
+
+
 ## 274 §1: 처음 이름 정하기 창을 본 표시 왕복, 옛 저장·틀린 값은 안 봄
 func test_nick_intro_done_round_trip() -> void:
 	var p := Profile.new_from(meta)

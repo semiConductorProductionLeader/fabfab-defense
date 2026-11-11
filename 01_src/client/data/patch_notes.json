@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.4",
+      "date": "2026-11-12",
+      "lines": {
+        "ko": [
+          "혼자 하기 판에서 유닛을 놓을 칸을 알려 드려요.",
+          "1·2웨이브 적 수를 줄였어요."
+        ],
+        "en": [
+          "Solo matches now show where to place your units.",
+          "Fewer enemies in waves 1 and 2."
+        ],
+        "ja": [
+          "ソロプレイでユニットを置くマスを案内します。",
+          "ウェーブ1・2の敵の数を減らしました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.3",
       "date": "2026-11-08",
       "lines": {

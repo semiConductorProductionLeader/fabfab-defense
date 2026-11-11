@@ -173,3 +173,76 @@ func test_skip_never_over_bench_or_tiles() -> void:
 			for r in blocked:
 				assert_false(skip.intersects(r), "%s %d: 건너뛰기 %s ↔ %s" % [id, k, skip, r])
 			assert_false(v.bubble.get_global_rect().intersects(target), "%s 말풍선이 대상을 가리지 않음" % id)
+
+
+# ── 혼자 하기 도우미 (구현사항 333) ──────────────────────────
+
+func _coach(coach_done := false) -> MatchScreen:
+	app = _app()
+	app.ctx.profile.settings["guide_done"] = true
+	app.ctx.profile.settings["coach_done"] = coach_done
+	app.ctx.profile.tutorial_rewarded = true
+	(app.current as TitleScreen).tap()
+	(app.current as LobbyScreen).battle_tab.solo_button.pressed.emit()
+	var s := app.current as MatchScreen
+	s.step(0.05)
+	return s
+
+
+func test_coach_after_guide_in_solo() -> void:
+	var s := _coach()
+	assert_null(s.guide)
+	assert_not_null(s.coach)
+	assert_false(s.guide_view.visible, "처음 2초는 기다림")
+	for i in 45:
+		s.step(0.05)
+	assert_true(s.guide_view.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"))
+	assert_true(_screen_rect(s.guide_view.glow).encloses(_screen_rect(s.action_bar.slot_button)))
+
+
+func test_coach_place_drags_to_tile() -> void:
+	var s := _coach()
+	TestSim.give(s.session.sim, 0, "silicon")
+	for i in 45:
+		s.step(0.05)
+	var v := s.guide_view
+	assert_eq(v.label.text, tr("COACH_PLACE"))
+	assert_true(v.drag_glow.visible, "놓을 칸 빛")
+	var to: int = SoloCoach.hint(s.session.sim.state, s.session.sim.defs, 0).get("to", -1)
+	assert_true(v.drag_glow.get_global_rect().has_point(s._tile_rect(to).get_center()), "길 옆 칸")
+	assert_false(v.bubble.get_global_rect().intersects(v.drag_glow.get_global_rect()), "말풍선이 놓을 칸을 가리지 않음")
+
+
+func test_coach_hidden_while_popup_open() -> void:
+	var s := _coach()
+	for i in 45:
+		s.step(0.05)
+	assert_true(s.guide_view.visible)
+	s.action_bar.slot_button.pressed.emit()
+	s.step(0.05)
+	assert_false(s.guide_view.visible)
+
+
+func test_coach_ends_at_wave_5_and_saves() -> void:
+	var s := _coach()
+	s.session.sim.state.wave.number = SoloCoach.DONE_WAVE
+	s.step(0.05)
+	assert_null(s.coach)
+	assert_false(s.guide_view.visible)
+	assert_true(_saved().settings["coach_done"])
+
+
+func test_coach_skip_saves_done() -> void:
+	var s := _coach()
+	for i in 45:
+		s.step(0.05)
+	s.guide_view.skip_pressed.emit()
+	assert_null(s.coach)
+	assert_false(s.guide_view.visible)
+	assert_true(_saved().settings["coach_done"])
+
+
+func test_no_coach_when_done() -> void:
+	var s := _coach(true)
+	assert_null(s.coach)

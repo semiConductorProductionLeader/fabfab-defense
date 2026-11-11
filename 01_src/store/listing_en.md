@@ -43,6 +43,7 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-Version 1.0.3
-• Fixed reward ads often failing to show
+Version 1.0.4
+• Solo matches now show where to place your units
+• Fewer enemies in waves 1 and 2
 • Send bugs and feedback to rlaxodn5235@gmail.com
