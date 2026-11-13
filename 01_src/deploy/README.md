@@ -343,7 +343,7 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
 3. n2 → n3 복사 (화면에 안 띄움, 파이프): `.env`·`backup.env`·`~/.docker/config.json`(GHCR 읽기 로그인)·`secrets/`(`sudo -n tar`). n3 `.env`: `NODE_ID=n3`, `NODE_BIND=<n3 사설 IP>`, **`SERVER_MEM_LIMIT` 줄 지움** (2GB 기본 1200m).
 4. `NODES="n3=<n3> n2=<n2>" … rollout.sh gateway` → `… IMAGE=<지금 운영 이미지> rollout.sh nodes n3` (n2는 그대로; 백업 cron이 n3에 생긴다).
 5. n2: `crontab`의 `# fab-backup` 줄·`backup.env`의 `BACKUP_SCHEDULE` 지움 → `./drain.sh POST` → `GET`이 모두 0 → `NODES="n3=<n3>" … rollout.sh gateway` → `docker compose stop server`.
-6. GitHub 비밀값 `DEPLOY_NODES="n3=<n3>"`, `DEPLOY_KNOWN_HOSTS` = 게이트웨이 줄 + n3 줄 (`gh secret set … --env production < 파일`). 며칠 지켜본 뒤 n2 인스턴스를 지운다 (개발자 확인).
+6. GitHub 비밀값 `DEPLOY_NODES="n3=<n3>"`, `DEPLOY_KNOWN_HOSTS` = 게이트웨이 줄 + n3 줄 (`gh secret set … --env production < 파일`). n2 인스턴스를 지운다 (개발자 확인 — 2026-11-13 같은 밤 지움). 맥 `~/.ssh/fab_config`·`fab_known_hosts`에서 n2 줄도 지운다.
 
 ## 10. 판 버전 (`ECON_ACCEPTED_VERSIONS`, 289 §1-2)
 
