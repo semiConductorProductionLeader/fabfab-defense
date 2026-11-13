@@ -14,7 +14,7 @@
 - 노드가 하나일 때도 같은 구성이다 (그때 게이트웨이의 헬스 체크는 `/healthz` — 드레인 중에도 메타·재접속은 받고 새 판만 `DRAINING`).
 - 238의 한 대 구성(`compose.prod.yaml`·`Caddyfile`·`local_check.sh`·`upload.sh`)은 남아 있다 — 이미지·재생 확인용. 운영은 아래.
 
-> **지금 (2026-10-09):** `fab-gateway` + 노드 **`fab-n2`(4GB) 하나** + 관리형 PostgreSQL 17 `fab-db`. §8·§9를 마쳐 `fab-n1`은 지웠다 (마지막 스냅샷 `fab-n1-final-20261009`, 옛 컨테이너 DB 덤프는 맥 `~/.config/fabfab/n1-old-container-db-20261009.dump`). 아래 보기의 `fab-n1`은 **노드 하나를 뜻하는 이름**이다 — 지금은 `fab-n2`로 읽는다 (`admin.sh` 기본 `ADMIN_HOST`도 `fab-n2`).
+> **지금 (2026-11-13):** `fab-gateway` + 노드 **`fab-n3`(2GB) 하나** + 관리형 PostgreSQL 17 `fab-db`. 334 2단계로 `fab-n2`(4GB)에서 갈아탔다 (§9-1). 그 전(2026-10-09)에 §8·§9를 마쳐 `fab-n1`은 지웠다 (마지막 스냅샷 `fab-n1-final-20261009`, 옛 컨테이너 DB 덤프는 맥 `~/.config/fabfab/n1-old-container-db-20261009.dump`). 아래 보기의 `fab-n1`은 **노드 하나를 뜻하는 이름**이다 — 지금은 `fab-n3`로 읽는다 (`admin.sh` 기본 `ADMIN_HOST`·`db_tunnel.sh` 기본 `NODE_HOST`도 `fab-n3`).
 > **알람 (2026-10-09):** Lightsail 알람 `fab-db-free-storage-low` — `fab-db` 여유 공간 8GB 미만이면 메일(`rlaxodn5235@gmail.com`, Lightsail 연락처). 보기: `aws --profile fab lightsail get-alarms`. 차면: 플레이 기록 보관(`TELEMETRY_RETENTION_DAYS`, 기본 90일)을 줄이거나 스냅샷 → 큰 DB 플랜으로 새로 만들기 (DB 용량은 그 자리에서 못 늘린다).
 
 > **⚠ 4GB 노드는 `.env`에 `SERVER_MEM_LIMIT=3200m`이 꼭 있어야 한다** (287 §5). 없으면 서버 컨테이너가 기본 1200m(2GB 노드 + DB 컨테이너 몫)에 묶여 4GB를 쓰지 못한다. 배포(`rollout.sh`)·`switch_db.sh`가 기계 메모리 ≥ 3.5GB인데 이 줄이 없으면 경고를 낸다.
@@ -159,7 +159,7 @@ ssh -F ~/.ssh/fab_config fab-n1 'cut -d= -f1 ~/fab/node/backup.env'    # 이름�
 ## 4. 노드 더하기 (수평 확장)
 1. 관리형 PostgreSQL로 바꾼다 (노드 둘부터, 1-3) — **§8** (`switch_db.sh`). 노드를 큰 것으로 바꾸는 것은 **§9**. (2026-10-09부터 운영은 관리형 + `NODE_ID=n2` — 노드 이름이 있는 모드라 매칭 대기표도 이미 DB다. 노드를 더해도 도는 코드 길은 같다.)
 2. 새 인스턴스 (지금 없는 이름, 예: `fab-n3`) → 1-4·1-5(키·호스트 키 줄 더함)·1-6 (`NODE_ID=n3`). `.env`·`secrets/`는 §9의 2처럼 있는 노드에서 `scp -3`·`tar`로 복사하고 `NODE_ID`·`NODE_BIND`만 고친다 (`SERVER_MEM_LIMIT` 줄 확인). **`backup.env`는 복사하지 않는다** — 백업은 한 노드만 (§1-8).
-   - **빠른 길 — 있는 노드의 스냅샷에서 만들기:** Docker·배포 키·`.env`·`secrets/`가 이미 있다. 출시 때 뜬 것: `fab-n2-launch-20261012` (콘솔 → 스냅샷 → 새 인스턴스 만들기, 서울·4GB, 방화벽 22만; CLI `AWS_PROFILE=fab aws lightsail create-instances-from-snapshot --instance-snapshot-name fab-n2-launch-20261012 --instance-names fab-n3 --availability-zone ap-northeast-2a --bundle-id medium_3_0`). 그 뒤 서버 코드가 많이 바뀌어도 상관없다 — 배포가 이미지를 새로 받는다. `.env`에 새 설정 줄이 생겼으면 그것만 맞춘다. 새 인스턴스에서 `NODE_ID`·`NODE_BIND`만 고치고, **`backup.env`를 지우고 `crontab -e`로 `# fab-backup` 줄도 지운다** (`secure_node.sh`는 `BACKUP_SCHEDULE`이 없으면 cron을 건드리지 않아 복제된 줄이 남는다). 호스트 키는 새 인스턴스에서 새로 받는다.
+   - **빠른 길 — 있는 노드의 스냅샷에서 만들기:** Docker·배포 키·`.env`·`secrets/`가 이미 있다. 출시 때 뜬 것: `fab-n2-launch-20261012` — **2026-11-13 지움 (334 1단계)**, 다시 쓰려면 지금 노드에서 새로 뜬다 (콘솔 → 스냅샷 → 새 인스턴스 만들기, 서울·4GB, 방화벽 22만; CLI `AWS_PROFILE=fab aws lightsail create-instances-from-snapshot --instance-snapshot-name fab-n2-launch-20261012 --instance-names fab-n3 --availability-zone ap-northeast-2a --bundle-id medium_3_0`). 그 뒤 서버 코드가 많이 바뀌어도 상관없다 — 배포가 이미지를 새로 받는다. `.env`에 새 설정 줄이 생겼으면 그것만 맞춘다. 새 인스턴스에서 `NODE_ID`·`NODE_BIND`만 고치고, **`backup.env`를 지우고 `crontab -e`로 `# fab-backup` 줄도 지운다** (`secure_node.sh`는 `BACKUP_SCHEDULE`이 없으면 cron을 건드리지 않아 복제된 줄이 남는다). 호스트 키는 새 인스턴스에서 새로 받는다.
 3. GitHub 비밀값 `DEPLOY_NODES`에 **새 노드를 맨 앞에** 더한다: `"n3=<n3 사설 IP> n2=<n2 사설 IP>"`. `DEPLOY_KNOWN_HOSTS`에 호스트 키 줄을 더한다.
    - 까닭: 배포는 목록 차례로 노드를 바꾸고, 바꾸는 노드는 판이 끝날 때까지(최대 약 55분) 드레인한다. 있는 노드가 앞이면 그동안 새 판을 받을 노드가 없다 (새 노드는 아직 안 켜짐 — 노드 하나일 때 배포와 같다). 새 노드가 앞이면 새 노드가 먼저 켜지고, 있는 노드를 비우는 동안 새 판은 새 노드로 간다.
 4. Actions → Deploy → Run workflow. 게이트웨이는 설정을 **다시 읽기만** 한다 (열린 판은 끊기지 않는다). 아직 안 켜진 노드는 게이트웨이 헬스 체크(`/readyz`)가 빼므로 그사이 연결은 있는 노드로 간다.
@@ -190,7 +190,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 - **운영자 페이지** (258, 맥에서): `01_src/deploy/admin.sh` → 브라우저에 우편 쓰기·확인·보내기·목록·지우기 페이지가 열린다 (지표 칸(262), 결제·환불 보기 칸 — 최근 회수·계정 결제(268), 보기만, 쿠폰(280)·앱 버전(291)·계정 진행(295) 탭). **Ctrl-C로 터널을 닫는다.**
   - 하는 일: `ssh -L 127.0.0.1:9080:127.0.0.1:8081 fab-n1`(터널) → 노드 `.env`의 `ADMIN_TOKEN`을 셸 변수로만 읽음(화면에 안 나온다) → `http://127.0.0.1:9080/admin/#t=…`를 연다 (페이지가 주소에서 토큰을 곧바로 지우고 이 탭에만 둔다).
   - 노드 관리 포트 `ADMIN_PORT`(기본 8081)는 노드 compose가 **그 기계 `127.0.0.1`에만** 공개한다 — 게이트웨이·인터넷에서는 닿지 않는다. `/admin/**`만 받고 토큰도 필요하다. 노드 `.env`에 `ADMIN_PORT`가 없어도 compose가 8081을 쓴다 (배포 한 번이면 켜진다).
-  - SSH 설정은 `~/.ssh/fab_config`의 `fab-n2`(지금 노드; 기본 `ADMIN_HOST`) (바꾸려면 `SSH_CONFIG`·`ADMIN_HOST`, 맥 쪽 포트 `LOCAL_PORT`, 노드 포트 `REMOTE_PORT`). 없으면 이렇게 만든다:
+  - SSH 설정은 `~/.ssh/fab_config`의 `fab-n3`(지금 노드; 기본 `ADMIN_HOST`) (바꾸려면 `SSH_CONFIG`·`ADMIN_HOST`, 맥 쪽 포트 `LOCAL_PORT`, 노드 포트 `REMOTE_PORT`). 없으면 이렇게 만든다:
     ```
     Host fab-gateway
       HostName <게이트웨이 고정 IP>
@@ -202,7 +202,7 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
       IdentityFile ~/.ssh/fab_deploy
       ProxyJump fab-gateway
     ```
-  - 노드가 여럿이어도 한 노드면 된다 (우편은 DB). 다른 노드로: `ADMIN_HOST=fab-n2`.
+  - 노드가 여럿이어도 한 노드면 된다 (우편은 DB). 다른 노드로: `ADMIN_HOST=fab-n<번호>`.
   - 개발 서버에서: `cd 01_src/server && ADMIN_TOKEN=$(openssl rand -hex 24) ADMIN_PORT=8081 ./gradlew bootRun` (32자 이상이어야 관리 포트가 열린다, 305 §6) 다음 `LOCAL=1 01_src/deploy/admin.sh` (토큰은 `ADMIN_TOKEN` 환경 변수나 `01_src/server/.env`).
   - **계정 진행 탭** (295 — 개발·시험 계정용): `admin.sh`로 연 페이지 → **계정 진행** 탭 → 계정 ID(앱 설정 화면의 계정 ID) "보기" → 요약(재화·등급 평균 레벨·전설·패스·권리·결제 수). **진행 초기화**(처음 상태 — 재화·카드·레벨·설비·패스 경험치·출석이 사라지고, 로그인 연결·닉네임·결제 기록·광고 건너뛰기·스타터 팩·이번 시즌 프리미엄·받은 우편·튜토리얼 보상 받음은 남는다) 또는 프리셋(무과금 7·30·60·120일, 과금 30·90일)을 골라 **프리셋 적용**. 확인 창에서 계정 ID를 다시 쳐야 단추가 켜진다. 되돌릴 수 없다 — 산 다이아도 사라지니 실제 유저 계정에는 쓰지 않는다. 앱이 켜져 있으면 바로 바뀐다 (다른 노드에 붙은 앱은 다음 요청에서). 서버 로그 `admin progress reset|preset account …`.
     - 프리셋 값 다시 만들기 (데이터·경제 점검이 바뀌면 — 클라이언트 테스트 `test_admin_presets`가 알려 준다): `cd 01_src/client && /Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s tools/gen_admin_presets.gd` → `01_src/server/src/main/resources/admin/presets.json`을 커밋하고 배포.
@@ -233,8 +233,8 @@ sudo ss -ltnp | grep 8081   # 관리 포트는 127.0.0.1:8081에만 (사설·공
 ### 7-3. 배포가 잘못됐을 때 되돌리기 (`node/rollback.sh`, 30초)
 노드에는 최근 서버 이미지가 남아 있다 (배포가 지우지 않는다). 노드 폴더에서:
 ```bash
-ssh -F ~/.ssh/fab_config fab-n2 'cd ~/fab/node && ./rollback.sh'      # 남은 이미지 목록 (* = 지금 것, 1 = 가장 최근)
-ssh -F ~/.ssh/fab_config fab-n2 'cd ~/fab/node && ./rollback.sh 2'    # 그 이미지로 서버만 다시 만든다 → readyz
+ssh -F ~/.ssh/fab_config fab-n3 'cd ~/fab/node && ./rollback.sh'      # 남은 이미지 목록 (* = 지금 것, 1 = 가장 최근)
+ssh -F ~/.ssh/fab_config fab-n3 'cd ~/fab/node && ./rollback.sh 2'    # 그 이미지로 서버만 다시 만든다 → readyz
 ```
 드레인 없이 바로 바꾼다 (잘못된 서버를 기다릴 이유가 없다 — 그 사이 판은 잃는다). 되돌린 뒤 **main을 고쳐 다시 배포**해야 한다 — 다음 배포가 잘못된 이미지를 다시 올린다. DB는 그대로다 (지금까지 배포는 표를 더하기만 하므로 옛 서버도 돈다. 표를 바꾸는 배포면 그 스펙의 되돌리기를 본다).
 배포는 지켜보는 사람이 있을 때 한다 (새벽 창이면 맥과 세션을 켜 두고 시각을 정해 한다) — 자동 배포 창은 두지 않는다 (2026-10-09 판단: 문제가 나도 되돌릴 사람이 없다).
@@ -335,6 +335,15 @@ nano .env      # 맨 끝에 세 줄 더함 (기존 DB_* 줄은 그대로 둔다)
    - 맥의 `~/.ssh/fab_config`에 `fab-n2`를 더하고 운영자 페이지는 `ADMIN_HOST=fab-n2 01_src/deploy/admin.sh` (또는 설정의 `fab-n1` 항목을 n2 IP로).
 6. **며칠 뒤:** n1의 `backups/`와 옛 컨테이너 DB 덤프(§8-5의 1)를 맥으로 받아 두고, n1 스냅샷 하나 → 인스턴스 `fab-n1` 지우기. CLI: `AWS_PROFILE=fab aws lightsail create-instance-snapshot --instance-name fab-n1 --instance-snapshot-name fab-n1-final-<날짜>` → `available`이 되면 `aws lightsail delete-instance --instance-name fab-n1` (고정 IP는 게이트웨이에만 있으니 남는 과금 없음). 2026-10-09에 했다.
 - 겹치는 동안(드레인 시간)도 317 뒤에는 노드 둘이 같은 상태를 본다 (계정 잠금은 DB 줄, 로그아웃·프로필은 `node_events`, 판 장부는 `match_book`). 다만 **317 전 이미지와 뒤 이미지가 섞인 동안**(처음 317을 올리는 배포의 드레인 시간)은 옛 노드가 DB 장부를 모르므로 250의 한계가 잠깐 있다 — 잃는 쓰기는 없다.
+
+### 9-1. 노드 4GB → 2GB (334 2단계 — 2026-11-13에 함, 멈춤 없이, 맥에서)
+§9의 거꾸로. 출시 스냅샷은 디스크(80GB)가 2GB 묶음(60GB)보다 커서 못 쓴다 — **새 인스턴스**로.
+1. `AWS_PROFILE=fab aws lightsail create-instances --instance-names fab-n3 --availability-zone ap-northeast-2a --blueprint-id ubuntu_24_04 --bundle-id small_3_0 --key-pair-name LightsailDefaultKeyPair` → `put-instance-public-ports --port-infos fromPort=22,toPort=22,protocol=tcp` (기본 방화벽은 80도 연다). 호스트 키는 `get-instance-access-details --protocol ssh`의 `hostKeys`(ed25519)로 맥 `~/.ssh/fab_known_hosts`에 — 처음 보는 키를 믿지 않아도 된다. `~/.ssh/fab_config`에 `fab-n3`.
+2. 기본 키(`~/.ssh/lightsail_default.pem`)로 한 번 들어가 `fab_deploy.pub`을 `authorized_keys`에 → §1-4 Docker.
+3. n2 → n3 복사 (화면에 안 띄움, 파이프): `.env`·`backup.env`·`~/.docker/config.json`(GHCR 읽기 로그인)·`secrets/`(`sudo -n tar`). n3 `.env`: `NODE_ID=n3`, `NODE_BIND=<n3 사설 IP>`, **`SERVER_MEM_LIMIT` 줄 지움** (2GB 기본 1200m).
+4. `NODES="n3=<n3> n2=<n2>" … rollout.sh gateway` → `… IMAGE=<지금 운영 이미지> rollout.sh nodes n3` (n2는 그대로; 백업 cron이 n3에 생긴다).
+5. n2: `crontab`의 `# fab-backup` 줄·`backup.env`의 `BACKUP_SCHEDULE` 지움 → `./drain.sh POST` → `GET`이 모두 0 → `NODES="n3=<n3>" … rollout.sh gateway` → `docker compose stop server`.
+6. GitHub 비밀값 `DEPLOY_NODES="n3=<n3>"`, `DEPLOY_KNOWN_HOSTS` = 게이트웨이 줄 + n3 줄 (`gh secret set … --env production < 파일`). 며칠 지켜본 뒤 n2 인스턴스를 지운다 (개발자 확인).
 
 ## 10. 판 버전 (`ECON_ACCEPTED_VERSIONS`, 289 §1-2)
 

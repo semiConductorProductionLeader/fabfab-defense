@@ -3,7 +3,7 @@
 #   01_src/deploy/db_tunnel.sh     노드 .env의 DB_URL에서 엔드포인트를 읽어 게이트웨이를 거쳐 127.0.0.1:15432 ← DB:5432 터널.
 #                                  비밀번호 파일이 있으면 클립보드에 복사(화면에 안 찍힘). Ctrl-C로 터널을 닫는다.
 # 그다음 DataGrip 등에서: Host 127.0.0.1, Port 15432, DB fabdefense, User fab, 비밀번호 붙여넣기, sslmode=require.
-# 환경 변수: SSH_CONFIG(기본 ~/.ssh/fab_config), NODE_HOST(DB_URL을 읽을 노드, 기본 fab-n2), JUMP_HOST(터널을 거는 기계, 기본 fab-gw),
+# 환경 변수: SSH_CONFIG(기본 ~/.ssh/fab_config), NODE_HOST(DB_URL을 읽을 노드, 기본 fab-n3), JUMP_HOST(터널을 거는 기계, 기본 fab-gw),
 #   NODE_DIR(기본 fab/node), LOCAL_PORT(기본 15432), PW_FILE(기본 ~/.config/fabfab/fab-db.password, 없으면 건너뜀)
 # 엔드포인트·비밀번호를 파일이나 화면에 쓰지 않는다 (비밀번호는 클립보드로만).
 set -euo pipefail
@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/backup_lib.sh"
 
 SSH_CONFIG=${SSH_CONFIG:-$HOME/.ssh/fab_config}
-NODE_HOST=${NODE_HOST:-fab-n2}
+NODE_HOST=${NODE_HOST:-fab-n3}
 JUMP_HOST=${JUMP_HOST:-fab-gw}
 NODE_DIR=${NODE_DIR:-fab/node}
 LOCAL_PORT=${LOCAL_PORT:-15432}
