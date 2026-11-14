@@ -43,7 +43,8 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-Version 1.0.6
+Version 1.0.7
 • If you lose without any units, we show you again how to summon and place them
+• Added app usage statistics (Google Analytics) — see the privacy policy
 • Minor improvements
 • Send bugs and feedback to rlaxodn5235@gmail.com

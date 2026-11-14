@@ -49,6 +49,8 @@ var ads: AdService
 var iap: IapService
 ## 스토어 평가 (313 §3): setup은 가짜, create_default는 플랫폼 것
 var review: ReviewService
+## 앱 이용 분석 — 안드로이드 Firebase (337 §3). 기본은 보내지 않음
+var analytics: Analytics
 var matchmaker: Matchmaker
 ## 서버 주소 ("" = 서버 없음, 가짜 매칭)
 var server_url := ""
@@ -135,6 +137,7 @@ static func create_default() -> MetaContext:
 	c.telemetry = Telemetry.new(Telemetry.DEFAULT_PATH)
 	c.social = SocialAuth.for_platform()
 	c.review = ReviewService.for_platform()
+	c.analytics = Analytics.for_platform()
 	return c
 
 
@@ -148,6 +151,7 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	_set_ads(FakeAds.new())
 	_set_iap(FakeIap.new())
 	review = FakeReview.new()
+	analytics = Analytics.new()
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
 	accounts = AccountStore.new()

@@ -421,6 +421,7 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 	var s := _new_match_screen()
 	Sfx.play(&"match_found")  # 협동 판이 잡혔다 (256 §5)
 	ctx.telemetry.track("match_start", mode)
+	ctx.analytics.log_event("fab_match_start", {"mode": mode})  # 337 §4
 	if not m.is_empty():
 		s.server_match_id = m["match_id"]
 		s.names = seat_names(m["player"], m.get("names", []))
@@ -462,6 +463,7 @@ func _start_tutorial() -> void:
 	var s := _new_match_screen()
 	ctx.telemetry.track("match_start", "tutorial")
 	ctx.telemetry.track("tutorial", "start", "", MatchScreen.tutorial_steps_done(ctx.profile.settings))
+	ctx.analytics.log_event("tutorial_begin")  # 337 §4
 	s.tutorial = true
 	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
 	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
@@ -494,6 +496,7 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		return
 	var s := _new_match_screen()
 	ctx.telemetry.track("match_start", "solo")
+	ctx.analytics.log_event("fab_match_start", {"mode": "solo"})  # 337 §4
 	s.server_match_id = res["match_id"]
 	s.start(res["config"])
 

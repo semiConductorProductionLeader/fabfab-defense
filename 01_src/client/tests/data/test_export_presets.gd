@@ -169,6 +169,8 @@ func test_ios_preset_matches_android_debug() -> void:
 	ios_ex.remove_at(ios_ex.find("addons/fab_billing/*"))
 	assert_true(ios_ex.has("addons/fab_review/*"), "iOS는 안드로이드 스토어 평가 플러그인을 뺀다 (313 §5)")
 	ios_ex.remove_at(ios_ex.find("addons/fab_review/*"))
+	assert_true(ios_ex.has("addons/fab_analytics/*"), "iOS는 안드로이드 Firebase 분석 플러그인을 뺀다 (337 §2-2)")
+	ios_ex.remove_at(ios_ex.find("addons/fab_analytics/*"))
 	# AdMob 바이너리는 서로 반대 (264 §3-2)
 	ios_ex.remove_at(ios_ex.find(ADMOB_ANDROID))
 	ios_ex.append(IOS_EXT)

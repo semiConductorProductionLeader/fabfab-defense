@@ -919,6 +919,8 @@ func _track_wave() -> void:
 		if wave_mark(_wave_tracked):
 			var mode := "tutorial" if tutorial else "solo" if session.recording.config.solo else "coop"
 			ctx.telemetry.track("wave", mode, "", _wave_tracked)
+			if _wave_tracked == 10 and not tutorial:
+				ctx.analytics.log_event("fab_wave10", {"mode": mode})  # 337 §4
 
 
 ## 적을 깬 웨이브인가: 1·3 (첫 판 초반), 5의 배수
@@ -1632,6 +1634,7 @@ func _finish_tutorial() -> void:
 	if tutorial_over:
 		return
 	ctx.telemetry.track("tutorial", "done", "", tutorial_steps_done(ctx.profile.settings))
+	ctx.analytics.log_event("tutorial_complete")  # 337 §4 (건너뛰기는 안 보냄)
 	_finish_tutorial_ui()
 	_claim_tutorial()
 

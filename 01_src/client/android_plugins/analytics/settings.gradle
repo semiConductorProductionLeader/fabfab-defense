@@ -1,0 +1,16 @@
+// 안드로이드 파이어베이스 분석 플러그인 (구현사항 337 §2, Firebase Analytics). 빌드: tools/build_analytics_plugin.sh
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "fab_analytics"
+include ":plugin"

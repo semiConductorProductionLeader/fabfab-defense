@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="FabFab Defense"
-config/version="1.0.6"
+config/version="1.0.7"
 run/main_scene="res://scenes/Main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Realtime Defense"
@@ -36,7 +36,7 @@ window/handheld/orientation=1
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/fab_ads/plugin.cfg", "res://addons/fab_billing/plugin.cfg", "res://addons/fab_review/plugin.cfg", "res://addons/fab_social_auth/plugin.cfg")
+enabled=PackedStringArray("res://addons/fab_ads/plugin.cfg", "res://addons/fab_analytics/plugin.cfg", "res://addons/fab_billing/plugin.cfg", "res://addons/fab_review/plugin.cfg", "res://addons/fab_social_auth/plugin.cfg")
 
 [fabdefense]
 

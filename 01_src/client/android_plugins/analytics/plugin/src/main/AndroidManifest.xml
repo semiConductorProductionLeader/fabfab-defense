@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Godot 안드로이드 플러그인 v2: 싱글톤 이름 FabAnalytics (구현사항 337 §2) -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.FabAnalytics"
+            android:value="com.factoryjam.fabanalytics.FabAnalyticsPlugin" />
+    </application>
+</manifest>
