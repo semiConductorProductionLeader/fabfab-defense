@@ -246,3 +246,68 @@ func test_coach_skip_saves_done() -> void:
 func test_no_coach_when_done() -> void:
 	var s := _coach(true)
 	assert_null(s.coach)
+
+
+# ── 336 §3·§4: 도우미 기록, 빈손 패배 ──────────────────────────
+
+func _telemetry_on() -> void:
+	var sm := ServerMeta.new("ws://127.0.0.1:1", AccountStore.new())
+	sm.connection_factory = func() -> ServerConnection: return FakeServerConnection.new()
+	app.ctx.telemetry.server = sm
+
+
+func _coach_events() -> Array:
+	return app.ctx.telemetry._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "coach") \
+		.map(func(e: Dictionary) -> String: return "%s %d" % [e["k"], e["v"]])
+
+
+## 적이 나올 때까지 진행한 뒤 카운터 한도 0으로 끝낸다 (패배)
+func _lose(s: MatchScreen) -> void:
+	for i in 400:
+		s.step(0.05)
+		if s.session.sim.state.enemies.size() > 0:
+			break
+	s.session.sim.state.counter_limit = 0
+	for i in 3:
+		s.step(0.05)
+	assert_ne(s.session.sim.state.outcome, SimConst.Outcome.NONE, "판이 끝났다")
+
+
+func test_coach_event_once_per_hint_then_skip() -> void:
+	var s := _coach()
+	_telemetry_on()
+	for i in 45:
+		s.step(0.05)
+	assert_eq(_coach_events(), ["slot 1"], "처음 보일 때 한 번")
+	for i in 20:
+		s.step(0.05)
+	assert_eq(_coach_events(), ["slot 1"], "같은 안내는 다시 적지 않는다")
+	s.guide_view.skip_pressed.emit()
+	assert_eq(_coach_events(), ["slot 1", "skip 1"])
+	assert_true("coach" in Telemetry.NAMES)
+
+
+func test_coach_event_done_at_wave_5() -> void:
+	var s := _coach()
+	_telemetry_on()
+	s.session.sim.state.wave.number = SoloCoach.DONE_WAVE
+	s.step(0.05)
+	assert_eq(_coach_events(), ["done 5"])
+
+
+func test_empty_handed_loss_rearms_coach_and_shows_line() -> void:
+	var s := _coach(true)
+	assert_null(s.coach)
+	_lose(s)
+	assert_true(s.lost_empty_handed())
+	assert_eq(s.result_overlay.reason_label.text, tr("RESULT_NO_UNITS"))
+	assert_false(_saved().settings["coach_done"], "건너뛴 도우미를 다음 판에 다시")
+
+
+func test_loss_with_units_keeps_reason_and_coach_done() -> void:
+	var s := _coach(true)
+	TestSim.give(s.session.sim, 0, "silicon")
+	_lose(s)
+	assert_false(s.lost_empty_handed(), "보관함에 유닛이 있었다")
+	assert_eq(s.result_overlay.reason_label.text, tr("REASON_COUNTER"))
+	assert_true(app.ctx.profile.settings["coach_done"], "그대로")

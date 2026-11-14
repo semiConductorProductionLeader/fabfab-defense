@@ -110,15 +110,35 @@ func test_first_win_asks_in_lobby() -> void:
 	assert_eq(_fake().requests, 1)
 
 
-## 5판째 (이김 없이) → 로비에서 요청
-func test_fifth_match_asks() -> void:
+## 336 §5: 5판째(이김 없이)는 더는 묻지 않는다
+func test_fifth_match_no_longer_asks() -> void:
 	_lobby()
 	for i in 5:
 		_solo()
 		_finish_match(false)
 		_match().result_overlay.lobby_button.pressed.emit()
 		assert_true(app.current is LobbyScreen)
-		assert_eq(_fake().requests, 1 if i == 4 else 0, "%d판째" % (i + 1))
+	assert_eq(_fake().requests, 0)
+
+
+## 336 §5: 10웨이브 이상 돌파 보상을 받은 판(져도) → 로비에서 요청. 결과 창 보상 모델의 돌파 단계가 간다
+func test_milestone_10_match_asks() -> void:
+	_lobby()
+	_solo()
+	_finish_match(false)
+	assert_not_null(_match().reward_model)
+	_match().reward_model.reward["milestones"] = [5]
+	assert_eq(App.best_milestone(_match().reward_model), 5)
+	_match().result_overlay.lobby_button.pressed.emit()
+	assert_eq(_fake().requests, 0, "5웨이브는 이르다")
+	_solo()
+	_finish_match(false)
+	_match().reward_model.reward["milestones"] = [10, 15]
+	assert_eq(App.best_milestone(_match().reward_model), 15)
+	_match().result_overlay.lobby_button.pressed.emit()
+	assert_eq(_fake().requests, 1)
+	assert_eq(app.ctx.profile.settings["review_due"], "")
+	assert_eq(App.best_milestone(null), 0)
 
 
 ## 혼자 하기 다시 하기는 로비를 거치지 않는다 → 다음 로비에서 묻는다
@@ -211,7 +231,7 @@ func test_order_after_patch_notes_and_attendance() -> void:
 ## 그 밖의 창(설정 등)이 떠 있으면 그 창을 닫을 때
 func test_waits_for_other_overlay() -> void:
 	var l := _lobby()
-	app.ctx.profile.settings["review_due"] = "match_5"
+	app.ctx.profile.settings["review_due"] = "milestone"
 	l.settings_button.pressed.emit()
 	assert_true(l.settings.visible)
 	l.offer_review()
@@ -224,10 +244,10 @@ func test_waits_for_other_overlay() -> void:
 ## offers = false(다시 하기 뒤 로비 등)면 자동 창 없이 → 다음 로비
 func test_no_offers_keeps_due() -> void:
 	_lobby()
-	app.ctx.profile.settings["review_due"] = "match_5"
+	app.ctx.profile.settings["review_due"] = "milestone"
 	app.show_lobby(false)
 	assert_eq(_fake().requests, 0)
-	assert_eq(app.ctx.profile.settings["review_due"], "match_5")
+	assert_eq(app.ctx.profile.settings["review_due"], "milestone")
 	app.show_lobby()
 	assert_eq(_fake().requests, 1)
 

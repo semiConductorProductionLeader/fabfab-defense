@@ -286,6 +286,8 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
 |---|---|---|---|
 | `ad` | 자리 (`free_box`·`gold`·`wafers`·`shop_refresh`·`double_reward`) | `rewarded`·`cancelled`·`no_fill`·`failed`·`timeout`·`unavailable`·`skip`(광고 건너뛰기) | 누름부터 끝까지 ms |
 
+**336에서 바뀜:** 까닭을 아는 실패는 k2 `failed_consent`(동의 정보를 못 받음)·`failed_load_<코드>`·`failed_show_<코드>`·`failed_busy` (`AdService.last_detail`).
+
 서버 `PlayEvents.NAMES`·클라이언트 `Telemetry.NAMES`에 `ad`를 더한다. 광고 id·기기 id는 싣지 않는다. 옛 서버는 모르는 이름을 버린다.
 
 ## 9. 판단 기록
@@ -321,7 +323,7 @@ iOS ATT 창을 띄우지 않고 IDFA를 쓰지 않는다. App Store "추적" 답
    - 서버 `prod.env`: `ADS_SSV_AD_UNITS=ca-app-pub-8624014654298499/1973035488,ca-app-pub-8624014654298499/1749080332,ca-app-pub-8624014654298499/3417385227` (안드로이드 1.0.3~·안드로이드 ~1.0.2·iOS, `prod.env.example`에 넣어 둠, 지금은 `ADS_SSV_MODE=log` — enforce 때 옛 안드로이드 단위는 옛 앱이 거의 없어지면 뺀다)
 4. **결제·세금**: AdMob "결제" → 지급 정보·세금 정보(미국 세금 W-8BEN 등), 지급 기준액.
 5. **app-ads.txt**: 게시자 id `pub-8624014654298499`를 `01_src/store/app-ads.txt`에 넣어 둠 → `https://factoryjamgames.com/app-ads.txt`로 올림 — **끝남** (2026-10-03: 처리방침 사이트(GitHub Pages)를 이 도메인으로 옮김, `publish_site.sh`가 CNAME·app-ads.txt를 넣음, Cloudflare 루트 A 4개 + `www` CNAME, 모두 DNS only — `www`가 없으면 GitHub 인증서가 안 나온다) → 두 스토어의 개발자 웹사이트를 `https://factoryjamgames.com`으로 (남음).
-6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 기본 언어 영어 — GDPR 메시지는 유럽 언어만 고를 수 있다, 처리방침 `https://factoryjamgames.com/privacy/`, 동의/동의 안 함/옵션 관리, "동의 안 함" 모든 나라), 게시 — **끝남** (2026-10-03). (미국 주 법·IDFA 설명 메시지는 만들지 않음.)
+6. **UMP 메시지**: AdMob "개인정보 보호 및 메시지" → GDPR 메시지 만들기 (앱 두 개, 기본 언어 영어 — GDPR 메시지는 유럽 언어만 고를 수 있다, 처리방침 `https://factoryjamgames.com/privacy/`, 동의/동의 안 함/옵션 관리, "동의 안 함" 모든 나라), 게시 — **끝남** (2026-10-03). (미국 주 법·IDFA 설명 메시지는 만들지 않음.) **2026-11-14 (336 §0·§7):** 11/07에 바꾼 안드로이드 앱 `~4427808433`이 이 메시지에 빠져 UMP가 "no form(s) configured" 오류 → 1.0.3부터 안드로이드 광고 0건. AdMob 앱을 바꾸거나 더하면 **GDPR 메시지에도 그 앱을 넣는다.**
 7. **스토어 양식**: 플레이 콘솔 — 광고 포함 "예", 광고 ID 선언 "예", 데이터 보안 다시 제출. App Store Connect — 앱 개인정보 다시 (§10). 처리방침 사이트 올리기 (`publish_site.sh`).
 8. **폰에서 테스트 광고**: 디버그 빌드(`build_ios.sh`·`build_android.sh`)는 구글 테스트 id로 "Test Ad" 표시 광고가 나온다. 다섯 자리 모두 끝까지 보기·중간에 닫기, 비행기 모드(불러오기 실패), EEA 동의 창은 VPN 또는 테스트 기기 설정으로. 출시 id를 넣은 뒤 자기 광고를 누르지 않는다 (계정 정지 위험) — 테스트 기기 등록 후 확인.
 9. **출시 때 enforce로 (289 §11)**: ① `ADS_SSV_AD_UNITS`에 운영 보상형 단위 id ② 각 단위에 SSV 콜백 URL ③ 로그 방식 기간에 `ad_views` 콜백 짝 비율 확인 (nonce 없는 옛 앱이 거의 없을 때) ④ 모든 노드 `.env` `ADS_SSV_MODE=enforce` ⑤ `deploy/prod.env.example`·`deploy/node/node.env.example`·`DeployFilesTest`를 enforce로. enforce 흐름(콜백 → `ad_views` → `AD_PENDING`/지급/`AD_USED`)은 서버 테스트 `AdSsvEnforceFlowTest`로 확인.

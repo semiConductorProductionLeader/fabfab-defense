@@ -829,13 +829,14 @@ func finish_nick_intro() -> void:
 const REVIEW_MAX_ASKS := 3
 ## 요청 사이 간격 (초) — 60일
 const REVIEW_GAP_SEC := 60 * 86400
-## 끝낸 판이 이 배수일 때 (5·10·15…)
-const REVIEW_MATCH_STEP := 5
+## 이 판에 받은 돌파 보상 웨이브가 이만큼 이상이면 계기 (336 §5 — 전 313의 5번째 판)
+const REVIEW_MILESTONE_WAVE := 10
 
 
 ## 판이 승패로 끝나 결과 창을 닫고 로비로 나왔다 (튜토리얼·포기·끊김은 부르지 않는다, 313 §2-1).
-## 끝낸·이긴 판을 세고 계기(first_win·match_5)가 있고 물을 수 있으면 review_due에 적어 둔다. 적은 계기, 없으면 ""
-func note_match_done(won: bool) -> String:
+## 끝낸·이긴 판을 세고 계기(first_win·milestone)가 있고 물을 수 있으면 review_due에 적어 둔다. 적은 계기, 없으면 ""
+## best_milestone = 이 판에 받은 돌파 보상 중 가장 큰 웨이브 (없으면 0, 335)
+func note_match_done(won: bool, best_milestone: int = 0) -> String:
 	var s := profile.settings
 	s["review_matches"] = int(s.get("review_matches", 0)) + 1
 	if won:
@@ -843,8 +844,8 @@ func note_match_done(won: bool) -> String:
 	var trigger := ""
 	if won and int(s["review_wins"]) == 1:
 		trigger = "first_win"
-	elif int(s["review_matches"]) % REVIEW_MATCH_STEP == 0:
-		trigger = "match_5"
+	elif best_milestone >= REVIEW_MILESTONE_WAVE:
+		trigger = "milestone"
 	if trigger != "" and review_can_ask():
 		s["review_due"] = trigger
 	save()
@@ -1142,6 +1143,13 @@ func ad_fail_text() -> String:
 	return "AD_NOT_FINISHED"
 
 
+## 플레이 기록 `ad`의 결과 낱말: 실패 까닭을 알면 `failed_<자세히>` (336 §1)
+static func ad_result_word(code: String, detail: String) -> String:
+	if code == AdService.FAILED and detail != "":
+		return "failed_" + detail
+	return code.to_lower()
+
+
 ## 플레이 기록 `ad` (264 §8): 자리, 결과, 누름부터 ms
 func _track_ad(kind: String, result: String) -> void:
 	telemetry.track("ad", kind, result, maxi(0, Time.get_ticks_msec() - _ad_started_ms))
@@ -1370,7 +1378,7 @@ func _on_ads_finished(kind: String, rewarded: bool) -> void:
 	if not rewarded:
 		ad_fail_code = ads.last_code if ads.last_code != "" else AdService.CANCELLED
 		_ad_nonce.erase(kind)
-	_track_ad(kind, "rewarded" if rewarded else ad_fail_code.to_lower())
+	_track_ad(kind, "rewarded" if rewarded else ad_result_word(ad_fail_code, ads.last_detail))
 	_on_ad_finished(kind, rewarded)
 
 

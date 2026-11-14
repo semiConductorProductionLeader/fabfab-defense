@@ -23,6 +23,9 @@ var quit_fn := Callable()
 var now_ms_fn := func() -> int: return Time.get_ticks_msec()
 ## 혼자 하기 설정을 서버에 요청하는 중 (두 번 누름 무시, 구현사항 37 §7)
 var _solo_starting := false
+## 시작 로그인 기록 (336 §2): 누른 제공자와 누른 때
+var _login_provider := ""
+var _login_started_ms := 0
 ## 보상 응답 전에 떠난 서버 판 (포기·결과 화면에서 로비로): 응답이 오면 로비에서 알린다 (19 §4, 37 §7)
 var _pending_reward_id := ""
 var _last_back_ms := -100000
@@ -298,6 +301,7 @@ func show_title() -> TitleScreen:
 			show_lobby())
 	t.login_pressed.connect(func(p: String) -> void: _start_login(t, p))
 	t.guest_pressed.connect(func() -> void:
+		ctx.telemetry.track("login", "guest", "ok")  # 336 §2
 		ctx.finish_start_login()
 		show_lobby())
 	_swap(t)
@@ -308,11 +312,15 @@ func show_title() -> TitleScreen:
 
 ## 시작 로그인 (201 §2): 성공이면 로비, 진행 있는 게스트는 확인 창, 닫음·바쁨은 그대로, 그 밖은 알림
 func _start_login(t: TitleScreen, provider: String) -> void:
+	_login_provider = provider
+	_login_started_ms = Time.get_ticks_msec()
 	t.set_login_busy(true)
 	ctx.start_login(provider, func(res: Dictionary) -> void: _on_start_login(t, res))
 
 
 func _on_start_login(t: TitleScreen, res: Dictionary) -> void:
+	# 336 §2: 답마다 한 줄 (확인 창 뒤 답도). v = 첫 누름부터 ms
+	ctx.telemetry.track("login", _login_provider, login_word(res), maxi(0, Time.get_ticks_msec() - _login_started_ms))
 	if current != t:
 		return
 	if res["ok"]:
@@ -329,6 +337,15 @@ func _on_start_login(t: TitleScreen, res: Dictionary) -> void:
 			pass
 		_:
 			t.toast.show_text(tr("ACCOUNT_LINK_FAIL"))
+
+
+## 플레이 기록 `login`의 결과 낱말 (336 §2): ok, 아니면 코드를 소문자 낱말로 (서버 규칙 [a-z0-9_] 32자)
+static func login_word(res: Dictionary) -> String:
+	if res.get("ok", false):
+		return "ok"
+	var re := RegEx.create_from_string("[^a-z0-9_]")
+	var w := re.sub(str(res.get("code", "")).to_lower(), "_", true).left(32)
+	return w if w != "" else "fail"
 
 
 ## offers = 이름 정하기·패치노트·출석 자동 창. 로비를 열자마자 다른 창(설정·매칭·웨이퍼)을 띄우는 길은 false (217 최종 리뷰 I-1)
@@ -361,13 +378,22 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	return l
 
 
+## 이 판에 받은 돌파 보상 중 가장 큰 웨이브 (336 §5). 보상 모델이 없거나 보류·실패면 0
+static func best_milestone(model: ResultRewardModel) -> int:
+	var best := 0
+	if model != null:
+		for step: Dictionary in model.earned_steps():
+			best = maxi(best, int(step["wave"]))
+	return best
+
+
 ## 313 §2-1: 승패로 끝나 결과 창을 닫고 나온 판(lobby·retry, 튜토리얼 아님)만 센다. 포기·끊김·결과 없음은 걸린 요청을 지운다
 func _note_review_match(ms: MatchScreen, action: String) -> void:
 	var outcome: int = SimConst.Outcome.NONE
 	if ms != null and ms.session != null and not ms.tutorial:
 		outcome = ms.session.sim.state.outcome
 	if outcome != SimConst.Outcome.NONE and action in ["lobby", "retry"]:
-		ctx.note_match_done(outcome == SimConst.Outcome.WIN)
+		ctx.note_match_done(outcome == SimConst.Outcome.WIN, best_milestone(ms.reward_model))
 	else:
 		ctx.clear_review_due()
 

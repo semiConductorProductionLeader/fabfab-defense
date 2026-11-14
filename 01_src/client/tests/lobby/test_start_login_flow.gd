@@ -150,3 +150,52 @@ func test_progress_guest_cancel_confirm_stays() -> void:
 	assert_true(app.current is TitleScreen)
 	assert_false(_title().login_buttons[0].disabled, "다시 고를 수 있다")
 	assert_false(app.ctx.profile.settings["start_login_done"])
+
+
+# ---- 플레이 기록 login (336 §2) ----
+
+func _logins() -> Array:
+	return app.ctx.telemetry._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "login") \
+		.map(func(e: Dictionary) -> String: return "%s %s" % [e["k"], e["k2"]])
+
+
+func test_login_events_ok_fail_cancel_guest() -> void:
+	_app()
+	_title().tap()
+	var link := _press_login("google")
+	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "BAD_TOKEN"})
+	app.ctx.advance(0.016)
+	assert_eq(_logins(), ["google bad_token"])
+	(app.ctx.social as FakeSocialAuth).cancel = true
+	_title().login_buttons[1].pressed.emit()
+	app.ctx.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last()["id"], "ok": true, "nonce": "n1"})
+	app.ctx.advance(0.016)
+	assert_eq(_logins(), ["google bad_token", "apple cancelled"])
+	_title().guest_button.pressed.emit()
+	assert_eq(_logins(), ["google bad_token", "apple cancelled", "guest ok"])
+
+
+func test_login_event_ok_and_confirm_switch() -> void:
+	_app(true, true)
+	_title().tap()
+	var link := _press_login("apple")
+	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
+	app.ctx.advance(0.016)
+	assert_eq(_logins(), ["apple confirm_switch"])
+	_title().confirm.ok_button.pressed.emit()
+	app.ctx.advance(0.016)
+	conns.back().push({"t": "auth_result", "id": _last()["id"], "ok": true, "account_id": "ZZZZZZZZZZ", "secret": "s2"})
+	app.ctx.advance(0.016)
+	conns.back().push({"t": "profile", "rev": 50, "data": _json(Profile.new_from(app.ctx.meta).to_dict())})
+	app.ctx.advance(0.016)
+	assert_true(app.current is LobbyScreen)
+	assert_eq(_logins(), ["apple confirm_switch", "apple ok"], "확인 창 뒤 답도 한 줄")
+
+
+func test_login_word() -> void:
+	assert_eq(App.login_word({"ok": true}), "ok")
+	assert_eq(App.login_word({"ok": false, "code": "SWITCH_FAILED"}), "switch_failed")
+	assert_eq(App.login_word({"ok": false, "code": "Some-Error.X"}), "some_error_x", "낱말 밖 글자는 _")
+	assert_eq(App.login_word({"ok": false, "code": ""}), "fail")
+	assert_eq(App.login_word({"ok": false, "code": "A".repeat(40)}).length(), 32)

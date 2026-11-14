@@ -184,7 +184,8 @@ func _show_partner(nick: Dictionary) -> void:
 
 ## solo = 혼자 하기 판 (로봇 하나). 판 기록은 사람별로 나뉘지 않아 둘이 함께 센 수를 보인다 (69 §1)
 ## partner = 협동 판 동료 닉네임 (272 §4-5). 있으면 "둘이 함께" 대신 동료 이름 + #번호
-func show_outcome(state: MatchState, kills: int, solo: bool = false, partner: Dictionary = {}) -> void:
+## no_units = 혼자 판을 유닛 없이 졌다 → 까닭 줄 대신 할 일 (336 §4)
+func show_outcome(state: MatchState, kills: int, solo: bool = false, partner: Dictionary = {}, no_units: bool = false) -> void:
 	var O := SimConst.Outcome
 	var win := state.outcome == O.WIN
 	set_ribbon(640, 120, 64, "btn_red" if win else "btn_grey")
@@ -193,6 +194,9 @@ func show_outcome(state: MatchState, kills: int, solo: bool = false, partner: Di
 	team_label.text = tr("RESULT_TEAM_SOLO" if solo else "RESULT_TEAM_COOP")
 	_show_partner({} if solo else partner)
 	_show_reason(state)
+	if no_units:
+		reason_label.text = tr("RESULT_NO_UNITS")
+	UiKit.fit(reason_label, 36)
 	var vals := [state.wave.number, kills, state.fast_boss_kills]
 	for i in 3:
 		stat_names[i].text = tr(ROW_KEYS[i])

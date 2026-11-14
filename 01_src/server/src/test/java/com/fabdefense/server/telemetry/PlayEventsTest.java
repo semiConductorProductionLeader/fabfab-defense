@@ -196,6 +196,21 @@ class PlayEventsTest {
                 Integer.class));
     }
 
+    /** 336 §1·§2·§3: 시작 로그인 결과 login, 혼자 하기 도우미 coach, 광고 실패 까닭 failed_consent */
+    @Test
+    void acceptsLoginCoachAndAdDetail() {
+        Map<String, Object> r = events.accept("ACC", batch(ev("login", "google", "cancelled", 3200, now),
+                ev("coach", "slot", "", 1, now), ev("ad", "double_reward", "failed_consent", 190, now)));
+        assertEquals(3, r.get("stored"));
+        assertEquals(3, events.drain());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'login' AND k = 'google' "
+                + "AND k2 = 'cancelled' AND v = 3200", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'coach' AND k = 'slot' AND v = 1",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'ad' AND k2 = 'failed_consent'",
+                Integer.class));
+    }
+
     /** 264 §8: 광고 이벤트 ad (자리·결과·걸린 ms) */
     @Test
     void acceptsAdEvent() {

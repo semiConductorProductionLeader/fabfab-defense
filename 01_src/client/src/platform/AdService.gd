@@ -16,6 +16,8 @@ const UNAVAILABLE := "UNAVAILABLE"
 
 ## 마지막 finished(false)의 까닭 ("" = 성공)
 var last_code := ""
+## 까닭의 자세한 낱말 — 플레이 기록 `ad` k2용 (336 §1: `consent`·`load_<코드>`·`show_<코드>`·`busy`, 모르면 "")
+var last_detail := ""
 
 
 ## 이 기기에서 광고를 보여 줄 수 있나 (false면 화면이 "광고 없음"으로 잠근다, 264 §5-1)

@@ -428,3 +428,40 @@ func test_sfx_ad_pause_restores_master() -> void:
 	Sfx.ad_pause(false)
 	assert_eq(AudioServer.is_bus_mute(master), before)
 	assert_false(Sfx.ad_paused)
+
+
+# ---- 실패 까닭 낱말 (336 §1) ----
+
+func test_failure_details_for_telemetry() -> void:
+	var sdk := FakeSdk.new()
+	sdk.can_request = false
+	var rec := Rec.new()
+	var a := _admob(sdk, rec)
+	a.start()
+	a.show_rewarded("gold")
+	assert_eq(a.last_detail, "consent", "동의 정보를 못 받으면 consent")
+	sdk.can_request = true
+	a.show_rewarded("gold")
+	assert_eq(a.last_detail, "", "다시 누르면 비운다")
+	sdk.loads[0][1].call(0, "Internal error")
+	assert_eq(a.last_detail, "load_0")
+	a.show_rewarded("gold")
+	sdk.loads[1][1].call(-1, "")
+	assert_eq(a.last_detail, "load_x", "음수 코드는 x (서버 낱말 규칙)")
+	a.show_rewarded("gold")
+	sdk.loads[2][1].call(3, "No fill.")
+	assert_eq(rec.done[-1][2], AdService.NO_FILL)
+	assert_eq(a.last_detail, "", "채울 광고 없음은 자세히 없음")
+	a.show_rewarded("gold")
+	a.show_rewarded("wafers")
+	assert_eq(a.last_detail, "busy")
+	sdk.loads[3][0].call(RefCounted.new())
+	sdk.cb["show_failed"].call(3)
+	assert_eq(a.last_detail, "show_3")
+
+
+func test_ad_result_word() -> void:
+	assert_eq(MetaContext.ad_result_word(AdService.FAILED, "consent"), "failed_consent")
+	assert_eq(MetaContext.ad_result_word(AdService.FAILED, ""), "failed")
+	assert_eq(MetaContext.ad_result_word(AdService.NO_FILL, "load_3"), "no_fill", "실패가 아니면 자세히를 붙이지 않는다")
+	assert_eq(MetaContext.ad_result_word(AdService.CANCELLED, ""), "cancelled")

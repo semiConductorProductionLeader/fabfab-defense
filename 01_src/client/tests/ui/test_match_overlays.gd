@@ -320,6 +320,7 @@ func test_emote_bubble() -> void:
 
 func test_result_overlay_on_outcome() -> void:
 	_steps(1)
+	TestSim.give(screen.session.sim, 0, "silicon")  # 빈손 패배면 까닭 대신 할 일이 보인다 (336 §4)
 	_state().counter_limit = 0
 	_steps(1)
 	assert_true(screen.result_overlay.visible)

@@ -332,6 +332,7 @@ GUIDE_SLOT,코인으로 슬롯을 돌려 유닛을 뽑아요!,Spin the slot with
 GUIDE_PLACE,보관함의 유닛을 끌어서 내 구역 빈 칸에 놓아요,Drag a unit from your storage onto an empty tile in your zone,保管箱のユニットを自分のエリアの空きマスへドラッグ
 COACH_PLACE,길 바로 옆 칸에 놓아야 적을 공격해요!,Units only attack from tiles next to the path!,道のすぐ横のマスに置くと敵を攻撃するよ！
 COACH_MOVE,여기서는 적에게 닿지 않아요! 길 옆 칸으로 옮겨요,Enemies are out of reach here! Move it next to the path,ここからは敵に届かない！道の横のマスへ動かそう
+RESULT_NO_UNITS,유닛이 없었어요! 슬롯을 돌려 뽑고 길 옆에 놓아요,"No units! Spin the slot, then place them by the path",ユニットがいないよ！スロットを回して道の横に置こう
 GUIDE_MORE,조합하려면 재료 3개가 필요해요! 슬롯을 더 돌려요,Combining needs 3 ingredients! Spin the slot again,合成には素材が3つ必要！スロットをもっと回そう
 GUIDE_PICK,셋 중 하나를 골라 보관함에 넣어요,Pick one of the three for your storage,3つから1つ選んで保管箱へ
 GUIDE_COMBINE_TAP,조합 버튼을 눌러요!,Tap Combine!,合成ボタンを押そう！

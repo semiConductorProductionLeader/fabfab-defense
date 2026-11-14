@@ -38,7 +38,7 @@ func test_defaults() -> void:
 	assert_eq(c.review_due(), "")
 
 
-## §2-1: 첫 승리가 계기. 진 판은 계기가 아니다 (5판째 전엔)
+## §2-1: 첫 승리가 계기. 진 판은 계기가 아니다
 func test_first_win_is_due() -> void:
 	var c := _ctx()
 	assert_eq(c.note_match_done(false), "", "진 판")
@@ -52,27 +52,32 @@ func test_first_win_is_due() -> void:
 	assert_eq(saved.settings["review_matches"], 2)
 
 
-## §2-1: 승리가 없어도 5판째면 계기
-func test_fifth_match_is_due() -> void:
+## 336 §5: 5번째 판은 더는 계기가 아니다 (진 판이 이어진 사람에게 묻지 않게)
+func test_fifth_match_is_not_due() -> void:
 	var c := _ctx()
-	for i in 4:
+	for i in 10:
 		assert_eq(c.note_match_done(false), "")
-	assert_eq(c.note_match_done(false), "match_5")
-	assert_eq(c.review_due(), "match_5")
+	assert_eq(c.review_due(), "")
 
 
-## 첫 승리가 먼저면 그것, 5판째는 그다음에도 또 계기 (10·15…도)
-func test_first_win_then_every_fifth() -> void:
+## 336 §5: 10웨이브 이상 돌파 보상을 받은 판이 계기 (이기든 지든), 5웨이브는 아니다
+func test_milestone_10_is_due() -> void:
 	var c := _ctx()
-	assert_eq(c.note_match_done(true), "first_win")
+	assert_eq(c.note_match_done(false, 5), "", "5웨이브 돌파는 이르다")
+	assert_eq(c.note_match_done(false, 10), "milestone")
+	assert_eq(c.review_due(), "milestone")
+	c.profile.settings["review_due"] = ""
+	assert_eq(c.note_match_done(false, 15), "milestone", "15·20…도")
+
+
+## 첫 승리가 먼저면 그것 (둘 다면 first_win), 둘째 승리는 계기가 아니다
+func test_first_win_then_milestone() -> void:
+	var c := _ctx()
+	assert_eq(c.note_match_done(true, 50), "first_win")
 	assert_eq(c.take_review_ask(), "first_win")
 	for i in 3:
 		assert_eq(c.note_match_done(true), "", "둘째 승리는 계기 아님")
-	assert_eq(c.note_match_done(false), "match_5")
-	c.profile.settings["review_due"] = ""
-	for i in 4:
-		assert_eq(c.note_match_done(false), "")
-	assert_eq(c.note_match_done(false), "match_5", "10판째")
+	assert_eq(c.note_match_done(false, 20), "milestone")
 
 
 ## §2-3: take_review_ask는 횟수·시각을 적고 OS 창을 요청하고 due를 지운다
@@ -98,18 +103,15 @@ func test_cooldown_60_days() -> void:
 	c.take_review_ask()
 	_now += 59 * DAY
 	assert_false(c.review_can_ask())
-	for i in 3:
-		c.note_match_done(false)
-	assert_eq(c.note_match_done(false), "match_5", "5판째: 계기는 있지만")
+	assert_eq(c.note_match_done(false, 10), "milestone", "계기는 있지만")
 	assert_eq(c.review_due(), "", "60일 전이라 적지 않는다")
 	assert_eq(c.take_review_ask(), "")
 	assert_eq(_fake(c).requests, 1)
 	_now += 1 * DAY
 	assert_true(c.review_can_ask(), "60일째부터")
-	for i in 5:
-		c.note_match_done(false)
-	assert_eq(c.review_due(), "match_5")
-	assert_eq(c.take_review_ask(), "match_5")
+	c.note_match_done(false, 15)
+	assert_eq(c.review_due(), "milestone")
+	assert_eq(c.take_review_ask(), "milestone")
 	assert_eq(_fake(c).requests, 2)
 	assert_eq(c.profile.settings["review_asked_n"], 2)
 
@@ -121,15 +123,13 @@ func test_max_three_asks() -> void:
 	assert_eq(c.take_review_ask(), "first_win")
 	for k in 2:
 		_now += 61 * DAY
-		for i in 5:
-			c.note_match_done(false)
-		assert_eq(c.take_review_ask(), "match_5")
+		c.note_match_done(false, 10)
+		assert_eq(c.take_review_ask(), "milestone")
 	assert_eq(_fake(c).requests, 3)
 	assert_eq(c.profile.settings["review_asked_n"], 3)
 	_now += 61 * DAY
 	assert_false(c.review_can_ask())
-	for i in 5:
-		c.note_match_done(false)
+	c.note_match_done(false, 10)
 	assert_eq(c.review_due(), "")
 	assert_eq(c.take_review_ask(), "")
 	assert_eq(_fake(c).requests, 3, "네 번째는 없다")

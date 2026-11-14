@@ -83,6 +83,8 @@ var guide: MatchGuide
 var guide_view: GuideView
 ## 혼자 하기 도우미 (구현사항 333). 89 안내가 없는 혼자 판에서 coach_done 전에만 있다
 var coach: SoloCoach
+## 이 판에서 이미 기록한 도우미 안내 id (336 §3)
+var _coach_seen: Array[String] = []
 ## 협동 튜토리얼 판 (구현사항 93). App이 start 전에 켠다
 var tutorial := false
 ## 튜토리얼이 끝나 판을 멈췄다 (완료 창)
@@ -293,6 +295,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	# 혼자 하기 도우미 (333 §2): 혼자 판에서 5웨이브에 한 번 닿을 때까지
 	var coach_on: bool = guide == null and ctx != null and session.recording.config.solo and not gs.get("coach_done", false)
 	coach = SoloCoach.new() if coach_on else null
+	_coach_seen.clear()
 	_refresh()
 
 
@@ -1181,8 +1184,11 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, confirm]:
 				n.visible = false
 			info_bar.hide_bar()
+			var empty := lost_empty_handed()
+			if empty:
+				_rearm_coach()
 			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo,
-				partner_nick())
+				partner_nick(), empty)
 			_grant_reward()
 			result_overlay.show_reward(reward_model)
 
@@ -1439,7 +1445,7 @@ func _save_guide() -> void:
 
 func _on_guide_skip() -> void:
 	if guide == null and coach != null:
-		_finish_coach()
+		_finish_coach("skip")
 		return
 	if guide == null:
 		return
@@ -1458,7 +1464,7 @@ func _update_coach(delta: float) -> void:
 	overlay_root.move_child(guide_view, 0)
 	var st := session.sim.state
 	if st.wave.number >= SoloCoach.DONE_WAVE:
-		_finish_coach()
+		_finish_coach("done")
 		return
 	for n in overlay_root.get_children():
 		if n is Overlay and n.visible:
@@ -1468,6 +1474,9 @@ func _update_coach(delta: float) -> void:
 	if h.is_empty():
 		guide_view.hide_step()
 		return
+	if not _coach_seen.has(str(h["id"])):
+		_coach_seen.append(str(h["id"]))
+		ctx.telemetry.track("coach", str(h["id"]), "", st.wave.number)
 	var target: Rect2
 	var drop := Rect2()
 	match h["id"]:
@@ -1489,11 +1498,32 @@ func _update_coach(delta: float) -> void:
 	guide_view.advance(delta)
 
 
-## 도우미 끝 (5웨이브 또는 건너뛰기): 기기 값 coach_done
-func _finish_coach() -> void:
+## 도우미 끝 (5웨이브 = done, 건너뛰기 = skip): 기기 값 coach_done, 기록 coach (336 §3)
+func _finish_coach(why: String) -> void:
 	coach = null
 	guide_view.hide_step()
+	ctx.telemetry.track("coach", why, "", session.sim.state.wave.number)
 	ctx.profile.settings["coach_done"] = true
+	ctx.save()
+
+
+## 혼자 하기 판을 유닛 하나 없이 졌나 (336 §4): 배치 칸·보관함 모두 비었다 (튜토리얼·협동·이김 아님)
+func lost_empty_handed() -> bool:
+	var st := session.sim.state
+	if tutorial or not session.recording.config.solo:
+		return false
+	if st.outcome == SimConst.Outcome.NONE or st.outcome == SimConst.Outcome.WIN:
+		return false
+	var used: Array = MatchRewards.used_units(st)
+	var seat := mapper.local_player
+	return seat < used.size() and (used[seat] as Array).is_empty()
+
+
+## 빈손 패배: 건너뛰었던 도우미를 다음 혼자 판에 다시 (336 §4). 기기 값
+func _rearm_coach() -> void:
+	if ctx == null or not ctx.profile.settings.get("coach_done", false):
+		return
+	ctx.profile.settings["coach_done"] = false
 	ctx.save()
 
 

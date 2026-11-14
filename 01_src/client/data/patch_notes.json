@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.6",
+      "date": "2026-11-14",
+      "lines": {
+        "ko": [
+          "유닛 없이 진 판에서는 슬롯으로 뽑고 길 옆에 놓는 법을 다시 알려 드려요.",
+          "자잘한 개선을 했어요."
+        ],
+        "en": [
+          "If you lose without any units, we'll show you again how to summon and place them.",
+          "Minor improvements."
+        ],
+        "ja": [
+          "ユニットなしで負けたときは、召喚と配置の方法をもう一度案内します。",
+          "細かな改善を行いました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.5",
       "date": "2026-11-14",
       "lines": {

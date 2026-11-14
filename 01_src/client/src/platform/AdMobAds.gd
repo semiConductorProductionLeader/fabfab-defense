@@ -63,7 +63,9 @@ func set_verification(user_id: String, custom_data: String) -> void:
 
 
 func show_rewarded(kind: String) -> void:
+	last_detail = ""
 	if _want != "" or _showing != "":
+		last_detail = "busy"
 		_finish(kind, false, AdService.FAILED)
 		return
 	_want = kind
@@ -145,6 +147,7 @@ func _after_consent() -> void:
 	if _want != "":
 		var kind := _want
 		_end_wait()
+		last_detail = "consent"  # 콘솔에 동의 메시지가 없는 앱 id도 여기 (336 §0)
 		_finish(kind, false, AdService.FAILED)
 
 
@@ -188,6 +191,8 @@ func _on_load_failed(code: int, message: String) -> void:
 	var kind := _want
 	_end_wait()
 	var no_fill := code == int(NO_FILL_CODES.get(platform, -999)) or message.to_lower().contains("no fill")
+	if not no_fill:
+		last_detail = detail_word("load_", code)
 	_finish(kind, false, AdService.NO_FILL if no_fill else AdService.FAILED)
 
 
@@ -247,10 +252,11 @@ func _on_dismissed() -> void:
 		_end_show()
 
 
-func _on_show_failed(_code: int) -> void:
+func _on_show_failed(code: int) -> void:
 	if _showing == "":
 		return
 	var kind := _showing
+	last_detail = detail_word("show_", code)
 	_set_muted(false)
 	_drop_showing()
 	_finish(kind, false, AdService.FAILED)
@@ -279,6 +285,11 @@ func _set_muted(on: bool) -> void:
 		return
 	_muted = on
 	audio_pause.call(on)
+
+
+## 기록 낱말: 앞말 + 오류 코드 (음수는 x — 서버 낱말 규칙 [a-z0-9_], 336 §1)
+static func detail_word(prefix: String, code: int) -> String:
+	return prefix + ("x" if code < 0 else str(code))
 
 
 func _finish(kind: String, ok: bool, code: String) -> void:
