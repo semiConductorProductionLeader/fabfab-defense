@@ -2,6 +2,7 @@ class_name BattleTab
 extends Control
 ## 전투 탭 = 전투 대기 화면 (구현사항 65): 가운데 공장 무대 (난이도 알약은 첫 버전에서 뺌, 113 §2),
 ## 큰 "바로 시작!"(혼자 하기) 버튼, 그 아래 랜덤 매칭·친구 초대 (332). 아래 묶음은 탭 아래에 붙는다.
+## 큰 버튼 바로 위에 다음 웨이브 돌파 보상 알약 (335 §3-3).
 
 signal mode_pressed(mode: String)
 ## 메시지 함·패치노트 버튼 (179 §4)
@@ -11,13 +12,19 @@ signal notes_pressed
 signal attendance_pressed
 ## 위 내 이름표를 눌렀다 (이름 바꾸기 창, 272)
 signal nickname_pressed
+## 돌파 보상 알약을 눌렀다 (335 §3-3)
+signal milestone_pressed
 
 const HERO_PATH := "res://assets/sprites/bg/battle_hero.png"
 const HERO_SCALE := 4.0
 ## 그림 자리 계산의 위쪽 (113 §2: 난이도 알약을 빼서 위 여백만)
 const HERO_TOP := 24.0
-## 탭 아래에서 시작 버튼 위까지 (65 §2, 카운터 한도·배속 말풍선은 뺌)
-const BOTTOM_GROUP := 450.0
+## 탭 아래에서 아래 묶음 위까지 (65 §2, 카운터 한도·배속 말풍선은 뺌. 335: 돌파 알약만큼 450 → 548)
+const BOTTOM_GROUP := 548.0
+## 탭 아래에서 시작 버튼 위까지
+const SOLO_FROM_BOTTOM := 450.0
+## 돌파 보상 알약 (335 §3-3): 시작 버튼 바로 위
+const PILL_SIZE := Vector2(960, 84)
 ## 랜덤·친구 줄 높이 (107 §1: 160 → 190)
 const ROW_H := 190.0
 ## 랜덤·친구 버튼 폭 (332 §1: 같은 크기 둘, 간격 20)
@@ -53,6 +60,10 @@ var mail_badge_label: Label
 ## 내 닉네임 (누르면 바꾸기 창)
 var nick_button: Button
 var nick_tag: NameTag
+## 다음 돌파 보상 알약 (335 §3-3): 왼쪽 "다음 돌파 보상 · N웨이브", 오른쪽 그 보상
+var milestone_button: Button
+var milestone_label: Label
+var milestone_sum: Label
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -102,6 +113,7 @@ func setup(p_ctx: MetaContext) -> void:
 	mail_badge_label.add_theme_color_override("font_color", Color.WHITE)
 	set_mail_count(ctx.mails.size() if ctx != null else 0)
 	_build_nick()
+	_build_milestone()
 	size = Vector2(1080, 1580)
 	_layout()
 	resized.connect(_layout)
@@ -115,7 +127,8 @@ func _layout() -> void:
 	if fab_sign != null:
 		var sign_y := hero.position.y + hero.size.y - FabSign.OVERLAP if hero != null else HERO_TOP
 		fab_sign.position = Vector2(floorf((1080 - fab_sign.size.x) / 2), sign_y)
-	solo_button.position.y = h - BOTTOM_GROUP
+	solo_button.position.y = h - SOLO_FROM_BOTTOM
+	milestone_button.position.y = h - BOTTOM_GROUP
 	random_button.position.y = h - ROW_H - 20
 	friend_button.position.y = h - ROW_H - 20
 
@@ -141,6 +154,50 @@ func _build_nick() -> void:
 		l.add_theme_constant_override("outline_size", 0)
 	nick_button.pressed.connect(func() -> void: nickname_pressed.emit())
 	refresh_nickname()
+
+
+func _build_milestone() -> void:
+	milestone_button = Button.new()
+	milestone_button.position = Vector2(60, 0)
+	milestone_button.size = PILL_SIZE
+	milestone_button.focus_mode = Control.FOCUS_NONE
+	for st: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = NicknameOverlay.PREVIEW_BG.darkened(0.08 if st == "pressed" else 0.0)
+		sb.border_color = NicknameOverlay.PREVIEW_EDGE
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(int(PILL_SIZE.y / 2))
+		milestone_button.add_theme_stylebox_override(st, sb)
+	add_child(milestone_button)
+	UiKit.icon_rect(milestone_button, Vector2(24, (PILL_SIZE.y - 56) / 2.0), Vector2(56, 56), "wave")
+	milestone_label = UiKit.label(milestone_button, Vector2(96, 0), Vector2(470, PILL_SIZE.y), 34)
+	milestone_sum = UiKit.label(milestone_button, Vector2(574, 0), Vector2(PILL_SIZE.x - 574 - 30, PILL_SIZE.y), 30, HORIZONTAL_ALIGNMENT_RIGHT)
+	# 크림 바탕 위는 짙은 글자 (이름표와 같게)
+	for l: Label in [milestone_label, milestone_sum]:
+		l.theme_type_variation = &""
+		l.add_theme_constant_override("outline_size", 0)
+		l.add_theme_constant_override("shadow_offset_x", 0)
+		l.add_theme_constant_override("shadow_offset_y", 0)
+	milestone_label.add_theme_color_override("font_color", UiTheme.INK)
+	milestone_sum.add_theme_color_override("font_color", UiTheme.WARN_INK)
+	milestone_button.pressed.connect(func() -> void: milestone_pressed.emit())
+	refresh_milestone()
+
+
+## 다음 돌파 보상을 다시 그린다 (335 §3-3: 프로필이 바뀐 뒤). 표가 없으면(옛 데이터) 숨긴다
+func refresh_milestone() -> void:
+	if milestone_button == null or ctx == null:
+		return
+	milestone_button.visible = not MatchRewards.milestones(ctx.meta).is_empty()
+	var next := MatchRewards.next_milestone(ctx.meta, ctx.profile.milestone_wave)
+	if next.is_empty():
+		milestone_label.text = tr("MILESTONE_ALL_DONE")
+		milestone_sum.text = ""
+	else:
+		milestone_label.text = tr("MILESTONE_NEXT_LOBBY").format({"w": int(next["wave"])})
+		milestone_sum.text = LobbyModel.milestone_sum_text(MatchRewards.milestone_summary([next]))
+	UiKit.fit(milestone_label, 34)
+	UiKit.fit(milestone_sum, 30)
 
 
 ## 내 닉네임을 다시 그린다 (바꾼 뒤·프로필이 바뀐 뒤)

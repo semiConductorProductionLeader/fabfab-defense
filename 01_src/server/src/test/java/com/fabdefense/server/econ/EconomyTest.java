@@ -102,6 +102,7 @@ class EconomyTest {
         Map<String, Object> m = new java.util.LinkedHashMap<>((Map<String, Object>) reward);
         m.remove("items");
         m.remove("first_win");
+        m.remove("milestones"); // 335: 돌파 단계는 따로 본다
         return m;
     }
 
@@ -122,11 +123,18 @@ class EconomyTest {
     static long cardsIn(Map<String, Object> m) {
         long n = 0;
         for (Map<String, Object> it : (List<Map<String, Object>>) ((Map<String, Object>) m.get("reward")).get("items")) {
-            if ("cards".equals(it.get("kind"))) {
+            // 335: 돌파 보상 카드는 판 카드가 아니다
+            if ("cards".equals(it.get("kind")) && !it.containsKey(MetaRules.MILESTONE)) {
                 n += (Long) it.get("amount");
             }
         }
         return n;
+    }
+
+    /** 이 판 답의 돌파 단계 (335) */
+    @SuppressWarnings("unchecked")
+    static List<Long> milestonesIn(Map<String, Object> m) {
+        return (List<Long>) ((Map<String, Object>) m.get("reward")).get("milestones");
     }
 
     long storedRev(String account) {
@@ -1612,9 +1620,16 @@ class EconomyTest {
         for (Object v : ((Map<String, Object>) data(r).get("cards")).values()) {
             owned += (Long) v;
         }
-        assertEquals(cards, owned, "받은 카드가 프로필에");
+        long milestoneCards = 0;
         for (Map<String, Object> it : (List<Map<String, Object>>) reward.get("items")) {
-            if ("cards".equals(it.get("kind"))) {
+            if ("cards".equals(it.get("kind")) && it.containsKey(MetaRules.MILESTONE)) {
+                milestoneCards += (Long) it.get("amount");
+            }
+        }
+        assertEquals(31, milestoneCards, "돌파 보상 카드: 등급 카드 21 + 전설 10 (335)");
+        assertEquals(cards + milestoneCards, owned, "받은 카드가 프로필에");
+        for (Map<String, Object> it : (List<Map<String, Object>>) reward.get("items")) {
+            if ("cards".equals(it.get("kind")) && !it.containsKey(MetaRules.MILESTONE)) {
                 assertTrue(TestEcon.DATA.unit((String) it.get("unit_id")).grade() < MetaRules.LEGENDARY, "전설 없음");
             }
         }
@@ -1626,6 +1641,115 @@ class EconomyTest {
         Map<String, Object> r2 = result("A", id2, rec(TURNS, "[]"), false);
         assertEquals(false, ((Map<String, Object>) r2.get("reward")).get("first_win"), "같은 날 두 번째 승리");
         assertEquals(25L, cardsIn(r2));
+    }
+
+    /** 335 §1·§2: 처음 깬 단계마다 한 번, 답에 milestones, 2배에는 안 듦, 튜토리얼·보상 없는 포기는 없음 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void milestonesGrantedOncePerStep() {
+        long d0 = (Long) data(send("A", "{'id':1,'op':'mail_list'}")).get("diamonds");
+        // 포기 깬 웨이브 4: 판 보상도 돌파도 없다
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_NONE, 5, 0, HASH);
+        String f = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(List.of(), milestonesIn(result("A", f, rec(TURNS, "[]"), true)));
+        // 튜토리얼 판은 뺀다
+        verifier.next = FakeReplayVerifier.result(2, 12, 0, HASH);
+        Map<String, Object> t = send("A", "{'id':1,'op':'solo_start','difficulty':0,'tutorial':true}");
+        now += HOUR;
+        Map<String, Object> tr = result("A", (String) t.get("match_id"), rec(TURNS, "[]"), false);
+        assertEquals(List.of(), milestonesIn(tr));
+        assertEquals(0L, data(tr).get("milestone_wave"));
+        // 12웨이브에서 짐 = 깬 웨이브 11 → 5·10
+        String id = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);
+        assertEquals(List.of(5L, 10L), milestonesIn(r));
+        assertEquals(10L, data(r).get("milestone_wave"));
+        assertEquals(d0 + 60, data(r).get("diamonds"));
+        long legend = 0;
+        for (Map<String, Object> it : (List<Map<String, Object>>) ((Map<String, Object>) r.get("reward")).get("items")) {
+            if (Long.valueOf(10).equals(it.get(MetaRules.MILESTONE)) && "cards".equals(it.get("kind"))) {
+                assertEquals(MetaRules.LEGENDARY, TestEcon.DATA.unit((String) it.get("unit_id")).grade());
+                legend += (Long) it.get("amount");
+            }
+        }
+        assertEquals(1, legend, "10웨이브 = 전설 카드 1");
+        assertEquals(r.get("reward"), result("A", id, rec(TURNS, "[]"), false).get("reward"), "다시 물으면 같은 답");
+        // 2배: 판 카드만 (돌파 항목은 꼬리표째 빠진다)
+        JsonNode row = TestJson.tree(store.audit(id, 0).reward());
+        assertTrue(row.path("double_cards").size() > 0);
+        for (JsonNode it : row.path("double_cards")) {
+            assertFalse(it.has(MetaRules.MILESTONE));
+        }
+        Map<String, Object> dbl = send("A", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'" + id + "'}");
+        assertEquals(true, dbl.get("ok"));
+        assertEquals(d0 + 60, data(dbl).get("diamonds"), "2배는 다이아를 더 주지 않는다");
+        // 같은 곳까지 다시: 없음. 이기면 나머지 모두
+        String id2 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(List.of(), milestonesIn(result("A", id2, rec(TURNS, "[]"), false)));
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, HASH);
+        String id3 = (String) soloStart("A").get("match_id");
+        now += HOUR;
+        Map<String, Object> w = result("A", id3, rec(TURNS, "[]"), false);
+        assertEquals(List.of(15L, 20L, 25L, 30L, 35L, 40L, 45L, 50L), milestonesIn(w));
+        assertEquals(50L, data(w).get("milestone_wave"));
+        assertEquals(d0 + 600, data(w).get("diamonds"));
+    }
+
+    /** 335 §2: 돌파 보상이 걸린 혼자 판은 표본에 안 뽑혀도 늘 재생한다. 받을 단계가 없는 판은 표본대로 */
+    @Test
+    void milestoneMatchIsAlwaysReplayed() {
+        audit = TestEcon.audit(0.000001, 0);
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 0.05, 0.000001, 1, 100, 100, 5, List.of()));
+        String lose12 = "{'outcome':2,'wave_reached':12,'fast_boss_kills':0,'units':[[],[]]}";
+        verifier.next = new ReplayVerifier.Result(2, 12, 0, HASH, 0, 0);
+        String id = soloMatch();
+        assertEquals(List.of(5L, 10L), milestonesIn(claimed("A", id, lose12)));
+        assertEquals("queued", store.audit(id, 0).status());
+        assertEquals("milestone", store.audit(id, 0).reason());
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit(id, 0).status());
+        String id2 = soloMatch();
+        assertEquals(List.of(), milestonesIn(claimed("A", id2, lose12)));
+        assertEquals("done", store.audit(id2, 0).status(), "받을 단계가 없으면 표본대로");
+    }
+
+    /** 335 §2: 되돌림은 돌파 항목과 단계도 되돌린다 — 뒤 판이 더 올렸으면 단계는 그대로 */
+    @Test
+    void revokeRollsBackMilestones() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        long d0 = (Long) data(send("A", "{'id':1,'op':'mail_list'}")).get("diamonds");
+        String id = soloMatch();
+        verifier.next = new ReplayVerifier.Result(2, 3, 0, HASH, 0, 0); // 실제로는 3웨이브 패배
+        Map<String, Object> r = claimed("A", id, "{'outcome':2,'wave_reached':12,'fast_boss_kills':0,'units':[[],[]]}");
+        assertEquals(List.of(5L, 10L), milestonesIn(r));
+        eco.auditTick();
+        assertEquals("revoked", store.audit(id, 0).status());
+        Map<String, Object> p = send("A", "{'id':4,'op':'mail_list'}");
+        assertEquals(0L, data(p).get("milestone_wave"), "단계도 되돌림");
+        assertEquals(d0, data(p).get("diamonds"));
+    }
+
+    @Test
+    void revokeKeepsMilestoneRaisedByLaterMatch() {
+        audit = TestEcon.audit(1, 0);
+        eco = economy(TestEcon.props());
+        long d0 = (Long) data(send("A", "{'id':1,'op':'mail_list'}")).get("diamonds");
+        String id = soloMatch();
+        assertEquals(List.of(5L, 10L),
+                milestonesIn(claimed("A", id, "{'outcome':2,'wave_reached':12,'fast_boss_kills':0,'units':[[],[]]}")));
+        String id2 = soloMatch();
+        assertEquals(50L, data(claimed("A", id2, WIN)).get("milestone_wave"));
+        verifier.next = new ReplayVerifier.Result(MetaRules.OUTCOME_WIN, 50, 0, HASH, 0, 0); // 둘째 판만 맞다
+        eco.auditTick();
+        assertEquals("revoked", store.audit(id, 0).status());
+        Map<String, Object> p = send("A", "{'id':4,'op':'mail_list'}");
+        assertEquals(50L, data(p).get("milestone_wave"), "뒤 판이 올린 단계는 그대로 (다시 받지 못한다)");
+        assertEquals(d0 + 600 - 60, data(p).get("diamonds"), "첫 판의 돌파 다이아만 빠진다");
     }
 
     /** 213 §2·§3: 협동 +20%, 요청한 계정 자리의 쓴 유닛 */
@@ -1668,7 +1792,9 @@ class EconomyTest {
         String id = (String) soloStart("A").get("match_id");
         now += HOUR;
         Map<String, Object> r = result("A", id, rec(TURNS, "[]"), false);  // 진 판: 첫 승리 상자 없음 → items = 판 카드
-        List<Map<String, Object>> matchCards = (List<Map<String, Object>>) ((Map<String, Object>) r.get("reward")).get("items");
+        List<Map<String, Object>> matchCards = new ArrayList<>(
+                (List<Map<String, Object>>) ((Map<String, Object>) r.get("reward")).get("items"));
+        matchCards.removeIf(it -> it.containsKey(MetaRules.MILESTONE)); // 335: 돌파 항목은 2배에 없다
         assertEquals(16L, cardsIn(r), "패배 40웨이브 16장");
         List<Map<String, Object>> want = matchCards;
         assertTrue(cardOf(r, "cpu") > 0, "쓴 유니크 카드가 판 카드에 있다");

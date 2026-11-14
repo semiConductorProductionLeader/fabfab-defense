@@ -550,7 +550,8 @@ class MetaRulesTest {
         assertEquals(new MetaRules.Reward(100, 60, 0), MetaRules.firstMatchBonus(p, D, "2026-09-27", r), "같은 날 두 번째");
         assertEquals(70, MetaRules.firstMatchBonus(p, D, "2026-09-28", r).bonusXp(), "날이 바뀜");
         Map<String, Object> m = new MetaRules.Reward(1, 2, 3).toMap();
-        assertEquals(Map.of("gold", 1L, "xp", 2L, "bonus_xp", 3L, "items", List.of(), "first_win", false), m);
+        assertEquals(Map.of("gold", 1L, "xp", 2L, "bonus_xp", 3L, "items", List.of(), "first_win", false, "milestones",
+                List.of()), m);
         assertEquals(new MetaRules.Reward(200, 110, 50),
                 MetaRules.applyReward(p, D, EPOCH, new MetaRules.Reward(100, 110, 50), true), "지급해도 보너스 표시는 남는다");
     }
@@ -996,6 +997,49 @@ class MetaRulesTest {
                 "7일째 뒤 1일째");
         p.attendanceCount = -3;
         assertNotNull(MetaRules.claimAttendance(p, D, "2026-09-12", rng), "잘못된 값에서 멈추지 않는다");
+    }
+
+    /** 335 §1·§2: 깬 웨이브 이하이고 아직 안 받은 단계를 차례로, 꼬리표, 한 번씩 */
+    @Test
+    void milestoneItemsOncePerStep() {
+        ProfileDoc p = ProfileDoc.start(D);
+        RandomGenerator rng = new java.util.SplittableRandom(5);
+        long d0 = p.diamonds;
+        long c0 = p.cores;
+        assertEquals(List.of(), MetaRules.milestoneItems(p, D, 4, rng), "5웨이브 전");
+        assertEquals(0, p.milestoneWave);
+        List<Map<String, Object>> got = MetaRules.milestoneItems(p, D, 12, rng);
+        assertEquals(List.of(5L, 10L), MetaRules.milestonesOf(got));
+        assertEquals(10, p.milestoneWave);
+        assertEquals(d0 + 60, p.diamonds);
+        long cards = 0;
+        for (Map<String, Object> it : got) {
+            assertTrue(it.containsKey(MetaRules.MILESTONE));
+            if ("cards".equals(it.get("kind"))) {
+                long want = Long.valueOf(10).equals(it.get(MetaRules.MILESTONE)) ? MetaRules.LEGENDARY : 0;
+                assertEquals(want, D.unit((String) it.get("unit_id")).grade());
+                assertEquals(it.get("amount"), p.cardCount((String) it.get("unit_id")));
+                cards += (Long) it.get("amount");
+            }
+        }
+        assertEquals(6, cards, "커먼 5 + 전설 1");
+        assertEquals(List.of(), MetaRules.milestoneItems(p, D, 12, rng), "같은 곳까지 다시");
+        assertEquals(List.of(15L, 20L, 25L, 30L, 35L, 40L, 45L, 50L),
+                MetaRules.milestonesOf(MetaRules.milestoneItems(p, D, 50, rng)));
+        assertEquals(50, p.milestoneWave);
+        assertEquals(d0 + 600, p.diamonds);
+        assertEquals(c0 + 3, p.cores);
+        assertEquals(List.of(), MetaRules.milestoneItems(p, D, 50, rng));
+        // 답에는 항목의 꼬리표에서 단계를 뽑는다
+        assertEquals(List.of(5L, 10L), new MetaRules.Reward(1, 2, 0, got, false).toMap().get("milestones"));
+        // 표의 끝 단계는 웨이브 수를 넘지 않는다 (넘으면 못 받는 단계)
+        JsonNode table = D.matchRewards().get("milestones");
+        long prev = 0;
+        for (JsonNode step : table) {
+            assertTrue(step.get("wave").longValue() > prev, "오름차순");
+            prev = step.get("wave").longValue();
+        }
+        assertEquals(50, prev);
     }
 
     @Test

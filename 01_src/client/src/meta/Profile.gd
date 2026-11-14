@@ -43,6 +43,8 @@ var emotes: Array = []
 var first_match_day := ""
 ## 하루 첫 승리 상자를 받은 날 (213 §4, day_key)
 var first_win_day := ""
+## 웨이브 돌파 보상 (335 §1): 지금까지 받은 가장 높은 단계 웨이브. 처음 0
+var milestone_wave := 0
 ## 출석 (217 §2): 마지막으로 받은 날, 지금까지 받은 횟수
 var attendance_day := ""
 var attendance_count := 0
@@ -117,6 +119,7 @@ func to_dict() -> Dictionary:
 		"emotes": emotes.duplicate(),
 		"first_match_day": first_match_day,
 		"first_win_day": first_win_day,
+		"milestone_wave": milestone_wave,
 		"attendance_day": attendance_day,
 		"attendance_count": attendance_count,
 		"nickname": nickname.duplicate(),
@@ -177,6 +180,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	p.first_match_day = fd if fd is String else ""
 	var fw: Variant = d.get("first_win_day")
 	p.first_win_day = fw if fw is String else ""
+	p.milestone_wave = maxi(_int(d, "milestone_wave"), 0)
 	var atd: Variant = d.get("attendance_day")
 	p.attendance_day = atd if atd is String else ""
 	p.attendance_count = maxi(_int(d, "attendance_count"), 0)

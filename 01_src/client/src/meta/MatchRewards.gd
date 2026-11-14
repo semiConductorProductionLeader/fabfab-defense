@@ -47,7 +47,9 @@ static func first_match_bonus(p: Profile, meta: MetaDefs, day_key: String, rewar
 
 ## 결과 창에 바로 보일 추정 보상 (224 §7-1): 서버 지급과 같은 식 (유물 보너스 → 오늘 첫 판 보너스, 카드 수, 첫 승리 상자 여부).
 ## 프로필은 바꾸지 않는다. → {gold, xp, bonus_xp, cards, first_win, items: []}. 카드 유닛·상자 내용은 서버 답에서
-static func estimate(p: Profile, meta: MetaDefs, day_key: String, result: Dictionary, forfeit: bool, coop: bool) -> Dictionary:
+## 335 §3-1: milestones = 받을 것으로 보이는 돌파 단계 웨이브 (수는 표에 정해져 있어 추정 = 확정), cleared = 깬 웨이브
+static func estimate(p: Profile, meta: MetaDefs, day_key: String, result: Dictionary, forfeit: bool, coop: bool,
+		tutorial: bool = false) -> Dictionary:
 	var r := boosted(p, meta, forfeit_or_result(meta, result, forfeit))
 	var bonus := 0
 	if int(r["xp"]) > 0 and p.first_match_day != day_key:
@@ -56,7 +58,8 @@ static func estimate(p: Profile, meta: MetaDefs, day_key: String, result: Dictio
 	var box: Dictionary = meta.raw["match_rewards"].get("first_win", {})
 	return {"gold": int(r["gold"]), "xp": int(r["xp"]) + bonus, "bonus_xp": bonus,
 		"cards": card_count(meta, result, coop, forfeit), "first_win": win and not box.is_empty() and p.first_win_day != day_key,
-		"items": []}
+		"items": [], "cleared": cleared(result, forfeit),
+		"milestones": [] if tutorial else step_waves(pending_milestones(meta, p.milestone_wave, cleared(result, forfeit)))}
 
 
 ## 서버에 올리는 청구 (224 §3-1): 판 결과 중 서버가 보는 키만
@@ -171,3 +174,94 @@ static func apply(p: Profile, meta: MetaDefs, now: int, reward: Dictionary, doub
 	p.gold += gold
 	SeasonPass.add_xp(p, meta, now, reward["xp"])
 	return {"gold": gold, "xp": reward["xp"]}
+
+
+# ── 웨이브 돌파 보상 (335). 서버 MetaRules.milestoneItems와 같은 규칙 ──
+
+## 돌파 항목의 꼬리표 키: 값 = 단계 웨이브 (서버 MetaRules.MILESTONE)
+const MILESTONE := "milestone"
+
+
+## 깬 웨이브 (335 §1): 이긴 판 = 끝 웨이브, 진 판·포기 = 닿은 웨이브 − 1. 보상 없는 포기(5 미만)는 0
+static func cleared(result: Dictionary, forfeit: bool) -> int:
+	var wave: int = result["wave_reached"]
+	if forfeit:
+		var c := maxi(0, wave - 1)
+		return c if c >= FORFEIT_MIN_CLEARED else 0
+	return wave if result["outcome"] == SimConst.Outcome.WIN else maxi(0, wave - 1)
+
+
+## 돌파 보상 표 [{wave, items}] (웨이브 오름차순). 옛 데이터면 빈 배열
+static func milestones(meta: MetaDefs) -> Array:
+	return meta.raw["match_rewards"].get("milestones", [])
+
+
+## 받을 단계 (표 줄): from보다 크고 cleared_waves 이하
+static func pending_milestones(meta: MetaDefs, from: int, cleared_waves: int) -> Array:
+	var out := []
+	for step: Dictionary in milestones(meta):
+		if int(step["wave"]) > from and int(step["wave"]) <= cleared_waves:
+			out.append(step)
+	return out
+
+
+## after보다 큰 첫 단계 (표 줄). 없으면 빈 사전 = 모두 받음
+static func next_milestone(meta: MetaDefs, after: int) -> Dictionary:
+	for step: Dictionary in milestones(meta):
+		if int(step["wave"]) > after:
+			return step
+	return {}
+
+
+## 웨이브 목록 → 표 줄 (표에 없는 웨이브는 뺀다)
+static func steps_for(meta: MetaDefs, waves: Array) -> Array:
+	var out := []
+	for step: Dictionary in milestones(meta):
+		for w in waves:
+			if int(w) == int(step["wave"]):
+				out.append(step)
+				break
+	return out
+
+
+static func step_waves(steps: Array) -> Array:
+	var out := []
+	for step: Dictionary in steps:
+		out.append(int(step["wave"]))
+	return out
+
+
+## 단계들의 보상 합 (결과 창·로비 글자): {diamonds, legend, cards, cores}. legend = 전설 카드, cards = 그 밖 등급 카드
+static func milestone_summary(steps: Array) -> Dictionary:
+	var sum := {"diamonds": 0, "legend": 0, "cards": 0, "cores": 0}
+	for step: Dictionary in steps:
+		for it: Dictionary in step["items"]:
+			match String(it["kind"]):
+				"diamonds", "cores":
+					sum[it["kind"]] += int(it["min"])
+				"cards":
+					sum["legend" if int(it.get("grade", 0)) >= LEGEND_GRADE else "cards"] += int(it["count"])
+	return sum
+
+
+## 항목 목록에 든 돌파 단계 (오름차순, 겹치면 하나)
+static func milestones_of(items: Array) -> Array:
+	var out := []
+	for it: Dictionary in items:
+		if it.has(MILESTONE) and not out.has(int(it[MILESTONE])):
+			out.append(int(it[MILESTONE]))
+	out.sort()
+	return out
+
+
+## 돌파 보상 지급 (서버 없는 길): 받을 단계의 항목을 지급하고 꼬리표를 붙여 돌려준다. milestone_wave를 올린다
+static func grant_milestones(p: Profile, meta: MetaDefs, defs: Defs, cleared_waves: int, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	for step: Dictionary in pending_milestones(meta, p.milestone_wave, cleared_waves):
+		for it: Dictionary in step["items"]:
+			for got: Dictionary in BoxOpener.grant_item(p, meta, defs, it, rng):
+				var m := got.duplicate()
+				m[MILESTONE] = int(step["wave"])
+				out.append(m)
+		p.milestone_wave = int(step["wave"])
+	return out

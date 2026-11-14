@@ -835,7 +835,7 @@ public final class Economy {
             log.info("match {} seat {} reward held: {}", e.id, seat, reason);
             return new Settled(locked(account, op.id(), p -> Outcome.fail("HELD")), null, true);
         }
-        Granting g = granting(cl, e.difficulty, !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")), seat, forfeit);
+        Granting g = granting(cl, e, seat, forfeit);
         // 재생할지 (224 §2 표): 친구 방 늘, 짝 없는 협동은 짝 기다림, 그 밖은 표본 — 지급 전에 정한다 (317 §4-2: 줄은 지급과
         // 한 트랜잭션)
         String status;
@@ -862,15 +862,23 @@ public final class Economy {
             status = "done";
             why = null;
         }
-        String st = status;
-        String wy = why;
+        String[] st = {status};
+        String[] wy = {why};
         long nb = notBefore;
         MetaRules.Reward[] boosted = new MetaRules.Reward[1];
         Map<String, Object> reply = locked(account, op.id(), p -> {
+            // 335 §2: 돌파 보상이 걸린 혼자 판은 표본에 안 뽑혀도 늘 재생한다 (다이아·코어가 든 한 번 보상 — 계정마다 많아야
+            // 열 판). 협동은 짝 청구가 같아야 여기(done)에 온다. 표본 0(재생 끔)이면 그대로
+            if (st[0].equals("done") && wy[0] == null && e.solo && audit.soloSample() > 0
+                    && MetaRules.milestonePending(p, data, g.cleared())) {
+                st[0] = "queued";
+                wy[0] = "milestone";
+            }
             boosted[0] = applyGranting(p, g);
-            return Outcome.granted(Map.of("reward", boosted[0].toMap()), new AccountStore.Audit(e.id, seat, account, st,
-                    wy, claimJson, rewardJson(boosted[0], p.passSeason, 0), st.equals("done") ? "" : rec, 0, nb, now));
+            return Outcome.granted(Map.of("reward", boosted[0].toMap()), new AccountStore.Audit(e.id, seat, account, st[0],
+                    wy[0], claimJson, rewardJson(boosted[0], p.passSeason, 0), st[0].equals("done") ? "" : rec, 0, nb, now));
         });
+        status = st[0];
         if (reply.get("code") != null) {
             // 다른 노드가 먼저 처리해 줄이 있었다 (HELD: 보류 줄, DENIED: 되돌림 줄) — 자리도 그 줄대로
             hydrate(e, seat, true);
@@ -1131,31 +1139,40 @@ public final class Economy {
         }
     }
 
-    /** 지급할 것: 골드·경험치, 판 카드 수·쓴 유닛 (213 §2·§3), 이긴 판인가 (첫 승리 상자) */
-    record Granting(MetaRules.Reward reward, long cards, List<String> used, boolean win) {
+    /**
+     * 지급할 것: 골드·경험치, 판 카드 수·쓴 유닛 (213 §2·§3), 이긴 판인가 (첫 승리 상자), 깬 웨이브 (335 돌파 보상 —
+     * 튜토리얼 판·보상 없는 포기는 0)
+     */
+    record Granting(MetaRules.Reward reward, long cards, List<String> used, boolean win, long cleared) {
     }
 
     /** 판 결과(청구 또는 재생) → 지급할 것 (13 §9, 19 §4). 포기 = 깬 웨이브 5 이상이면 패배 보상 */
     private Granting granting(int outcome, long wave, long fastBossKills, List<String> used, int difficulty,
-            boolean coop, boolean forfeit) {
+            boolean coop, boolean forfeit, boolean tutorial) {
         if (outcome == MetaRules.OUTCOME_NONE && forfeit) {
             long cleared = Math.max(0, wave - 1);
             return cleared >= FORFEIT_MIN_CLEARED
                     ? new Granting(MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, fastBossKills, difficulty),
-                            MetaRules.cardCount(data, MetaRules.OUTCOME_NONE, cleared, coop), used, false)
-                    : new Granting(new MetaRules.Reward(0, 0), 0, used, false);
+                            MetaRules.cardCount(data, MetaRules.OUTCOME_NONE, cleared, coop), used, false,
+                            tutorial ? 0 : cleared)
+                    : new Granting(new MetaRules.Reward(0, 0), 0, used, false, 0);
         }
+        boolean win = outcome == MetaRules.OUTCOME_WIN;
+        // 335 §1: 깬 웨이브 = 이긴 판은 끝 웨이브, 진 판은 닿은 웨이브 − 1
+        long cleared = tutorial ? 0 : win ? wave : Math.max(0, wave - 1);
         return new Granting(MetaRules.computeReward(data, outcome, wave, fastBossKills, difficulty),
-                MetaRules.cardCount(data, outcome, wave, coop), used, outcome == MetaRules.OUTCOME_WIN);
+                MetaRules.cardCount(data, outcome, wave, coop), used, win, cleared);
     }
 
-    private Granting granting(Claim cl, int difficulty, boolean coop, int seat, boolean forfeit) {
-        return granting(cl.outcome(), cl.wave(), cl.fastBossKills(), cl.unitsOf(seat), difficulty, coop, forfeit);
+    private Granting granting(Claim cl, MatchBook.Entry e, int seat, boolean forfeit) {
+        boolean tutorial = Boolean.TRUE.equals(e.config.get("tutorial"));
+        return granting(cl.outcome(), cl.wave(), cl.fastBossKills(), cl.unitsOf(seat), e.difficulty, !e.solo && !tutorial,
+                forfeit, tutorial);
     }
 
     /**
      * 계정 잠금 안에서 지급 (프로필을 바꾼다): 유물 보너스 → 오늘 첫 판 보너스 → 골드·경험치 → 판 카드 + 하루 첫 승리 상자
-     * (149 §3, 189 §2-1, 213). 돌려준 값을 답·2배 기준(seat.reward)으로 쓴다
+     * + 웨이브 돌파 보상 (149 §3, 189 §2-1, 213, 335). 돌려준 값을 답·2배 기준(seat.reward)으로 쓴다
      */
     private MetaRules.Reward applyGranting(ProfileDoc p, Granting g) {
         MetaRules.Reward b = MetaRules.boostReward(p, data, g.reward());
@@ -1168,6 +1185,8 @@ public final class Economy {
         List<Map<String, Object>> doubleCards = MetaRules.doubleCards(data, items);
         List<Map<String, Object>> box = MetaRules.firstWinItems(p, data, g.win(), day(t), rng);
         items.addAll(box);
+        // 335 §2: 돌파 보상은 2배 카드를 정한 뒤에 붙인다 (2배에 들지 않는다)
+        items.addAll(MetaRules.milestoneItems(p, data, g.cleared(), rng));
         return b.withItems(items, !box.isEmpty()).withDoubleCards(doubleCards);
     }
 
@@ -1373,7 +1392,8 @@ public final class Economy {
             return;
         }
         grantHeld(a, granting(r.outcome(), r.wave(), r.fastBossKills(), r.unitsOf(a.seat()),
-                ctx.path("difficulty").asInt(0), ctx.path("coop").asBoolean(false), forfeit));
+                ctx.path("difficulty").asInt(0), ctx.path("coop").asBoolean(false), forfeit,
+                "tutorial".equals(ctx.path("mode").asString(""))));
     }
 
     /** 재생 오류: 다시 하기, max-attempts면 error */
@@ -1504,6 +1524,16 @@ public final class Economy {
                 }
             }
             p.gold -= gold;
+            // 335 §2: 이 판이 올린 돌파 단계를 되돌린다 — 그 뒤 다른 판이 더 올렸으면 그대로 (이중 지급을 막는 쪽)
+            List<Long> steps = new ArrayList<>();
+            for (JsonNode it : rw.path("items")) {
+                if (it.has(MetaRules.MILESTONE)) {
+                    steps.add(it.path(MetaRules.MILESTONE).asLong(0));
+                }
+            }
+            if (!steps.isEmpty() && p.milestoneWave == java.util.Collections.max(steps)) {
+                p.milestoneWave = MetaRules.milestoneBefore(data, java.util.Collections.min(steps));
+            }
             MetaRules.refreshPass(p, data, Math.floorDiv(now, 1000));
             if (p.passSeason == rw.path("season").asLong(-2)) {
                 p.passXp = Math.max(0, p.passXp - rw.path("xp").asLong(0));

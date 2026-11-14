@@ -20,6 +20,10 @@ var ad_usable := true
 var ads_left := -1
 ## 2배로 더 받은 카드 (2배 전 빈 배열, 266 §3-3)
 var extra_items: Array = []
+## 돌파 칸 (335 §3-2): 표를 읽을 메타 (null이면 칸을 숨긴다), 이 판 전에 받은 단계, 이 판에 깬 웨이브
+var meta: MetaDefs
+var milestone_before := 0
+var cleared := 0
 
 
 func _init(p_reward: Dictionary) -> void:
@@ -49,3 +53,20 @@ func extra_cards() -> int:
 		if it.get("kind") == "cards":
 			n += int(it["amount"])
 	return n
+
+
+## 이 판에 받은 돌파 단계 (표 줄). 확정 전에는 기기 추정, 확정 뒤에는 서버 답 (옛 서버 답에는 없다 = 빈 배열). 보류·실패는 없음
+func earned_steps() -> Array:
+	if meta == null or held or failed:
+		return []
+	return MatchRewards.steps_for(meta, reward.get("milestones", []))
+
+
+## 다음에 받을 단계 (표 줄). 모두 받았으면 빈 사전
+func next_step() -> Dictionary:
+	if meta == null:
+		return {}
+	var at := milestone_before
+	for step: Dictionary in earned_steps():
+		at = maxi(at, int(step["wave"]))
+	return MatchRewards.next_milestone(meta, at)

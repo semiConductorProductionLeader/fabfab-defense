@@ -454,3 +454,14 @@ COUPON_LIMIT,쿠폰이 모두 소진됐어요.,This coupon has run out.,この�
 COUPON_TOO_MANY,시도가 너무 많아요. 잠시 뒤 다시 해 주세요.,Too many attempts. Please try again later.,試行回数が多すぎます。しばらくしてからもう一度お試しください。
 COUPON_EMPTY,쿠폰 코드를 넣어 주세요.,Enter a coupon code.,クーポンコードを入力してください。
 COUPON_FAIL,쿠폰을 쓰지 못했어요. 잠시 뒤 다시 해 주세요.,Couldn't use the coupon. Please try again later.,クーポンを使用できませんでした。しばらくしてからもう一度お試しください。
+MILESTONE_TITLE,웨이브 돌파 보상,Wave milestone rewards,ウェーブ突破報酬
+MILESTONE_GOT,{w}웨이브 첫 돌파!,First clear: wave {w}!,ウェーブ{w} 初突破!
+MILESTONE_NEXT,다음 보상 {w}웨이브 ({n} 남음),Next reward: wave {w} ({n} to go),次の報酬 ウェーブ{w} (あと{n})
+MILESTONE_NEXT_LOBBY,다음 돌파 보상 · {w}웨이브,Next milestone · Wave {w},次の突破報酬 · ウェーブ{w}
+MILESTONE_ALL_DONE,돌파 보상을 모두 받았어요,All milestone rewards claimed,突破報酬をすべて受け取りました
+MILESTONE_ROW,{w}웨이브,Wave {w},ウェーブ{w}
+MILESTONE_HINT,처음 깬 웨이브마다 한 번 · 판이 끝나면 바로 받아요,Once per first clear · granted when the match ends,初めて突破したウェーブごとに1回 · 試合終了時に受け取り
+MILESTONE_SUM_DIAMONDS,다이아 {n},Diamonds {n},ダイヤ {n}
+MILESTONE_SUM_LEGEND,전설 카드 {n},Legend cards {n},レジェンドカード {n}
+MILESTONE_SUM_CARDS,카드 {n},Cards {n},カード {n}
+MILESTONE_SUM_CORES,코어 {n},Cores {n},コア {n}

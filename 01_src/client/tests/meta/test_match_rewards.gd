@@ -186,3 +186,77 @@ func test_result_from_state_has_used_units() -> void:
 	var want := [a.id, b.id]
 	want.sort()
 	assert_eq(mine, want, "배치 + 보관함, 겹치면 하나, 전설 제외")
+
+
+# ── 웨이브 돌파 보상 (335) ──
+
+func test_milestone_table_shape() -> void:
+	var steps := MatchRewards.milestones(meta)
+	assert_eq(MatchRewards.step_waves(steps), [5, 10, 15, 20, 25, 30, 35, 40, 45, 50])
+	var rules: Dictionary = DataFiles.load_raw()["rules"]
+	assert_lte(int(steps.back()["wave"]), int(rules["wave_count"]), "끝 단계는 웨이브 수 안")
+	for step: Dictionary in steps:
+		assert_false((step["items"] as Array).is_empty())
+		for it: Dictionary in step["items"]:
+			assert_true(["diamonds", "cores", "cards"].has(it["kind"]), "골드·상자 없음 (335 §1-1)")
+			if it["kind"] != "cards":
+				assert_eq(it["min"], it["max"], "정해진 수")
+		var boss: bool = (rules["boss_waves"] as Array).has(step["wave"])
+		assert_eq(MatchRewards.milestone_summary([step])["legend"] > 0, boss, "보스 단계에만 전설 카드 (%d)" % step["wave"])
+	assert_eq(MatchRewards.milestone_summary(steps), {"diamonds": 600, "legend": 10, "cards": 21, "cores": 3})
+
+
+func test_milestone_cleared_pending_next() -> void:
+	assert_eq(MatchRewards.cleared(_res(SimConst.Outcome.WIN, 50), false), 50)
+	assert_eq(MatchRewards.cleared(_res(SimConst.Outcome.LOSE_COUNTER, 12), false), 11)
+	assert_eq(MatchRewards.cleared(_res(SimConst.Outcome.LOSE_BOSS_TIMEOUT, 10), false), 9, "보스에서 지면 그 웨이브는 못 깬 것")
+	assert_eq(MatchRewards.cleared(_res(SimConst.Outcome.LOSE_COUNTER, 0), false), 0)
+	assert_eq(MatchRewards.cleared(_res(SimConst.Outcome.NONE, 6), true), 5, "포기: 깬 웨이브 5부터")
+	assert_eq(MatchRewards.cleared(_res(SimConst.Outcome.NONE, 5), true), 0, "보상 없는 포기")
+	assert_eq(MatchRewards.step_waves(MatchRewards.pending_milestones(meta, 0, 4)), [])
+	assert_eq(MatchRewards.step_waves(MatchRewards.pending_milestones(meta, 0, 11)), [5, 10])
+	assert_eq(MatchRewards.step_waves(MatchRewards.pending_milestones(meta, 10, 11)), [])
+	assert_eq(MatchRewards.step_waves(MatchRewards.pending_milestones(meta, 10, 50)), [15, 20, 25, 30, 35, 40, 45, 50])
+	assert_eq(MatchRewards.next_milestone(meta, 0)["wave"], 5)
+	assert_eq(MatchRewards.next_milestone(meta, 10)["wave"], 15)
+	assert_eq(MatchRewards.next_milestone(meta, 12)["wave"], 15)
+	assert_eq(MatchRewards.next_milestone(meta, 50), {})
+	assert_eq(MatchRewards.step_waves(MatchRewards.steps_for(meta, [10, 5, 7])), [5, 10], "표 순서, 없는 웨이브는 뺀다")
+	assert_eq(MatchRewards.milestones_of([{"kind": "gold", "amount": 1}, {"kind": "diamonds", "amount": 40, "milestone": 10},
+		{"kind": "cards", "amount": 5, "unit_id": "x", "milestone": 5}, {"kind": "cards", "amount": 1, "unit_id": "y", "milestone": 10}]), [5, 10])
+
+
+func test_grant_milestones_once() -> void:
+	var defs := DefsLoader.build(DataFiles.load_raw())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var d0 := p.diamonds
+	var c0 := p.cores
+	assert_eq(MatchRewards.grant_milestones(p, meta, defs, 4, rng), [])
+	var got := MatchRewards.grant_milestones(p, meta, defs, 11, rng)
+	assert_eq(MatchRewards.milestones_of(got), [5, 10])
+	assert_eq(p.milestone_wave, 10)
+	assert_eq(p.diamonds, d0 + 60)
+	for it: Dictionary in got:
+		assert_true(it.has("milestone"))
+		if it["kind"] == "cards":
+			assert_eq(defs.unit_by_id[it["unit_id"]].grade, 4 if it["milestone"] == 10 else 0)
+	assert_eq(MatchRewards.grant_milestones(p, meta, defs, 11, rng), [], "한 번만")
+	MatchRewards.grant_milestones(p, meta, defs, 50, rng)
+	assert_eq(p.milestone_wave, 50)
+	assert_eq(p.diamonds, d0 + 600)
+	assert_eq(p.cores, c0 + 3)
+	assert_eq(Profile.from_dict(p.to_dict(), meta).milestone_wave, 50, "프로필 왕복")
+	assert_eq(Profile.from_dict({"milestone_wave": -4}, meta).milestone_wave, 0)
+
+
+func test_estimate_predicts_milestones() -> void:
+	var e := MatchRewards.estimate(p, meta, "2026-11-14", _res(SimConst.Outcome.LOSE_COUNTER, 21), false, false)
+	assert_eq(e["milestones"], [5, 10, 15, 20])
+	assert_eq(e["cleared"], 20)
+	p.milestone_wave = 20
+	assert_eq(MatchRewards.estimate(p, meta, "2026-11-14", _res(SimConst.Outcome.LOSE_COUNTER, 21), false, false)["milestones"], [])
+	p.milestone_wave = 0
+	assert_eq(MatchRewards.estimate(p, meta, "2026-11-14", _res(SimConst.Outcome.LOSE_COUNTER, 21), false, false, true)["milestones"], [],
+		"튜토리얼 판")
+	assert_eq(p.milestone_wave, 0, "추정은 프로필을 바꾸지 않는다")

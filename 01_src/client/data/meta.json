@@ -650,7 +650,19 @@
         {"item": {"kind": "cards", "grade": 1, "count": 3}, "bp": 2000},
         {"item": {"kind": "cards", "grade": 2, "count": 2}, "bp": 1000}
       ]
-    }
+    },
+    "milestones": [
+      {"wave": 5, "items": [{"kind": "diamonds", "min": 20, "max": 20}, {"kind": "cards", "grade": 0, "count": 5}]},
+      {"wave": 10, "items": [{"kind": "diamonds", "min": 40, "max": 40}, {"kind": "cards", "grade": 4, "count": 1}]},
+      {"wave": 15, "items": [{"kind": "diamonds", "min": 20, "max": 20}, {"kind": "cards", "grade": 1, "count": 5}]},
+      {"wave": 20, "items": [{"kind": "diamonds", "min": 50, "max": 50}, {"kind": "cards", "grade": 4, "count": 1}]},
+      {"wave": 25, "items": [{"kind": "diamonds", "min": 30, "max": 30}, {"kind": "cards", "grade": 2, "count": 4}]},
+      {"wave": 30, "items": [{"kind": "diamonds", "min": 70, "max": 70}, {"kind": "cards", "grade": 4, "count": 2}]},
+      {"wave": 35, "items": [{"kind": "diamonds", "min": 30, "max": 30}, {"kind": "cards", "grade": 3, "count": 3}]},
+      {"wave": 40, "items": [{"kind": "diamonds", "min": 100, "max": 100}, {"kind": "cards", "grade": 4, "count": 2}, {"kind": "cores", "min": 1, "max": 1}]},
+      {"wave": 45, "items": [{"kind": "diamonds", "min": 40, "max": 40}, {"kind": "cards", "grade": 3, "count": 4}]},
+      {"wave": 50, "items": [{"kind": "diamonds", "min": 200, "max": 200}, {"kind": "cards", "grade": 4, "count": 4}, {"kind": "cores", "min": 2, "max": 2}]}
+    ]
   },
   "attendance": {
     "cycle": [

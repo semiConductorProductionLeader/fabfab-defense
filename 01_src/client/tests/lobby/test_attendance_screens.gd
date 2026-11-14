@@ -146,3 +146,39 @@ func test_no_auto_open_when_lobby_opens_another_window() -> void:
 	assert_false(l3.attendance.visible)
 	var l4 := app.show_lobby()
 	assert_true(l4.attendance.visible, "미룬 자동 창은 다음 로비에서")
+
+
+## 335 §3-3: 전투 탭 돌파 알약 — 다음 단계와 그 보상, 누르면 돌파 보상 창, 프로필이 바뀌면 다시 그린다
+func test_battle_tab_milestone_pill_and_overlay() -> void:
+	var c := _ctx(true)
+	c.attendance_offered_day = c.day()
+	var l := _app(c)
+	var b := l.battle_tab
+	assert_true(b.milestone_button.visible)
+	assert_eq(b.milestone_label.text, "다음 돌파 보상 · 5웨이브")
+	assert_eq(b.milestone_sum.text, "다이아 20 · 카드 5")
+	assert_lte(b.milestone_button.get_rect().end.y, b.solo_button.position.y, "큰 버튼 위")
+	if b.fab_sign != null:
+		assert_lte(b.fab_sign.get_rect().end.y, b.milestone_button.position.y, "간판과 겹치지 않는다")
+	assert_false(l.milestones.visible)
+	b.milestone_button.pressed.emit()
+	assert_true(l.milestones.visible)
+	var o := l.milestones
+	assert_eq(o.rows.size(), 10)
+	assert_true(Rect2(Vector2.ZERO, Overlay.SCREEN).encloses(o.panel.get_rect()), "창이 화면 안")
+	assert_true(o.next_frames[0].visible, "다음 단계 = 5웨이브")
+	assert_false(o.checks[0].visible)
+	c.profile.milestone_wave = 10
+	c.profile_changed.emit()
+	assert_eq(b.milestone_label.text, "다음 돌파 보상 · 15웨이브")
+	assert_true(o.checks[0].visible and o.checks[1].visible)
+	assert_false(o.checks[2].visible)
+	assert_true(o.next_frames[2].visible)
+	assert_false(o.next_frames[0].visible)
+	assert_eq(o.rows[0].modulate.a, 0.5)
+	c.profile.milestone_wave = 50
+	c.profile_changed.emit()
+	assert_eq(b.milestone_label.text, tr("MILESTONE_ALL_DONE"))
+	assert_eq(b.milestone_sum.text, "")
+	for f in o.next_frames:
+		assert_false(f.visible)

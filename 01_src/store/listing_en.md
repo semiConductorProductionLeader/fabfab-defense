@@ -43,7 +43,7 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-Version 1.0.4
-• Solo matches now show where to place your units
-• Fewer enemies in waves 1 and 2
+Version 1.0.5
+• Wave milestone rewards: diamonds and cards the first time you clear waves 5, 10, … 50 — Legendary cards on boss waves!
+• The result screen shows how many waves are left to the next reward
 • Send bugs and feedback to rlaxodn5235@gmail.com

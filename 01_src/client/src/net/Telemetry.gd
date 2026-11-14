@@ -13,7 +13,7 @@ const MAX_AGE_MS := 7 * 24 * 3600 * 1000
 ## 이만큼 넘게 뒤에 있다가 돌아오면 새 세션
 const NEW_SESSION_MS := 30 * 60 * 1000
 const DEFAULT_PATH := "user://telemetry.json"
-const NAMES := ["app_open", "session_end", "screen", "tutorial", "match_start", "match_wait", "ad", "review"]
+const NAMES := ["app_open", "session_end", "screen", "tutorial", "match_start", "match_wait", "ad", "review", "wave"]
 
 ## 저장 파일 ("" = 메모리만, 테스트)
 var path := ""

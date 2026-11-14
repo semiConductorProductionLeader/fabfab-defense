@@ -619,7 +619,7 @@ func needs_start_login() -> bool:
 ## 기기 설정·rev·웨이퍼 시계·광고 횟수·난이도·패스 시즌 번호는 저절로 바뀌어 진행으로 보지 않는다
 const PROGRESS_KEYS := ["gold", "diamonds", "cores", "cards", "unit_levels", "facility_levels", "facility_shards",
 	"ad_free", "starter_pack_bought", "tutorial_rewarded", "mail_claimed", "emotes", "first_match_day", "first_win_day",
-	"attendance_day", "attendance_count"]
+	"attendance_day", "attendance_count", "milestone_wave"]
 const PASS_PROGRESS_KEYS := ["xp", "premium", "claimed_free", "claimed_premium", "bonus_claimed"]
 
 
@@ -1035,7 +1035,7 @@ func match_reward(match_id: String, recording: Dictionary, result: Dictionary, f
 func estimate_reward(recording: Dictionary, result: Dictionary, forfeit: bool) -> Dictionary:
 	var cfg: Dictionary = recording.get("config", {})
 	var coop: bool = cfg.has("solo") and not cfg["solo"] and not cfg.get("tutorial", false)
-	return MatchRewards.estimate(profile, meta, day(), result, forfeit, coop)
+	return MatchRewards.estimate(profile, meta, day(), result, forfeit, coop, cfg.get("tutorial", false))
 
 
 ## 판 보상 카드·하루 첫 승리 상자 (213 §2~§4)를 지급하고 reward에 items·first_win을 더한다.
@@ -1054,6 +1054,11 @@ func _local_cards(recording: Dictionary, result: Dictionary, forfeit: bool, rewa
 	var box := MatchRewards.first_win_items(profile, meta, defs, win, day(), rng)
 	reward["items"] = BoxOpener.merge(items + box, defs)
 	reward["first_win"] = not box.is_empty()
+	# 335 §1: 웨이브 돌파 보상 (튜토리얼 판 제외). 꼬리표가 남게 합친 뒤에 붙인다
+	var got := [] if cfg.get("tutorial", false) else \
+			MatchRewards.grant_milestones(profile, meta, defs, MatchRewards.cleared(result, forfeit), rng)
+	reward["items"] += got
+	reward["milestones"] = MatchRewards.milestones_of(got)
 
 
 ## 광고 보상 2배 지급 (광고는 이미 봤다, 266 §3-2): 골드 한 번 더 + 판 카드 전부 한 번 더.

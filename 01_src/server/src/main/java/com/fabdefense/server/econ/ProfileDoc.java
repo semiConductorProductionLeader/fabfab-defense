@@ -58,6 +58,8 @@ public final class ProfileDoc {
     public String firstMatchDay = "";
     /** 하루 첫 승리 상자를 받은 날 YYYY-MM-DD (213 §4). 처음 "" */
     public String firstWinDay = "";
+    /** 웨이브 돌파 보상 (335 §1): 지금까지 받은 가장 높은 단계 웨이브. 처음 0 */
+    public long milestoneWave;
     /** 출석 (217 §2): 마지막으로 받은 날 YYYY-MM-DD, 지금까지 받은 횟수. 처음 "", 0 */
     public String attendanceDay = "";
     public long attendanceCount;
@@ -149,6 +151,7 @@ public final class ProfileDoc {
         p.firstMatchDay = fd != null && fd.isString() ? fd.asString() : "";
         JsonNode fw = d.get("first_win_day");
         p.firstWinDay = fw != null && fw.isString() ? fw.asString() : "";
+        p.milestoneWave = Math.max(0, num(d, "milestone_wave", 0));
         JsonNode atd = d.get("attendance_day");
         p.attendanceDay = atd != null && atd.isString() ? atd.asString() : "";
         p.attendanceCount = Math.max(0, num(d, "attendance_count", 0));
@@ -204,6 +207,7 @@ public final class ProfileDoc {
         m.put("emotes", List.copyOf(emotes));
         m.put("first_match_day", firstMatchDay);
         m.put("first_win_day", firstWinDay);
+        m.put("milestone_wave", milestoneWave);
         m.put("attendance_day", attendanceDay);
         m.put("attendance_count", attendanceCount);
         m.put("nick_intro_seen", nickIntroSeen);

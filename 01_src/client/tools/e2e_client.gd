@@ -163,8 +163,9 @@ func _run(o: Dictionary) -> int:
 ## 녹화를 올려 서버 보상이 기기 계산과 같은지 본다. 같은 요청을 다시 보내면 같은 보상·지급 없음. 오류 글자 또는 ""
 ## 213: 판 카드 수 = 기기 계산 (coop = 협동 판), 전설 없음. 첫 승리 상자는 카드·골드를 더한다
 ## node: 판 노드 (248 §7-4, 한 대 서버면 "")
+## tutorial: 튜토리얼 판은 돌파 보상이 없다 (335 §1)
 func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriver, gold0: Array, coop: bool,
-		node := "") -> String:
+		node := "", tutorial := false) -> String:
 	sm.start()
 	var rec := d.finalize_recording().to_dict()
 	var result := MatchRewards.result_from_state(d.sim.state)
@@ -181,11 +182,28 @@ func _check_reward(sm: ServerMeta, defs: Defs, match_id: String, d: LockstepDriv
 	var got := full.duplicate()
 	got.erase("items")
 	got.erase("first_win")
+	got.erase("milestones")
 	if got != expect:
 		return "reward %s != device %s" % [got, expect]
+	# 335: 돌파 보상 — 답의 단계 = 항목 꼬리표, 깬 웨이브를 넘지 않고, 받은 뒤 프로필에 남은 단계가 없다
+	var cleared := MatchRewards.cleared(result, false)
+	var steps: Array = full.get("milestones", [])
+	if steps != MatchRewards.milestones_of(full.get("items", [])):
+		return "milestones %s != item tags %s" % [steps, MatchRewards.milestones_of(full.get("items", []))]
+	for w in steps:
+		if int(w) > cleared:
+			return "milestone %d beyond cleared %d" % [w, cleared]
+	var granted := int(ServerProtocol.ints(res.get("data", {})).get("milestone_wave", -1))
+	if tutorial:
+		if not steps.is_empty() or granted != 0:
+			return "tutorial match gave milestones %s (profile %d)" % [steps, granted]
+	elif not MatchRewards.pending_milestones(meta, granted, cleared).is_empty():
+		return "milestones left: profile %d, cleared %d" % [granted, cleared]
 	var cards := 0
 	var box_gold := 0
 	for it in full.get("items", []):
+		if it.has(MatchRewards.MILESTONE):
+			continue
 		if it["kind"] == "cards":
 			cards += int(it["amount"])
 			if defs.unit_by_id[it["unit_id"]].grade >= 4:
@@ -297,7 +315,7 @@ func _run_solo(o: Dictionary, defs: Defs) -> int:
 		if Time.get_ticks_msec() - start > TO_END_TIMEOUT_MS:
 			return _result(1, "solo timeout at turn %d" % d.turn)
 	var gold0 := [int(ad["data"]["gold"])]
-	var err := _check_reward(sm, defs, solo["match_id"], d, gold0, false, str(solo.get("node", "")))
+	var err := _check_reward(sm, defs, solo["match_id"], d, gold0, false, str(solo.get("node", "")), true)
 	if err != "":
 		return _result(1, err)
 	# 217 §8: 새 계정 출석 → 1일째 골드 500, 같은 날 다시 → DENIED

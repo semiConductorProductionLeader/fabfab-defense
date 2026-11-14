@@ -143,3 +143,25 @@ func test_offline_app_records_nothing() -> void:
 	a.boot(PackedStringArray())
 	(a.current as TitleScreen).tap()
 	assert_eq(c.telemetry.pending_count(), 0, "서버 없음 → 기록 없음")
+
+
+## 335 §4: 판 도중 깬 웨이브가 1·3·5의 배수가 될 때 wave 한 줄 (모드·깬 웨이브). 판을 처음 볼 때는 지금 값만 잡는다
+func test_wave_marks_during_match() -> void:
+	assert_true(MatchScreen.wave_mark(1) and MatchScreen.wave_mark(3) and MatchScreen.wave_mark(5) and MatchScreen.wave_mark(20))
+	assert_false(MatchScreen.wave_mark(0) or MatchScreen.wave_mark(2) or MatchScreen.wave_mark(4) or MatchScreen.wave_mark(11))
+	app = _app()
+	_lobby().battle_tab.solo_button.pressed.emit()  # 튜토리얼 판
+	var s := app.current as MatchScreen
+	s.step(0.05)
+	assert_eq(_events("wave"), [], "시작할 때는 적지 않는다")
+	var w := s.session.sim.state.wave
+	w.number = 2
+	s._track_wave()
+	w.number = 3
+	s._track_wave()
+	w.number = 6
+	s._track_wave()
+	assert_eq(_keys("wave"), ["tutorial", "tutorial", "tutorial"])
+	assert_eq(_events("wave").map(func(e: Dictionary) -> int: return e["v"]), [1, 3, 5], "2·4는 건너뛴다, 건너뛴 웨이브의 표시는 채운다")
+	s._track_wave()
+	assert_eq(_events("wave").size(), 3, "같은 웨이브는 한 번")

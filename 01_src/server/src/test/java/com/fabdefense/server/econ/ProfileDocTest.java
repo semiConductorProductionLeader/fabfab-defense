@@ -137,6 +137,16 @@ class ProfileDocTest {
         assertEquals("", ProfileDoc.fromJson(tree("{\"first_win_day\":5}")).firstWinDay);
     }
 
+    /** 335 §2 */
+    @Test
+    void milestoneWaveRoundTrip() {
+        ProfileDoc p = ProfileDoc.fromJson(tree("{\"gold\":1,\"milestone_wave\":15}"));
+        assertEquals(15, p.milestoneWave);
+        assertEquals(15L, p.toMap().get("milestone_wave"));
+        assertEquals(0, ProfileDoc.fromJson(tree("{\"gold\":1}")).milestoneWave);
+        assertEquals(0, ProfileDoc.fromJson(tree("{\"milestone_wave\":-3}")).milestoneWave);
+    }
+
     /** 217 §2 */
     @Test
     void attendanceRoundTrip() {

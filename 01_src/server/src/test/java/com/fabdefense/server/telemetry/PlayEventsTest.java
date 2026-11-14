@@ -186,6 +186,16 @@ class PlayEventsTest {
                 + "AND k2 = 'first_win' AND v = 1", Integer.class));
     }
 
+    /** 335 §4: 판 도중 깬 웨이브 wave (모드·깬 웨이브) */
+    @Test
+    void acceptsWaveEvent() {
+        Map<String, Object> r = events.accept("ACC", batch(ev("wave", "solo", "", 5, now)));
+        assertEquals(1, r.get("stored"));
+        assertEquals(1, events.drain());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'wave' AND k = 'solo' AND v = 5",
+                Integer.class));
+    }
+
     /** 264 §8: 광고 이벤트 ad (자리·결과·걸린 ms) */
     @Test
     void acceptsAdEvent() {

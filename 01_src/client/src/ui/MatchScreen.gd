@@ -124,6 +124,8 @@ var _bench_scrolling := false
 var _bench_scroll_from := 0.0
 ## 튜토리얼 안내가 끝난 웨이브 번호. 이 웨이브가 끝나면 완료 (-1 = 아직, 101 §4)
 var _tutorial_wave := -1
+## 플레이 기록 wave (335 §4): 마지막으로 본 깬 웨이브 (−1 = 이 판에서 아직 안 봄)
+var _wave_tracked := -1
 ## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
 var selected := {"kind": "none"}
 ## 고른 유닛 자체. 자리가 같아도 유닛이 바뀌면(교환·구역 전환) 선택을 푼다 (21 §4)
@@ -281,6 +283,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	slot_overlay.skip_spin = slot_skip_setting(ctx)  # 299 §2
 	tutorial_over = false
 	_tutorial_wave = -1
+	_wave_tracked = -1
 	if tutorial and ctx != null:
 		guide = MatchGuide.new([], true)
 	else:
@@ -484,6 +487,7 @@ func step(delta: float) -> void:
 	_advance_overlays(delta)
 	_refresh()
 	_update_guide(delta)
+	_track_wave()
 	if _tutorial_wave >= 0 and session.sim.state.wave.number > _tutorial_wave:
 		_finish_tutorial()
 		return
@@ -898,6 +902,27 @@ func _build_overlays() -> void:
 	result_overlay.open_items_pressed.connect(_open_items)
 
 
+## 플레이 기록 wave (335 §4): 깬 웨이브가 1·3·5의 배수가 될 때 한 줄 (k = 모드, v = 깬 웨이브).
+## 판을 처음 볼 때(시작·이어하기)는 지금 값만 잡는다 — 이어받은 판이 지난 웨이브를 다시 적지 않게
+func _track_wave() -> void:
+	if ctx == null or standalone:
+		return
+	var c: int = maxi(0, session.sim.state.wave.number - 1)
+	if _wave_tracked < 0:
+		_wave_tracked = c
+		return
+	while _wave_tracked < c:
+		_wave_tracked += 1
+		if wave_mark(_wave_tracked):
+			var mode := "tutorial" if tutorial else "solo" if session.recording.config.solo else "coop"
+			ctx.telemetry.track("wave", mode, "", _wave_tracked)
+
+
+## 적을 깬 웨이브인가: 1·3 (첫 판 초반), 5의 배수
+static func wave_mark(cleared: int) -> bool:
+	return cleared == 1 or cleared == 3 or (cleared > 0 and cleared % 5 == 0)
+
+
 # ── 결과 보상 (구현사항 15 §8) ──────────────────────────────
 
 ## 판이 끝난 순간 한 번: 보상을 요청한다 (구현사항 37 §7). 서버가 있으면 결과·녹화를 올리고 응답까지 pending —
@@ -909,6 +934,10 @@ func _grant_reward() -> void:
 	result["seat"] = session.local_player  # 213 §3: 내 자리의 쓴 유닛
 	var rec := session.finalize_recording().to_dict()
 	var model := ResultRewardModel.new(ctx.estimate_reward(rec, result, forfeited))
+	# 335 §3-2: 돌파 칸 — 지급 전 값을 잡아 둔다 (서버 없는 길은 바로 올린다)
+	model.meta = ctx.meta
+	model.milestone_before = ctx.profile.milestone_wave
+	model.cleared = int(model.reward.get("cleared", 0))
 	model.ad_usable = ctx.ad_usable()
 	model.ads_left = LobbyModel.ad_left(ctx.profile, ctx.meta, "double_reward", ctx.day())  # 266 §3-3
 	model.pending = true

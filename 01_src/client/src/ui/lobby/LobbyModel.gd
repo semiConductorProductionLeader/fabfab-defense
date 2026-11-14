@@ -736,3 +736,13 @@ static func jpy_text(n: int) -> String:
 ## 표시용 원화 가격 "₩5,900"
 static func krw_text(n: int) -> String:
 	return "₩" + thousands(n)
+
+
+## 돌파 보상 합 글자 (335 §3-2·§3-3): "다이아 40 · 전설 카드 1". plus면 수 앞에 +. sum = MatchRewards.milestone_summary
+static func milestone_sum_text(sum: Dictionary, plus: bool = false) -> String:
+	var parts: PackedStringArray = []
+	for k: String in ["diamonds", "legend", "cards", "cores"]:
+		var n := int(sum.get(k, 0))
+		if n > 0:
+			parts.append(TranslationServer.translate("MILESTONE_SUM_" + k.to_upper()).format({"n": ("+%d" if plus else "%d") % n}))
+	return " · ".join(parts)

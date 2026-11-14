@@ -479,8 +479,83 @@ public final class MetaRules {
             m.put("bonus_xp", bonusXp);
             m.put("items", items);
             m.put("first_win", firstWin);
+            m.put("milestones", milestonesOf(items));
             return m;
         }
+    }
+
+    // ---- 웨이브 돌파 보상 (335, MatchRewards.grant_milestones) ----
+
+    /** 돌파 항목의 꼬리표 키: 값 = 단계 웨이브 (Long) */
+    public static final String MILESTONE = "milestone";
+
+    /** 항목 목록에 든 돌파 단계 (오름차순, 겹치면 하나). 없으면 빈 목록 */
+    public static List<Long> milestonesOf(List<Map<String, Object>> items) {
+        List<Long> out = new ArrayList<>();
+        for (Map<String, Object> it : items) {
+            if (it.get(MILESTONE) instanceof Number n && !out.contains(n.longValue())) {
+                out.add(n.longValue());
+            }
+        }
+        out.sort(null);
+        return out;
+    }
+
+    /** 이 판(cleared)이 돌파 보상을 주게 되나 — 지급 전에 본다 (335 §2: 그런 판은 늘 재생) */
+    public static boolean milestonePending(ProfileDoc p, MetaData d, long cleared) {
+        JsonNode table = d.matchRewards().get("milestones");
+        if (table == null) {
+            return false;
+        }
+        for (JsonNode step : table) {
+            long w = step.get("wave").longValue();
+            if (w <= cleared && w > p.milestoneWave) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** wave 바로 앞 단계 (없으면 0) — 되돌림이 그 판 전 값으로 내릴 때 쓴다 (335 §2) */
+    public static long milestoneBefore(MetaData d, long wave) {
+        JsonNode table = d.matchRewards().get("milestones");
+        long prev = 0;
+        if (table != null) {
+            for (JsonNode step : table) {
+                long w = step.get("wave").longValue();
+                if (w < wave && w > prev) {
+                    prev = w;
+                }
+            }
+        }
+        return prev;
+    }
+
+    /**
+     * 돌파 보상 (335 §1·§2): cleared 이하이고 아직 안 받은 단계(wave > milestoneWave)를 표 차례로 지급하고 milestoneWave를 올린다.
+     * 받은 항목마다 꼬리표(milestone = 단계 웨이브)를 붙여 돌려준다. 표가 없으면 빈 목록
+     */
+    public static List<Map<String, Object>> milestoneItems(ProfileDoc p, MetaData d, long cleared, RandomGenerator rng) {
+        JsonNode table = d.matchRewards().get("milestones");
+        if (table == null || cleared <= 0) {
+            return List.of();
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (JsonNode step : table) {
+            long wave = step.get("wave").longValue();
+            if (wave > cleared || wave <= p.milestoneWave) {
+                continue;
+            }
+            for (JsonNode it : step.get("items")) {
+                for (Map<String, Object> got : grantItem(p, d, it, rng)) {
+                    Map<String, Object> m = new LinkedHashMap<>(got);
+                    m.put(MILESTONE, wave);
+                    out.add(m);
+                }
+            }
+            p.milestoneWave = wave;
+        }
+        return out;
     }
 
     /** 하루 첫 판 보너스 (189 §2-1, MatchRewards.first_match_bonus): xp > 0이고 오늘 아직이면 + first_match_xp, 날을 적는다 */

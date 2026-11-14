@@ -520,13 +520,19 @@ func test_result_buttons_and_reward_row() -> void:
 	assert_eq((o.lobby_button as UiButton).icon_layout, UiButton.ICON_TOP)
 	assert_eq(o.retry_button.theme_type_variation, &"PrimaryButton")
 	assert_eq((o.retry_button as UiButton).icon_tex, UiKit.icon("retry"))
-	assert_eq(o.retry_button.position, Vector2(470, 980), "213 §6: 보상 칸 한 줄만큼 내림")
-	assert_eq(o.lobby_button.position, Vector2(60, 980))
-	assert_eq(o.double_button.get_rect(), Rect2(60, 820, 780, 130))
+	assert_eq(o.retry_button.position, Vector2(320, 1154), "335 §3-2: 돌파 칸만큼 내림")
+	assert_eq(o.lobby_button.position, Vector2(60, 1154))
+	assert_eq(o.double_button.get_rect(), Rect2(60, 994, 780, 130))
+	assert_eq(o.lobby_button.size.x, 240.0)
+	assert_eq(o.retry_button.size.x, 520.0, "335 §3-2: 다시 하기가 더 크다")
+	assert_eq(o.retry_button.get_rect().end.x, o.double_button.get_rect().end.x, "오른쪽 끝을 맞춘다")
+	assert_almost_eq(o.panel.position.y + o.panel.size.y / 2.0, 960.0, 0.5, "창은 화면 가운데")
 	assert_lte(o.lobby_button.position.y + o.lobby_button.size.y, o.panel.size.y - 40, "창 안")
 	o.show_reward(null)
 	assert_false(o.reward_row.visible)
 	assert_eq(o.retry_button.position.x, 265.0, "보상 없으면 다시 하기 가운데")
+	assert_eq(o.retry_button.size.x, 370.0)
+	assert_false(o.milestone_row.visible, "보상 문맥이 없으면 돌파 칸도 없다")
 	assert_almost_eq(o.retry_button.get_rect().get_center().x, o.panel.size.x / 2.0, 0.5)
 
 
@@ -1176,3 +1182,88 @@ func test_recipe_grade_switch_resets_scroll() -> void:
 	ro.select_grade(4)
 	screen.step(0.0)
 	assert_eq(ro.scroll.scroll_vertical, 0)
+
+
+## 335 §3-2: 돌파 칸 — 받은 줄·다음 줄, 받은 것이 없으면 다음 단계만, 모두 받았으면 한 줄
+func test_result_milestone_row() -> void:
+	TranslationServer.set_locale("ko")
+	var meta := MetaDefs.load_default()
+	var o := _result(SimConst.Outcome.LOSE_COUNTER, true)
+	o.show_reward(ResultRewardModel.new({"gold": 30, "xp": 2}))
+	assert_false(o.milestone_row.visible, "메타를 모르면 숨긴다")
+	# 12웨이브에서 짐 (깬 웨이브 11), 처음 → 5·10 받음, 다음 15
+	var m := ResultRewardModel.new({"gold": 150, "xp": 24, "cards": 4, "items": [], "milestones": [5, 10], "cleared": 11})
+	m.meta = meta
+	m.cleared = 11
+	m.pending = true
+	o.show_reward(m)
+	assert_true(o.milestone_row.visible)
+	assert_true(Rect2(Vector2.ZERO, o.panel.size).encloses(o.milestone_row.get_rect()))
+	assert_gte(o.milestone_row.position.y, o.reward_row.get_rect().end.y)
+	assert_lte(o.milestone_row.get_rect().end.y, o.double_button.position.y)
+	assert_eq(o.milestone_title.text, "5·10웨이브 첫 돌파!")
+	assert_eq(o.milestone_sum.text, "다이아 +60 · 전설 카드 +1 · 카드 +5")
+	assert_eq(o.milestone_next.text, "다음 보상 15웨이브 (4 남음) · 다이아 20 · 카드 5")
+	assert_true(o.milestone_next.visible)
+	assert_lte(o.milestone_next.get_rect().end.y, ResultOverlay.MILESTONE_INNER, "아래 턱 위")
+	assert_eq(o.milestone_title.get_theme_color("font_color"), UiTheme.WARN_INK)
+	# 서버 답: 꼬리표 항목은 카드 줄에 세지 않는다
+	m.pending = false
+	m.confirmed = true
+	m.reward = {"gold": 150, "xp": 24, "first_win": false, "milestones": [5, 10], "items": [
+		{"kind": "cards", "amount": 4, "unit_id": "silicon"},
+		{"kind": "diamonds", "amount": 20, "milestone": 5}, {"kind": "cards", "amount": 5, "unit_id": "copper", "milestone": 5},
+		{"kind": "diamonds", "amount": 40, "milestone": 10}, {"kind": "cards", "amount": 1, "unit_id": "silicon", "milestone": 10}]}
+	o.show_reward(m)
+	assert_eq(o.reward_cards_label.text, tr("REWARD_CARDS").format({"n": 4}))
+	assert_eq(o.milestone_title.text, "5·10웨이브 첫 돌파!")
+	# 옛 서버 답 (milestones 없음): 받은 줄 없이 다음 단계만
+	m.reward = {"gold": 150, "xp": 24, "first_win": false, "items": []}
+	o.show_reward(m)
+	assert_eq(o.milestone_title.text, "다음 보상 5웨이브 (1 남음)", "남은 수는 1 아래로 내려가지 않는다")
+	assert_eq(o.milestone_sum.text, "다이아 20 · 카드 5")
+	assert_false(o.milestone_next.visible)
+	assert_eq(o.milestone_title.get_theme_color("font_color"), UiTheme.INK)
+	# 이미 10까지 받은 계정이 8웨이브에서 짐 → 다음 15, 8 남음
+	var n := ResultRewardModel.new({"gold": 90, "xp": 16, "items": [], "milestones": []})
+	n.meta = meta
+	n.milestone_before = 10
+	n.cleared = 7
+	o.show_reward(n)
+	assert_eq(o.milestone_title.text, "다음 보상 15웨이브 (8 남음)")
+	# 보류: 받은 줄 없음
+	var h := ResultRewardModel.new({"gold": 150, "xp": 24, "milestones": [5, 10]})
+	h.meta = meta
+	h.cleared = 11
+	h.held = true
+	o.show_reward(h)
+	assert_eq(o.milestone_title.text, "다음 보상 5웨이브 (1 남음)")
+	# 모두 받음
+	var d := ResultRewardModel.new({"gold": 950, "xp": 110, "items": []})
+	d.meta = meta
+	d.milestone_before = 50
+	d.cleared = 50
+	o.show_reward(d)
+	assert_eq(o.milestone_title.text, tr("MILESTONE_ALL_DONE"))
+	assert_false(o.milestone_sum.visible)
+	assert_false(o.milestone_next.visible)
+
+
+## 335 §3-2: 돌파 칸 글자가 세 언어 모두 칸 폭 안
+func test_result_milestone_row_fits_all_locales() -> void:
+	var meta := MetaDefs.load_default()
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		UiTheme.apply_locale_font(loc)
+		var o := _result(SimConst.Outcome.WIN, true)
+		var m := ResultRewardModel.new({"gold": 950, "xp": 110, "items": [], "milestones": [5, 10, 15, 20, 25, 30, 35, 40]})
+		m.meta = meta
+		m.cleared = 44
+		o.show_reward(m)
+		for l: Label in [o.milestone_title, o.milestone_sum, o.milestone_next]:
+			var f := l.get_theme_font("font")
+			var w := f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			assert_lte(w, ResultOverlay.MILESTONE_W + 1.0, "%s %s" % [loc, l.text])
+	TranslationServer.set_locale(prev)
+	UiTheme.apply_locale_font(prev)

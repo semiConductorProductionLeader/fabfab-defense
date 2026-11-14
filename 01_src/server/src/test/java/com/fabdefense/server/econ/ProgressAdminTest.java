@@ -90,6 +90,7 @@ class ProgressAdminTest {
             p.attendanceCount = 40;
             p.attendanceDay = "2026-10-04";
             p.firstWinDay = "2026-10-04";
+            p.milestoneWave = 20;
             p.wafers = 3;
             p.waferAt = now / 1000;
         });
@@ -135,6 +136,7 @@ class ProgressAdminTest {
         assertEquals(List.of("m1"), p.mailClaimed, "받은 우편은 다시 받지 않는다");
         assertEquals("2026-10-04", p.attendanceDay, "오늘 출석은 다시 받지 않는다");
         assertEquals("2026-10-04", p.firstWinDay);
+        assertEquals(0, p.milestoneWave, "돌파 단계는 처음부터 (335)");
         // 결제 줄은 그대로
         assertEquals(purchases, store.purchasesOf("A", 100).size());
         assertEquals(3, purchases);

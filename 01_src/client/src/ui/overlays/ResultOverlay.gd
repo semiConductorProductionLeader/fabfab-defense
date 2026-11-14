@@ -1,7 +1,8 @@
 class_name ResultOverlay
 extends Overlay
 ## 결과 (구현사항 69 §3, 09 §8, 15 §8): 리본(승리 빨강·패배 회색), 둘이 함께/혼자 줄, 사유,
-## 줄 칸 셋(도달 웨이브·처치·빠른 보스 처치). 로비에서 연 판이면 보상 칸, 보라 광고 보상 2배(266), 로비로 버튼이 함께 보인다.
+## 줄 칸 셋(도달 웨이브·처치·빠른 보스 처치). 로비에서 연 판이면 보상 칸, 돌파 칸(335), 보라 광고 보상 2배(266),
+## 로비로 버튼이 함께 보인다.
 
 signal retry_pressed
 signal lobby_pressed
@@ -13,8 +14,23 @@ signal open_items_pressed
 const ROW := Color("f0d9b5")
 const ROW_ICONS: Array[String] = ["wave", "enemy", "fast"]
 const ROW_KEYS: Array[String] = ["RESULT_ROW_WAVE", "RESULT_ROW_KILLS", "RESULT_ROW_FAST"]
-const RETRY_X := 470.0
+## 335 §3-2: 다시 하기를 더 크게 (전: 로비로·다시 하기 370씩)
+const LOBBY_W := 240.0
+const RETRY_W := 520.0
+const RETRY_X := 320.0
+## 단독 실행(보상 문맥 없음): 다시 하기 하나를 가운데
+const RETRY_W_ALONE := 370.0
 const RETRY_X_ALONE := 265.0
+## 창 (335 §3-2: 돌파 칸만큼 키움 — 전 (90, 335) 900×1250)
+const PANEL_POS := Vector2(90, 248)
+const PANEL_SIZE := Vector2(900, 1424)
+## 돌파 칸 (335 §3-2): 보상 칸 아래
+const MILESTONE_Y := 812.0
+const MILESTONE_H := 170.0
+## 칸 스킨의 아래 턱을 뺀 글자 높이 (보상 칸과 같게 24)
+const MILESTONE_INNER := 146.0
+const MILESTONE_X := 92.0
+const MILESTONE_W := 668.0
 ## 로비로·다시 하기: 아이콘 64 + 글자 32 가 칸 높이(128)에 들어간다 (195 §1)
 const BTN_ICON := 64
 const BTN_FONT := 32
@@ -28,12 +44,12 @@ const REWARD_LINE_H := 70.0
 ## 보상 칸 높이 (세 줄, 213 §6)
 const REWARD_ROW_H := 240.0
 ## 213 §6: 칸이 한 줄(90, 열기 버튼 스킨 최소 높이 82 포함) 늘어난 만큼 아래 버튼을 내린다
-const DOUBLE_Y := 820.0
+const DOUBLE_Y := 994.0
 ## 동료 이름 줄: 그림 64 + 틈 16 + 이름(이 폭까지), 창 가운데 (272 §4-5)
 const PARTNER_MAX_W := 680.0
 const TEAM_ICON := 64.0
 const TEAM_GAP := 16.0
-const BTN_Y := 980.0
+const BTN_Y := 1154.0
 const OPEN_W := 190.0
 const OPEN_H := 82.0
 
@@ -61,6 +77,11 @@ var open_items_button: Button
 var reward_spinner: BusySpinner
 var double_spinner: BusySpinner
 var double_button: Button
+## 돌파 칸 (335 §3-2): 받은 줄(제목·합)과 다음 줄. 받은 것이 없으면 제목·합 자리에 다음 단계를 쓴다
+var milestone_row: Panel
+var milestone_title: Label
+var milestone_sum: Label
+var milestone_next: Label
 var retry_button: Button
 var lobby_button: Button
 
@@ -68,7 +89,7 @@ var lobby_button: Button
 func _init() -> void:
 	super()
 	open_sfx = &""  # 자기 소리 (256 §5: 승리·패배 / 슬롯 돌림)
-	build_panel(Vector2(90, 335), Vector2(900, 1250), "")
+	build_panel(PANEL_POS, PANEL_SIZE, "")
 	close_button.visible = false
 	ribbon.position.y = -40
 	set_ribbon(640, 120, 64, "btn_red")
@@ -111,16 +132,24 @@ func _init() -> void:
 	reward_spinner = BusySpinner.new(BusySpinner.SMALL)
 	reward_spinner.position = Vector2(780 - 20 - BusySpinner.SMALL, REWARD_LINE_Y[0] + (REWARD_LINE_H - BusySpinner.SMALL) / 2.0)
 	reward_row.add_child(reward_spinner)
+	milestone_row = _row(Vector2(60, MILESTONE_Y), Vector2(780, MILESTONE_H))
+	UiKit.icon_rect(milestone_row, Vector2(18, (MILESTONE_INNER - 56) / 2.0), Vector2(56, 56), "wave")
+	milestone_title = UiKit.label(milestone_row, Vector2(MILESTONE_X, 6), Vector2(MILESTONE_W, 50), 34)
+	milestone_sum = UiKit.label(milestone_row, Vector2(MILESTONE_X, 54), Vector2(MILESTONE_W, 44), 30)
+	milestone_next = UiKit.label(milestone_row, Vector2(MILESTONE_X, 98), Vector2(MILESTONE_W, 40), 26)
+	milestone_next.add_theme_color_override("font_color", UiTheme.DIM_INK)
+	for l: Label in [milestone_title, milestone_sum, milestone_next]:
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	double_button = UiKit.button(panel, Vector2(60, DOUBLE_Y), Vector2(780, 130), tr("DOUBLE_AD"), 40, "ad", &"PurpleButton")
 	double_button.pressed.connect(func() -> void: double_pressed.emit())
 	double_spinner = BusySpinner.new(BusySpinner.SMALL)
 	double_spinner.position = Vector2(780 - 30 - BusySpinner.SMALL, (130 - BusySpinner.SMALL) / 2.0)
 	double_button.add_child(double_spinner)
-	lobby_button = UiKit.button(panel, Vector2(60, BTN_Y), Vector2(370, 160), tr("TO_LOBBY"), BTN_FONT, "home", &"", UiButton.ICON_TOP)
+	lobby_button = UiKit.button(panel, Vector2(60, BTN_Y), Vector2(LOBBY_W, 160), tr("TO_LOBBY"), BTN_FONT, "home", &"", UiButton.ICON_TOP)
 	lobby_button.pressed.connect(func() -> void:
 		visible = false
 		lobby_pressed.emit())
-	retry_button = UiKit.button(panel, Vector2(RETRY_X, BTN_Y), Vector2(370, 160), tr("RETRY"), BTN_FONT, "retry", &"PrimaryButton", UiButton.ICON_TOP)
+	retry_button = UiKit.button(panel, Vector2(RETRY_X, BTN_Y), Vector2(RETRY_W, 160), tr("RETRY"), BTN_FONT, "retry", &"PrimaryButton", UiButton.ICON_TOP)
 	# 글자 높이에 밀려 아이콘이 32로 줄지 않게 64로 고정 (195 §1)
 	for b: UiButton in [lobby_button, retry_button]:
 		b.icon_px = BTN_ICON
@@ -188,6 +217,8 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	double_button.visible = m != null
 	lobby_button.visible = m != null
 	retry_button.position.x = RETRY_X if m != null else RETRY_X_ALONE
+	retry_button.size.x = RETRY_W if m != null else RETRY_W_ALONE
+	_show_milestone(m)
 	lobby_button.disabled = waiting
 	retry_button.disabled = waiting
 	if m == null:
@@ -236,11 +267,46 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 	(double_button as UiButton).icon_tex = UiKit.icon("ad") if m.doubled or (m.ad_usable and not done_today) else null
 
 
-## 받은 카드 장수 (213 §6)
+## 돌파 칸 (335 §3-2). 받은 단계가 있으면 제목(주황)·합·다음 줄, 없으면 다음 단계를 제목·합 자리에, 모두 받았으면 한 줄
+func _show_milestone(m: ResultRewardModel) -> void:
+	milestone_row.visible = m != null and m.meta != null and not MatchRewards.milestones(m.meta).is_empty()
+	if not milestone_row.visible:
+		return
+	var earned := m.earned_steps()
+	var next := m.next_step()
+	var next_text := ""
+	var next_sum := ""
+	if not next.is_empty():
+		next_text = tr("MILESTONE_NEXT").format({"w": int(next["wave"]), "n": maxi(1, int(next["wave"]) - m.cleared)})
+		next_sum = LobbyModel.milestone_sum_text(MatchRewards.milestone_summary([next]))
+	var two := earned.is_empty() and not next.is_empty()
+	milestone_title.position.y = 22.0 if two else 6.0 if not earned.is_empty() else (MILESTONE_INNER - 50) / 2.0
+	milestone_sum.position.y = 76.0 if two else 54.0
+	milestone_sum.visible = not earned.is_empty() or two
+	milestone_next.visible = not earned.is_empty() and not next.is_empty()
+	milestone_title.add_theme_color_override("font_color", UiTheme.WARN_INK if not earned.is_empty() else UiTheme.INK)
+	if not earned.is_empty():
+		var waves: PackedStringArray = []
+		for step: Dictionary in earned:
+			waves.append(str(int(step["wave"])))
+		milestone_title.text = tr("MILESTONE_GOT").format({"w": "·".join(waves)})
+		milestone_sum.text = LobbyModel.milestone_sum_text(MatchRewards.milestone_summary(earned), true)
+		milestone_next.text = next_text + " · " + next_sum
+	elif two:
+		milestone_title.text = next_text
+		milestone_sum.text = next_sum
+	else:
+		milestone_title.text = tr("MILESTONE_ALL_DONE")
+	UiKit.fit(milestone_title, 34)
+	UiKit.fit(milestone_sum, 30)
+	UiKit.fit(milestone_next, 26)
+
+
+## 받은 판 카드 장수 (213 §6). 돌파 보상 항목(335 꼬리표)은 세지 않는다
 static func card_total(items: Array) -> int:
 	var n := 0
 	for it in items:
-		if it.get("kind") == "cards":
+		if it.get("kind") == "cards" and not it.has(MatchRewards.MILESTONE):
 			n += int(it["amount"])
 	return n
 

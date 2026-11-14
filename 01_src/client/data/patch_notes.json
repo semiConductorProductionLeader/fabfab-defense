@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.5",
+      "date": "2026-11-14",
+      "lines": {
+        "ko": [
+          "웨이브 돌파 보상: 처음 깬 5·10·…·50웨이브마다 다이아와 카드를 드려요. 보스 웨이브는 전설 카드!",
+          "결과 화면에서 다음 보상까지 남은 웨이브를 볼 수 있어요."
+        ],
+        "en": [
+          "Wave milestone rewards: diamonds and cards the first time you clear waves 5, 10, … 50. Boss waves give Legendary cards!",
+          "The result screen now shows how many waves are left to the next reward."
+        ],
+        "ja": [
+          "ウェーブ突破報酬: ウェーブ5・10…50を初めて突破するとダイヤとカードがもらえます。ボスウェーブはレジェンドカード!",
+          "リザルト画面で次の報酬までの残りウェーブが見られます。"
+        ]
+      }
+    },
+    {
       "version": "1.0.4",
       "date": "2026-11-12",
       "lines": {

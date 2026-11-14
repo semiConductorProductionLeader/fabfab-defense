@@ -1,7 +1,8 @@
 extends SceneTree
 ## 결과 창 보상 줄·로딩 표시 캡처 (구현사항 224 §8).
 ##   Godot --path . --resolution 540x960 -s tools/capture_reward.gd -- --out=<폴더> [--locale=ko]
-## 찍는 것: result_<상태>.png (결과 창 보상 칸의 여러 상태), busy_*.png (공통 로딩 표시), result_coop.png (협동 판 결과의 동료 이름, 272 §4-5)
+## 찍는 것: result_<상태>.png (결과 창 보상 칸의 여러 상태), busy_*.png (공통 로딩 표시), result_coop.png (협동 판 결과의 동료 이름, 272 §4-5),
+## result_ms_*.png (335 돌파 칸: 받음·다음만·모두 받음), lobby_milestone.png·milestone_overlay.png (335 §3-3 로비 알약·돌파 보상 창)
 
 var _out := "user://capture_reward"
 var _frame := 0
@@ -31,6 +32,10 @@ func _plan() -> Array:
 	var out := []
 	for st in ["pending", "confirmed", "held", "failed", "double_busy", "coop"]:
 		out.append(["result_" + st, _result.bind(st)])
+	for st in ["ms_got", "ms_next", "ms_done"]:
+		out.append(["result_" + st, _milestone_result.bind(st)])
+	out.append(["lobby_milestone", _lobby_milestone.bind(false)])
+	out.append(["milestone_overlay", _lobby_milestone.bind(true)])
 	if ClassDB.class_exists("BusyOverlay") or ResourceLoader.exists("res://src/ui/BusyOverlay.gd"):
 		out.append(["busy_purchase", _busy.bind("BUSY_PURCHASE", 0.0)])
 		out.append(["busy_slow", _busy.bind("BUSY_PURCHASE", 11.0)])
@@ -75,6 +80,49 @@ func _result(st: String) -> void:
 	o.show_reward(m)
 	o.reward_spinner.advance(0.35)
 	o.double_spinner.advance(0.35)
+
+
+## 335 §3-2: 진 판의 돌파 칸 — 받음(12웨이브에서 짐, 처음) · 다음만(8웨이브에서 짐, 5까지 받음) · 모두 받음
+func _milestone_result(st: String) -> void:
+	_clear()
+	var sim := TestSim.make(7, true)
+	sim.state.outcome = SimConst.Outcome.WIN if st == "ms_done" else SimConst.Outcome.LOSE_COUNTER
+	sim.state.wave.number = 50 if st == "ms_done" else 12 if st == "ms_got" else 8
+	var o := ResultOverlay.new()
+	_root.add_child(o)
+	o.show_outcome(sim.state, 321, true)
+	var m := ResultRewardModel.new({"gold": 156, "xp": 24, "bonus_xp": 0, "first_win": false, "milestones": [],
+		"items": [{"kind": "cards", "amount": 4, "unit_id": "copper"}]})
+	m.meta = MetaDefs.load_default()
+	m.confirmed = true
+	match st:
+		"ms_got":
+			m.cleared = 11
+			m.reward["milestones"] = [5, 10]
+		"ms_next":
+			m.cleared = 7
+			m.milestone_before = 5
+		_:
+			m.cleared = 50
+			m.milestone_before = 50
+	o.show_reward(m)
+
+
+## 335 §3-3: 전투 탭의 돌파 알약, 돌파 보상 창 (10까지 받은 계정)
+func _lobby_milestone(open: bool) -> void:
+	_clear()
+	var c := MetaContext.new()
+	c.setup(LocalMetaStore.new("user://capture_reward_profile.json"), func() -> int: return 1788220800, RandomNumberGenerator.new())
+	c.profile.milestone_wave = 10
+	var b := BattleTab.new()
+	b.setup(c)
+	b.position.y = 170
+	_root.add_child(b)
+	if open:
+		var o := MilestoneOverlay.new()
+		o.setup(c)
+		_root.add_child(o)
+		o.open()
 
 
 func _busy(key: String, t: float, retry: bool = false) -> void:

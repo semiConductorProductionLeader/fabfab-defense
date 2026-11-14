@@ -128,6 +128,8 @@ var mail_overlay: MailOverlay
 var patch_notes: PatchNotesOverlay
 ## 출석 창 (217 §5)
 var attendance: AttendanceOverlay
+## 웨이브 돌파 보상 창 (335 §3-3)
+var milestones: MilestoneOverlay
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
@@ -190,6 +192,8 @@ func _init(p_ctx: MetaContext) -> void:
 	patch_notes.setup()
 	attendance = AttendanceOverlay.new()
 	attendance.setup(ctx)
+	milestones = MilestoneOverlay.new()
+	milestones.setup(ctx)
 	box_result = BoxResultOverlay.new()
 	box_result.setup(ctx)
 	probability = ProbabilityOverlay.new()
@@ -215,7 +219,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, milestones, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -240,6 +244,8 @@ func _init(p_ctx: MetaContext) -> void:
 	battle_tab.mail_pressed.connect(mail_overlay.open)
 	battle_tab.notes_pressed.connect(patch_notes.open)
 	battle_tab.attendance_pressed.connect(attendance.open)
+	battle_tab.milestone_pressed.connect(milestones.open)
+	ctx.profile_changed.connect(battle_tab.refresh_milestone)
 	battle_tab.nickname_pressed.connect(nickname_overlay.open)
 	nickname_overlay.saved.connect(battle_tab.refresh_nickname)
 	ctx.profile_changed.connect(battle_tab.refresh_nickname)

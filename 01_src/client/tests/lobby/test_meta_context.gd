@@ -395,12 +395,14 @@ func _gold_xp(res: Dictionary) -> Dictionary:
 	r.erase("items")
 	r.erase("first_win")
 	r.erase("double_cards")
+	r.erase("milestones")  # 335: 돌파 단계는 따로 본다
 	return {"reward": r}
 
 
 ## 213 §2~§4: 서버가 없으면 기기가 카드·첫 승리 상자를 고르고 지급·저장한다
 func test_local_match_reward_grants_cards() -> void:
 	var c := _ctx()
+	c.profile.milestone_wave = 50  # 335: 돌파 보상은 따로 본다
 	var used: String = c.defs.units_by_grade[1][0].id
 	var result := {"outcome": SimConst.Outcome.WIN, "wave_reached": 30, "fast_boss_kills": 0, "difficulty": 0,
 		"units": [[], [used]], "seat": 1}
@@ -516,6 +518,7 @@ func test_local_double_reward() -> void:
 ## 266 §3-2: 서버 없는 보상 2배 = 골드 + 판 카드 전부(유니크 포함) 한 번 더 (지급·저장), 하루 5번
 func test_local_double_reward_gives_match_cards_and_daily_limit() -> void:
 	var c := _ctx()
+	c.profile.milestone_wave = 50  # 335: 돌파 보상은 따로 본다
 	var used: Array = [c.defs.units_by_grade[0][0].id, c.defs.units_by_grade[3][0].id]
 	var result := {"outcome": SimConst.Outcome.LOSE_COUNTER, "wave_reached": 40, "fast_boss_kills": 0, "difficulty": 0,
 		"units": [used, []], "seat": 0}
@@ -1533,3 +1536,38 @@ func test_server_set_nickname_sends_meta_and_adopts() -> void:
 	_answer(c, conns, true, server, 2)
 	assert_eq(got, [true])
 	assert_eq(c.profile.nickname, {"a": 2, "n": 3, "num": 77})
+
+
+## 335 §1: 서버가 없으면 기기가 돌파 보상을 지급한다 — 처음 깬 단계마다 한 번, 2배에는 안 들고, 튜토리얼 판은 뺀다
+func test_local_match_reward_grants_milestones() -> void:
+	var c := _ctx()
+	var d0 := c.profile.diamonds
+	var result := {"outcome": SimConst.Outcome.LOSE_COUNTER, "wave_reached": 12, "fast_boss_kills": 0, "difficulty": 0,
+		"units": [[], []], "seat": 0}
+	var tut := []
+	c.match_reward("", {"config": {"solo": true, "tutorial": true}}, result, false, func(_ok: bool, res: Dictionary) -> void: tut.append(res))
+	assert_eq(tut[0]["reward"]["milestones"], [], "튜토리얼 판")
+	assert_eq(c.profile.milestone_wave, 0)
+	assert_eq(c.estimate_reward({"config": {"solo": true, "tutorial": true}}, result, false)["milestones"], [])
+	var est := c.estimate_reward({"config": {"solo": true}}, result, false)
+	assert_eq(est["milestones"], [5, 10], "추정 = 지급")
+	assert_eq(est["cleared"], 11)
+	var got := []
+	c.match_reward("", {"config": {"solo": true}}, result, false, func(_ok: bool, res: Dictionary) -> void: got.append(res))
+	var r: Dictionary = got[0]["reward"]
+	assert_eq(r["milestones"], [5, 10])
+	assert_eq(c.profile.milestone_wave, 10)
+	assert_eq(c.profile.diamonds, d0 + 60)
+	var legend := 0
+	for it: Dictionary in r["items"]:
+		if it.get("milestone", 0) == 10 and it["kind"] == "cards":
+			assert_eq(c.defs.unit_by_id[it["unit_id"]].grade, 4)
+			assert_eq(c.profile.card_count(it["unit_id"]), int(it["amount"]))
+			legend += int(it["amount"])
+	assert_eq(legend, 1)
+	for it: Dictionary in r["double_cards"]:
+		assert_false(it.has("milestone"), "2배 카드에 돌파 항목 없음")
+	assert_eq(c.store.load_profile(c.meta).milestone_wave, 10, "저장")
+	c.match_reward("", {"config": {"solo": true}}, result, false, func(_ok: bool, res: Dictionary) -> void: got.append(res))
+	assert_eq(got[1]["reward"]["milestones"], [], "같은 곳까지 다시")
+	assert_eq(c.profile.diamonds, d0 + 60)
