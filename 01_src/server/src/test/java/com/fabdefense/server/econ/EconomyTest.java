@@ -23,6 +23,7 @@ import tools.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1068,6 +1069,21 @@ class EconomyTest {
         assertEquals("friend", Economy.mode(new MatchBook.Entry("c", VERSION, Map.of(), false, 0, 0, null, List.of(), true)));
         assertEquals("tutorial", Economy.mode(new MatchBook.Entry("d", VERSION, Map.of("tutorial", true), true, 0, 0, null,
                 List.of(), false)));
+        assertEquals("daily", Economy.mode(new MatchBook.Entry("e", VERSION, Map.of(), true, 0, 0, null, List.of(), false,
+                20406)), "342 §2-6");
+    }
+
+    /** 342 §2-3: 수정자가 있는 판(오늘의 도전)은 too_fast를 보지 않는다 — fast_waves는 웨이브가 짧다. 그 판은 늘 재생 */
+    @Test
+    void modifiersSkipTooFast() {
+        Claim win = Claim.fromJson(TestJson.tree("{\"outcome\":1,\"wave_reached\":50,\"fast_boss_kills\":0,"
+                + "\"units\":[[],[]],\"final_turn\":100,\"final_hash\":1}"));
+        Map<String, Object> plain = Map.of("max_speed", List.of(2L, 2L));
+        assertEquals("too_fast", Plausibility.check(win, TestEcon.DATA, plain));
+        Map<String, Object> daily = Map.of("max_speed", List.of(2L, 2L), "modifiers", List.of("rich_start", "fast_waves"));
+        assertNull(Plausibility.check(win, TestEcon.DATA, daily));
+        assertEquals("too_fast", Plausibility.check(win, TestEcon.DATA, Map.of("max_speed", List.of(2L), "modifiers",
+                List.of())), "빈 목록은 보통 판");
     }
 
     @Test
@@ -2691,5 +2707,251 @@ class EconomyTest {
         assertEquals("DENIED", claimed("B", "M", WIN).get("code"), "다시 물어도");
         assertEquals("DENIED",
                 send("B", "{'id':3,'op':'ad_reward','kind':'double_reward','match_id':'M'}").get("code"));
+    }
+
+    // ---- 오늘의 도전 (340, 342 §2) ----
+
+    /** KST 오프셋 (TestEcon.props 540분) */
+    static final long KST_SEC = 540 * 60;
+
+    long today() {
+        return MetaRules.dailyIndex(nowSec(), KST_SEC);
+    }
+
+    /** START_MS는 KST 23시 넘어 — 다음 날 정오로 (몇 시간 지나도 같은 날) */
+    void kstNoon() {
+        long day = MetaRules.dailyIndex(Math.floorDiv(START_MS, 1000), KST_SEC) + 1;
+        now = (day * 86400 - KST_SEC) * 1000 + 12 * HOUR;
+    }
+
+    Map<String, Object> dailyStart(String account) {
+        return send(account, "{'id':5,'op':'daily_start'}");
+    }
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> dailyInfo(String account) {
+        Map<String, Object> r = send(account, "{'id':6,'op':'daily_info'}");
+        assertEquals(true, r.get("ok"), String.valueOf(r.get("code")));
+        return r;
+    }
+
+    /** 340 §1·§5: 튜토리얼을 끝낸 계정만, 하루 첫 판은 무료 → 웨이퍼 5 → NO_WAFERS, 다음 날 다시 무료. 설정은 그날 값 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void dailyStartFreeOncePerDayThenWafers() {
+        kstNoon();
+        assertEquals("DENIED", dailyStart("A").get("code"), "튜토리얼 전");
+        assertEquals(true, send("A", "{'id':2,'op':'tutorial_reward'}").get("ok"));
+        long day = today();
+        Map<String, Object> r = dailyStart("A");
+        assertEquals(true, r.get("ok"));
+        assertEquals(true, r.get("free"));
+        assertEquals(day, ((Number) r.get("day")).longValue());
+        assertEquals(DailyChallenge.modifiers(day), r.get("modifiers"));
+        assertEquals(day, data(r).get("daily_free_day"));
+        assertEquals(-1L, data(r).get("wafers"), "무료 판은 웨이퍼를 쓰지 않는다");
+        Map<String, Object> config = (Map<String, Object>) r.get("config");
+        assertEquals(DailyChallenge.seed(day), ((Number) config.get("seed_value")).longValue());
+        assertEquals(0, ((Number) config.get("difficulty")).intValue());
+        assertEquals(true, config.get("solo"));
+        assertEquals(false, config.get("tutorial"));
+        assertEquals(List.of(0L, 0L), config.get("facility_bonus"), "설비 없음");
+        assertEquals(List.of(Map.of(), Map.of()), config.get("relic_levels"));
+        assertEquals(List.of(2L, 2L), config.get("max_speed"));
+        assertEquals(DailyChallenge.modifiers(day), config.get("modifiers"));
+        Map<String, Long> levels = (Map<String, Long>) ((List<Object>) config.get("unit_meta_levels")).get(0);
+        for (int g = 0; g < 5; g++) {
+            for (MetaData.Unit u : TestEcon.DATA.unitsOfGrade(g)) {
+                assertEquals(DailyChallenge.LEVELS_BY_GRADE.get(g), levels.get(u.id()), u.id());
+            }
+        }
+        MatchBook.Entry e = eco.book().get((String) r.get("match_id"));
+        assertEquals(day, e.dailyDay);
+        assertEquals("daily", Economy.mode(e));
+        assertTrue(e.solo);
+        long w = 30;
+        for (int i = 0; i < 6; i++) {
+            Map<String, Object> paid = dailyStart("A");
+            assertEquals(true, paid.get("ok"));
+            assertEquals(false, paid.get("free"));
+            w -= 5;
+            assertEquals(w, data(paid).get("wafers"));
+        }
+        assertEquals("NO_WAFERS", dailyStart("A").get("code"));
+        now += 24 * HOUR;
+        Map<String, Object> next = dailyStart("A");
+        assertEquals(true, next.get("free"), "다음 날 다시 무료");
+        assertEquals(day + 1, ((Number) next.get("day")).longValue());
+    }
+
+    /** 340 §1: 튜토리얼을 건너뛴 계정(보상 없음)도 보상 판을 한 번 했으면 열린다 */
+    @Test
+    void dailyOpensAfterFirstRewardedMatchWithoutTutorialReward() {
+        kstNoon();
+        assertEquals(false, dailyInfo("A").get("unlocked"));
+        assertEquals(true, claimed("A", soloMatch(), WIN).get("ok"));
+        assertEquals(true, dailyInfo("A").get("unlocked"));
+        assertEquals(true, dailyStart("A").get("ok"));
+    }
+
+    /** 342 §2-2: 받는 이전 버전으로는 시작하지 않는다 (재생하지 않아 순위에 못 든다) — 웨이퍼·무료 판을 쓰기 전에 */
+    @Test
+    void dailyStartNeedsReplayableVersion() {
+        kstNoon();
+        send("A", "{'id':2,'op':'tutorial_reward'}");
+        eco.setServerVersion("p6-999");
+        eco.setIntegrity(IntegrityProperties.defaults().withAcceptedVersions(List.of(VERSION)));
+        Map<String, Object> r = dailyStart("A");
+        assertEquals("UPDATE_REQUIRED", r.get("code"));
+        assertEquals(-1L, data(r).get("daily_free_day"));
+        assertEquals(true, soloStart("A").get("ok"), "혼자 하기는 받는다");
+    }
+
+    /**
+     * 340 §5: 오늘의 도전 판은 표본과 상관없이 늘 재생하고, 재생이 맞은 판만 순위에. 돌파 보상(335)은 세지 않는다. 확인 전에는
+     * pending
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void dailyResultReplayedThenRanked() {
+        audit = TestEcon.audit(0.000001, 0);
+        eco = economy(TestEcon.props());
+        eco.setIntegrity(integrity(10, 0.000001, 0.000001, 1, 100, 100, 5, List.of()));
+        kstNoon();
+        send("A", "{'id':2,'op':'tutorial_reward'}");
+        long day = today();
+        Map<String, Object> info0 = dailyInfo("A");
+        assertEquals(day, ((Number) info0.get("day")).longValue());
+        assertEquals(DailyChallenge.endsAtMs(day, KST_SEC), ((Number) info0.get("ends_at_ms")).longValue());
+        assertEquals(DailyChallenge.modifiers(day), info0.get("modifiers"));
+        assertEquals(DailyChallenge.LEVELS_BY_GRADE, info0.get("levels_by_grade"));
+        assertEquals(1, info0.get("free_left"));
+        assertNull(info0.get("me"));
+        assertEquals(false, info0.get("pending"));
+        assertEquals(0, info0.get("players"));
+        assertEquals(List.of(), info0.get("top"));
+        String id = (String) dailyStart("A").get("match_id");
+        now += HOUR;
+        verifier.next = new ReplayVerifier.Result(2, 23, 0, HASH, 0, 0);
+        Map<String, Object> r = claimed("A", id, claim());
+        assertEquals(true, r.get("ok"), "보상은 혼자 하기처럼 바로");
+        assertEquals(List.of(), milestonesIn(r), "돌파 보상 없음 (깬 웨이브 22여도)");
+        assertEquals(0L, data(r).get("milestone_wave"));
+        assertEquals("queued", store.audit(id, 0).status(), "표본과 상관없이 재생");
+        assertEquals("daily", store.audit(id, 0).reason());
+        Map<String, Object> waiting = dailyInfo("A");
+        assertEquals(true, waiting.get("pending"));
+        assertNull(waiting.get("me"), "확인 전에는 순위에 없다");
+        assertEquals(0, waiting.get("free_left"));
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit(id, 0).status());
+        Map<String, Object> info = dailyInfo("A");
+        assertEquals(false, info.get("pending"));
+        assertEquals(Map.of("won", false, "wave", 23, "rank", 1), info.get("me"));
+        assertEquals(1, info.get("players"));
+        List<Map<String, Object>> top = (List<Map<String, Object>>) info.get("top");
+        assertEquals(1, top.size());
+        assertEquals(1, top.get(0).get("rank"));
+        assertEquals(23, top.get(0).get("wave"));
+        assertEquals(true, top.get(0).get("me"));
+        assertEquals(Set.of("a", "n", "num"), ((Map<String, Object>) top.get(0).get("nick")).keySet(),
+                "프로필 닉네임 모양");
+        // 더 낮은 판은 기록을 바꾸지 않는다. 보통 혼자 판은 순위와 상관없다
+        String low = (String) dailyStart("A").get("match_id");
+        now += HOUR;
+        verifier.next = new ReplayVerifier.Result(2, 9, 0, HASH, 0, 0);
+        claimed("A", low, claim());
+        eco.auditTick();
+        claimed("A", soloMatch(), WIN);
+        eco.auditTick();
+        assertEquals(Map.of("won", false, "wave", 23, "rank", 1), dailyInfo("A").get("me"));
+        assertEquals(1, dailyInfo("A").get("players"));
+    }
+
+    /** 340 §1: 판은 시작한 날의 도전 — 자정을 넘겨 끝나도 그날 순위 (다음 날 무료 판은 그대로) */
+    @Test
+    @SuppressWarnings("unchecked")
+    void dailyMatchCountsForStartDay() {
+        audit = TestEcon.audit(0.000001, 0);
+        eco = economy(TestEcon.props());
+        kstNoon();
+        now += 11 * HOUR + 30 * 60_000L; // KST 23:30
+        send("A", "{'id':2,'op':'tutorial_reward'}");
+        long day = today();
+        String id = (String) dailyStart("A").get("match_id");
+        now += HOUR; // 다음 날 00:30에 결과
+        assertEquals(day + 1, today());
+        verifier.next = new ReplayVerifier.Result(2, 14, 0, HASH, 0, 0);
+        claimed("A", id, claim());
+        assertEquals(false, dailyInfo("A").get("pending"), "오늘(다음 날) 판이 아니다");
+        eco.auditTick();
+        assertEquals(14, store.dailyScore(day, "A").wave());
+        assertNull(store.dailyScore(day + 1, "A"));
+        Map<String, Object> info = dailyInfo("A");
+        assertNull(info.get("me"), "다음 날 순위는 비었다");
+        assertEquals(1, info.get("free_left"), "다음 날 무료 판");
+    }
+
+    /** 340 §5: 재생이 청구와 다르면 순위에 넣지 않는다 (지급은 되돌린다 — 보통 판과 같은 길) */
+    @Test
+    void dailyMismatchNotRanked() {
+        audit = TestEcon.audit(0.000001, 0);
+        eco = economy(TestEcon.props());
+        kstNoon();
+        send("A", "{'id':2,'op':'tutorial_reward'}");
+        String id = (String) dailyStart("A").get("match_id");
+        now += HOUR;
+        assertEquals(true, claimed("A", id, "{'outcome':2,'wave_reached':40,'fast_boss_kills':0,'units':[[],[]]}")
+                .get("ok"));
+        verifier.next = new ReplayVerifier.Result(2, 12, 0, HASH, 0, 0);
+        eco.auditTick();
+        assertEquals("revoked", store.audit(id, 0).status());
+        assertNull(dailyInfo("A").get("me"));
+        assertEquals(0, dailyInfo("A").get("players"));
+    }
+
+    /** 340 §5: 보류(held) 판도 재생이 맞아 지급되면 순위에 든다 */
+    @Test
+    void dailyHeldThenGrantedIsRanked() {
+        audit = TestEcon.audit(0.000001, 0);
+        eco = economy(TestEcon.props());
+        kstNoon();
+        send("A", "{'id':2,'op':'tutorial_reward'}");
+        store.addFlag("A", "test", now); // 의심 계정 → 보류
+        String id = (String) dailyStart("A").get("match_id");
+        now += HOUR;
+        verifier.next = new ReplayVerifier.Result(2, 17, 0, HASH, 0, 0);
+        assertEquals("HELD", claimed("A", id, claim()).get("code"));
+        assertEquals(true, dailyInfo("A").get("pending"));
+        eco.auditTick();
+        assertEquals("granted", store.audit(id, 0).status());
+        assertEquals(Map.of("won", false, "wave", 17, "rank", 1), dailyInfo("A").get("me"));
+        assertEquals(0L, data(c.last("profile")).get("milestone_wave"), "보류 지급도 돌파 보상 없음");
+    }
+
+    /** 340 §5 순위: 이김 → 웨이브 → 먼저 세운 기록. 같은 기록은 같은 순위. 이름은 기록 때 값, 바꾸면 오늘 줄도 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void dailyBoardOrder() {
+        kstNoon();
+        long day = today();
+        store.putDailyScore(new AccountStore.DailyScore(day, "B", false, 30, now - 5000, "m1", 1, 2, 3));
+        store.putDailyScore(new AccountStore.DailyScore(day, "C", true, 50, now - 1000, "m2", 1, 2, 4));
+        store.putDailyScore(new AccountStore.DailyScore(day, "D", false, 30, now - 9000, "m3", 1, 2, 5));
+        store.putDailyScore(new AccountStore.DailyScore(day, "E", false, 30, now - 9000, "m4", -1, 0, 0));
+        store.putDailyScore(new AccountStore.DailyScore(day - 1, "F", true, 50, now, "m5", 1, 2, 6));
+        Map<String, Object> info = dailyInfo("B");
+        List<Map<String, Object>> top = (List<Map<String, Object>>) info.get("top");
+        assertEquals(List.of(1, 2, 2, 4), top.stream().map(t -> t.get("rank")).toList());
+        assertEquals(List.of(Map.of("a", 1L, "n", 2L, "num", 4L), Map.of("a", 1L, "n", 2L, "num", 5L)),
+                top.subList(0, 2).stream().map(t -> t.get("nick")).toList());
+        assertNull(top.get(2).get("nick"), "닉네임 없음");
+        assertEquals(true, top.get(3).get("me"));
+        assertEquals(Map.of("won", false, "wave", 30, "rank", 4), info.get("me"));
+        assertEquals(4, info.get("players"));
+        send("B", "{'id':7,'op':'nickname','adj':0,'noun':0}");
+        AccountStore.DailyScore b = store.dailyScore(day, "B");
+        assertEquals(0, b.nickA());
+        assertEquals(0, b.nickN());
     }
 }

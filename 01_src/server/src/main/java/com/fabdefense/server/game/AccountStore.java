@@ -220,6 +220,47 @@ public interface AccountStore {
     /** 이 계정의 since(밀리초) 이후 줄 수 (하루 판 수) */
     int auditsSince(String account, long since);
 
+    /** 이 계정의 since 이후 줄 중 아직 재생을 기다리는(queued·held) 줄이 claim에 needle 글자를 품었나 (342 §2-5 pending) */
+    boolean openAuditWith(String account, long since, String needle);
+
+    // ---- 오늘의 도전 순위 (340 §5, 342 §2-4) ----
+
+    /**
+     * 기록 한 줄: 그날·계정마다 하나. achievedAt = 판 결과를 낸 때(재생 줄 created_at, 밀리초). 닉네임은 기록을 쓸 때의 값
+     * (nickA −1 = 없음)
+     */
+    record DailyScore(long day, String account, boolean won, int wave, long achievedAt, String matchId, long nickA,
+            long nickN, long nickNum) {
+        /** 순위가 이 기록보다 앞인가: 이김 → 웨이브 큰 순 → 먼저 세운 기록 */
+        public boolean beats(DailyScore o) {
+            if (won != o.won) {
+                return won;
+            }
+            if (wave != o.wave) {
+                return wave > o.wave;
+            }
+            return achievedAt < o.achievedAt;
+        }
+    }
+
+    /** 그날 그 계정 기록보다 앞서면 바꾼다 (없으면 넣는다). 바꿨거나 넣었으면 true */
+    boolean putDailyScore(DailyScore s);
+
+    /** 없으면 null */
+    DailyScore dailyScore(long day, String account);
+
+    /** 순위 차례 (이김 → 웨이브 큰 순 → 먼저 → 계정 id) limit줄 */
+    List<DailyScore> dailyTop(long day, int limit);
+
+    /** 그날 s보다 순위가 앞선 줄 수 (순위 = 이 값 + 1, 같은 기록은 같은 순위) */
+    int dailyAhead(DailyScore s);
+
+    /** 그날 기록이 있는 계정 수 */
+    int dailyPlayers(long day);
+
+    /** 닉네임을 바꿨다: 그날 그 계정 기록의 이름도 (없으면 그대로) */
+    void renameDailyScore(long day, String account, long nickA, long nickN, long nickNum);
+
     // ---- 로그인 nonce·계정 바꾸기 표 (181 §4, 248 §11-2: 여러 노드가 나눠 쓰게 DB에) ----
 
     /** nonce 또는 표. target은 표가 가리키는 계정 (nonce는 null) */
@@ -305,9 +346,16 @@ public interface AccountStore {
 
     void purgeNodeEvents(long before);
 
-    /** 판 머리 (317 §4-1). accounts는 자리 순서, log는 협동 입력 기록(끝나기 전엔 null) */
+    /**
+     * 판 머리 (317 §4-1). accounts는 자리 순서, log는 협동 입력 기록(끝나기 전엔 null). dailyDay = 오늘의 도전 판의 날 번호
+     * (342 §2-2), 보통 판은 null
+     */
     record StoredMatch(String id, String node, String version, boolean solo, boolean friend, int difficulty,
-            String config, List<String> accounts, long startedAt, Long endedAt, String log) {
+            String config, List<String> accounts, long startedAt, Long endedAt, String log, Long dailyDay) {
+        public StoredMatch(String id, String node, String version, boolean solo, boolean friend, int difficulty,
+                String config, List<String> accounts, long startedAt, Long endedAt, String log) {
+            this(id, node, version, solo, friend, difficulty, config, accounts, startedAt, endedAt, log, null);
+        }
     }
 
     /** 이미 있으면 false */

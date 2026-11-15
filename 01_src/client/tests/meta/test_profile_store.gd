@@ -164,6 +164,17 @@ func test_nick_intro_done_round_trip() -> void:
 
 
 ## 278 §1: 이름 창을 본 계정 값 왕복, 옛 저장·틀린 값은 안 봄, copy_from
+## 340 §1: 오늘의 도전 무료 판 날 번호 (서버 값). 없으면 −1
+func test_daily_free_day_round_trip() -> void:
+	var p := Profile.new_from(meta)
+	assert_eq(p.daily_free_day, -1)
+	p.daily_free_day = 20406
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())), meta)
+	assert_eq(q.daily_free_day, 20406)
+	assert_eq(Profile.from_dict({"gold": 1}, meta).daily_free_day, -1, "옛 저장")
+	assert_eq(Profile.from_dict({"daily_free_day": "x"}, meta).daily_free_day, -1)
+
+
 func test_nick_intro_seen_round_trip() -> void:
 	var p := Profile.new_from(meta)
 	assert_false(p.nick_intro_seen)

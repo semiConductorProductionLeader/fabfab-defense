@@ -772,6 +772,74 @@ class JdbcAccountStoreTest {
                 true, false, 0, "x".repeat(JdbcAccountStore.MAX_MATCH_CONFIG + 1), List.of("A"), 1, null, null)));
     }
 
+    /** 342 §2-2: 오늘의 도전 판은 날 번호를 함께 적는다 (보통 판 null) */
+    @Test
+    void matchBookDailyDay() {
+        assertTrue(store.addMatch(new AccountStore.StoredMatch("D", "n1", "v1", true, false, 0, "{}", List.of("A"), 1,
+                null, null, 20406L)));
+        assertEquals(20406L, store.loadMatch("D").dailyDay());
+        assertTrue(store.addMatch(new AccountStore.StoredMatch("P", "n1", "v1", true, false, 0, "{}", List.of("A"), 1,
+                null, null)));
+        assertNull(store.loadMatch("P").dailyDay());
+        assertTrue(store.endMatch("D", 5, null));
+        assertEquals(20406L, store.loadMatch("D").dailyDay());
+    }
+
+    static AccountStore.DailyScore score(long day, String account, boolean won, int wave, long at) {
+        return new AccountStore.DailyScore(day, account, won, wave, at, "m-" + account + at, 1, 2, 3);
+    }
+
+    /** 340 §5: 그날·계정마다 가장 좋은 기록 하나 (이김 → 웨이브 → 먼저), 순위·계정 수, 이름 바꾸기, 계정 삭제 */
+    @Test
+    void dailyScores() {
+        assertTrue(store.putDailyScore(score(7, "A", false, 20, 100)));
+        assertFalse(store.putDailyScore(score(7, "A", false, 19, 200)), "낮은 웨이브");
+        assertFalse(store.putDailyScore(score(7, "A", false, 20, 300)), "같은 웨이브 늦게");
+        assertTrue(store.putDailyScore(score(7, "A", false, 20, 50)), "같은 웨이브 먼저 (재생 차례가 바뀐 판)");
+        assertTrue(store.putDailyScore(score(7, "A", false, 25, 400)));
+        assertEquals(25, store.dailyScore(7, "A").wave());
+        assertEquals("m-A400", store.dailyScore(7, "A").matchId());
+        assertTrue(store.putDailyScore(score(7, "B", true, 50, 900)));
+        assertFalse(store.putDailyScore(score(7, "B", false, 49, 100)), "이긴 기록이 앞");
+        assertTrue(store.putDailyScore(score(7, "C", false, 25, 400)));
+        assertTrue(store.putDailyScore(score(7, "D", false, 25, 500)));
+        assertTrue(store.putDailyScore(score(8, "E", true, 50, 1)));
+        assertNull(store.dailyScore(7, "E"));
+        List<AccountStore.DailyScore> top = store.dailyTop(7, 50);
+        assertEquals(List.of("B", "A", "C", "D"), top.stream().map(AccountStore.DailyScore::account).toList());
+        assertTrue(top.get(0).won());
+        assertEquals(1, store.dailyTop(7, 1).size());
+        assertEquals(0, store.dailyAhead(store.dailyScore(7, "B")));
+        assertEquals(1, store.dailyAhead(store.dailyScore(7, "A")));
+        assertEquals(1, store.dailyAhead(store.dailyScore(7, "C")), "같은 기록은 같은 순위");
+        assertEquals(3, store.dailyAhead(store.dailyScore(7, "D")));
+        assertEquals(4, store.dailyPlayers(7));
+        assertEquals(1, store.dailyPlayers(8));
+        store.renameDailyScore(7, "A", 9, 8, 7);
+        assertEquals(List.of(9L, 8L, 7L), List.of(store.dailyScore(7, "A").nickA(), store.dailyScore(7, "A").nickN(),
+                store.dailyScore(7, "A").nickNum()));
+        assertTrue(store.createAccount("A", "h", 1));
+        store.deleteAccount("A", 2);
+        assertNull(store.dailyScore(7, "A"));
+        assertEquals(3, store.dailyPlayers(7));
+    }
+
+    /** 342 §2-5 pending: 이 계정의 since 뒤 기다리는(queued·held) 줄에 글자가 있나 — LIKE 특수 글자는 글자 그대로 */
+    @Test
+    void openAuditWithFindsWaitingRows() {
+        String needle = "\"daily_day\":\"7\"";
+        store.addAudit(new AccountStore.Audit("M1", 0, "A", "queued", "daily", "{\"mode\":\"daily\",\"daily_day\":\"7\"}",
+                "{}", "{}", 0, 10, 10));
+        store.addAudit(new AccountStore.Audit("M2", 0, "A", "ok", "daily", "{\"daily_day\":\"8\"}", "{}", "", 0, 10,
+                10));
+        assertTrue(store.openAuditWith("A", 5, needle));
+        assertFalse(store.openAuditWith("A", 11, needle), "since 앞 줄");
+        assertFalse(store.openAuditWith("B", 5, needle));
+        assertFalse(store.openAuditWith("A", 5, "\"daily_day\":\"8\""), "끝난 줄");
+        assertFalse(store.openAuditWith("A", 5, "\"daily%day\""), "% 는 글자 그대로");
+        assertFalse(store.openAuditWith("A", 5, "\"daily_day\":\"7_\""));
+    }
+
     /** 317 §5: 임대 선점은 하나만 — 끝 시각이 지나야 다음 */
     @Test
     void leaseClaimedOnce() {

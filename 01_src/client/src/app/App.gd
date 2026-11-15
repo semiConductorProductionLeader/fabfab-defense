@@ -426,6 +426,13 @@ func start_match(mode: String, local_player: int = 0, opts: Dictionary = {}) -> 
 		_solo_starting = true
 		ctx.start_solo(_on_solo_ready)
 		return
+	if mode == "daily":
+		# 오늘의 도전 (340, 342 §2-2): 혼자 하기 판과 같은 길 — 설정·씨앗·수정자는 서버가 준다. 서버 없으면 OFFLINE
+		if _solo_starting:
+			return
+		_solo_starting = true
+		ctx.start_daily(_on_solo_ready.bind(true))
+		return
 	var p := ctx.profile
 	var m := ctx.matchmaker.take_match()
 	# 가짜 협동 (서버 없음): 판을 열며 웨이퍼를 쓴다 (119 §4). 서버 판은 서버가 매칭 성립 때 쓴다
@@ -489,7 +496,8 @@ func _start_tutorial() -> void:
 	s.start(cfg, 0, t, ctx.defs.rules.input_delay_turns)
 
 
-func _on_solo_ready(ok: bool, res: Dictionary) -> void:
+## daily = 오늘의 도전 판 (342 §2-2: res에 day·modifiers·free가 더 있다)
+func _on_solo_ready(ok: bool, res: Dictionary, daily := false) -> void:
 	_solo_starting = false
 	if not ok:
 		# 닿지 않음(OFFLINE)이고 로비에 있으면 로비가 이미 알렸다 (MetaContext.request_failed)
@@ -510,8 +518,15 @@ func _on_solo_ready(ok: bool, res: Dictionary) -> void:
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return
 	var s := _new_match_screen()
-	ctx.telemetry.track("match_start", "solo")
-	ctx.analytics.log_event("fab_match_start", {"mode": "solo"})  # 337 §4
+	var mode := "daily" if daily else "solo"
+	ctx.telemetry.track("match_start", mode)
+	ctx.analytics.log_event("fab_match_start", {"mode": mode})  # 337 §4
+	if daily:
+		# 340 §7: 오늘의 도전 시작 (k2 = 무료 판·웨이퍼 판)
+		var free: bool = res.get("free", false)
+		ctx.telemetry.track("daily", "start", "free" if free else "wafer")
+		ctx.analytics.log_event("fab_daily_start", {"free": 1 if free else 0})
+		s.daily = {"day": res.get("day", -1), "modifiers": res.get("modifiers", []), "free": free}
 	s.server_match_id = res["match_id"]
 	s.start(res["config"])
 
@@ -614,8 +629,8 @@ func _on_match_exit(action: String) -> void:
 	if action == "tutorial_done":
 		show_lobby().select_tab(LobbyScreen.TAB_BATTLE)
 		return
-	if action == "retry" and last_mode == "solo":
-		start_match("solo")
+	if action == "retry" and (last_mode == "solo" or last_mode == "daily"):
+		start_match(last_mode)  # 오늘의 도전 다시 하기 = 새 도전 판 (342 §2-2, 무료 판을 썼으면 웨이퍼)
 		return
 	var m := current as MatchScreen
 	var model: ResultRewardModel = m.reward_model if m != null else null

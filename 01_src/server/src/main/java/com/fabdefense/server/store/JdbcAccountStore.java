@@ -116,6 +116,15 @@ public final class JdbcAccountStore implements AccountStore {
                 + "config VARCHAR(" + MAX_MATCH_CONFIG + ") NOT NULL, accounts VARCHAR(64) NOT NULL, "
                 + "started_at BIGINT NOT NULL, ended_at BIGINT, log VARCHAR(" + MAX_MATCH_LOG + "))");
         jdbc.execute("CREATE INDEX IF NOT EXISTS match_book_started ON match_book (started_at)");
+        // 오늘의 도전 판의 날 번호 (342 §2-2). 보통 판은 NULL — 옛 DB에는 열을 더한다
+        jdbc.execute("ALTER TABLE match_book ADD COLUMN IF NOT EXISTS daily_day INT");
+        // 오늘의 도전 순위 (340 §5, 342 §2-4): 그날·계정마다 가장 좋은 기록 한 줄. 지난 날 줄은 지우지 않는다 (작다)
+        jdbc.execute("CREATE TABLE IF NOT EXISTS daily_scores ("
+                + "day_no INT NOT NULL, account_id VARCHAR(16) NOT NULL, won BOOLEAN NOT NULL, wave INT NOT NULL, "
+                + "achieved_at BIGINT NOT NULL, match_id VARCHAR(64) NOT NULL, nick_a BIGINT NOT NULL, "
+                + "nick_n BIGINT NOT NULL, nick_num BIGINT NOT NULL, PRIMARY KEY (day_no, account_id))");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS daily_scores_rank ON daily_scores (day_no, won DESC, wave DESC, "
+                + "achieved_at)");
         // 플레이 기록 (262 §4-1): 계정 삭제가 지우므로 여기서도 만든다
         PlayEventStore.createSchema(jdbc);
         // 광고 확인 기록 (264 §7-3): 계정 삭제가 지우므로 여기서도 만든다
@@ -164,6 +173,7 @@ public final class JdbcAccountStore implements AccountStore {
             jdbc.update("DELETE FROM play_events WHERE account_id = ?", id);
             jdbc.update("DELETE FROM ad_views WHERE account_id = ?", id);
             jdbc.update("DELETE FROM coupon_redemptions WHERE account_id = ?", id);
+            jdbc.update("DELETE FROM daily_scores WHERE account_id = ?", id);
             // 구매 기록은 법령 기간 보관 — 누구 것인지만 지운다 (방침 §4)
             jdbc.update("UPDATE purchases SET account_id = ? WHERE account_id = ?", DELETED_ACCOUNT, id);
             jdbc.update("INSERT INTO deleted_accounts (id, at) VALUES (?, ?)", id, now);
@@ -493,6 +503,90 @@ public final class JdbcAccountStore implements AccountStore {
     }
 
     @Override
+    public boolean openAuditWith(String account, long since, String needle) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM match_audits WHERE account_id = ? AND created_at >= ? "
+                + "AND status IN ('queued', 'held') AND claim LIKE ?", Integer.class, account, since,
+                "%" + likeEscape(needle) + "%");
+        return n != null && n > 0;
+    }
+
+    /** LIKE 특수 글자 (%, _, \)를 글자 그대로 — H2·PostgreSQL 기본 ESCAPE는 \ */
+    private static String likeEscape(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    // ---- 오늘의 도전 순위 (340 §5, 342 §2-4) ----
+
+    private static final String DAILY_COLS = "SELECT day_no, account_id, won, wave, achieved_at, match_id, nick_a, "
+            + "nick_n, nick_num FROM daily_scores ";
+
+    private static DailyScore dailyRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new DailyScore(rs.getLong(1), rs.getString(2), rs.getBoolean(3), rs.getInt(4), rs.getLong(5),
+                rs.getString(6), rs.getLong(7), rs.getLong(8), rs.getLong(9));
+    }
+
+    /** 이 기록이 줄 기록보다 앞선다 (DailyScore.beats와 같은 순서). 인자: won, won, wave, won, wave, achieved_at */
+    private static final String DAILY_BEATS = "((? AND NOT won) OR (won = ? AND wave < ?) "
+            + "OR (won = ? AND wave = ? AND achieved_at > ?))";
+
+    @Override
+    public boolean putDailyScore(DailyScore d) {
+        for (int i = 0; i < 2; i++) {
+            if (jdbc.update("UPDATE daily_scores SET won = ?, wave = ?, achieved_at = ?, match_id = ?, nick_a = ?, "
+                    + "nick_n = ?, nick_num = ? WHERE day_no = ? AND account_id = ? AND " + DAILY_BEATS,
+                    d.won(), d.wave(), d.achievedAt(), d.matchId(), d.nickA(), d.nickN(), d.nickNum(), d.day(),
+                    d.account(), d.won(), d.won(), d.wave(), d.won(), d.wave(), d.achievedAt()) > 0) {
+                return true;
+            }
+            int n = insertOnce(() -> jdbc.update("INSERT INTO daily_scores (day_no, account_id, won, wave, achieved_at, "
+                    + "match_id, nick_a, nick_n, nick_num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", d.day(), d.account(),
+                    d.won(), d.wave(), d.achievedAt(), d.matchId(), d.nickA(), d.nickN(), d.nickNum()));
+            if (n == 1) {
+                return true;
+            }
+            if (n == -1 && dailyScore(d.day(), d.account()) != null && i == 0) {
+                continue; // 다른 노드가 그사이 넣었다 — 한 번 더 비교
+            }
+            return false;
+        }
+        return false;
+    }
+
+    @Override
+    public DailyScore dailyScore(long day, String account) {
+        List<DailyScore> rows = jdbc.query(DAILY_COLS + "WHERE day_no = ? AND account_id = ?", (rs, n) -> dailyRow(rs),
+                day, account);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    @Override
+    public List<DailyScore> dailyTop(long day, int limit) {
+        return jdbc.query(DAILY_COLS + "WHERE day_no = ? ORDER BY won DESC, wave DESC, achieved_at, account_id LIMIT ?",
+                (rs, n) -> dailyRow(rs), day, limit);
+    }
+
+    @Override
+    public int dailyAhead(DailyScore s) {
+        // 앞선 줄: 이겼는데 나는 졌다 / 같은 결과에 웨이브가 크다 / 같은 웨이브를 먼저 세웠다
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM daily_scores WHERE day_no = ? AND ((won AND NOT ?) "
+                + "OR (won = ? AND wave > ?) OR (won = ? AND wave = ? AND achieved_at < ?))", Integer.class,
+                s.day(), s.won(), s.won(), s.wave(), s.won(), s.wave(), s.achievedAt());
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public int dailyPlayers(long day) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM daily_scores WHERE day_no = ?", Integer.class, day);
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public void renameDailyScore(long day, String account, long nickA, long nickN, long nickNum) {
+        jdbc.update("UPDATE daily_scores SET nick_a = ?, nick_n = ?, nick_num = ? WHERE day_no = ? AND account_id = ?",
+                nickA, nickN, nickNum, day, account);
+    }
+
+    @Override
     public int purchasesSince(String account, long since, List<String> envs) {
         if (envs.isEmpty()) {
             return 0;
@@ -779,8 +873,8 @@ public final class JdbcAccountStore implements AccountStore {
         jdbc.update("DELETE FROM node_events WHERE created_at < ?", before);
     }
 
-    private static final String MATCH_COLS =
-            "SELECT id, node, version, solo, friend, difficulty, config, accounts, started_at, ended_at, log FROM match_book ";
+    private static final String MATCH_COLS = "SELECT id, node, version, solo, friend, difficulty, config, accounts, "
+            + "started_at, ended_at, log, daily_day FROM match_book ";
 
     @Override
     public boolean addMatch(StoredMatch m) {
@@ -788,9 +882,9 @@ public final class JdbcAccountStore implements AccountStore {
             throw new IllegalArgumentException("match config too long: " + m.config().length());
         }
         return insertOnce(() -> jdbc.update("INSERT INTO match_book (id, node, version, solo, friend, difficulty, config, "
-                + "accounts, started_at, ended_at, log) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)",
+                + "accounts, started_at, ended_at, log, daily_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)",
                 m.id(), m.node(), m.version(), m.solo(), m.friend(), m.difficulty(), m.config(),
-                String.join(",", m.accounts()), m.startedAt())) == 1;
+                String.join(",", m.accounts()), m.startedAt(), m.dailyDay())) == 1;
     }
 
     @Override
@@ -804,9 +898,11 @@ public final class JdbcAccountStore implements AccountStore {
         List<StoredMatch> rows = jdbc.query(MATCH_COLS + "WHERE id = ?", (rs, n) -> {
             long ended = rs.getLong(10);
             Long endedAt = rs.wasNull() ? null : ended;
+            long dd = rs.getLong(12);
+            Long dailyDay = rs.wasNull() ? null : dd;
             return new StoredMatch(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
                     rs.getBoolean(5), rs.getInt(6), rs.getString(7), List.of(rs.getString(8).split(",", -1)),
-                    rs.getLong(9), endedAt, rs.getString(11));
+                    rs.getLong(9), endedAt, rs.getString(11), dailyDay);
         }, id);
         return rows.isEmpty() ? null : rows.get(0);
     }

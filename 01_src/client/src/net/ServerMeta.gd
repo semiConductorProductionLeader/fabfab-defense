@@ -16,6 +16,8 @@ signal data_version(version: String)
 const REQUEST_TIMEOUT_MS := 15000
 ## match_result는 서버가 녹화를 다시 돌린 뒤 답한다 (37 §5)
 const RESULT_TIMEOUT_MS := 180000
+## 프로필을 바꾸지 않는 meta 요청 (179 §4 우편 목록, 342 §2-5 오늘의 도전 보기): 뒤 요청을 막지 않고 계정 바꾸기도 막지 않는다
+const READ_OPS := ["mail_list", "daily_info"]
 const RETRY_MS := 5000
 const RETRY_MAX_MS := 60000
 const IDLE_CLOSE_MS := 10000
@@ -81,9 +83,9 @@ func request(op: String, args: Dictionary, cb: Callable, retry := false, node :=
 	_next_id += 1
 	msg.merge(args)
 	var result := op == "match_result"
-	# 판 결과(오래 걸림)와 우편 목록(프로필을 바꾸지 않음, 179 §4)은 뒤 요청을 막지 않는다
+	# 판 결과(오래 걸림)와 우편 목록·오늘의 도전 보기(프로필을 바꾸지 않음, 179 §4·342 §2-5)는 뒤 요청을 막지 않는다
 	_queue.append({"msg": msg, "cb": cb, "retry": retry, "timeout_ms": RESULT_TIMEOUT_MS if result else REQUEST_TIMEOUT_MS,
-		"parallel": result or op == "mail_list", "sent_at": 0, "node": node if ServerProtocol.valid_node(node) else ""})
+		"parallel": result or op in READ_OPS, "sent_at": 0, "node": node if ServerProtocol.valid_node(node) else ""})
 	if not retry:
 		# 사람이 누른 요청: 재시도 간격을 기다리지 않고 바로 연결해 본다
 		_retry_at = 0
@@ -105,7 +107,7 @@ func auth(op: String, args: Dictionary, cb: Callable) -> void:
 func can_switch() -> bool:
 	for q in _queue + _waiting:
 		var t: String = q["msg"]["t"]
-		if t == "profile_get" or (t == "meta" and not q["msg"]["op"] in ["mail_list", "data_get"]):
+		if t == "profile_get" or (t == "meta" and not q["msg"]["op"] in READ_OPS + ["data_get"]):
 			return false
 	return true
 

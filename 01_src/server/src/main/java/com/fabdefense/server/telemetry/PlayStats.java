@@ -29,7 +29,7 @@ public final class PlayStats {
     /** 튜토리얼 단계 (클라이언트 MatchGuide.TUTORIAL_STEPS와 같은 순서) */
     static final List<String> TUTORIAL_STEPS = List.of("slot", "place", "more", "combine", "deploy", "upgrade",
             "counter", "partner");
-    static final List<String> MODES = List.of("solo", "random", "friend", "tutorial");
+    static final List<String> MODES = List.of("solo", "random", "friend", "tutorial", "daily");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final JdbcTemplate jdbc;

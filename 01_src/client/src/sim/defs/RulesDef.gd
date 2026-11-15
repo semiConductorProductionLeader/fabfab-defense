@@ -48,3 +48,13 @@ var input_delay_turns: int
 var reconnect_wait_ms: int
 var skill_proc_bp_per_level: int
 var skill_power_bp_per_level: int
+
+
+## 판 안 사본 (오늘의 도전 수정자, 구현사항 342 §1). 배열까지 복사해 원본을 나눠 쓰지 않는다
+func copy() -> RulesDef:
+	var r := RulesDef.new()
+	for p in get_property_list():
+		if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v: Variant = get(p["name"])
+			r.set(p["name"], v.duplicate(true) if v is Array else v)
+	return r

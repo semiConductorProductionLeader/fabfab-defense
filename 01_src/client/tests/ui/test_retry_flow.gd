@@ -225,6 +225,39 @@ func test_no_offer_on_forfeit() -> void:
 	assert_eq(_retry_events(), [])
 
 
+## 342 §2-2: 오늘의 도전 판 (App.start_match("daily") → daily_start). 다시 도전 그림자 없음 (340 §1),
+## 기록 match_start daily·daily start free, GA4 fab_match_start {daily}·fab_daily_start {free}, 끝나면 daily finish.
+## HUD 웨이브 시간은 판 규칙 (fast_waves 40초)
+func test_daily_match_has_no_retry_and_tracks() -> void:
+	_app()
+	app.start_match("daily")
+	app.ctx.advance(0.016)
+	assert_eq(_metas().back()["op"], "daily_start")
+	var cfg := SOLO_CONFIG.duplicate(true)
+	cfg["modifiers"] = ["rich_start", "fast_waves"]
+	_reply(true, {"match_id": "D1", "config": cfg, "day": 20406, "modifiers": ["rich_start", "fast_waves"], "free": true})
+	var s := app.current as MatchScreen
+	assert_not_null(s)
+	assert_eq(s.daily, {"day": 20406, "modifiers": ["rich_start", "fast_waves"], "free": true})
+	assert_eq(s.server_match_id, "D1")
+	assert_null(s.retry_keeper, "오늘의 도전은 다시 도전 없음")
+	assert_eq(s.session.sim.defs.rules.normal_wave_ticks, 40 * SimConst.TICKS_PER_SEC)
+	assert_eq(_events("match_start").map(func(e: Dictionary) -> String: return e["k"]), ["daily"])
+	assert_eq(_events("daily").map(func(e: Dictionary) -> Array: return [e["k"], e["k2"]]), [["start", "free"]])
+	assert_eq(app.ctx.analytics.sent, [{"name": "fab_match_start", "params": {"mode": "daily"}},
+		{"name": "fab_daily_start", "params": {"free": 1}}])
+	s.step(0.05)
+	assert_eq(s.hud.time_label.text, tr("TIME_SEC").format({"n": 40}), "HUD는 판 규칙의 웨이브 시간")
+	_run_to_end(s)
+	assert_eq(_events("daily").map(func(e: Dictionary) -> Array: return [e["k"], e["k2"]]),
+		[["start", "free"], ["finish", "lose"]])
+	assert_eq(_events("daily").back()["v"], s.session.sim.state.wave.number)
+	assert_true(s.result_overlay.visible, "다시 도전 창 없이 결과")
+	app.ctx.advance(0.016)
+	assert_eq(_ops("match_result").size(), 1)
+	assert_true(_ops("match_result")[0]["recording"]["config"].has("modifiers"), "녹화에 수정자")
+
+
 ## 그림자는 로비에서 연 혼자 판에만 (§3): 협동·튜토리얼·단독 실행에는 없다. 이긴 판에는 창이 없다
 func test_keeper_only_in_lobby_solo_and_not_on_win() -> void:
 	_app()

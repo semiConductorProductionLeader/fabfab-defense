@@ -101,12 +101,16 @@ static func load_file(path: String) -> Recording:
 
 
 static func config_to_dict(c: MatchConfig) -> Dictionary:
-	return {
+	var d := {
 		"seed_value": c.seed_value, "difficulty": c.difficulty, "solo": c.solo,
 		"facility_bonus": Array(c.facility_bonus), "max_speed": Array(c.max_speed),
 		"unit_meta_levels": Array(c.unit_meta_levels), "tutorial": c.tutorial,
 		"relic_levels": Array(c.relic_levels),
 	}
+	# 오늘의 도전 (342 §1): 있을 때만 — 보통 판 녹화는 글자 하나 바뀌지 않는다
+	if not c.modifiers.is_empty():
+		d["modifiers"] = Array(c.modifiers)
+	return d
 
 
 static func config_from_dict(d: Dictionary) -> MatchConfig:
@@ -121,6 +125,11 @@ static func config_from_dict(d: Dictionary) -> MatchConfig:
 	# 옛 녹화에는 없다 → 빈 값 (구현사항 151 §3)
 	if d.get("relic_levels") is Array:
 		c.relic_levels.assign(d["relic_levels"])
+	# 오늘의 도전 수정자 (342 §1). 글자가 아닌 칸은 버린다 (서버 녹화는 VerifyReplay.check가 먼저 거른다)
+	if d.get("modifiers") is Array:
+		for m in d["modifiers"]:
+			if m is String:
+				c.modifiers.append(m)
 	return c
 
 

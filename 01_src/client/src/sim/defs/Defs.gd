@@ -30,11 +30,21 @@ func for_match(solo: bool) -> Defs:
 	if not solo or solo_map == null:
 		return self
 	if _solo_defs == null:
-		var d := Defs.new()
-		for prop in ["units", "unit_by_id", "units_by_grade", "enemies", "enemy_by_id", "recipes",
-				"skills", "skill_by_id", "waves", "rules", "unit_levels", "relics"]:
-			d.set(prop, get(prop))
-		d.map = solo_map
-		d.solo_map = solo_map
-		_solo_defs = d
+		_solo_defs = _shallow()
+		_solo_defs.map = solo_map
 	return _solo_defs
+
+
+## rules만 바꾼 얕은 복사 (오늘의 도전 수정자, 구현사항 342 §1). 나머지 정의는 같은 객체
+func with_rules(r: RulesDef) -> Defs:
+	var d := _shallow()
+	d.rules = r
+	return d
+
+
+func _shallow() -> Defs:
+	var d := Defs.new()
+	for prop in ["units", "unit_by_id", "units_by_grade", "enemies", "enemy_by_id", "recipes",
+			"skills", "skill_by_id", "waves", "rules", "unit_levels", "relics", "map", "solo_map"]:
+		d.set(prop, get(prop))
+	return d

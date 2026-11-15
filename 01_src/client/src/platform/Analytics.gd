@@ -8,7 +8,7 @@ extends RefCounted
 
 const SINGLETON := "FabAnalytics"
 ## 보내는 이벤트 (§4 표). 이 밖의 이름은 버린다
-const EVENTS := ["tutorial_begin", "tutorial_complete", "fab_match_start", "fab_wave10"]
+const EVENTS := ["tutorial_begin", "tutorial_complete", "fab_match_start", "fab_wave10", "fab_daily_start"]
 const MAX_SENT := 50
 ## Firebase 제한 안: 파라미터 이름 40자, 문자열 값 100자
 const MAX_KEY := 40

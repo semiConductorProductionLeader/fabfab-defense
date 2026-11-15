@@ -51,6 +51,8 @@ public final class MatchBook {
         public final MatchLog log;
         /** 친구 방(방 코드)으로 만난 협동 판 (224 §2: 늘 재생) */
         public final boolean friend;
+        /** 오늘의 도전 판이면 그날 번호 (340 §5, MetaRules.dailyIndex), 아니면 −1 */
+        public final long dailyDay;
         final Seat[] seats;
         /** 협동 판이 끝난(판 목록에서 빠진) 때, 아직이면 0 (248 §4-5 드레인) */
         volatile long endedMs;
@@ -60,7 +62,13 @@ public final class MatchBook {
 
         Entry(String id, String version, Map<String, Object> config, boolean solo, int difficulty, long startedMs,
                 MatchLog log, List<String> accounts, boolean friend) {
+            this(id, version, config, solo, difficulty, startedMs, log, accounts, friend, -1);
+        }
+
+        Entry(String id, String version, Map<String, Object> config, boolean solo, int difficulty, long startedMs,
+                MatchLog log, List<String> accounts, boolean friend, long dailyDay) {
             this.friend = friend;
+            this.dailyDay = dailyDay;
             this.id = id;
             this.version = version;
             this.config = config;
@@ -125,6 +133,12 @@ public final class MatchBook {
      */
     public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
             MatchLog log, List<String> accounts, boolean friend, boolean persist) {
+        return add(id, version, config, solo, difficulty, log, accounts, friend, persist, -1);
+    }
+
+    /** 오늘의 도전 판 (342 §2-2): dailyDay = 그날 번호 (−1 = 보통 판) */
+    public Entry add(String id, String version, Map<String, Object> config, boolean solo, int difficulty,
+            MatchLog log, List<String> accounts, boolean friend, boolean persist, long dailyDay) {
         long now = nowMs.getAsLong();
         synchronized (this) {
             if (now - lastPurge >= PURGE_INTERVAL_MS) {
@@ -132,7 +146,7 @@ public final class MatchBook {
                 purge();
             }
         }
-        Entry e = new Entry(id, version, config, solo, difficulty, now, log, accounts, friend);
+        Entry e = new Entry(id, version, config, solo, difficulty, now, log, accounts, friend, dailyDay);
         entries.put(id, e);
         if (solo) {
             capSolo(accounts.get(0), id);
@@ -161,7 +175,8 @@ public final class MatchBook {
             accs.add(s.account == null ? "" : s.account);
         }
         st.addMatch(new com.fabdefense.server.game.AccountStore.StoredMatch(e.id, node, e.version, e.solo, e.friend,
-                e.difficulty, JSON.writeValueAsString(e.config), accs, e.startedMs, null, null));
+                e.difficulty, JSON.writeValueAsString(e.config), accs, e.startedMs, null, null,
+                e.dailyDay >= 0 ? e.dailyDay : null));
     }
 
     /** 메모리에 없는 판을 DB에서 (317 §4-1). 없으면 null. 협동 기록은 저장된 것(아직이면 null — §4-3) */
@@ -188,7 +203,7 @@ public final class MatchBook {
             accs.add(a.isEmpty() ? null : a);
         }
         Entry e = new Entry(m.id(), m.version(), config, m.solo(), m.difficulty(), m.startedAt(), log, accs,
-                m.friend());
+                m.friend(), m.dailyDay() == null ? -1 : m.dailyDay());
         e.loaded = true;
         if (m.endedAt() != null) {
             e.endedMs = m.endedAt();

@@ -24,6 +24,8 @@ signal mail_changed
 signal account_changed
 ## 받은 데이터로 바꿨다 (329 §4-5): 새 판 버전
 signal data_changed(version: String)
+## 오늘의 도전 정보를 새로 받았다 (342 §2-5, daily_info → daily)
+signal daily_changed
 
 ## 데이터는 폴더를 바꿀 때만 바뀌므로 (329 §4-1) 폴더 세대마다 한 번만 읽는다
 static var _raw_cache: Dictionary = {}
@@ -103,6 +105,8 @@ var _ad_retries: Array = []
 var _refresh_req := {}
 ## 보이는 우편 (179 §4). refresh_mail로 채운다
 var mails: Array = []
+## 마지막으로 받은 오늘의 도전 정보 (342 §2-5 daily_info 답, 정수로). 없으면 {}
+var daily := {}
 ## 기기 로그인 창 (181 §5)
 var social: SocialAuth = SocialAuth.new()
 ## 이 계정에 연결된 제공자 ("google", "apple")
@@ -1011,6 +1015,41 @@ func start_solo(cb: Callable) -> void:
 		_reply(cb, true, {"match_id": str(m.get("match_id", "")), "config": ServerProtocol.config_from(m["config"])}))
 
 
+## 오늘의 도전 (340 §1): 서버와 같은 조건 — 튜토리얼 보상을 받았거나, 건너뛰었어도 보상 판을 한 번 했다
+func daily_unlocked() -> bool:
+	return profile.tutorial_rewarded or profile.first_match_day != ""
+
+
+## 오늘의 도전 보기 (342 §2-5). 서버가 있어야 한다 (없으면 OFFLINE). 받으면 daily에 두고 daily_changed.
+## res = {day, ends_at_ms, modifiers, levels_by_grade, free_left, unlocked, me: {won, wave, rank} | null, pending, players,
+## top: [{rank, nick: {a, n, num} | null (Nickname.full_text), won, wave, me?}]}
+func daily_info(cb: Callable = Callable()) -> void:
+	if server == null:
+		_reply(cb, false, {"code": "OFFLINE"})
+		return
+	_request("daily_info", {}, func(ok: bool, m: Dictionary) -> void:
+		if ok:
+			daily = m
+			daily_changed.emit()
+		_reply(cb, ok, m))
+
+
+## 오늘의 도전 판 설정 (342 §2-2). 서버만 (없으면 OFFLINE). 하루 첫 판은 무료, 그 뒤 웨이퍼 (NO_WAFERS).
+## res = {match_id, config: MatchConfig (modifiers 있음), day, modifiers, free}
+func start_daily(cb: Callable) -> void:
+	if server == null:
+		_reply(cb, false, {"code": "OFFLINE"})
+		return
+	server.request("daily_start", {}, func(ok: bool, m: Dictionary) -> void:
+		if not ok or not m.get("config") is Dictionary:
+			_failed(cb, m)
+			return
+		note_match_node(str(m.get("match_id", "")), str(m.get("node", "")))
+		var d: Dictionary = ServerProtocol.ints(m)
+		_reply(cb, true, {"match_id": str(d.get("match_id", "")), "config": ServerProtocol.config_from(d["config"]),
+			"day": int(d.get("day", -1)), "modifiers": d.get("modifiers", []), "free": d.get("free") == true}))
+
+
 ## 서버 없이 가짜 협동(랜덤·친구)을 열 때 웨이퍼를 쓴다 (119 §4). 서버가 있으면 서버가 매칭 성립 때 쓰므로 참
 func spend_coop_local() -> bool:
 	if server != null:
@@ -1071,7 +1110,9 @@ func match_reward(match_id: String, recording: Dictionary, result: Dictionary, f
 func estimate_reward(recording: Dictionary, result: Dictionary, forfeit: bool) -> Dictionary:
 	var cfg: Dictionary = recording.get("config", {})
 	var coop: bool = cfg.has("solo") and not cfg["solo"] and not cfg.get("tutorial", false)
-	return MatchRewards.estimate(profile, meta, day(), result, forfeit, coop, cfg.get("tutorial", false))
+	# 335: 튜토리얼·오늘의 도전(340 §1 — 녹화 설정에 modifiers)은 돌파 보상을 세지 않는다 (서버와 같다)
+	var no_milestone: bool = cfg.get("tutorial", false) or cfg.has("modifiers")
+	return MatchRewards.estimate(profile, meta, day(), result, forfeit, coop, no_milestone)
 
 
 ## 판 보상 카드·하루 첫 승리 상자 (213 §2~§4)를 지급하고 reward에 items·first_win을 더한다.

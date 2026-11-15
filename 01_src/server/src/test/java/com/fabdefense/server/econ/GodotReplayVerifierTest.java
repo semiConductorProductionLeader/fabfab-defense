@@ -71,6 +71,36 @@ class GodotReplayVerifierTest {
         assertEquals(DataHash.of(Path.of("../client/data")), r.dataHash());
     }
 
+    /**
+     * 342 §2-3: 서버가 만든 오늘의 도전 설정(수정자)이 실제 재생에 들어간다 — 아무것도 안 둔 판이 카운터 한도 −30으로 더 일찍 진다.
+     * 모르는 수정자 id는 재생 오류 (VerifyReplay.check)
+     */
+    @Test
+    void realGodotReplaysDailyModifiers() throws Exception {
+        String bin = System.getenv("GODOT");
+        if (bin == null) {
+            bin = "/Applications/Godot.app/Contents/MacOS/Godot";
+        }
+        assumeTrue(Files.isExecutable(Path.of(bin)), "Godot 없음");
+        assumeTrue(Files.isDirectory(Path.of("../client/.godot")), "클라이언트 --import 안 됨");
+        long day = 20406;
+        while (!DailyChallenge.modifiers(day).get(1).equals("tight_counter")) {
+            day++;
+        }
+        java.util.Map<String, Object> config = new java.util.LinkedHashMap<>(DailyChallenge.config(day, TestEcon.DATA, 2));
+        GodotReplayVerifier v = new GodotReplayVerifier(bin, Path.of("../client"), 120_000);
+        tools.jackson.databind.ObjectMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+        java.util.function.Function<java.util.Map<String, Object>, String> rec = c -> json.writeValueAsString(
+                java.util.Map.of("version", 1, "config", c, "final_turn", 100000, "turns", List.of()));
+        ReplayVerifier.Result daily = v.verify(rec.apply(config));
+        config.remove("modifiers");
+        ReplayVerifier.Result plain = v.verify(rec.apply(config));
+        assertEquals(true, daily.outcome() != MetaRules.OUTCOME_NONE && plain.outcome() != MetaRules.OUTCOME_NONE);
+        assertEquals(true, daily.turns() < plain.turns(), daily.turns() + " < " + plain.turns());
+        config.put("modifiers", List.of("no_such_rule"));
+        assertThrows(IOException.class, () -> v.verify(rec.apply(config)));
+    }
+
     /** 329 §3-3: 다른 데이터 폴더로 재생 (--data-dir) — 결과의 data_hash가 그 폴더 해시 */
     @Test
     void realGodotReplaysWithOtherDataDir(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {

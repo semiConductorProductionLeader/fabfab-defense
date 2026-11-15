@@ -203,6 +203,15 @@ class ProfileDocTest {
         assertFalse(ProfileDoc.fromJson(tree("{\"nick_intro_seen\":1}")).nickIntroSeen);
     }
 
+    /** 340 §1: 오늘의 도전 무료 판을 쓴 날 번호. 없으면 −1 */
+    @Test
+    void dailyFreeDayRoundTrip() {
+        assertEquals(-1L, ProfileDoc.fromJson(tree("{\"gold\":1}")).toMap().get("daily_free_day"), "옛 프로필");
+        assertEquals(20406L, ProfileDoc.fromJson(tree("{\"daily_free_day\":20406}")).toMap().get("daily_free_day"));
+        assertEquals(-1L, ProfileDoc.fromJson(tree("{\"daily_free_day\":\"x\"}")).dailyFreeDay);
+        assertEquals(-1L, ProfileDoc.fromJson(tree("{\"daily_free_day\":-7}")).dailyFreeDay);
+    }
+
     @Test
     void nicknameRoundTrip() {
         // 272 §3-1: {a, n, num}. 없거나 모양이 틀리면 없음 (키도 없음)

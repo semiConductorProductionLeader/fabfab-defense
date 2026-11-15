@@ -17,3 +17,5 @@ var max_speed: Array[int] = [2, 2]
 var unit_meta_levels: Array[Dictionary] = [{}, {}]
 ## 플레이어별 유물 레벨 {facility_id: level} (구현사항 151 §3). 판 안 효과는 Sim이 데이터로 계산한다
 var relic_levels: Array[Dictionary] = [{}, {}]
+## 오늘의 도전 수정자 id (구현사항 340 §2·§4). 서버가 고른다. 비어 있으면 보통 판 — 녹화에도 쓰지 않는다
+var modifiers: PackedStringArray = PackedStringArray()

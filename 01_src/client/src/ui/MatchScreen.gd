@@ -47,6 +47,8 @@ var forfeited := false
 var retry_keeper: RetryKeeper
 ## 다시 도전으로 이어 둔 판 (그림자·다시 도전 창 없음, 한 판에 한 번 — §1). App이 resume_retry로 켠다
 var retry_used := false
+## 오늘의 도전 판 (342 §2-2, App이 start 전에 둔다): {day, modifiers, free}. 보통 판은 {}
+var daily := {}
 var retry_overlay: RetryOverlay
 ## "되감는 중…" (§5): 그림자가 덜 왔을 때 다시 도전을 고른 뒤
 var retry_busy: BusyOverlay
@@ -325,7 +327,9 @@ func _begin(transport: Transport, local_player: int) -> void:
 	_coach_seen.clear()
 	# 다시 도전 그림자 (339 §3): 로비에서 연 혼자 판, 튜토리얼 아님, 이어 둔 판 아님. defs = 판 Sim을 만든 것과 같은 객체
 	var cfg := session.recording.config
-	var keep: bool = ctx != null and not standalone and cfg.solo and not cfg.tutorial and not tutorial and not retry_used
+	# 오늘의 도전은 다시 도전 없음 (340 §1 — 순위가 한 번의 판이어야 한다)
+	var keep: bool = ctx != null and not standalone and cfg.solo and not cfg.tutorial and not tutorial and not retry_used \
+		and daily.is_empty() and cfg.modifiers.is_empty()
 	retry_keeper = RetryKeeper.new(cfg, defs, defs.rules.boss_waves) if keep else null
 	retry_result = {}
 	_rewinding = false
@@ -594,7 +598,7 @@ func _refresh() -> void:
 	var st := session.sim.state
 	enemy_layer.sync(session, vt)
 	unit_layer.sync(st, vt, vd)
-	hud.refresh(st, defs)
+	hud.refresh(st, session.sim.defs)  # 판 규칙 (오늘의 도전 수정자가 웨이브 시간을 바꾼다, 342 §1)
 	wave_track.refresh(st.wave.number, defs.rules.wave_count, defs.rules.boss_waves)
 	hud.set_reconnect_seconds(session.reconnect_seconds_left(1 - session.local_player))
 	waiting_banner.visible = session.is_waiting()
@@ -958,7 +962,7 @@ func _track_wave() -> void:
 	while _wave_tracked < c:
 		_wave_tracked += 1
 		if wave_mark(_wave_tracked):
-			var mode := "tutorial" if tutorial else "solo" if session.recording.config.solo else "coop"
+			var mode := "tutorial" if tutorial else "daily" if not daily.is_empty() else "solo" if session.recording.config.solo else "coop"
 			ctx.telemetry.track("wave", mode, "", _wave_tracked)
 			if _wave_tracked == 10 and not tutorial:
 				ctx.analytics.log_event("fab_wave10", {"mode": mode})  # 337 §4
@@ -988,6 +992,10 @@ func _grant_reward() -> void:
 	model.ads_left = LobbyModel.ad_left(ctx.profile, ctx.meta, "double_reward", ctx.day())  # 266 §3-3
 	model.pending = true
 	reward_model = model
+	if not daily.is_empty():
+		# 340 §7: 오늘의 도전 판 끝 (k2 = win·lose·forfeit, v = 닿은 웨이브)
+		var how := "forfeit" if forfeited else "win" if result["outcome"] == SimConst.Outcome.WIN else "lose"
+		ctx.telemetry.track("daily", "finish", how, int(result["wave_reached"]))
 	ctx.match_reward(server_match_id, rec, result, forfeited, Callable(self, "_on_reward_done").bind(model))
 
 

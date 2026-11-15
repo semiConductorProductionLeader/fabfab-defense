@@ -46,6 +46,9 @@ static func check(d: Dictionary) -> String:
 	# 유물 레벨 (151 §3): 옛 녹화에는 없어도 된다
 	if c.has("relic_levels") and not _level_maps(c["relic_levels"]):
 		return "config.relic_levels"
+	# 오늘의 도전 수정자 (342 §1): 없어도 된다. 있으면 이 앱이 아는 id만, 겹치지 않게 — 모르는 효과로는 재생할 수 없다
+	if c.has("modifiers") and not _modifiers(c["modifiers"]):
+		return "config.modifiers"
 	if not d.get("final_turn") is int or d["final_turn"] < 0:
 		return "final_turn"
 	var turns: Variant = d.get("turns")
@@ -55,6 +58,18 @@ static func check(d: Dictionary) -> String:
 		if not _ints(row, -1) or row.size() < 2 or (row.size() - 2) % Cmd.SIZE != 0:
 			return "turns"
 	return ""
+
+
+## 아는 수정자 id 배열인가 (DailyRules, 겹침 없이 MAX_COUNT개까지)
+static func _modifiers(v: Variant) -> bool:
+	if not v is Array or v.size() > DailyRules.MAX_COUNT:
+		return false
+	var seen := {}
+	for m in v:
+		if not m is String or not DailyRules.known(m) or seen.has(m):
+			return false
+		seen[m] = true
+	return true
 
 
 ## 모두 정수인 배열인가 (n ≥ 0이면 길이도)

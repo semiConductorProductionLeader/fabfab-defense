@@ -382,6 +382,9 @@ public final class Economy {
                     : locked(account, op.id(), p -> adReward(account, p, op, now));
             case "purchase" -> purchaseOp(account, op, now);
             case "solo_start" -> locked(account, op.id(), p -> soloStart(account, version, p, op.n(), op.flag(), now));
+            // 오늘의 도전 (340 §5, 342 §2-2·§2-5)
+            case "daily_start" -> locked(account, op.id(), p -> dailyStart(account, version, p, now));
+            case "daily_info" -> dailyInfo(account, op, now);
             // 화면이 본 날과 서버의 날이 다르면 (자정 무렵·기기 시계) 다른 품목에 값을 받지 않는다 (리뷰 I-1)
             case "wafer_refill" -> locked(account, op.id(),
                     p -> MetaRules.waferRefill(p, data, now) ? Outcome.ok(Map.of()) : Outcome.fail("DENIED"));
@@ -391,7 +394,7 @@ public final class Economy {
                     ? Outcome.fail("DENIED")
                     : items(MetaRules.dailyBuy(p, data, now, dayOffset(), op.n())));
             case "daily_refresh" -> locked(account, op.id(), p -> dailyRefresh(account, p, op, now));
-            case "nickname" -> locked(account, op.id(), p -> setNickname(p, op.adj(), op.noun()));
+            case "nickname" -> nicknameOp(account, op, now);
             // 278 §4: 이름 창을 봤다 — 참으로만, 여러 번 와도 같다
             case "nick_intro_seen" -> locked(account, op.id(), p -> {
                 if (p.nickIntroSeen) {
@@ -667,6 +670,164 @@ public final class Economy {
 
     }
 
+    // ---- 오늘의 도전 (340, 342 §2) ----
+
+    /** 오늘의 도전을 열 수 있는 계정 (340 §1): 튜토리얼 보상을 받았거나, 튜토리얼을 건너뛰고 보상 판을 한 번이라도 했다 */
+    static boolean dailyUnlocked(ProfileDoc p) {
+        return p.tutorialRewarded || !p.firstMatchDay.isEmpty();
+    }
+
+    /** 오늘 날짜 번호 (KST, 일일 상점과 같다) */
+    private long today(long now) {
+        return MetaRules.dailyIndex(now, dayOffset());
+    }
+
+    /**
+     * 오늘의 도전 시작 (340 §5): 판 버전 → 튜토리얼 → 오늘 무료 판 또는 웨이퍼 → 그날 설정으로 장부에 (mode daily, day).
+     * 버전은 지금 노드가 재생할 수 있는 것만 (받는 이전 버전은 재생하지 않아 순위에 못 든다 — 시작에서 막는다)
+     */
+    private Outcome dailyStart(String account, String version, ProfileDoc p, long now) {
+        if (versionKind(version) != VersionKind.CURRENT) {
+            log.info("daily_start refused: account {} version {} (server {})", account, version, serverVersion);
+            return Outcome.fail("UPDATE_REQUIRED");
+        }
+        if (!dailyUnlocked(p)) {
+            return Outcome.fail("DENIED");
+        }
+        long day = today(now);
+        boolean free = p.dailyFreeDay != day;
+        if (free) {
+            p.dailyFreeDay = day;
+        } else if (!MetaRules.waferSpend(p, data, now)) {
+            return Outcome.fail("NO_WAFERS");
+        }
+        Map<String, Object> config = DailyChallenge.config(day, data, MetaRules.slotMeta(p, data, now).maxSpeed());
+        String id = UUID.randomUUID().toString();
+        book.add(id, version, config, true, 0, null, List.of(account), false, true, day);
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("match_id", id);
+        extra.put("config", config);
+        extra.put("day", day);
+        extra.put("modifiers", config.get("modifiers"));
+        extra.put("free", free);
+        return Outcome.ok(extra);
+    }
+
+    /**
+     * 오늘의 도전 보기 (340 §5, 342 §2-5). 순위표는 DB에서 계정 잠금 밖에 읽고, 무료 판 남음·열림만 프로필에서 (바꾸지 않는다)
+     */
+    private Map<String, Object> dailyInfo(String account, MetaOp op, long now) {
+        long day = today(now);
+        List<Map<String, Object>> top = new ArrayList<>();
+        Map<String, Object> me = null;
+        int players = 0;
+        boolean pending = false;
+        try {
+            int rank = 0;
+            int shown = 0;
+            AccountStore.DailyScore prev = null;
+            for (AccountStore.DailyScore s : store.dailyTop(day, DailyChallenge.TOP)) {
+                shown++;
+                // 같은 기록은 같은 순위 (1, 2, 2, 4 …)
+                if (prev == null || prev.beats(s)) {
+                    rank = shown;
+                }
+                prev = s;
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("rank", rank);
+                // 프로필 닉네임 모양 {a, n, num} (272 §2) — 클라이언트 Nickname.full_text가 글자로
+                row.put("nick", s.nickA() >= 0 ? Map.of("a", s.nickA(), "n", s.nickN(), "num", s.nickNum()) : null);
+                row.put("won", s.won());
+                row.put("wave", s.wave());
+                if (s.account().equals(account)) {
+                    row.put("me", true);
+                }
+                top.add(row);
+            }
+            AccountStore.DailyScore mine = store.dailyScore(day, account);
+            if (mine != null) {
+                me = new LinkedHashMap<>();
+                me.put("won", mine.won());
+                me.put("wave", mine.wave());
+                me.put("rank", store.dailyAhead(mine) + 1);
+            }
+            players = store.dailyPlayers(day);
+            pending = store.openAuditWith(account, DailyChallenge.endsAtMs(day - 1, dayOffset()), dailyNeedle(day));
+        } catch (RuntimeException ex) {
+            log.warn("daily_info board read failed", ex);
+            return locked(account, op.id(), p -> Outcome.fail("UNAVAILABLE"));
+        }
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("day", day);
+        extra.put("ends_at_ms", DailyChallenge.endsAtMs(day, dayOffset()));
+        extra.put("modifiers", DailyChallenge.modifiers(day));
+        extra.put("levels_by_grade", DailyChallenge.LEVELS_BY_GRADE);
+        extra.put("me", me);
+        extra.put("pending", pending);
+        extra.put("players", players);
+        extra.put("top", top);
+        return locked(account, op.id(), p -> {
+            Map<String, Object> out = new LinkedHashMap<>(extra);
+            out.put("free_left", p.dailyFreeDay == day ? 0 : 1);
+            out.put("unlocked", dailyUnlocked(p));
+            return Outcome.same(out);
+        });
+    }
+
+    /** 재생 줄 claim 칸에서 그날 오늘의 도전 판을 찾는 글자 (auditContext의 daily_day) */
+    private static String dailyNeedle(long day) {
+        return "\"daily_day\":\"" + day + "\"";
+    }
+
+    /**
+     * 재생으로 확인한 오늘의 도전 판 → 순위 (340 §5, 342 §2-4). 기록 시각 = 결과를 낸 때(재생 줄 created_at). 실패해도 지급은
+     * 그대로 — 남기기만 한다
+     */
+    private void recordDaily(AccountStore.Audit a, JsonNode ctx, ReplayVerifier.Result r) {
+        String dd = ctx.path("daily_day").asString("");
+        if (!"daily".equals(ctx.path("mode").asString("")) || dd.isEmpty()) {
+            return;
+        }
+        try {
+            long day = Long.parseLong(dd);
+            long[] nk = {-1, 0, 0};
+            AccountStore.StoredProfile sp = store.loadProfile(a.account());
+            if (sp != null) {
+                ProfileDoc p = ProfileDoc.fromJson(JSON.readTree(sp.data()));
+                if (p.hasNickname()) {
+                    nk = new long[] {p.nickA, p.nickN, p.nickNum};
+                }
+            }
+            boolean better = store.putDailyScore(new AccountStore.DailyScore(day, a.account(),
+                    r.outcome() == MetaRules.OUTCOME_WIN, (int) r.wave(), a.createdAt(), a.matchId(), nk[0], nk[1],
+                    nk[2]));
+            log.info("daily {} account {} wave {} outcome {}: {}", day, a.account(), r.wave(), r.outcome(),
+                    better ? "new best" : "not better");
+        } catch (RuntimeException ex) {
+            log.warn("daily score for {} seat {} failed", a.matchId(), a.seat(), ex);
+        }
+    }
+
+    /** 닉네임 바꾸기 (272 §3-3). 바꿨으면 오늘의 도전 오늘 기록 이름도 (342 §2-4) */
+    private Map<String, Object> nicknameOp(String account, MetaOp op, long now) {
+        long[] nk = new long[3];
+        Map<String, Object> reply = locked(account, op.id(), p -> {
+            Outcome o = setNickname(p, op.adj(), op.noun());
+            nk[0] = p.nickA;
+            nk[1] = p.nickN;
+            nk[2] = p.nickNum;
+            return o;
+        });
+        if (Boolean.TRUE.equals(reply.get("ok"))) {
+            try {
+                store.renameDailyScore(today(now), account, nk[0], nk[1], nk[2]);
+            } catch (RuntimeException ex) {
+                log.warn("daily score rename for {} failed", account, ex);
+            }
+        }
+        return reply;
+    }
+
     // ---- 판 결과 (37 §4 → 224 §3: 싼 검사로 바로 지급, 재생은 뒤에서) ----
 
     private void matchResult(Client c, String account, MetaOp op) {
@@ -844,6 +1005,10 @@ public final class Economy {
         if (oldVersion) {
             status = "done"; // 289 §1-2: 이전 버전 — 재생할 수 없다 (기다리는 줄에 넣지 않는다)
             why = "version";
+        } else if (e.dailyDay >= 0 && audit.soloSample() > 0) {
+            // 340 §5: 오늘의 도전은 늘 재생 — 확인한 판만 순위에 든다 (표본 0 = 재생 끔이면 그대로, 335 돌파 판과 같다)
+            status = "queued";
+            why = "daily";
         } else if (e.friend) {
             status = "queued";
             why = "friend";
@@ -999,12 +1164,19 @@ public final class Economy {
         m.put("forfeit", forfeit);
         m.put("difficulty", e.difficulty);
         m.put("coop", !e.solo && !Boolean.TRUE.equals(e.config.get("tutorial")));
-        m.put("mode", mode(e)); // 운영자 지표만 읽는다 (262 §4-5)
+        m.put("mode", mode(e)); // 운영자 지표·재생 지급(돌파 보상 뺌)이 읽는다 (262 §4-5)
+        if (e.dailyDay >= 0) {
+            // 342 §2-4: 재생이 맞으면 이 날 순위에 넣는다. 글자로 — pending 찾기(LIKE)가 다른 수의 앞머리와 섞이지 않게
+            m.put("daily_day", String.valueOf(e.dailyDay));
+        }
         return m;
     }
 
-    /** 판 종류: tutorial · friend · solo · random (262 §4-5) */
+    /** 판 종류: daily · tutorial · friend · solo · random (262 §4-5, 342 §2-6) */
     static String mode(MatchBook.Entry e) {
+        if (e.dailyDay >= 0) {
+            return "daily";
+        }
         if (Boolean.TRUE.equals(e.config.get("tutorial"))) {
             return "tutorial";
         }
@@ -1146,20 +1318,23 @@ public final class Economy {
     record Granting(MetaRules.Reward reward, long cards, List<String> used, boolean win, long cleared) {
     }
 
-    /** 판 결과(청구 또는 재생) → 지급할 것 (13 §9, 19 §4). 포기 = 깬 웨이브 5 이상이면 패배 보상 */
+    /**
+     * 판 결과(청구 또는 재생) → 지급할 것 (13 §9, 19 §4). 포기 = 깬 웨이브 5 이상이면 패배 보상. noMilestone = 돌파 보상(335)을
+     * 세지 않는 판 (튜토리얼, 오늘의 도전 — 340 §1)
+     */
     private Granting granting(int outcome, long wave, long fastBossKills, List<String> used, int difficulty,
-            boolean coop, boolean forfeit, boolean tutorial) {
+            boolean coop, boolean forfeit, boolean noMilestone) {
         if (outcome == MetaRules.OUTCOME_NONE && forfeit) {
             long cleared = Math.max(0, wave - 1);
             return cleared >= FORFEIT_MIN_CLEARED
                     ? new Granting(MetaRules.computeReward(data, MetaRules.OUTCOME_NONE, cleared, fastBossKills, difficulty),
                             MetaRules.cardCount(data, MetaRules.OUTCOME_NONE, cleared, coop), used, false,
-                            tutorial ? 0 : cleared)
+                            noMilestone ? 0 : cleared)
                     : new Granting(new MetaRules.Reward(0, 0), 0, used, false, 0);
         }
         boolean win = outcome == MetaRules.OUTCOME_WIN;
         // 335 §1: 깬 웨이브 = 이긴 판은 끝 웨이브, 진 판은 닿은 웨이브 − 1
-        long cleared = tutorial ? 0 : win ? wave : Math.max(0, wave - 1);
+        long cleared = noMilestone ? 0 : win ? wave : Math.max(0, wave - 1);
         return new Granting(MetaRules.computeReward(data, outcome, wave, fastBossKills, difficulty),
                 MetaRules.cardCount(data, outcome, wave, coop), used, win, cleared);
     }
@@ -1167,7 +1342,7 @@ public final class Economy {
     private Granting granting(Claim cl, MatchBook.Entry e, int seat, boolean forfeit) {
         boolean tutorial = Boolean.TRUE.equals(e.config.get("tutorial"));
         return granting(cl.outcome(), cl.wave(), cl.fastBossKills(), cl.unitsOf(seat), e.difficulty, !e.solo && !tutorial,
-                forfeit, tutorial);
+                forfeit, tutorial || e.dailyDay >= 0);
     }
 
     /**
@@ -1363,8 +1538,10 @@ public final class Economy {
         String key = auditKey(a.matchId(), a.seat());
         if (!a.status().equals("held")) {
             if (same) {
-                store.updateAudit(a.matchId(), a.seat(), a.status(), "ok", a.reason(), null, a.attempts(), a.notBefore(),
-                        true, now);
+                if (store.updateAudit(a.matchId(), a.seat(), a.status(), "ok", a.reason(), null, a.attempts(),
+                        a.notBefore(), true, now)) {
+                    recordDaily(a, ctx, r);
+                }
                 log.info("audit {} seat {} replay ok ({})", a.matchId(), a.seat(), a.reason());
             } else {
                 revoke(a, diff);
@@ -1391,9 +1568,12 @@ public final class Economy {
             auditClients.remove(key);
             return;
         }
-        grantHeld(a, granting(r.outcome(), r.wave(), r.fastBossKills(), r.unitsOf(a.seat()),
+        String mode = ctx.path("mode").asString("");
+        if (grantHeld(a, granting(r.outcome(), r.wave(), r.fastBossKills(), r.unitsOf(a.seat()),
                 ctx.path("difficulty").asInt(0), ctx.path("coop").asBoolean(false), forfeit,
-                "tutorial".equals(ctx.path("mode").asString(""))));
+                "tutorial".equals(mode) || "daily".equals(mode)))) {
+            recordDaily(a, ctx, r);
+        }
     }
 
     /** 재생 오류: 다시 하기, max-attempts면 error */
@@ -1436,7 +1616,8 @@ public final class Economy {
     private record Pushed(MetaRules.Reward reward, Map<String, Object> profileMsg) {
     }
 
-    private void grantHeld(AccountStore.Audit a, Granting g) {
+    /** 이 노드가 지급했으면 true (다른 곳이 먼저 처리했으면 false) */
+    private boolean grantHeld(AccountStore.Audit a, Granting g) {
         String account = a.account();
         Pushed done = withAccount(account, () -> {
             Loaded l = load(account);
@@ -1450,7 +1631,7 @@ public final class Economy {
             return new Pushed(r, msg("profile", "rev", rev, "data", l.doc().toMap()));
         });
         if (done == null) {
-            return;
+            return false;
         }
         MetaRules.Reward b = done.reward();
         Map<String, Object> profileMsg = done.profileMsg();
@@ -1477,6 +1658,7 @@ public final class Economy {
             send(c, profileMsg);
         }
         profileChangedElsewhere(account);
+        return true;
     }
 
     /** 317 §3: 재생이 프로필을 바꿨다 — 다른 노드에 붙은 연결도 profile을 받게 사건을 남긴다 (최종 리뷰 8) */

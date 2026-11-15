@@ -212,6 +212,16 @@ class PlayEventsTest {
     }
 
     /** 339 §6: 혼자 하기 다시 도전 retry (offer·accept·decline, 웨이브) */
+    /** 340 §7: 오늘의 도전 open·start(free/wafer)·finish */
+    @Test
+    void acceptsDailyEvent() {
+        Map<String, Object> r = events.accept("ACC", batch(ev("daily", "open", "", 0, now),
+                ev("daily", "start", "free", 0, now), ev("daily", "finish", "lose", 31, now)));
+        assertEquals(3, r.get("stored"));
+        assertEquals(3, events.drain());
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'daily'", Integer.class));
+    }
+
     @Test
     void acceptsRetryEvent() {
         Map<String, Object> r = events.accept("ACC", batch(ev("retry", "offer", "", 27, now),

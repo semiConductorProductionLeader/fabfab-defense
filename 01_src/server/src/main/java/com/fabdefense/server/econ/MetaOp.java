@@ -13,13 +13,14 @@ import tools.jackson.databind.JsonNode;
  * nickname → n(형용사 adj)·day(명사 noun) — adj()·noun()으로 읽는다 (272 §3-3). nick_intro_seen → 인자 없음 (278 §4).
  * coupon → name(입력 코드 원문 code, 64자까지 — 정규화는 서버, 280 §3-5). data_get → name(판 버전 version, 329 §3-5).
  * ad_reward·daily_refresh → nonce(선택, 광고 확인 번호 16~32자리 16진수 — 264 §4-4·§7. 옛 앱은 없음 → null).
+ * daily_info·daily_start → 인자 없음 (오늘의 도전 340 §5, 342 §2 — 날짜는 서버가 정한다).
  */
 public record MetaOp(long id, String op, String name, int n, boolean flag, String matchId, String receipt,
         JsonNode recording, int day, int refresh, JsonNode claim, String nonce) {
     public static final Set<String> OPS = Set.of("unit_upgrade", "facility_up", "box_open", "pass_claim",
             "ad_reward", "purchase", "solo_start", "match_result", "daily_buy", "tutorial_reward",
             "wafer_refill", "relic_draw", "mail_list", "mail_claim", "pass_claim_all", "attendance_claim",
-            "daily_refresh", "nickname", "nick_intro_seen", "coupon", "data_get");
+            "daily_refresh", "nickname", "nick_intro_seen", "coupon", "data_get", "daily_info", "daily_start");
     public static final int MAX_STRING = 64;
     /** 영수증은 스토어마다 길다: 애플 JWS는 인증서 3장을 실어 4~6KB (215 §6-1). purchases 표에는 짧은 거래 키만 넣는다 */
     public static final int MAX_RECEIPT = 16384;
@@ -78,7 +79,8 @@ public record MetaOp(long id, String op, String name, int n, boolean flag, Strin
                 boolean tutorial = m.has("tutorial") && bool(m, "tutorial");
                 yield of(id, op, null, d, tutorial, null, null, null);
             }
-            case "tutorial_reward", "wafer_refill", "mail_list", "pass_claim_all", "attendance_claim", "nick_intro_seen" -> of(id, op, null, 0, false, null, null, null);
+            case "tutorial_reward", "wafer_refill", "mail_list", "pass_claim_all", "attendance_claim", "nick_intro_seen",
+                    "daily_info", "daily_start" -> of(id, op, null, 0, false, null, null, null);
             case "mail_claim" -> of(id, op, string(m, "mail", MAX_STRING), 0, false, null, null, null);
             case "coupon" -> of(id, op, string(m, "code", MAX_STRING), 0, false, null, null, null);
             // 329 §3-5: 받을 판 버전 p<숫자>-<숫자>

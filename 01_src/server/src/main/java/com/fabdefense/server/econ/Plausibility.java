@@ -34,10 +34,17 @@ public final class Plausibility {
             return "final_hash";
         }
         long maxTicks = (long) c.finalTurn() * d.turnTicksPerSpeed() * maxSpeed(config);
-        if (d.waveReachTicks(c.wave()) * SLACK_NUM / SLACK_DEN > maxTicks) {
+        // 342 §2-3: 오늘의 도전 수정자(fast_waves 등)는 웨이브 길이를 바꾼다 — 데이터로 잰 가장 이른 틱이 맞지 않는다. 그 판은 늘
+        // 재생하므로 이 검사를 건너뛴다
+        if (!hasModifiers(config) && d.waveReachTicks(c.wave()) * SLACK_NUM / SLACK_DEN > maxTicks) {
             return "too_fast";
         }
         return null;
+    }
+
+    /** 오늘의 도전 판 (config.modifiers가 비지 않음) */
+    static boolean hasModifiers(Map<String, Object> config) {
+        return config.get("modifiers") instanceof List<?> l && !l.isEmpty();
     }
 
     /** 판 최대 배속 = config.max_speed의 최댓값 (없으면 1) */

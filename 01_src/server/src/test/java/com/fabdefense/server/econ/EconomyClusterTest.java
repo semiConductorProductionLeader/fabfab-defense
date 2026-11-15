@@ -109,6 +109,27 @@ class EconomyClusterTest {
         assertTrue(MatchBook.loaded(n2.book().get(id)), "DB에서 읽어 온 판");
     }
 
+    /** 342 §2-2: 오늘의 도전 판을 n1에서 시작, n2로 결과 → DB 판 머리의 날 번호로 daily (늘 재생 → n2 재생이 순위에) */
+    @Test
+    void dailyResultOnOtherNode() {
+        n1 = node("n1", 0.000001);
+        n2 = node("n2", 0.000001);
+        assertEquals(true, send(n1, c1, "A", "{'id':1,'op':'tutorial_reward'}").get("ok"));
+        Map<String, Object> r = send(n1, c1, "A", "{'id':2,'op':'daily_start'}");
+        assertEquals(true, r.get("ok"));
+        String id = (String) r.get("match_id");
+        long day = ((Number) r.get("day")).longValue();
+        assertEquals(day, store.matches.get(id).dailyDay());
+        now += HOUR;
+        verifier.next = new ReplayVerifier.Result(2, 21, 0, HASH, 0, 0);
+        assertEquals(true, claimed(n2, c2, "A", id, "{'outcome':2,'wave_reached':21,'fast_boss_kills':0,'units':[[],[]]}")
+                .get("ok"));
+        assertEquals(day, n2.book().get(id).dailyDay);
+        assertEquals("daily", store.audit(id, 0).reason());
+        assertEquals(1, n2.auditTick());
+        assertEquals(21, store.dailyScore(day, "A").wave());
+    }
+
     /** 317 §4-1·4-3: 협동 — 기록이 저장된 뒤면 다른 노드로 결과 ok; 기록이 없으면 보류(no_log) → 재생으로 푼다 */
     @Test
     void coopResultOnOtherNodeNeedsLog() {

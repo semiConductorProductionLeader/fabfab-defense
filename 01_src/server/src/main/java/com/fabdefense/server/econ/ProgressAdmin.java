@@ -52,6 +52,7 @@ public final class ProgressAdmin {
         p.firstMatchDay = old.firstMatchDay;
         p.firstWinDay = old.firstWinDay;
         p.attendanceDay = old.attendanceDay;
+        p.dailyFreeDay = old.dailyFreeDay; // 오늘의 도전 무료 판 (340 §1)
         // 처음으로: 패스 경험치·받은 단계는 ProfileDoc 기본(0·빈 목록), 출석 횟수 0, 웨이퍼 −1(가득)
         return p;
     }

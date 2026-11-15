@@ -13,7 +13,7 @@
     --navy: #1f2a4a; --navy-2: #2c3a63; --bg: #eef0f5; --card: #fff; --line: #dde0ea; --line-2: #eceef4;
     --text: #1b1e27; --muted: #5d6475; --faint: #8a90a0; --red: #c62828; --red-bg: #fdecec; --ok: #2e7d32; --ok-bg: #e8f5e9;
     --accent: #2a78d6; --radius: 12px; --gap: 16px;
-    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #7a5af0;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -845,10 +845,10 @@
     return el("div", { cls: "tbl" }, [t]);
   }
   function pct(n, d) { return d ? Math.round(n * 1000 / d) / 10 + "%" : "–"; }
-  var MODES = [["solo", "혼자"], ["random", "랜덤 협동"], ["friend", "친구 방"], ["tutorial", "튜토리얼"], ["coop", "협동(옛 기록)"]];
+  var MODES = [["solo", "혼자"], ["random", "랜덤 협동"], ["friend", "친구 방"], ["tutorial", "튜토리얼"], ["coop", "협동(옛 기록)"], ["daily", "오늘의 도전"]];
   var MODE_NAMES = {};
   MODES.forEach(function (m) { MODE_NAMES[m[0]] = m[1]; });
-  var SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
+  var SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)"];
   function modeName(m) { return MODE_NAMES[m] || m; }
   function waveLine(o) {
     var ks = Object.keys(o || {});

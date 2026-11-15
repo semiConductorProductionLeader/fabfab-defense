@@ -16,6 +16,7 @@ extends SceneTree
 ## 301: --preset=f2p_d7 (서버 운영자 프리셋 admin/presets.json의 unit_levels를 두 플레이어 모두에 — 없는 유닛은 1, --lv가 그 위에),
 ##   --freeze=20 (그 웨이브부터 플레이어 0이 아무것도 안 함 — "20웨이브부터 슬롯을 안 돌림" 사용자 판),
 ##   요약 끝에 유닛별 처치 몫 top (막타 기준, 모든 플레이어 합)
+## 342: --mods=rich_start,fast_waves (오늘의 도전 수정자 — config.modifiers, DailyRules)
 
 const BOSS_WAVES := [10, 20, 30, 40, 50]
 
@@ -166,6 +167,7 @@ func _init() -> void:
 	var tgt := ""
 	var freeze := 0
 	var preset := ""
+	var mods := PackedStringArray()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--preset="):
 			preset = a.substr(9)
@@ -192,6 +194,7 @@ func _init() -> void:
 		elif a.begins_with("--grades="): grades = _ints(a.substr(9))
 		elif a.begins_with("--grades2="): grades2 = _ints(a.substr(10))
 		elif a.begins_with("--seeds="): seeds = _ints(a.substr(8))
+		elif a.begins_with("--mods="): mods = a.substr(7).split(",", false)
 	if grades2.is_empty():
 		grades2 = grades
 	var raw := DataFiles.load_raw()
@@ -200,6 +203,7 @@ func _init() -> void:
 	var defs := DefsLoader.build(raw)
 	for sd in seeds:
 		var c := BalanceBot.config(sd, solo, 1, 0, grades)
+		c.modifiers = mods
 		for k in lvs:
 			c.unit_meta_levels[0][k] = lvs[k]
 		var lv2 := {}
@@ -224,6 +228,8 @@ func _init() -> void:
 				"" if tgt == "" else " target " + tgt, ]
 		if freeze > 0:
 			tag += " freeze W%d" % freeze
+		if not mods.is_empty():
+			tag += " mods " + ",".join(mods)
 		print(tag + "  " + r["summary"])
 		if detail:
 			print(r["detail"])

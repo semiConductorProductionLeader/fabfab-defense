@@ -52,6 +52,8 @@ var attendance_count := 0
 var nickname: Dictionary = {}
 ## 처음 이름 정하기 창을 이 계정이 봤다 (구현사항 278 §1, 계정 값 — 서버 프로필에도). 기기 값 settings.nick_intro_done과 따로
 var nick_intro_seen := false
+## 오늘의 도전 무료 판을 쓴 날 번호 (340 §1, 서버 ProfileDoc.dailyFreeDay). 처음 −1. 서버만 바꾼다
+var daily_free_day := -1
 
 
 static func _default_pass() -> Dictionary:
@@ -125,6 +127,7 @@ func to_dict() -> Dictionary:
 		"attendance_count": attendance_count,
 		"nickname": nickname.duplicate(),
 		"nick_intro_seen": nick_intro_seen,
+		"daily_free_day": daily_free_day,
 	}
 
 
@@ -188,6 +191,7 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 	p.nickname = Nickname.parse(d.get("nickname"))
 	var nis: Variant = d.get("nick_intro_seen")
 	p.nick_intro_seen = nis is bool and nis
+	p.daily_free_day = maxi(_int(d, "daily_free_day", -1), -1)
 	var st: Variant = d.get("settings")
 	if st is Dictionary:
 		p.settings["locale"] = str(st.get("locale", ""))

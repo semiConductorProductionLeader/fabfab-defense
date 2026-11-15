@@ -656,6 +656,86 @@ func test_server_start_solo() -> void:
 	assert_eq(Array(mc.facility_bonus), [2, 0])
 
 
+## 342 §2-2: 오늘의 도전 시작 — 인자 없는 daily_start, 답의 config(수정자)·day·free
+func test_server_start_daily() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var got := []
+	c.start_daily(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	c.advance(0.016)
+	var sent := _last(conns)
+	assert_eq(sent["op"], "daily_start")
+	assert_eq(sent.keys().size(), 3, "t·id·op만")
+	var cfg := {"seed_value": 99, "difficulty": 0, "solo": true, "facility_bonus": [0, 0], "max_speed": [2, 2],
+		"unit_meta_levels": [{"cpu": 6}, {}], "relic_levels": [{}, {}], "tutorial": false, "modifiers": ["rich_start", "fast_waves"]}
+	_answer(c, conns, true, Profile.new_from(c.meta), 2,
+		{"match_id": "D1", "config": cfg, "day": 20406, "modifiers": ["rich_start", "fast_waves"], "free": true})
+	assert_true(got[0][0])
+	var res: Dictionary = got[0][1]
+	assert_eq(res["match_id"], "D1")
+	assert_eq(res["day"], 20406)
+	assert_eq(res["free"], true)
+	assert_eq(res["modifiers"], ["rich_start", "fast_waves"])
+	var mc: MatchConfig = res["config"]
+	assert_eq(mc.modifiers, PackedStringArray(["rich_start", "fast_waves"]))
+	assert_eq(mc.seed_value, 99)
+	c.start_daily(func(ok: bool, res2: Dictionary) -> void: got.append([ok, res2]))
+	c.advance(0.016)
+	_answer(c, conns, false, Profile.new_from(c.meta), 2, {"code": "NO_WAFERS"})
+	assert_eq(got[1], [false, got[1][1]])
+	assert_eq(got[1][1]["code"], "NO_WAFERS")
+
+
+## 342 §2-5: daily_info 답을 daily에 두고 알린다. 서버가 없으면 OFFLINE
+func test_server_daily_info() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var changed := [0]
+	c.daily_changed.connect(func() -> void: changed[0] += 1)
+	c.daily_info()
+	c.advance(0.016)
+	assert_eq(_last(conns)["op"], "daily_info")
+	_answer(c, conns, true, Profile.new_from(c.meta), 1, {"day": 20406, "ends_at_ms": 1763305200000.0,
+		"modifiers": ["lucky_slots", "tight_counter"], "levels_by_grade": [6, 5, 5, 4, 2], "free_left": 1, "unlocked": true,
+		"me": null, "pending": false, "players": 3, "top": [{"rank": 1, "nick": {"a": 1, "n": 2, "num": 3}, "won": false, "wave": 31}]})
+	assert_eq(changed[0], 1)
+	assert_eq(c.daily["day"], 20406)
+	assert_eq(c.daily["ends_at_ms"], 1763305200000, "정수로")
+	assert_eq(c.daily["top"][0]["wave"], 31)
+	var local := _ctx()
+	var got := []
+	local.daily_info(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	local.start_daily(func(ok: bool, res: Dictionary) -> void: got.append([ok, res]))
+	assert_eq(got, [[false, {"code": "OFFLINE"}], [false, {"code": "OFFLINE"}]])
+
+
+## 340 §1: 서버와 같은 열림 조건 (튜토리얼 보상, 또는 보상 판 한 번)
+func test_daily_unlocked() -> void:
+	var c := _ctx()
+	c.profile.tutorial_rewarded = false
+	c.profile.first_match_day = ""
+	assert_false(c.daily_unlocked())
+	c.profile.first_match_day = "2026-11-15"
+	assert_true(c.daily_unlocked())
+	c.profile.first_match_day = ""
+	c.profile.tutorial_rewarded = true
+	assert_true(c.daily_unlocked())
+
+
+## 340 §1: 오늘의 도전 판(녹화 설정에 modifiers)은 돌파 보상을 세지 않는다 — 서버와 같은 추정
+func test_estimate_has_no_milestones_for_daily() -> void:
+	var c := _ctx()
+	c.profile.milestone_wave = 0
+	var result := {"outcome": SimConst.Outcome.LOSE_COUNTER, "wave_reached": 23, "fast_boss_kills": 0, "difficulty": 0}
+	var plain := c.estimate_reward({"config": {"solo": true}}, result, false)
+	assert_gt(plain["milestones"].size(), 0, "보통 혼자 판은 돌파")
+	var daily := c.estimate_reward({"config": {"solo": true, "modifiers": ["rich_start", "fast_waves"]}}, result, false)
+	assert_eq(daily["milestones"], [])
+	assert_eq(daily["gold"], plain["gold"], "판 보상은 같다")
+
+
 func test_server_match_reward_sends_recording_not_result() -> void:
 	var conns := []
 	var c := _server_ctx(conns)

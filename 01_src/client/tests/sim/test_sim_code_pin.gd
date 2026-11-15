@@ -8,7 +8,9 @@ const SIM_DIR := "res://src/sim/"
 ## [PROTOCOL, src/sim/**/*.gd 해시]
 ## 338 §1-4: 튜토리얼 멈춤을 놓기까지 늘림 — state.tutorial일 때만 달라지고 튜토리얼 판은 기기 안에서만 돌아
 ## (서버 재생·협동 짝 없음) PROTOCOL은 그대로 두고 해시만 새로 적었다
-const PIN := [6, 4005624254]
+## 342 §1: 오늘의 도전 수정자 (MatchConfig.modifiers, DailyRules) — 수정자가 비면 판·녹화가 그대로라(test_daily_rules 고정)
+## 옛 앱 판과 같은 판에 묶여도 어긋나지 않는다. 수정자 판은 서버 daily_start로만 열리고 1.0.9부터라 PROTOCOL은 그대로, 해시만
+const PIN := [6, 3328021294]
 
 
 static func sim_files(dir: String) -> PackedStringArray:

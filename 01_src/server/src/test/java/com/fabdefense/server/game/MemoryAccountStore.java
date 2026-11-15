@@ -48,6 +48,7 @@ public class MemoryAccountStore implements AccountStore {
         purchaseRows.replaceAll((k, r) -> r.account().equals(id) ? withAccount(r, DELETED_ACCOUNT) : r);
         refunds.remove(id);
         unverified.remove(id);
+        dailyScores.values().removeIf(d -> d.account().equals(id));
         deleted.add(id);
         return new Deletion(true, tokens);
     }
@@ -421,6 +422,59 @@ public class MemoryAccountStore implements AccountStore {
     }
 
     @Override
+    public synchronized boolean openAuditWith(String account, long since, String needle) {
+        return audits.values().stream().anyMatch(a -> a.account().equals(account) && a.createdAt() >= since
+                && (a.status().equals("queued") || a.status().equals("held")) && a.claim().contains(needle));
+    }
+
+    // ---- 오늘의 도전 순위 (342 §2-4) ----
+
+    /** "day/account" → 기록 */
+    public final Map<String, DailyScore> dailyScores = new HashMap<>();
+
+    @Override
+    public synchronized boolean putDailyScore(DailyScore d) {
+        String k = d.day() + "/" + d.account();
+        DailyScore old = dailyScores.get(k);
+        if (old != null && !d.beats(old)) {
+            return false;
+        }
+        dailyScores.put(k, d);
+        return true;
+    }
+
+    @Override
+    public synchronized DailyScore dailyScore(long day, String account) {
+        return dailyScores.get(day + "/" + account);
+    }
+
+    @Override
+    public synchronized List<DailyScore> dailyTop(long day, int limit) {
+        return dailyScores.values().stream().filter(d -> d.day() == day)
+                .sorted((x, y) -> x.beats(y) ? -1 : y.beats(x) ? 1 : x.account().compareTo(y.account()))
+                .limit(limit).toList();
+    }
+
+    @Override
+    public synchronized int dailyAhead(DailyScore s) {
+        return (int) dailyScores.values().stream().filter(d -> d.day() == s.day() && d.beats(s)).count();
+    }
+
+    @Override
+    public synchronized int dailyPlayers(long day) {
+        return (int) dailyScores.values().stream().filter(d -> d.day() == day).count();
+    }
+
+    @Override
+    public synchronized void renameDailyScore(long day, String account, long nickA, long nickN, long nickNum) {
+        DailyScore d = dailyScores.get(day + "/" + account);
+        if (d != null) {
+            dailyScores.put(day + "/" + account, new DailyScore(d.day(), d.account(), d.won(), d.wave(), d.achievedAt(),
+                    d.matchId(), nickA, nickN, nickNum));
+        }
+    }
+
+    @Override
     public synchronized int purchasesSince(String account, long since, List<String> envs) {
         return (int) purchaseRows.values().stream()
                 .filter(r -> r.account().equals(account) && r.at() >= since && r.env() != null && envs.contains(r.env())).count();
@@ -617,7 +671,7 @@ public class MemoryAccountStore implements AccountStore {
             return false;
         }
         matches.put(id, new StoredMatch(m.id(), m.node(), m.version(), m.solo(), m.friend(), m.difficulty(), m.config(),
-                m.accounts(), m.startedAt(), now, log));
+                m.accounts(), m.startedAt(), now, log, m.dailyDay()));
         return true;
     }
 

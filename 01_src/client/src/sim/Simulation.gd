@@ -7,7 +7,8 @@ var defs: Defs
 
 
 func init(config: MatchConfig, p_defs: Defs) -> void:
-	defs = p_defs.for_match(config.solo)
+	# 오늘의 도전 수정자 (342 §1): 있으면 규칙 사본에 효과를 넣는다. 없으면 같은 정의 그대로
+	defs = DailyRules.apply(p_defs.for_match(config.solo), config.modifiers)
 	var r := defs.rules
 	state = MatchState.new()
 	state.difficulty = config.difficulty
