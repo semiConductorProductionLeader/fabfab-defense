@@ -89,6 +89,19 @@ func rejoin(snapshot: Dictionary, defs: Defs, p_local_player: int, p_transport: 
 	_send_empty_until(_next_send + delay_turns)
 
 
+## 다시 도전 (339 §4): 그림자 Sim(RetryKeeper)이 서 있는 턴 p_turn에서 이어 둔다. Sim은 새로 만들지 않고 받은 것을 쓴다.
+## rec = 판 녹화를 p_turn에서 자른 것 (Recording.prefix) — 이어서 실행하는 턴이 그 뒤에 붙는다. 처치 수는 그림자가 센 값
+func resume_at(p_sim: Simulation, rec: Recording, p_turn: int, p_kills: int, defs: Defs, p_local_player: int,
+		p_transport: Transport, p_delay: int) -> void:
+	_setup(rec.config, defs, p_local_player, p_transport, p_delay, p_sim)
+	recording = rec
+	turn = p_turn
+	kills = p_kills
+	# 재접속 끝과 같다: 이 턴부터 빈 입력으로 지연만큼 채운다
+	_next_send = p_turn
+	_send_empty_until(p_turn + delay_turns)
+
+
 ## 한 턴 = 턴을 시작할 때의 speed × turn_ticks_per_speed만큼 step_tick. 명령은 첫 틱에만 (구현사항 11 §2, 211 §2).
 static func execute_turn(p_sim: Simulation, commands: Array, events_out: Array) -> void:
 	var n := p_sim.state.speed * p_sim.defs.rules.turn_ticks_per_speed
@@ -183,10 +196,15 @@ func snapshot_for_rejoin() -> Dictionary:
 
 # ── 내부 ────────────────────────────────────────────────────
 
-func _setup(config: MatchConfig, defs: Defs, p_local_player: int, p_transport: Transport, p_delay: int) -> void:
+## p_sim이 있으면 새 Sim 대신 그것을 쓴다 (다시 도전, 339 §4)
+func _setup(config: MatchConfig, defs: Defs, p_local_player: int, p_transport: Transport, p_delay: int,
+		p_sim: Simulation = null) -> void:
 	_defs = defs
-	sim = Simulation.new()
-	sim.init(config, defs)
+	if p_sim != null:
+		sim = p_sim
+	else:
+		sim = Simulation.new()
+		sim.init(config, defs)
 	local_player = p_local_player
 	transport = p_transport
 	delay_turns = p_delay

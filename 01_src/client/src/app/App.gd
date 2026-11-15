@@ -561,6 +561,18 @@ func start_rejoined(result: Dictionary) -> void:
 		"node": node})
 
 
+## 다시 도전 (339 §4): 옛 화면이 만든 이어 둘 판(retry_result)으로 새 판 화면을 연다 — 재접속처럼.
+## 서버 판 id·닉네임은 옛 화면 값, match_start 기록은 다시 보내지 않는다. last_mode는 그대로 (결과 창 다시 하기 = 새 판)
+func start_retry(old: MatchScreen) -> void:
+	var cp := old.retry_result
+	var match_id := old.server_match_id
+	var names := old.names
+	var s := _new_match_screen()
+	s.server_match_id = match_id
+	s.names = names
+	s.resume_retry(cp)
+
+
 ## 판 화면의 자리별 닉네임 (272 §4-4): 받은 names(자리 순서)에 내 자리는 내 프로필.
 ## fake(녹화 동료)면 모르는 동료 이름을 새 무작위로, 서버 판이면 {} 그대로 (화면이 "동료"). 판 Sim·녹화에는 들어가지 않는다
 func seat_names(local_player: int, given: Array, fake := false) -> Array:
@@ -591,6 +603,10 @@ func _on_match_exit(action: String) -> void:
 		ms.session.transport.close()
 	if action == "rejoined":
 		start_rejoined(ms.rejoin_result)
+		return
+	# 다시 도전 (339 §4): 같은 판이 이어진다 — 판을 떠난 것이 아니다 (돌아갈 판·평가 요청 그대로)
+	if action == "retry_checkpoint":
+		start_retry(ms)
 		return
 	# 판을 떠났다 (결과·나가기·돌아갈 수 없음): 돌아갈 판은 없다
 	ctx.resume.clear()

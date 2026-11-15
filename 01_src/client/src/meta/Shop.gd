@@ -2,6 +2,9 @@ class_name Shop
 extends RefCounted
 ## 광고 보상과 상품 지급 (구현사항 13 §10). 광고·결제 자체는 AdService / IapService.
 
+## 혼자 판 다시 도전 광고 (339 §7): meta.json ads.daily에 없다 — 한도는 판마다 한 번(화면이 센다), 지급 없음
+const RETRY_AD_KIND := "retry"
+
 
 ## 기기 현지 날짜 "YYYY-MM-DD"
 static func day_key(now: int, utc_offset_sec: int) -> String:
@@ -16,6 +19,8 @@ static func _roll_day(p: Profile, day: String) -> void:
 
 
 static func ad_available(p: Profile, meta: MetaDefs, kind: String, day: String) -> bool:
+	if kind == RETRY_AD_KIND:
+		return true  # 하루 제한 없음 (339 §7)
 	var daily: Dictionary = meta.raw["ads"]["daily"]
 	if not daily.has(kind):
 		return false

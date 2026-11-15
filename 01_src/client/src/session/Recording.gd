@@ -36,6 +36,21 @@ func commands_for(turn: int) -> Array:
 	return out
 
 
+## 턴 t에서 자른 녹화 (339 §4): 같은 설정·data_hash, 턴 < t인 입력만, final_turn = t.
+## 다시 도전은 이 녹화에 이어 둔다 — 서버가 받는 녹화는 늘 처음부터 이어진 한 줄이다 (339 §2)
+func prefix(t: int) -> Recording:
+	var r := Recording.new()
+	r.config = config
+	r.data_hash = data_hash
+	r.final_turn = t
+	for turn: int in _turns:
+		if turn < t:
+			var row: Dictionary = _turns[turn]
+			for p: int in row:
+				r.add(turn, p, row[p])
+	return r
+
+
 ## 처음부터 final_turn까지 재생한 Sim
 func replay(defs: Defs) -> Simulation:
 	var sim := Simulation.new()

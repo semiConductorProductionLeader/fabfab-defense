@@ -51,6 +51,14 @@ func test_ad_daily_limits_and_reset_next_day() -> void:
 	assert_false(Shop.ad_available(p, meta, "no_such", "2026-09-01"))
 
 
+## 339 §7: 다시 도전 광고는 meta.json ads.daily에 없고 늘 쓸 수 있다 (한도는 판마다 한 번 — 화면이 센다)
+func test_retry_ad_always_available() -> void:
+	assert_false(meta.raw["ads"]["daily"].has(Shop.RETRY_AD_KIND), "데이터(해시)에 넣지 않는다")
+	for i in 10:
+		assert_true(Shop.ad_available(p, meta, Shop.RETRY_AD_KIND, "2026-09-01"))
+	assert_eq(Shop.RETRY_AD_KIND, "retry")
+
+
 func test_ad_gold_and_free_box() -> void:
 	var g0 := p.gold
 	assert_eq(Shop.grant_ad(p, meta, defs, "gold", "d", _rng()), [{"kind": "gold", "amount": 200}])

@@ -237,6 +237,18 @@ func test_queue_survives_restart_and_drops_old() -> void:
 	assert_eq(typeof(b._queue[0]["ts"]), TYPE_INT)
 
 
+## 339 §6: 다시 도전 기록 retry도 파일에서 되살아난다 (이름 목록 = 서버 PlayEvents.NAMES)
+func test_retry_event_survives_restart() -> void:
+	var a := _telemetry(PATH)
+	a.server = sm
+	a.track("retry", "offer", "", 27)
+	a.pause()
+	var b := _telemetry(PATH)
+	var got := b._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "retry")
+	assert_eq(got.size(), 1)
+	assert_eq([got[0]["k"], got[0]["v"]], ["offer", 27])
+
+
 func test_corrupt_file_is_ignored() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	f.store_string("{\"first_done\": true, \"queue\": [1, {\"n\": \"buy\"}, {\"n\": \"screen\", \"k\": 3}]}")

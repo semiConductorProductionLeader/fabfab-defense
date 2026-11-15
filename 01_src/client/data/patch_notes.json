@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.8",
+      "date": "2026-11-15",
+      "lines": {
+        "ko": [
+          "혼자 하기에서 지면, 마지막으로 잡은 보스 다음 웨이브부터 한 번 다시 도전할 수 있어요.",
+          "자잘한 개선을 했어요."
+        ],
+        "en": [
+          "If you lose in Solo, you can retry once from the wave after the last boss you beat.",
+          "Minor improvements."
+        ],
+        "ja": [
+          "ソロで負けても、最後に倒したボスの次のウェーブから1回だけ再挑戦できます。",
+          "細かな改善を行いました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.7",
       "date": "2026-11-15",
       "lines": {

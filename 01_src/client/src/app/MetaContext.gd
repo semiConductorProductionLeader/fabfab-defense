@@ -6,7 +6,7 @@ signal profile_changed
 ## 결제가 끝났다. granted = 결제 성공 + 지급까지 됨 (15 §7)
 ## items: 받은 항목 (없으면 빈 배열, 175 리뷰 I-1)
 signal purchase_finished(id: String, granted: bool, items: Array, code: String)
-## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward는 items 빈 배열
+## 광고가 끝났다. 상점 광고(gold·free_box)는 지급까지 한 뒤 받은 항목을 넘긴다. double_reward·retry(339)는 items 빈 배열
 signal ad_finished(kind: String, rewarded: bool, items: Array)
 ## 광고를 불러오는 동안 true (로비 기다림 창, 264 §5-2)
 signal ad_loading(on: bool)
@@ -1423,7 +1423,11 @@ func _on_ad_finished(kind: String, rewarded: bool) -> void:
 	if kind == DailyShop.AD_KIND:
 		_finish_refresh(rewarded)
 		return
-	if rewarded and kind != "double_reward" and server != null:
+	# 결과 창 2배(지급은 double_reward 요청)·다시 도전(339 §7)은 광고 끝만 알린다 — 서버 ad_reward·로컬 지급 없음
+	var notify_only := kind == "double_reward" or kind == Shop.RETRY_AD_KIND
+	if kind == Shop.RETRY_AD_KIND:
+		_ad_nonce.erase(kind)  # 뒤따르는 요청이 없다 (SSV 콜백은 서버가 ad_views에 적기만, 339 §6)
+	if rewarded and not notify_only and server != null:
 		# 서버가 하루 횟수를 보고 지급한다. 응답까지 ad_pending을 둔다 (두 번 요청 막기)
 		var args := {"kind": kind}
 		_put_nonce(args, kind)
@@ -1440,7 +1444,7 @@ func _on_ad_finished(kind: String, rewarded: bool) -> void:
 		return
 	ad_pending = ""
 	var items := []
-	if rewarded and kind != "double_reward":
+	if rewarded and not notify_only:
 		items = Shop.grant_ad(profile, meta, defs, kind, day(), rng, now())
 		save()
 	else:

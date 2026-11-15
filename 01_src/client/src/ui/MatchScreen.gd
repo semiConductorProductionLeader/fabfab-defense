@@ -11,6 +11,7 @@ const NEW_ICONS: Array[String] = []
 
 ## 결과 화면의 로비로("lobby") / 다시 하기("retry"). standalone이 아닐 때만 낸다 (구현사항 15 §8)
 ## 재접속 (27 §6): 돌아옴("rejoined", rejoin_result를 읽는다) / 돌아갈 수 없음("rejoin_failed")
+## 다시 도전 (339 §4): 이어 둔 판으로("retry_checkpoint", retry_result를 읽는다) — 판을 떠나는 것이 아니다
 signal exit_requested(action: String)
 
 ## 동료 이름표 (272 §4-5): 판 위 벽 줄 가운데 짙은 남색 알약
@@ -42,6 +43,24 @@ const FORFEIT_MIN_CLEARED := MatchRewards.FORFEIT_MIN_CLEARED
 var server_match_id := ""
 ## 인게임 메뉴에서 혼자 하기 판을 포기했다: 진행을 멈추고 결과 화면 (구현사항 19 §4)
 var forfeited := false
+## 다시 도전 (구현사항 339): 그림자 Sim. 로비에서 연 혼자 판(튜토리얼 아님)에서 아직 다시 도전을 안 썼을 때만 있다 (§3)
+var retry_keeper: RetryKeeper
+## 다시 도전으로 이어 둔 판 (그림자·다시 도전 창 없음, 한 판에 한 번 — §1). App이 resume_retry로 켠다
+var retry_used := false
+var retry_overlay: RetryOverlay
+## "되감는 중…" (§5): 그림자가 덜 왔을 때 다시 도전을 고른 뒤
+var retry_busy: BusyOverlay
+## 그림자 예산 (§3, 테스트가 바꾼다): 판 중 / 되감는 중
+var retry_budget_usec := RetryKeeper.BUDGET_USEC
+var retry_busy_budget_usec := RetryKeeper.BUSY_BUDGET_USEC
+## "retry_checkpoint"로 나갈 때 App이 읽는다 (retry_checkpoint()가 만든 것)
+var retry_result := {}
+## 다시 도전을 골라 그림자가 돌아갈 곳에 닿기를 기다리는 중
+var _rewinding := false
+## 이어 둔 판에 띄울 안내 글자 키 (광고를 못 불러와 그냥 다시 도전, §1)
+var _retry_notice := ""
+## 광고를 못 불러오면 안내 뒤 그냥 다시 도전한다 (339 §1). 그 밖(사람이 닫음 CANCELLED 등)은 창 그대로
+const RETRY_AD_GIVE_UP: Array[String] = [AdService.NO_FILL, AdService.FAILED, AdService.TIMEOUT, AdService.UNAVAILABLE]
 
 var raw: Dictionary
 var defs: Defs
@@ -304,6 +323,13 @@ func _begin(transport: Transport, local_player: int) -> void:
 	var coach_on: bool = guide == null and ctx != null and session.recording.config.solo and not gs.get("coach_done", false)
 	coach = SoloCoach.new() if coach_on else null
 	_coach_seen.clear()
+	# 다시 도전 그림자 (339 §3): 로비에서 연 혼자 판, 튜토리얼 아님, 이어 둔 판 아님. defs = 판 Sim을 만든 것과 같은 객체
+	var cfg := session.recording.config
+	var keep: bool = ctx != null and not standalone and cfg.solo and not cfg.tutorial and not tutorial and not retry_used
+	retry_keeper = RetryKeeper.new(cfg, defs, defs.rules.boss_waves) if keep else null
+	retry_result = {}
+	_rewinding = false
+	_retry_notice = ""
 	_refresh()
 
 
@@ -499,6 +525,8 @@ func step(delta: float) -> void:
 	_refresh()
 	_update_guide(delta)
 	_track_wave()
+	if _step_retry():
+		return  # 이어 둔 판으로 나갔다 (339 §4)
 	if _tutorial_wave >= 0 and session.sim.state.wave.number > _tutorial_wave:
 		_finish_tutorial()
 		return
@@ -886,7 +914,12 @@ func _build_overlays() -> void:
 	tutorial_done.retry_pressed.connect(_claim_tutorial)
 	reconnect = ReconnectOverlay.new()
 	reconnect.leave_pressed.connect(_on_reconnect_leave)
-	for n: Control in [banner, start_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, tutorial_done, confirm, reconnect]:
+	retry_overlay = RetryOverlay.new()
+	retry_overlay.go_pressed.connect(_on_retry_go)
+	retry_overlay.result_pressed.connect(_on_retry_result)
+	retry_busy = BusyOverlay.new()
+	retry_busy.auto_process = false  # _advance_overlays가 돌린다
+	for n: Control in [banner, start_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, retry_overlay, tutorial_done, confirm, reconnect, retry_busy]:
 		overlay_root.add_child(n)
 	slot_overlay.skip_toggled.connect(_on_slot_skip_toggled)
 	slot_overlay.picked.connect(func(i: int) -> void:
@@ -1032,12 +1065,159 @@ func _on_double_done(ok: bool, res: Dictionary, model: ResultRewardModel) -> voi
 		result_overlay.show_reward(model)
 
 
+## 결과 창과 보상 요청 — 판이 정말 끝날 때 한 번 (다시 도전 창에서 결과 보기를 골랐을 때도, 339 §2)
+func _show_result() -> void:
+	var empty := lost_empty_handed()
+	if empty:
+		_rearm_coach()
+	result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo,
+		partner_nick(), empty)
+	_grant_reward()
+	result_overlay.show_reward(reward_model)
+
+
+# ── 다시 도전 (구현사항 339) ─────────────────────────────────
+
+## 다시 도전 창 (§1·§5): 그림자가 있는 판이 졌고 이번 판에 보스 웨이브를 깼으면 연다. 열었으면 true
+func _offer_retry() -> bool:
+	var st := session.sim.state
+	if retry_keeper == null or st.outcome == SimConst.Outcome.NONE or st.outcome == SimConst.Outcome.WIN:
+		return false
+	var goal := retry_keeper.target(st.wave.number)
+	if goal == 0 or retry_keeper.dead_end():
+		return false
+	retry_overlay.offer(goal - 1, goal, _retry_needs_ad())
+	ctx.telemetry.track("retry", "offer", "", st.wave.number)
+	return true
+
+
+## 광고를 보고 다시 도전하나 (§1): 광고 건너뛰기 보유자·광고를 못 쓰는 기기는 광고 없이
+func _retry_needs_ad() -> bool:
+	return not ctx.profile.ad_free and ctx.ad_usable()
+
+
+## 다시 도전 (§1): 광고를 못 쓰는 기기는 바로, 아니면 광고 kind retry (광고 건너뛰기는 show_ad가 바로 끝낸다, §7)
+func _on_retry_go() -> void:
+	if _ad_waiting or _rewinding or retry_keeper == null or not retry_overlay.visible:
+		return
+	if not ctx.ad_usable():
+		_begin_rewind()
+		return
+	if not ctx.ad_finished.is_connected(_on_retry_ad_finished):
+		ctx.ad_finished.connect(_on_retry_ad_finished)
+	_ad_waiting = true
+	retry_overlay.set_waiting(true)
+	if not ctx.show_ad(Shop.RETRY_AD_KIND):
+		_ad_waiting = false  # 다른 광고를 기다리는 중 (드묾): 다시 누를 수 있다
+		retry_overlay.set_waiting(false)
+
+
+## 광고 끝 (§1): 봤으면 다시 도전. 못 불러왔으면 안내 뒤 그냥 다시 도전, 사람이 닫았으면 창 그대로
+func _on_retry_ad_finished(kind: String, rewarded: bool, _items: Array) -> void:
+	if kind != Shop.RETRY_AD_KIND or not _ad_waiting:
+		return
+	_ad_waiting = false
+	if rewarded:
+		_begin_rewind()
+	elif ctx.ad_fail_code in RETRY_AD_GIVE_UP:
+		_begin_rewind("RETRY_AD_FAILED")
+	else:
+		toast.show_text(tr(ctx.ad_fail_text()))
+		retry_overlay.set_waiting(false)
+
+
+## 그림자가 돌아갈 곳에 닿았으면 바로 이어 두고, 덜 왔으면 "되감는 중…"을 띄워 step이 12ms씩 마저 돌린다 (§3·§5)
+func _begin_rewind(notice: String = "") -> void:
+	_retry_notice = notice
+	_rewinding = true
+	retry_overlay.set_waiting(true)
+	if _rewind_done():
+		_finish_rewind()
+		return
+	retry_overlay.dismiss()
+	retry_busy.show_busy(tr("RETRY_REWINDING"))
+
+
+## 그림자를 더 돌릴 것이 없다: 돌아갈 곳에 섰거나, 판이 끝난 상태거나, 진짜 판이 실행한 턴까지 왔다
+func _rewind_done() -> bool:
+	var w := session.sim.state.wave.number
+	return retry_keeper.ready(w) or retry_keeper.dead_end() or retry_keeper.turn >= session.turn
+
+
+## 프레임마다 그림자를 돌린다 (§3): 판 중(창이 떠 있는 동안도) 2ms, 되감는 중 12ms. 이어 둔 판으로 나갔으면 true
+func _step_retry() -> bool:
+	if retry_keeper == null:
+		return false
+	var budget := retry_busy_budget_usec if _rewinding else retry_budget_usec
+	retry_keeper.step(session.recording, session.turn, session.sim.state.wave.number, budget)
+	if _rewinding and _rewind_done():
+		return _finish_rewind()
+	return false
+
+
+## 되감기 끝 (§4): 이어 둘 판을 만들고 App에 넘긴다. 돌아갈 곳이 판이 끝난 상태면(보스 다음 웨이브가 시작된 바로 그 턴에 짐 —
+## 339 구현 중 정함) 결과로. 이어 둔 판으로 나갔으면 true
+func _finish_rewind() -> bool:
+	_rewinding = false
+	retry_busy.hide_busy()
+	retry_overlay.dismiss()
+	if not retry_keeper.ready(session.sim.state.wave.number):
+		retry_keeper = null
+		_show_result()
+		return false
+	retry_result = retry_checkpoint()
+	ctx.telemetry.track("retry", "accept", "", retry_keeper.wave())
+	retry_keeper = null  # 그림자 Sim은 이어 둔 판이 가져간다 — 이 화면은 더 돌리지 않는다
+	exit_requested.emit("retry_checkpoint")
+	return true
+
+
+## 결과 보기 (§5): 그림자를 버리고 결과 창·청구
+func _on_retry_result() -> void:
+	if _ad_waiting or _rewinding or not retry_overlay.visible:
+		return
+	ctx.telemetry.track("retry", "decline", "", session.sim.state.wave.number)
+	retry_overlay.dismiss()
+	retry_keeper = null
+	_show_result()
+
+
+## 이어 둘 판 (§4): 그림자 Sim, 녹화를 그림자 턴 T에서 자른 것, 처치 수, 돌아간 웨이브, 옛 화면이 본 깬 웨이브(플레이 기록 wave),
+## 안내 글자 키. 그림자가 돌아갈 곳에 섰을 때 부른다
+func retry_checkpoint() -> Dictionary:
+	var t := retry_keeper.turn
+	return {"sim": retry_keeper.sim, "recording": session.recording.prefix(t), "turn": t, "kills": retry_keeper.kills,
+		"wave": retry_keeper.wave(), "wave_tracked": _wave_tracked, "notice": _retry_notice}
+
+
+## 이어 둔 판 (§4): 옛 화면의 그림자 Sim으로 연다. 새 LocalTransport, 그림자·다시 도전 창 없음, 시작 배너 "n웨이브부터 다시 도전!"
+func resume_retry(cp: Dictionary) -> void:
+	_ensure_built()
+	retry_used = true
+	var transport := LocalTransport.new(0)
+	session = LockstepDriver.new()
+	session.resume_at(cp["sim"], cp["recording"], cp["turn"], cp["kills"], defs, 0, transport, 0)
+	_begin(transport, 0)
+	_wave_tracked = int(cp.get("wave_tracked", -1))  # 같은 웨이브를 두 번 적지 않는다 (335 §4)
+	start_banner.show_text(tr("RETRY_BANNER").format({"n": cp["wave"]}))
+	var notice := str(cp.get("notice", ""))
+	if notice != "":
+		toast.show_text(tr(notice))
+
+
 ## Android 뒤로 가기 (구현사항 17 §5, 19 §5). 결과 화면이면 로비로(광고 대기 중 무시),
 ## 아니면 맨 위 오버레이를 닫고, 열린 오버레이가 없으면 메뉴를 연다 (판을 버리지 않는다)
 func back() -> void:
 	if tutorial_over:
 		if not tutorial_done.go_button.disabled:  # 받는 중엔 막음 (최종 리뷰 M2)
 			exit_requested.emit("tutorial_done")
+		return
+	# 다시 도전 창 (339 §5): 되감는 중·광고 대기 중엔 무시, 아니면 결과 보기
+	if _rewinding:
+		return
+	if retry_overlay != null and retry_overlay.visible:
+		if not _ad_waiting:
+			_on_retry_result()
 		return
 	if items_overlay != null and items_overlay.visible:  # 213: 결과 창 위 카드 뒤집기 창부터
 		items_overlay.close()
@@ -1119,6 +1299,7 @@ func _advance_overlays(delta: float) -> void:
 	for t: Toast in [toast, banner, start_banner] + _bubbles:
 		t.advance(delta)
 	slot_overlay.advance(delta)
+	retry_busy.advance(delta)
 
 
 func _refresh_overlays() -> void:
@@ -1194,13 +1375,9 @@ func _on_overlay_event(ev: Dictionary) -> void:
 			for n: Control in [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, confirm]:
 				n.visible = false
 			info_bar.hide_bar()
-			var empty := lost_empty_handed()
-			if empty:
-				_rearm_coach()
-			result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo,
-				partner_nick(), empty)
-			_grant_reward()
-			result_overlay.show_reward(reward_model)
+			# 339 §5: 보스를 깬 혼자 판이 지면 결과 창 대신 다시 도전 창 (결과·청구는 결과 보기를 고를 때)
+			if not _offer_retry():
+				_show_result()
 
 
 ## 탭 (구현사항 21 §2, 153 §1): 첫 탭 = 선택(+상단 띠), 목표 탭 = 명령, 고른 유닛을 다시 = 풀기.

@@ -471,3 +471,10 @@ LOGIN_RESUME,이미 계정이 있나요? 이어하기,Have an account? Continue,
 LINK_NUDGE_TITLE,진행을 지켜요!,Keep your progress safe!,進行状況を守ろう！
 LINK_NUDGE_DESC,계정을 연결하면 앱을 다시 깔거나 폰을 바꿔도 지금 진행 그대로 이어서 할 수 있어요,Link an account to keep playing from here even after reinstalling or switching phones,アカウントを連携すると、再インストールや機種変更をしても今の進行状況から続けられます
 LINK_NUDGE_LATER,나중에,Later,あとで
+RETRY_TITLE,아까워요!,So close!,おしい！
+RETRY_DESC,{b}웨이브 보스를 잡은 때로 돌아가 다시 해 볼까요? 한 판에 한 번!,Go back to right after the wave {b} boss and try again? Once per game!,ウェーブ{b}のボスを倒した直後に戻って再挑戦しますか？1プレイ1回まで！
+RETRY_GO,{n}웨이브부터 다시 도전,Retry from wave {n},ウェーブ{n}から再挑戦
+RETRY_RESULT,결과 보기,See results,結果を見る
+RETRY_REWINDING,되감는 중…,Rewinding…,巻き戻し中…
+RETRY_BANNER,{n}웨이브부터 다시 도전!,Retry from wave {n}!,ウェーブ{n}から再挑戦！
+RETRY_AD_FAILED,광고를 불러오지 못해 그냥 다시 도전해요,Couldn't load an ad — retrying anyway,広告を読み込めなかったので、そのまま再挑戦します

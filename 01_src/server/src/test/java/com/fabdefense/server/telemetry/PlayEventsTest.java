@@ -211,6 +211,21 @@ class PlayEventsTest {
                 Integer.class));
     }
 
+    /** 339 §6: 혼자 하기 다시 도전 retry (offer·accept·decline, 웨이브) */
+    @Test
+    void acceptsRetryEvent() {
+        Map<String, Object> r = events.accept("ACC", batch(ev("retry", "offer", "", 27, now),
+                ev("retry", "accept", "", 21, now), ev("ad", "retry", "rewarded", 9100, now)));
+        assertEquals(3, r.get("stored"));
+        assertEquals(3, events.drain());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'retry' AND k = 'offer' AND v = 27",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'retry' AND k = 'accept' AND v = 21",
+                Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'ad' AND k = 'retry'",
+                Integer.class));
+    }
+
     /** 264 §8: 광고 이벤트 ad (자리·결과·걸린 ms) */
     @Test
     void acceptsAdEvent() {

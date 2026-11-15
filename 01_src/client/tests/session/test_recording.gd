@@ -123,3 +123,41 @@ func test_relic_levels_roundtrip() -> void:
 	assert_eq(int(back.relic_levels[1]["etch_chamber"]), 2)
 	d.erase("relic_levels")
 	assert_eq(Array(Recording.config_from_dict(d).relic_levels), [{}, {}])
+
+
+## 339 §4: 턴 t에서 자른 녹화 — 턴 < t인 입력만, 같은 설정·data_hash, final_turn = t. 재생 = 원래 녹화 t턴까지
+func test_prefix_keeps_turns_before_cut() -> void:
+	var r := _record_random(60)
+	var rec: Recording = r[0]
+	rec.data_hash = 1234
+	rec.add(10, SimConst.SENDER_SYSTEM, Cmd.make(Cmd.PLAYER_DISCONNECTED, -1, 1))
+	var p := rec.prefix(30)
+	assert_eq(p.final_turn, 30)
+	assert_eq(p.data_hash, 1234)
+	assert_eq(p.config, rec.config, "같은 설정")
+	var before := 0
+	var after := 0
+	for t in 60:
+		for pl in [SimConst.SENDER_SYSTEM, 0, 1]:
+			var want := rec.inputs_for(t, pl) if t < 30 else PackedInt32Array()
+			assert_eq(p.inputs_for(t, pl), want, "턴 %d 자리 %d" % [t, pl])
+			if rec.inputs_for(t, pl).size() > 0:
+				if t < 30:
+					before += 1
+				else:
+					after += 1
+	assert_gt(before, 0, "자른 앞에 입력이 있다")
+	assert_gt(after, 0, "자른 뒤 입력은 버렸다")
+	assert_eq(p.inputs_for(10, SimConst.SENDER_SYSTEM), Cmd.make(Cmd.PLAYER_DISCONNECTED, -1, 1), "시스템 줄도")
+	var sim := Simulation.new()
+	sim.init(rec.config, TestSim.defs())
+	var ev := []
+	for t in 30:
+		LockstepDriver.execute_turn(sim, rec.commands_for(t), ev)
+	assert_eq(p.replay(TestSim.defs()).compute_hash(), sim.compute_hash())
+	# 이어 붙이는 입력은 원래 녹화를 건드리지 않는다
+	var orig := rec.inputs_for(30, 0)
+	var cmd := Cmd.make(Cmd.SPIN_SLOT, 0, 0)
+	p.add(30, 0, cmd)
+	assert_eq(p.inputs_for(30, 0), cmd)
+	assert_eq(rec.inputs_for(30, 0), orig)

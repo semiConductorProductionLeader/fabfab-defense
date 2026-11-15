@@ -969,6 +969,42 @@ func test_server_double_reward_ad_only_notifies() -> void:
 	assert_eq(conns.back().sent.size(), n, "광고만으로는 보내지 않는다")
 
 
+## 339 §7: 다시 도전 광고 kind retry — 하루 제한 없음, 서버 ad_reward·지급 없이 끝만 알린다. 광고 건너뛰기는 광고 없이 바로
+func test_retry_ad_only_notifies() -> void:
+	var conns := []
+	var c := _server_ctx(conns)
+	_boot(c, conns)
+	var fin := []
+	c.ad_finished.connect(func(kind: String, rewarded: bool, items: Array) -> void: fin.append([kind, rewarded, items]))
+	var g := c.profile.gold
+	var counts: Dictionary = c.profile.ads.duplicate(true)
+	for i in 5:
+		assert_true(c.show_ad("retry"), "하루 제한 없음")
+		c.advance(0.016)
+	assert_eq(fin.size(), 5)
+	assert_eq(fin[0], ["retry", true, []])
+	var asked: Array = conns.back().sent.filter(func(m: Dictionary) -> bool: return m.get("op") == "ad_reward")
+	assert_eq(asked, [], "서버 ad_reward를 보내지 않는다")
+	assert_eq(c.profile.gold, g, "지급 없음")
+	assert_eq(c.profile.ads, counts, "하루 횟수를 세지 않는다")
+	assert_eq(c.ad_pending, "")
+	assert_false(c._ad_nonce.has("retry"), "뒤따르는 요청이 없어 확인 번호를 버린다")
+	var ads := c.ads as FakeAds
+	assert_eq(str(ads.shown_verifications.back()["custom_data"]).get_slice(".", 0), "retry", "SSV는 kind retry")
+	var shown := ads.shown_verifications.size()
+	c.profile.ad_free = true
+	assert_true(c.show_ad("retry"))
+	assert_eq(fin.back(), ["retry", true, []])
+	assert_eq(ads.shown_verifications.size(), shown, "광고 건너뛰기: 광고 서비스를 부르지 않는다")
+	# 광고를 끝까지 안 봤으면 그대로 알린다 (화면이 까닭을 본다)
+	c.profile.ad_free = false
+	ads.fail_next = true
+	ads.fail_code = AdService.NO_FILL
+	assert_true(c.show_ad("retry"))
+	assert_eq(fin.back(), ["retry", false, []])
+	assert_eq(c.ad_fail_code, AdService.NO_FILL)
+
+
 ## 93 §4: 튜토리얼 보상 — 로컬은 바로, 서버면 tutorial_reward 요청
 func test_local_claim_tutorial() -> void:
 	var c := _ctx()
