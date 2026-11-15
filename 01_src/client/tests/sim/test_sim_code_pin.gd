@@ -6,7 +6,9 @@ extends GutTest
 
 const SIM_DIR := "res://src/sim/"
 ## [PROTOCOL, src/sim/**/*.gd 해시]
-const PIN := [6, 2030023513]
+## 338 §1-4: 튜토리얼 멈춤을 놓기까지 늘림 — state.tutorial일 때만 달라지고 튜토리얼 판은 기기 안에서만 돌아
+## (서버 재생·협동 짝 없음) PROTOCOL은 그대로 두고 해시만 새로 적었다
+const PIN := [6, 4005624254]
 
 
 static func sim_files(dir: String) -> PackedStringArray:

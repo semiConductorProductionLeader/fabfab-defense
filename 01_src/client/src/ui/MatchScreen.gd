@@ -126,6 +126,11 @@ var _bench_scrolling := false
 var _bench_scroll_from := 0.0
 ## 튜토리얼 안내가 끝난 웨이브 번호. 이 웨이브가 끝나면 완료 (-1 = 아직, 101 §4)
 var _tutorial_wave := -1
+## 튜토리얼 대신 놓기 (338 §1-3): 놓기 안내가 보인 시간·그 단계, 이미 대신 놓은 단계
+const ASSIST_SEC := 10.0
+var _assist_time := 0.0
+var _assist_step := ""
+var _assisted: Array[String] = []
 ## 플레이 기록 wave (335 §4): 마지막으로 본 깬 웨이브 (−1 = 이 판에서 아직 안 봄)
 var _wave_tracked := -1
 ## 탭으로 고른 유닛 위치 (InputMapper 형식, 구현사항 21)
@@ -286,6 +291,9 @@ func _begin(transport: Transport, local_player: int) -> void:
 	tutorial_over = false
 	_tutorial_wave = -1
 	_wave_tracked = -1
+	_assist_time = 0.0
+	_assist_step = ""
+	_assisted = []
 	if tutorial and ctx != null:
 		guide = MatchGuide.new([], true)
 	else:
@@ -1363,7 +1371,7 @@ func _update_guide(delta: float) -> void:
 		return
 	overlay_root.move_child(guide_view, 0)
 	guide_view.set_fill(true)
-	guide_view.skip_button.visible = true
+	guide_view.skip_button.visible = _can_skip_guide()
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
 	if id == "partner":
 		_release_partner()
@@ -1371,9 +1379,12 @@ func _update_guide(delta: float) -> void:
 	if id == "":
 		guide_view.hide_step()
 		return
+	if _track_assist(id, delta):
+		return
 	var target := _guide_target(id)
 	guide_view.show_step(_guide_text(id), target, guide_bottom_limit(target), _guide_park())
-	var drop := _drag_drop_rect() if id in ["place", "deploy"] and not _dragging else Rect2()
+	var drop := _drag_drop_rect() if id in ["place", "deploy"] and not _dragging \
+			and not MatchGuide.needs_pick(session.sim.state.players[active_zone]) else Rect2()
 	if drop.has_area():
 		guide_view.show_drag(target.get_center(), drop)
 	else:
@@ -1449,7 +1460,7 @@ func _on_guide_skip() -> void:
 	if guide == null and coach != null:
 		_finish_coach("skip")
 		return
-	if guide == null:
+	if guide == null or not _can_skip_guide():
 		return
 	if tutorial:
 		confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _quit_tutorial)
@@ -1543,6 +1554,8 @@ func guide_bottom_limit(target: Rect2) -> float:
 
 ## 안내 글자. deploy는 조합 유닛 이름을 넣는다 (103 §2)
 func _guide_text(id: String) -> String:
+	if id == "place" and MatchGuide.needs_pick(session.sim.state.players[active_zone]):
+		return tr("GUIDE_PICK")  # 338 §1-5
 	var t := tr("GUIDE_" + id.to_upper())
 	if id == "deploy":
 		var p := session.sim.state.players[active_zone]
@@ -1558,6 +1571,8 @@ func _guide_target(id: String) -> Rect2:
 		"slot", "more":
 			c = action_bar.slot_button
 		"place":
+			if MatchGuide.needs_pick(session.sim.state.players[active_zone]):
+				return get_global_transform().affine_inverse() * action_bar.slot_button.get_global_rect()  # 338 §1-5
 			var bench := session.sim.state.players[active_zone].bench
 			for i in bench.size():
 				if bench[i] != null:
@@ -1585,8 +1600,60 @@ func _guide_target(id: String) -> Rect2:
 	return get_global_transform().affine_inverse() * c.get_global_rect()
 
 
-## 배치 안내가 끌어 놓을 칸: 내 구역 빈 칸 중 가장 위 줄, 그 줄 가운데에 가까운 칸 (99 §2). 없으면 빈 사각형
+## 말풍선 건너뛰기를 보일까: 튜토리얼은 유닛 놓기(`place`)가 끝난 뒤부터 (338 §1-2). 메뉴 나가기는 그대로
+func _can_skip_guide() -> bool:
+	return not tutorial or guide == null or guide.is_done("place")
+
+
+## 튜토리얼 놓기·조합 유닛 놓기 안내가 ASSIST_SEC 보이면 한 번 대신 놓는다 (338 §1-3). 팝업이 떠 있으면 이 함수까지 오지 않아 세지 않는다.
+## 대신 놓았으면 참 (이번 프레임 안내는 그리지 않는다)
+func _track_assist(id: String, delta: float) -> bool:
+	if not tutorial or not id in ["place", "deploy"] or _assisted.has(id) \
+			or MatchGuide.needs_pick(session.sim.state.players[active_zone]):
+		_assist_step = ""
+		_assist_time = 0.0
+		return false
+	if _assist_step != id:
+		_assist_step = id
+		_assist_time = 0.0
+	_assist_time += delta
+	# 끌고 있는 중에는 대신 놓지 않는다 (놓는 순간 같은 칸을 두 번 쓰지 않게) — 손을 떼고 다음 프레임에
+	if _dragging or _assist_time + MatchGuide.EPS < ASSIST_SEC:
+		return false
+	return _assist_place(id)
+
+
+## 안내가 가리키던 보관함 유닛을 손짓 칸에 놓는 명령 (사람 조작과 같은 Cmd.PLACE). 낸 뒤 토스트·기록
+func _assist_place(id: String) -> bool:
+	var p := session.sim.state.players[active_zone]
+	var from := -1
+	if id == "deploy":
+		from = MatchGuide.deploy_slot(p)
+	else:
+		for i in p.bench.size():
+			if p.bench[i] != null:
+				from = i
+				break
+	var tile := _drag_drop_tile()
+	if from < 0 or tile < 0:
+		return false
+	_assisted.append(id)
+	submit(Cmd.make(Cmd.PLACE, session.local_player, active_zone, from, tile))
+	toast.show_text(tr("GUIDE_ASSIST_PLACE"))
+	guide_view.hide_drag()
+	if ctx != null:
+		ctx.telemetry.track("tutorial", "assist", "", maxi(0, MatchGuide.TUTORIAL_STEPS.find(id)))
+	return true
+
+
+## 배치 안내가 끌어 놓을 칸의 사각형 (_drag_drop_tile). 없으면 빈 사각형
 func _drag_drop_rect() -> Rect2:
+	var t := _drag_drop_tile()
+	return _tile_rect(t) if t >= 0 else Rect2()
+
+
+## 배치 안내가 끌어 놓을 칸: 내 구역 빈 칸 중 가장 위 줄, 그 줄 가운데에 가까운 칸 (99 §2). 없으면 -1
+func _drag_drop_tile() -> int:
 	var p := session.sim.state.players[active_zone]
 	var tiles: Array = session.sim.defs.map.zone_tiles[active_zone]
 	var zone := _zone_rect(active_zone)
@@ -1599,9 +1666,7 @@ func _drag_drop_rect() -> Rect2:
 		if best == -1 or c.y < best_c.y - 1.0 or (absf(c.y - best_c.y) <= 1.0 and absf(c.x - zone.get_center().x) < absf(best_c.x - zone.get_center().x)):
 			best = t
 			best_c = c
-	if best == -1:
-		return Rect2()
-	return _tile_rect(best)
+	return best
 
 
 # ── 협동 튜토리얼 (구현사항 93) ──────────────────────────────

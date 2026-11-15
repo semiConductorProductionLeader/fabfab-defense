@@ -7,6 +7,8 @@ signal start_pressed
 ## 시작 로그인 판 (201 §2): 제공자 버튼 / 게스트
 signal login_pressed(provider: String)
 signal guest_pressed
+## "이미 계정이 있나요? 이어하기" (338 §2-1) — App이 시작 로그인 판을 연다
+signal resume_pressed
 
 ## "터치해서 시작" 버튼 윗변 ~ 화면 아래끝 거리
 const TAP_BOTTOM := 420.0
@@ -45,6 +47,10 @@ const WORD_OVERLAP := 30.0
 const LOGIN_BTN := Vector2(720, 130)
 const LOGIN_GAP := 24.0
 const LOGIN_FONT := 46
+## 이어하기 글 버튼 (338 §2-1): "터치해서 시작" 아래끝에서 이만큼 아래, 크기·글자
+const RESUME_GAP := 28.0
+const RESUME_SIZE := Vector2(840, 96)
+const RESUME_FONT := 36
 
 ## 하늘 층 (층이 없으면 한 장 그림)
 var _bg: TextureRect
@@ -70,6 +76,8 @@ var tap_pill: Panel
 var login_panel: Control
 var login_buttons: Array[Button] = []
 var guest_button: Button
+## 이어하기 글 버튼 (show_resume 전에는 null)
+var resume_button: Button
 ## 로그인 중 로딩 (224 §8). 10초 뒤 닫기 (다시 누를 수 있다)
 var busy: BusyOverlay
 var toast: Toast
@@ -180,6 +188,35 @@ func show_login(providers: Array) -> void:
 	_place_login()
 	login_panel.visible = true
 	tap_pill.visible = false
+	if resume_button != null:
+		resume_button.visible = false
+
+
+## "터치해서 시작" 아래 작은 "이어하기" 글 버튼 (338 §2-1): 바탕 없이 흰 글자 + 짙은 외곽선. 누르면 resume_pressed
+func show_resume() -> void:
+	if resume_button == null:
+		resume_button = Button.new()
+		resume_button.flat = true
+		resume_button.focus_mode = Control.FOCUS_NONE
+		for st in [&"normal", &"hover", &"pressed", &"focus", &"disabled"]:
+			resume_button.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		resume_button.size = RESUME_SIZE
+		resume_button.text = tr("LOGIN_RESUME")
+		resume_button.add_theme_font_size_override("font_size", UiTheme.fs(RESUME_FONT))
+		for c in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+			resume_button.add_theme_color_override(c, Color.WHITE)
+		resume_button.add_theme_color_override("font_outline_color", UiTheme.INK)
+		resume_button.add_theme_constant_override("outline_size", 10)
+		resume_button.pressed.connect(func() -> void: resume_pressed.emit())
+		Sfx.hook_button(resume_button)
+		_content.add_child(resume_button)
+	_place_resume()
+	resume_button.visible = true
+
+
+func _place_resume() -> void:
+	if resume_button != null:
+		resume_button.position = Vector2((size.x - RESUME_SIZE.x) / 2.0, tap_pill.position.y + TAP_SIZE.y + RESUME_GAP)
 
 
 ## 로그인 중: 버튼을 끄고 "로그인 중…"
@@ -293,6 +330,7 @@ func fit_height(h: float) -> void:
 	# 배경은 화면을 덮게 늘어나 언덕이 아래끝에 붙는다 → 패널도 아래끝 기준 (43 §3-1)
 	tap_pill.position.y = h - TAP_BOTTOM - _content.position.y
 	_place_login()
+	_place_resume()
 
 
 func tap() -> void:

@@ -565,6 +565,37 @@ func can_link() -> bool:
 	return server != null and not social.providers().is_empty()
 
 
+## 계정 연결 권유 (338 §3-1): 10웨이브 돌파 보상을 받은 계정, 튜토리얼 뒤, 이 기기에서 아직 안 봄, 이번 로비에 평가 요청이 없음.
+## 연결 상태는 따로 묻는다 (fetch_linked)
+const LINK_NUDGE_WAVE := 10
+
+
+func needs_link_nudge() -> bool:
+	return can_link() and not needs_tutorial() and profile.milestone_wave >= LINK_NUDGE_WAVE \
+		and not profile.settings.get("link_nudge_done", false) and review_due() == ""
+
+
+## 권유를 봤다 (또는 이미 연결) — 이 기기에서 다시 띄우지 않는다
+func finish_link_nudge() -> void:
+	profile.settings["link_nudge_done"] = true
+	save()
+
+
+## 서버에 연결 상태를 묻는다 (338 §3-1). cb(ok, linked) — 성공이면 linked도 새로 (account_changed)
+func fetch_linked(cb: Callable) -> void:
+	if server == null:
+		cb.call(false, [])
+		return
+	server.auth("status", {}, func(ok: bool, m: Dictionary) -> void:
+		var got: Variant = m.get("linked")
+		if ok and got is Array:
+			linked = got
+			account_changed.emit()
+			cb.call(true, linked)
+		else:
+			cb.call(false, []))
+
+
 ## 연결된 제공자를 다시 받는다
 func refresh_account() -> void:
 	if server == null:

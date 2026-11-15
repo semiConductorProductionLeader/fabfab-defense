@@ -121,6 +121,8 @@ func test_delete_confirmed_twice_goes_to_title_as_new_guest() -> void:
 	assert_true(app.current is TitleScreen, "타이틀로")
 	var t := app.current as TitleScreen
 	assert_eq(t.toast.text_label.text, "계정을 삭제했어요")
+	assert_false(t.login_panel.visible, "삭제 뒤는 판을 열지 않는다 — 새 게스트로 (338 §2-1)")
+	assert_true(t.resume_button != null and t.resume_button.visible, "이어하기는 보인다")
 	var ctx := app.ctx
 	assert_eq(ctx.account_id(), "", "계정 정보를 지웠다")
 	assert_eq(ctx.linked, [])

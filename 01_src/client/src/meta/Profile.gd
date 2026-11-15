@@ -64,12 +64,13 @@ static func _default_settings() -> Dictionary:
 	# start_login_done: 첫 실행 시작 로그인을 골랐다 (로그인 또는 게스트, 201 §2) — 기기 값
 	# nick_intro_done: 처음 이름 정하기 창을 봤다 (274 §1) — 기기 값
 	# coach_done: 혼자 하기 도우미 끝 (333 §2 — 혼자 판에서 5웨이브에 닿거나 건너뛰기) — 기기 값
+	# link_nudge_done: 계정 연결 권유 창을 봤거나 이미 연결돼 있었다 (338 §3) — 기기 값
 	# review_*: 스토어 평가 요청 (313 §2) — 기기 값. matches·wins: 끝낸·이긴 판 수, due: 걸려 있는 계기, asked_n·asked_at: 부른 횟수·마지막 유닉스 초 (설치마다)
 	# sfx_volume·bgm_volume: 효과음·배경음 크기 0~100, *_restore: 끈 것을 다시 켤 때 돌아갈 크기 (15 §5 바뀜 1, 옛 "sound" 켜기/끄기를 바꿈)
 	return {"locale": "", "sfx_volume": AudioSettings.DEFAULT_VOLUME, "bgm_volume": AudioSettings.DEFAULT_VOLUME,
 		"sfx_restore": AudioSettings.DEFAULT_VOLUME, "bgm_restore": AudioSettings.DEFAULT_VOLUME,
 		"vibration": true, "shake": true, "slot_skip": false, "guide_done": false, "guide_steps": [], "coach_done": false, "tutorial_claim": false,
-		"patch_seen": "", "start_login_done": false, "nick_intro_done": false,
+		"patch_seen": "", "start_login_done": false, "nick_intro_done": false, "link_nudge_done": false,
 		"review_matches": 0, "review_wins": 0, "review_due": "", "review_asked_n": 0, "review_asked_at": 0}
 
 
@@ -210,6 +211,8 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 		p.settings["start_login_done"] = st.get("start_login_done", false) == true
 		var ni: Variant = st.get("nick_intro_done", false)
 		p.settings["nick_intro_done"] = ni is bool and ni
+		var ln: Variant = st.get("link_nudge_done", false)  # 338 §3
+		p.settings["link_nudge_done"] = ln is bool and ln
 		for k: String in ["review_matches", "review_wins", "review_asked_n", "review_asked_at"]:  # 313 §2: 0 이상 정수
 			var rv: Variant = st.get(k, 0)
 			p.settings[k] = maxi(int(rv), 0) if (rv is int or rv is float) else 0

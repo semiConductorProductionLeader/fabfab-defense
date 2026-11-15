@@ -151,6 +151,7 @@ func test_logout_goes_to_title_with_start_login_panel() -> void:
 	assert_eq(ctx.profile.settings["bgm_volume"], 35, "배경음 크기도")
 	assert_eq(ctx.profile.settings["sfx_restore"], 60, "다시 켤 값도")
 	assert_false(ctx.profile.settings["start_login_done"])
+	assert_true(t.login_panel.visible, "누르지 않아도 시작 로그인 판이 열려 있다 (338 §2-1)")
 	t.tap()
 	assert_true(app.current is TitleScreen, "로비로 가지 않고")
 	assert_true(t.login_panel.visible, "시작 로그인 판")

@@ -292,13 +292,15 @@ func show_splash() -> void:
 func show_title() -> TitleScreen:
 	var t := TitleScreen.new()
 	# 첫 실행도 로비: 전투 탭 안내가 같이 하기를 가리킨다 (95 §1)
-	# 서버에 붙고 아직 고르지 않았으면 시작 로그인 판부터 (201 §2)
+	# 338 §2-1: 시작 로그인 판 없이 바로 — 아직 고르지 않았으면 게스트로 고른 것과 같다. 판은 "이어하기" 버튼으로만 (201 §2 바꿈)
 	t.start_pressed.connect(func() -> void:
 		if ctx.needs_start_login():
-			ctx.telemetry.screen("login")
-			t.show_login(ctx.social.providers())
-		else:
-			show_lobby())
+			ctx.telemetry.track("login", "tap", "ok")  # 338 §2-2
+			ctx.finish_start_login()
+		show_lobby())
+	if ctx.needs_start_login():
+		t.show_resume()
+	t.resume_pressed.connect(func() -> void: open_start_login(t))
 	t.login_pressed.connect(func(p: String) -> void: _start_login(t, p))
 	t.guest_pressed.connect(func() -> void:
 		ctx.telemetry.track("login", "guest", "ok")  # 336 §2
@@ -308,6 +310,14 @@ func show_title() -> TitleScreen:
 	Sfx.bgm(&"lobby")  # 타이틀·로비 배경음 (256 §2-4)
 	ctx.telemetry.screen("title")
 	return t
+
+
+## 시작 로그인 판 (201 §2): 이어하기 버튼·로그아웃 뒤 (338 §2-1)
+func open_start_login(t: TitleScreen) -> void:
+	if not ctx.needs_start_login():
+		return
+	ctx.telemetry.screen("login")
+	t.show_login(ctx.social.providers())
 
 
 ## 시작 로그인 (201 §2): 성공이면 로비, 진행 있는 게스트는 확인 창, 닫음·바쁨은 그대로, 그 밖은 알림
@@ -356,7 +366,11 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	l.play_requested.connect(start_match)
 	l.rejoined.connect(start_rejoined)
 	l.account_deleted.connect(func() -> void: show_title().toast.show_text(tr("ACCOUNT_DELETED")))
-	l.logged_out.connect(func() -> void: show_title().toast.show_text(tr("LOGGED_OUT")))
+	l.logged_out.connect(func() -> void:
+		# 338 §2-1: 일부러 로그아웃한 사람은 다른 계정으로 들어가려 한다 → 판을 바로 연다 (252 — 고르기 전엔 게스트를 만들지 않음)
+		var t := show_title()
+		t.toast.show_text(tr("LOGGED_OUT"))
+		open_start_login(t))
 	l.quit_requested.connect(_quit)
 	l.rebuild_requested.connect(func() -> void:
 		apply_locale()
@@ -373,6 +387,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 		l.offer_nickname_intro()  # 이름 → 패치노트 → 출석 (274 §2)
 		l.offer_patch_notes()
 		l.offer_attendance()
+		l.offer_link_nudge()  # 계정 연결 권유 (338 §3-1) — 평가가 걸린 로비에선 안 뜬다
 		l.offer_review()  # 스토어 평가는 맨 뒤 (313 §2-3)
 	ctx.data_boot_done()  # 이 데이터로 로비까지 왔다 (329 §4-6)
 	return l

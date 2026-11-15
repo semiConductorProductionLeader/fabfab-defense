@@ -122,7 +122,8 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 		"slot", "partner", "more", "deploy":
 			return true
 		"place":
-			return _bench_count(p) > 0
+			# 338 §1-5: 고르지 않은 슬롯 결과만 있어도 (고르기 창을 닫아 버림) — 대상은 슬롯 버튼
+			return _bench_count(p) > 0 or needs_pick(p)
 		"combine":
 			return _can_combine(p, defs, state.wave.number)
 		"upgrade":
@@ -148,6 +149,11 @@ static func deploy_slot(p: PlayerState) -> int:
 		if u != null and u.def.grade >= 2 and (best < 0 or u.def.grade > p.bench[best].def.grade):
 			best = i
 	return best
+
+
+## 보관함이 비었고 고르지 않은 슬롯 결과가 있다 → 배치 안내는 고르기부터 (338 §1-5)
+static func needs_pick(p: PlayerState) -> bool:
+	return _bench_count(p) == 0 and not p.pending_slot.is_empty()
 
 
 static func _bench_count(p: PlayerState) -> int:

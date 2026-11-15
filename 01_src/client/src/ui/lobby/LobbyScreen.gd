@@ -128,6 +128,8 @@ var mail_overlay: MailOverlay
 var patch_notes: PatchNotesOverlay
 ## 출석 창 (217 §5)
 var attendance: AttendanceOverlay
+## 계정 연결 권유 (338 §3)
+var link_nudge: LinkNudgeOverlay
 ## 웨이브 돌파 보상 창 (335 §3-3)
 var milestones: MilestoneOverlay
 var box_result: BoxResultOverlay
@@ -192,6 +194,8 @@ func _init(p_ctx: MetaContext) -> void:
 	patch_notes.setup()
 	attendance = AttendanceOverlay.new()
 	attendance.setup(ctx)
+	link_nudge = LinkNudgeOverlay.new()
+	link_nudge.setup(ctx.social.providers() if ctx.can_link() else [])
 	milestones = MilestoneOverlay.new()
 	milestones.setup(ctx)
 	box_result = BoxResultOverlay.new()
@@ -219,7 +223,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, milestones, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, link_nudge, milestones, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -238,6 +242,7 @@ func _init(p_ctx: MetaContext) -> void:
 		if ctx.restore_purchases():
 			busy.show_busy(tr("BUSY_RESTORE"), Callable(), busy.hide_busy))
 	settings.link_requested.connect(_link_account)
+	link_nudge.link_requested.connect(_link_account)
 	settings.delete_account_requested.connect(_ask_delete_account)
 	settings.logout_requested.connect(_ask_logout)
 	settings.coupon_requested.connect(_redeem_coupon)
@@ -276,9 +281,12 @@ func _init(p_ctx: MetaContext) -> void:
 	select_tab(TAB_BATTLE)
 
 
-## 구글·애플 로그인 연결 (181 §5). 다른 계정에 붙어 있으면 그 계정으로 바꿀지 묻는다
+## 구글·애플 로그인 연결 (181 §5). 다른 계정에 붙어 있으면 그 계정으로 바꿀지 묻는다.
+## 기록 login link_<제공자> · 결과 낱말 · 누름부터 ms (338 §3-2 — 설정·권유 창 같음)
 func _link_account(provider: String) -> void:
+	var t0 := Time.get_ticks_msec()
 	ctx.link_social(provider, func(res: Dictionary) -> void:
+		ctx.telemetry.track("login", "link_" + provider, App.login_word(res), maxi(0, Time.get_ticks_msec() - t0))
 		if res["ok"]:
 			toast.show_text(tr("ACCOUNT_LINK_OK"))
 		elif res["code"] == "LINKED_ELSEWHERE":
@@ -880,6 +888,34 @@ func offer_attendance() -> void:
 			return
 	ctx.attendance_offered_day = ctx.day()
 	attendance.open()
+
+
+## 로비가 열릴 때 (App, 338 §3-1): 10웨이브 돌파 계정에 계정 연결을 한 번 권한다. 차례 이름 → 패치노트 → 출석 → 권유 → 평가.
+## 서버에 연결 상태를 물어 이미 연결이면 기기 값만 켠다. 답이 실패면 이번엔 넘어간다 (다음 로비에 다시)
+func offer_link_nudge() -> void:
+	if not ctx.needs_link_nudge():
+		return
+	ctx.fetch_linked(func(ok: bool, linked: Array) -> void:
+		if not ok or not is_inside_tree() or not ctx.needs_link_nudge():
+			return
+		if not linked.is_empty():
+			ctx.finish_link_nudge()
+			return
+		_open_link_nudge())
+
+
+## 다른 창(이름·패치노트·출석·우편 등)이 떠 있으면 그 창을 닫을 때 연다. 열 때 본 것으로 저장
+func _open_link_nudge() -> void:
+	if not is_inside_tree() or link_nudge.visible or not ctx.needs_link_nudge():
+		return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			if not n.closed.is_connected(_open_link_nudge):
+				n.closed.connect(_open_link_nudge, CONNECT_ONE_SHOT)
+			return
+	ctx.finish_link_nudge()
+	ctx.telemetry.screen("link_nudge")
+	link_nudge.open()
 
 
 ## 로비가 열릴 때 (App, 313 §2-3): 끝난 판이 계기(review_due)를 적어 뒀으면 OS 평가 창을 요청한다. 자동 창 차례의 맨 뒤 —

@@ -81,7 +81,9 @@ func step_tick(commands: Array) -> void:
 		return
 	CommandApplier.apply_all(state, defs, commands)
 	# 튜토리얼: 플레이어 0이 처음 슬롯을 돌리기 전엔 적·웨이브 시간이 멈춘다 (구현사항 97 §2)
-	var hold := state.tutorial and state.players[0].spin_count == 0
+	# 338 §1-1: 판에 유닛을 놓기 전에도 멈춘다 (보관함에만 두고 지는 일이 없게). 튜토리얼 판은 기기 안에서만 돈다
+	var p0 := state.players[0]
+	var hold := state.tutorial and (p0.spin_count == 0 or p0.tiles.is_empty())
 	if not hold:
 		WaveSystem.spawn_step(state, defs)
 	MovementSystem.step(state)

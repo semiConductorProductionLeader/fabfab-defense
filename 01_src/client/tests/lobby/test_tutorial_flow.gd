@@ -94,9 +94,24 @@ func test_finish_rewards_and_goes_to_battle_tab() -> void:
 	assert_eq(l.tab, LobbyScreen.TAB_BATTLE)
 
 
-func test_skip_asks_then_lobby_without_reward() -> void:
+## 놓기 단계까지 끝낸 튜토리얼 (338 §1-2: 그 전에는 말풍선 건너뛰기가 없다)
+func _placed_tutorial() -> MatchScreen:
 	var s := _tutorial()
+	var sim := s.session.sim
+	TestSim.give(sim, 0, "silicon")
+	s.step(0.05)
+	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
+	s.step(0.05)
+	assert_true(s.guide.is_done("place"))
+	s.step(2.0)  # 다음 안내(more)는 1.5초 쉼 뒤 (99 §1)
+	s.step(0.05)
+	return s
+
+
+func test_skip_asks_then_lobby_without_reward() -> void:
+	var s := _placed_tutorial()
 	var g := app.ctx.profile.gold
+	assert_true(s.guide_view.skip_button.visible)
 	s.guide_view.skip_button.pressed.emit()
 	assert_true(s.confirm.visible)
 	assert_eq(s.confirm.message_label.text, tr("TUTORIAL_SKIP_CONFIRM"))
@@ -112,7 +127,7 @@ func test_skip_asks_then_lobby_without_reward() -> void:
 
 
 func test_skip_cancel_keeps_tutorial() -> void:
-	var s := _tutorial()
+	var s := _placed_tutorial()
 	s.guide_view.skip_button.pressed.emit()
 	s.confirm.cancel_button.pressed.emit()
 	assert_eq(app.current, s)
@@ -139,6 +154,7 @@ func test_rewarded_account_has_no_lobby_guide() -> void:
 func test_match_end_counts_as_finished() -> void:
 	var s := _tutorial()
 	s.session.sim.state.players[0].spin_count = 1  # 첫 슬롯 뒤 (97: 그 전엔 끝 판정도 멈춤)
+	TestSim.put(s.session.sim, 0, "copper", s.session.sim.defs.map.zone_tiles[0][0])  # 338 §1-1: 놓은 뒤
 	TestSim.add_enemy(s.session.sim, "basic", 0, 100)
 	s.session.sim.state.counter_limit = 0
 	for i in 5:
@@ -378,7 +394,7 @@ func test_pick_hint_on_slot_popup() -> void:
 	var sb: StyleBoxFlat = s.guide_view.glow.get_theme_stylebox("panel")
 	assert_gt(sb.bg_color.a, 0.0, "판 위 안내는 채움 그대로")
 	s.step(0.05)
-	assert_true(s.guide_view.skip_button.visible, "판 위 안내는 건너뛰기 있음")
+	assert_false(s.guide_view.skip_button.visible, "튜토리얼은 놓기 전엔 판 위 안내에도 건너뛰기 없음 (338 §1-2)")
 
 
 ## 101 §2: 조합 팝업 위 안내
@@ -570,4 +586,71 @@ func test_deploy_text_fits_all_locales() -> void:
 		t = t % s.vd.name_of("units", "transistor")
 		var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
 		assert_true(h <= v.label.size.y, "%s 높이 %d" % [loc, h])
+	TranslationServer.set_locale("ko")
+
+
+## 338 §1-2: 유닛을 놓기 전에는 말풍선 건너뛰기가 없다 (눌러도 무시). 메뉴 나가기는 그대로 확인
+func test_skip_hidden_until_placed() -> void:
+	var s := _tutorial()
+	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"))
+	assert_false(s.guide_view.skip_button.visible, "슬롯 안내엔 건너뛰기 없음")
+	s.guide_view.skip_button.pressed.emit()
+	assert_false(s.confirm.visible, "숨긴 동안 눌림 무시")
+	TestSim.give(s.session.sim, 0, "silicon")
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_PLACE"))
+	assert_false(s.guide_view.skip_button.visible, "놓기 안내에도 없음")
+	s.leave()
+	assert_true(s.confirm.visible, "메뉴 나가기는 그대로")
+	s.confirm.cancel_button.pressed.emit()
+	TestSim.put(s.session.sim, 0, "copper", s.session.sim.defs.map.zone_tiles[0][0])
+	s.step(0.05)
+	s.step(2.0)  # 다음 안내(more)는 1.5초 쉼 뒤 (99 §1)
+	s.step(0.05)
+	assert_true(s.guide_view.visible)
+	assert_true(s.guide_view.skip_button.visible, "놓은 뒤엔 보인다")
+
+
+## 338 §1-3: 놓기 안내가 10초 보이면 손짓 칸에 한 번 대신 놓는다 (팝업이 떠 있는 동안은 세지 않음)
+func test_assist_places_after_ten_seconds() -> void:
+	var s := _tutorial()
+	var sim := s.session.sim
+	var p := sim.state.players[0]
+	TestSim.give(sim, 0, "silicon")
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_PLACE"))
+	var drop := s._drag_drop_tile()
+	assert_ne(drop, -1)
+	s.recipe_overlay.open()
+	for i in 30:
+		s.step(0.5)
+	s.recipe_overlay.close()
+	assert_true(p.tiles.is_empty(), "팝업이 떠 있는 동안은 세지 않음")
+	for i in 19:
+		s.step(0.5)
+	assert_true(p.tiles.is_empty(), "10초 전엔 그대로")
+	s.step(0.6)
+	for i in 10:
+		s.step(0.05)  # 입력 지연 뒤 반영
+	assert_true(p.tiles.has(drop), "손짓 칸에 놓였다")
+	assert_eq(s.toast.text_label.text, tr("GUIDE_ASSIST_PLACE"))
+	assert_true(s.guide.is_done("place"))
+	assert_eq(s._assisted, ["place"] as Array[String], "한 번만")
+
+
+## 338 §1-3: 혼자 하기 판 안내(89)에는 대신 놓기가 없다
+func test_no_assist_in_normal_guide() -> void:
+	var s := _tutorial()
+	s.tutorial = false
+	s.step(0.05)
+	for i in 30:
+		s._track_assist("place", 0.5)
+	assert_true(s._assisted.is_empty())
+
+
+## 토스트는 긴 글을 줄 바꿈한다 — 세 언어 번역만 본다
+func test_assist_text_translated() -> void:
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		assert_ne(tr("GUIDE_ASSIST_PLACE"), "GUIDE_ASSIST_PLACE", loc)
 	TranslationServer.set_locale("ko")

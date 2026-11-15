@@ -11,6 +11,7 @@ func _title() -> TitleScreen:
 	t.start_pressed.connect(func() -> void: _pressed.append("start"))
 	t.login_pressed.connect(func(p: String) -> void: _pressed.append(p))
 	t.guest_pressed.connect(func() -> void: _pressed.append("guest"))
+	t.resume_pressed.connect(func() -> void: _pressed.append("resume"))
 	return t
 
 
@@ -150,5 +151,49 @@ func test_login_text_fits_all_locales() -> void:
 			var lp := b.layout_parts()
 			assert_false(lp.has("text_scale_x"), "%s: %s 옆으로 눌림" % [loc, b.text])
 			assert_gte(int(lp["font_size"]), 40, "%s: %s 글자가 너무 작음" % [loc, b.text])
+	TranslationServer.set_locale(prev)
+	UiTheme.apply_locale_font(prev)
+
+
+## 338 §2-1: 시작 로그인 전이면 "터치해서 시작" 아래 작은 "이어하기" 버튼. 누르면 신호만 (바탕 누름 아님), 판이 열리면 숨김
+func test_resume_button_under_tap() -> void:
+	var t := _title()
+	assert_true(t.resume_button == null or not t.resume_button.visible, "부르기 전엔 없음")
+	t.show_resume()
+	var b := t.resume_button
+	assert_true(b.visible)
+	assert_eq(b.text, tr("LOGIN_RESUME"))
+	var tap := t.tap_pill.get_global_rect()
+	var r := b.get_global_rect()
+	assert_gte(r.position.y, tap.end.y, "터치해서 시작 아래")
+	assert_lte(r.end.y, t.size.y, "화면 안")
+	assert_almost_eq(r.get_center().x, tap.get_center().x, 1.0, "가운데")
+	b.pressed.emit()
+	assert_eq(_pressed, ["resume"], "시작이 아니라 이어하기")
+	t.show_login(["google"])
+	assert_false(b.visible, "판이 열리면 숨김")
+
+
+func test_resume_button_follows_tall_screen() -> void:
+	var t := _title()
+	t.show_resume()
+	var gap := t.resume_button.get_global_rect().position.y - t.tap_pill.get_global_rect().end.y
+	t.fit_height(2400)
+	assert_almost_eq(t.resume_button.get_global_rect().position.y - t.tap_pill.get_global_rect().end.y, gap, 0.5)
+	assert_lte(t.resume_button.get_global_rect().end.y, 2400.0)
+
+
+func test_resume_text_fits_all_locales() -> void:
+	var prev := TranslationServer.get_locale()
+	for loc in ["ko", "en", "ja"]:
+		TranslationServer.set_locale(loc)
+		UiTheme.apply_locale_font(loc)
+		var t := _title()
+		t.show_resume()
+		var b := t.resume_button
+		var font := b.get_theme_font("font")
+		var fs := b.get_theme_font_size("font_size")
+		var w := font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		assert_lte(w, b.size.x - 20.0, "%s: %s 폭 %d" % [loc, b.text, w])
 	TranslationServer.set_locale(prev)
 	UiTheme.apply_locale_font(prev)

@@ -68,27 +68,46 @@ func _press_login(provider: String) -> Dictionary:
 
 func test_no_server_goes_to_lobby() -> void:
 	_app(false)
+	assert_true(_title().resume_button == null, "서버가 없으면 이어하기도 없음")
 	_title().tap()
 	assert_true(app.current is LobbyScreen)
 
 
-func test_first_start_shows_login_then_guest_goes_to_lobby_once() -> void:
+## 이어하기 버튼으로 시작 로그인 판을 연다 (338 §2-1)
+func _open_login() -> void:
+	_title().resume_button.pressed.emit()
+
+
+## 338 §2-1: 처음 타이틀을 누르면 판 없이 바로 게스트로 로비 (전: 시작 로그인 판). 다음 실행부터 이어하기 버튼도 없다
+func test_first_tap_goes_to_lobby_as_guest() -> void:
 	_app()
+	assert_true(_title().resume_button != null and _title().resume_button.visible, "처음엔 이어하기 버튼")
 	_title().tap()
+	assert_true(app.current is LobbyScreen, "판 없이 바로 로비")
+	assert_true(app.ctx.profile.settings["start_login_done"])
+	assert_eq(_logins(), ["tap ok"], "338 §2-2")
+	app.show_title()
+	assert_true(_title().resume_button == null or not _title().resume_button.visible, "다시 묻지 않는다")
+	_title().tap()
+	assert_true(app.current is LobbyScreen)
+
+
+## 이어하기 → 시작 로그인 판 (201 §2 그대로) → 게스트 → 로비
+func test_resume_opens_login_then_guest_goes_to_lobby() -> void:
+	_app()
+	_open_login()
 	assert_true(app.current is TitleScreen, "로그인 판에 머문다")
 	assert_true(_title().login_panel.visible)
 	assert_eq(_title().login_buttons.size(), 2, "가짜 = 구글·애플")
+	assert_eq(app.ctx.telemetry._queue.filter(func(e: Dictionary) -> bool: return e["n"] == "screen" and e["k"] == "login").size(), 1)
 	_title().guest_button.pressed.emit()
 	assert_true(app.current is LobbyScreen)
 	assert_true(app.ctx.profile.settings["start_login_done"])
-	app.show_title()
-	_title().tap()
-	assert_true(app.current is LobbyScreen, "다시 묻지 않는다")
 
 
 func test_google_login_goes_to_lobby() -> void:
 	_app()
-	_title().tap()
+	_open_login()
 	var link := _press_login("google")
 	assert_eq(link["op"], "link")
 	assert_true(_title().busy.is_showing(), "로그인 중")
@@ -99,7 +118,7 @@ func test_google_login_goes_to_lobby() -> void:
 
 func test_failure_stays_with_toast() -> void:
 	_app()
-	_title().tap()
+	_open_login()
 	var link := _press_login("google")
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "BAD_TOKEN"})
 	app.ctx.advance(0.016)
@@ -112,7 +131,7 @@ func test_failure_stays_with_toast() -> void:
 func test_cancel_stays_quietly() -> void:
 	_app()
 	(app.ctx.social as FakeSocialAuth).cancel = true
-	_title().tap()
+	_open_login()
 	_title().login_buttons[0].pressed.emit()
 	app.ctx.advance(0.016)
 	conns.back().push({"t": "auth_result", "id": _last()["id"], "ok": true, "nonce": "n1"})
@@ -123,7 +142,7 @@ func test_cancel_stays_quietly() -> void:
 
 func test_progress_guest_confirms_switch() -> void:
 	_app(true, true)
-	_title().tap()
+	_open_login()
 	var link := _press_login("apple")
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
 	app.ctx.advance(0.016)
@@ -142,7 +161,7 @@ func test_progress_guest_confirms_switch() -> void:
 
 func test_progress_guest_cancel_confirm_stays() -> void:
 	_app(true, true)
-	_title().tap()
+	_open_login()
 	var link := _press_login("apple")
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
 	app.ctx.advance(0.016)
@@ -161,7 +180,7 @@ func _logins() -> Array:
 
 func test_login_events_ok_fail_cancel_guest() -> void:
 	_app()
-	_title().tap()
+	_open_login()
 	var link := _press_login("google")
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "BAD_TOKEN"})
 	app.ctx.advance(0.016)
@@ -178,7 +197,7 @@ func test_login_events_ok_fail_cancel_guest() -> void:
 
 func test_login_event_ok_and_confirm_switch() -> void:
 	_app(true, true)
-	_title().tap()
+	_open_login()
 	var link := _press_login("apple")
 	conns.back().push({"t": "auth_result", "id": link["id"], "ok": false, "code": "LINKED_ELSEWHERE", "ticket": "tk"})
 	app.ctx.advance(0.016)

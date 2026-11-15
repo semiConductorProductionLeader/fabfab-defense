@@ -44,6 +44,9 @@ Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
 Version 1.0.7
+• Start right away with no login screen (have an account? tap Continue)
+• In the tutorial, enemies wait until you place your first unit
+• After wave 10 we suggest linking an account to keep your progress safe
 • If you lose without any units, we show you again how to summon and place them
 • Added app usage statistics (Google Analytics) — see the privacy policy
 • Minor improvements

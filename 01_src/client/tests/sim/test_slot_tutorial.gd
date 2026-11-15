@@ -139,17 +139,66 @@ func test_no_enemies_before_first_spin() -> void:
 	assert_eq(on.state.wave.elapsed, 0)
 	assert_eq(on.state.outcome, SimConst.Outcome.NONE)
 	_spin(on)
+	_pick(on, 0)
+	_place_first(on)
 	on.step_tick([])
-	assert_eq(on.state.wave.number, 1, "첫 슬롯 뒤 웨이브 시작")
+	assert_eq(on.state.wave.number, 1, "첫 슬롯 뒤 놓으면 웨이브 시작")
 	var off := _sim(false, false)
 	off.step_tick([])
 	assert_eq(off.state.wave.number, 1, "튜토리얼 아니면 바로")
+
+
+## 338 §1-1: 첫 슬롯을 돌려도 판에 유닛을 놓기 전에는 적·웨이브 시간이 멈춘다 (보관함에만 두면 지지 않는다)
+func test_no_enemies_until_first_unit_placed() -> void:
+	var on := _sim(true, false)
+	_spin(on)
+	_pick(on, 0)
+	for i in 3000:
+		on.step_tick([])
+	assert_eq(on.state.enemies.size(), 0, "보관함에만 있으면 적 없음")
+	assert_eq(on.state.wave.number, 0)
+	assert_eq(on.state.wave.elapsed, 0)
+	assert_eq(on.state.outcome, SimConst.Outcome.NONE)
+	var tile := _place_first(on)
+	for i in 200:
+		on.step_tick([])
+	assert_eq(on.state.wave.number, 1, "놓으면 웨이브 1")
+	assert_gt(on.state.enemies.size(), 0)
+	# 다시 모두 보관함으로 되돌리면 멈춘다: 웨이브 시간이 흐르지 않고 끝 판정도 없다
+	assert_true(PlacementSystem.unplace(on.state, on.state.players[0], tile))
+	var elapsed := on.state.wave.elapsed
+	on.state.counter_limit = 0  # 끝 판정이 돌면 바로 질 값
+	for i in 50:
+		on.step_tick([])
+	assert_eq(on.state.wave.elapsed, elapsed, "되돌리면 웨이브 시간 멈춤")
+	assert_eq(on.state.outcome, SimConst.Outcome.NONE, "멈춘 동안 지지 않는다")
+	# 튜토리얼이 아니면 놓지 않아도 그대로 흐른다
+	var off := _sim(false, false)
+	_spin(off)
+	_pick(off, 0)
+	for i in 200:
+		off.step_tick([])
+	assert_gt(off.state.enemies.size(), 0, "튜토리얼 아니면 놓지 않아도 적")
+
+
+## 보관함 첫 유닛을 내 구역 첫 빈 칸에 놓는다. 놓은 칸
+func _place_first(sim: Simulation) -> int:
+	var p := sim.state.players[0]
+	var tile: int = sim.defs.map.zone_tiles[0][0]
+	for i in p.bench.size():
+		if p.bench[i] != null:
+			assert_true(PlacementSystem.place(sim.state, sim.defs, p, i, tile))
+			return tile
+	fail_test("보관함에 유닛이 없다")
+	return -1
 
 
 ## 97 최종 리뷰 I-1: 동료가 첫 슬롯을 돌리기 전엔 동료 루프(1)에 적을 내지 않는다 (붙잡힌 동료 쪽에 적이 쌓여 지지 않게)
 func test_partner_loop_waits_for_partner_spin() -> void:
 	var sim := _sim(true, false)
 	_spin(sim)
+	_pick(sim, 0)
+	_place_first(sim)
 	for i in 300:
 		sim.step_tick([])
 	assert_gt(sim.state.enemies.size(), 0, "내 루프엔 적")

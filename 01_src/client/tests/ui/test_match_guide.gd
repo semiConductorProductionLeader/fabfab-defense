@@ -43,6 +43,17 @@ func test_pending_slot_ends_slot_step() -> void:
 	assert_true(g.take_done().has("slot"))
 
 
+## 338 §1-5: 고르기 창을 닫아 버려 보관함이 비었어도 고르지 않은 슬롯이 있으면 배치 안내가 보인다 (전: 아무 안내 없음)
+func test_place_shows_with_unpicked_slot() -> void:
+	for tut in [false, true]:
+		var g := MatchGuide.new(["slot"], tut)
+		st.players[0].pending_slot = ["silicon", "copper", "gold"] as Array[String]
+		assert_eq(_up(g), "place", "튜토리얼 %s" % tut)
+		assert_true(MatchGuide.needs_pick(st.players[0]))
+		st.players[0].pending_slot = [] as Array[String]
+		assert_false(MatchGuide.needs_pick(st.players[0]))
+
+
 func test_already_met_steps_are_skipped() -> void:
 	TestSim.put(sim, 0, "copper", sim.defs.map.zone_tiles[0][0])
 	var g := MatchGuide.new([])
