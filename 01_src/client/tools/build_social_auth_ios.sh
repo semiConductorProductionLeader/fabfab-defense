@@ -1,7 +1,7 @@
 #!/bin/bash
-# iOS 로그인·결제·스토어 평가 GDExtension을 다시 만든다 (구현사항 201 §3, 215 §4, 313 §4).
+# iOS 로그인·결제·스토어 평가·앱 이용 분석 GDExtension을 다시 만든다 (구현사항 201 §3, 215 §4, 313 §4, 341 §3).
 # 결과: addons/fab_social_auth_ios/bin/fab_social_auth.ios.template_{debug,release}.xcframework (저장소에 넣는다)
-#   각 xcframework = 우리 코드(로그인·결제·평가 .mm) + Swift(StoreKit 2·평가 창) + godot-cpp 를 합친 정적 라이브러리 하나 (iOS arm64 기기).
+#   각 xcframework = 우리 코드(로그인·결제·평가·분석 .mm) + Swift(StoreKit 2·평가 창) + godot-cpp 를 합친 정적 라이브러리 하나 (iOS arm64 기기).
 #   Swift 런타임은 앱이 링크한다 (Godot 내보내기 Xcode 프로젝트의 dummy.swift + Swift 오브젝트의 자동 링크).
 #      addons/fab_social_auth_ios/bin/fab_social_auth.macos.template_{debug,release}.framework
 #   macOS(universal)는 빈 확장이다 — 싱글톤을 등록하지 않는다. 편집기·테스트가 오류 없이 읽게 둔다.

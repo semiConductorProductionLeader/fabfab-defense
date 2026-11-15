@@ -187,3 +187,88 @@ func test_ios_preset_matches_android_debug() -> void:
 	assert_string_contains(ent, "<string>Default</string>")
 	assert_eq(cfg.get_value(o, "application/bundle_identifier"), cfg.get_value(_section("Android") + ".options", "package/unique_name"))
 	assert_eq(cfg.get_value(o, "application/app_store_team_id"), "DSA4DYT4R4")
+
+
+# ---- 341: iOS Firebase 분석 ----
+
+const ADMOB_IOS_CONFIG := "res://addons/admob/ios/bin/ads/poing_godot_admob_ads.gd"
+const ANALYTICS_EXPORT := "res://addons/fab_analytics/export_plugin.gd"
+
+
+## Poing 설정의 get_spm_packages() 목록 (EditorExportPlugin은 편집기 밖에서 만들 수 없어 글을 읽는다): return 뒤 배열 글을 값으로
+func _admob_ios_spm_packages() -> Array:
+	var src := FileAccess.get_file_as_string(ADMOB_IOS_CONFIG)
+	var at := src.find("func get_spm_packages()")
+	if at < 0:
+		return []
+	var kept := PackedStringArray()
+	for line in src.substr(src.find("return", at) + "return".length()).split("\n"):
+		if not line.strip_edges().begins_with("#"):
+			kept.append(line)
+	# 첫 [ 부터 짝이 맞는 ] 까지 (뒤에 함수가 더 생겨도)
+	var body := "\n".join(kept)
+	var start := body.find("[")
+	if start < 0:
+		return []
+	var depth := 0
+	for i in range(start, body.length()):
+		if body[i] == "[":
+			depth += 1
+		elif body[i] == "]":
+			depth -= 1
+			if depth == 0:
+				var v: Variant = str_to_var(body.substr(start, i - start + 1))
+				return v if v is Array else []
+	return []
+
+
+## 341 §2: Firebase iOS SDK는 AdMob 내보내기의 로컬 SPM 패키지에 얹는다 — Poing 애드온을 올리면 이 줄이 사라지니 지킨다
+func test_firebase_in_admob_spm_packages() -> void:
+	var pkgs := _admob_ios_spm_packages()
+	assert_gte(pkgs.size(), 3, "GoogleMobileAds·UMP·Firebase")
+	var fb: Array = pkgs.filter(func(p: Dictionary) -> bool: return str(p.get("url", "")).contains("firebase-ios-sdk"))
+	assert_eq(fb.size(), 1, "firebase-ios-sdk 한 줄")
+	if fb.is_empty():
+		return
+	assert_eq(fb[0]["url"], "https://github.com/firebase/firebase-ios-sdk.git")
+	assert_eq(fb[0]["version"], "13.2.0")
+	assert_eq(fb[0]["products"], ["FirebaseAnalyticsCore"], "IDFA 없는 Core만 (341 §9 판단 1)")
+	assert_string_contains(FileAccess.get_file_as_string(ADMOB_IOS_CONFIG), "# 팹팹 341:", "남의 애드온을 고친 자리 표시")
+	# 광고 패키지는 그대로
+	var urls: Array = pkgs.map(func(p: Dictionary) -> String: return str(p.get("url", "")))
+	assert_true(urls.has("https://github.com/googleads/swift-package-manager-google-mobile-ads.git"))
+	assert_true(urls.has("https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git"))
+
+
+## 341 §4: 설정 파일은 저장소에 있고 번들 ID가 iOS 프리셋과 같다. 내보내기는 그 파일과 프록시 끔 줄을 넣는다
+func test_firebase_ios_config_and_export() -> void:
+	var exp: GDScript = load(ANALYTICS_EXPORT)
+	var path: String = exp.IOS_CONFIG
+	assert_eq(path, "res://ios_plugins/firebase/GoogleService-Info.plist")
+	assert_true(FileAccess.file_exists(path), path)
+	var plist := FileAccess.get_file_as_string(path)
+	var re := RegEx.create_from_string("<key>BUNDLE_ID</key>\\s*<string>([^<]*)</string>")
+	var m := re.search(plist)
+	assert_not_null(m, "BUNDLE_ID")
+	if m != null:
+		assert_eq(m.get_string(1), "com.factoryjam.fabfabdefense")
+		assert_eq(m.get_string(1), cfg.get_value(_section("iOS") + ".options", "application/bundle_identifier"), "iOS 프리셋 번들 ID")
+	var line: String = exp.IOS_PLIST
+	assert_string_contains(line, "<key>FirebaseAppDelegateProxyEnabled</key>")
+	assert_string_contains(line, "<false/>", "앱 델리게이트 바꿔치기 끔 (341 §9 판단 4)")
+	# 안드로이드 쪽은 그대로 (337)
+	assert_eq(exp.AAR, "fab_analytics/bin/fab_analytics.aar")
+
+
+## 341 §3: iOS 확장이 안드로이드와 같은 이름의 싱글톤을 등록한다 (Analytics.for_platform이 그대로 고른다)
+func test_ios_extension_registers_analytics() -> void:
+	var scons := FileAccess.get_file_as_string("res://ios_plugins/social_auth/SConstruct")
+	assert_string_contains(scons, "\"src/fab_analytics.mm\"")
+	var entry := FileAccess.get_file_as_string("res://ios_plugins/social_auth/src/fab_social_auth.mm")
+	assert_string_contains(entry, "fab_analytics_register();")
+	assert_string_contains(entry, "fab_analytics_unregister();")
+	var src := FileAccess.get_file_as_string("res://ios_plugins/social_auth/src/fab_analytics.mm")
+	assert_string_contains(src, "register_singleton(\"%s\"" % Analytics.SINGLETON)
+	for m in ["D_METHOD(\"logEvent\"", "D_METHOD(\"isReady\")"]:
+		assert_string_contains(src, m)
+	assert_false(src.contains("#import <Firebase"), "헤더 없이 ObjC 런타임으로 (341 §9 판단 3)")

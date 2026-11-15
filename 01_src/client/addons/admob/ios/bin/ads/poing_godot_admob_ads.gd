@@ -278,5 +278,11 @@ func get_spm_packages() -> Array[Dictionary]:
 			"url": "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git",
 			"version": "3.1.0",
 			"products": ["GoogleUserMessagingPlatform"]
+		},
+		# 팹팹 341: Firebase 분석(IDFA 없는 Core)을 같은 로컬 SPM 패키지에 얹는다 — 애드온을 올릴 때 다시 넣는다 (테스트가 지킨다)
+		{
+			"url": "https://github.com/firebase/firebase-ios-sdk.git",
+			"version": "13.2.0",
+			"products": ["FirebaseAnalyticsCore"]
 		}
 	]

@@ -6,14 +6,17 @@
       "lines": {
         "ko": [
           "혼자 하기에서 지면, 마지막으로 잡은 보스 다음 웨이브부터 한 번 다시 도전할 수 있어요.",
+          {"os": "iOS", "text": "앱 이용 통계(Google 애널리틱스)를 더했어요. 자세한 내용은 개인정보처리방침에 있어요."},
           "자잘한 개선을 했어요."
         ],
         "en": [
           "If you lose in Solo, you can retry once from the wave after the last boss you beat.",
+          {"os": "iOS", "text": "Added app usage statistics (Google Analytics). See the privacy policy for details."},
           "Minor improvements."
         ],
         "ja": [
           "ソロで負けても、最後に倒したボスの次のウェーブから1回だけ再挑戦できます。",
+          {"os": "iOS", "text": "アプリの利用統計（Googleアナリティクス）を追加しました。詳しくはプライバシーポリシーをご覧ください。"},
           "細かな改善を行いました。"
         ]
       }

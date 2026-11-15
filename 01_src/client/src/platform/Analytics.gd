@@ -1,8 +1,9 @@
 class_name Analytics
 extends RefCounted
-## 앱 이용 분석 (구현사항 337 §3): 안드로이드 Firebase Analytics로 Google Ads가 첫 실행·행동으로 입찰하게.
-## 기본 구현 = 플러그인이 없는 빌드(에디터·iOS·에뮬레이터·테스트): 보내지 않고 최근 이벤트만 `sent`에 남긴다.
-## 진짜 = NativeAnalytics (싱글톤 FabAnalytics — 안드로이드 플러그인 §2). first_open은 SDK가 스스로 남긴다.
+## 앱 이용 분석 (구현사항 337 §3): Firebase Analytics로 Google Ads가 첫 실행·행동으로 입찰하게. iOS도 같은 이벤트 (341).
+## 기본 구현 = 싱글톤이 없는 빌드(에디터·에뮬레이터·테스트): 보내지 않고 최근 이벤트만 `sent`에 남긴다.
+## 진짜 = NativeAnalytics (싱글톤 FabAnalytics — 안드로이드 플러그인 337 §2, iOS 확장 341 §3. 이름·메서드가 같다).
+## first_open은 SDK가 스스로 남긴다.
 ## 262 Telemetry(서버 모드에서 우리 DB)와 따로다 — 서버와 상관없이 Google로 간다. 계정 id·재화는 보내지 않는다.
 
 const SINGLETON := "FabAnalytics"
@@ -58,7 +59,7 @@ static func _word(s: String, n: int) -> String:
 	return out.left(n)
 
 
-## 337 §3: 싱글톤 FabAnalytics가 있으면 진짜, 없으면 기본 (보내지 않음)
+## 337 §3: 싱글톤 FabAnalytics(안드로이드·iOS)가 있으면 진짜, 없으면 기본 (보내지 않음)
 static func for_platform() -> Analytics:
 	if Engine.has_singleton(SINGLETON):
 		return NativeAnalytics.new(Engine.get_singleton(SINGLETON))
