@@ -39,6 +39,7 @@ func target(live_wave: int) -> int:
 
 ## 녹화를 한 턴씩 돌린다. 목표가 있고 그림자 웨이브 < 목표이고 그림자 턴 < live_turn(진짜 판이 실행해 녹화에 들어간 턴)인 동안.
 ## 그림자 웨이브가 목표에 닿는 턴 경계에서 멈추고, 걸린 시간이 budget_usec를 넘으면 그 프레임은 그만둔다 (0이면 안 움직인다).
+## 예산이 있으면 적어도 한 턴은 돌린다 (시간은 한 턴 뒤부터 본다 — 339 §12).
 ## 진짜 판이 다음 보스를 깨면 목표가 올라 그 자리에서 이어 돈다. 돌린 턴 수를 돌려준다
 func step(recording: Recording, live_turn: int, live_wave: int, budget_usec: int) -> int:
 	var goal := target(live_wave)
@@ -47,7 +48,7 @@ func step(recording: Recording, live_turn: int, live_wave: int, budget_usec: int
 	var start := Time.get_ticks_usec()
 	var n := 0
 	while sim.state.wave.number < goal and turn < live_turn and sim.state.outcome == SimConst.Outcome.NONE:
-		if Time.get_ticks_usec() - start >= budget_usec:
+		if n > 0 and Time.get_ticks_usec() - start >= budget_usec:
 			break
 		LockstepDriver.execute_turn(sim, recording.commands_for(turn), _ev)
 		for e in _ev:
