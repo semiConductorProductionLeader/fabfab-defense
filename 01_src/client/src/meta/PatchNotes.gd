@@ -18,9 +18,16 @@ static func latest_version() -> String:
 	return str(n[0]["version"]) if not n.is_empty() else ""
 
 
-static func lines(note: Dictionary, locale: String) -> Array:
+## 그 언어의 줄 (글자). {"os", "text"} 줄은 os가 같을 때만 (338 §5 — 기본은 지금 OS)
+static func lines(note: Dictionary, locale: String, os: String = OS.get_name()) -> Array:
 	var l: Dictionary = note.get("lines", {})
 	for k in [locale, locale.substr(0, 2), "en", "ko"]:
 		if l.get(k) is Array and not l[k].is_empty():
-			return l[k]
+			var out := []
+			for s: Variant in l[k]:
+				if s is String:
+					out.append(s)
+				elif s is Dictionary and str(s.get("os", "")) == os:
+					out.append(str(s.get("text", "")))
+			return out
 	return []

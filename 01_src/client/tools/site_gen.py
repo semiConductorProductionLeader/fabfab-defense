@@ -102,7 +102,7 @@ def validate(d):
     for n in d["notes"]:
         for l in LANGS:
             lines = n["lines"].get(l) or []
-            if not lines or any(not s.strip() for s in lines):
+            if not lines or any(not str(s.get("text", "") if isinstance(s, dict) else s).strip() for s in lines):
                 raise GenError("patch_notes.json %s: lines.%s 비어 있음" % (n["version"], l))
     for l in LANGS:
         if set(site[l]) != set(site["ko"]):
@@ -282,6 +282,18 @@ def skill_desc_text(s, csv_s, lang):
 
 # ---------- HTML 조각 ----------
 
+# 패치노트 OS 줄 표시 (338 §5): {"os", "text"} 줄은 사이트에서 글자 + 이 표시
+OS_LABEL = {"Android": {"ko": "안드로이드", "en": "Android", "ja": "Android"}, "iOS": {"ko": "iOS", "en": "iOS", "ja": "iOS"}}
+
+
+def line_text(line, lang):
+    """패치노트 한 줄의 글자. OS 줄이면 끝에 (OS)"""
+    if isinstance(line, dict):
+        os_name = str(line.get("os", ""))
+        return "%s (%s)" % (line.get("text", ""), OS_LABEL.get(os_name, {}).get(lang, os_name))
+    return line
+
+
 def esc(s):
     return html.escape(str(s), quote=True)
 
@@ -424,7 +436,7 @@ def page_updates(lang, d):
     for n in d["notes"]:
         out += '  <article class="note" id="v%s">\n    <h2>%s</h2>\n    <ul>\n' % (esc(n["version"]), esc(fmt(d["csv"]["PATCH_HEADER"][lang], {"v": n["version"], "date": n["date"]})))
         for line in n["lines"][lang]:
-            out += '      <li>%s</li>\n' % esc(line)
+            out += '      <li>%s</li>\n' % esc(line_text(line, lang))
         out += '    </ul>\n  </article>\n'
     return out + footer(lang, site, root)
 

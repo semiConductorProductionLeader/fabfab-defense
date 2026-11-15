@@ -121,6 +121,19 @@ func test_patch_notes_file() -> void:
 			assert_eq(n["lines"][loc].size(), k, "%s %s" % [n["version"], loc])
 
 
+## 338 §5: {"os", "text"} 줄은 그 OS에서만, 글자 줄은 모든 OS
+func test_patch_note_os_lines() -> void:
+	var note := {"lines": {"ko": ["모두", {"os": "Android", "text": "안드로이드만"}], "en": ["All", {"os": "Android", "text": "Android only"}]}}
+	assert_eq(PatchNotes.lines(note, "ko", "Android"), ["모두", "안드로이드만"])
+	assert_eq(PatchNotes.lines(note, "ko", "iOS"), ["모두"])
+	assert_eq(PatchNotes.lines(note, "en_US", "iOS"), ["All"])
+	# 실제 1.0.7: 애널리틱스 줄은 안드로이드만
+	var n107: Dictionary = PatchNotes.all().filter(func(n: Dictionary) -> bool: return n["version"] == "1.0.7")[0]
+	assert_eq(PatchNotes.lines(n107, "ko", "Android").size(), PatchNotes.lines(n107, "ko", "iOS").size() + 1)
+	for s: String in PatchNotes.lines(n107, "ja", "iOS"):
+		assert_false("Google" in s, "iOS에 애널리틱스 줄 없음")
+
+
 ## 패치노트는 판 데이터 해시에 들지 않는다 (179 §1)
 func test_not_in_data_hash_files() -> void:
 	assert_false(DataFiles.FILES.values().has("patch_notes.json"))

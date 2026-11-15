@@ -141,8 +141,18 @@ class SiteGenTest(unittest.TestCase):
             for n in self.d["notes"]:
                 self.assertIn('id="v%s"' % n["version"], h)
                 for line in n["lines"][lang]:
-                    self.assertIn(site_gen.esc(line), h)
+                    self.assertIn(site_gen.esc(site_gen.line_text(line, lang)), h)
             self.assertIn(site_gen.fmt(self.d["csv"]["PATCH_HEADER"][lang], {"v": self.d["notes"][0]["version"], "date": self.d["notes"][0]["date"]}), h)
+
+    def test_os_line_shows_text_with_os(self):
+        # 338 §5: {"os", "text"} 줄은 사이트에 글자 + OS 표시
+        self.assertEqual(site_gen.line_text({"os": "Android", "text": "통계"}, "ko"), "통계 (안드로이드)")
+        self.assertEqual(site_gen.line_text({"os": "Android", "text": "Stats"}, "en"), "Stats (Android)")
+        self.assertEqual(site_gen.line_text("줄", "ko"), "줄")
+        d = copy.deepcopy(self.d)
+        d["notes"][0]["lines"]["ko"][0] = {"os": "Android", "text": " "}
+        with self.assertRaises(site_gen.GenError):
+            site_gen.validate(d)
 
     def test_fail_when_a_language_is_empty(self):
         d = copy.deepcopy(self.d)

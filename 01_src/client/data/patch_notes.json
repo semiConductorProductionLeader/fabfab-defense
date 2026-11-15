@@ -8,21 +8,21 @@
           "처음 시작할 때 로그인 화면 없이 바로 시작해요. 계정이 있으면 '이어하기'를 눌러요.",
           "튜토리얼에서 유닛을 놓기 전에는 적이 나오지 않아요.",
           "10웨이브를 넘기면 계정 연결을 안내해요. 앱을 다시 깔아도 진행이 이어져요.",
-          "앱 이용 통계(Google 애널리틱스)를 더했어요. 자세한 내용은 개인정보처리방침에 있어요.",
+          {"os": "Android", "text": "앱 이용 통계(Google 애널리틱스)를 더했어요. 자세한 내용은 개인정보처리방침에 있어요."},
           "자잘한 개선을 했어요."
         ],
         "en": [
           "Start right away with no login screen. Have an account? Tap Continue.",
           "In the tutorial, enemies wait until you place your first unit.",
           "After wave 10 we suggest linking an account so your progress carries over.",
-          "Added app usage statistics (Google Analytics). See the privacy policy for details.",
+          {"os": "Android", "text": "Added app usage statistics (Google Analytics). See the privacy policy for details."},
           "Minor improvements."
         ],
         "ja": [
           "ログイン画面なしですぐに始められます。アカウントをお持ちの方は「こちら」から。",
           "チュートリアルでは最初のユニットを置くまで敵が出ません。",
           "ウェーブ10を超えるとアカウント連携をご案内します。再インストールしても続きから遊べます。",
-          "アプリの利用統計（Googleアナリティクス）を追加しました。詳しくはプライバシーポリシーをご覧ください。",
+          {"os": "Android", "text": "アプリの利用統計（Googleアナリティクス）を追加しました。詳しくはプライバシーポリシーをご覧ください。"},
           "細かな改善を行いました。"
         ]
       }
