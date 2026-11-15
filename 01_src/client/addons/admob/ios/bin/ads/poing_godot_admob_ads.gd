@@ -279,10 +279,9 @@ func get_spm_packages() -> Array[Dictionary]:
 			"version": "3.1.0",
 			"products": ["GoogleUserMessagingPlatform"]
 		},
-		# 팹팹 341: Firebase 분석(IDFA 없는 Core)을 같은 로컬 SPM 패키지에 얹는다 — 애드온을 올릴 때 다시 넣는다 (테스트가 지킨다)
-		{
-			"url": "https://github.com/firebase/firebase-ios-sdk.git",
-			"version": "13.2.0",
-			"products": ["FirebaseAnalyticsCore"]
-		}
+		# 팹팹 341: Firebase 분석(IDFA 없는 Core)을 이 로컬 SPM 패키지에 얹는 자리 — 지금은 보류 (341 §12).
+		# 다시 켤 때: addons/fab_analytics/export_plugin.gd의 IOS_FIREBASE = true와 함께 아래 네 줄의 #을 지운다 (테스트가 둘을 맞춘다)
+		# {
+		# 	"url": "https://github.com/firebase/firebase-ios-sdk.git", "version": "13.2.0", "products": ["FirebaseAnalyticsCore"]
+		# },
 	]

@@ -7,6 +7,8 @@ extends EditorPlugin
 ## SDK(FirebaseAnalyticsCore)는 AdMob 내보내기의 SPM 패키지에 들어 있고(341 §2), 싱글톤은 fab_social_auth 확장에 있다(§3)
 
 const AAR := "fab_analytics/bin/fab_analytics.aar"
+## iOS Firebase를 앱에 넣나 (341 §12: 2026-11-15 보류 — App Store 라벨·기기 확인 전). 켤 때는 AdMob SPM 목록의 firebase 줄도 함께
+const IOS_FIREBASE := false
 ## iOS Firebase 설정 (저장소에 넣는다 — 앱 번들에 그대로 들어가는 공개 설정, 341 §9 판단 5)
 const IOS_CONFIG := "res://ios_plugins/firebase/GoogleService-Info.plist"
 ## Firebase가 UIApplicationDelegate를 바꿔치기하지 않게 (로그인 URL 처리와 겹치지 않게, 341 §9 판단 4)
@@ -65,7 +67,7 @@ class IOSExport extends EditorExportPlugin:
 
 	## 설정 파일이 없으면 아무것도 넣지 않는다 (싱글톤은 plist가 없으면 쉰다)
 	func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
-		if not features.has("ios"):
+		if not features.has("ios") or not IOS_FIREBASE:
 			return
 		if not FileAccess.file_exists(IOS_CONFIG):
 			push_warning("FabAnalytics: %s 없음 — iOS는 Firebase 없이 내보낸다 (341 §4)" % IOS_CONFIG)

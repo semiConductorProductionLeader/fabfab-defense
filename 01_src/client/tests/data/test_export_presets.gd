@@ -222,17 +222,16 @@ func _admob_ios_spm_packages() -> Array:
 	return []
 
 
-## 341 §2: Firebase iOS SDK는 AdMob 내보내기의 로컬 SPM 패키지에 얹는다 — Poing 애드온을 올리면 이 줄이 사라지니 지킨다
-func test_firebase_in_admob_spm_packages() -> void:
+## 341 §2·§12: Firebase iOS SDK 줄은 IOS_FIREBASE 스위치와 같이 간다 (지금 보류 → 목록에 없음). 표시 주석은 남는다
+func test_firebase_in_admob_spm_packages_follows_switch() -> void:
+	var exp: GDScript = load(ANALYTICS_EXPORT)
+	var on: bool = exp.IOS_FIREBASE
 	var pkgs := _admob_ios_spm_packages()
-	assert_gte(pkgs.size(), 3, "GoogleMobileAds·UMP·Firebase")
 	var fb: Array = pkgs.filter(func(p: Dictionary) -> bool: return str(p.get("url", "")).contains("firebase-ios-sdk"))
-	assert_eq(fb.size(), 1, "firebase-ios-sdk 한 줄")
-	if fb.is_empty():
-		return
-	assert_eq(fb[0]["url"], "https://github.com/firebase/firebase-ios-sdk.git")
-	assert_eq(fb[0]["version"], "13.2.0")
-	assert_eq(fb[0]["products"], ["FirebaseAnalyticsCore"], "IDFA 없는 Core만 (341 §9 판단 1)")
+	assert_eq(fb.size(), 1 if on else 0, "firebase-ios-sdk 줄 = IOS_FIREBASE")
+	if on and fb.size() == 1:
+		assert_eq(fb[0]["version"], "13.2.0")
+		assert_eq(fb[0]["products"], ["FirebaseAnalyticsCore"], "IDFA 없는 Core만 (341 §9 판단 1)")
 	assert_string_contains(FileAccess.get_file_as_string(ADMOB_IOS_CONFIG), "# 팹팹 341:", "남의 애드온을 고친 자리 표시")
 	# 광고 패키지는 그대로
 	var urls: Array = pkgs.map(func(p: Dictionary) -> String: return str(p.get("url", "")))

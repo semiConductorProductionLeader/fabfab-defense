@@ -132,13 +132,12 @@ func test_patch_note_os_lines() -> void:
 	assert_eq(PatchNotes.lines(n107, "ko", "Android").size(), PatchNotes.lines(n107, "ko", "iOS").size() + 1)
 	for s: String in PatchNotes.lines(n107, "ja", "iOS"):
 		assert_false("Google" in s, "iOS에 애널리틱스 줄 없음")
-	# 341 §8: 1.0.8에서 iOS에도 — 같은 줄이 iOS만 (안드로이드는 1.0.7에서 봤다)
+	# 341 §12: iOS Firebase 보류 — 1.0.8에도 iOS 애널리틱스 줄 없음
 	var n108: Dictionary = PatchNotes.all().filter(func(n: Dictionary) -> bool: return n["version"] == "1.0.8")[0]
 	for loc in ["ko", "en", "ja"]:
-		var ios: Array = PatchNotes.lines(n108, loc, "iOS")
-		assert_eq(ios.size(), PatchNotes.lines(n108, loc, "Android").size() + 1, loc)
-		assert_true(PatchNotes.lines(n107, loc, "Android").has(ios[ios.size() - 2]), "%s: 1.0.7 안드로이드 줄과 같은 글" % loc)
-		assert_eq(ios[ios.size() - 1], PatchNotes.lines(n108, loc, "Android")[-1], "%s: 자잘한 개선 줄이 끝" % loc)
+		assert_eq(PatchNotes.lines(n108, loc, "iOS"), PatchNotes.lines(n108, loc, "Android"), loc)
+		for s: String in PatchNotes.lines(n108, loc, "iOS"):
+			assert_false("Google" in s, "%s: iOS에 애널리틱스 줄 없음" % loc)
 
 
 ## 패치노트는 판 데이터 해시에 들지 않는다 (179 §1)
