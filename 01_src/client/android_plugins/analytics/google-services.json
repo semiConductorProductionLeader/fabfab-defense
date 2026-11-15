@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "886303040048",
+    "project_id": "fabfab-defense",
+    "storage_bucket": "fabfab-defense.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:886303040048:android:5beba32b8fbb8505b143f5",
+        "android_client_info": {
+          "package_name": "com.factoryjam.fabfabdefense"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "886303040048-38pmcu4e5rt15jo57tqli2csub9r05em.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5Np1vn_vSX6VmqaYOGys_9b0_pBNMNsk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "886303040048-38pmcu4e5rt15jo57tqli2csub9r05em.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "886303040048-cc777323h7ni9n71q4v9soubpl19v04r.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.factoryjam.fabfabdefense"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
