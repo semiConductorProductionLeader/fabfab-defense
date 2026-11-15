@@ -538,13 +538,18 @@ public final class JdbcAccountStore implements AccountStore {
                     d.account(), d.won(), d.won(), d.wave(), d.won(), d.wave(), d.achievedAt()) > 0) {
                 return true;
             }
+            if (dailyScore(d.day(), d.account()) != null) {
+                return false; // 줄이 있고 이 기록이 앞서지 않는다 — INSERT로 키 충돌 로그를 내지 않는다
+            }
+            // 지운 계정에는 넣지 않는다 (재생 확인과 계정 삭제가 겹칠 때, 다른 INSERT와 같다)
             int n = insertOnce(() -> jdbc.update("INSERT INTO daily_scores (day_no, account_id, won, wave, achieved_at, "
-                    + "match_id, nick_a, nick_n, nick_num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", d.day(), d.account(),
-                    d.won(), d.wave(), d.achievedAt(), d.matchId(), d.nickA(), d.nickN(), d.nickNum()));
+                    + "match_id, nick_a, nick_n, nick_num) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?" + NOT_DELETED, d.day(),
+                    d.account(), d.won(), d.wave(), d.achievedAt(), d.matchId(), d.nickA(), d.nickN(), d.nickNum(),
+                    d.account()));
             if (n == 1) {
                 return true;
             }
-            if (n == -1 && dailyScore(d.day(), d.account()) != null && i == 0) {
+            if (n == -1 && i == 0) {
                 continue; // 다른 노드가 그사이 넣었다 — 한 번 더 비교
             }
             return false;

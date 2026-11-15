@@ -792,7 +792,10 @@ public final class Economy {
             long day = Long.parseLong(dd);
             long[] nk = {-1, 0, 0};
             AccountStore.StoredProfile sp = store.loadProfile(a.account());
-            if (sp != null) {
+            if (sp == null) {
+                return; // 그사이 지운 계정 — 순위에 넣지 않는다
+            }
+            {
                 ProfileDoc p = ProfileDoc.fromJson(JSON.readTree(sp.data()));
                 if (p.hasNickname()) {
                     nk = new long[] {p.nickA, p.nickN, p.nickNum};

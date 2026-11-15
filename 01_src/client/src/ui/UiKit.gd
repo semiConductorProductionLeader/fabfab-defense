@@ -136,6 +136,21 @@ static func button(parent: Node, pos: Vector2, size: Vector2, text: String = "",
 	return b
 
 
+## 젤리 버튼의 스킨은 그대로 두고 내용 오른쪽 여백만 right만큼 넓힌다: 아이콘·글자가 왼쪽 칸 가운데에 오고
+## 오른쪽에 작은 알약(상태·값)을 둘 자리가 생긴다 (340 §6). 테마 트리 밖에서 만든 버튼도 되게
+## 테마 스타일 대신 같은 스킨을 새로 만든다 (UiTheme._button_styles와 같은 꼴, 눌림은 UiButton이 normal에서 만든다)
+static func reserve_right(b: Button, variation: String, right: float) -> void:
+	var kit: String = UiTheme.BUTTON_KITS[variation]
+	var fallback: Color = UiTheme.BUTTON_FALLBACK[variation]
+	var normal := UiTheme.kit_box(kit, fallback)
+	normal.content_margin_right += right
+	var hover := UiTheme.kit_box(kit, fallback)
+	hover.content_margin_right += right
+	b.add_theme_stylebox_override(&"normal", normal)
+	b.add_theme_stylebox_override(&"hover", hover)
+	b.add_theme_stylebox_override(&"disabled", UiTheme._shifted(UiTheme.kit_box("btn_off", UiTheme.DISABLED), normal))
+
+
 ## 아이콘만 있는 버튼 (55 §4)
 static func icon_button(parent: Node, pos: Vector2, size: Vector2, icon_name: String, variation: StringName = &"") -> Button:
 	return button(parent, pos, size, "", 36, icon_name, variation, UiButton.ICON_ONLY)

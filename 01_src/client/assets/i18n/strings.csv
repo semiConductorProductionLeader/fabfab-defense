@@ -478,3 +478,48 @@ RETRY_RESULT,결과 보기,See results,結果を見る
 RETRY_REWINDING,되감는 중…,Rewinding…,巻き戻し中…
 RETRY_BANNER,{n}웨이브부터 다시 도전!,Retry from wave {n}!,ウェーブ{n}から再挑戦！
 RETRY_AD_FAILED,광고를 불러오지 못해 그냥 다시 도전해요,Couldn't load an ad — retrying anyway,広告を読み込めなかったので、そのまま再挑戦します
+DAILY_TITLE,오늘의 도전,Daily Challenge,デイリーチャレンジ
+DAILY_FREE_RUN,무료 1회,1 free run,無料1回
+DAILY_STATUS,{w}웨이브 · {r}위,Wave {w} · #{r},ウェーブ{w} · {r}位
+DAILY_STATUS_PENDING,확인 중…,Checking…,確認中…
+DAILY_DATE,{m}월 {d}일,{m}/{d},{m}月{d}日
+DAILY_TIME_LEFT,남은 시간 {t},{t} left,残り {t}
+DAILY_GOOD,좋은 규칙,Bonus,ボーナス
+DAILY_BAD,나쁜 규칙,Handicap,ハンデ
+DAILY_LEVELS,모두 같은 레벨,Fixed levels for all,全員同じレベル
+DAILY_LEVELS_DESC,내 강화·설비는 쓰지 않아요,Your upgrades and facilities don't apply,自分の強化・設備は使いません
+DAILY_ME,내 최고 {w}웨이브 · {r}위 / {p}명,My best: Wave {w} · #{r} of {p},自己ベスト ウェーブ{w} · {p}人中{r}位
+DAILY_ME_NONE,아직 기록이 없어요,No record yet,まだ記録がありません
+DAILY_PENDING,기록 확인 중…,Checking your record…,記録を確認中…
+DAILY_BOARD_EMPTY,아직 기록이 없어요. 첫 기록을 세워 봐요!,No records yet. Be the first!,まだ記録がありません。最初の記録を作ろう！
+DAILY_WAVE,{w}웨이브,Wave {w},ウェーブ{w}
+DAILY_NO_NICK,이름 없음,No name,名前なし
+DAILY_GO,도전!,Challenge!,挑戦！
+DAILY_LOADING,불러오는 중…,Loading…,読み込み中…
+DAILY_LOAD_FAILED,오늘의 도전을 불러오지 못했어요,Couldn't load the Daily Challenge,デイリーチャレンジを読み込めませんでした
+DAILY_LOCKED,튜토리얼을 마치면 오늘의 도전을 할 수 있어요,Finish the tutorial to unlock the Daily Challenge,チュートリアルを終えるとデイリーチャレンジに挑戦できます
+DAILY_BANNER,오늘의 도전!,Daily Challenge!,デイリーチャレンジ！
+DAILY_RESULT_LINE,오늘의 도전 · {w}웨이브,Daily Challenge · Wave {w},デイリーチャレンジ · ウェーブ{w}
+DAILY_BEST,최고 기록!,New best!,自己ベスト！
+DAILY_RULES_LINE,"오늘의 규칙: {good}, {bad}","Today's rules: {good}, {bad}",今日のルール：{good}、{bad}
+DAILY_RANK_HINT,순위는 오늘의 도전 창에서 확인해요,See your rank in the Daily Challenge window,順位はデイリーチャレンジ画面で確認できます
+DAILY_MOD_RICH_START,부자 출발,Rich Start,リッチスタート
+DAILY_MOD_RICH_START_DESC,시작 코인 ×3,Starting coins ×3,開始コイン×3
+DAILY_MOD_CHEAP_SLOTS,싼 슬롯,Cheap Slots,お得スロット
+DAILY_MOD_CHEAP_SLOTS_DESC,슬롯 값이 절반만 올라요,Slot price rises half as fast,スロット代の上がり幅が半分
+DAILY_MOD_FAT_BOUNTY,두둑한 보상,Big Bounty,ごほうびアップ
+DAILY_MOD_FAT_BOUNTY_DESC,처치 코인 +50%,Kill coins +50%,撃破コイン+50%
+DAILY_MOD_LUCKY_SLOTS,행운 슬롯,Lucky Slots,ラッキースロット
+DAILY_MOD_LUCKY_SLOTS_DESC,슬롯에서 언커먼 25% → 50%,Uncommons from slots 25% → 50%,スロットのアンコモン 25%→50%
+DAILY_MOD_TOUGH_ENEMIES,단단한 적,Tough Enemies,タフな敵
+DAILY_MOD_TOUGH_ENEMIES_DESC,적 체력 +25%,Enemy HP +25%,敵のHP+25%
+DAILY_MOD_PRICEY_SLOTS,비싼 슬롯,Pricey Slots,高いスロット
+DAILY_MOD_PRICEY_SLOTS_DESC,슬롯 값이 1.5배 빨리 올라요,Slot price rises 1.5× as fast,スロット代の上がり幅が1.5倍
+DAILY_MOD_THIN_BOUNTY,짠 보상,Thin Bounty,ごほうびダウン
+DAILY_MOD_THIN_BOUNTY_DESC,처치 코인 -25%,Kill coins -25%,撃破コイン-25%
+DAILY_MOD_SHORT_FUSE,짧은 보스 시간,Short Fuse,短いボス時間
+DAILY_MOD_SHORT_FUSE_DESC,보스 제한 시간 -30초,Boss time limit -30s,ボス制限時間-30秒
+DAILY_MOD_TIGHT_COUNTER,좁은 카운터,Tight Counter,せまいカウンター
+DAILY_MOD_TIGHT_COUNTER_DESC,카운터 한도 -30,Counter limit -30,カウンター上限-30
+DAILY_MOD_FAST_WAVES,빠른 웨이브,Fast Waves,速いウェーブ
+DAILY_MOD_FAST_WAVES_DESC,웨이브 시간 60초 → 40초,Wave time 60s → 40s,ウェーブ時間 60秒→40秒

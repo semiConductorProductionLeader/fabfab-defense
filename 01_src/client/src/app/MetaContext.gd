@@ -107,6 +107,8 @@ var _refresh_req := {}
 var mails: Array = []
 ## 마지막으로 받은 오늘의 도전 정보 (342 §2-5 daily_info 답, 정수로). 없으면 {}
 var daily := {}
+## 이 앱에서 끝낸 오늘의 도전 판 중 가장 좋은 기록 {day, won, wave} (note_daily_result). 순위표의 내 줄은 재생 확인 뒤라 늦다
+var daily_played := {}
 ## 기기 로그인 창 (181 §5)
 var social: SocialAuth = SocialAuth.new()
 ## 이 계정에 연결된 제공자 ("google", "apple")
@@ -738,6 +740,10 @@ func switch_account(ticket: String, cb: Callable) -> void:
 			refresh_profile()
 			refresh_mail()
 			refresh_account()
+			# 오늘의 도전 내 기록·무료 판은 계정 것 (340): 비우면 로비가 다시 묻는다
+			daily = {}
+			daily_played = {}
+			daily_changed.emit()
 		else:
 			_note_failure(m)
 		cb.call(ok))
@@ -832,6 +838,9 @@ func _reset_to_new_guest() -> void:
 	profile.rev = 0
 	linked = []
 	mails = []
+	daily = {}  # 오늘의 도전 내 기록·무료 판도 계정 것 (340)
+	daily_played = {}
+	daily_changed.emit()
 	resume.clear()
 	telemetry.clear()  # 지운·나간 계정의 기록이 새 게스트로 가지 않게 (262 §3-1)
 	if not store.save_profile(profile):
@@ -1023,15 +1032,19 @@ func daily_unlocked() -> bool:
 ## 오늘의 도전 보기 (342 §2-5). 서버가 있어야 한다 (없으면 OFFLINE). 받으면 daily에 두고 daily_changed.
 ## res = {day, ends_at_ms, modifiers, levels_by_grade, free_left, unlocked, me: {won, wave, rank} | null, pending, players,
 ## top: [{rank, nick: {a, n, num} | null (Nickname.full_text), won, wave, me?}]}
-func daily_info(cb: Callable = Callable()) -> void:
+## quiet: 닿지 않아도 request_failed(로비 "서버에 닿지 않음" 토스트)를 내지 않는다 — 로비가 뒤에서 묻는 것 (342 §6-1 "조용히")
+func daily_info(cb: Callable = Callable(), quiet := false) -> void:
 	if server == null:
 		_reply(cb, false, {"code": "OFFLINE"})
 		return
-	_request("daily_info", {}, func(ok: bool, m: Dictionary) -> void:
+	server.request("daily_info", {}, func(ok: bool, m: Dictionary) -> void:
+		if not ok and not quiet:
+			_note_failure(m)
+		var d: Dictionary = ServerProtocol.ints(m)
 		if ok:
-			daily = m
+			daily = d
 			daily_changed.emit()
-		_reply(cb, ok, m))
+		_reply(cb, ok, d))
 
 
 ## 오늘의 도전 판 설정 (342 §2-2). 서버만 (없으면 OFFLINE). 하루 첫 판은 무료, 그 뒤 웨이퍼 (NO_WAFERS).
@@ -1048,6 +1061,46 @@ func start_daily(cb: Callable) -> void:
 		var d: Dictionary = ServerProtocol.ints(m)
 		_reply(cb, true, {"match_id": str(d.get("match_id", "")), "config": ServerProtocol.config_from(d["config"]),
 			"day": int(d.get("day", -1)), "modifiers": d.get("modifiers", []), "free": d.get("free") == true}))
+
+
+## 전투 탭 "오늘의 도전" 버튼을 보이나 (340 §6): 서버에 붙었고 열린 계정
+func daily_visible() -> bool:
+	return is_server() and daily_unlocked()
+
+
+## 오늘 무료 판이 남았나 (342 §3-5): 마지막 daily_info의 날짜 번호(서버 값)와 프로필의 무료 판 날.
+## daily_start 답의 프로필이 무료 판 날을 바꾸므로 다시 묻지 않아도 맞다. 정보가 없으면 false
+func daily_free_left() -> bool:
+	return daily.has("day") and profile.daily_free_day != int(daily["day"])
+
+
+## 그날 알던 가장 좋은 내 기록 {won, wave} (없으면 {}): 순위표의 내 줄(재생 확인 뒤)과 이 앱에서 끝낸 판 중 좋은 것
+func daily_best(p_day: int) -> Dictionary:
+	var best := {}
+	var me: Variant = daily.get("me") if int(daily.get("day", -1)) == p_day else null
+	if me is Dictionary:
+		best = {"won": me.get("won") == true, "wave": int(me.get("wave", 0))}
+	if int(daily_played.get("day", -1)) == p_day and daily_beats(daily_played["won"], daily_played["wave"], best):
+		best = {"won": daily_played["won"], "wave": daily_played["wave"]}
+	return best
+
+
+## 오늘의 도전 판이 끝났다 (340 §6 결과 창 "최고 기록!"): 그날 알던 가장 좋은 기록보다 좋으면 true. 이 앱의 기록을 고친다
+func note_daily_result(p_day: int, won: bool, wave: int) -> bool:
+	var better := daily_beats(won, wave, daily_best(p_day))
+	if better:
+		daily_played = {"day": p_day, "won": won, "wave": wave}
+	return better
+
+
+## 순위 기준 (340 §5): 이김이 먼저, 그다음 닿은 웨이브. best가 비면 늘 참
+static func daily_beats(won: bool, wave: int, best: Dictionary) -> bool:
+	if best.is_empty():
+		return true
+	var bw: bool = best.get("won", false)
+	if won != bw:
+		return won
+	return wave > int(best.get("wave", 0))
 
 
 ## 서버 없이 가짜 협동(랜덤·친구)을 열 때 웨이퍼를 쓴다 (119 §4). 서버가 있으면 서버가 매칭 성립 때 쓰므로 참

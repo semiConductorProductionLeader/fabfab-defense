@@ -380,6 +380,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 	ctx.telemetry.screen("lobby")
 	ctx.refresh_profile()
 	ctx.refresh_mail()
+	l.query_daily()  # 오늘의 도전 버튼 글자 (342 §6-1)
 	ctx.lobby_ready() # 시작 때 찾은 끝나지 않은 결제를 서버로 (215 §3-2)
 	l.offer_resume()
 	l.retry_tutorial_claim()
@@ -514,6 +515,10 @@ func _on_solo_ready(ok: bool, res: Dictionary, daily := false) -> void:
 		if res.get("code") == "UPDATE_REQUIRED":
 			if not ctx.app_update.require(ctx.os_name):
 				l.toast.show_text(tr("UPDATE_REQUIRED"), 4.0)  # 받을 새 버전을 모른다 (에디터·정책 없음): 예전 안내
+			return
+		# 오늘의 도전이 아직 열리지 않은 계정 (342 §3-2 DENIED): 버튼을 열린 계정에만 보이지만 프로필이 늦은 때
+		if daily and res.get("code") == "DENIED":
+			l.toast.show_text(tr("DAILY_LOCKED"))
 			return
 		l.toast.show_text(tr("SERVER_UNREACHABLE"))
 		return

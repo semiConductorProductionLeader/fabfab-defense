@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.9",
+      "date": "2026-11-15",
+      "lines": {
+        "ko": [
+          "오늘의 도전이 열렸어요! 매일 바뀌는 규칙으로 모두 같은 조건에서 겨루고, 순위표에서 내 자리를 확인해요. 하루 한 번은 무료예요.",
+          "자잘한 개선을 했어요."
+        ],
+        "en": [
+          "Daily Challenge is here! Everyone plays the same rules that change every day — check your spot on the leaderboard. Your first run each day is free.",
+          "Minor improvements."
+        ],
+        "ja": [
+          "デイリーチャレンジ登場！毎日変わるルールで全員同じ条件で競い、ランキングで自分の順位をチェックしよう。1日1回は無料です。",
+          "細かな改善を行いました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.8",
       "date": "2026-11-15",
       "lines": {

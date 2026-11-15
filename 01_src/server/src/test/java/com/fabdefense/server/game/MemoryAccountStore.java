@@ -436,7 +436,7 @@ public class MemoryAccountStore implements AccountStore {
     public synchronized boolean putDailyScore(DailyScore d) {
         String k = d.day() + "/" + d.account();
         DailyScore old = dailyScores.get(k);
-        if (old != null && !d.beats(old)) {
+        if (deleted.contains(d.account()) || old != null && !d.beats(old)) {
             return false;
         }
         dailyScores.put(k, d);

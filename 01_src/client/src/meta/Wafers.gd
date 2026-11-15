@@ -58,6 +58,11 @@ static func next_in(p: Profile, meta: MetaDefs, now: int) -> int:
 	return q.wafer_at + int(_w(meta)["regen_sec"]) - maxi(now, q.wafer_at)
 
 
+## 한 판 값 (오늘의 도전 "도전!" 버튼의 웨이퍼 수, 340 §4)
+static func cost(meta: MetaDefs) -> int:
+	return int(_w(meta)["cost"])
+
+
 static func can_play(p: Profile, meta: MetaDefs, now: int) -> bool:
 	return count(p, meta, now) >= int(_w(meta)["cost"])
 

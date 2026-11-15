@@ -3,6 +3,8 @@ extends Overlay
 ## 결과 (구현사항 69 §3, 09 §8, 15 §8): 리본(승리 빨강·패배 회색), 둘이 함께/혼자 줄, 사유,
 ## 줄 칸 셋(도달 웨이브·처치·빠른 보스 처치). 로비에서 연 판이면 보상 칸, 돌파 칸(335), 보라 광고 보상 2배(266),
 ## 로비로 버튼이 함께 보인다.
+## 오늘의 도전 판 (340 §6, show_daily): 혼자 줄 자리에 트로피 + "오늘의 도전 · N웨이브"와 "최고 기록!" 도장,
+## 돌파 칸 자리에 오늘 규칙·순위 안내 (오늘의 도전은 돌파 보상이 없다).
 
 signal retry_pressed
 signal lobby_pressed
@@ -52,6 +54,11 @@ const TEAM_GAP := 16.0
 const BTN_Y := 1154.0
 const OPEN_W := 190.0
 const OPEN_H := 82.0
+## "최고 기록!" 도장 (340 §6): 맨 위 줄 오른쪽, 리본 아래. 살짝 기울인다
+const STAMP_POS := Vector2(650, 98)
+const STAMP_SIZE := Vector2(220, 78)
+const STAMP_TILT := -7.0
+const STAMP_RED := Color("d83a2e")
 
 var team_icon: TextureRect
 var team_label: Label
@@ -84,6 +91,13 @@ var milestone_sum: Label
 var milestone_next: Label
 var retry_button: Button
 var lobby_button: Button
+## 오늘의 도전 (show_daily): {wave, best, mods}. 보통 판은 {}
+var daily := {}
+var daily_label: Label
+var best_stamp: Panel
+var daily_row: Panel
+var daily_rules: Label
+var daily_hint: Label
 
 
 func _init() -> void:
@@ -140,6 +154,7 @@ func _init() -> void:
 	milestone_next.add_theme_color_override("font_color", UiTheme.DIM_INK)
 	for l: Label in [milestone_title, milestone_sum, milestone_next]:
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_build_daily()
 	double_button = UiKit.button(panel, Vector2(60, DOUBLE_Y), Vector2(780, 130), tr("DOUBLE_AD"), 40, "ad", &"PurpleButton")
 	double_button.pressed.connect(func() -> void: double_pressed.emit())
 	double_spinner = BusySpinner.new(BusySpinner.SMALL)
@@ -157,6 +172,68 @@ func _init() -> void:
 		visible = false
 		retry_pressed.emit())
 	show_reward(null)
+
+
+## 오늘의 도전 줄·도장·규칙 칸 (340 §6). 보통 판에서는 숨는다
+func _build_daily() -> void:
+	daily_label = UiKit.label(panel, Vector2(370, 106), Vector2(600, 72), 36)
+	daily_label.visible = false
+	best_stamp = Panel.new()
+	best_stamp.position = STAMP_POS
+	best_stamp.size = STAMP_SIZE
+	best_stamp.pivot_offset = STAMP_SIZE / 2.0
+	best_stamp.rotation_degrees = STAMP_TILT
+	best_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.97, 0.9, 0.85)
+	sb.border_color = STAMP_RED
+	sb.set_border_width_all(6)
+	sb.set_corner_radius_all(16)
+	best_stamp.add_theme_stylebox_override("panel", sb)
+	panel.add_child(best_stamp)
+	var stamp_text := UiKit.label(best_stamp, Vector2(8, 0), STAMP_SIZE - Vector2(16, 0), 34, HORIZONTAL_ALIGNMENT_CENTER)
+	stamp_text.name = "StampText"
+	stamp_text.text = tr("DAILY_BEST")
+	stamp_text.add_theme_color_override("font_color", STAMP_RED)
+	UiKit.fit(stamp_text, 34)
+	best_stamp.visible = false
+	daily_row = _row(Vector2(60, MILESTONE_Y), Vector2(780, MILESTONE_H))
+	var trophy := UiKit.icon_rect(daily_row, Vector2(18, (MILESTONE_INNER - 56) / 2.0), Vector2(56, 56), DailyModel.TROPHY)
+	trophy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	daily_rules = UiKit.label(daily_row, Vector2(MILESTONE_X, 22), Vector2(MILESTONE_W, 50), 30)
+	daily_hint = UiKit.label(daily_row, Vector2(MILESTONE_X, 76), Vector2(MILESTONE_W, 44), 26)
+	daily_hint.add_theme_color_override("font_color", UiTheme.DIM_INK)
+	daily_row.visible = false
+
+
+## 오늘의 도전 판 결과 (340 §6). show_outcome 뒤에 부른다 (show_outcome이 보통 판으로 되돌린다).
+## wave = 닿은 웨이브, best = 그날 알던 내 최고보다 좋다, mods = 오늘 수정자
+func show_daily(wave: int, best: bool, mods: Array) -> void:
+	daily = {"wave": wave, "best": best, "mods": mods}
+	team_label.visible = false
+	partner_tag.visible = false
+	team_icon.texture = UiKit.icon(DailyModel.TROPHY)
+	daily_label.visible = true
+	daily_label.text = tr("DAILY_RESULT_LINE").format({"w": wave})
+	best_stamp.visible = best
+	# 도장이 있으면 그 왼쪽 칸 가운데, 없으면 창 가운데
+	var left := 30.0
+	var right := STAMP_POS.x - 10.0 if best else panel.size.x - 30.0
+	var room := right - left - TEAM_ICON - TEAM_GAP
+	daily_label.set_meta(&"box_w", room)
+	UiKit.fit(daily_label, 36)
+	var font := daily_label.get_theme_font(&"font")
+	var tw := minf(room, ceilf(font.get_string_size(daily_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		daily_label.get_theme_font_size(&"font_size")).x))
+	var x := floorf(left + (right - left - (TEAM_ICON + TEAM_GAP + tw)) / 2.0)
+	team_icon.position.x = x
+	daily_label.position.x = x + TEAM_ICON + TEAM_GAP
+	daily_rules.text = DailyModel.rules_line(mods)
+	daily_hint.text = tr("DAILY_RANK_HINT")
+	UiKit.fit(daily_rules, 30)
+	UiKit.fit(daily_hint, 26)
+	milestone_row.visible = false
+	daily_row.visible = true
 
 
 ## 크림 줄 칸 (글자는 진한 남색)
@@ -201,6 +278,11 @@ func show_outcome(state: MatchState, kills: int, solo: bool = false, partner: Di
 	for i in 3:
 		stat_names[i].text = tr(ROW_KEYS[i])
 		stat_values[i].text = str(vals[i])
+	# 보통 판으로 되돌린다 (오늘의 도전이면 show_daily가 다시 켠다)
+	daily = {}
+	daily_label.visible = false
+	best_stamp.visible = false
+	daily_row.visible = false
 	open()
 
 
@@ -273,7 +355,9 @@ func show_reward(m: ResultRewardModel, waiting: bool = false) -> void:
 
 ## 돌파 칸 (335 §3-2). 받은 단계가 있으면 제목(주황)·합·다음 줄, 없으면 다음 단계를 제목·합 자리에, 모두 받았으면 한 줄
 func _show_milestone(m: ResultRewardModel) -> void:
-	milestone_row.visible = m != null and m.meta != null and not MatchRewards.milestones(m.meta).is_empty()
+	# 오늘의 도전은 돌파 보상이 없다 (340 §4) — 그 자리는 규칙·순위 안내 칸
+	daily_row.visible = not daily.is_empty()
+	milestone_row.visible = daily.is_empty() and m != null and m.meta != null and not MatchRewards.milestones(m.meta).is_empty()
 	if not milestone_row.visible:
 		return
 	var earned := m.earned_steps()

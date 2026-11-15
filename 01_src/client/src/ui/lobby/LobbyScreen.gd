@@ -132,6 +132,10 @@ var attendance: AttendanceOverlay
 var link_nudge: LinkNudgeOverlay
 ## 웨이브 돌파 보상 창 (335 §3-3)
 var milestones: MilestoneOverlay
+## 오늘의 도전 창 (340 §6). 충전 창이 이 위에 뜬다
+var daily_overlay: DailyOverlay
+## 이 로비에서 daily_info를 이미 물었다 (로비를 열 때 한 번, 342 §6-1)
+var _daily_asked := false
 var box_result: BoxResultOverlay
 var probability: ProbabilityOverlay
 var confirm: ConfirmOverlay
@@ -198,6 +202,8 @@ func _init(p_ctx: MetaContext) -> void:
 	link_nudge.setup(ctx.social.providers() if ctx.can_link() else [])
 	milestones = MilestoneOverlay.new()
 	milestones.setup(ctx)
+	daily_overlay = DailyOverlay.new()
+	daily_overlay.setup(ctx)
 	box_result = BoxResultOverlay.new()
 	box_result.setup(ctx)
 	probability = ProbabilityOverlay.new()
@@ -223,7 +229,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, link_nudge, milestones, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, link_nudge, milestones, daily_overlay, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -251,6 +257,17 @@ func _init(p_ctx: MetaContext) -> void:
 	battle_tab.attendance_pressed.connect(attendance.open)
 	battle_tab.milestone_pressed.connect(milestones.open)
 	ctx.profile_changed.connect(battle_tab.refresh_milestone)
+	# 오늘의 도전 (340 §6): 버튼 보이기·상태 글자, 창 → 판 (무료가 없고 웨이퍼가 모자라면 충전 창), 못 받으면 토스트
+	battle_tab.daily_pressed.connect(daily_overlay.open)
+	ctx.profile_changed.connect(battle_tab.refresh_daily)
+	ctx.daily_changed.connect(battle_tab.refresh_daily)
+	ctx.profile_changed.connect(query_daily)
+	ctx.daily_changed.connect(_on_daily_changed)
+	daily_overlay.go_pressed.connect(func() -> void:
+		ctx.resume.clear()  # 다른 판을 열면 돌아갈 판 정보는 버린다 (open_mode와 같게)
+		play_requested.emit("daily", 0))
+	daily_overlay.wafers_needed.connect(open_wafers)
+	daily_overlay.failed.connect(func(_code: String) -> void: toast.show_text(tr("DAILY_LOAD_FAILED")))
 	battle_tab.nickname_pressed.connect(nickname_overlay.open)
 	nickname_overlay.saved.connect(battle_tab.refresh_nickname)
 	ctx.profile_changed.connect(battle_tab.refresh_nickname)
@@ -988,6 +1005,22 @@ func open_mode(mode: String) -> void:
 			friend_room.begin()
 
 
+## 로비를 열 때 오늘의 도전 정보를 한 번 묻는다 (342 §6-1). 버튼이 보일 때만 (서버·열린 계정).
+## 실패는 조용히 — 버튼은 두고 오른쪽 글자만 빈다. 튜토리얼을 막 마쳐 버튼이 새로 보이면 그때 (profile_changed)
+func query_daily() -> void:
+	if _daily_asked or not ctx.daily_visible():
+		return
+	_daily_asked = true
+	ctx.daily_info(Callable(), true)
+
+
+## 계정이 바뀌어 정보가 비면 (switch_account·새 게스트) 새 계정 것으로 다시 묻는다
+func _on_daily_changed() -> void:
+	if ctx.daily.is_empty():
+		_daily_asked = false
+		query_daily()
+
+
 func open_wafers() -> void:
 	wafer_overlay.open_overlay()
 
@@ -1013,6 +1046,7 @@ func step(delta: float) -> void:
 	friend_room.advance(delta)
 	toast.advance(delta)
 	busy.advance(delta)
+	daily_overlay.advance(delta)
 	ctx.restore_step(delta)
 	ambient.advance(delta)
 	if _gain_t >= 0.0:

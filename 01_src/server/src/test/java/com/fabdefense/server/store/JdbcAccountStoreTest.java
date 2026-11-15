@@ -822,6 +822,8 @@ class JdbcAccountStoreTest {
         store.deleteAccount("A", 2);
         assertNull(store.dailyScore(7, "A"));
         assertEquals(3, store.dailyPlayers(7));
+        assertFalse(store.putDailyScore(score(7, "A", true, 50, 1000)), "지운 계정은 다시 넣지 않는다 (재생과 삭제가 겹칠 때)");
+        assertNull(store.dailyScore(7, "A"));
     }
 
     /** 342 §2-5 pending: 이 계정의 since 뒤 기다리는(queued·held) 줄에 글자가 있나 — LIKE 특수 글자는 글자 그대로 */

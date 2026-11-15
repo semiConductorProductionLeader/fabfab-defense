@@ -3,6 +3,7 @@ extends Control
 ## 전투 탭 = 전투 대기 화면 (구현사항 65): 가운데 공장 무대 (난이도 알약은 첫 버전에서 뺌, 113 §2),
 ## 큰 "바로 시작!"(혼자 하기) 버튼, 그 아래 랜덤 매칭·친구 초대 (332). 아래 묶음은 탭 아래에 붙는다.
 ## 큰 버튼 바로 위에 다음 웨이브 돌파 보상 알약 (335 §3-3).
+## 랜덤·친구 줄 아래 넓은 "오늘의 도전" 버튼 (340 §6) — 보일 때만 아래 묶음이 그만큼 위로 올라간다.
 
 signal mode_pressed(mode: String)
 ## 메시지 함·패치노트 버튼 (179 §4)
@@ -14,6 +15,8 @@ signal attendance_pressed
 signal nickname_pressed
 ## 돌파 보상 알약을 눌렀다 (335 §3-3)
 signal milestone_pressed
+## 오늘의 도전 버튼을 눌렀다 (340 §6)
+signal daily_pressed
 
 const HERO_PATH := "res://assets/sprites/bg/battle_hero.png"
 const HERO_SCALE := 4.0
@@ -35,6 +38,12 @@ const SIDE_SIZE := Vector2(130, 110)
 const SIDE_GAP := 16.0
 const BADGE := 52.0
 const DOT := 36.0
+## 오늘의 도전 버튼 (340 §6): 랜덤·친구 줄 아래, 시작 버튼과 같은 폭. 보이면 아래 묶음이 DAILY_H + DAILY_GAP 위로
+const DAILY_H := 130.0
+const DAILY_GAP := 20.0
+## 버튼 오른쪽 상태 알약 (오늘 기록·확인 중·무료 1회). 글자 칸은 그만큼 왼쪽에서 끝난다
+const DAILY_TAG := Vector2(290, 66)
+const DAILY_TAG_RIGHT := 26.0
 ## 위 가운데 내 이름표 (272 바뀜): 왼쪽 아이콘 줄(x 146까지) 오른쪽
 const NICK_POS := Vector2(170, 16)
 const NICK_SIZE := Vector2(740, 96)
@@ -64,6 +73,12 @@ var nick_tag: NameTag
 var milestone_button: Button
 var milestone_label: Label
 var milestone_sum: Label
+## 오늘의 도전 (340 §6): 서버에 붙었고 튜토리얼을 마쳤을 때만 보인다
+var daily_button: Button
+var daily_tag: Panel
+var daily_tag_label: Label
+## 오늘 무료 판이 남았으면 빨간 점
+var daily_dot: Panel
 
 
 func setup(p_ctx: MetaContext) -> void:
@@ -114,23 +129,27 @@ func setup(p_ctx: MetaContext) -> void:
 	set_mail_count(ctx.mails.size() if ctx != null else 0)
 	_build_nick()
 	_build_milestone()
+	_build_daily()
 	size = Vector2(1080, 1580)
 	_layout()
 	resized.connect(_layout)
 
 
 ## 아래 묶음은 탭 아래(H)에 붙이고, 그림은 위 여백과 시작 버튼 사이 가운데 (65 §2)
+## 오늘의 도전 버튼이 보이면 그 아래에 두고 나머지 아래 묶음을 그만큼 올린다 (340 §6)
 func _layout() -> void:
 	var h := size.y
+	var up := DAILY_H + DAILY_GAP if daily_button.visible else 0.0
 	if hero != null:
-		hero.position = Vector2(floorf((1080 - hero.size.x) / 2), HERO_TOP + floorf((h - BOTTOM_GROUP - HERO_TOP - hero.size.y) / 2))
+		hero.position = Vector2(floorf((1080 - hero.size.x) / 2), HERO_TOP + floorf((h - BOTTOM_GROUP - up - HERO_TOP - hero.size.y) / 2))
 	if fab_sign != null:
 		var sign_y := hero.position.y + hero.size.y - FabSign.OVERLAP if hero != null else HERO_TOP
 		fab_sign.position = Vector2(floorf((1080 - fab_sign.size.x) / 2), sign_y)
-	solo_button.position.y = h - SOLO_FROM_BOTTOM
-	milestone_button.position.y = h - BOTTOM_GROUP
-	random_button.position.y = h - ROW_H - 20
-	friend_button.position.y = h - ROW_H - 20
+	solo_button.position.y = h - SOLO_FROM_BOTTOM - up
+	milestone_button.position.y = h - BOTTOM_GROUP - up
+	random_button.position.y = h - ROW_H - 20 - up
+	friend_button.position.y = h - ROW_H - 20 - up
+	daily_button.position.y = h - DAILY_H - 20
 
 
 func _build_nick() -> void:
@@ -198,6 +217,44 @@ func refresh_milestone() -> void:
 		milestone_sum.text = LobbyModel.milestone_sum_text(MatchRewards.milestone_summary([next]))
 	UiKit.fit(milestone_label, 34)
 	UiKit.fit(milestone_sum, 30)
+
+
+## 오늘의 도전 버튼 (340 §6): 보라 젤리 + 트로피, 글자는 왼쪽 칸 가운데, 오른쪽 짙은 상태 알약
+func _build_daily() -> void:
+	daily_button = UiKit.button(self, Vector2(60, 0), Vector2(960, DAILY_H), tr("DAILY_TITLE"), 44, DailyModel.TROPHY, &"PurpleButton")
+	(daily_button as UiButton).icon_px = 64
+	daily_button.name = "DailyButton"
+	var right := DAILY_TAG.x + DAILY_TAG_RIGHT
+	UiKit.reserve_right(daily_button, "PurpleButton", right)
+	var sb := daily_button.get_theme_stylebox(&"normal")
+	var face := DAILY_H - sb.content_margin_top - sb.content_margin_bottom
+	daily_tag = UiKit.panel(daily_button, Vector2(960 - right, sb.content_margin_top + floorf((face - DAILY_TAG.y) / 2.0)),
+		DAILY_TAG, Color.BLACK)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.16, 0.05, 0.26, 0.55)
+	box.set_corner_radius_all(int(DAILY_TAG.y / 2))
+	daily_tag.add_theme_stylebox_override("panel", box)
+	daily_tag_label = MetalPill.label(daily_tag, Vector2(12, 0), DAILY_TAG - Vector2(24, 0), 28, HORIZONTAL_ALIGNMENT_CENTER)
+	daily_dot = UiKit.panel(daily_button, Vector2(960 - DOT + 6, -8), Vector2(DOT, DOT), Color(0.9, 0.2, 0.25))
+	daily_dot.add_theme_stylebox_override("panel", _round(DOT))
+	daily_button.pressed.connect(func() -> void: daily_pressed.emit())
+	refresh_daily()
+
+
+## 오늘의 도전 버튼을 다시 그린다 (340 §6): 보이나, 상태 글자 (오늘 기록 → 확인 중 → 무료 1회), 무료 판 빨간 점.
+## 보임이 바뀌면 아래 묶음을 다시 놓는다
+func refresh_daily() -> void:
+	if daily_button == null or ctx == null:
+		return
+	var show := ctx.daily_visible()
+	var free := ctx.daily_free_left()
+	daily_tag_label.text = DailyModel.status_text(ctx.daily, free)
+	UiKit.fit(daily_tag_label, 28)
+	daily_tag.visible = daily_tag_label.text != ""
+	daily_dot.visible = free
+	if daily_button.visible != show:
+		daily_button.visible = show
+		_layout()
 
 
 ## 내 닉네임을 다시 그린다 (바꾼 뒤·프로필이 바뀐 뒤)

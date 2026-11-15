@@ -115,6 +115,12 @@ var toast: Toast
 var banner: Banner
 ## 첫 웨이브 "반짝 팹 방어 시작!" 띠 (구현사항 167 §4, 보스 띠와 같은 자리·코랄)
 var start_banner: Toast
+## 오늘의 도전 판의 첫 웨이브 띠 (340 §6): "팹 방어 시작!" 대신 보라 띠 3초 + 오늘 규칙 두 이름
+var daily_banner: DailyBanner
+## 오늘의 도전 판의 벽 줄 트로피 칩 (340 §6, 누르면 규칙 말풍선). 오늘의 도전 판이 아니면 null
+var daily_chip: DailyChip
+## 이번 판 결과가 그날 알던 내 최고보다 좋았나 (−1 = 아직 안 셈, 결과 창을 다시 그려도 한 번만 센다)
+var _daily_best := -1
 ## 동료 입력을 기다리며 멈춘 동안 뜨는 띠 (구현사항 11 §9)
 var waiting_banner: Toast
 ## desync 감지 띠 (개발 빌드)
@@ -172,6 +178,8 @@ var _bg: ColorRect
 const DOCK_BLEED := 400.0
 ## 판 가운데 띠 y (1920 기준, 긴 화면이면 판이 길어진 만큼의 반 내려간다)
 const START_BANNER_Y := 820.0
+## 오늘의 도전 띠는 두 줄이라 더 높다 — 가운데는 같은 자리
+const DAILY_BANNER_Y := START_BANNER_Y - (DailyBanner.BOX.y - 180.0) / 2.0
 ## 카운터 경고 소리 (256 §5): 지난 프레임의 HudModel.counter_level
 var _counter_level := 0
 const WAITING_BANNER_Y := 860.0
@@ -304,6 +312,8 @@ func _begin(transport: Transport, local_player: int) -> void:
 	map_view.set_active_zone(active_zone)
 	_on_started()
 	_show_partner_tag(local_player)
+	_show_daily_chip()
+	_daily_best = -1
 	_counter_level = 0
 	Sfx.bgm(&"match")  # 판 배경음 (256 §2-4)
 	var gs: Dictionary = ctx.profile.settings if ctx != null else {}
@@ -370,10 +380,28 @@ func _show_partner_tag(_local_player: int) -> void:
 	gloss.size.x = maxf(0.0, w - PARTNER_TEXT_X - MetalPill.GLOSS_RIGHT)
 
 
-## 이름표는 같은 벽 줄을 쓰는 HUD 재접속 줄·상단 유닛 띠(153)가 보이는 동안 숨는다 (203 §7 겹침)
+## 오늘의 도전 판이면 벽 줄 가운데 트로피 칩 (340 §6). 오늘의 도전은 늘 혼자라 동료 이름표와 겹치지 않는다
+func _show_daily_chip() -> void:
+	if daily.is_empty():
+		if daily_chip != null:
+			daily_chip.queue_free()
+			daily_chip = null
+		return
+	if daily_chip == null:
+		daily_chip = DailyChip.new()
+		add_child(daily_chip)
+		move_child(daily_chip, hud.get_index())
+	daily_chip.set_mods(daily_mods())
+
+
+## 이름표·트로피 칩은 같은 벽 줄을 쓰는 HUD 재접속 줄·상단 유닛 띠(153)가 보이는 동안 숨는다 (203 §7 겹침)
 func _refresh_partner_tag() -> void:
+	var free_row := not hud.status_label.visible and not info_bar.visible
 	if partner_pill != null:
-		partner_pill.visible = not hud.status_label.visible and not info_bar.visible
+		partner_pill.visible = free_row
+	if daily_chip != null and daily_chip.visible != free_row:
+		daily_chip.visible = free_row
+		daily_chip.hide_tip()
 
 
 func _ensure_built() -> void:
@@ -483,6 +511,7 @@ func _apply_height() -> void:
 	guide_view.size.y = screen_h
 	# 판 가운데 띠는 판 가운데를 따라간다
 	start_banner.position.y = START_BANNER_Y + g / 2.0
+	daily_banner.position.y = DAILY_BANNER_Y + g / 2.0
 	waiting_banner.position.y = WAITING_BANNER_Y + g / 2.0
 	for c in overlay_root.get_children():
 		if c is Overlay and c.visible:
@@ -889,6 +918,8 @@ func _build_overlays() -> void:
 	toast = Toast.new()
 	banner = Banner.new()
 	start_banner = Toast.new(Vector2(0, START_BANNER_Y), Vector2(1080, 180), START_BANNER_COLOR, 72)
+	daily_banner = DailyBanner.new()
+	daily_banner.position.y = DAILY_BANNER_Y
 	waiting_banner = Toast.new(Vector2(140, WAITING_BANNER_Y), Vector2(800, 100))
 	waiting_banner.text_label.text = tr("WAITING_PARTNER")
 	desync_banner = Banner.new()
@@ -923,7 +954,7 @@ func _build_overlays() -> void:
 	retry_overlay.result_pressed.connect(_on_retry_result)
 	retry_busy = BusyOverlay.new()
 	retry_busy.auto_process = false  # _advance_overlays가 돌린다
-	for n: Control in [banner, start_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, retry_overlay, tutorial_done, confirm, reconnect, retry_busy]:
+	for n: Control in [banner, start_banner, daily_banner, toast, waiting_banner, desync_banner] + _bubbles + [slot_overlay, recipe_overlay, upgrade_overlay, emote_picker, menu, result_overlay, retry_overlay, tutorial_done, confirm, reconnect, retry_busy]:
 		overlay_root.add_child(n)
 	slot_overlay.skip_toggled.connect(_on_slot_skip_toggled)
 	slot_overlay.picked.connect(func(i: int) -> void:
@@ -1080,8 +1111,27 @@ func _show_result() -> void:
 		_rearm_coach()
 	result_overlay.show_outcome(session.sim.state, session.kills, session.recording.config.solo,
 		partner_nick(), empty)
+	_show_daily_result()
 	_grant_reward()
 	result_overlay.show_reward(reward_model)
+
+
+## 오늘의 도전 판 수정자 [좋은 id, 나쁜 id] (App이 준 daily, 없으면 판 설정)
+func daily_mods() -> Array:
+	var mods: Variant = daily.get("modifiers", [])
+	return mods if mods is Array and not mods.is_empty() else Array(session.recording.config.modifiers)
+
+
+## 오늘의 도전 결과 줄 (340 §6): 닿은 웨이브, 그날 알던 내 최고보다 좋으면 "최고 기록!" (한 판에 한 번 센다)
+func _show_daily_result() -> void:
+	if daily.is_empty():
+		return
+	var st := session.sim.state
+	if _daily_best < 0:
+		var won := not forfeited and st.outcome == SimConst.Outcome.WIN
+		var better := ctx.note_daily_result(int(daily.get("day", -1)), won, st.wave.number) if ctx != null else false
+		_daily_best = 1 if better else 0
+	result_overlay.show_daily(st.wave.number, _daily_best == 1, daily_mods())
 
 
 # ── 다시 도전 (구현사항 339) ─────────────────────────────────
@@ -1282,6 +1332,9 @@ func _do_leave(solo: bool) -> void:
 	# 포기 (구현사항 19 §4): 보상을 한 번 반영·저장하고 결과 화면 없이 로비로
 	forfeited = true
 	_grant_reward()
+	# 오늘의 도전: 포기 판도 순위에 센다 (340 §11-24) — 결과 창이 없어 여기서 남긴다 ("최고 기록!" 비교)
+	if not daily.is_empty() and ctx != null and _daily_best < 0:
+		_daily_best = 1 if ctx.note_daily_result(int(daily.get("day", -1)), false, session.sim.state.wave.number) else 0
 	exit_requested.emit("forfeit")
 
 
@@ -1304,8 +1357,10 @@ func _on_desync(t: int, _mine: int, _theirs: int) -> void:
 
 
 func _advance_overlays(delta: float) -> void:
-	for t: Toast in [toast, banner, start_banner] + _bubbles:
+	for t: Toast in [toast, banner, start_banner, daily_banner] + _bubbles:
 		t.advance(delta)
+	if daily_chip != null:
+		daily_chip.advance(delta)
 	slot_overlay.advance(delta)
 	retry_busy.advance(delta)
 
@@ -1340,7 +1395,9 @@ func _on_overlay_event(ev: Dictionary) -> void:
 				Sfx.bgm(&"boss")
 			elif ev["wave"] == 1:
 				Sfx.play(&"match_start")
-				if not tutorial:
+				if not daily.is_empty():
+					daily_banner.show_daily(daily_mods())  # 오늘의 도전 띠 (340 §6)
+				elif not tutorial:
 					start_banner.show_text(tr("FAB_DEFEND_START"))  # 튜토리얼은 안내 말풍선이 가운데를 쓴다 (167 §4)
 			else:
 				Sfx.play(&"wave_start")
