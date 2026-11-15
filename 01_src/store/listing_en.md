@@ -43,11 +43,12 @@ Cute pixel art, one-handed portrait play.
 Team up and defend the fab in FabFab Defense!
 
 ## 출시 노트
-Version 1.0.7
+Version 1.0.8
+• Lost in Solo? Retry once from the wave after the last boss you beat
 • Start right away with no login screen (have an account? tap Continue)
 • In the tutorial, enemies wait until you place your first unit
-• After wave 10 we suggest linking an account to keep your progress safe
-• If you lose without any units, we show you again how to summon and place them
-• Added app usage statistics (Google Analytics) — see the privacy policy
+• After wave 10 we suggest linking an account to keep your progress
+• Lose with no units? We show again how to summon and place them
+• Added usage statistics (Google Analytics) — see the privacy policy
 • Minor improvements
 • Send bugs and feedback to rlaxodn5235@gmail.com
