@@ -4,33 +4,123 @@
     "font": "NanumSquareRoundEB.ttf",
     "tag": "확률형 아이템 포함",
     "shots": {
-      "coop": {"title": ["둘이 함께 막는", "실시간 협동 디펜스!"], "say": "같이 막자!"},
-      "boss": {"title": ["10웨이브마다", "보스 등장!"], "say": "힘을 합쳐 쓰러뜨리자!"},
-      "slot": {"title": ["슬롯으로 뽑고", "조합으로 진화!"], "say": "합치면 더 강해져!"},
-      "unit": {"title": ["34종 광석 친구들", "전설까지 키워라!"], "say": "각성 스킬도 있어!"},
-      "modes": {"title": ["랜덤 매칭 · 친구 초대", "혼자서도 바로!"], "say": "언제든 한 판!"}
+      "coop": {
+        "title": [
+          "친구와 둘이",
+          "협동 디펜스도!"
+        ],
+        "say": "같이 막자!"
+      },
+      "boss": {
+        "title": [
+          "10웨이브마다",
+          "보스 등장!"
+        ],
+        "say": "보스를 쓰러뜨리자!"
+      },
+      "slot": {
+        "title": [
+          "뽑고 합쳐 키우는",
+          "랜덤 디펜스!"
+        ],
+        "say": "합치면 더 강해져!"
+      },
+      "unit": {
+        "title": [
+          "34종 광석 친구들",
+          "전설까지 키워라!"
+        ],
+        "say": "각성 스킬도 있어!"
+      },
+      "modes": {
+        "title": [
+          "로그인 없이",
+          "바로 한 판!"
+        ],
+        "say": "언제든 한 판!"
+      }
     }
   },
   "en": {
     "font": "NanumSquareRoundEB.ttf",
     "tag": "Includes random items",
     "shots": {
-      "coop": {"title": ["Defend together in", "real-time co-op!"], "say": "Let's\nteam up!"},
-      "boss": {"title": ["Every 10 waves,", "a BOSS appears!"], "say": "Take it down together!"},
-      "slot": {"title": ["Spin the slot,", "combine & evolve!"], "say": "Combine to get stronger!"},
-      "unit": {"title": ["34 cute units —", "raise a Legendary!"], "say": "With awakening skills!"},
-      "modes": {"title": ["Random match · Friends", "or play solo!"], "say": "Jump in anytime!"}
+      "coop": {
+        "title": [
+          "Team up with",
+          "a friend, too!"
+        ],
+        "say": "Let's\nteam up!"
+      },
+      "boss": {
+        "title": [
+          "Every 10 waves,",
+          "a BOSS appears!"
+        ],
+        "say": "Take it down!"
+      },
+      "slot": {
+        "title": [
+          "Spin, merge & grow —",
+          "random defense!"
+        ],
+        "say": "Combine to get stronger!"
+      },
+      "unit": {
+        "title": [
+          "34 cute units —",
+          "raise a Legendary!"
+        ],
+        "say": "With awakening skills!"
+      },
+      "modes": {
+        "title": [
+          "No login needed —",
+          "jump right in!"
+        ],
+        "say": "Jump in anytime!"
+      }
     }
   },
   "ja": {
     "font": "MPLUSRounded1c-ExtraBold.ttf",
     "tag": "ランダム型アイテムあり",
     "shots": {
-      "coop": {"title": ["ふたりで守る", "リアルタイム協力！"], "say": "いっしょに\n守ろう！"},
-      "boss": {"title": ["10ウェーブごとに", "ボス登場！"], "say": "力を合わせて倒そう！"},
-      "slot": {"title": ["スロットで引いて", "合成で進化！"], "say": "合成でもっと強く！"},
-      "unit": {"title": ["34種類のなかまを", "レジェンドまで育てよう！"], "say": "覚醒スキルもあるよ！"},
-      "modes": {"title": ["ランダム・フレンド", "ひとりでもすぐ遊べる！"], "say": "いつでも一戦！"}
+      "coop": {
+        "title": [
+          "フレンドとふたりで",
+          "協力プレイも！"
+        ],
+        "say": "いっしょに\n守ろう！"
+      },
+      "boss": {
+        "title": [
+          "10ウェーブごとに",
+          "ボス登場！"
+        ],
+        "say": "ボスを倒そう！"
+      },
+      "slot": {
+        "title": [
+          "引いて合成して育てる",
+          "ランダムディフェンス！"
+        ],
+        "say": "合成でもっと強く！"
+      },
+      "unit": {
+        "title": [
+          "34種類のなかまを",
+          "レジェンドまで育てよう！"
+        ],
+        "say": "覚醒スキルもあるよ！"
+      },
+      "modes": {
+        "title": [
+          "ログインなしで",
+          "すぐに遊べる！"
+        ],
+        "say": "いつでも一戦！"
+      }
     }
   }
 }

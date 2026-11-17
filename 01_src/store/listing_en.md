@@ -4,34 +4,38 @@
 > Length check: `python3 01_src/client/tools/check_store.py`
 
 ## 앱 이름
-FabFab Defense: Co-op TD
+FabFab Random Defense
 
 ## 짧은 설명
-Grow chips with ore buddies! Jump in solo, or team up for co-op defense.
+Spin, merge & grow ore buddies into chips! Solo random defense + daily challenge
 
 ## 자세한 설명
 Enemy robots are storming a semiconductor factory where ores and parts come to life!
-Defend it together with a friend — or on your own.
+Spin, merge, grow — and hold the line for 50 waves.
 
-■ Real-time co-op for two
-• Split a figure-8 map and guard your half together.
-• Enemies from both loops pass through the shared lane in the middle. Grab the best spots and help your partner!
-• Both players get every kill reward — no last-hit racing, just teamwork.
-• Random match with new partners, or share a room code to play with a friend.
-• Send quick emotes like "Help!" and "Nice!"
-
-■ Spin, combine, grow
+■ Spin & merge random defense
 • Spin the slot to summon element buddies like Copper, Silicon and Gold.
 • Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
 • 34 units across five grades, from Common to Legendary.
+• No login screen — jump right in. One-handed portrait play.
+
+■ 50 waves, epic bosses
+• Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
+• Every 5 waves, your first clear earns diamonds and unit cards.
+• Lost? Retry once from the wave after the last boss you beat.
+• A full run takes about 12 minutes at 2x speed — perfect for a quick session.
+
+■ A new Daily Challenge every day
+• Fresh rules each day, the same conditions for everyone.
+• Climb the leaderboard and see who got furthest today. First run is free!
 
 ■ Level up your crew
 • Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
 • Upgrade your equipment to hold back even bigger waves.
 
-■ 50 waves, epic bosses
-• Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
-• One run takes about 12–15 minutes — perfect for a quick session.
+■ Team up with a friend
+• Share a room code and split a figure-8 map with a friend.
+• Both players get every kill reward — no last-hit racing, just teamwork.
 
 ■ Play your way
 • Free to play. Some items, such as diamonds, can be bought with in-app purchases.
@@ -39,8 +43,8 @@ Defend it together with a friend — or on your own.
 • No forced ads — only optional rewarded ads you choose to watch. "Skip Ads" gives the rewards without ads.
 • Link your Apple or Google account to continue on another device.
 
-Cute pixel art, one-handed portrait play.
-Team up and defend the fab in FabFab Defense!
+A cute pixel-art defense set in a chip factory.
+Defend the fab in FabFab Random Defense!
 
 ## 출시 노트
 Version 1.0.9

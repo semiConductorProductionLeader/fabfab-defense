@@ -122,7 +122,7 @@ Contact: rlaxodn5235@gmail.com
 
 - 다시 만들기: `01_src/client/tools/store_screens.sh --ios [ko en ja]` (270 §3). 작은 기기 칸(6.5"·11" 등)은 애플이 큰 칸에서 줄여 쓰므로 비워 둔다.
 - 아이패드: 게임은 9:16을 높이에 맞추고 좌우가 여백이다. 스크린샷은 게임 화면(1548×2752)을 가운데 두고 양옆을 같은 그림을 흐리게 늘려 채웠다.
-- 순서: 타이틀 → 로비 전투 탭(협동 먼저) → 판 → 유닛 상세 → 상점.
+- 순서: 타이틀 → 로비 전투 탭 → 판 → 유닛 상세 → 상점. (꾸민 스크린샷 순서는 `make_play_screens.py` ORDER — 2026-11-18부터 슬롯 먼저, 협동 맨 끝)
 - 앱 아이콘은 빌드에 들어 있다 (따로 올리지 않는다).
 
 ---
@@ -130,49 +130,53 @@ Contact: rlaxodn5235@gmail.com
 ## ko — 한국어
 
 ### 이름
-팹팹 디펜스: 협동 디펜스
+팹팹 랜덤디펜스
 
 ### 부제
-친구와 둘이 지키는 반도체 공장
+뽑고 합쳐 키우는 반도체 디펜스
 
 ### 프로모션 텍스트
-친구나 랜덤 매칭 동료와 8자 맵을 나눠 지키세요! 슬롯으로 원소 친구를 뽑고, 레시피로 조합해 게이밍 PC까지 키워 보세요.
+광석 친구를 뽑고 레시피로 합쳐 게이밍 PC까지 키워 보세요! 매일 바뀌는 오늘의 도전 순위표에서 겨뤄 보세요.
 
 ### 설명
 광석과 부품이 살아 움직이는 반도체 공장에 적 로봇이 몰려옵니다!
-친구와 함께, 또는 혼자서 공장을 지켜 내세요.
+슬롯으로 뽑고, 합쳐서 키우고, 50웨이브를 막아 내세요.
 
-■ 둘이 함께 막는 실시간 협동
-• 위아래로 이어진 8자 맵을 두 사람이 나눠 지킵니다.
-• 가운데 공유 길목에는 양쪽 적이 함께 지나가요. 명당을 잡아 동료를 도와주세요.
-• 처치 보상은 두 사람 모두 받습니다. 막타 경쟁 없이 마음 편히 협동하세요.
-• 랜덤 매칭으로 새 동료와, 방 코드로 친구와 함께해요.
-• 이모티콘으로 "도와줘!", "잘했어!"를 주고받을 수 있어요.
-
-■ 슬롯으로 뽑고, 레시피로 키우고
+■ 뽑고 합치는 랜덤 디펜스
 • 슬롯을 돌려 구리·실리콘·금 같은 원소 친구를 뽑아요.
 • 레시피북을 보며 조합하면 트랜지스터 → CPU → 게이밍 PC까지 점점 강해집니다.
 • 등급은 커먼부터 전설까지 다섯 단계, 유닛은 34종이에요.
+• 로그인 없이 바로 시작. 한 손으로 즐기는 세로 화면.
+
+■ 50웨이브, 보스를 쓰러뜨려라
+• 10·20·30·40·50웨이브마다 보스가 나타나요. 제한 시간 안에 모두 쓰러뜨려야 합니다.
+• 5웨이브마다 처음 돌파하면 다이아와 유닛 카드를 드려요.
+• 졌다면? 마지막으로 잡은 보스 다음 웨이브부터 한 번 더 도전할 수 있어요.
+• 2배속이면 끝까지 약 12분. 짧게 즐기기 좋아요.
+
+■ 매일 바뀌는 오늘의 도전
+• 하루 한 번 바뀌는 규칙으로 모두 같은 조건에서 겨뤄요.
+• 순위표에서 오늘 누가 가장 멀리 갔는지 확인해 보세요. 첫 판은 무료!
 
 ■ 키우는 재미
 • 유닛을 강화하면 8레벨에 새 스킬이 열리고, 전설 유닛은 16레벨에 각성 스킬까지!
 • 설비를 올려 더 많은 적을 버틸 수 있어요.
 
-■ 50웨이브, 보스를 쓰러뜨려라
-• 10·20·30·40·50웨이브마다 보스가 나타나요. 제한 시간 안에 모두 쓰러뜨려야 합니다.
-• 2배속이면 끝까지 약 12분. 짧게 즐기기 좋아요.
+■ 친구와 둘이 협동도
+• 방 코드로 친구를 불러 위아래로 이어진 8자 맵을 나눠 지켜요.
+• 처치 보상은 두 사람 모두 받아요. 막타 경쟁 없이 마음 편히 협동하세요.
 
 ■ 부담 없이
-• 무료로 즐기는 게임이에요. 다이아 등 일부 아이템은 앱 내 구입으로 살 수 있어요.
+• 무료로 즐기는 게임이에요. 다이아 등 일부 아이템은 앱 내 구입로 살 수 있어요.
 • 상자 확률은 게임 안 "확률" 버튼에서 확인할 수 있어요.
 • 강제 광고는 없어요. 원할 때 골라 보는 보상형 광고뿐이고, "광고 건너뛰기"면 광고 없이 보상을 받아요.
 • 계정을 연결하면 다른 기기에서도 이어서 할 수 있어요.
 
-귀여운 도트 그래픽, 한 손으로 즐기는 세로 화면.
-지금 팹팹 디펜스에서 친구와 함께 공장을 지켜 보세요!
+귀여운 도트 그래픽의 반도체 공장 디펜스.
+지금 팹팹 랜덤디펜스에서 공장을 지켜 보세요!
 
 ### 키워드
-타워,TD,실시간,멀티,2인,친구,코옵,반도체,공장,도트,픽셀,전략,조합,랜덤,캐주얼,방어,슬롯,유닛,보스,웨이브,육성
+랜덤,디펜스,타워,TD,합성,조합,뽑기,키우기,육성,반도체,공장,도트,픽셀,전략,캐주얼,슬롯,유닛,보스,웨이브,친구,협동,순위표
 
 ### 이 버전의 새로운 기능
 팹팹 디펜스가 처음 나왔어요!
@@ -185,37 +189,41 @@ Contact: rlaxodn5235@gmail.com
 ## en — English (U.S.) (기본 언어)
 
 ### 이름
-FabFab Defense: Co-op TD
+FabFab Random Defense
 
 ### 부제
-Two-player real-time strategy
+Spin, merge & grow chip pals
 
 ### 프로모션 텍스트
-Split a figure-8 map with a friend or a random partner! Spin for element buddies, combine them by recipe and grow all the way to a Gaming PC.
+Spin for element buddies, merge them by recipe and grow all the way to a Gaming PC! New Daily Challenge rules and a leaderboard every day.
 
 ### 설명
 Enemy robots are storming a semiconductor factory where ores and parts come to life!
-Defend it together with a friend — or on your own.
+Spin, merge, grow — and hold the line for 50 waves.
 
-■ Real-time co-op for two
-• Split a figure-8 map and guard your half together.
-• Enemies from both loops pass through the shared lane in the middle. Grab the best spots and help your partner!
-• Both players get every kill reward — no last-hit racing, just teamwork.
-• Random match with new partners, or share a room code to play with a friend.
-• Send quick emotes like "Help!" and "Nice!"
-
-■ Spin, combine, grow
+■ Spin & merge random defense
 • Spin the slot to summon element buddies like Copper, Silicon and Gold.
 • Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
 • 34 units across five grades, from Common to Legendary.
+• No login screen — jump right in. One-handed portrait play.
+
+■ 50 waves, epic bosses
+• Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
+• Every 5 waves, your first clear earns diamonds and unit cards.
+• Lost? Retry once from the wave after the last boss you beat.
+• A full run takes about 12 minutes at 2x speed — perfect for a quick session.
+
+■ A new Daily Challenge every day
+• Fresh rules each day, the same conditions for everyone.
+• Climb the leaderboard and see who got furthest today. First run is free!
 
 ■ Level up your crew
 • Upgrade units to unlock a new skill at level 8 — Legendary units awaken a second skill at level 16!
 • Upgrade your equipment to hold back even bigger waves.
 
-■ 50 waves, epic bosses
-• Bosses appear on waves 10, 20, 30, 40 and 50. Defeat them all before time runs out!
-• A full run takes about 12 minutes at 2x speed — perfect for a quick session.
+■ Team up with a friend
+• Share a room code and split a figure-8 map with a friend.
+• Both players get every kill reward — no last-hit racing, just teamwork.
 
 ■ Play your way
 • Free to play. Some items, such as diamonds, can be bought with in-app purchases.
@@ -223,11 +231,11 @@ Defend it together with a friend — or on your own.
 • No forced ads — only optional rewarded ads you choose to watch. "Skip Ads" gives the rewards without ads.
 • Link your account to continue on another device.
 
-Cute pixel art, one-handed portrait play.
-Team up and defend the fab in FabFab Defense!
+A cute pixel-art defense set in a chip factory.
+Defend the fab in FabFab Random Defense!
 
 ### 키워드
-tower,multiplayer,friends,duo,2player,realtime,strategy,merge,pixel,chip,factory,casual,boss,waves
+tower,TD,merge,strategy,pixel,chip,factory,casual,boss,waves,slot,leaderboard,daily,coop,friends
 
 ### 이 버전의 새로운 기능
 FabFab Defense is here!
@@ -240,49 +248,53 @@ FabFab Defense is here!
 ## ja — 日本語
 
 ### 이름
-ファブファブディフェンス 協力TD
+ファブファブ ランダムディフェンス
 
 ### 부제
-ふたりで守る半導体工場
+引いて合成、半導体を育てよう
 
 ### 프로모션 텍스트
-フレンドやランダムマッチの仲間と8の字マップを分担して守ろう！スロットで元素の仲間を引いて、レシピで合成してゲーミングPCまで育てよう。
+スロットで元素の仲間を引いて、レシピで合成してゲーミングPCまで育てよう！毎日変わるデイリーチャレンジのランキングで競おう。
 
 ### 설명
 鉱石やパーツが動き出す半導体工場に、敵ロボットが押し寄せてきた！
-フレンドと一緒に、またはひとりで工場を守り抜こう。
+スロットで引いて、合成して育てて、50ウェーブを守り抜こう。
 
-■ ふたりで守るリアルタイム協力
-• 上下につながった8の字マップを、ふたりで分担して守ります。
-• 真ん中の共有ルートには両方の敵が通ります。いい場所を取って仲間を助けよう！
-• 撃破報酬はふたりとも獲得。ラストヒットの取り合いなしで気楽に協力できます。
-• ランダムマッチで新しい仲間と、ルームコードでフレンドと一緒に。
-• スタンプで「助けて！」「ナイス！」を伝えよう。
-
-■ スロットで引いて、レシピで育てる
+■ 引いて合成するランダムディフェンス
 • スロットを回して、銅・シリコン・金などの元素の仲間を召喚。
 • レシピブックを見ながら合成すると、トランジスタ → CPU → ゲーミングPCへと強くなります。
 • レア度はコモンからレジェンドまで5段階、ユニットは全34種。
+• ログインなしですぐ開始。片手で遊べる縦画面。
+
+■ 全50ウェーブ、ボスを倒せ
+• 10・20・30・40・50ウェーブにボスが登場。制限時間内にすべて倒そう！
+• 5ウェーブごとに、初めて突破するとダイヤとユニットカードをプレゼント。
+• 負けても、最後に倒したボスの次のウェーブから1回だけ再挑戦できます。
+• 2倍速なら最後まで約12分。すきま時間にぴったり。
+
+■ 毎日変わるデイリーチャレンジ
+• 毎日変わるルールで、全員同じ条件で競います。
+• ランキングで今日いちばん先まで進んだのは誰かチェック。1回目は無料！
 
 ■ 育てる楽しさ
 • ユニットを強化するとLv8で新スキルが解放。レジェンドはLv16で覚醒スキルも！
 • 設備を強化して、もっと多くの敵に耐えよう。
 
-■ 全50ウェーブ、ボスを倒せ
-• 10・20・30・40・50ウェーブにボスが登場。制限時間内にすべて倒そう！
-• 2倍速なら最後まで約12分。すきま時間にぴったり。
+■ フレンドとふたりで協力も
+• ルームコードでフレンドを呼んで、8の字マップを分担して守ろう。
+• 撃破報酬はふたりとも獲得。ラストヒットの取り合いなしで気楽に協力できます。
 
 ■ 気軽に遊べる
-• 基本プレイ無料。ダイヤなど一部のアイテムはアプリ内課金で購入できます。
+• 基本プレイ無料。ダイヤなど一部のアイテムはアプリ内購入で購入できます。
 • ボックスの確率はゲーム内の「確率」で確認できます。
 • 強制広告はありません。広告は見たいときに選んで見るリワード広告だけ。「広告スキップ」なら広告なしで報酬を受け取れます。
 • アカウントを連携すると、別の端末でも続きから遊べます。
 
-かわいいドット絵と、片手で遊べる縦画面。
-ファブファブディフェンスで、仲間と一緒に工場を守ろう！
+かわいいドット絵の、半導体工場ディフェンス。
+ファブファブ ランダムディフェンスで工場を守ろう！
 
 ### 키워드
-タワー,防衛,マルチ,2人,友達,リアルタイム,オンライン,半導体,工場,ドット,ピクセル,戦略,合成,ランダム,カジュアル,スロット,ユニット,ボス,ウェーブ,育成
+タワー,防衛,ディフェンス,ランダム,合成,育成,放置,半導体,工場,ドット,ピクセル,戦略,カジュアル,スロット,ユニット,ボス,ウェーブ,ランキング,協力,友達
 
 ### 이 버전의 새로운 기능
 ファブファブディフェンス、リリースしました！
@@ -303,7 +315,7 @@ FabFab Defense is here!
 | 키워드 | 100 | 66 | 98 | 83 |
 | 이 버전의 새로운 기능 | 4000 | 125 | 197 | 135 |
 
-- 키워드는 애플 기준 100자(쉼표 포함). 이름에 있는 단어(팹팹·디펜스·협동 / FabFab·Defense·Co-op·TD / ファブファブディフェンス·協力TD)는 애플이 이름에서 이미 색인하므로 넣지 않았다.
+- 키워드는 애플 기준 100자(쉼표 포함). 이름에 있는 단어(FabFab·Random·Defense)는 애플이 이름에서 이미 색인하므로 넣지 않았다. ko·ja 이름은 "랜덤디펜스"·"ランダムディフェンス"가 붙어 있어 쪼갠 낱말(랜덤·디펜스 / ランダム·ディフェンス)은 키워드에 넣었다 (2026-11-18 이름 변경).
 - 고치면 `python3 01_src/client/tools/check_store.py --counts`로 이 표를 다시 만든다.
 
 ## 막힐 수 있는 것

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play 스토어 꾸민 스크린샷 (구현사항 331): 게임 화면 + 위 큰 글 + 마스코트 말풍선.
 
-  python3 tools/art/make_play_screens.py [--lang ko,en,ja] [--shots coop,boss,slot,unit,modes] [--device play|iphone]
+  python3 tools/art/make_play_screens.py [--lang ko,en,ja] [--shots slot,boss,unit,modes,coop] [--device play|iphone]
   → play:   01_src/store/screens_play/<lang>/NN_<shot>.png (1080×1920 RGB)
     iphone: 01_src/store/screens_ios/iphone_deco/<lang>/NN_<shot>.png (1242×2688 RGB, 331 §8 — 폭 1080으로 짜서 키운다)
 
@@ -28,7 +28,7 @@ DEVICES = {"play": ((1080, 1920), PLAY), "iphone": ((1242, 2688), os.path.join(S
 NAVY = (20, 33, 61)
 WHITE = (255, 255, 255)
 YELLOW = (255, 216, 77)
-ORDER = ["coop", "boss", "slot", "unit", "modes"]
+ORDER = ["slot", "boss", "unit", "modes", "coop"]  # 2026-11-18: 혼자 하기 중심 — 협동은 맨 끝
 FRAME_Y = 392          # 게임 화면 틀 위끝
 FRAME_MAX = (880, 1130)  # 틀 안 그림 최대 크기
 MASCOT_SCALE = 5
