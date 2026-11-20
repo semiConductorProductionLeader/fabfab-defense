@@ -1,0 +1,930 @@
+[
+  {
+    "id": "silicon",
+    "name": {
+      "ko": "실리콘",
+      "en": "Silicon",
+      "ja": "シリコン"
+    },
+    "grade": 0,
+    "attack_type": 0,
+    "damage": 10,
+    "range": 2000,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 8,
+    "skill_ids": [],
+    "unlocks": [
+      [
+        8,
+        "silicon_refine"
+      ]
+    ]
+  },
+  {
+    "id": "copper",
+    "name": {
+      "ko": "구리",
+      "en": "Copper",
+      "ja": "銅"
+    },
+    "grade": 0,
+    "attack_type": 0,
+    "damage": 8,
+    "range": 1500,
+    "attack_interval_ms": 667,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 8,
+    "skill_ids": [],
+    "unlocks": [
+      [
+        8,
+        "copper_spark"
+      ]
+    ]
+  },
+  {
+    "id": "tungsten",
+    "name": {
+      "ko": "텅스텐",
+      "en": "Tungsten",
+      "ja": "タングステン"
+    },
+    "grade": 0,
+    "attack_type": 0,
+    "damage": 16,
+    "range": 2000,
+    "attack_interval_ms": 1667,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 8,
+    "skill_ids": [],
+    "unlocks": [
+      [
+        8,
+        "tungsten_slam"
+      ]
+    ]
+  },
+  {
+    "id": "indium",
+    "name": {
+      "ko": "인듐",
+      "en": "Indium",
+      "ja": "インジウム"
+    },
+    "grade": 0,
+    "attack_type": 2,
+    "damage": 6,
+    "range": 2000,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 3,
+    "pierce_decay_bp": 7000,
+    "splash_radius": 0,
+    "sell_price": 8,
+    "skill_ids": [],
+    "unlocks": [
+      [
+        8,
+        "indium_melt"
+      ]
+    ]
+  },
+  {
+    "id": "germanium",
+    "name": {
+      "ko": "게르마늄",
+      "en": "Germanium",
+      "ja": "ゲルマニウム"
+    },
+    "grade": 0,
+    "attack_type": 2,
+    "damage": 8,
+    "range": 2000,
+    "attack_interval_ms": 1429,
+    "pierce_chain": 2,
+    "pierce_decay_bp": 9500,
+    "splash_radius": 0,
+    "sell_price": 8,
+    "skill_ids": [],
+    "unlocks": [
+      [
+        8,
+        "germanium_infrared"
+      ]
+    ]
+  },
+  {
+    "id": "gold",
+    "name": {
+      "ko": "금",
+      "en": "Gold",
+      "ja": "金"
+    },
+    "grade": 0,
+    "attack_type": 0,
+    "damage": 9,
+    "range": 2000,
+    "attack_interval_ms": 833,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 8,
+    "skill_ids": [],
+    "unlocks": [
+      [
+        8,
+        "gold_flake"
+      ]
+    ]
+  },
+  {
+    "id": "silicon_wafer",
+    "name": {
+      "ko": "실리콘웨이퍼",
+      "en": "Silicon Wafer",
+      "ja": "シリコンウェーハ"
+    },
+    "grade": 1,
+    "attack_type": 0,
+    "damage": 21,
+    "range": 2500,
+    "attack_interval_ms": 1250,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 18,
+    "skill_ids": [
+      "silicon_wafer_byproduct"
+    ],
+    "unlocks": [
+      [
+        8,
+        "wafer_dicing"
+      ]
+    ]
+  },
+  {
+    "id": "alloy",
+    "name": {
+      "ko": "합금",
+      "en": "Alloy",
+      "ja": "合金"
+    },
+    "grade": 1,
+    "attack_type": 0,
+    "damage": 22,
+    "range": 2500,
+    "attack_interval_ms": 1250,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 18,
+    "skill_ids": [
+      "alloy_fracture"
+    ],
+    "unlocks": [
+      [
+        8,
+        "alloy_smash"
+      ]
+    ]
+  },
+  {
+    "id": "substrate",
+    "name": {
+      "ko": "반도체기판",
+      "en": "Substrate",
+      "ja": "半導体基板"
+    },
+    "grade": 1,
+    "attack_type": 3,
+    "damage": 0,
+    "range": 2000,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 18,
+    "skill_ids": [
+      "substrate_assist"
+    ],
+    "unlocks": [
+      [
+        8,
+        "substrate_barrier"
+      ]
+    ]
+  },
+  {
+    "id": "conductor",
+    "name": {
+      "ko": "도체선",
+      "en": "Conductor",
+      "ja": "導体線"
+    },
+    "grade": 1,
+    "attack_type": 2,
+    "damage": 13,
+    "range": 2500,
+    "attack_interval_ms": 1429,
+    "pierce_chain": 3,
+    "pierce_decay_bp": 7000,
+    "splash_radius": 0,
+    "sell_price": 18,
+    "skill_ids": [
+      "conductor_arc"
+    ],
+    "unlocks": [
+      [
+        8,
+        "conductor_overcurrent"
+      ]
+    ]
+  },
+  {
+    "id": "doping",
+    "name": {
+      "ko": "도핑재료",
+      "en": "Doping Material",
+      "ja": "ドーピング材"
+    },
+    "grade": 1,
+    "attack_type": 0,
+    "damage": 34,
+    "range": 2000,
+    "attack_interval_ms": 1818,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 18,
+    "skill_ids": [
+      "doping_surge"
+    ],
+    "unlocks": [
+      [
+        8,
+        "doping_impurity"
+      ]
+    ]
+  },
+  {
+    "id": "etching",
+    "name": {
+      "ko": "에칭용액",
+      "en": "Etching Solution",
+      "ja": "エッチング液"
+    },
+    "grade": 1,
+    "attack_type": 2,
+    "damage": 7,
+    "range": 2500,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 3,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 18,
+    "skill_ids": [
+      "etching_acid"
+    ],
+    "unlocks": [
+      [
+        8,
+        "etching_spread"
+      ]
+    ]
+  },
+  {
+    "id": "transistor",
+    "name": {
+      "ko": "트랜지스터",
+      "en": "Transistor",
+      "ja": "トランジスタ"
+    },
+    "grade": 2,
+    "attack_type": 0,
+    "damage": 35,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 35,
+    "skill_ids": [
+      "transistor_turbo"
+    ],
+    "unlocks": [
+      [
+        8,
+        "transistor_switching"
+      ]
+    ]
+  },
+  {
+    "id": "resistor",
+    "name": {
+      "ko": "저항",
+      "en": "Resistor",
+      "ja": "抵抗"
+    },
+    "grade": 2,
+    "attack_type": 0,
+    "damage": 30,
+    "range": 2500,
+    "attack_interval_ms": 909,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 35,
+    "skill_ids": [
+      "resistor_strike"
+    ],
+    "unlocks": [
+      [
+        8,
+        "resistor_overload"
+      ]
+    ]
+  },
+  {
+    "id": "capacitor",
+    "name": {
+      "ko": "커패시터",
+      "en": "Capacitor",
+      "ja": "コンデンサ"
+    },
+    "grade": 2,
+    "attack_type": 1,
+    "damage": 24,
+    "range": 2500,
+    "attack_interval_ms": 1250,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 1200,
+    "sell_price": 35,
+    "skill_ids": [
+      "capacitor_discharge"
+    ],
+    "unlocks": [
+      [
+        8,
+        "capacitor_leak"
+      ]
+    ]
+  },
+  {
+    "id": "diode",
+    "name": {
+      "ko": "다이오드",
+      "en": "Diode",
+      "ja": "ダイオード"
+    },
+    "grade": 2,
+    "attack_type": 2,
+    "damage": 41,
+    "range": 2500,
+    "attack_interval_ms": 1667,
+    "pierce_chain": 3,
+    "pierce_decay_bp": 7000,
+    "splash_radius": 0,
+    "sell_price": 35,
+    "skill_ids": [
+      "diode_pulse"
+    ],
+    "unlocks": [
+      [
+        8,
+        "diode_reverse"
+      ]
+    ]
+  },
+  {
+    "id": "ic",
+    "name": {
+      "ko": "집적회로",
+      "en": "IC",
+      "ja": "集積回路"
+    },
+    "grade": 2,
+    "attack_type": 0,
+    "damage": 38,
+    "range": 2500,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 35,
+    "skill_ids": [
+      "ic_precision"
+    ],
+    "unlocks": [
+      [
+        8,
+        "ic_parallel"
+      ]
+    ]
+  },
+  {
+    "id": "pcb",
+    "name": {
+      "ko": "PCB",
+      "en": "PCB",
+      "ja": "PCB"
+    },
+    "grade": 2,
+    "attack_type": 1,
+    "damage": 28,
+    "range": 2500,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 1100,
+    "sell_price": 35,
+    "skill_ids": [
+      "pcb_circuit"
+    ],
+    "unlocks": [
+      [
+        8,
+        "pcb_solder"
+      ]
+    ]
+  },
+  {
+    "id": "cpu",
+    "name": {
+      "ko": "CPU",
+      "en": "CPU",
+      "ja": "CPU"
+    },
+    "grade": 3,
+    "attack_type": 0,
+    "damage": 98,
+    "range": 2500,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 80,
+    "skill_ids": [
+      "cpu_burst",
+      "cpu_turbo_boost"
+    ],
+    "unlocks": [
+      [
+        8,
+        "cpu_cache"
+      ]
+    ]
+  },
+  {
+    "id": "gpu",
+    "name": {
+      "ko": "GPU",
+      "en": "GPU",
+      "ja": "GPU"
+    },
+    "grade": 3,
+    "attack_type": 0,
+    "damage": 79,
+    "range": 2500,
+    "attack_interval_ms": 909,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 80,
+    "skill_ids": [
+      "gpu_parallel_render",
+      "gpu_pipeline_split"
+    ],
+    "unlocks": [
+      [
+        8,
+        "gpu_raytrace"
+      ]
+    ]
+  },
+  {
+    "id": "ram",
+    "name": {
+      "ko": "RAM",
+      "en": "RAM",
+      "ja": "RAM"
+    },
+    "grade": 3,
+    "attack_type": 1,
+    "damage": 80,
+    "range": 2500,
+    "attack_interval_ms": 1429,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 1250,
+    "sell_price": 80,
+    "skill_ids": [
+      "ram_cache_hit",
+      "ram_memory_free"
+    ],
+    "unlocks": [
+      [
+        8,
+        "ram_dump"
+      ]
+    ]
+  },
+  {
+    "id": "ssd",
+    "name": {
+      "ko": "SSD",
+      "en": "SSD",
+      "ja": "SSD"
+    },
+    "grade": 3,
+    "attack_type": 2,
+    "damage": 66,
+    "range": 2500,
+    "attack_interval_ms": 1429,
+    "pierce_chain": 4,
+    "pierce_decay_bp": 8500,
+    "splash_radius": 0,
+    "sell_price": 80,
+    "skill_ids": [
+      "ssd_io_burst",
+      "ssd_force_format"
+    ],
+    "unlocks": [
+      [
+        8,
+        "ssd_trim"
+      ]
+    ]
+  },
+  {
+    "id": "mainboard",
+    "name": {
+      "ko": "메인보드",
+      "en": "Mainboard",
+      "ja": "マザーボード"
+    },
+    "grade": 3,
+    "attack_type": 1,
+    "damage": 86,
+    "range": 2500,
+    "attack_interval_ms": 1250,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 1200,
+    "sell_price": 80,
+    "skill_ids": [
+      "mainboard_reset",
+      "mainboard_power_cut"
+    ],
+    "unlocks": [
+      [
+        8,
+        "mainboard_power"
+      ]
+    ]
+  },
+  {
+    "id": "psu",
+    "name": {
+      "ko": "PSU",
+      "en": "PSU",
+      "ja": "PSU"
+    },
+    "grade": 3,
+    "attack_type": 3,
+    "damage": 0,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 80,
+    "skill_ids": [
+      "psu_voltage_boost",
+      "psu_brownout"
+    ],
+    "unlocks": [
+      [
+        8,
+        "psu_stable"
+      ]
+    ]
+  },
+  {
+    "id": "gaming_pc",
+    "name": {
+      "ko": "게이밍PC",
+      "en": "Gaming PC",
+      "ja": "ゲーミングPC"
+    },
+    "grade": 4,
+    "attack_type": 1,
+    "damage": 395,
+    "range": 2500,
+    "attack_interval_ms": 2000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 900,
+    "sell_price": 200,
+    "skill_ids": [
+      "gaming_pc_overheat",
+      "gaming_pc_gpu_flare",
+      "gaming_pc_fan_failure"
+    ],
+    "unlocks": [
+      [
+        8,
+        "gaming_pc_rgb"
+      ],
+      [
+        16,
+        "gaming_pc_meltdown"
+      ]
+    ]
+  },
+  {
+    "id": "server",
+    "name": {
+      "ko": "서버",
+      "en": "Server",
+      "ja": "サーバー"
+    },
+    "grade": 4,
+    "attack_type": 0,
+    "damage": 640,
+    "range": 2500,
+    "attack_interval_ms": 1429,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 200,
+    "skill_ids": [
+      "server_dataflood",
+      "server_traffic_block",
+      "server_hosting"
+    ],
+    "unlocks": [
+      [
+        8,
+        "server_balance"
+      ],
+      [
+        16,
+        "server_cloud"
+      ]
+    ]
+  },
+  {
+    "id": "supercomp",
+    "name": {
+      "ko": "슈퍼컴",
+      "en": "Supercomputer",
+      "ja": "スパコン"
+    },
+    "grade": 4,
+    "attack_type": 2,
+    "damage": 290,
+    "range": 2500,
+    "attack_interval_ms": 1250,
+    "pierce_chain": 5,
+    "pierce_decay_bp": 6000,
+    "splash_radius": 0,
+    "sell_price": 200,
+    "skill_ids": [
+      "supercomp_overflow",
+      "supercomp_analysis",
+      "supercomp_final_calc"
+    ],
+    "unlocks": [
+      [
+        8,
+        "supercomp_quantum"
+      ],
+      [
+        16,
+        "supercomp_singularity"
+      ]
+    ]
+  },
+  {
+    "id": "smartphone",
+    "name": {
+      "ko": "스마트폰",
+      "en": "Smartphone",
+      "ja": "スマホ"
+    },
+    "grade": 4,
+    "attack_type": 1,
+    "damage": 385,
+    "range": 2500,
+    "attack_interval_ms": 1667,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 900,
+    "sell_price": 200,
+    "skill_ids": [
+      "smartphone_burst_alert",
+      "smartphone_iot_sync",
+      "smartphone_emergency_stop"
+    ],
+    "unlocks": [
+      [
+        8,
+        "smartphone_5g"
+      ],
+      [
+        16,
+        "smartphone_update"
+      ]
+    ]
+  },
+  {
+    "id": "drone",
+    "name": {
+      "ko": "드론",
+      "en": "Drone",
+      "ja": "ドローン"
+    },
+    "grade": 4,
+    "attack_type": 2,
+    "damage": 350,
+    "range": 2500,
+    "attack_interval_ms": 1667,
+    "pierce_chain": 4,
+    "pierce_decay_bp": 5000,
+    "splash_radius": 0,
+    "sell_price": 200,
+    "skill_ids": [
+      "drone_precision_strike",
+      "drone_homing_missile",
+      "drone_chain_missile"
+    ],
+    "unlocks": [
+      [
+        8,
+        "drone_bombard"
+      ],
+      [
+        16,
+        "drone_formation"
+      ]
+    ]
+  },
+  {
+    "id": "cooling_sys",
+    "name": {
+      "ko": "수랭 냉각기",
+      "en": "Liquid Cooler",
+      "ja": "水冷クーラー"
+    },
+    "grade": 4,
+    "attack_type": 3,
+    "damage": 100,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 200,
+    "skill_ids": [
+      "cooling_cryofield",
+      "cooling_flashfreeze",
+      "cooling_thermal_crack"
+    ],
+    "unlocks": [
+      [
+        8,
+        "cooling_coolant"
+      ],
+      [
+        16,
+        "cooling_absolute_zero"
+      ]
+    ]
+  },
+  {
+    "id": "npu",
+    "name": {
+      "ko": "NPU",
+      "en": "NPU",
+      "ja": "NPU"
+    },
+    "grade": 3,
+    "attack_type": 0,
+    "damage": 115,
+    "range": 2500,
+    "attack_interval_ms": 1111,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 80,
+    "skill_ids": [
+      "npu_inference",
+      "npu_weakpoint"
+    ],
+    "unlocks": [
+      [
+        8,
+        "npu_deep_learning"
+      ]
+    ]
+  },
+  {
+    "id": "battery",
+    "name": {
+      "ko": "배터리",
+      "en": "Battery",
+      "ja": "バッテリー"
+    },
+    "grade": 3,
+    "attack_type": 1,
+    "damage": 60,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 1000,
+    "sell_price": 80,
+    "skill_ids": [
+      "battery_discharge",
+      "battery_overcharge"
+    ],
+    "unlocks": [
+      [
+        8,
+        "battery_thermal_runaway"
+      ]
+    ]
+  },
+  {
+    "id": "game_console",
+    "name": {
+      "ko": "게임 콘솔",
+      "en": "Game Console",
+      "ja": "ゲーム機"
+    },
+    "grade": 4,
+    "attack_type": 0,
+    "damage": 270,
+    "range": 2500,
+    "attack_interval_ms": 714,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 0,
+    "sell_price": 200,
+    "skill_ids": [
+      "game_console_hot_streak",
+      "game_console_button_mash",
+      "game_console_game_over"
+    ],
+    "unlocks": [
+      [
+        8,
+        "game_console_multiplayer"
+      ],
+      [
+        16,
+        "game_console_finisher"
+      ]
+    ]
+  },
+  {
+    "id": "satellite",
+    "name": {
+      "ko": "인공위성",
+      "en": "Satellite",
+      "ja": "人工衛星"
+    },
+    "grade": 4,
+    "attack_type": 1,
+    "damage": 200,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 900,
+    "sell_price": 200,
+    "skill_ids": [
+      "satellite_orbital_strike",
+      "satellite_signal_jam",
+      "satellite_solar_flare"
+    ],
+    "unlocks": [
+      [
+        8,
+        "satellite_gps_lock"
+      ],
+      [
+        16,
+        "satellite_orbital_laser"
+      ]
+    ]
+  }
+]

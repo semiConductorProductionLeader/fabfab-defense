@@ -192,6 +192,19 @@ func test_same_failed_and_rejected_versions_are_not_asked_again() -> void:
 	assert_eq(_data_gets().size(), 3, "해시가 틀린 묶음도 다시 묻지 않는다")
 
 
+## 345 §7-1: 앞머리(PROTOCOL)가 다른 데이터는 받지 않는다. 1.0.10(p6)이 p7 서버를 만나도 같은 줄(_on_data_version)로
+## 거른다 — 여기서는 이 앱(p7)이 더 옛(p6)·더 새(p8) 서버 데이터를 받지 않는 것으로 본다
+func test_other_protocol_data_is_never_fetched() -> void:
+	var c := _ctx()
+	assert_eq(ServerProtocol.version_prefix(), "p7-")
+	for v in ["p6-721301699", "p8-1", "p70-1", "7-1"]:
+		_conn().push({"t": "welcome", "data": v})
+		c.advance(0.016)
+	assert_eq(_data_gets().size(), 0, "data_get 없음")
+	assert_eq(c.pending_data_version(), "")
+	assert_true(DataFiles.is_embedded())
+
+
 ## 리뷰 고침: 그 데이터로 켜다 멈춘 버전(DataCache가 막음)은 받지 않는다
 func test_blocked_version_is_not_asked() -> void:
 	var c := _ctx()

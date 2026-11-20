@@ -1,0 +1,195 @@
+[
+  {
+    "id": "basic",
+    "name": {
+      "ko": "스파이",
+      "en": "Spy",
+      "ja": "スパイ"
+    },
+    "max_hp": 100,
+    "speed": 1250,
+    "reward": 1,
+    "is_boss": false,
+    "gimmick": null
+  },
+  {
+    "id": "fast",
+    "name": {
+      "ko": "러너봇",
+      "en": "Runner Bot",
+      "ja": "ランナーボット"
+    },
+    "max_hp": 50,
+    "speed": 2500,
+    "reward": 2,
+    "is_boss": false,
+    "gimmick": {
+      "type": "dash",
+      "speed_bp": 25000,
+      "duration_ms": 300
+    }
+  },
+  {
+    "id": "tank",
+    "name": {
+      "ko": "중장갑",
+      "en": "Heavy Armor",
+      "ja": "重装甲"
+    },
+    "max_hp": 400,
+    "speed": 625,
+    "reward": 5,
+    "is_boss": false,
+    "gimmick": {
+      "type": "armor",
+      "reduction_bp": 7000,
+      "charges": 5
+    }
+  },
+  {
+    "id": "elite",
+    "name": {
+      "ko": "정예병",
+      "en": "Elite",
+      "ja": "精鋭兵"
+    },
+    "max_hp": 250,
+    "speed": 1563,
+    "reward": 3,
+    "is_boss": false,
+    "gimmick": {
+      "type": "regen",
+      "hp_per_sec": 5
+    }
+  },
+  {
+    "id": "overheat",
+    "name": {
+      "ko": "과열로봇",
+      "en": "Overheat Bot",
+      "ja": "オーバーヒート"
+    },
+    "max_hp": 180,
+    "speed": 1406,
+    "reward": 4,
+    "is_boss": false,
+    "gimmick": {
+      "type": "phase2",
+      "threshold_bp": 5000,
+      "speed_bp": 20000
+    }
+  },
+  {
+    "id": "carrier",
+    "name": {
+      "ko": "운반체",
+      "en": "Carrier",
+      "ja": "運搬体"
+    },
+    "max_hp": 320,
+    "speed": 938,
+    "reward": 5,
+    "is_boss": false,
+    "gimmick": {
+      "type": "split",
+      "child": "fast",
+      "count": 2
+    }
+  },
+  {
+    "id": "boss_scout",
+    "name": {
+      "ko": "정찰병",
+      "en": "Scout",
+      "ja": "偵察兵"
+    },
+    "max_hp": 3000,
+    "speed": 938,
+    "reward": 60,
+    "is_boss": true,
+    "gimmick": null
+  },
+  {
+    "id": "boss_splitter",
+    "name": {
+      "ko": "분열체",
+      "en": "Splitter",
+      "ja": "分裂体"
+    },
+    "max_hp": 5000,
+    "speed": 469,
+    "reward": 80,
+    "is_boss": true,
+    "gimmick": {
+      "type": "split",
+      "child": "boss_mini",
+      "count": 2
+    }
+  },
+  {
+    "id": "boss_mini",
+    "name": {
+      "ko": "미니 분열체",
+      "en": "Mini Splitter",
+      "ja": "ミニ分裂体"
+    },
+    "max_hp": 1500,
+    "speed": 547,
+    "reward": 25,
+    "is_boss": true,
+    "gimmick": null
+  },
+  {
+    "id": "boss_commander",
+    "name": {
+      "ko": "사령관",
+      "en": "Commander",
+      "ja": "司令官"
+    },
+    "max_hp": 6000,
+    "speed": 469,
+    "reward": 100,
+    "is_boss": true,
+    "gimmick": {
+      "type": "aura_regen",
+      "radius": 2000,
+      "hp_per_sec": 30
+    }
+  },
+  {
+    "id": "boss_hacker",
+    "name": {
+      "ko": "해커",
+      "en": "Hacker",
+      "ja": "ハッカー"
+    },
+    "max_hp": 7000,
+    "speed": 391,
+    "reward": 200,
+    "is_boss": true,
+    "gimmick": {
+      "type": "hack",
+      "interval_ms": 8000,
+      "duration_ms": 8000,
+      "speed_bp": 5000
+    }
+  },
+  {
+    "id": "boss_overlord",
+    "name": {
+      "ko": "오버로드",
+      "en": "Overlord",
+      "ja": "オーバーロード"
+    },
+    "max_hp": 11000,
+    "speed": 313,
+    "reward": 500,
+    "is_boss": true,
+    "gimmick": {
+      "type": "summon",
+      "child": "elite",
+      "count": 2,
+      "interval_ms": 10000
+    }
+  }
+]
