@@ -249,7 +249,7 @@ func test_pause_schedules_resume_clears() -> void:
 	app.ctx.profile.wafers = 0
 	app.ctx.profile.wafer_at = app.ctx.now()
 	app._notification(App.NOTIFICATION_WM_CLOSE_REQUEST)
-	var expect := NotifyPlan.make(app.ctx.now(), app.ctx.utc_offset_sec, 0, 30, 360, 360, app.ctx.daily_unlocked(), 0).size()
+	var expect := NotifyPlan.make(app.ctx.now(), app.ctx.device_utc_offset(), 0, 30, 360, 360, app.ctx.daily_unlocked(), 0).size()
 	assert_eq(_fake().scheduled.size(), expect)
 	app._notification(App.NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(_fake().scheduled, [])
@@ -360,3 +360,20 @@ func test_telemetry_push() -> void:
 	assert_eq(ev, ["ask_shown 0", "ask_yes 0", "granted 0", "toggle_off 0", "toggle_on 0", "denied 0", "ask_no 0",
 		"toggle_on 0", "granted 0", "scheduled 4"], "예약은 세션마다 처음 한 번")
 	assert_true("push" in Telemetry.NAMES)
+
+
+## 1.0.10 최종 리뷰: 서버에 붙어 utc_offset_sec이 KST로 덮여도 알림은 기기 시간대 19:00 (미국 동부 −5시간)
+func test_schedule_uses_device_timezone_not_server_kst() -> void:
+	_lobby(_ctx(true))
+	app.ctx.profile.settings["notify"] = true
+	app.ctx.utc_offset_sec = ServerProtocol.AD_DAY_OFFSET_SEC
+	app.ctx.device_utc_offset_override = -5 * 3600
+	app._notification(App.NOTIFICATION_APPLICATION_PAUSED)
+	assert_gt(_fake().scheduled.size(), 0)
+	for e: Dictionary in _fake().scheduled:
+		if e["id"] == 1:
+			continue
+		var local_sec: int = (int(e["at"]) - 5 * 3600) % 86400
+		if local_sec < 0:
+			local_sec += 86400
+		assert_eq(local_sec, 19 * 3600, "기기 시각 19:00 (id %d)" % e["id"])

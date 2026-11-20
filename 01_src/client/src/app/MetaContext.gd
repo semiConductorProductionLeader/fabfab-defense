@@ -75,6 +75,9 @@ var connection_factory: Callable = func() -> ServerConnection: return ServerConn
 var rng: RandomNumberGenerator
 var clock: Callable
 var utc_offset_sec := 0
+## 알림 시각용 기기 시간대 (343 §2-3). `utc_offset_sec`은 서버에 붙으면 KST로 덮이므로(광고·상점 하루) 따로 둔다.
+## null이면 그때마다 기기에서 읽는다 (서머타임이 바뀌어도 맞게) — 시험은 값을 넣어 고정한다
+var device_utc_offset_override: Variant = null
 ## 결제 결과를 기다리는 상품 id ("" = 없음). 화면을 새로 만들어도 남도록 여기 둔다 (4b 최종 리뷰 I1)
 var purchase_pending := ""
 ## 끝내지 않은 거래 줄 (215 §3-2의 4.): 로비가 뜨기 전에 찾은 것 [{id, receipt}]
@@ -1032,7 +1035,7 @@ func _set_notify(on: bool) -> void:
 func notify_schedule() -> int:
 	if not notify_on():
 		return 0
-	var plan := NotifyPlan.make(now(), utc_offset_sec, wafer_count(), Wafers.max_of(profile, meta), wafer_next_in(),
+	var plan := NotifyPlan.make(now(), device_utc_offset(), wafer_count(), Wafers.max_of(profile, meta), wafer_next_in(),
 		int(meta.raw["wafers"]["regen_sec"]), daily_unlocked(), profile.milestone_wave)
 	notify.cancel_all()  # 앞서 예약한 것 중 이번 계획에 없는 것(웨이퍼)이 남지 않게
 	for it: Dictionary in plan:
@@ -1041,6 +1044,13 @@ func notify_schedule() -> int:
 		_notify_session = telemetry.session
 		telemetry.track("push", "scheduled", "", plan.size())
 	return plan.size()
+
+
+## 기기 시간대 오프셋(초). 서버 KST(`utc_offset_sec`)와 상관없이 알림은 기기 시각 기준 (343 §2-3, 1.0.10 최종 리뷰)
+func device_utc_offset() -> int:
+	if device_utc_offset_override != null:
+		return int(device_utc_offset_override)
+	return int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 
 
 ## 앱 시작·앞으로 올 때 (343 §2-1): 예약된 것과 떠 있는 것을 모두 지운다 (켜기와 상관없이)
