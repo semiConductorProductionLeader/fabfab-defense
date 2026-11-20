@@ -120,6 +120,7 @@ Contact: rlaxodn5235@gmail.com
 | iPhone 6.5" 디스플레이 | 1242×2688 (개발자 요청 2026-10-03) | `screens_ios/iphone/<lang>/01_title.png` … `05_shop.png` |
 | iPad 13" 디스플레이 | 2064×2752 | `screens_ios/ipad/<lang>/01_title.png` … `05_shop.png` |
 
+- 올리기 (2026-11-21~): `tools/.venv/bin/python tools/asc.py shots <버전> --apply` — 아이폰 6.5"는 꾸민 스크린샷 `screens_ios/iphone_deco/`, 아이패드 13"는 `screens_ios/ipad/`. 글·이름·부제는 `asc.py prepare <버전> --apply`가 이 문서에서 읽어 올린다, 제출은 `asc.py submit <버전> --apply` (사용자 확인 뒤).
 - 다시 만들기: `01_src/client/tools/store_screens.sh --ios [ko en ja]` (270 §3). 작은 기기 칸(6.5"·11" 등)은 애플이 큰 칸에서 줄여 쓰므로 비워 둔다.
 - 아이패드: 게임은 9:16을 높이에 맞추고 좌우가 여백이다. 스크린샷은 게임 화면(1548×2752)을 가운데 두고 양옆을 같은 그림을 흐리게 늘려 채웠다.
 - 순서: 타이틀 → 로비 전투 탭 → 판 → 유닛 상세 → 상점. (꾸민 스크린샷 순서는 `make_play_screens.py` ORDER — 2026-11-18부터 슬롯 먼저, 협동 맨 끝)
