@@ -33,7 +33,7 @@ TILE = 1000
 # SimConst.Effect 순서 → 설명 글자 키
 EFFECT_KEYS = ["SKILL_E_BURST", "SKILL_E_CRIT", "SKILL_E_AOE", "SKILL_E_HASTE", "SKILL_E_COIN", "SKILL_E_BUFF",
                "SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE", "SKILL_E_VULN",
-               "SKILL_E_BURN"]
+               "SKILL_E_BURN", "SKILL_E_CAR"]
 E_CRIT, E_HASTE, E_BUFF, E_SLOW, E_STUN, E_VULN, E_BURN = 1, 3, 5, 6, 7, 11, 12
 T_ON_ATTACK, T_EVERY_N, T_PERIODIC, T_ON_KILL = 0, 1, 2, 3
 # 장 이름 → 언어별 경로 조각. 뿌리(ko)는 빈 접두사
@@ -271,6 +271,7 @@ def skill_desc_text(s, csv_s, lang):
         "m": m, "r": num_text(s["radius"] / float(TILE), 1), "d": secs(s["duration_ms"]),
         "x": idiv(abs(s["speed_bp"] - BP), 100), "c": s["coin"], "h": s["hops"], "k": idiv(s["decay_bp"], 100),
         "t": idiv(s["threshold_bp"], 100), "v": idiv(s["dmg_bp"] - BP, 100),
+        "u": num_text(s.get("push", 0) / float(TILE), 1),  # 345 §5: 미니카 밀기 칸
     }
     key = EFFECT_KEYS[e]
     if e in (E_SLOW, E_STUN, E_VULN, E_BURN) and s["radius"] > 0:

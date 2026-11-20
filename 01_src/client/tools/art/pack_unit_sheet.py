@@ -28,6 +28,10 @@ def urls(cid, anim):
     lines = text.splitlines()
     start = next(i for i, l in enumerate(lines) if re.match(r"\s+%s\s+—" % re.escape(anim), l))
     mm = re.match(r"\s+south: (.*)", lines[start + 1])
+    # 2026-11 PixelLab 답이 프레임 주소를 틀 하나로 준다: ".../south/{i}.png?t=… (i=0..6)" (345 — 전에는 쉼표 목록)
+    tpl = re.match(r"(\S*\{i\}\S*) \(i=(\d+)\.\.(\d+)\)", mm.group(1).strip())
+    if tpl:
+        return still, [tpl.group(1).replace("{i}", str(i)) for i in range(int(tpl.group(2)), int(tpl.group(3)) + 1)]
     return still, [u.strip() for u in mm.group(1).split(",")]
 
 

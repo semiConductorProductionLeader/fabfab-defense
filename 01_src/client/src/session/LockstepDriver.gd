@@ -164,6 +164,11 @@ func prev_progress(e: EnemyState) -> int:
 	return _prev.get(e.id, e.progress)
 
 
+## 미니카의 턴 앞 진행 (345 §5). 차 id는 적 id와 같은 번호 줄이라 겹치지 않는다
+func prev_car_progress(c: CarState) -> int:
+	return _prev.get(c.id, c.progress)
+
+
 func is_waiting() -> bool:
 	return _stall_usec >= WAIT_NOTICE_USEC
 
@@ -305,6 +310,8 @@ func _run_turn() -> void:
 	_prev.clear()
 	for e in st.enemies:
 		_prev[e.id] = e.progress
+	for c in st.cars:
+		_prev[c.id] = c.progress
 	var start := _events.size()
 	execute_turn(sim, cmds, _events)
 	for i in range(start, _events.size()):

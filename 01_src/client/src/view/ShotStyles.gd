@@ -113,6 +113,10 @@ const STYLES := {
 	"satellite": {"a": Color("ffd84a"), "b": Color("6fe3ff"), "sprite": "orb2", "arc": 0.7, "arc_max": 130.0, "tail": "none",
 		"trail": {"s": "twinkle", "every": 0.02, "life": 0.2, "col": ["a", "b", "w"], "drift": 6.0},
 		"hit": {"wide": 76.0, "parts": [{"s": "spark", "n": 6, "d": [44, 80], "col": ["a", "b", "w"], "life": 0.26}, {"s": "glint", "n": 3, "d": [30, 52], "col": "b"}]}},
+	# 345: 전기차 — 민트 번개 구슬이 짧은 호로 통통 튐, 넓은 맞음 고리 (범위). 미니카 부딪힘(CAR_HIT)도 이 hit 조각을 쓴다
+	"electric_car": {"a": Color("5ee0b0"), "b": Color("ffe45a"), "sprite": "zap", "spin": 6.0, "arc": 0.35, "arc_max": 60.0, "tail": "none",
+		"trail": {"s": "spark", "every": 0.025, "life": 0.18, "col": ["a", "b"], "drift": 8.0},
+		"hit": {"wide": 70.0, "parts": [{"s": "spark", "n": 5, "d": [36, 64], "col": ["a", "b", "w"], "life": 0.24}, {"s": "star", "n": 3, "d": [28, 50], "col": "b"}]}},
 }
 
 static var _cache := {}

@@ -1198,5 +1198,31 @@
   },
   "tool": "create_image_pixen",
   "note": "뒤처리: make_match_pcb.py → assets/sprites/bg/match_pcb.png (43 §4 뒤 바뀜)"
+ },
+ {
+  "out": "assets/sprites/ui/skill/car.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "small cute mint green toy electric car with a yellow lightning bolt on its side, side view, isolated object, cute casual game icon, bold simple shape"
+  },
+  "tool": "create_image_pixen"
+ },
+ {
+  "out": "assets/sprites/fx/minicar.png",
+  "args": {
+   "width": 32,
+   "height": 32,
+   "no_background": true,
+   "view": "side",
+   "outline": "single color black outline",
+   "detail": "medium detail",
+   "description": "tiny cute mint green and white toy electric car facing right with big round cartoon eyes on the windshield and a smiling front, little yellow lightning bolt on the door, black wheels, side view, isolated object, cute casual game sprite, bold simple shape"
+  },
+  "tool": "create_image_pixen"
  }
 ]

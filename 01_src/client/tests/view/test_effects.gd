@@ -93,6 +93,7 @@ func test_kind_and_color_by_effect() -> void:
 	assert_eq(SkillFx.kind(SE.STUN), "control")
 	assert_eq(SkillFx.kind(SE.VULN), "control", "141: 취약은 제어")
 	assert_eq(SkillFx.kind(SE.BURN), "attack", "141: 과열은 공격")
+	assert_eq(SkillFx.kind(SE.CAR), "control", "345: 미니카 밀기는 제어 (효과 칸 파랑과 같게)")
 	assert_ne(SkillFx.color(SE.BURST_DAMAGE), SkillFx.color(SE.SLOW))
 
 

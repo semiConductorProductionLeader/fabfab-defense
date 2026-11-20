@@ -363,6 +363,21 @@ const STYLES := {
 		{"k": "pulse", "s": "antenna"},
 		{"k": "ring", "line": "triple", "w": 6.0, "col": "b"},
 		{"k": "drop", "to": "hits", "s": "zap", "px": 3.5, "h": 110.0, "col": "a", "hit": [{"s": "glint", "n": 4, "d": [24, 46], "col": ["a", "w"]}]}]},
+	# 345: 전기차 — 미니카는 CarLayer가 그린다. 여기는 발동한 유닛의 번개 고동 + 차가 나가는 자리 반짝
+	"electric_car_minicar": {"u": "electric_car", "fx": [
+		{"k": "pulse", "s": "zap"},
+		{"k": "parts", "at": "target", "parts": [{"s": "spark", "n": 4, "d": [24, 44], "col": ["a", "b"], "life": 0.22}]}]},
+	"electric_car_regen_brake": {"u": "electric_car", "fx": [
+		{"k": "mark", "to": "target", "s": "down", "px": 3.0, "sec": 0.7, "col": "a"}]},
+	"electric_car_quick_start": {"u": "electric_car", "fx": [
+		{"k": "pulse", "s": "zap", "px": 2.5},
+		{"k": "parts", "at": "target", "parts": [{"s": "puff", "n": 3, "d": [20, 36], "col": "w", "grav": -40.0, "life": 0.26}]}]},
+	"electric_car_autopilot": {"u": "electric_car", "fx": [
+		{"k": "pulse", "s": "zap"},
+		{"k": "parts", "at": "target", "parts": [{"s": "glint", "n": 3, "d": [20, 40], "col": ["a", "w"]}]}]},
+	"electric_car_convoy": {"u": "electric_car", "fx": [
+		{"k": "pulse", "s": "zap", "px": 4.0},
+		{"k": "parts", "at": "target", "parts": [{"s": "spark", "n": 6, "d": [30, 60], "col": ["a", "b", "w"]}, {"s": "star", "n": 3, "d": [24, 46], "col": "gold"}]}]},
 }
 
 static var _cache := {}

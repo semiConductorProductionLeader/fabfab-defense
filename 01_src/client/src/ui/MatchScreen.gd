@@ -80,6 +80,7 @@ var wave_track: WaveTrack
 ## 유닛·적을 한 무리로 발밑 y 정렬하는 부모 (33 §3)
 var actors: Node2D
 var enemy_layer: EnemyLayer
+var car_layer: CarLayer
 var unit_layer: UnitLayer
 var effect_layer: EffectLayer
 var hud: Hud
@@ -314,6 +315,7 @@ func _begin(transport: Transport, local_player: int) -> void:
 	var zones := HudModel.controlled_zones(session.sim.state, local_player)
 	active_zone = local_player if zones.has(local_player) else (zones[0] if zones.size() > 0 else local_player)
 	enemy_layer.clear()
+	car_layer.clear()
 	unit_layer.clear()
 	effect_layer.clear()
 	map_view.setup(mdefs.map, vt, local_player)
@@ -448,6 +450,8 @@ func _ensure_built() -> void:
 	actors.add_child(unit_layer)
 	enemy_layer = EnemyLayer.new()
 	actors.add_child(enemy_layer)
+	car_layer = CarLayer.new()  # 345 §5 미니카
+	actors.add_child(car_layer)
 	effect_layer = EffectLayer.new()
 	add_child(effect_layer)
 	# 스킬 연출의 바닥(범위 고리·지대)은 유닛·적 무리 아래에 (242 §2)
@@ -644,6 +648,7 @@ func _on_reconnect_leave() -> void:
 func _refresh() -> void:
 	var st := session.sim.state
 	enemy_layer.sync(session, vt)
+	car_layer.sync(session, vt)
 	unit_layer.sync(st, vt, vd)
 	hud.refresh(st, session.sim.defs)  # 판 규칙 (오늘의 도전 수정자가 웨이브 시간을 바꾼다, 342 §1)
 	wave_track.refresh(st.wave.number, defs.rules.wave_count, defs.rules.boss_waves)
@@ -693,6 +698,12 @@ func _on_event(ev: Dictionary) -> void:
 							(chain[k] as EnemyView).delay_react(ShotFx.hop_land_sec(k))
 		E.ENEMY_KILLED:
 			_on_killed(ev)
+		E.CAR_HIT:
+			# 345 §5: 부딪힌 적 자리에 작은 불꽃, 차는 살짝 찌그러짐 (소리 없음 — 자주 남). 적 번쩍임은 HP로
+			var cv := enemy_layer.view_of(ev["enemy_id"])
+			if cv != null:
+				effect_layer.hit_spark(cv.body_center())
+			car_layer.bump(ev["car_id"])
 		E.SKILL_TRIGGERED:
 			_skill_fx(ev)
 		E.UNIT_HACKED:
