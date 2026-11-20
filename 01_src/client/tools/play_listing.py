@@ -6,6 +6,7 @@
   tools/.venv/bin/python tools/play_listing.py --upload --commit 반영: 스토어에 보인다 (구글 검토 뒤, 보통 몇 시간~하루)
   --langs ko,en,ja  (기본 셋)
   --short           스크린샷 대신 짧은 설명 (../store/listing_<언어>.md의 "## 짧은 설명", 331 §6 바뀜 1) — 단계는 같다
+  --text            스크린샷 대신 글 셋: 앱 이름·짧은 설명·자세한 설명 (listing_<언어>.md, 331 바뀜 1) — 단계는 같다
 
 - 올리는 그림: ../store/screens_play/<언어>/0N_*.png (tools/art/make_play_screens.py가 만든다), 1080×1920 다섯 장, 이름 순서가 보이는 순서.
 - 키: 서비스 계정 JSON ~/.config/fabfab/play-publisher.json (PLAY_PUBLISHER_KEY로 바꾼다). 저장소 밖, chmod 600.
@@ -62,21 +63,33 @@ def local_shots(lang):
     return files
 
 
-def local_short(lang):
+# --text가 올리는 칸: listing_<언어>.md의 머리 → (Play 필드, 한도)
+TEXT_FIELDS = {"앱 이름": ("title", 30), "짧은 설명": ("shortDescription", 80), "자세한 설명": ("fullDescription", 4000)}
+
+
+def local_field(lang, head, limit):
     path = os.path.join(os.path.dirname(PLAY), f"listing_{lang}.md")
     with open(path, encoding="utf-8") as fp:
         lines = fp.read().split("\n")
-    if "## 짧은 설명" not in lines:
-        sys.exit(f"{path}: '## 짧은 설명'이 없다")
+    if f"## {head}" not in lines:
+        sys.exit(f"{path}: '## {head}'이 없다")
     body = []
-    for ln in lines[lines.index("## 짧은 설명") + 1:]:
+    for ln in lines[lines.index(f"## {head}") + 1:]:
         if ln.startswith("## "):
             break
         body.append(ln)
     text = "\n".join(body).strip()
-    if not text or len(text) > 80:
-        sys.exit(f"{path}: 짧은 설명이 비었거나 80자를 넘는다 ({len(text)}자)")
+    if not text or len(text) > limit:
+        sys.exit(f"{path}: {head}이 비었거나 {limit}자를 넘는다 ({len(text)}자)")
     return text
+
+
+def local_short(lang):
+    return local_field(lang, "짧은 설명", 80)
+
+
+def local_text(lang):
+    return {field: local_field(lang, head, limit) for head, (field, limit) in TEXT_FIELDS.items()}
 
 
 def sha256(path):
@@ -95,11 +108,14 @@ def main():
     ap.add_argument("--upload", action="store_true")
     ap.add_argument("--commit", action="store_true")
     ap.add_argument("--short", action="store_true")
+    ap.add_argument("--text", action="store_true")
     a = ap.parse_args()
+    if a.short and a.text:
+        sys.exit("--short와 --text는 하나만")
     if a.commit and not a.upload:
         sys.exit("--commit은 --upload와 함께")
     langs = a.langs.split(",")
-    files = {l: local_short(l) if a.short else local_shots(l) for l in langs}
+    files = {l: local_short(l) if a.short else local_text(l) if a.text else local_shots(l) for l in langs}
     if not os.path.exists(KEY):
         sys.exit(f"키 파일이 없다: {KEY} (331 §6)")
     creds = service_account.Credentials.from_service_account_file(KEY, scopes=[SCOPE])
@@ -114,6 +130,20 @@ def main():
             pl = LANG[l]
             if pl not in have:
                 raise ApiError(f"{pl} 등록정보가 없다 — Play Console에서 번역을 먼저 추가")
+            if a.text:
+                path = f"{API}/edits/{eid}/listings/{pl}"
+                now = call(s, "GET", path)
+                for field, text in files[l].items():
+                    print(f"{pl} {field}: {'같음' if now.get(field, '') == text else '다름'} (로컬 {len(text)}자)")
+                if not a.upload:
+                    continue
+                call(s, "PATCH", path, json=files[l])
+                after = call(s, "GET", path)
+                bad = [f for f, t in files[l].items() if after.get(f, "") != t]
+                if bad:
+                    raise ApiError(f"{pl}: 올린 뒤 검사 실패 ({', '.join(bad)})")
+                print(f"{pl}: 이름 「{after['title']}」·짧은 설명·자세한 설명 올림, 확인")
+                continue
             if a.short:
                 path = f"{API}/edits/{eid}/listings/{pl}"
                 now = call(s, "GET", path).get("shortDescription", "")
