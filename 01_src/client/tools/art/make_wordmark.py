@@ -19,9 +19,9 @@ OUT_DIR = os.path.join(ROOT, "assets/sprites/ui")
 
 ## 언어별 (윗줄, 아랫줄, 글꼴, 윗줄 크기, 아랫줄 크기)
 LINES = {
-    "ko": ("팹팹", "디펜스", FONT_KO, 38, 60),
-    "en": ("FABFAB", "DEFENSE", FONT_KO, 30, 44),
-    "ja": ("ファブファブ", "ディフェンス", FONT_JA, 30, 40),
+    "ko": ("팹팹", "랜덤디펜스", FONT_KO, 38, 50),
+    "en": ("FABFAB", "RANDOM DEFENSE", FONT_KO, 34, 28),
+    "ja": ("ファブファブ", "ランダムディフェンス", FONT_JA, 30, 29),
 }
 W = 330  # 캔버스 폭 (도트). 화면에서 ×3 → 990
 ## 획 굵히기 (작은 도트에서 한글 획이 끊기지 않게)

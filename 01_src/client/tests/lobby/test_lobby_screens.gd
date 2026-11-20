@@ -2435,7 +2435,7 @@ func test_pass_premium_button_text_fits_all_locales() -> void:
 
 func test_game_title_in_three_languages() -> void:
 	var prev := TranslationServer.get_locale()
-	var want := {"ko": "팹팹 디펜스", "en": "FabFab Defense", "ja": "ファブファブ ディフェンス"}
+	var want := {"ko": "팹팹 랜덤디펜스", "en": "FabFab Random Defense", "ja": "ファブファブ ランダムディフェンス"}
 	for loc: String in want:
 		TranslationServer.set_locale(loc)
 		assert_eq(tr("GAME_TITLE"), want[loc], loc)

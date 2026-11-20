@@ -179,10 +179,13 @@ Contact: rlaxodn5235@gmail.com
 랜덤,디펜스,타워,TD,합성,조합,뽑기,키우기,육성,반도체,공장,도트,픽셀,전략,캐주얼,슬롯,유닛,보스,웨이브,친구,협동,순위표
 
 ### 이 버전의 새로운 기능
-팹팹 디펜스가 처음 나왔어요!
-• 랜덤 매칭·방 코드로 친구와 실시간 협동.
-• 혼자 하기, 유닛 34종, 50웨이브와 보스 다섯.
-• 불편한 점이나 버그는 rlaxodn5235@gmail.com 으로 알려 주세요.
+1.0.10 업데이트
+• 게임 이름이 「팹팹 랜덤디펜스」로 바뀌었어요
+• 튜토리얼이 쉬워졌어요! 혼자 하기 맵에서 다섯 단계로 짧게 배워요
+• 강화와 카운터는 판에서 필요할 때 알려 드려요
+• 알림을 켜면 오늘의 도전이 열릴 때 알려 드려요 (밤에는 보내지 않아요, 설정에서 끄고 켤 수 있어요)
+• 자잘한 개선
+• 불편한 점이나 버그는 rlaxodn5235@gmail.com 으로 알려 주세요
 
 ---
 
@@ -238,10 +241,13 @@ Defend the fab in FabFab Random Defense!
 tower,TD,merge,strategy,pixel,chip,factory,casual,boss,waves,slot,leaderboard,daily,coop,friends
 
 ### 이 버전의 새로운 기능
-FabFab Defense is here!
-• Real-time co-op with random matchmaking or room codes for friends.
-• Solo mode, 34 units, 50 waves and five bosses.
-• Send bugs and feedback to rlaxodn5235@gmail.com.
+Version 1.0.10
+• The game is now called FabFab Random Defense
+• A simpler tutorial! Learn in five short steps on the solo map
+• Upgrades and the counter are explained in-game when you need them
+• Turn on notifications to hear when the Daily Challenge opens (never at night; change it in Settings)
+• Minor improvements
+• Bugs and feedback: rlaxodn5235@gmail.com
 
 ---
 
@@ -297,10 +303,13 @@ FabFab Defense is here!
 タワー,防衛,ディフェンス,ランダム,合成,育成,放置,半導体,工場,ドット,ピクセル,戦略,カジュアル,スロット,ユニット,ボス,ウェーブ,ランキング,協力,友達
 
 ### 이 버전의 새로운 기능
-ファブファブディフェンス、リリースしました！
-• ランダムマッチ・ルームコードでフレンドとリアルタイム協力。
-• ひとりでモード、ユニット34種、50ウェーブと5体のボス。
-• 不具合やご意見は rlaxodn5235@gmail.com までお送りください。
+バージョン1.0.10
+• ゲーム名が「ファブファブ ランダムディフェンス」になりました
+• チュートリアルがかんたんに！ソロ用マップで5ステップで覚えられます
+• 強化とカウンターはプレイ中に必要なときにご案内します
+• 通知をオンにすると、デイリーチャレンジの開始をお知らせします（夜は送りません。設定で切り替え可能）
+• 細かな改善
+• 不具合やご意見は rlaxodn5235@gmail.com まで
 
 ---
 

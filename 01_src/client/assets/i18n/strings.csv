@@ -105,7 +105,7 @@ ITEM_RELIC_ANY,설비 부품 {n},Equipment parts {n},設備パーツ {n}
 BOX_NORMAL,일반 상자,Normal box,ノーマルボックス
 BOX_RARE,희귀 상자,Rare box,レアボックス
 BOX_LEGENDARY,전설 상자,Legendary box,レジェンドボックス
-GAME_TITLE,팹팹 디펜스,FabFab Defense,ファブファブ ディフェンス
+GAME_TITLE,팹팹 랜덤디펜스,FabFab Random Defense,ファブファブ ランダムディフェンス
 TAP_TO_START,터치해서 시작,Tap to start,タップしてスタート
 TAB_SHOP,상점,Shop,ショップ
 TAB_UNITS,유닛,Units,ユニット

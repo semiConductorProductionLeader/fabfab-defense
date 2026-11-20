@@ -36,7 +36,7 @@ const EMBLEM_SCALE := 3.0
 ## 엠블럼 아래끝과 글자 윗변이 겹치는 만큼
 const EMBLEM_OVERLAP := 30.0
 const TITLE_FONT := 120
-const TITLE_MIN_FONT := 64
+const TITLE_MIN_FONT := 48
 const TITLE_W := 1000.0
 const TITLE_BOB := 8.0
 const TITLE_BOB_SEC := 3.0

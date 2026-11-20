@@ -47,12 +47,10 @@ A cute pixel-art defense set in a chip factory.
 Defend the fab in FabFab Random Defense!
 
 ## 출시 노트
-Version 1.0.9
-• Daily Challenge! Same rules for everyone, new each day, with a leaderboard (first run free)
-• Lost in Solo? Retry once from the wave after the last boss you beat
-• Start right away with no login screen (have an account? tap Continue)
-• Tutorial enemies wait until you place your first unit
-• After wave 10 we suggest linking an account
-• Added usage statistics (Google Analytics) — see the privacy policy
+Version 1.0.10
+• The game is now called FabFab Random Defense
+• A simpler tutorial! Learn in five short steps on the solo map
+• Upgrades and the counter are explained in-game when you need them
+• Turn on notifications to hear when the Daily Challenge opens (never at night; change it in Settings)
 • Minor improvements
 • Bugs and feedback: rlaxodn5235@gmail.com
