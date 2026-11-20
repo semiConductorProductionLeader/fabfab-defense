@@ -1,6 +1,24 @@
 {
   "notes": [
     {
+      "version": "1.0.11",
+      "date": "2026-11-21",
+      "lines": {
+        "ko": [
+          "새 전설 유닛 「전기차」가 나왔어요! NPU 둘과 배터리 둘로 만들어요. 미니카를 내보내 길을 거슬러 달리며 부딪힌 적을 뒤로 밀어내요 (보스는 밀리지 않아요).",
+          "자잘한 개선을 했어요."
+        ],
+        "en": [
+          "New legendary unit: Electric Car! Combine two NPUs and two Batteries. It sends out mini cars that drive against traffic and push the enemies they hit back down the road (bosses can't be pushed).",
+          "Minor improvements."
+        ],
+        "ja": [
+          "新しいレジェンドユニット「電気自動車」登場！NPU2つとバッテリー2つで作れます。ミニカーが道を逆走して、ぶつかった敵を押し戻します（ボスは押せません）。",
+          "細かな改善を行いました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.10",
       "date": "2026-11-20",
       "lines": {

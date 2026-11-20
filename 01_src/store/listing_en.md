@@ -16,7 +16,7 @@ Spin, merge, grow — and hold the line for 50 waves.
 ■ Spin & merge random defense
 • Spin the slot to summon element buddies like Copper, Silicon and Gold.
 • Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
-• 34 units across five grades, from Common to Legendary.
+• 35 units across five grades, from Common to Legendary.
 • No login screen — jump right in. One-handed portrait play.
 
 ■ 50 waves, epic bosses
@@ -47,10 +47,8 @@ A cute pixel-art defense set in a chip factory.
 Defend the fab in FabFab Random Defense!
 
 ## 출시 노트
-Version 1.0.10
-• The game is now called FabFab Random Defense
-• A simpler tutorial! Learn in five short steps on the solo map
-• Upgrades and the counter are explained in-game when you need them
-• Turn on notifications to hear when the Daily Challenge opens (never at night; change it in Settings)
+Version 1.0.11
+• New legendary unit: Electric Car! Combine two NPUs and two Batteries
+• Its mini cars drive against traffic and push the enemies they hit back down the road (bosses can't be pushed)
 • Minor improvements
 • Bugs and feedback: rlaxodn5235@gmail.com
