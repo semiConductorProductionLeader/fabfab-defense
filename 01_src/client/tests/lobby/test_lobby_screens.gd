@@ -2517,7 +2517,10 @@ func test_title_without_emblem_keeps_text() -> void:
 
 
 func test_app_name_and_icon() -> void:
-	assert_eq(ProjectSettings.get_setting("application/config/name"), "FabFab Defense")
+	assert_eq(ProjectSettings.get_setting("application/config/name"), "FabFab Random Defense", "331 바뀜 1 — 1.0.10 기기 앱 이름")
+	var loc: Dictionary = ProjectSettings.get_setting("application/config/name_localized", {})
+	assert_eq(loc.get("ko"), "팹팹 랜덤디펜스")
+	assert_eq(loc.get("ja"), "ファブファブ ランダムディフェンス")
 	assert_eq(ProjectSettings.get_setting("application/config/icon"), UiTheme.APP_ICON)
 	var icon := (load(UiTheme.APP_ICON) as Texture2D).get_image()
 	assert_eq(icon.get_width(), icon.get_height(), "정사각")

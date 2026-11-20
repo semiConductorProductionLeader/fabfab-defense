@@ -1,6 +1,30 @@
 {
   "notes": [
     {
+      "version": "1.0.10",
+      "date": "2026-11-20",
+      "lines": {
+        "ko": [
+          "게임 이름이 「팹팹 랜덤디펜스」로 바뀌었어요.",
+          "튜토리얼이 쉬워졌어요! 혼자 하기 맵에서 다섯 단계로 짧게 배워요. 강화와 카운터는 판에서 필요할 때 알려 드려요.",
+          "알림을 켜면 오늘의 도전이 열릴 때 알려 드려요 (밤에는 보내지 않아요). 설정에서 끄고 켤 수 있어요.",
+          "자잘한 개선을 했어요."
+        ],
+        "en": [
+          "The game is now called FabFab Random Defense.",
+          "A simpler tutorial! Learn in five short steps on the solo map. Upgrades and the counter are explained in-game when you need them.",
+          "Turn on notifications to hear when the Daily Challenge opens (never at night). You can change this in Settings.",
+          "Minor improvements."
+        ],
+        "ja": [
+          "ゲーム名が「ファブファブ ランダムディフェンス」になりました。",
+          "チュートリアルがかんたんに！ソロ用マップで5ステップで覚えられます。強化とカウンターはプレイ中に必要なときにご案内します。",
+          "通知をオンにすると、デイリーチャレンジの開始をお知らせします（夜は送りません）。設定で切り替えられます。",
+          "細かな改善を行いました。"
+        ]
+      }
+    },
+    {
       "version": "1.0.9",
       "date": "2026-11-15",
       "lines": {
@@ -44,21 +68,30 @@
           "처음 시작할 때 로그인 화면 없이 바로 시작해요. 계정이 있으면 '이어하기'를 눌러요.",
           "튜토리얼에서 유닛을 놓기 전에는 적이 나오지 않아요.",
           "10웨이브를 넘기면 계정 연결을 안내해요. 앱을 다시 깔아도 진행이 이어져요.",
-          {"os": "Android", "text": "앱 이용 통계(Google 애널리틱스)를 더했어요. 자세한 내용은 개인정보처리방침에 있어요."},
+          {
+            "os": "Android",
+            "text": "앱 이용 통계(Google 애널리틱스)를 더했어요. 자세한 내용은 개인정보처리방침에 있어요."
+          },
           "자잘한 개선을 했어요."
         ],
         "en": [
           "Start right away with no login screen. Have an account? Tap Continue.",
           "In the tutorial, enemies wait until you place your first unit.",
           "After wave 10 we suggest linking an account so your progress carries over.",
-          {"os": "Android", "text": "Added app usage statistics (Google Analytics). See the privacy policy for details."},
+          {
+            "os": "Android",
+            "text": "Added app usage statistics (Google Analytics). See the privacy policy for details."
+          },
           "Minor improvements."
         ],
         "ja": [
           "ログイン画面なしですぐに始められます。アカウントをお持ちの方は「こちら」から。",
           "チュートリアルでは最初のユニットを置くまで敵が出ません。",
           "ウェーブ10を超えるとアカウント連携をご案内します。再インストールしても続きから遊べます。",
-          {"os": "Android", "text": "アプリの利用統計（Googleアナリティクス）を追加しました。詳しくはプライバシーポリシーをご覧ください。"},
+          {
+            "os": "Android",
+            "text": "アプリの利用統計（Googleアナリティクス）を追加しました。詳しくはプライバシーポリシーをご覧ください。"
+          },
           "細かな改善を行いました。"
         ]
       }
