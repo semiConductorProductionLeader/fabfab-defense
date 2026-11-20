@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 작은 아이콘 (구현사항 343 §5-1): 흰 칩 모양 (안드로이드는 알파만 쓴다). 몸체 + 양옆 핀 셋씩, 가운데 구멍 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M7,4h10a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-10a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM10,9v6h4v-6z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,7h2.5v2h-2.5zM2,11h2.5v2h-2.5zM2,15h2.5v2h-2.5zM19.5,7h2.5v2h-2.5zM19.5,11h2.5v2h-2.5zM19.5,15h2.5v2h-2.5z" />
+</vector>

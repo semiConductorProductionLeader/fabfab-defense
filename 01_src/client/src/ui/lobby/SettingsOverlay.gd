@@ -10,6 +10,7 @@ extends Overlay
 ## 로그아웃 (252 §3-3): 삭제 줄 안, 구글·애플을 붙인 계정일 때만 (ID · 로그아웃 · 삭제 세 칸)
 ## 내 이름 줄 (272 §4-5): 맨 위 — 닉네임 + 바꾸기 버튼. 창이 NICK_ROW만큼 커진다
 ## 쿠폰 줄 (280 §5-2): 서버 모드이고 iOS가 아닐 때만, 패치노트 줄 아래 — 코드 칸 + 받기. 창이 COUPON_ROW만큼 커진다
+## 알림 줄 (343 §4): 로컬 알림 플러그인이 있을 때만, 진동·흔들림 줄 아래 — "알림: 켜기/끄기". 창이 NOTIFY_ROW만큼 커진다
 
 ## 언어가 바뀌었다 (화면을 다시 만든다)
 signal locale_changed
@@ -30,6 +31,8 @@ signal logout_requested
 signal nickname_requested
 ## 쿠폰 받기를 눌렀다 (280 §5-2). code = 칸 글 그대로
 signal coupon_requested(code: String)
+## 로비 토스트로 알릴 글 (343 §4: 알림 권한 거부)
+signal notice(text: String)
 
 ## 내 이름 줄 높이 (272 §4-5)
 const NICK_ROW := 120
@@ -43,6 +46,8 @@ const ACCOUNT_ROW := 120
 const DELETE_ROW := 110
 ## 쿠폰 줄이 있을 때 더하는 높이 (280 §5-2)
 const COUPON_ROW := 110
+## 알림 줄이 있을 때 더하는 높이 (343 §4)
+const NOTIFY_ROW := 110
 ## 쿠폰 칸 최대 글자 (하이픈 넣은 코드도 들어가게)
 const COUPON_MAX_LEN := 32
 ## 계정 삭제 버튼 글자 색 (위험 동작)
@@ -68,6 +73,10 @@ var sfx_row: VolumeRow
 var bgm_row: VolumeRow
 var vibration_button: Button
 var shake_button: Button
+## 알림 켜기/끄기 (343 §4). 플러그인이 없으면 null
+var notify_button: Button
+## 알림 켜기 권한을 기다리는 중 (버튼을 막는다)
+var _notify_busy := false
 var license_button: Button
 ## 스토어 평가 쓰기 (313 §6). 없으면 null
 var rate_button: Button
@@ -98,7 +107,9 @@ var open_url: Callable = func(url: String) -> void: OS.shell_open(url)
 func setup(p_ctx: MetaContext) -> void:
 	ctx = p_ctx
 	var providers: Array = ctx.social.providers() if ctx.can_link() else []
-	var extra := 0 if providers.is_empty() else ACCOUNT_ROW
+	var notify_h := NOTIFY_ROW if ctx.notify.available() else 0
+	# 알림 줄 아래 모든 줄은 그만큼 내려간다: extra에 넣어 같이 민다
+	var extra := notify_h + (0 if providers.is_empty() else ACCOUNT_ROW)
 	var deletable := ctx.can_delete_account()
 	var del_h := DELETE_ROW if deletable else 0
 	var coupon_h := COUPON_ROW if ctx.can_redeem_coupon() else 0
@@ -106,8 +117,10 @@ func setup(p_ctx: MetaContext) -> void:
 	var cafe := cafe_shown(TranslationServer.get_locale())
 	var rate_h := RATE_ROW if rateable or cafe else 0  # 평가·카페가 한 줄을 나눠 쓴다
 	# 아래 줄들(약관·삭제·라이선스)은 쿠폰 줄만큼 내려간다: extra에 더해 같이 민다
-	build_panel(Vector2(90, 345 - (NICK_ROW + VERSION_ROW + extra + coupon_h + del_h + rate_h) / 2),
-			Vector2(900, NICK_ROW + VERSION_ROW + 1180 + extra + coupon_h + del_h + rate_h), tr("SETTINGS"))
+	var h := NICK_ROW + VERSION_ROW + 1180 + extra + coupon_h + del_h + rate_h
+	# 줄이 모두 있으면(안드로이드 + 알림 줄) 1920보다 조금 짧을 뿐이라, 위가 화면 밖으로 나가지 않게 아래로 당긴다 (343 §4)
+	build_panel(Vector2(90, maxf(345 - (NICK_ROW + VERSION_ROW + extra + coupon_h + del_h + rate_h) / 2.0, minf(30.0, 1920.0 - h))),
+			Vector2(900, h), tr("SETTINGS"))
 	_build_nick_row()
 	var l := UiKit.label(panel, Vector2(30, NICK_ROW + 130), Vector2(840, 60), 38)
 	l.text = tr("LANGUAGE")
@@ -124,11 +137,14 @@ func setup(p_ctx: MetaContext) -> void:
 	shake_button = UiKit.button(panel, Vector2(460, NICK_ROW + 710), Vector2(410, 110), "", 34)
 	shake_button.pressed.connect(_toggle.bind("shake"))
 	vibration_button.pressed.connect(_toggle.bind("vibration"))
+	if notify_h > 0:
+		notify_button = UiKit.button(panel, Vector2(30, NICK_ROW + 840), Vector2(840, 90), "", 34)
+		notify_button.pressed.connect(_toggle_notify)
 	var n := providers.size()
 	for k in n:
 		var p: String = providers[k]
 		var w := (840 - 20 * (n - 1)) / n
-		var at := Vector2(30 + k * (w + 20), NICK_ROW + 840)
+		var at := Vector2(30 + k * (w + 20), NICK_ROW + 840 + notify_h)
 		# 애플 연결은 애플 로그인 버튼 모양 (201 바뀜 1). 연결되면 보통 버튼 글 "Apple 연결됨"
 		var b: Button = AppleSignInButton.make(panel, at, Vector2(w, 100), "", 34) if p == "apple" \
 				else UiKit.button(panel, at, Vector2(w, 100), "", 34)
@@ -261,6 +277,9 @@ func refresh() -> void:
 	bgm_row.refresh()
 	vibration_button.text = "%s: %s" % [tr("VIBRATION"), tr("ON" if s.get("vibration", true) else "OFF")]
 	shake_button.text = "%s: %s" % [tr("SCREEN_SHAKE"), tr("ON" if s.get("shake", true) else "OFF")]
+	if notify_button != null:
+		notify_button.text = "%s: %s" % [tr("NOTIFICATIONS"), tr("ON" if ctx.notify_on() else "OFF")]
+		notify_button.disabled = _notify_busy
 	for p: String in account_buttons:
 		var linked := ctx.linked.has(p)
 		account_buttons[p].text = tr(("ACCOUNT_LINKED_" if linked else "ACCOUNT_LINK_") + p.to_upper())
@@ -297,6 +316,7 @@ static func legal_url(key: String, locale: String) -> String:
 ## 열 때 연결 상태를 새로 받는다 (181 §5)
 func open() -> void:
 	super.open()
+	_notify_busy = false  # 권한 답이 오지 않은 채 닫았으면 다시 누를 수 있게
 	refresh()  # 계정 ID는 처음 등록 뒤에 생긴다 (240 §3-3)
 	if not account_buttons.is_empty():
 		ctx.refresh_account()
@@ -315,6 +335,23 @@ func _set_locale(k: String) -> void:
 	ctx.save()
 	refresh()
 	locale_changed.emit()
+
+
+## 알림 줄 (343 §4): 끄기 → 끄고 예약을 지움. 켜기 → OS 권한 → 거부면 끈 채로 토스트 "기기 설정에서 알림을 켜 주세요"
+func _toggle_notify() -> void:
+	if _notify_busy:
+		return
+	if ctx.notify_on():
+		ctx.set_notify_enabled(false)
+		refresh()
+		return
+	_notify_busy = true
+	refresh()
+	ctx.set_notify_enabled(true, func(on: bool) -> void:
+		_notify_busy = false
+		refresh()
+		if not on:
+			notice.emit(tr("NOTIFY_DENIED_TOAST")))
 
 
 func _toggle(key: String) -> void:

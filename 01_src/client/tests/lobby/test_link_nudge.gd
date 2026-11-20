@@ -167,6 +167,19 @@ func test_waits_for_other_window() -> void:
 	assert_true(l.link_nudge.visible, "닫으면 연다")
 
 
+## 343 §3: 알림 받을까요? 창이 먼저 — 그 창을 닫은 뒤 권유
+func test_waits_for_notify_ask() -> void:
+	var l := _lobby()
+	(app.ctx.notify as FakeNotify).available_override = true
+	app.ctx.profile.settings["notify_due"] = true
+	l.offer_notify_ask()
+	assert_true(l.notify_ask.visible)
+	_offer(l)
+	assert_false(l.link_nudge.visible, "알림 창이 떠 있으면 기다린다")
+	l.notify_ask.no_button.pressed.emit()
+	assert_true(l.link_nudge.visible, "알림 창을 닫으면 권유")
+
+
 func test_provider_button_links_with_event() -> void:
 	var l := _lobby()
 	_offer(l)

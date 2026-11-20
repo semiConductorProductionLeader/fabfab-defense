@@ -222,6 +222,18 @@ class PlayEventsTest {
         assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'daily'", Integer.class));
     }
 
+    /** 343 §7: 로컬 알림 push (묻기·권한·설정 줄·예약 수) */
+    @Test
+    void acceptsPushEvent() {
+        Map<String, Object> r = events.accept("ACC", batch(ev("push", "ask_shown", "", 0, now),
+                ev("push", "granted", "", 0, now), ev("push", "scheduled", "", 5, now)));
+        assertEquals(3, r.get("stored"));
+        assertEquals(3, events.drain());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'push' AND k = 'scheduled' AND v = 5",
+                Integer.class));
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM play_events WHERE name = 'push'", Integer.class));
+    }
+
     @Test
     void acceptsRetryEvent() {
         Map<String, Object> r = events.accept("ACC", batch(ev("retry", "offer", "", 27, now),

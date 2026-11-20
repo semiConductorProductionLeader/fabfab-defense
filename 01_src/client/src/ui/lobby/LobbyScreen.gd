@@ -128,6 +128,8 @@ var mail_overlay: MailOverlay
 var patch_notes: PatchNotesOverlay
 ## 출석 창 (217 §5)
 var attendance: AttendanceOverlay
+## 알림 받을까요? (343 §3)
+var notify_ask: NotifyAskOverlay
 ## 계정 연결 권유 (338 §3)
 var link_nudge: LinkNudgeOverlay
 ## 웨이브 돌파 보상 창 (335 §3-3)
@@ -198,6 +200,8 @@ func _init(p_ctx: MetaContext) -> void:
 	patch_notes.setup()
 	attendance = AttendanceOverlay.new()
 	attendance.setup(ctx)
+	notify_ask = NotifyAskOverlay.new()
+	notify_ask.setup()
 	link_nudge = LinkNudgeOverlay.new()
 	link_nudge.setup(ctx.social.providers() if ctx.can_link() else [])
 	milestones = MilestoneOverlay.new()
@@ -229,7 +233,7 @@ func _init(p_ctx: MetaContext) -> void:
 	pass_benefits = PassBenefitsOverlay.new()
 	pass_benefits.setup(ctx, self)
 	pass_tab.setup(ctx, self)
-	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, link_nudge, milestones, daily_overlay, box_result,
+	for n: Control in [matchmaking, friend_room, unit_detail, facility_detail, settings, nickname_intro, nickname_overlay, licenses, mail_overlay, patch_notes, attendance, notify_ask, link_nudge, milestones, daily_overlay, box_result,
 			probability, wafer_overlay, pass_benefits, confirm, resume_dialog, reconnect, busy, toast]:
 		overlay_root.add_child(n)
 	units_tab.unit_pressed.connect(unit_detail.show_unit)
@@ -249,6 +253,8 @@ func _init(p_ctx: MetaContext) -> void:
 			busy.show_busy(tr("BUSY_RESTORE"), Callable(), busy.hide_busy))
 	settings.link_requested.connect(_link_account)
 	link_nudge.link_requested.connect(_link_account)
+	notify_ask.answered.connect(_on_notify_answered)
+	settings.notice.connect(func(t: String) -> void: toast.show_text(t))
 	settings.delete_account_requested.connect(_ask_delete_account)
 	settings.logout_requested.connect(_ask_logout)
 	settings.coupon_requested.connect(_redeem_coupon)
@@ -905,6 +911,33 @@ func offer_attendance() -> void:
 			return
 	ctx.attendance_offered_day = ctx.day()
 	attendance.open()
+
+
+## 로비가 열릴 때 (App, 343 §3): 튜토리얼 아닌 판을 처음 끝냈으면 "알림 받을까요?"를 기기마다 한 번. 차례 출석 뒤·계정 연결 권유 앞 —
+## 이름·패치노트·출석 창이나 그 밖의 보이는 창이 떠 있으면 그 창을 닫을 때. 열 때 물어본 것으로 저장
+func offer_notify_ask() -> void:
+	if not is_inside_tree() or notify_ask.visible or not ctx.notify_ask_due():
+		return
+	for o: Overlay in [nickname_intro, patch_notes, attendance]:
+		if o.visible:
+			if not o.closed.is_connected(offer_notify_ask):
+				o.closed.connect(offer_notify_ask, CONNECT_ONE_SHOT)
+			return
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			if not n.closed.is_connected(offer_notify_ask):
+				n.closed.connect(offer_notify_ask, CONNECT_ONE_SHOT)
+			return
+	ctx.mark_notify_asked()
+	ctx.telemetry.screen("notify_ask")
+	notify_ask.open()
+
+
+## 알림 받기 → OS 권한 (답이 오면 창을 닫는다 — 그동안 계정 권유·평가 창이 OS 창과 겹치지 않게). 괜찮아요·닫기 → 끔
+func _on_notify_answered(yes: bool) -> void:
+	ctx.answer_notify_ask(yes, func(_granted: bool) -> void:
+		if yes:
+			notify_ask.finish())
 
 
 ## 로비가 열릴 때 (App, 338 §3-1): 10웨이브 돌파 계정에 계정 연결을 한 번 권한다. 차례 이름 → 패치노트 → 출석 → 권유 → 평가.

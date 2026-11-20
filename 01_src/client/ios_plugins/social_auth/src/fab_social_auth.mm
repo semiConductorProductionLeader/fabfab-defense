@@ -428,6 +428,9 @@ void fab_review_unregister();
 // fab_analytics.mm (앱 이용 분석 싱글톤 FabAnalytics — Firebase)
 void fab_analytics_register();
 void fab_analytics_unregister();
+// fab_notify.mm (로컬 알림 싱글톤 FabNotify — 343 §5-2)
+void fab_notify_register();
+void fab_notify_unregister();
 #endif
 
 static void fab_social_auth_initialize(ModuleInitializationLevel p_level) {
@@ -441,6 +444,7 @@ static void fab_social_auth_initialize(ModuleInitializationLevel p_level) {
 	fab_billing_register();
 	fab_review_register();
 	fab_analytics_register();
+	fab_notify_register();
 #endif
 }
 
@@ -449,6 +453,7 @@ static void fab_social_auth_uninitialize(ModuleInitializationLevel p_level) {
 		return;
 	}
 #if TARGET_OS_IOS
+	fab_notify_unregister();
 	fab_analytics_unregister();
 	fab_review_unregister();
 	fab_billing_unregister();

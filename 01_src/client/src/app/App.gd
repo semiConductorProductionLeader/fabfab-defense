@@ -66,6 +66,7 @@ func boot(args: PackedStringArray) -> void:
 	CrashReport.start(ctx)  # 오류 보고 (262 §6): 출시 빌드·DSN이 있을 때만
 	ctx.ads.start()  # 광고 (264 §4-3): 동의 → SDK 시작 → 미리 불러오기 (가짜·볼 수 없음이면 아무것도)
 	ctx.telemetry.app_open(TranslationServer.get_locale())  # 플레이 기록 (262 §3): 서버 모드만
+	ctx.notify_clear()  # 로컬 알림 (343 §2-1): 앱 시작 때 지운다 — 다시 나갈 때 새로 짠다
 	if not ctx.match_reward_done.is_connected(_on_match_reward_done):
 		ctx.match_reward_done.connect(_on_match_reward_done)
 	if not ctx.app_update.changed.is_connected(refresh_update):
@@ -141,11 +142,14 @@ func _notification(what: int) -> void:
 				back()
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
 			_inset_poll = 0.0  # 복귀 뒤 몇 초 다시 본다 (몰입 모드가 다시 걸리며 여백이 바뀜)
+			if ctx != null:
+				ctx.notify_clear()  # 로컬 알림: 앞으로 오면 예약·떠 있는 것을 모두 지운다 (343 §2-1)
 			if what == NOTIFICATION_APPLICATION_RESUMED and ctx != null:
 				ctx.telemetry.resume(TranslationServer.get_locale())
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
 			if ctx != null:
 				ctx.save()
+				ctx.notify_schedule()  # 로컬 알림 예약 (343 §2-1) — 기록 대기열을 파일로 쓰기(pause) 전에
 				ctx.telemetry.pause()
 				ctx.data_boot_done()  # 데이터를 읽고 화면까지 왔다 — 끄거나 내린 것은 멈춘 것이 아니다 (329 §4-6)
 			if current is MatchScreen:
@@ -388,6 +392,7 @@ func show_lobby(offers: bool = true) -> LobbyScreen:
 		l.offer_nickname_intro()  # 이름 → 패치노트 → 출석 (274 §2)
 		l.offer_patch_notes()
 		l.offer_attendance()
+		l.offer_notify_ask()  # 알림 받을까요? (343 §3) — 출석 뒤·계정 연결 권유 앞
 		l.offer_link_nudge()  # 계정 연결 권유 (338 §3-1) — 평가가 걸린 로비에선 안 뜬다
 		l.offer_review()  # 스토어 평가는 맨 뒤 (313 §2-3)
 	ctx.data_boot_done()  # 이 데이터로 로비까지 왔다 (329 §4-6)

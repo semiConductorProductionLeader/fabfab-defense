@@ -169,6 +169,8 @@ func test_ios_preset_matches_android_debug() -> void:
 	ios_ex.remove_at(ios_ex.find("addons/fab_billing/*"))
 	assert_true(ios_ex.has("addons/fab_review/*"), "iOS는 안드로이드 스토어 평가 플러그인을 뺀다 (313 §5)")
 	ios_ex.remove_at(ios_ex.find("addons/fab_review/*"))
+	assert_true(ios_ex.has("addons/fab_notify/*"), "iOS는 안드로이드 로컬 알림 플러그인을 뺀다 (343 §5-1)")
+	ios_ex.remove_at(ios_ex.find("addons/fab_notify/*"))
 	assert_true(ios_ex.has("addons/fab_analytics/*"), "iOS는 안드로이드 Firebase 분석 플러그인을 뺀다 (337 §2-2)")
 	ios_ex.remove_at(ios_ex.find("addons/fab_analytics/*"))
 	# AdMob 바이너리는 서로 반대 (264 §3-2)
@@ -271,3 +273,36 @@ func test_ios_extension_registers_analytics() -> void:
 	for m in ["D_METHOD(\"logEvent\"", "D_METHOD(\"isReady\")"]:
 		assert_string_contains(src, m)
 	assert_false(src.contains("#import <Firebase"), "헤더 없이 ObjC 런타임으로 (341 §9 판단 3)")
+
+
+# ---- 343: 로컬 알림 ----
+
+## 343 §5-1: 안드로이드 내보내기 플러그인이 켜져 있고 AAR이 저장소에 있다
+func test_notify_android_plugin() -> void:
+	var enabled: PackedStringArray = ProjectSettings.get_setting("editor_plugins/enabled", PackedStringArray())
+	assert_true(enabled.has("res://addons/fab_notify/plugin.cfg"))
+	assert_true(FileAccess.file_exists("res://addons/fab_notify/bin/fab_notify.aar"))
+	var exp := FileAccess.get_file_as_string("res://addons/fab_notify/export_plugin.gd")
+	assert_string_contains(exp, "\"fab_notify/bin/fab_notify.aar\"")
+	var gradle := FileAccess.get_file_as_string("res://android_plugins/notify/plugin/build.gradle")
+	var ver := gradle.get_slice("coreVersion = \"", 1).get_slice("\"", 0)
+	assert_ne(ver, "")
+	assert_string_contains(exp, "\"androidx.core:core-ktx:%s\"" % ver, "Gradle과 같은 버전")
+	var man := FileAccess.get_file_as_string("res://android_plugins/notify/plugin/src/main/AndroidManifest.xml")
+	assert_string_contains(man, "android.permission.POST_NOTIFICATIONS")
+	assert_string_contains(man, "org.godotengine.plugin.v2.%s" % NotifyService.SINGLETON)
+	assert_string_contains(man, "android:exported=\"false\"")
+
+
+## 343 §5-2: iOS 확장이 안드로이드와 같은 이름의 싱글톤을 등록한다 (NotifyService.for_platform이 그대로 고른다)
+func test_ios_extension_registers_notify() -> void:
+	var scons := FileAccess.get_file_as_string("res://ios_plugins/social_auth/SConstruct")
+	assert_string_contains(scons, "\"src/fab_notify.mm\"")
+	var entry := FileAccess.get_file_as_string("res://ios_plugins/social_auth/src/fab_social_auth.mm")
+	assert_string_contains(entry, "fab_notify_register();")
+	assert_string_contains(entry, "fab_notify_unregister();")
+	var src := FileAccess.get_file_as_string("res://ios_plugins/social_auth/src/fab_notify.mm")
+	assert_string_contains(src, "register_singleton(\"%s\"" % NotifyService.SINGLETON)
+	for m in ["D_METHOD(\"requestPermission\")", "D_METHOD(\"schedule\"", "D_METHOD(\"cancelAll\")", "\"permission_result\""]:
+		assert_string_contains(src, m)
+	assert_string_contains(FileAccess.get_file_as_string("res://tools/build_social_auth_ios.sh"), "FabNotifyKit.swift")
