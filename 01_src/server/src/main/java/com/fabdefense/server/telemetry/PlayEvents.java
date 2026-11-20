@@ -27,10 +27,10 @@ public final class PlayEvents implements AutoCloseable {
 
     /**
      * 받는 이벤트 이름 (262 §3 표, ad = 264 §8, review = 313 §7, wave = 335 §4, login·coach = 336 §2·§3, retry = 339 §6,
-     * daily = 340 §7)
+     * daily = 340 §7, push = 343 §7)
      */
     public static final Set<String> NAMES = Set.of("app_open", "session_end", "screen", "tutorial", "match_start",
-            "match_wait", "ad", "review", "wave", "login", "coach", "retry", "daily");
+            "match_wait", "ad", "review", "wave", "login", "coach", "retry", "daily", "push");
     static final Pattern WORD = Pattern.compile("[a-z0-9_]{0,32}");
     static final Pattern SESSION = Pattern.compile("[0-9a-f]{1,16}");
     static final Pattern APP = Pattern.compile("[0-9A-Za-z._+-]{0,32}");

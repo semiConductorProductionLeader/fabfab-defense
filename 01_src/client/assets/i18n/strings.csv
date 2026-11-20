@@ -471,6 +471,18 @@ LOGIN_RESUME,이미 계정이 있나요? 이어하기,Have an account? Continue,
 LINK_NUDGE_TITLE,진행을 지켜요!,Keep your progress safe!,進行状況を守ろう！
 LINK_NUDGE_DESC,계정을 연결하면 앱을 다시 깔거나 폰을 바꿔도 지금 진행 그대로 이어서 할 수 있어요,Link an account to keep playing from here even after reinstalling or switching phones,アカウントを連携すると、再インストールや機種変更をしても今の進行状況から続けられます
 LINK_NUDGE_LATER,나중에,Later,あとで
+NOTIFY_TITLE,팹팹 랜덤디펜스,FabFab Random Defense,ファブファブ ランダムディフェンス
+NOTIFY_WAFERS,웨이퍼가 가득 찼어요! 한 판 하러 갈까요?,Your wafers are full! Ready for a run?,ウェハーが満タンになりました！一戦いかが？
+NOTIFY_DAILY,오늘의 도전 새 규칙이 열렸어요! 오늘은 몇 웨이브까지 갈까요?,Today's Daily Challenge rules are in! How far can you go?,今日のデイリーチャレンジが始まりました！何ウェーブまで行ける？
+NOTIFY_DEFEND,반짝 팹에 로봇이 몰려와요! 공장을 지켜 주세요,Robots are storming Sparkle Fab! Defend the factory!,キラキラファブにロボットが押し寄せてくる！工場を守ろう！
+NOTIFY_BEST,"최고 기록 %d웨이브, 오늘은 넘을 수 있을까요?",Your best is wave %d. Can you beat it today?,最高記録はウェーブ%d。今日は超えられるかな？
+NOTIFY_BUDDIES,광석 친구들이 기다리고 있어요. 새 조합을 만들어 볼까요?,Your ore buddies are waiting. Try a new combo?,鉱石の仲間が待っています。新しい合成を試してみよう！
+NOTIFY_ASK_TITLE,알림 받을까요?,Get reminders?,通知を受け取りますか？
+NOTIFY_ASK_BODY,내일 오늘의 도전이 열리면 알려 드릴게요.\n밤에는 보내지 않아요 (오전 8시~밤 9시).,We'll let you know when tomorrow's Daily Challenge opens.\nNo notifications at night (8 AM–9 PM only).,明日のデイリーチャレンジが始まったらお知らせします。\n夜は送りません（午前8時〜午後9時）。
+NOTIFY_ASK_YES,알림 받기,Notify me,通知を受け取る
+NOTIFY_ASK_NO,괜찮아요,No thanks,今はいい
+NOTIFICATIONS,알림,Notifications,通知
+NOTIFY_DENIED_TOAST,기기 설정에서 알림을 켜 주세요,Turn on notifications in your device settings,端末の設定で通知をオンにしてください
 RETRY_TITLE,아까워요!,So close!,おしい！
 RETRY_DESC,{b}웨이브 보스를 잡은 때로 돌아가 다시 해 볼까요? 한 판에 한 번!,Go back to right after the wave {b} boss and try again? Once per game!,ウェーブ{b}のボスを倒した直後に戻って再挑戦しますか？1プレイ1回まで！
 RETRY_GO,{n}웨이브부터 다시 도전,Retry from wave {n},ウェーブ{n}から再挑戦

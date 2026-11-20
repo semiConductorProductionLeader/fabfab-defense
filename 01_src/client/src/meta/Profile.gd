@@ -68,12 +68,14 @@ static func _default_settings() -> Dictionary:
 	# coach_done: 혼자 하기 도우미 끝 (333 §2 — 혼자 판에서 5웨이브에 닿거나 건너뛰기) — 기기 값
 	# link_nudge_done: 계정 연결 권유 창을 봤거나 이미 연결돼 있었다 (338 §3) — 기기 값
 	# review_*: 스토어 평가 요청 (313 §2) — 기기 값. matches·wins: 끝낸·이긴 판 수, due: 걸려 있는 계기, asked_n·asked_at: 부른 횟수·마지막 유닉스 초 (설치마다)
+	# notify: 로컬 알림 켬 (OS 권한을 받음), notify_asked: "알림 받을까요?"를 물었다, notify_due: 튜토리얼 아닌 판을 끝내 물을 차례 (343 §3·§4) — 기기 값
 	# sfx_volume·bgm_volume: 효과음·배경음 크기 0~100, *_restore: 끈 것을 다시 켤 때 돌아갈 크기 (15 §5 바뀜 1, 옛 "sound" 켜기/끄기를 바꿈)
 	return {"locale": "", "sfx_volume": AudioSettings.DEFAULT_VOLUME, "bgm_volume": AudioSettings.DEFAULT_VOLUME,
 		"sfx_restore": AudioSettings.DEFAULT_VOLUME, "bgm_restore": AudioSettings.DEFAULT_VOLUME,
 		"vibration": true, "shake": true, "slot_skip": false, "guide_done": false, "guide_steps": [], "coach_done": false, "tutorial_claim": false,
 		"patch_seen": "", "start_login_done": false, "nick_intro_done": false, "link_nudge_done": false,
-		"review_matches": 0, "review_wins": 0, "review_due": "", "review_asked_n": 0, "review_asked_at": 0}
+		"review_matches": 0, "review_wins": 0, "review_due": "", "review_asked_n": 0, "review_asked_at": 0,
+		"notify": false, "notify_asked": false, "notify_due": false}
 
 
 ## 켜기/끄기 설정의 기본값 (299 §3: 키마다 다르다 — slot_skip만 끔)
@@ -221,6 +223,9 @@ static func from_dict(d: Dictionary, _meta: MetaDefs) -> Profile:
 			var rv: Variant = st.get(k, 0)
 			p.settings[k] = maxi(int(rv), 0) if (rv is int or rv is float) else 0
 		p.settings["review_due"] = str(st.get("review_due", ""))
+		for k: String in ["notify", "notify_asked", "notify_due"]:  # 343: bool true만 켬
+			var nv: Variant = st.get(k, false)
+			p.settings[k] = nv is bool and nv
 		var steps: Variant = st.get("guide_steps")
 		if steps is Array:
 			for x: Variant in steps:

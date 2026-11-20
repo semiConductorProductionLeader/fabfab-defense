@@ -51,6 +51,8 @@ var ads: AdService
 var iap: IapService
 ## 스토어 평가 (313 §3): setup은 가짜, create_default는 플랫폼 것
 var review: ReviewService
+## 로컬 알림 (343 §5-0): setup은 가짜, create_default는 플랫폼 것
+var notify: NotifyService
 ## 앱 이용 분석 — 안드로이드 Firebase (337 §3). 기본은 보내지 않음
 var analytics: Analytics
 var matchmaker: Matchmaker
@@ -143,6 +145,7 @@ static func create_default() -> MetaContext:
 	c.telemetry = Telemetry.new(Telemetry.DEFAULT_PATH)
 	c.social = SocialAuth.for_platform()
 	c.review = ReviewService.for_platform()
+	c.notify = NotifyService.for_platform()
 	c.analytics = Analytics.for_platform()
 	return c
 
@@ -157,6 +160,7 @@ func setup(p_store: MetaStore, p_clock: Callable, p_rng: RandomNumberGenerator) 
 	_set_ads(FakeAds.new())
 	_set_iap(FakeIap.new())
 	review = FakeReview.new()
+	notify = FakeNotify.new()
 	analytics = Analytics.new()
 	matchmaker = FakeMatchmaker.new()
 	resume = ResumeStore.new()
@@ -783,7 +787,8 @@ func account_id() -> String:
 ## 계정 삭제 (240 §3-2). cb({ok, code}). 성공이면 새 프로필(언어·소리 크기·진동·흔들림·슬롯 건너뛰기만 남김)로 바꾸고 연결·우편을 비운다.
 ## 프로필을 싣고 올 요청이 남아 있으면 BUSY: 그 답(지운 계정 프로필)이 새 게스트를 덮는다
 const KEEP_SETTINGS_ON_DELETE := ["locale", "sfx_volume", "bgm_volume", "sfx_restore", "bgm_restore", "vibration", "shake", "slot_skip",
-	"review_asked_n", "review_asked_at"]  # 평가 요청 횟수는 설치마다 (313 §2-2)
+	"review_asked_n", "review_asked_at",  # 평가 요청 횟수는 설치마다 (313 §2-2)
+	"notify", "notify_asked"]  # 알림 켜기·물어봤음도 기기 값 (343 §3·§4)
 
 
 func delete_account(cb: Callable) -> void:
@@ -896,6 +901,8 @@ func note_match_done(won: bool, best_milestone: int = 0) -> String:
 		trigger = "milestone"
 	if trigger != "" and review_can_ask():
 		s["review_due"] = trigger
+	if not s.get("notify_asked", false):
+		s["notify_due"] = true  # 알림 받을까요? — 튜토리얼 아닌 판을 처음 끝낸 뒤 로비 (343 §3)
 	save()
 	return trigger
 
@@ -944,6 +951,102 @@ func take_review_ask() -> String:
 func open_store_page(trigger := "manual") -> bool:
 	telemetry.track("review", "store_page", trigger)
 	return review.open_store_page() != ""
+
+
+# ── 로컬 알림 (구현사항 343) ──────────────────────────────────────────────
+
+## 권한 답을 기다리는 콜백들 (cb(granted)). 비어 있으면 기다리지 않는다
+var _notify_waiting: Array[Callable] = []
+## 마지막으로 push scheduled를 적은 플레이 기록 세션 (세션마다 처음 한 번, 343 §7)
+var _notify_session := "-"
+
+
+## 알림이 켜져 있다 (플러그인이 있고 권한을 받았다)
+func notify_on() -> bool:
+	return notify.available() and profile.settings.get("notify", false) == true
+
+
+## 로비가 "알림 받을까요?"를 띄울까 (343 §3): 플러그인이 있고, 튜토리얼 뒤, 튜토리얼 아닌 판을 끝냈고, 이 기기에서 아직 안 물었다
+func notify_ask_due() -> bool:
+	var s := profile.settings
+	return notify.available() and not needs_tutorial() and s.get("notify_due", false) == true \
+		and not s.get("notify_asked", false)
+
+
+## 묻는 창을 열었다: 기기마다 한 번 (열 때 저장)
+func mark_notify_asked() -> void:
+	profile.settings["notify_asked"] = true
+	profile.settings["notify_due"] = false
+	save()
+	telemetry.track("push", "ask_shown")
+
+
+## 묻는 창의 답 (343 §3): 알림 받기 → OS 권한 → 허용이면 켬. 괜찮아요·닫기 → 끔. cb(granted)
+func answer_notify_ask(yes: bool, cb := Callable()) -> void:
+	telemetry.track("push", "ask_yes" if yes else "ask_no")
+	if yes:
+		_request_notify_permission(cb)
+		return
+	_set_notify(false)
+	if cb.is_valid():
+		cb.call(false)
+
+
+## 설정 "알림" 줄 (343 §4): 끄기 → 끄고 예약을 지움. 켜기 → OS 권한 → 허용이면 켬. cb(on) — 켜기를 거부당하면 false
+func set_notify_enabled(on: bool, cb := Callable()) -> void:
+	telemetry.track("push", "toggle_on" if on else "toggle_off")
+	if on:
+		_request_notify_permission(cb)
+		return
+	_set_notify(false)
+	notify.cancel_all()
+	if cb.is_valid():
+		cb.call(false)
+
+
+func _request_notify_permission(cb: Callable) -> void:
+	if not notify.permission_result.is_connected(_on_notify_permission):
+		notify.permission_result.connect(_on_notify_permission)
+	_notify_waiting.append(cb)
+	notify.request_permission()  # 앞 요청의 답이 오지 않았어도 다시 묻는다 — 첫 답이 기다리는 것을 모두 푼다
+
+
+func _on_notify_permission(granted: bool) -> void:
+	if _notify_waiting.is_empty():
+		return
+	var cbs := _notify_waiting
+	_notify_waiting = []
+	telemetry.track("push", "granted" if granted else "denied")
+	_set_notify(granted)
+	for cb: Callable in cbs:
+		if cb.is_valid():
+			cb.call(granted)
+
+
+func _set_notify(on: bool) -> void:
+	profile.settings["notify"] = on
+	save()
+
+
+## 앱이 뒤로 갈 때 (343 §2-1): 알림이 켜져 있으면 계획을 모두 예약한다. 예약한 수 (꺼져 있으면 0)
+func notify_schedule() -> int:
+	if not notify_on():
+		return 0
+	var plan := NotifyPlan.make(now(), utc_offset_sec, wafer_count(), Wafers.max_of(profile, meta), wafer_next_in(),
+		int(meta.raw["wafers"]["regen_sec"]), daily_unlocked(), profile.milestone_wave)
+	notify.cancel_all()  # 앞서 예약한 것 중 이번 계획에 없는 것(웨이퍼)이 남지 않게
+	for it: Dictionary in plan:
+		notify.schedule(it["id"], it["at"], it["title"], it["body"])
+	if telemetry.session != _notify_session:
+		_notify_session = telemetry.session
+		telemetry.track("push", "scheduled", "", plan.size())
+	return plan.size()
+
+
+## 앱 시작·앞으로 올 때 (343 §2-1): 예약된 것과 떠 있는 것을 모두 지운다 (켜기와 상관없이)
+func notify_clear() -> void:
+	if notify.available():
+		notify.cancel_all()
 
 
 ## 이름 창 "봤음" 요청: 보내는 중 (한 번에 하나), 거절되어 이번 실행 동안 멈춤 (278 §3·§5)
