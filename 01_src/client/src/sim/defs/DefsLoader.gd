@@ -36,6 +36,7 @@ static func build(raw: Dictionary) -> Defs:
 		s.decay_bp = d["decay_bp"]
 		s.coin = d["coin"]
 		s.threshold_bp = d["threshold_bp"]
+		s.push = int(d.get("push", 0))  # 345 §4-1: 없으면 0 (옛 시험 데이터)
 		defs.skills.append(s)
 		defs.skill_by_id[s.id] = s
 	for g in SimConst.Grade.size():
@@ -139,6 +140,7 @@ static func _rules(d: Dictionary) -> RulesDef:
 	r.reconnect_wait_ms = d["reconnect_wait_ms"]
 	r.skill_proc_bp_per_level = d["skill_proc_bp_per_level"]
 	r.skill_power_bp_per_level = d["skill_power_bp_per_level"]
+	r.car_speed_per_tick = int(d.get("car_speed", 0)) / SimConst.TICKS_PER_SEC  # 345 §4-1
 	return r
 
 

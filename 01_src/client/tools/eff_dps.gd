@@ -91,6 +91,7 @@ static func _tick(st: MatchState, md: Defs, only: EnemyState = null) -> int:
 	MovementSystem.step(st)
 	GimmickSystem.step(st, md)
 	CombatSystem.step(st, md)
+	CarSystem.step(st, md)  # 345: 미니카 피해도 센다
 	var d := 0
 	for i in before.size():
 		if only == null or st.enemies[i] == only:

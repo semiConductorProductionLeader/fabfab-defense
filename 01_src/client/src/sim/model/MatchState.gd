@@ -18,6 +18,8 @@ var wave := WaveState.new()
 var players: Array[PlayerState] = []
 ## ID 오름차순
 var enemies: Array[EnemyState] = []
+## 달리는 미니카 (구현사항 345 §4), 만든 차례 = ID 오름차순
+var cars: Array[CarState] = []
 var next_entity_id: int = 1
 var outcome: int = SimConst.Outcome.NONE
 ## 빠른 처치 보너스를 받은 보스 웨이브 수

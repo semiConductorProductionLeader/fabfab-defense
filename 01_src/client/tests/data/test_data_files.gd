@@ -9,8 +9,8 @@ func before_all() -> void:
 
 
 func test_counts() -> void:
-	assert_eq(raw["units"].size(), 34)  # 309: 유니크·전설 둘씩 더함
-	assert_eq(raw["recipes"].size(), 22)
+	assert_eq(raw["units"].size(), 35)  # 309: 유니크·전설 둘씩 더함, 345: 전기차
+	assert_eq(raw["recipes"].size(), 23)
 	assert_eq(raw["waves"].size(), raw["rules"]["wave_count"])
 
 
@@ -27,7 +27,7 @@ func test_unit_ids_unique_and_six_per_grade() -> void:
 		assert_false(ids.has(u["id"]), "중복 유닛 id " + u["id"])
 		ids[u["id"]] = true
 		per_grade[u["grade"]] += 1
-	assert_eq(per_grade, [6, 6, 6, 8, 8])  # 309
+	assert_eq(per_grade, [6, 6, 6, 8, 9])  # 309, 345
 
 
 func test_recipes_reference_existing_units() -> void:
@@ -41,6 +41,7 @@ func test_recipes_reference_existing_units() -> void:
 
 
 ## 311 §2: 전설 레시피가 유니크 8종을 모두 4번씩 쓰고, 두 전설 레시피가 겹치는 재료는 많아야 2개.
+## 345 §2: 전기차 = NPU ×2 + 배터리 ×2 → NPU·배터리 6번. 겹침은 같은 재료를 센 다중집합 교집합
 func test_legend_recipes_use_uniques_evenly() -> void:
 	var grade := {}
 	for u in raw["units"]:
@@ -56,12 +57,14 @@ func test_legend_recipes_use_uniques_evenly() -> void:
 			for ing in r["ingredients"]:
 				uses[ing] = uses.get(ing, 0) + 1
 	for id in uses:
-		assert_eq(uses[id], 4, "전설 레시피에 쓰인 횟수 " + id)
+		assert_eq(uses[id], 6 if id in ["npu", "battery"] else 4, "전설 레시피에 쓰인 횟수 " + id)
 	for i in legends.size():
 		for j in range(i + 1, legends.size()):
+			var rest: Array = legends[j].duplicate()
 			var common := 0
 			for ing in legends[i]:
-				if ing in legends[j]:
+				if ing in rest:
+					rest.erase(ing)
 					common += 1
 			assert_true(common <= 2, "전설 레시피 겹침 %d개: %s / %s" % [common, legends[i], legends[j]])
 
@@ -125,9 +128,9 @@ func _skill(id: String) -> Dictionary:
 
 
 func test_skills_file_has_all_catalog_skills() -> void:
-	assert_eq(raw["skills"].size(), 95, "143: 해금 36, 309: +16 (해금 +6)")
+	assert_eq(raw["skills"].size(), 100, "143: 해금 36, 309: +16 (해금 +6), 345: +5 (해금 +2)")
 	for s in raw["skills"]:
-		for k in ["trigger", "n", "interval_ms", "proc_bp", "effect", "mult_bp", "radius", "duration_ms", "speed_bp", "dmg_bp", "hops", "decay_bp", "coin", "threshold_bp"]:
+		for k in ["trigger", "n", "interval_ms", "proc_bp", "effect", "mult_bp", "radius", "duration_ms", "speed_bp", "dmg_bp", "hops", "decay_bp", "coin", "threshold_bp", "push"]:
 			assert_typeof(s[k], TYPE_INT, "%s.%s" % [s["id"], k])
 
 
@@ -232,6 +235,23 @@ func test_effect_spread_per_grade() -> void:
 			assert_true(eu[e].size() <= cap[g], "등급 %d 효과 %d: %s" % [g, e, eu[e].keys()])
 
 
+## 345 §4: 미니카는 대상 있는 발동만(주기 없음), 부딪힐 수 1 이상·밀기·반경·시간이 있다. 밀기는 CAR에만
+func test_car_skills_are_well_formed() -> void:
+	var cars := 0
+	for s in raw["skills"]:
+		if int(s["effect"]) != SimConst.Effect.CAR:
+			assert_eq(int(s["push"]), 0, s["id"] + ": 밀기는 미니카만")
+			continue
+		cars += 1
+		assert_ne(int(s["trigger"]), SimConst.Trigger.PERIODIC, s["id"] + ": 주기 발동은 대상이 없다")
+		assert_gt(int(s["hops"]), 0, s["id"])
+		assert_gt(int(s["push"]), 0, s["id"])
+		assert_gt(int(s["radius"]), 0, s["id"])
+		assert_gt(int(s["duration_ms"]), 0, s["id"])
+	assert_eq(cars, 4)
+	assert_gt(int(raw["rules"]["car_speed"]), 0)
+
+
 func test_rules_skill_scaling() -> void:
 	assert_eq(raw["rules"]["skill_proc_bp_per_level"], 500)
 	assert_eq(raw["rules"]["skill_power_bp_per_level"], 1000)
@@ -311,7 +331,7 @@ func test_unlocks_match_skill_milestones() -> void:
 			for lang in ["ko", "en", "ja"]:
 				assert_ne(String(skill_ids[e[1]]["name"].get(lang, "")), "", e[1] + " " + lang)
 		assert_eq(got, want, u["id"])
-	assert_eq(used.size(), 42)  # 309: +6
+	assert_eq(used.size(), 44)  # 309: +6, 345: +2
 
 
 func test_product_ids_unique() -> void:

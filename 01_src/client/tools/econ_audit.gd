@@ -1,7 +1,7 @@
 extends SceneTree
 ## 경제 점검 (구현사항 284): 유저 유형별로 N일 동안 무엇을 얻는지 — 판 결과가 강화 정도에 따라 바뀐다.
 ## EconSim(217)과 같은 기기 규칙 함수(MatchRewards·Shop·DailyShop·SeasonPass·Attendance·UnitUpgrade·BoxOpener)를 쓰고, 다른 점:
-## - 덱 6종이 아니라 유닛 모두 강화 (309부터 34종 — 판 카드는 쓴 유닛 = 전설 아닌 26종 중 그날 쓴 것)
+## - 덱 6종이 아니라 유닛 모두 강화 (309부터 34종, 345부터 35종 — 판 카드는 쓴 유닛 = 전설 아닌 26종 중 그날 쓴 것)
 ## - 판 결과(도달 웨이브·승률·빠른 처치)가 지금 등급별 평균 레벨에서 정해진다 (표 OUTCOME — balance_audit.gd 측정값)
 ## - 광고 보상 2배(266, 하루 횟수는 meta.json — 285부터 3번)·일일 상점 새로 고침·다이아 쓰기·스타터 팩·패스 프리미엄
 ## 사용: Godot --headless --path . -s tools/econ_audit.gd -- [--days=180] [--matches=3] [--solo] [--no-ads] [--starter] [--premium]

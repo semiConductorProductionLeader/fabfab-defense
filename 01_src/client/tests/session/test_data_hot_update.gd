@@ -92,7 +92,7 @@ func test_decode_rejects_bad_bundles() -> void:
 	var files := tweaked()
 	var z := DataBundle.encode(files)
 	assert_eq(DataBundle.decode(version_of(base()), z).get("error"), "hash", "다른 데이터 버전")
-	assert_eq(DataBundle.decode("p5-" + version_of(files).trim_prefix("p6-"), z).get("error"), "prefix", "다른 PROTOCOL")
+	assert_eq(DataBundle.decode("p6-" + version_of(files).trim_prefix("p7-"), z).get("error"), "prefix", "다른 PROTOCOL")
 	assert_eq(DataBundle.decode(version_of(files), "").get("error"), "empty")
 	var plain := Marshalls.raw_to_base64("not gzip".to_utf8_buffer())
 	assert_eq(DataBundle.decode(version_of(files), plain).get("error"), "gzip")

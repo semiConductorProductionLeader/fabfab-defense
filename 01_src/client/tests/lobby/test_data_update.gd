@@ -157,12 +157,12 @@ func test_same_failed_and_rejected_versions_are_not_asked_again() -> void:
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 0, "다른 PROTOCOL은 이 앱 코드로 못 쓴다")
 	# 없음 → 이번 실행에 다시 묻지 않는다
-	_conn().push({"t": "welcome", "data": "p6-77"})
+	_conn().push({"t": "welcome", "data": "p7-77"})
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 1)
 	_conn().push({"t": "meta_result", "id": _data_gets().back()["id"], "ok": false, "code": "NOT_FOUND"})
 	c.advance(0.016)
-	_conn().push({"t": "welcome", "data": "p6-77"})
+	_conn().push({"t": "welcome", "data": "p7-77"})
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 1, "NOT_FOUND는 다시 묻지 않는다")
 	# 검사에 걸린 묶음 (새 유닛) → 바꿀 때 검사해 거절, 쓰지 않고 다시 묻지 않는다
@@ -285,10 +285,10 @@ func test_quit_or_pause_clears_boot_marker() -> void:
 	a.quit_fn = func() -> void: quits[0] += 1
 	add_child_autofree(a)
 	a.boot(PackedStringArray())
-	c.data_cache.mark_booting("p6-1")
+	c.data_cache.mark_booting("p7-1")
 	a._notification(NOTIFICATION_APPLICATION_PAUSED)
 	assert_false(c.data_cache.is_booting())
-	c.data_cache.mark_booting("p6-1")
+	c.data_cache.mark_booting("p7-1")
 	assert_true(a.current is TitleScreen)
 	a.back()
 	assert_eq(quits[0], 1)

@@ -22,8 +22,26 @@ func test_unit_conversion() -> void:
 
 func test_units_by_grade() -> void:
 	for g in SimConst.Grade.size():
-		assert_eq(defs.units_by_grade[g].size(), [6, 6, 6, 8, 8][g])  # 309: 유니크·전설 8종
+		assert_eq(defs.units_by_grade[g].size(), [6, 6, 6, 8, 9][g])  # 309: 유니크·전설 8종, 345: 전설 9종
 	assert_eq(defs.units_by_grade[SimConst.Grade.COMMON][0].id, "silicon")
+
+
+## 345 §4-1: 미니카 밀기·차 속도
+func test_car_values() -> void:
+	var s: SkillDef = defs.skill_by_id["electric_car_minicar"]
+	assert_eq([s.effect, s.push, s.radius, s.hops, s.duration_ticks], [SimConst.Effect.CAR, 800, 450, 5, 30])
+	assert_eq(defs.skill_by_id["silicon_refine"].push, 0)
+	assert_eq(defs.rules.car_speed_per_tick, 200)  # 4000 / 20
+
+
+func test_missing_push_and_car_speed_read_as_zero() -> void:
+	var raw := DataFiles.load_raw()
+	for s: Dictionary in raw["skills"]:
+		s.erase("push")
+	raw["rules"].erase("car_speed")
+	var d := DefsLoader.build(raw)
+	assert_eq(d.skill_by_id["electric_car_minicar"].push, 0)
+	assert_eq(d.rules.car_speed_per_tick, 0)
 
 
 func test_enemy_conversion() -> void:
@@ -93,7 +111,7 @@ func test_unit_skills_resolved() -> void:
 	assert_eq(cpu.skills[0].id, "cpu_burst")
 	assert_eq(cpu.skills[1].id, "cpu_turbo_boost")
 	assert_eq(defs.unit_by_id["silicon"].skills.size(), 0)
-	assert_eq(defs.skills.size(), 95)  # 309
+	assert_eq(defs.skills.size(), 100)  # 309, 345
 	assert_eq(defs.skill_by_id["cpu_turbo_boost"].effect, SimConst.Effect.SELF_HASTE)
 
 

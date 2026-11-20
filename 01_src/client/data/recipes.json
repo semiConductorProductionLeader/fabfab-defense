@@ -182,5 +182,14 @@
       "mainboard"
     ],
     "result": "satellite"
+  },
+  {
+    "ingredients": [
+      "npu",
+      "npu",
+      "battery",
+      "battery"
+    ],
+    "result": "electric_car"
   }
 ]

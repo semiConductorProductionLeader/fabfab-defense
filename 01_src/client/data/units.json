@@ -926,5 +926,38 @@
         "satellite_orbital_laser"
       ]
     ]
+  },
+  {
+    "id": "electric_car",
+    "name": {
+      "ko": "전기차",
+      "en": "Electric Car",
+      "ja": "電気自動車"
+    },
+    "grade": 4,
+    "attack_type": 1,
+    "damage": 200,
+    "range": 2500,
+    "attack_interval_ms": 1000,
+    "pierce_chain": 1,
+    "pierce_decay_bp": 10000,
+    "splash_radius": 800,
+    "sell_price": 200,
+    "skill_ids": [
+      "electric_car_minicar",
+      "electric_car_quick_start",
+      "electric_car_autopilot"
+    ],
+    "unlocks": [
+      [
+        8,
+        "electric_car_regen_brake"
+      ],
+      [
+        16,
+        "electric_car_convoy"
+      ]
+    ],
+    "since_protocol": 7
   }
 ]

@@ -78,6 +78,7 @@ static func measure(defs: Defs, ids: Array, n: int, hp: int, secs: int, level: i
 		MovementSystem.step(st)
 		GimmickSystem.step(st, defs)
 		CombatSystem.step(st, defs)
+		CarSystem.step(st, defs)  # 345: 미니카 피해도 센다
 		for i in st.enemies.size():
 			var e := st.enemies[i]
 			total += before[i] - maxi(e.hp, 0)
