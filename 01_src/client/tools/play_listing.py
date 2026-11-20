@@ -7,6 +7,7 @@
   --langs ko,en,ja  (기본 셋)
   --short           스크린샷 대신 짧은 설명 (../store/listing_<언어>.md의 "## 짧은 설명", 331 §6 바뀜 1) — 단계는 같다
   --text            스크린샷 대신 글 셋: 앱 이름·짧은 설명·자세한 설명 (listing_<언어>.md, 331 바뀜 1) — 단계는 같다
+  --feature         스크린샷 대신 대표 그래픽 1024×500 (../store/feature_<언어>.png) — 단계는 같다
 
 - 올리는 그림: ../store/screens_play/<언어>/0N_*.png (tools/art/make_play_screens.py가 만든다), 1080×1920 다섯 장, 이름 순서가 보이는 순서.
 - 키: 서비스 계정 JSON ~/.config/fabfab/play-publisher.json (PLAY_PUBLISHER_KEY로 바꾼다). 저장소 밖, chmod 600.
@@ -30,6 +31,7 @@ SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 KEY = os.environ.get("PLAY_PUBLISHER_KEY", os.path.expanduser("~/.config/fabfab/play-publisher.json"))
 CLIENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAY = os.path.join(os.path.dirname(CLIENT), "store", "screens_play")
+STORE_DIR = os.path.join(os.path.dirname(CLIENT), "store")
 # 우리 언어 → Play 등록정보 언어
 LANG = {"en": "en-US", "ko": "ko-KR", "ja": "ja-JP"}
 SHOTS = 5
@@ -61,6 +63,16 @@ def local_shots(lang):
         if head[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", head[16:24]) != SIZE:
             sys.exit(f"{f}: 1080×1920 PNG가 아니다")
     return files
+
+
+def local_feature(lang):
+    """--feature: 대표 그래픽 1024×500 (tools/art/make_store_art.py → store/feature_<언어>.png)."""
+    f = os.path.join(STORE_DIR, f"feature_{lang}.png")
+    with open(f, "rb") as fp:
+        head = fp.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", head[16:24]) != (1024, 500):
+        sys.exit(f"{f}: 1024×500 PNG가 아니다")
+    return [f]
 
 
 # --text가 올리는 칸: listing_<언어>.md의 머리 → (Play 필드, 한도)
@@ -109,13 +121,16 @@ def main():
     ap.add_argument("--commit", action="store_true")
     ap.add_argument("--short", action="store_true")
     ap.add_argument("--text", action="store_true")
+    ap.add_argument("--feature", action="store_true")
     a = ap.parse_args()
-    if a.short and a.text:
-        sys.exit("--short와 --text는 하나만")
+    if a.short + a.text + a.feature > 1:
+        sys.exit("--short·--text·--feature는 하나만")
     if a.commit and not a.upload:
         sys.exit("--commit은 --upload와 함께")
     langs = a.langs.split(",")
-    files = {l: local_short(l) if a.short else local_text(l) if a.text else local_shots(l) for l in langs}
+    files = {l: local_short(l) if a.short else local_text(l) if a.text else local_feature(l) if a.feature else local_shots(l)
+             for l in langs}
+    kind = "featureGraphic" if a.feature else "phoneScreenshots"
     if not os.path.exists(KEY):
         sys.exit(f"키 파일이 없다: {KEY} (331 §6)")
     creds = service_account.Credentials.from_service_account_file(KEY, scopes=[SCOPE])
@@ -155,7 +170,7 @@ def main():
                     raise ApiError(f"{pl}: 올린 뒤 검사 실패")
                 print(f"{pl}: 짧은 설명 올림, 확인")
                 continue
-            path = f"{API}/edits/{eid}/listings/{pl}/phoneScreenshots"
+            path = f"{API}/edits/{eid}/listings/{pl}/{kind}"
             now = call(s, "GET", path).get("images", [])
             print(f"{pl}: 지금 {len(now)}장, 로컬과 {'같음' if same(now, files[l]) else '다름'}")
             if not a.upload:
@@ -163,7 +178,7 @@ def main():
             call(s, "DELETE", path)
             for f in files[l]:
                 with open(f, "rb") as fp:
-                    call(s, "POST", f"{UPLOAD}/edits/{eid}/listings/{pl}/phoneScreenshots",
+                    call(s, "POST", f"{UPLOAD}/edits/{eid}/listings/{pl}/{kind}",
                          params={"uploadType": "media"}, data=fp.read(), headers={"Content-Type": "image/png"})
             after = call(s, "GET", path).get("images", [])
             if not same(after, files[l]):
