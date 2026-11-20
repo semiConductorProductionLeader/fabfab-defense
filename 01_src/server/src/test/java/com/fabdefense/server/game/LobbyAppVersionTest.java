@@ -32,18 +32,18 @@ class LobbyAppVersionTest {
 
     @Test
     void withoutPolicyWelcomeIsUnchanged() {
-        lobby.handle(c, hello("p6-1"));
+        lobby.handle(c, hello("p7-1"));
         assertFalse(c.last("welcome").containsKey("app"), "setAppVersions 없음");
         lobby.setAppVersions(versions("", "", "", ""));
         FakeClient d = new FakeClient();
-        lobby.handle(d, hello("p6-1"));
+        lobby.handle(d, hello("p7-1"));
         assertFalse(d.last("welcome").containsKey("app"), "정책이 비면 필드 없음");
     }
 
     @Test
     void welcomeCarriesBothPlatforms() {
         lobby.setAppVersions(versions("1.0.0", "1.0.2", "", "1.0.3"));
-        lobby.handle(c, hello("p6-1"));
+        lobby.handle(c, hello("p7-1"));
         assertEquals(Map.of("ios", Map.of("min", "1.0.0", "latest", "1.0.2"), "android", Map.of("latest", "1.0.3")),
                 c.last("welcome").get("app"));
     }
@@ -51,7 +51,7 @@ class LobbyAppVersionTest {
     @Test
     void authFailedAlsoCarriesPolicy() {
         lobby.setAppVersions(versions("1.0.1", "", "1.0.1", ""));
-        lobby.handle(c, helloAs("p6-1", "NOPE", "bad"));
+        lobby.handle(c, helloAs("p7-1", "NOPE", "bad"));
         Map<String, Object> e = c.last("error");
         assertEquals("AUTH_FAILED", e.get("code"));
         assertEquals(Map.of("ios", Map.of("min", "1.0.1"), "android", Map.of("min", "1.0.1")), e.get("app"));
@@ -59,7 +59,7 @@ class LobbyAppVersionTest {
         // 다른 오류에는 싣지 않는다
         FakeClient d = new FakeClient();
         lobby.handle(d, profileGet());
-        lobby.handle(d, hello("p6-1"));
+        lobby.handle(d, hello("p7-1"));
         lobby.handle(d, profileGet());
         assertFalse(d.last("error").containsKey("app"), d.last("error").toString());
     }

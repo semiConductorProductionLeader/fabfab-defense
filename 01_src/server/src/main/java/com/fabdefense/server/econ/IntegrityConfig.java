@@ -66,8 +66,8 @@ public class IntegrityConfig {
             });
         }
         for (String v : integrity.acceptedVersions()) {
-            if (!v.startsWith(Economy.VERSION_PREFIX)) {
-                log.warn("ECON_ACCEPTED_VERSIONS: '{}' 는 판 버전 모양(p6-<해시>)이 아니다", v);
+            if (!acceptedVersionLooksRight(v)) {
+                log.warn("ECON_ACCEPTED_VERSIONS: '{}' 는 판 버전 모양(p<앞머리 ≤ {}>-<해시>)이 아니다", v, Economy.PROTOCOL);
             }
         }
         log.info("보상 무결성: 받는 이전 앱 판 버전 {} (289 §1-2, 배포 README)", integrity.acceptedVersions());
@@ -76,6 +76,15 @@ public class IntegrityConfig {
                 integrity.untrustedSample(), integrity.purchasePerMinute(), integrity.sandboxDailyLimit(),
                 integrity.sandboxAccounts().size(), google.ready() ? "켬" : "끔 (서비스 계정 없음)");
         return new Applied(version, googleAckExecutor);
+    }
+
+    /**
+     * 받는 이전 앱 판 버전 모양이 맞나: p&lt;n&gt;-&lt;해시&gt;, n ≤ 지금 PROTOCOL. PROTOCOL을 올리는 출시에는 옛 앞머리 앱 버전을
+     * 넣는 것이 정상이다 (345 §6, 배포 README §10 (2)) — 그때 경고하지 않는다
+     */
+    public static boolean acceptedVersionLooksRight(String v) {
+        int p = Economy.protocolOf(v);
+        return p >= 0 && p <= Economy.PROTOCOL && DataSets.VERSION.matcher(v).matches();
     }
 
     /** 운영(prod)에서 판 버전 검사 끄기 금지 (289 §1) */

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """노드 둘이 같은 상태를 보는지 (구현사항 317 §7, 표준 라이브러리만 — WebSocket 프레임은 ws_probe.py 것).
-   shared_state_check.py --ws ws://127.0.0.1:<포트>/ws --version p6-… --stop-n1 '<셸>' --start-n1 '<셸>' --delete '<셸, {id}>'
+   shared_state_check.py --ws ws://127.0.0.1:<포트>/ws --version p7-… --stop-n1 '<셸>' --start-n1 '<셸>' --delete '<셸, {id}>'
    1) 같은 계정이 n1·n2에 붙어 동시에 solo_start → 둘 다 meta_result ok, 프로필 rev +2 (§2 계정 잠금)
    2) n1을 내린 뒤 n1에서 시작한 판의 결과를 n2로 → ok·보상, 다시 보내면 같은 보상·지급 없음 (§4 판 장부)
    3) n1을 다시 켠 뒤 n1에 붙은 계정을 n2 쪽에서 지움 → sweep 뒤 n1 연결의 profile_get이 AUTH_REQUIRED (§3 로그아웃 전파)

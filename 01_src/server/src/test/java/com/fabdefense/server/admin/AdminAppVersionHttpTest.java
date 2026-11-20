@@ -35,7 +35,7 @@ class AdminAppVersionHttpTest {
 
     Object welcomeApp() {
         FakeClient c = new FakeClient();
-        lobby.handle(c, TestMsgs.hello("p6-1"));
+        lobby.handle(c, TestMsgs.hello("p7-1"));
         return c.last("welcome").get("app");
     }
 

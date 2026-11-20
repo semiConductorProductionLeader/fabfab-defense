@@ -53,7 +53,7 @@ class AdSsvEnforceFlowTest {
     }
 
     static Map<String, Object> send(Economy eco, FakeClient c, String json) throws Exception {
-        eco.meta(c, "A", "p6-0", MetaOp.parse(JsonMapper.builder().build().readTree(json)));
+        eco.meta(c, "A", "p7-0", MetaOp.parse(JsonMapper.builder().build().readTree(json)));
         return c.last("meta_result");
     }
 }

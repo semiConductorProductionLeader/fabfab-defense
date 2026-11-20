@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  */
 class EconomyClusterTest {
     static final long HASH = 123;
-    static final String VERSION = "p6-" + HASH;
+    static final String VERSION = "p7-" + HASH;
     static final long HOUR = 3_600_000L;
     static final String WIN = "{'outcome':1,'wave_reached':50,'fast_boss_kills':0,'units':[[],[]]}";
 

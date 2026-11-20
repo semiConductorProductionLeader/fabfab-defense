@@ -1,6 +1,6 @@
 #!/bin/bash
 # 서버 부하 테스트 (구현사항 207 §5)
-#   tools/load_test.sh relay  [--pairs 50,100,200] [--turns 600] [--ramp 100] [--url ws://…/ws] [--version p6-…] [--out report.json]
+#   tools/load_test.sh relay  [--pairs 50,100,200] [--turns 600] [--ramp 100] [--url ws://…/ws] [--version p7-…] [--out report.json]
 #   tools/load_test.sh verify [--threads 1,2,4] [--count N] [--match-minutes 20] [--out report.json]
 # relay: --url이 없으면 서버를 빈 포트·메모리 DB로 따로 띄우고(개발자가 켠 8080 서버는 건드리지 않는다) 끝나면 끈다.
 #        1초마다 서버 CPU·RSS를 적어 단계별로 붙인다. --url이면 그 서버에 봇 계정이 판 수 × 2개 생기고,

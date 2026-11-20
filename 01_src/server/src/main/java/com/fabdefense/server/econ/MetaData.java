@@ -17,8 +17,15 @@ import tools.jackson.databind.json.JsonMapper;
  * 값은 모두 정수여야 한다 (클라이언트 DataFiles.to_ints와 같다).
  */
 public final class MetaData {
-    public record Unit(String id, int grade) {
+    /** sinceProtocol: 이 유닛을 아는 첫 앱 판 버전 앞머리 (units.json since_protocol, 없으면 0 = 늘, 345 §7-3) */
+    public record Unit(String id, int grade, int sinceProtocol) {
     }
+
+    /**
+     * 요청한 앱의 판 버전 앞머리 PROTOCOL (345 §7-3). 묶여 있으면 무작위 카드 풀({@link #unitsOfGrade})에서 그 앱이 모르는
+     * 유닛(sinceProtocol &gt; 이 값)을 뺀다 — 옛 앱이 그림 없는 카드를 받지 않게. Economy.meta가 묶는다
+     */
+    public static final ScopedValue<Integer> CLIENT_PROTOCOL = ScopedValue.newInstance();
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
@@ -26,6 +33,8 @@ public final class MetaData {
     private final List<Unit> units = new ArrayList<>();
     private final Map<String, Unit> unitById = new HashMap<>();
     private final Map<Integer, List<Unit>> unitsByGrade = new HashMap<>();
+    /** 유닛 sinceProtocol 가운데 가장 큰 값 — 앱 앞머리가 이 값 이상이면 거르지 않는다 */
+    private int maxSince;
     private final int freeMaxSpeed;
     private final int passMaxSpeed;
     /** 웨이브 수·보스 웨이브·한 배속의 턴당 틱 (rules.json) */
@@ -40,7 +49,8 @@ public final class MetaData {
     private MetaData(JsonNode meta, JsonNode unitsJson, JsonNode rules) {
         this.meta = meta;
         for (JsonNode u : unitsJson) {
-            Unit unit = new Unit(u.get("id").asString(), u.get("grade").intValue());
+            Unit unit = new Unit(u.get("id").asString(), u.get("grade").intValue(), u.path("since_protocol").asInt(0));
+            maxSince = Math.max(maxSince, unit.sinceProtocol());
             units.add(unit);
             unitById.put(unit.id(), unit);
             unitsByGrade.computeIfAbsent(unit.grade(), g -> new ArrayList<>()).add(unit);
@@ -203,8 +213,15 @@ public final class MetaData {
         return unitById.get(id);
     }
 
+    /** 그 등급 유닛 (데이터 차례). CLIENT_PROTOCOL이 묶여 있으면 그 앱이 아는 유닛만 — 모두 빠지면 거르지 않는다 */
     public List<Unit> unitsOfGrade(int grade) {
-        return unitsByGrade.getOrDefault(grade, List.of());
+        List<Unit> all = unitsByGrade.getOrDefault(grade, List.of());
+        if (!CLIENT_PROTOCOL.isBound() || CLIENT_PROTOCOL.get() >= maxSince) {
+            return all;
+        }
+        int p = CLIENT_PROTOCOL.get();
+        List<Unit> known = all.stream().filter(u -> u.sinceProtocol() <= p).toList();
+        return known.isEmpty() ? all : known;
     }
 
     public int freeMaxSpeed() {

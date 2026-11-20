@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 
 /** 여러 노드 매칭·드레인 (구현사항 248 §5·§8): Lobby 둘(n1·n2)이 메모리 ClusterStore 하나를 나눠 쓴다. */
 class ClusterLobbyTest {
-    static final String V = "p6-1";
+    static final String V = "p7-1";
     MemoryAccountStore accountsStore;
     Accounts accounts;
     MemoryClusterStore store;

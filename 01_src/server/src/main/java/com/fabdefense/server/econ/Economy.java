@@ -38,7 +38,10 @@ public final class Economy {
     private static final Logger log = LoggerFactory.getLogger(Economy.class);
     private static final ObjectMapper JSON = JsonMapper.builder().build();
     private static final int LOCKS = 256;
-    public static final String VERSION_PREFIX = "p6-";
+    /** 앱 코드 판 버전 앞머리 숫자 (클라이언트 ServerProtocol.PROTOCOL과 같다 — 345 §6: 7 = 미니카) */
+    public static final int PROTOCOL = 7;
+    public static final String VERSION_PREFIX = "p" + PROTOCOL + "-";
+    private static final java.util.regex.Pattern PREFIX = java.util.regex.Pattern.compile("p([0-9]{1,4})-.*");
 
     private final AccountStore store;
     private final MetaData data;
@@ -90,7 +93,7 @@ public final class Economy {
 
     // ---- 보상 무결성 (289) ----
 
-    /** 이 서버의 판 버전 ("p6-" + 데이터 해시, 289 §1). null이면 버전 검사를 하지 않는다 (IntegrityConfig가 건다) */
+    /** 이 서버의 판 버전 ("p7-" + 데이터 해시, 289 §1). null이면 버전 검사를 하지 않는다 (IntegrityConfig가 건다) */
     private volatile String serverVersion;
     private volatile IntegrityProperties integrity = IntegrityProperties.defaults();
     private final PurchaseLimiter purchaseLimiter = new PurchaseLimiter();
@@ -349,8 +352,29 @@ public final class Economy {
 
     // ---- 요청 ----
 
-    /** meta 요청 하나. match_result는 matchResult가 답한다 (같은 판을 동시에 보낸 요청은 먼저 것이 끝나면 같이) */
+    /** 판 버전의 앞머리 숫자 ("p7-123" → 7). 모양이 틀리거나 없으면 -1 */
+    public static int protocolOf(String version) {
+        if (version == null) {
+            return -1;
+        }
+        java.util.regex.Matcher m = PREFIX.matcher(version);
+        return m.matches() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    /**
+     * meta 요청 하나. match_result는 matchResult가 답한다 (같은 판을 동시에 보낸 요청은 먼저 것이 끝나면 같이).
+     * 345 §7-3: 앱 판 버전의 앞머리를 묶어 두어 그 앱이 모르는 새 유닛을 무작위 카드 풀에서 뺀다 (MetaData.unitsOfGrade)
+     */
     public void meta(Client c, String account, String version, MetaOp op) {
+        int proto = protocolOf(version);
+        if (proto < 0) {
+            metaOp(c, account, version, op);
+            return;
+        }
+        ScopedValue.where(MetaData.CLIENT_PROTOCOL, proto).run(() -> metaOp(c, account, version, op));
+    }
+
+    private void metaOp(Client c, String account, String version, MetaOp op) {
         if (op.op().equals("match_result")) {
             matchResult(c, account, op);
             return;
