@@ -26,9 +26,11 @@ public final class PlayStats {
     /** 판 결과 JSON·매칭 값처럼 줄마다 읽는 것의 상한 */
     static final int MAX_ROWS = 200_000;
     static final long DAY_MS = 86_400_000L;
-    /** 튜토리얼 단계 (클라이언트 MatchGuide.TUTORIAL_STEPS와 같은 순서) */
-    static final List<String> TUTORIAL_STEPS = List.of("slot", "place", "more", "combine", "deploy", "upgrade",
-            "counter", "partner");
+    /**
+     * 튜토리얼 단계 (클라이언트 MatchGuide.TUTORIAL_STEPS와 같은 순서). 344: 다섯 단계 — 옛 앱의 upgrade·counter·partner는
+     * 저장은 그대로, 깔때기에서만 빠진다
+     */
+    static final List<String> TUTORIAL_STEPS = List.of("slot", "place", "more", "combine", "deploy");
     static final List<String> MODES = List.of("solo", "random", "friend", "tutorial", "daily");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 

@@ -105,6 +105,7 @@ class PlayStatsTest {
         ev("A", day0, "screen", "lobby", "", 0);
         ev("A", day0, "tutorial", "start", "", 0);
         ev("A", day0, "tutorial", "slot", "", 0);
+        ev("A", day0, "tutorial", "upgrade", "", 5);  // 344 전 앱의 옛 단계: 저장은 되나 깔때기에는 없다
         ev("B", day0, "screen", "title", "", 0);
         // 판
         audit("m2", "A", day0 + 1, claim("random", 2, 12, false));
@@ -153,6 +154,13 @@ class PlayStatsTest {
         assertEquals(1L, find(s.get("funnel"), "step", "screen:title").get("accounts"), "B는 새 설치가 아니다");
         assertEquals(1L, find(s.get("funnel"), "step", "tutorial:slot").get("accounts"));
         assertEquals(0L, find(s.get("funnel"), "step", "tutorial:done").get("accounts"));
+        // 344 §5: 튜토리얼 깔때기는 새 다섯 단계
+        @SuppressWarnings("unchecked")
+        List<String> funnelSteps = ((List<Map<String, Object>>) s.get("funnel")).stream()
+                .map(m -> (String) m.get("step")).toList();
+        assertEquals(List.of("first_open", "screen:title", "screen:login", "screen:lobby", "tutorial:start",
+                "tutorial:slot", "tutorial:place", "tutorial:more", "tutorial:combine", "tutorial:deploy",
+                "tutorial:done", "tutorial:skip"), funnelSteps);
 
         Map<String, Object> random = find(s.get("modes"), "mode", "random");
         assertEquals(2L, random.get("starts"));

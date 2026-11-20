@@ -1,5 +1,5 @@
 extends GutTest
-## 구현사항 93·95: 협동 튜토리얼 (타이틀 → 로비 안내 → 같이 하기 → 튜토리얼 판 → 완료·보상 → 로비)
+## 구현사항 93·95·344: 튜토리얼 (타이틀 → 로비 안내 → 바로 시작 → 혼자 맵 튜토리얼 판 → 끝 단계 → 완료·보상 → 로비)
 
 const PATH := "user://test_tutorial_profile.json"
 const E := 1788220800
@@ -55,15 +55,22 @@ func _saved() -> Profile:
 	return LocalMetaStore.new(PATH).load_profile(app.ctx.meta)
 
 
-func test_title_starts_coop_tutorial() -> void:
+## 344 §2: 튜토리얼은 혼자 하기 맵 (동료 없음), 씨앗 고정
+func test_title_starts_solo_tutorial() -> void:
 	var s := _tutorial()
 	assert_true(s.tutorial)
-	assert_false(s.session.recording.config.solo, "협동 맵")
-	assert_true(s.session.recording.config.tutorial)
-	assert_ne(s.map_view.zone_colors(0)["top"], s.map_view.zone_colors(1)["top"], "동료 구역은 주황 (203 §14, 전 동료 칩)")
+	var cfg := s.session.recording.config
+	assert_true(cfg.solo, "혼자 하기 맵")
+	assert_true(cfg.tutorial)
+	assert_eq(cfg.seed_value, MatchSetup.TUTORIAL_SEED)
+	assert_eq(s.session.sim.defs.map.zone_tiles.size(), 1, "구역 하나 (75)")
+	assert_true(s.session.transport is LocalTransport, "녹화 동료 없음")
+	assert_null(s.partner_pill, "동료 이름표 없음")
+	assert_null(s.coach, "튜토리얼 판엔 도우미 없음")
+	assert_null(s.tips, "튜토리얼 판엔 팁 없음")
 	assert_true(s.guide_view.visible)
-	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"), "97: 내 설명 먼저")
-	assert_true((s.session.transport as ReplayTransport).hold_partner, "동료는 붙잡힘")
+	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"))
+	assert_eq(s.session.sim.state.players[0].coins, 67, "슬롯 3번(11+14+17) 값 + 혼자 몫 25")
 	assert_eq(app.last_mode, "solo", "튜토리얼은 마지막 모드를 바꾸지 않는다")
 
 
@@ -73,10 +80,13 @@ func test_finish_rewards_and_goes_to_battle_tab() -> void:
 	var d := app.ctx.profile.diamonds
 	s.guide.skip_all()  # 모든 단계를 끝낸 것으로
 	s.step(0.05)
-	assert_false(s.tutorial_over, "101 §4: 안내가 끝나도 지금 웨이브가 끝날 때까지 같이 막는다")
-	assert_true(_saved().settings["tutorial_claim"], "최종 리뷰 C1: 기다리는 웨이브 중 앱이 꺼져도 로비가 보상을 받는다")
-	assert_false(s.guide_view.visible)
-	s.session.sim.state.wave.number += 1  # 웨이브가 끝나고 다음 웨이브
+	assert_false(s.tutorial_over, "344 §3-1: 안내가 끝나면 끝 단계 (적 하나 또는 15초)")
+	assert_true(_saved().settings["tutorial_claim"], "최종 리뷰 C1: 끝 단계 중 앱이 꺼져도 로비가 보상을 받는다")
+	assert_true(s.guide_view.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_TUTORIAL_FIGHT"))
+	s.step(1.0)
+	assert_false(s.tutorial_over, "처치 전·15초 전엔 그대로")
+	s.session.kills += 1  # 적이 한 마리 쓰러짐
 	s.step(0.05)
 	assert_true(s.tutorial_over)
 	assert_true(s.tutorial_done.visible)
@@ -92,6 +102,42 @@ func test_finish_rewards_and_goes_to_battle_tab() -> void:
 	var l := app.current as LobbyScreen
 	assert_not_null(l)
 	assert_eq(l.tab, LobbyScreen.TAB_BATTLE)
+
+
+## 344 §3-1: 끝 단계는 처치가 없어도 15초 뒤 완료. 그 전에 쓰러진 적은 세지 않는다
+func test_fight_ends_after_15_seconds() -> void:
+	var s := _tutorial()
+	s.session.kills = 3  # 끝 단계 전에 쓰러진 적
+	s.guide.skip_all()
+	s.step(0.05)
+	for i in 14:
+		s.step(1.0)
+	assert_false(s.tutorial_over, "약 14초")
+	assert_eq(s.guide_view.label.text, tr("GUIDE_TUTORIAL_FIGHT"))
+	s.step(1.0)
+	assert_true(s.tutorial_over, "15초")
+	assert_true(s.tutorial_done.visible)
+	assert_eq(s.tutorial_done.go_button.text, "좋아요!")
+
+
+## 344 §3-1: 끝 단계 말풍선은 놓은 유닛을 가리키고, 건너뛰기는 확인 없이 완료(보상)
+func test_fight_bubble_points_at_units_and_skip_finishes() -> void:
+	var s := _tutorial()
+	var sim := s.session.sim
+	var tile: int = sim.defs.map.zone_tiles[0][7]
+	TestSim.put(sim, 0, "copper", tile)
+	s.guide.skip_all()
+	s.step(0.05)
+	var v := s.guide_view
+	assert_true(v.glow.get_rect().has_point(s.vt.tile_center_px(tile)), "놓은 유닛 둘레")
+	assert_false(v.bubble.get_rect().intersects(s._tile_rect(tile)), "말풍선이 유닛을 가리지 않음")
+	assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_rect()), "화면 안")
+	var g := app.ctx.profile.gold
+	assert_true(v.skip_button.visible)
+	v.skip_button.pressed.emit()
+	assert_false(s.confirm.visible, "확인 없음")
+	assert_true(s.tutorial_over)
+	assert_eq(app.ctx.profile.gold, g + 1000)
 
 
 ## 놓기 단계까지 끝낸 튜토리얼 (338 §1-2: 그 전에는 말풍선 건너뛰기가 없다)
@@ -164,16 +210,6 @@ func test_match_end_counts_as_finished() -> void:
 	assert_true(s.tutorial_done.visible)
 	assert_false(s.result_overlay.visible, "결과 화면 대신 완료")
 	assert_true(app.ctx.profile.tutorial_rewarded)
-
-
-func test_partner_target_is_partner_zone() -> void:
-	var s := _tutorial()
-	var r := s._guide_target("partner")
-	var partner := 1 - s.session.local_player
-	for t in s.session.sim.defs.map.zone_tiles[partner]:
-		assert_true(r.has_point(s.vt.tile_center_px(t)))
-	for t in s.session.sim.defs.map.zone_tiles[s.session.local_player]:
-		assert_false(r.has_point(s.vt.tile_center_px(t)), "내 구역 칸은 밖")
 
 
 ## 최종 리뷰 I1: 받기 실패는 "이미 받음"이 아니라 연결 실패 + 다시 받기. 기다리는 동안은 받는 중
@@ -307,23 +343,6 @@ func test_lobby_guide_text_fits_all_locales() -> void:
 	TranslationServer.set_locale(prev)
 
 
-## 97 §2: 첫 슬롯 전엔 적 없음, 동료는 안내가 partner에 이를 때까지 움직이지 않는다
-func test_partner_waits_until_partner_step() -> void:
-	var s := _tutorial()
-	var st := s.session.sim.state
-	for i in 40:
-		s.step(0.05)
-	assert_eq(st.enemies.size(), 0, "첫 슬롯 전 적 없음")
-	assert_eq(st.players[1].spin_count, 0, "동료 멈춤")
-	s.guide = MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
-	s.step(0.05)
-	assert_eq(s.guide_view.label.text, tr("GUIDE_PARTNER"))
-	assert_false((s.session.transport as ReplayTransport).hold_partner, "풀림")
-	for i in 40:
-		s.step(0.05)
-	assert_gt(st.players[1].spin_count, 0, "동료가 움직인다")
-
-
 ## 99 §2: 배치 안내는 보관함 칸 → 내 구역 빈 칸으로 끄는 커서와 놓을 칸 테두리
 func test_place_shows_drag_hint() -> void:
 	var s := _tutorial()
@@ -343,6 +362,12 @@ func test_place_shows_drag_hint() -> void:
 			hit = t
 	assert_ne(hit, -1, "놓을 칸 = 내 구역 칸")
 	assert_false(p.tiles.has(hit), "빈 칸")
+	# 344 §3: 길에 가장 많이 닿는 칸 (도우미와 같은 계산)
+	var ar: int = p.bench[0].def.attack_range
+	assert_eq(hit, SoloCoach.best_tile(sim.state, sim.defs.map, 0, ar))
+	assert_gt(SoloCoach.reach(sim.defs.map, hit, ar), 0, "길에 닿는 칸")
+	for t: int in sim.defs.map.zone_tiles[0]:
+		assert_true(SoloCoach.reach(sim.defs.map, t, ar) <= SoloCoach.reach(sim.defs.map, hit, ar), "더 많이 닿는 칸 없음 %d" % t)
 	assert_false(v.bubble.get_rect().intersects(target), "말풍선에 가리지 않음")
 	var a := v.drag_cursor.position
 	s.step(0.3)
@@ -415,28 +440,14 @@ func test_combine_hint_on_recipe_popup() -> void:
 	_glow_around(s, s.recipe_overlay.combine_button(idx))
 
 
-## 101 §2: 강화 팝업 위 안내
-func test_upgrade_hint_on_upgrade_popup() -> void:
+## 344 §3: 튜토리얼에는 강화 단계가 없어 강화 창을 열어도 창 안 안내가 없다 (강화는 혼자 판 팁)
+func test_no_upgrade_hint_in_tutorial() -> void:
 	var s := _tutorial()
 	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
 	s.action_bar.upgrade_button.pressed.emit()
 	s.step(0.05)
 	assert_true(s.upgrade_overlay.visible)
-	assert_eq(s.guide_view.label.text, tr("GUIDE_UPGRADE_TAP"))
-	_glow_around(s, s.upgrade_overlay.upgrade_button(0))
-
-
-## 129 리뷰 I1: 강화할 칩이 없으면 칩 뽑기 버튼을 가리킨다
-func test_upgrade_hint_points_at_draw_without_chips() -> void:
-	var s := _tutorial()
-	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
-	var p := s.session.sim.state.players[0]
-	p.chips = 0
-	p.coins = 100
-	s.action_bar.upgrade_button.pressed.emit()
-	s.step(0.05)
-	assert_eq(s.guide_view.label.text, tr("GUIDE_DRAW_TAP"))
-	_glow_around(s, s.upgrade_overlay.draw_button)
+	assert_false(s.guide_view.visible)
 
 
 ## 팝업 안내가 없는 팝업(메뉴)에선 여전히 숨김
@@ -445,52 +456,6 @@ func test_no_hint_on_menu_popup() -> void:
 	s.menu.open()
 	s.step(0.05)
 	assert_false(s.guide_view.visible)
-
-
-## 101 §3: 동료가 붙잡힌 동안 아래를 가리키는 말풍선은 비어 있는 동료 구역 가운데
-func test_bubble_parks_in_partner_zone_while_held() -> void:
-	var s := _tutorial()
-	var v := s.guide_view
-	var zone := s._zone_rect(1 - s.session.local_player)
-	assert_eq(v.label.text, tr("GUIDE_SLOT"))
-	assert_false(v.pointing_up)
-	var c := v.bubble.get_rect().get_center()
-	assert_almost_eq(c.y, zone.get_center().y, 1.0, "말풍선 세로 가운데 = 동료 구역 가운데")
-	assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_rect()), "화면 안")
-	var target := s._guide_target("slot")
-	assert_true(absf(v.arrow.position.x - target.get_center().x) < 1.0, "화살표는 대상 옆 그대로")
-	# 풀리면 원래 자리 (대상 바로 위)
-	(s.session.transport as ReplayTransport).hold_partner = false
-	v.label.text = ""
-	s.step(0.05)
-	assert_gt(v.bubble.get_rect().get_center().y, zone.end.y, "풀린 뒤엔 대상 위 원래 자리")
-
-
-## 101 §4: 동료를 풀 때 동료 말풍선 인사
-func test_partner_says_hello_on_release() -> void:
-	var s := _tutorial()
-	var partner := 1 - s.session.local_player
-	assert_false(s._bubbles[partner].visible)
-	s.guide = MatchGuide.new(["slot", "place", "more", "combine", "upgrade", "counter"], true)
-	s.step(0.05)
-	assert_true(s._bubbles[partner].visible)
-	assert_eq(s._bubbles[partner].text_label.text, tr("PARTNER_HELLO"))
-	for loc in ["ko", "en", "ja"]:
-		TranslationServer.set_locale(loc)
-		var b: Toast = s._bubbles[partner]
-		b.show_line(tr("PARTNER_HELLO"))
-		var l := b.text_label
-		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-		assert_true(w <= b.size.x - 24, "%s 인사가 말풍선 안 (%d / %d)" % [loc, w, b.size.x])
-		assert_almost_eq(b.get_rect().get_center().x, s._zone_center(partner).x, 1.0, "%s 최종 리뷰 M1: 가운데" % loc)
-		assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(b.get_rect()), "%s 화면 안" % loc)
-	TranslationServer.set_locale("ko")
-	# 이모트는 다시 원래 크기 (177 §4: 그림 말풍선)
-	var b0: Toast = s._bubbles[partner]
-	b0.show_icon(EmotePicker.icon(0))
-	assert_eq(b0.size, Toast.ICON_BOX)
-	assert_almost_eq(b0.get_rect().get_center().x, s._zone_center(partner).x, 1.0)
-	assert_eq(b0.text_label.get_theme_font_size("font_size"), UiTheme.fs(80))
 
 
 ## 101 §5: 실제로 유닛을 끄는 동안엔 끌기 손짓을 숨긴다
@@ -509,22 +474,28 @@ func test_drag_hint_hidden_while_dragging() -> void:
 	assert_false(v.drag_glow.visible)
 
 
+## 344 §7: 새 글 (말풍선 하나에 한 가지) — 세 언어 모두 말풍선 안
 func test_new_texts_fit_all_locales() -> void:
 	var v := _tutorial().guide_view
 	var font := v.label.get_theme_font("font")
 	var fs := v.label.get_theme_font_size("font_size")
 	for loc in ["ko", "en", "ja"]:
 		TranslationServer.set_locale(loc)
-		for k in ["GUIDE_PICK", "GUIDE_COMBINE_TAP", "GUIDE_UPGRADE_TAP", "GUIDE_DRAW_TAP", "GUIDE_UPGRADE", "GUIDE_PARTNER", "PARTNER_HELLO"]:
+		for k in ["GUIDE_SLOT", "GUIDE_PICK", "GUIDE_PLACE", "GUIDE_MORE", "GUIDE_COMBINE", "GUIDE_COMBINE_TAP", "GUIDE_DEPLOY",
+				"GUIDE_TUTORIAL_FIGHT", "GUIDE_UPGRADE_TAP", "GUIDE_DRAW_TAP", "TIP_UPGRADE", "TIP_COUNTER"]:
 			var t := tr(k)
 			assert_ne(t, k, "%s %s 번역" % [loc, k])
 			var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
 			assert_true(h <= v.label.size.y, "%s %s 높이 %d" % [loc, k, h])
+		for k in ["GUIDE_PARTNER", "PARTNER_HELLO"]:
+			assert_eq(tr(k), k, "%s %s 지움" % [loc, k])
 	TranslationServer.set_locale("ko")
-	assert_eq(tr("GUIDE_PARTNER"), "동료가 왔어요! 옆 구역 동료와 함께 이번 웨이브를 막아 봐요")
+	assert_eq(tr("GUIDE_PLACE"), "끌어서 길 바로 옆 칸에 놓아요!")
+	assert_eq(tr("GUIDE_TUTORIAL_FIGHT"), "잘했어요! 이제 적을 막아 봐요")
+	assert_eq(tr("TUTORIAL_GO"), "좋아요!")
 
 
-## 101 §4: 안내를 다 본 뒤 마지막 웨이브 중에 나가면 확인 없이 완료(보상)
+## 101 §4·344 §3-1: 안내를 다 본 뒤 끝 단계 중에 나가면 확인 없이 완료(보상)
 func test_leave_after_guide_finishes_with_reward() -> void:
 	var s := _tutorial()
 	var g := app.ctx.profile.gold
@@ -540,9 +511,12 @@ func test_leave_after_guide_finishes_with_reward() -> void:
 ## 최종 리뷰 I1: 팝업 위 안내 중 확인 창이 열리면 안내는 확인 창을 덮지 않는다
 func test_popup_hint_hides_under_confirm() -> void:
 	var s := _tutorial()
-	s.guide = MatchGuide.new(["slot", "place", "more", "combine"], true)
-	s.action_bar.upgrade_button.pressed.emit()
+	s.guide = MatchGuide.new(["slot", "place", "more"], true)
+	for ing in ["silicon", "germanium", "silicon_wafer"]:
+		TestSim.give(s.session.sim, 0, ing)
+	s.action_bar.recipe_button.pressed.emit()
 	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_COMBINE_TAP"))
 	assert_true(s.guide_view.visible)
 	s.leave()
 	assert_true(s.confirm.visible)
@@ -551,7 +525,7 @@ func test_popup_hint_hides_under_confirm() -> void:
 	assert_lt(s.guide_view.get_index(), s.confirm.get_index())
 
 
-## 103 §2: 조합 뒤 강화 전에 조합 유닛(이름 포함)을 끌어 배치하라는 안내
+## 103 §2: 조합 뒤 조합 유닛을 끌어 배치하라는 안내 (344 §3: 이름은 뺐다)
 func test_deploy_hint_after_combine() -> void:
 	var s := _tutorial()
 	var sim := s.session.sim
@@ -562,15 +536,16 @@ func test_deploy_hint_after_combine() -> void:
 	sim.state.players[0].chips = 999
 	s.step(0.05)
 	var v := s.guide_view
-	var name := s.vd.name_of("units", "transistor")
-	assert_eq(name, "트랜지스터")
-	assert_eq(v.label.text, tr("GUIDE_DEPLOY") % name)
+	assert_eq(v.label.text, tr("GUIDE_DEPLOY"))
 	var i := MatchGuide.deploy_slot(sim.state.players[0])
 	assert_eq(sim.state.players[0].bench[i].def.id, "transistor")
 	assert_true(v.glow.get_rect().encloses(s.bench_bar.slot_rect(i)), "조합 유닛 칸 둘레 (실리콘 칸 아님)")
 	assert_true(v.drag_cursor.visible, "끌기 손짓")
 	assert_true(v.drag_glow.visible)
 	assert_true(v.drag_cursor.position.distance_to(s.bench_bar.slot_rect(i).get_center()) < 200.0, "손짓은 조합 유닛 칸에서 시작")
+	var to := s._drag_drop_tile("deploy")
+	assert_eq(to, SoloCoach.best_tile(sim.state, sim.defs.map, 0, sim.state.players[0].bench[i].def.attack_range), "길에 가장 많이 닿는 빈 칸")
+	assert_true(v.drag_glow.get_rect().has_point(s._tile_rect(to).get_center()))
 
 
 func test_deploy_text_fits_all_locales() -> void:
@@ -582,8 +557,7 @@ func test_deploy_text_fits_all_locales() -> void:
 		TranslationServer.set_locale(loc)
 		var t := tr("GUIDE_DEPLOY")
 		assert_ne(t, "GUIDE_DEPLOY", loc)
-		assert_string_contains(t, "%s")
-		t = t % s.vd.name_of("units", "transistor")
+		assert_false(t.contains("%s"), "344 §3: 이름 자리 없음")
 		var h := font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, v.label.size.x, fs).y
 		assert_true(h <= v.label.size.y, "%s 높이 %d" % [loc, h])
 	TranslationServer.set_locale("ko")

@@ -52,7 +52,7 @@ func test_tutorial_begin_and_complete() -> void:
 	s.step(0.05)
 	s.guide.skip_all()
 	s.step(0.05)
-	s.session.sim.state.wave.number += 1
+	s.session.kills += 1  # 344 §3-1: 끝 단계에서 적이 쓰러짐
 	s.step(0.05)
 	assert_true(s.tutorial_over)
 	assert_eq(_names(), ["tutorial_begin", "tutorial_complete"])

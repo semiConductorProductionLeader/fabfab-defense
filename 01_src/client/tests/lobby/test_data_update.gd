@@ -252,13 +252,14 @@ func test_show_lobby_applies_pending_data_and_clears_boot_marker() -> void:
 	assert_eq(ServerProtocol.logic_version(), v, "로비를 열기 전에 바꾼다")
 	assert_eq(c.defs.rules.start_coins, H.app_coins() + 15)
 	assert_false(c.data_cache.is_booting(), "로비까지 왔다")
-	# 녹화 동료는 앱 데이터로 만든 것 — 받은 데이터 판에서는 동료 봇이 그 자리에서 둔다 (리뷰 고침)
-	a.start_match("tutorial")
+	# 녹화 동료는 앱 데이터로 만든 것 — 받은 데이터 판에서는 동료 봇이 그 자리에서 둔다 (리뷰 고침).
+	# 344부터 튜토리얼은 혼자 맵이라 녹화 동료는 가짜 협동 판(매칭이 없는 랜덤)에서 본다
+	a.start_match("random")
 	var t := (a.current as MatchScreen).session.transport as ReplayTransport
 	assert_true(t.live_partner.is_valid())
 
 
-func test_tutorial_partner_replays_recording_on_app_data() -> void:
+func test_fake_coop_partner_replays_recording_on_app_data() -> void:
 	var c := _make()
 	var a := App.new()
 	a.ctx = c
@@ -267,7 +268,7 @@ func test_tutorial_partner_replays_recording_on_app_data() -> void:
 	a.splash_enabled = false
 	add_child_autofree(a)
 	a.boot(PackedStringArray())
-	a.start_match("tutorial")
+	a.start_match("random")
 	var t := (a.current as MatchScreen).session.transport as ReplayTransport
 	assert_false(t.live_partner.is_valid(), "앱 데이터면 녹화 그대로")
 

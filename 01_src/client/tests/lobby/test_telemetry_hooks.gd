@@ -74,7 +74,7 @@ func test_tutorial_start_steps_and_done() -> void:
 	s.step(0.05)
 	assert_eq(_keys("tutorial").slice(1), MatchGuide.TUTORIAL_STEPS, "단계마다 한 번, 순서대로")
 	assert_eq(_events("tutorial")[3]["v"], 2, "단계 순서")
-	s.session.sim.state.wave.number += 1
+	s.session.kills += 1  # 344 §3-1: 끝 단계에서 적이 쓰러짐
 	s.step(0.05)
 	assert_true(s.tutorial_over)
 	assert_eq(_keys("tutorial").back(), "done")

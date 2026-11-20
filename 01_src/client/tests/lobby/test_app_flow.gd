@@ -760,10 +760,12 @@ func test_friend_room_my_name_and_found() -> void:
 	assert_true(app.current is MatchScreen)
 
 
-func test_tutorial_partner_has_nickname() -> void:
+## 344 §2: 튜토리얼은 혼자 맵이라 동료 이름표가 없다 (전: 녹화 동료 닉네임)
+func test_tutorial_has_no_partner_tag() -> void:
 	app = _app()
 	app.start_match("tutorial")
-	assert_true(Nickname.valid(_match().partner_nick()), "녹화 동료도 닉네임")
+	assert_true(_match().session.recording.config.solo)
+	assert_null(_match().partner_pill)
 
 
 func test_solo_result_keeps_solo_line() -> void:

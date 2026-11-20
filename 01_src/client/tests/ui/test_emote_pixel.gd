@@ -151,7 +151,7 @@ func test_bad_emote_ignored() -> void:
 func test_line_and_icon_switch() -> void:
 	var bub: Toast = screen._bubbles[1]
 	var c0 := bub.position + bub.size / 2.0
-	bub.show_line(tr("PARTNER_HELLO"))
+	bub.show_line("안녕! 같이 막자!")
 	assert_false(bub.icon_rect.visible)
 	assert_ne(bub.text_label.text, "")
 	assert_eq(bub.size.y, Toast.LINE_H, "인사 글자 말풍선 높이는 전과 같게")
@@ -159,7 +159,7 @@ func test_line_and_icon_switch() -> void:
 	_check_icon_bubble(bub, 0)
 	assert_almost_eq((bub.position + bub.size / 2.0).x, c0.x, 0.5)
 	assert_almost_eq((bub.position + bub.size / 2.0).y, c0.y, 0.5)
-	bub.show_line(tr("PARTNER_HELLO"))
+	bub.show_line("안녕! 같이 막자!")
 	assert_false(bub.icon_rect.visible)
 
 

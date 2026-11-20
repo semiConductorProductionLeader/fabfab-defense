@@ -8,15 +8,15 @@ const STEPS: Array[String] = ["slot", "place", "combine", "upgrade", "counter"]
 ## 97: 내 설명 먼저, 동료 구역은 마지막 (그때 동료가 움직이기 시작)
 ## 99: 배치 뒤 "더 뽑기" (조합에는 재료 3개)
 ## 103: 조합 뒤 조합 유닛 배치 (deploy)
-const TUTORIAL_STEPS: Array[String] = ["slot", "place", "more", "combine", "deploy", "upgrade", "counter", "partner"]
+## 344 §3: 혼자 하기 맵·다섯 단계 — 강화·카운터는 혼자 판 팁(SoloTips), 동료 구역 안내는 없앰 (동료 없음)
+const TUTORIAL_STEPS: Array[String] = ["slot", "place", "more", "combine", "deploy"]
 ## 보인 뒤 이 시간(초)이 지나면 끝나는 단계
-const SHOW_MAX := {"partner": 6.0, "more": 15.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
+const SHOW_MAX := {"more": 15.0, "combine": 10.0, "upgrade": 10.0, "counter": 6.0}
 const EPS := 0.000001
 ## 처음 후보가 된 뒤 이 시간(초) 동안은 안내 없음 (말풍선이 연달아 바뀌지 않게, 99 §1)
 const DELAY := {"more": 1.5}
 
 var _steps: Array[String] = STEPS
-var _tutorial := false
 var _done: Array[String] = []
 var _new_done: Array[String] = []
 ## 지금 단계가 보인 시간
@@ -28,7 +28,6 @@ var _wait := 0.0
 
 
 func _init(done: Array, tutorial := false) -> void:
-	_tutorial = tutorial
 	_steps = TUTORIAL_STEPS if tutorial else STEPS
 	for s: Variant in done:
 		if s is String and not _done.has(s):
@@ -119,7 +118,7 @@ func _ended(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool
 
 func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bool:
 	match step:
-		"slot", "partner", "more", "deploy":
+		"slot", "more", "deploy":
 			return true
 		"place":
 			# 338 §1-5: 고르지 않은 슬롯 결과만 있어도 (고르기 창을 닫아 버림) — 대상은 슬롯 버튼
@@ -130,7 +129,7 @@ func _visible(step: String, state: MatchState, defs: Defs, p: PlayerState) -> bo
 			# 칩이 있거나, 칩을 뽑을 코인이 있으면 (129 — 칩은 코인으로 뽑는다)
 			return p.chips >= int(defs.rules.grade_upgrade_chip_costs[0][0]) or p.coins >= ChipSystem.cost(defs, p)
 		"counter":
-			return _tutorial or state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
+			return state.counter_limit > 0 and state.enemies.size() * 5 >= state.counter_limit
 	return false
 
 

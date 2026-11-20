@@ -104,9 +104,13 @@ var guide: MatchGuide
 var guide_view: GuideView
 ## 혼자 하기 도우미 (구현사항 333). 89 안내가 없는 혼자 판에서 coach_done 전에만 있다
 var coach: SoloCoach
+## 혼자 판 팁 (구현사항 344 §4). 튜토리얼이 끝난 혼자 판에서 아직 안 본 팁이 있을 때만 있다
+var tips: SoloTips
+## 강화 팁 뒤 강화 창을 열었다: 창 안 안내(강화·칩 뽑기 버튼)를 보인다 (344 §4)
+var _tip_upgrade_popup := false
 ## 이 판에서 이미 기록한 도우미 안내 id (336 §3)
 var _coach_seen: Array[String] = []
-## 협동 튜토리얼 판 (구현사항 93). App이 start 전에 켠다
+## 튜토리얼 판 (구현사항 93, 344부터 혼자 하기 맵). App이 start 전에 켠다
 var tutorial := false
 ## 튜토리얼이 끝나 판을 멈췄다 (완료 창)
 var tutorial_over := false
@@ -151,8 +155,12 @@ var _dragging := false
 ## 보관함 가로 스크롤 중 (226 §3): 누른 때의 스크롤 위치
 var _bench_scrolling := false
 var _bench_scroll_from := 0.0
-## 튜토리얼 안내가 끝난 웨이브 번호. 이 웨이브가 끝나면 완료 (-1 = 아직, 101 §4)
-var _tutorial_wave := -1
+## 튜토리얼 끝 단계 (344 §3-1, 전 101 §4 "다음 웨이브까지"): 안내가 다 끝난 뒤 지난 시간 (−1 = 아직).
+## 그 뒤 적이 한 마리 쓰러지거나 FIGHT_SEC가 지나면 완료
+const FIGHT_SEC := 15.0
+var _tutorial_fight := -1.0
+## 끝 단계가 시작될 때의 처치 수
+var _fight_kills := 0
 ## 튜토리얼 대신 놓기 (338 §1-3): 놓기 안내가 보인 시간·그 단계, 이미 대신 놓은 단계
 const ASSIST_SEC := 10.0
 var _assist_time := 0.0
@@ -320,7 +328,9 @@ func _begin(transport: Transport, local_player: int) -> void:
 	effect_layer.death_fx().shake_enabled = shake_setting(ctx)  # 254 §5-1
 	slot_overlay.skip_spin = slot_skip_setting(ctx)  # 299 §2
 	tutorial_over = false
-	_tutorial_wave = -1
+	_tutorial_fight = -1.0
+	_fight_kills = 0
+	_tip_upgrade_popup = false
 	_wave_tracked = -1
 	_assist_time = 0.0
 	_assist_step = ""
@@ -335,6 +345,12 @@ func _begin(transport: Transport, local_player: int) -> void:
 	var coach_on: bool = guide == null and ctx != null and session.recording.config.solo and not gs.get("coach_done", false)
 	coach = SoloCoach.new() if coach_on else null
 	_coach_seen.clear()
+	# 혼자 판 팁 (344 §4): 튜토리얼이 끝난 혼자 판 (오늘의 도전 포함). 다 본 기기는 없음
+	var tips_on: bool = guide == null and ctx != null and not tutorial and session.recording.config.solo \
+		and not ctx.needs_tutorial()
+	tips = SoloTips.new(gs.get("tips_seen", [])) if tips_on else null
+	if tips != null and not tips.pending():
+		tips = null
 	# 다시 도전 그림자 (339 §3): 로비에서 연 혼자 판, 튜토리얼 아님, 이어 둔 판 아님. defs = 판 Sim을 만든 것과 같은 객체
 	var cfg := session.recording.config
 	# 오늘의 도전은 다시 도전 없음 (340 §1 — 순위가 한 번의 판이어야 한다)
@@ -560,9 +576,11 @@ func step(delta: float) -> void:
 	_track_wave()
 	if _step_retry():
 		return  # 이어 둔 판으로 나갔다 (339 §4)
-	if _tutorial_wave >= 0 and session.sim.state.wave.number > _tutorial_wave:
-		_finish_tutorial()
-		return
+	if _tutorial_fight >= 0.0:
+		_tutorial_fight += delta
+		if session.kills > _fight_kills or _tutorial_fight + MatchGuide.EPS >= FIGHT_SEC:
+			_finish_tutorial()
+			return
 	if not _resume_info.is_empty():
 		if session.sim.state.outcome != SimConst.Outcome.NONE:
 			_resume_info = {}
@@ -1305,8 +1323,8 @@ func back() -> void:
 func leave() -> void:
 	if session == null or forfeited or tutorial_over or session.sim.state.outcome != SimConst.Outcome.NONE:
 		return
-	if tutorial and _tutorial_wave >= 0:
-		_finish_tutorial()  # 안내를 다 봤다 (101 §4)
+	if tutorial and _tutorial_fight >= 0.0:
+		_finish_tutorial()  # 안내를 다 봤다 (101 §4, 344 §3-1 끝 단계)
 		return
 	if tutorial:
 		confirm.ask(tr("TUTORIAL_SKIP_CONFIRM"), _quit_tutorial)
@@ -1586,51 +1604,69 @@ func _on_emote() -> void:
 ## 팝업이 열려 있으면 규칙은 멈추고(보인 시간을 세지 않는다), 슬롯 고르기·조합·강화 팝업이면
 ## 팝업 위에서 누를 곳을 가리킨다 (101 §2)
 func _update_guide(delta: float) -> void:
-	if guide == null and coach != null:
-		_update_coach(delta)
-		return
 	if guide == null:
-		guide_view.hide_step()
-		overlay_root.move_child(guide_view, 0)
-		return
-	# 맨 위 팝업이 슬롯·조합·강화일 때만 안내 (확인 창 등이 위에 있으면 숨김, 최종 리뷰 I1)
-	var top: Overlay = null
-	for n in overlay_root.get_children():
-		if n is Overlay and n.visible:
-			top = n
-	if top != null:
-		var h := _popup_hint() if top in [slot_overlay, recipe_overlay, upgrade_overlay] else {}
-		if h.is_empty():
+		if _tutorial_fight >= 0.0:
+			_update_fight(delta)
+			return
+		# 도우미가 먼저, 도우미 말풍선이 없을 때 팁 (344 §4). 도우미가 보일 안내를 기다리는 중(WAIT)에도 팁은 기다린다
+		var coaching := coach != null and _update_coach(delta)
+		if not coaching and coach != null and _top_overlay() == null:
+			coaching = not SoloCoach.hint(session.sim.state, session.sim.defs, active_zone).is_empty()
+		if not coaching and tips != null:
+			_update_tips(delta)
+		elif coach == null:
 			guide_view.hide_step()
 			overlay_root.move_child(guide_view, 0)
-		else:
-			overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
-			guide_view.set_fill(false)
-			guide_view.show_step(tr(h["text"]), h["target"])
-			guide_view.skip_button.visible = false  # 팝업 버튼을 가리지 않게 (최종 리뷰 I2)
-			guide_view.hide_drag()
-			guide_view.advance(delta)
+		return
+	# 맨 위 팝업이 슬롯·조합·강화일 때만 안내 (확인 창 등이 위에 있으면 숨김, 최종 리뷰 I1)
+	var top := _top_overlay()
+	if top != null:
+		_show_popup_hint(_popup_hint() if top in [slot_overlay, recipe_overlay, upgrade_overlay] else {}, delta)
 		return
 	overlay_root.move_child(guide_view, 0)
 	guide_view.set_fill(true)
 	guide_view.skip_button.visible = _can_skip_guide()
 	var id := guide.update(session.sim.state, session.sim.defs, active_zone, delta)
-	if id == "partner":
-		_release_partner()
 	_save_guide()
+	if guide == null and _tutorial_fight >= 0.0:
+		_update_fight(delta)  # 방금 다 끝났다: 끝 단계 말풍선 (344 §3-1)
+		return
 	if id == "":
 		guide_view.hide_step()
 		return
 	if _track_assist(id, delta):
 		return
 	var target := _guide_target(id)
-	guide_view.show_step(_guide_text(id), target, guide_bottom_limit(target), _guide_park())
-	var drop := _drag_drop_rect() if id in ["place", "deploy"] and not _dragging \
+	guide_view.show_step(_guide_text(id), target, guide_bottom_limit(target))
+	var drop := _drag_drop_rect(id) if id in ["place", "deploy"] and not _dragging \
 			and not MatchGuide.needs_pick(session.sim.state.players[active_zone]) else Rect2()
 	if drop.has_area():
 		guide_view.show_drag(target.get_center(), drop)
 	else:
 		guide_view.hide_drag()
+	guide_view.advance(delta)
+
+
+## 맨 위에 떠 있는 팝업 (없으면 null)
+func _top_overlay() -> Overlay:
+	var top: Overlay = null
+	for n in overlay_root.get_children():
+		if n is Overlay and n.visible:
+			top = n
+	return top
+
+
+## 팝업 위 안내 h ({text, target}, 101 §2)를 팝업 위에 그린다. 비었으면 숨김
+func _show_popup_hint(h: Dictionary, delta: float) -> void:
+	if h.is_empty():
+		guide_view.hide_step()
+		overlay_root.move_child(guide_view, 0)
+		return
+	overlay_root.move_child(guide_view, overlay_root.get_child_count() - 1)
+	guide_view.set_fill(false)
+	guide_view.show_step(tr(h["text"]), h["target"])
+	guide_view.skip_button.visible = false  # 팝업 버튼을 가리지 않게 (최종 리뷰 I2)
+	guide_view.hide_drag()
 	guide_view.advance(delta)
 
 
@@ -1645,35 +1681,25 @@ func _popup_hint() -> Dictionary:
 			var b := recipe_overlay.combine_button(r["recipe_index"])
 			if r["can_combine"] and b != null:
 				return {"text": "GUIDE_COMBINE_TAP", "target": _local_rect(b)}
-	if upgrade_overlay.visible and not guide.is_done("upgrade"):
-		for g in 5:
-			var b := upgrade_overlay.upgrade_button(g)
-			if not b.disabled:
-				return {"text": "GUIDE_UPGRADE_TAP", "target": _local_rect(b)}
-		# 강화할 칩이 없으면 칩 뽑기부터 (129 리뷰 I1)
-		if not upgrade_overlay.draw_button.disabled:
-			return {"text": "GUIDE_DRAW_TAP", "target": _local_rect(upgrade_overlay.draw_button)}
+	# 튜토리얼에는 강화 단계가 없다 (344 §3 — 강화는 혼자 판 팁)
+	if upgrade_overlay.visible and guide.steps().has("upgrade") and not guide.is_done("upgrade"):
+		return _upgrade_popup_hint()
+	return {}
+
+
+## 강화 창 안 안내: 강화할 수 있는 첫 등급 버튼, 칩이 없으면 칩 뽑기 (129 리뷰 I1). 없으면 {}
+func _upgrade_popup_hint() -> Dictionary:
+	for g in 5:
+		var b := upgrade_overlay.upgrade_button(g)
+		if not b.disabled:
+			return {"text": "GUIDE_UPGRADE_TAP", "target": _local_rect(b)}
+	if not upgrade_overlay.draw_button.disabled:
+		return {"text": "GUIDE_DRAW_TAP", "target": _local_rect(upgrade_overlay.draw_button)}
 	return {}
 
 
 func _local_rect(c: Control) -> Rect2:
 	return get_global_transform().affine_inverse() * c.get_global_rect()
-
-
-## 동료가 붙잡힌 튜토리얼이면 비어 있는 동료 구역 (말풍선 자리, 101 §3)
-func _guide_park() -> Rect2:
-	var t := session.transport as ReplayTransport
-	if tutorial and t != null and t.hold_partner:
-		return _zone_rect(1 - session.local_player)
-	return Rect2()
-
-
-## 튜토리얼 동료를 움직이기 시작한다 (97 §2)
-func _release_partner() -> void:
-	var t := session.transport as ReplayTransport
-	if tutorial and t != null and t.hold_partner:
-		t.hold_partner = false
-		_bubbles[1 - session.local_player].show_line(tr("PARTNER_HELLO"))
 
 
 ## 새로 끝난 단계를 기기 설정에 더한다. 다 끝나면 guide_done
@@ -1692,14 +1718,18 @@ func _save_guide() -> void:
 		ctx.profile.settings["guide_done"] = true
 		guide = null
 		if tutorial:
-			_tutorial_wave = session.sim.state.wave.number
-			# 기다리는 웨이브 중 앱이 꺼져도 로비가 보상을 받는다 (guide_done과 같은 저장, 최종 리뷰 C1)
+			_tutorial_fight = 0.0  # 끝 단계 (344 §3-1)
+			_fight_kills = session.kills
+			# 끝 단계 중 앱이 꺼져도 로비가 보상을 받는다 (guide_done과 같은 저장, 최종 리뷰 C1)
 			ctx.profile.settings["tutorial_claim"] = true
 	ctx.save()
 
 
 func _on_guide_skip() -> void:
-	if guide == null and coach != null:
+	if guide == null and tutorial and _tutorial_fight >= 0.0:
+		_finish_tutorial()  # 끝 단계: 안내는 다 봤다 (leave와 같음)
+		return
+	if guide == null and coach != null and (tips == null or tips.current == ""):
 		_finish_coach("skip")
 		return
 	if guide == null or not _can_skip_guide():
@@ -1714,21 +1744,20 @@ func _on_guide_skip() -> void:
 
 # ── 혼자 하기 도우미 (구현사항 333) ──────────────────────────
 
-## 팝업이 열려 있으면 숨긴다. 혼자 판에서 5웨이브에 닿으면 끝 (333 §2)
-func _update_coach(delta: float) -> void:
+## 팝업이 열려 있으면 숨긴다. 혼자 판에서 5웨이브에 닿으면 끝 (333 §2). 말풍선을 보였으면 참 (팁은 그 뒤, 344 §4)
+func _update_coach(delta: float) -> bool:
 	overlay_root.move_child(guide_view, 0)
 	var st := session.sim.state
 	if st.wave.number >= SoloCoach.DONE_WAVE:
 		_finish_coach("done")
-		return
-	for n in overlay_root.get_children():
-		if n is Overlay and n.visible:
-			guide_view.hide_step()
-			return
+		return false
+	if _top_overlay() != null:
+		guide_view.hide_step()
+		return false
 	var h := coach.update(st, session.sim.defs, active_zone, delta)
 	if h.is_empty():
 		guide_view.hide_step()
-		return
+		return false
 	if not _coach_seen.has(str(h["id"])):
 		_coach_seen.append(str(h["id"]))
 		ctx.telemetry.track("coach", str(h["id"]), "", st.wave.number)
@@ -1751,6 +1780,50 @@ func _update_coach(delta: float) -> void:
 	else:
 		guide_view.hide_drag()
 	guide_view.advance(delta)
+	return true
+
+
+# ── 혼자 판 팁 (구현사항 344 §4) ─────────────────────────────
+
+## 팝업이 떠 있으면 기다린다 (보인 시간도 멈춤). 강화 팁 뒤 강화 창을 열면 팁은 닫히고 창 안 안내
+func _update_tips(delta: float) -> void:
+	var top := _top_overlay()
+	if top != null:
+		if top == upgrade_overlay and tips.current == "upgrade":
+			tips.close()  # 강화 버튼을 눌렀다
+			_tip_upgrade_popup = true
+		var st := session.sim.state
+		if _tip_upgrade_popup and st.players[active_zone].grade_levels.any(func(lv: int) -> bool: return lv >= 1):
+			_tip_upgrade_popup = false  # 강화했다
+		_show_popup_hint(_upgrade_popup_hint() if top == upgrade_overlay and _tip_upgrade_popup else {}, delta)
+		return
+	_tip_upgrade_popup = false
+	overlay_root.move_child(guide_view, 0)
+	var id := tips.update(session.sim.state, session.sim.defs, active_zone, delta)
+	_save_tips()
+	if id == "":
+		guide_view.hide_step()
+		return
+	var target := _guide_target(id)  # 강화 버튼 / 위 카운터 알약
+	guide_view.set_fill(true)
+	guide_view.skip_button.visible = false
+	guide_view.show_step(tr("TIP_" + id.to_upper()), target, guide_bottom_limit(target))
+	guide_view.hide_drag()
+	guide_view.advance(delta)
+
+
+## 처음 보인 팁을 기기 값 tips_seen에 더하고 기록 coach (k = tip_upgrade·tip_counter, v = 웨이브)
+func _save_tips() -> void:
+	var fresh := tips.take_new()
+	if fresh.is_empty():
+		return
+	var seen: Array = ctx.profile.settings.get("tips_seen", [])
+	for id in fresh:
+		if not seen.has(id):
+			seen.append(id)
+		ctx.telemetry.track("coach", "tip_" + id, "", session.sim.state.wave.number)
+	ctx.profile.settings["tips_seen"] = seen
+	ctx.save()
 
 
 ## 도우미 끝 (5웨이브 = done, 건너뛰기 = skip): 기기 값 coach_done, 기록 coach (336 §3)
@@ -1794,16 +1867,11 @@ func guide_bottom_limit(target: Rect2) -> float:
 	return bench_top - 12.0 if target.position.y > bench_top else INF
 
 
-## 안내 글자. deploy는 조합 유닛 이름을 넣는다 (103 §2)
+## 안내 글자 (344 §3: deploy의 유닛 이름은 뺐다 — 화살표가 이미 가리킨다)
 func _guide_text(id: String) -> String:
 	if id == "place" and MatchGuide.needs_pick(session.sim.state.players[active_zone]):
 		return tr("GUIDE_PICK")  # 338 §1-5
-	var t := tr("GUIDE_" + id.to_upper())
-	if id == "deploy":
-		var p := session.sim.state.players[active_zone]
-		var i := MatchGuide.deploy_slot(p)
-		t = t % (vd.name_of("units", p.bench[i].def.id) if i >= 0 else "")
-	return t
+	return tr("GUIDE_" + id.to_upper())
 
 
 ## 안내 대상 사각형 (이 화면 좌표 = guide_view 좌표)
@@ -1825,8 +1893,6 @@ func _guide_target(id: String) -> Rect2:
 			if i >= 0:
 				return bench_bar.slot_rect(i)
 			c = bench_bar
-		"partner":
-			return _zone_rect(1 - session.local_player)
 		"combine":
 			c = action_bar.recipe_button
 		"upgrade":
@@ -1867,16 +1933,8 @@ func _track_assist(id: String, delta: float) -> bool:
 
 ## 안내가 가리키던 보관함 유닛을 손짓 칸에 놓는 명령 (사람 조작과 같은 Cmd.PLACE). 낸 뒤 토스트·기록
 func _assist_place(id: String) -> bool:
-	var p := session.sim.state.players[active_zone]
-	var from := -1
-	if id == "deploy":
-		from = MatchGuide.deploy_slot(p)
-	else:
-		for i in p.bench.size():
-			if p.bench[i] != null:
-				from = i
-				break
-	var tile := _drag_drop_tile()
+	var from := _guide_bench_slot(id)
+	var tile := _drag_drop_tile(id)
 	if from < 0 or tile < 0:
 		return false
 	_assisted.append(id)
@@ -1889,29 +1947,61 @@ func _assist_place(id: String) -> bool:
 
 
 ## 배치 안내가 끌어 놓을 칸의 사각형 (_drag_drop_tile). 없으면 빈 사각형
-func _drag_drop_rect() -> Rect2:
-	var t := _drag_drop_tile()
+func _drag_drop_rect(id := "place") -> Rect2:
+	var t := _drag_drop_tile(id)
 	return _tile_rect(t) if t >= 0 else Rect2()
 
 
-## 배치 안내가 끌어 놓을 칸: 내 구역 빈 칸 중 가장 위 줄, 그 줄 가운데에 가까운 칸 (99 §2). 없으면 -1
-func _drag_drop_tile() -> int:
+## 배치 안내가 가리키는 보관함 칸: deploy는 조합 유닛 (103 §2), 그 밖은 첫 유닛. 없으면 -1
+func _guide_bench_slot(id: String) -> int:
 	var p := session.sim.state.players[active_zone]
-	var tiles: Array = session.sim.defs.map.zone_tiles[active_zone]
-	var zone := _zone_rect(active_zone)
-	var best := -1
-	var best_c := Vector2.ZERO
-	for t in tiles:
-		if p.tiles.has(t):
-			continue
-		var c := vt.tile_center_px(t)
-		if best == -1 or c.y < best_c.y - 1.0 or (absf(c.y - best_c.y) <= 1.0 and absf(c.x - zone.get_center().x) < absf(best_c.x - zone.get_center().x)):
-			best = t
-			best_c = c
-	return best
+	if id == "deploy":
+		return MatchGuide.deploy_slot(p)
+	for i in p.bench.size():
+		if p.bench[i] != null:
+			return i
+	return -1
 
 
-# ── 협동 튜토리얼 (구현사항 93) ──────────────────────────────
+## 배치 안내가 끌어 놓을 칸 (344 §3, 전 99 §2 가장 위 줄 가운데): 빈 칸 중 그 유닛 사거리에 길 칸이 가장 많이 드는 칸 —
+## 도우미와 같은 계산 (SoloCoach.best_tile). 닿는 칸이 없으면 내 구역 첫 빈 칸, 빈 칸이 없으면 -1
+func _drag_drop_tile(id := "place") -> int:
+	var st := session.sim.state
+	var p := st.players[active_zone]
+	var from := _guide_bench_slot(id)
+	if from >= 0:
+		var best := SoloCoach.best_tile(st, session.sim.defs.map, active_zone, p.bench[from].def.attack_range)
+		if best >= 0:
+			return best
+	for t: int in session.sim.defs.map.zone_tiles[active_zone]:
+		if not p.tiles.has(t):
+			return t
+	return -1
+
+
+# ── 튜토리얼 판 (구현사항 93, 344) ───────────────────────────
+
+## 끝 단계 말풍선 (344 §3-1): 놓은 유닛들을 가리킨다. 팝업이 떠 있으면 숨김. 끝 판정은 step
+func _update_fight(delta: float) -> void:
+	overlay_root.move_child(guide_view, 0)
+	if _top_overlay() != null:
+		guide_view.hide_step()
+		return
+	var target := _fight_target()
+	guide_view.set_fill(true)
+	guide_view.skip_button.visible = true
+	guide_view.show_step(tr("GUIDE_TUTORIAL_FIGHT"), target, guide_bottom_limit(target))
+	guide_view.hide_drag()
+	guide_view.advance(delta)
+
+
+## 내가 놓은 유닛 칸들을 감싼 사각형. 없으면 내 구역
+func _fight_target() -> Rect2:
+	var p := session.sim.state.players[active_zone]
+	var r := Rect2()
+	for t: int in p.tiles:
+		r = _tile_rect(t) if not r.has_area() else r.merge(_tile_rect(t))
+	return r if r.has_area() else _zone_rect(active_zone)
 
 ## 구역 칸들을 감싼 사각형 (이 화면 좌표)
 func _zone_rect(z: int) -> Rect2:

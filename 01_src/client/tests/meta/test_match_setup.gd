@@ -40,6 +40,17 @@ func test_solo_config_from_profile() -> void:
 	assert_eq(sim.state.max_speed, 4)
 
 
+## 344 §2: 튜토리얼 = 혼자 하기 설정 + tutorial, 씨앗 고정
+func test_tutorial_is_solo_with_fixed_seed() -> void:
+	p.unit_levels["cpu"] = 4
+	var c := MatchSetup.tutorial(p, meta, defs, E)
+	assert_true(c.solo)
+	assert_true(c.tutorial)
+	assert_eq(c.seed_value, MatchSetup.TUTORIAL_SEED)
+	assert_eq(c.unit_meta_levels[0], {"cpu": 4}, "내 레벨 그대로")
+	assert_false(MatchSetup.solo(p, meta, defs, E, 5).tutorial, "보통 혼자 판은 아님")
+
+
 func test_fake_coop_replaces_local_slot_only() -> void:
 	var rec := TestSim.config(99, false)
 	rec.facility_bonus = [50, 50]

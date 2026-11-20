@@ -12,6 +12,16 @@ static func solo(p: Profile, meta: MetaDefs, defs: Defs, now: int, seed_value: i
 	return c
 
 
+## 튜토리얼 판 (344 §2): 혼자 하기 설정 + tutorial. 씨앗은 고정 — 누구나 같은 첫 판 (서버에 올리지 않는 판)
+const TUTORIAL_SEED := 344
+
+
+static func tutorial(p: Profile, meta: MetaDefs, defs: Defs, now: int) -> MatchConfig:
+	var c := solo(p, meta, defs, now, TUTORIAL_SEED)
+	c.tutorial = true
+	return c
+
+
 ## 녹화 설정을 복사하고 로컬 플레이어 자리만 프로필 값으로 바꾼다
 static func fake_coop(p: Profile, meta: MetaDefs, defs: Defs, now: int, rec_config: MatchConfig, local_player: int) -> MatchConfig:
 	var c := MatchConfig.new()

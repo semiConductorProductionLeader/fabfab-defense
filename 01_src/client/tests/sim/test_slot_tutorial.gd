@@ -107,31 +107,36 @@ func test_coop_tutorial_player0_only() -> void:
 	assert_eq(on.state.players[1].pending_slot, off.state.players[1].pending_slot, "플레이어 1은 보통")
 
 
-## 93 §2: 시작 칩 = 첫 강화 값 (플레이어 0만)
+## 93 §2: 시작 칩 = 첫 강화 값 (플레이어 0만). 344에서 강화 단계는 빠졌지만 Sim은 그대로 둔다 (0이어도 되나 PROTOCOL·고정 해시를 건드리지 않게)
 func test_tutorial_start_chips() -> void:
 	var cost: int = TestSim.defs().rules.grade_upgrade_chip_costs[0][0]
+	assert_eq(_sim(true).state.players[0].chips, cost, "혼자 맵 튜토리얼")
 	var on := _sim(true, false)
 	assert_eq(on.state.players[0].chips, cost)
 	assert_eq(on.state.players[1].chips, 0)
 	assert_eq(_sim(false, false).state.players[0].chips, 0)
 
 
-## 129 리뷰 I3: 튜토리얼 플레이어 0은 재료 슬롯 3번을 시작 코인으로 돌릴 수 있다
+## 129 리뷰 I3: 튜토리얼 플레이어 0은 재료 슬롯 3번을 시작 코인으로 돌릴 수 있다 (344 §2: 혼자 맵 — 튜토리얼 판, 협동 설정도 Sim 규칙 그대로)
 func test_tutorial_start_coins_cover_three_spins() -> void:
-	var c := TestSim.config(7, false)
-	c.tutorial = true
-	var sim := Simulation.new()
-	sim.init(c, TestSim.defs())
-	var p := sim.state.players[0]
-	for i in SlotSystem.TUTORIAL_SPINS:
-		assert_true(SlotSystem.spin(sim.state, sim.defs, p), "슬롯 %d" % i)
-		assert_true(SlotSystem.pick(sim.state, sim.defs, p, 0))
-	assert_eq(sim.state.players[1].coins, sim.defs.rules.start_coins, "플레이어 1은 보통")
+	for solo in [true, false]:
+		var c := TestSim.config(7, solo)
+		c.tutorial = true
+		var sim := Simulation.new()
+		sim.init(c, TestSim.defs())
+		var p := sim.state.players[0]
+		for i in SlotSystem.TUTORIAL_SPINS:
+			assert_true(SlotSystem.spin(sim.state, sim.defs, p), "혼자 %s 슬롯 %d" % [solo, i])
+			assert_eq(Array(p.pending_slot).filter(func(id: String) -> bool: return MATS.has(id)).size(), 3, "재료만")
+			assert_true(SlotSystem.pick(sim.state, sim.defs, p, 0))
+		assert_true(RecipeBookModel.row(p, sim.defs, _transistor())["can_combine"], "혼자 %s: 3번 뒤 조합" % solo)
+		if not solo:
+			assert_eq(sim.state.players[1].coins, sim.defs.rules.start_coins, "플레이어 1은 보통")
 
 
-## 97 §2: 튜토리얼은 플레이어 0이 처음 슬롯을 돌리기 전엔 적·웨이브 시간이 멈춘다
+## 97 §2 (344 §2: 혼자 맵): 튜토리얼은 플레이어 0이 처음 슬롯을 돌리기 전엔 적·웨이브 시간이 멈춘다
 func test_no_enemies_before_first_spin() -> void:
-	var on := _sim(true, false)
+	var on := _sim(true)
 	for i in 200:
 		on.step_tick([])
 	assert_eq(on.state.enemies.size(), 0)
@@ -143,14 +148,14 @@ func test_no_enemies_before_first_spin() -> void:
 	_place_first(on)
 	on.step_tick([])
 	assert_eq(on.state.wave.number, 1, "첫 슬롯 뒤 놓으면 웨이브 시작")
-	var off := _sim(false, false)
+	var off := _sim(false)
 	off.step_tick([])
 	assert_eq(off.state.wave.number, 1, "튜토리얼 아니면 바로")
 
 
 ## 338 §1-1: 첫 슬롯을 돌려도 판에 유닛을 놓기 전에는 적·웨이브 시간이 멈춘다 (보관함에만 두면 지지 않는다)
 func test_no_enemies_until_first_unit_placed() -> void:
-	var on := _sim(true, false)
+	var on := _sim(true)
 	_spin(on)
 	_pick(on, 0)
 	for i in 3000:
@@ -173,7 +178,7 @@ func test_no_enemies_until_first_unit_placed() -> void:
 	assert_eq(on.state.wave.elapsed, elapsed, "되돌리면 웨이브 시간 멈춤")
 	assert_eq(on.state.outcome, SimConst.Outcome.NONE, "멈춘 동안 지지 않는다")
 	# 튜토리얼이 아니면 놓지 않아도 그대로 흐른다
-	var off := _sim(false, false)
+	var off := _sim(false)
 	_spin(off)
 	_pick(off, 0)
 	for i in 200:

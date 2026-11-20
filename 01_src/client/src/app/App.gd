@@ -481,20 +481,14 @@ func _partner_transport(rec: Recording, local_player: int, s: MatchScreen) -> Re
 	return t
 
 
-## 협동 튜토리얼 판 (93 §2): 녹화 동료 + 설정 tutorial. 서버에 올리지 않는다
+## 튜토리얼 판 (344 §2, 전 93 §2 협동 맵 + 녹화 동료): 혼자 하기 맵 + 설정 tutorial. 서버에 올리지 않는다 (웨이퍼도 안 씀)
 func _start_tutorial() -> void:
 	var s := _new_match_screen()
 	ctx.telemetry.track("match_start", "tutorial")
 	ctx.telemetry.track("tutorial", "start", "", MatchScreen.tutorial_steps_done(ctx.profile.settings))
 	ctx.analytics.log_event("tutorial_begin")  # 337 §4
 	s.tutorial = true
-	var rec := Recording.load_file(PartnerBot.ASSET_PATH)
-	var cfg := MatchSetup.fake_coop(ctx.profile, ctx.meta, ctx.defs, ctx.now(), rec.config, 0)
-	cfg.tutorial = true
-	var t := _partner_transport(rec, 0, s)
-	s.names = seat_names(0, [], true)  # 녹화 동료도 그럴듯한 닉네임 (272 §4-4)
-	t.hold_partner = true  # 내 설명이 끝날 때까지 동료 멈춤 (97 §2)
-	s.start(cfg, 0, t, ctx.defs.rules.input_delay_turns)
+	s.start(MatchSetup.tutorial(ctx.profile, ctx.meta, ctx.defs, ctx.now()))
 
 
 ## daily = 오늘의 도전 판 (342 §2-2: res에 day·modifiers·free가 더 있다)

@@ -177,10 +177,12 @@ func test_skip_never_over_bench_or_tiles() -> void:
 
 # ── 혼자 하기 도우미 (구현사항 333) ──────────────────────────
 
-func _coach(coach_done := false) -> MatchScreen:
+## tips_seen: 팁(344 §4)은 기본으로 다 본 것으로 — 도우미만 본다
+func _coach(coach_done := false, tips_seen: Array = ["upgrade", "counter"]) -> MatchScreen:
 	app = _app()
 	app.ctx.profile.settings["guide_done"] = true
 	app.ctx.profile.settings["coach_done"] = coach_done
+	app.ctx.profile.settings["tips_seen"] = tips_seen
 	app.ctx.profile.tutorial_rewarded = true
 	(app.current as TitleScreen).tap()
 	(app.current as LobbyScreen).battle_tab.solo_button.pressed.emit()
@@ -311,3 +313,114 @@ func test_loss_with_units_keeps_reason_and_coach_done() -> void:
 	assert_false(s.lost_empty_handed(), "보관함에 유닛이 있었다")
 	assert_eq(s.result_overlay.reason_label.text, tr("REASON_COUNTER"))
 	assert_true(app.ctx.profile.settings["coach_done"], "그대로")
+
+
+# ── 혼자 판 팁 (구현사항 344 §4) ──────────────────────────────
+
+## 도우미가 끝난 혼자 판, 팁은 아직 안 봄
+func _tips() -> MatchScreen:
+	return _coach(true, [])
+
+
+## 강화 팁: 4웨이브·칩 뽑기 코인 → 강화 버튼 빛 + 말풍선, 기기 값·기록 한 번
+func test_upgrade_tip_points_at_upgrade_button_once() -> void:
+	var s := _tips()
+	_telemetry_on()
+	assert_not_null(s.tips)
+	assert_false(s.guide_view.visible, "3웨이브 전엔 없음")
+	s.session.sim.state.wave.number = 4
+	s.step(0.05)
+	var v := s.guide_view
+	assert_true(v.visible)
+	assert_eq(v.label.text, tr("TIP_UPGRADE"))
+	assert_true(_screen_rect(v.glow).encloses(_screen_rect(s.action_bar.upgrade_button)))
+	assert_false(v.skip_button.visible, "팁엔 건너뛰기 없음")
+	assert_false(v.bubble.get_global_rect().intersects(_screen_rect(s.action_bar.upgrade_button)), "버튼을 가리지 않음")
+	assert_eq(_saved().settings["tips_seen"], ["upgrade"])
+	assert_eq(_coach_events(), ["tip_upgrade 4"])
+	for i in 130:
+		s.step(0.05)
+	assert_false(v.visible, "6초 뒤 닫힘")
+	assert_eq(_coach_events(), ["tip_upgrade 4"], "한 번만")
+
+
+## 강화 버튼을 누르면 팁은 닫히고 창 안 안내 (칩이 없으면 칩 뽑기부터, 강화하면 끝)
+func test_upgrade_tip_then_popup_hints() -> void:
+	var s := _tips()
+	var p := s.session.sim.state.players[0]
+	p.chips = 0
+	s.session.sim.state.wave.number = 4
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("TIP_UPGRADE"))
+	s.action_bar.upgrade_button.pressed.emit()
+	s.step(0.05)
+	assert_true(s.upgrade_overlay.visible)
+	assert_eq(s.tips.current, "", "누르면 닫힘")
+	assert_true(s.guide_view.visible)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_DRAW_TAP"))
+	assert_eq(s.guide_view.get_index(), s.overlay_root.get_child_count() - 1, "팝업 위")
+	p.chips = 999
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_UPGRADE_TAP"))
+	p.grade_levels[0] = 1
+	s.step(0.05)
+	assert_false(s.guide_view.visible, "강화했으면 끝")
+	s.upgrade_overlay.close()
+	s.step(0.05)
+	assert_false(s.guide_view.visible, "팁은 다시 없음")
+
+
+## 카운터 팁: 적이 한도의 60% → 위 카운터 알약
+func test_counter_tip_points_at_counter() -> void:
+	var s := _coach(true, ["upgrade"])
+	var st := s.session.sim.state
+	st.counter_limit = 10
+	for i in 6:
+		TestSim.add_enemy(s.session.sim, "basic", 0, i * 50)
+	s.step(0.05)
+	var v := s.guide_view
+	assert_eq(v.label.text, tr("TIP_COUNTER"))
+	assert_true(_screen_rect(v.glow).encloses(_screen_rect(s.hud.counter_chip)))
+	assert_true(v.pointing_up)
+	assert_true(Rect2(Vector2.ZERO, MatchScreen.SCREEN).encloses(v.bubble.get_rect()), "화면 안")
+
+
+## 다른 창이 떠 있으면 기다렸다 보인다
+func test_tip_waits_for_popup() -> void:
+	var s := _tips()
+	s.session.sim.state.wave.number = 4
+	s.menu.open()
+	s.step(0.05)
+	assert_false(s.guide_view.visible)
+	assert_false(_saved().settings["tips_seen"].has("upgrade"), "아직 안 봄")
+	s.menu.close()
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("TIP_UPGRADE"))
+
+
+## 도우미 말풍선(기다리는 중 포함)이 있으면 도우미가 먼저
+func test_coach_before_tip() -> void:
+	var s := _coach(false, [])
+	s.session.sim.state.wave.number = 4
+	s.step(0.05)
+	assert_false(s.guide_view.visible, "도우미가 기다리는 동안 팁도 기다림")
+	for i in 45:
+		s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("GUIDE_SLOT"), "도우미 슬롯 안내")
+	assert_eq(s.tips.current, "")
+	# 도우미 안내가 사라지면 (유닛을 놓음) 팁
+	for t in [0, 1, 2, 3]:
+		TestSim.put(s.session.sim, 0, "copper", s.session.sim.defs.map.zone_tiles[0][t])
+	s.session.sim.state.players[0].coins = 999
+	s.step(0.05)
+	assert_eq(s.guide_view.label.text, tr("TIP_UPGRADE"))
+
+
+func test_no_tips_when_seen() -> void:
+	assert_null(_coach(true).tips, "다 봄")
+
+
+func test_tips_alongside_coach() -> void:
+	var s := _coach(false, [])
+	assert_not_null(s.coach)
+	assert_not_null(s.tips, "도우미와 따로")

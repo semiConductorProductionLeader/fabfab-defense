@@ -1,6 +1,6 @@
 class_name TutorialDoneOverlay
 extends Overlay
-## 튜토리얼 완료 (구현사항 93 §4): 리본 "튜토리얼 완료!", 보상 칸, "같이 하러 가기".
+## 튜토리얼 완료 (구현사항 93 §4): 리본 "튜토리얼 완료!", 보상 칸, "좋아요!" (344 §3-1, 전 "같이 하러 가기") → 로비 전투 탭.
 ## 닫기 버튼·바깥 누르기로 닫히지 않는다 (판이 멈춰 있어 로비로만 나간다).
 
 signal go_pressed
@@ -21,7 +21,7 @@ func _init() -> void:
 	reward_row = UiKit.panel(panel, Vector2(60, 170), Vector2(780, 220), ResultOverlay.ROW)
 	reward_label = UiKit.label(reward_row, Vector2(20, 8), Vector2(740, 190), 44, HORIZONTAL_ALIGNMENT_CENTER)
 	reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	go_button = UiKit.button(panel, Vector2(60, 440), Vector2(780, 160), tr("TUTORIAL_GO"), 44, "mode_friend", &"PrimaryButton")
+	go_button = UiKit.button(panel, Vector2(60, 440), Vector2(780, 160), tr("TUTORIAL_GO"), 44, "mode_solo", &"PrimaryButton")  # 344: 혼자 판으로 (전 mode_friend)
 	go_button.pressed.connect(func() -> void: go_pressed.emit())
 	retry_button = UiKit.button(reward_row, Vector2(200, 116), Vector2(380, 88), tr("TUTORIAL_RETRY"), 36)
 	retry_button.visible = false
