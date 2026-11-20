@@ -127,4 +127,28 @@ class GodotReplayVerifierTest {
         assertEquals(DataHash.of(tmp), r.dataHash());
         assertEquals(false, DataHash.of(tmp) == DataHash.of(Path.of("../client/data")));
     }
+
+    /**
+     * 345 §6 (리뷰 고침): 1.0.10(PROTOCOL 6)의 녹화를 이 코드(PROTOCOL 7)로 그 데이터 폴더를 써서 재생하면 그때 기기가 적은
+     * 끝 해시와 같다 — 그래서 p6 장부 줄을 재생할 수 있는 앞머리로 둔다 (Economy.REPLAYABLE_PROTOCOLS)
+     */
+    @Test
+    void realGodotReplaysProtocol6RecordingWithItsData() throws Exception {
+        String bin = System.getenv("GODOT");
+        if (bin == null) {
+            bin = "/Applications/Godot.app/Contents/MacOS/Godot";
+        }
+        Path p6 = Path.of("../client/tests/fixtures/p6_721301699");
+        assumeTrue(Files.isExecutable(Path.of(bin)) && Files.isDirectory(p6), "Godot 없음");
+        assumeTrue(Files.isDirectory(Path.of("../client/.godot")), "클라이언트 --import 안 됨");
+        String rec = Files.readString(p6.resolve("recording.json"));
+        tools.jackson.databind.JsonNode d = tools.jackson.databind.json.JsonMapper.builder().build().readTree(rec);
+        GodotReplayVerifier v = new GodotReplayVerifier(bin, Path.of("../client"), 120_000);
+        ReplayVerifier.Result r = v.verify(rec, p6);
+        assertEquals(721301699L, r.dataHash());
+        assertEquals(DataHash.of(p6), r.dataHash());
+        assertEquals(d.get("final_turn").longValue(), r.turns());
+        assertEquals(d.get("final_hash").longValue(), r.finalHash(), "p6 기기가 적은 끝 해시");
+        assertEquals(11, r.wave());
+    }
 }

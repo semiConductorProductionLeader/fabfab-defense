@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** 345 §6·§7-3: 판 버전 7, 옛 앱(앞머리 6)에는 그 앱이 모르는 새 유닛(since_protocol 7) 카드를 주지 않는다 */
+/**
+ * 345 §6·§7-3: 판 버전 7, 옛 앱에는 그 앱이 모르는 새 유닛 카드를 주지 않는다. 아는 유닛 = 장부의 그 버전 데이터 유닛
+ * (EconomyTest.knownUnitsFollowLedgerData), 장부에 없으면 since_protocol ≤ 앞머리
+ */
 class CardPoolProtocolTest {
     static final MetaData D = TestEcon.DATA;
 
@@ -20,7 +23,7 @@ class CardPoolProtocolTest {
     }
 
     static List<String> legendsFor(int protocol) {
-        return ScopedValue.where(MetaData.CLIENT_PROTOCOL, protocol).call(CardPoolProtocolTest::legends);
+        return ScopedValue.where(MetaData.KNOWN_UNITS, D.unitIdsUpTo(protocol)).call(CardPoolProtocolTest::legends);
     }
 
     @Test
@@ -54,10 +57,21 @@ class CardPoolProtocolTest {
         assertFalse(legendsFor(6).contains("electric_car"));
         assertEquals(legends(), legendsFor(7));
         assertEquals(legends(), legendsFor(8));
-        assertEquals(D.unitsOfGrade(3), ScopedValue.where(MetaData.CLIENT_PROTOCOL, 6).call(() -> D.unitsOfGrade(3)), "다른 등급은 그대로");
+        assertEquals(D.unitsOfGrade(3), ScopedValue.where(MetaData.KNOWN_UNITS, D.unitIdsUpTo(6)).call(() -> D.unitsOfGrade(3)),
+                "다른 등급은 그대로");
+        assertEquals(legends(), ScopedValue.where(MetaData.KNOWN_UNITS, java.util.Set.of("no_such")).call(CardPoolProtocolTest::legends),
+                "모두 빠지면 거르지 않는다");
     }
 
-    /** meta 요청의 판 버전으로 묶인다: p6 앱이 연 전설 상자에는 전기차가 없고, p7 앱에는 나온다 */
+    @Test
+    void unitIdSets() {
+        assertEquals(35, D.unitIds().size());
+        assertEquals(34, D.unitIdsUpTo(6).size());
+        assertFalse(D.unitIdsUpTo(6).contains("electric_car"));
+        assertEquals(D.unitIds(), D.unitIdsUpTo(7));
+    }
+
+    /** meta 요청의 판 버전으로 묶인다: p6 앱(장부 없음 — 앞머리로)이 연 전설 상자에는 전기차가 없고, p7 앱에는 나온다 */
     @Test
     void legendaryBoxesFollowRequestVersion() {
         assertEquals(0, electricCards("p6-1"), "옛 앱");
