@@ -12,6 +12,8 @@ const MARGIN := 40.0
 ## 대상 ↔ 화살표 끝 / 화살표 길이 / 꼬리
 const ARROW_GAP := 60.0
 const ARROW := Vector2(68, 60)
+## 화살표 테두리(1.18배)가 밖으로 나오는 만큼
+const ARROW_EDGE := 8.0
 const TAIL := Vector2(48, 44)
 const GLOW_PAD := 10.0
 const GLOW_WIDTH := 10
@@ -42,6 +44,9 @@ const FILL_ALPHA := 0.12
 const SHADOW := 14
 
 var _park := Rect2()
+## 아래를 가리키는 화살표가 덮지 않을 사각형들 (이 노드 좌표 — 판 화면의 코인·칩 알약, 344 리뷰).
+## 화살표가 여기에 걸치면 대상 안쪽으로 내려 끝이 대상 위 가장자리 안에 들어간다
+var avoid: Array[Rect2] = []
 var _target := Rect2()
 var _arrow_y := 0.0
 var _t := 0.0
@@ -140,7 +145,7 @@ func show_step(text: String, target: Rect2, bottom_limit := INF, park := Rect2()
 		label.position = Vector2(32, SKIP.y + 24)
 		tail.polygon = PackedVector2Array([Vector2(bx + tail_x - h, by + 2), Vector2(bx + tail_x, by - TAIL.y), Vector2(bx + tail_x + h, by + 2)])
 	else:
-		_arrow_y = target.position.y - GLOW_PAD - 6.0
+		_arrow_y = _arrow_tip_down(target, cx)
 		arrow.polygon = PackedVector2Array([Vector2(0, 0), Vector2(ARROW.x / 2, -ARROW.y), Vector2(-ARROW.x / 2, -ARROW.y)])
 		var by := minf(target.position.y - ARROW_GAP - ARROW.y - TAIL.y, bottom_limit - TAIL.y) - BUBBLE.y
 		if park.has_area() and park.end.y <= target.position.y:
@@ -157,6 +162,26 @@ func show_step(text: String, target: Rect2, bottom_limit := INF, park := Rect2()
 	_arrow_edge.polygon = edge
 	arrow.position = Vector2(cx, _arrow_y)
 	advance(0.0)
+
+
+## 아래를 가리키는 화살표 끝 y: 보통은 대상 바로 위. 화살표(흔들림·테두리 포함)가 avoid에 걸치면 그 아래로 내려
+## 대상 위쪽에 겹쳐 그린다 (대상 아래 끝은 넘지 않는다)
+func _arrow_tip_down(target: Rect2, cx: float) -> float:
+	var tip := target.position.y - GLOW_PAD - 6.0
+	var top := tip
+	for r in avoid:
+		var a := arrow_rect_down(cx, tip)
+		if a.intersects(r):
+			top = maxf(top, r.end.y + BOB + ARROW_EDGE)
+	if top == tip:
+		return tip
+	return minf(top + ARROW.y, target.end.y - GLOW_PAD)
+
+
+## 끝이 tip인 아래 화살표가 흔들리며 차지하는 사각형 (테두리 포함)
+static func arrow_rect_down(cx: float, tip: float) -> Rect2:
+	var w := ARROW.x + ARROW_EDGE * 2.0
+	return Rect2(cx - w / 2.0, tip - ARROW.y - BOB - ARROW_EDGE, w, ARROW.y + BOB * 2.0 + ARROW_EDGE * 2.0)
 
 
 ## 빛 테두리 안쪽 채움·그림자를 끈다 (그림자는 안쪽까지 덮는다. 대상이 큰 버튼일 때 색을 덮지 않게, 95 §2)

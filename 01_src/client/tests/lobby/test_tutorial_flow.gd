@@ -612,6 +612,26 @@ func test_assist_places_after_ten_seconds() -> void:
 	assert_eq(s._assisted, ["place"] as Array[String], "한 번만")
 
 
+## 344 리뷰: 아래 행동 버튼을 가리키는 화살표가 코인·칩 알약 숫자를 덮지 않는다 — 끝은 대상 버튼 안, 흔들려도 알약 밖
+func test_arrow_to_action_button_clears_pills() -> void:
+	var s := _tutorial()
+	var v := s.guide_view
+	assert_eq(v.label.text, tr("GUIDE_SLOT"))
+	assert_false(v.pointing_up)
+	var slot := s._local_rect(s.action_bar.slot_button)
+	var ar := GuideView.arrow_rect_down(v.arrow.position.x, v._arrow_y)
+	for pill: Control in [s.action_bar.coin_chip, s.action_bar.chip_chip]:
+		assert_false(ar.intersects(s._local_rect(pill)), "화살표가 알약을 덮지 않음 %s" % pill.name)
+	assert_true(slot.has_point(Vector2(v.arrow.position.x, v._arrow_y)), "끝은 슬롯 버튼 안")
+	assert_true(v.glow.get_rect().encloses(slot), "빛은 그대로 버튼 둘레")
+	assert_false(v.bubble.get_rect().intersects(s.bench_bar.slot_rect(0)), "말풍선은 보관함 위 그대로")
+	# 알약에 걸치지 않는 대상(판 칸 등)은 그대로 대상 바로 위
+	var g := GuideView.new()
+	g.avoid = [Rect2(0, 0, 50, 50)] as Array[Rect2]
+	assert_almost_eq(g._arrow_tip_down(Rect2(100, 500, 100, 100), 150.0), 500.0 - GuideView.GLOW_PAD - 6.0, 0.01)
+	g.free()
+
+
 ## 338 §1-3: 혼자 하기 판 안내(89)에는 대신 놓기가 없다
 func test_no_assist_in_normal_guide() -> void:
 	var s := _tutorial()

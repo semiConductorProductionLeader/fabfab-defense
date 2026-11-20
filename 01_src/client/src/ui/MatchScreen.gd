@@ -1604,6 +1604,7 @@ func _on_emote() -> void:
 ## 팝업이 열려 있으면 규칙은 멈추고(보인 시간을 세지 않는다), 슬롯 고르기·조합·강화 팝업이면
 ## 팝업 위에서 누를 곳을 가리킨다 (101 §2)
 func _update_guide(delta: float) -> void:
+	guide_view.avoid = _pill_rects()
 	if guide == null:
 		if _tutorial_fight >= 0.0:
 			_update_fight(delta)
@@ -1645,6 +1646,15 @@ func _update_guide(delta: float) -> void:
 	else:
 		guide_view.hide_drag()
 	guide_view.advance(delta)
+
+
+## 아래 행동 버튼 위 줄의 알약들 (코인·칩, 이어받기면 구역 코인) — 안내 화살표가 숫자를 가리지 않게 (344 리뷰)
+func _pill_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for c: Control in [action_bar.coin_chip, action_bar.chip_chip] + action_bar.zone_chips:
+		if c.is_visible_in_tree():
+			out.append(_local_rect(c))
+	return out
 
 
 ## 맨 위에 떠 있는 팝업 (없으면 null)
