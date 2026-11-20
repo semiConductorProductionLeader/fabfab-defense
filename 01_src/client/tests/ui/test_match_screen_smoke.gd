@@ -65,6 +65,37 @@ func test_actors_are_y_sorted_together() -> void:
 	assert_true(screen.enemy_layer.y_sort_enabled)
 
 
+## 345 §5: 미니카는 유닛·적과 같은 y 정렬 무리 안에 그려지고, 판의 차 수와 그림 수가 맞는다 (부딪힘 이벤트도 지나감)
+func test_cars_are_drawn_with_actors() -> void:
+	var sim := screen.session.sim
+	var d := TestSim.with_skill("electric_car", "electric_car_minicar",
+			{"trigger": SimConst.Trigger.EVERY_N, "n": 1, "duration_ticks": 40})
+	var tile := TestSim.tile(sim, 2, 6)
+	TestSim.put_def(sim, 0, d, tile)
+	# 유닛 칸에서 가장 가까운 길 자리에 적 하나 (죽지 않게)
+	var center := sim.defs.map.tile_center(tile)
+	var best := 0
+	var best_d := -1
+	for p in range(0, sim.defs.map.loop_length[0], 250):
+		var dd := MapModel.dist2(sim.defs.map.enemy_pos(0, p), center)
+		if best_d < 0 or dd < best_d:
+			best_d = dd
+			best = p
+	TestSim.add_enemy(sim, "basic", 0, best, 1000000)
+	assert_eq(screen.car_layer.get_parent(), screen.actors)
+	assert_true(screen.car_layer.y_sort_enabled)
+	var seen := 0
+	var hits := 0
+	for i in 40:
+		screen.step(0.05)
+		assert_eq(screen.car_layer.count(), _state().cars.size(), "차 그림 = 판의 차")
+		seen = maxi(seen, screen.car_layer.count())
+		for c in _state().cars:
+			hits += c.hit.size()
+	assert_gt(seen, 0, "미니카가 나와 그려짐")
+	assert_gt(hits, 0, "부딪힘")
+
+
 ## 최종 리뷰 I-1: 공격 이벤트 → 연출이 유닛·적 몸통 기준으로 생긴다 (33 §3, 234: 구슬)
 func test_attack_event_spawns_fx_at_body_centers() -> void:
 	var sim := screen.session.sim

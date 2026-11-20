@@ -69,6 +69,7 @@ static func measure(defs: Defs, id: String, tile: int, solo: bool, gap_ms: int, 
 		MovementSystem.step(st)
 		GimmickSystem.step(st, md)
 		CombatSystem.step(st, md)
+		CarSystem.step(st, md)  # 345: 미니카 피해도 센다
 		if t >= lap_ticks:
 			for i in before.size():
 				total += before[i] - st.enemies[i].hp

@@ -10,7 +10,8 @@ const SIM_DIR := "res://src/sim/"
 ## (서버 재생·협동 짝 없음) PROTOCOL은 그대로 두고 해시만 새로 적었다
 ## 342 §1: 오늘의 도전 수정자 (MatchConfig.modifiers, DailyRules) — 수정자가 비면 판·녹화가 그대로라(test_daily_rules 고정)
 ## 옛 앱 판과 같은 판에 묶여도 어긋나지 않는다. 수정자 판은 서버 daily_start로만 열리고 1.0.9부터라 PROTOCOL은 그대로, 해시만
-const PIN := [6, 3328021294]
+## 345 §6: 미니카(CAR)·CarSystem·해시에 차(차가 있을 때만 — 차 없는 p6 판은 옛 해시 그대로) — 판이 바뀌어 PROTOCOL 7
+const PIN := [7, 3726426794]
 
 
 static func sim_files(dir: String) -> PackedStringArray:

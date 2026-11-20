@@ -58,8 +58,8 @@ func test_every_unit_has_mascot_sheets() -> void:
 ## 정면 유닛(supercomp 0.19)도 낮게 나온다 (7x 리뷰 I-3). 정면으로 다시 만든 네 장(게이밍 PC·GPU·RAM·인공위성)에만 쓴다.
 func test_front_facing_units() -> void:
 	# 8y 구현사항 135: GPU·RAM도 정면으로 다시 만들었다 (옛 GPU 0.36, RAM 0.62)
-	# 309 §3: 인공위성도 정면으로 다시 만들었다 (옛 비스듬한 금박 상자)
-	for path in ["legendary/unit_gaming_pc", "unique/unit_gpu", "unique/unit_ram", "legendary/unit_satellite"]:
+	# 309 §3: 인공위성도 정면으로 다시 만들었다 (옛 비스듬한 금박 상자). 345 §5: 전기차는 처음부터 정면
+	for path in ["legendary/unit_gaming_pc", "unique/unit_gpu", "unique/unit_ram", "legendary/unit_satellite", "legendary/unit_electric_car"]:
 		assert_gte(_mirror_ratio("res://assets/sprites/units/%s_sheet.png" % path), 0.7, "좌우 색 대칭 " + path)
 
 

@@ -1,0 +1,111 @@
+{
+  "counter_base": 100,
+  "difficulty_hp_bp": [
+    5400,
+    8100
+  ],
+  "wave_count": 50,
+  "normal_wave_time_ms": 60000,
+  "boss_waves": [
+    10,
+    20,
+    30,
+    40,
+    50
+  ],
+  "boss_time_limit_ms": 120000,
+  "boss_fast_kill_ms": 60000,
+  "start_coins": 25,
+  "slot_cost_base": 11,
+  "slot_cost_step": [
+    20,
+    26
+  ],
+  "slot_cost_step_div": 8,
+  "slot_grade_bp": [
+    7500,
+    2500
+  ],
+  "bench_size": 5,
+  "range_max": 2500,
+  "splash_edge_bp": 5000,
+  "grade_upgrade_max": 5,
+  "grade_upgrade_bp": 1000,
+  "grade_upgrade_chip_costs": [
+    [
+      8,
+      12,
+      18,
+      26,
+      36
+    ],
+    [
+      12,
+      18,
+      26,
+      36,
+      50
+    ],
+    [
+      20,
+      30,
+      44,
+      60,
+      80
+    ],
+    [
+      30,
+      50,
+      72,
+      98,
+      128
+    ],
+    [
+      50,
+      80,
+      114,
+      152,
+      194
+    ]
+  ],
+  "chip_draw_cost_base": 20,
+  "chip_draw_cost_step": [
+    40,
+    20
+  ],
+  "chip_draw_cost_step_div": 2,
+  "coop_hp_bp": 16500,
+  "coop_boss_hp_bp": 20500,
+  "coop_hp_from_wave": 11,
+  "legendary_combine_wave": 13,
+  "kill_reward_bp": [
+    8000,
+    12000
+  ],
+  "chip_draw_table": [
+    [
+      24,
+      5000
+    ],
+    [
+      40,
+      3000
+    ],
+    [
+      64,
+      1500
+    ],
+    [
+      160,
+      500
+    ]
+  ],
+  "default_speed": 1,
+  "turn_ticks_per_speed": 2,
+  "free_max_speed": 2,
+  "pass_max_speed": 4,
+  "input_delay_turns": 3,
+  "reconnect_wait_ms": 60000,
+  "skill_proc_bp_per_level": 500,
+  "skill_power_bp_per_level": 1000
+}

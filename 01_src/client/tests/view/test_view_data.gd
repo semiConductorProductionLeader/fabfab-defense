@@ -18,7 +18,7 @@ func test_every_unit_has_sprites() -> void:
 		assert_not_null(vd.unit_texture(u["id"]), u["id"])
 		assert_not_null(vd.unit_attack_frames(u["id"]), u["id"])
 		n += 1
-	assert_eq(n, 34)  # 309
+	assert_eq(n, 35)  # 309, 345
 
 
 func test_attack_frames_are_five() -> void:

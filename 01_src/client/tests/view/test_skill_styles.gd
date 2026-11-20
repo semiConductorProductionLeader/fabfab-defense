@@ -78,6 +78,8 @@ func test_each_effect_shows_its_meaning() -> void:
 				assert_true(_has_any(id, ["ring"]) and not _has_any(id, ["flash"]), id + ": 주변 전체 = 범위 고리, 판 번쩍 없음 (282 §2)")
 			E.EXECUTE:
 				assert_true(_has_any(id, ["mark", "panel"]), id + ": 처형 표")
+			E.CAR:
+				assert_true(_has_any(id, ["pulse"]), id + ": 미니카 = 발동 고동 (차는 CarLayer, 345 §5)")
 		if eff in [E.SLOW, E.STUN, E.VULN, E.BURN]:
 			assert_true(_has_any(id, ["mark", "panel", "drop"]), id + ": 상태 표")
 		if int(s["radius"]) > 0 and eff in [E.AOE_BURST, E.SLOW, E.STUN, E.VULN, E.BURN]:

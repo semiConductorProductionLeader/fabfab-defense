@@ -107,5 +107,6 @@
   "input_delay_turns": 3,
   "reconnect_wait_ms": 60000,
   "skill_proc_bp_per_level": 500,
-  "skill_power_bp_per_level": 1000
+  "skill_power_bp_per_level": 1000,
+  "car_speed": 4000
 }

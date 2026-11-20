@@ -81,8 +81,8 @@ class SiteGenTest(unittest.TestCase):
     def test_launch_wording_not_stale(self):
         h = self.read("ko", "")
         self.assertNotIn("비공개 테스트", h)
-        self.assertNotIn("30종", h)
-        self.assertIn("34종", h)
+        self.assertNotIn("34종", h)
+        self.assertIn("35종", h)
         self.assertIn("50웨이브", h)
 
     def test_cafe_link_korean_only(self):
@@ -101,7 +101,7 @@ class SiteGenTest(unittest.TestCase):
             self.assertIn('href="%simg/presskit.zip"' % site_gen.rel_root(lang, "press"), h)
             self.assertEqual(h.count("<dt>"), len(t["press_facts"]) + 2 + (1 if lang == "ko" else 0), "사실 + 홈페이지·연락처 (+ 카페)")
             self.assertIn("img/press/logo_%s.png" % lang, h)
-            self.assertIn("34", h)
+            self.assertIn("35", h)
             for page in site_gen.PAGES:
                 self.assertIn('%spress/">' % site_gen.prefix(lang), self.read(lang, page), "바닥글에 프레스킷")
 
@@ -170,27 +170,27 @@ class SiteGenTest(unittest.TestCase):
 
     # --- 도감 ---
     def test_every_unit_has_a_card_and_sprite(self):
-        self.assertEqual(len(self.d["units"]), 34)
+        self.assertEqual(len(self.d["units"]), 35)
         for lang in site_gen.LANGS:
             h = self.read(lang, "units")
             for u in self.d["units"]:
                 self.assertIn('id="unit-%s"' % u["id"], h, (lang, u["id"]))
                 self.assertIn("<h3>%s</h3>" % site_gen.esc(u["name"][lang]), h)
-            self.assertEqual(len(re.findall(r'<article class="unit g[0-4]"', h)), 34)
-            self.assertEqual(len(re.findall(r'<a class="tile g[0-4]" href="#unit-', h)), 34, "타일 34개 (319 바뀜 1)")
+            self.assertEqual(len(re.findall(r'<article class="unit g[0-4]"', h)), 35)
+            self.assertEqual(len(re.findall(r'<a class="tile g[0-4]" href="#unit-', h)), 35, "타일 35개 (319 바뀜 1, 345)")
             self.assertIn('<dialog id="sheet">', h)
         for u in self.d["units"]:
             self.assertTrue(os.path.isfile(os.path.join(self.out, "img", "units", u["id"] + ".png")), u["id"])
-        self.assertEqual(len(os.listdir(os.path.join(self.out, "img", "units"))), 34)
+        self.assertEqual(len(os.listdir(os.path.join(self.out, "img", "units"))), 35)
 
     def test_recipes_ingredients_only(self):
         # 319 바뀜 1: 결과 카드에 재료만 ("이 유닛으로 만드는 것"은 뺐다)
-        self.assertEqual(len(self.d["recipes"]), 22)
+        self.assertEqual(len(self.d["recipes"]), 23)
         made = {r["result"] for r in self.d["recipes"]}
         for lang in site_gen.LANGS:
             h = self.read(lang, "units")
             cards = {m.group(1): m.group(0) for m in re.finditer(r'<article class="unit g[0-4]" id="unit-([a-z_]+)">.*?</article>', h, re.S)}
-            self.assertEqual(len(cards), 34)
+            self.assertEqual(len(cards), 35)
             for r in self.d["recipes"]:
                 for x in r["ingredients"]:
                     self.assertIn('href="#unit-%s"' % x, cards[r["result"]], (lang, r))
@@ -200,7 +200,7 @@ class SiteGenTest(unittest.TestCase):
 
     def test_grade_sections(self):
         h = self.read("ko", "units")
-        for g, (name, n) in enumerate([("커먼", 6), ("언커먼", 6), ("레어", 6), ("유니크", 8), ("전설", 8)]):
+        for g, (name, n) in enumerate([("커먼", 6), ("언커먼", 6), ("레어", 6), ("유니크", 8), ("전설", 9)]):
             self.assertIn('id="grade-%d"' % g, h)
             self.assertIn('<a href="#grade-%d">%s %d</a>' % (g, name, n), h)
 
@@ -229,8 +229,8 @@ class SiteGenTest(unittest.TestCase):
 
     def test_unlock_tags(self):
         h = self.read("ko", "units")
-        self.assertEqual(h.count('<span class="lock">Lv8 해금</span>'), 34)
-        self.assertEqual(h.count('<span class="lock">Lv16 해금</span>'), 8)
+        self.assertEqual(h.count('<span class="lock">Lv8 해금</span>'), 35)
+        self.assertEqual(h.count('<span class="lock">Lv16 해금</span>'), 9)
 
     def test_strings_not_empty(self):
         site = self.d["site"]

@@ -146,7 +146,7 @@ Contact: rlaxodn5235@gmail.com
 ■ 뽑고 합치는 랜덤 디펜스
 • 슬롯을 돌려 구리·실리콘·금 같은 원소 친구를 뽑아요.
 • 레시피북을 보며 조합하면 트랜지스터 → CPU → 게이밍 PC까지 점점 강해집니다.
-• 등급은 커먼부터 전설까지 다섯 단계, 유닛은 34종이에요.
+• 등급은 커먼부터 전설까지 다섯 단계, 유닛은 35종이에요.
 • 로그인 없이 바로 시작. 한 손으로 즐기는 세로 화면.
 
 ■ 50웨이브, 보스를 쓰러뜨려라
@@ -180,11 +180,9 @@ Contact: rlaxodn5235@gmail.com
 랜덤,디펜스,타워,TD,합성,조합,뽑기,키우기,육성,반도체,공장,도트,픽셀,전략,캐주얼,슬롯,유닛,보스,웨이브,친구,협동,순위표
 
 ### 이 버전의 새로운 기능
-1.0.10 업데이트
-• 게임 이름이 「팹팹 랜덤디펜스」로 바뀌었어요
-• 튜토리얼이 쉬워졌어요! 혼자 하기 맵에서 다섯 단계로 짧게 배워요
-• 강화와 카운터는 판에서 필요할 때 알려 드려요
-• 알림을 켜면 오늘의 도전이 열릴 때 알려 드려요 (밤에는 보내지 않아요, 설정에서 끄고 켤 수 있어요)
+1.0.11 업데이트
+• 새 전설 유닛 「전기차」! NPU 둘과 배터리 둘로 만들어요
+• 미니카가 길을 거슬러 달리며 부딪힌 적을 뒤로 밀어내요 (보스는 밀리지 않아요)
 • 자잘한 개선
 • 불편한 점이나 버그는 rlaxodn5235@gmail.com 으로 알려 주세요
 
@@ -208,7 +206,7 @@ Spin, merge, grow — and hold the line for 50 waves.
 ■ Spin & merge random defense
 • Spin the slot to summon element buddies like Copper, Silicon and Gold.
 • Follow the recipe book to combine them: Transistor → CPU → Gaming PC!
-• 34 units across five grades, from Common to Legendary.
+• 35 units across five grades, from Common to Legendary.
 • No login screen — jump right in. One-handed portrait play.
 
 ■ 50 waves, epic bosses
@@ -242,11 +240,9 @@ Defend the fab in FabFab Random Defense!
 tower,TD,merge,strategy,pixel,chip,factory,casual,boss,waves,slot,leaderboard,daily,coop,friends
 
 ### 이 버전의 새로운 기능
-Version 1.0.10
-• The game is now called FabFab Random Defense
-• A simpler tutorial! Learn in five short steps on the solo map
-• Upgrades and the counter are explained in-game when you need them
-• Turn on notifications to hear when the Daily Challenge opens (never at night; change it in Settings)
+Version 1.0.11
+• New legendary unit: Electric Car! Combine two NPUs and two Batteries
+• Its mini cars drive against traffic and push the enemies they hit back down the road (bosses can't be pushed)
 • Minor improvements
 • Bugs and feedback: rlaxodn5235@gmail.com
 
@@ -270,7 +266,7 @@ Version 1.0.10
 ■ 引いて合成するランダムディフェンス
 • スロットを回して、銅・シリコン・金などの元素の仲間を召喚。
 • レシピブックを見ながら合成すると、トランジスタ → CPU → ゲーミングPCへと強くなります。
-• レア度はコモンからレジェンドまで5段階、ユニットは全34種。
+• レア度はコモンからレジェンドまで5段階、ユニットは全35種。
 • ログインなしですぐ開始。片手で遊べる縦画面。
 
 ■ 全50ウェーブ、ボスを倒せ
@@ -304,11 +300,9 @@ Version 1.0.10
 タワー,防衛,ディフェンス,ランダム,合成,育成,放置,半導体,工場,ドット,ピクセル,戦略,カジュアル,スロット,ユニット,ボス,ウェーブ,ランキング,協力,友達
 
 ### 이 버전의 새로운 기능
-バージョン1.0.10
-• ゲーム名が「ファブファブ ランダムディフェンス」になりました
-• チュートリアルがかんたんに！ソロ用マップで5ステップで覚えられます
-• 強化とカウンターはプレイ中に必要なときにご案内します
-• 通知をオンにすると、デイリーチャレンジの開始をお知らせします（夜は送りません。設定で切り替え可能）
+バージョン1.0.11
+• 新しいレジェンドユニット「電気自動車」！NPU2つとバッテリー2つで作れます
+• ミニカーが道を逆走して、ぶつかった敵を押し戻します（ボスは押せません）
 • 細かな改善
 • 不具合やご意見は rlaxodn5235@gmail.com まで
 
@@ -318,12 +312,12 @@ Version 1.0.10
 
 | 칸 | 한도 | ko | en | ja |
 |---|---|---|---|---|
-| 이름 | 30 | 14 | 24 | 17 |
-| 부제 | 30 | 17 | 29 | 11 |
-| 프로모션 텍스트 | 170 | 70 | 141 | 68 |
-| 설명 | 4000 | 855 | 1522 | 765 |
-| 키워드 | 100 | 66 | 98 | 83 |
-| 이 버전의 새로운 기능 | 4000 | 125 | 197 | 135 |
+| 이름 | 30 | 8 | 21 | 17 |
+| 부제 | 30 | 17 | 28 | 14 |
+| 프로모션 텍스트 | 170 | 62 | 138 | 62 |
+| 설명 | 4000 | 934 | 1658 | 851 |
+| 키워드 | 100 | 71 | 96 | 82 |
+| 이 버전의 새로운 기능 | 4000 | 154 | 266 | 139 |
 
 - 키워드는 애플 기준 100자(쉼표 포함). 이름에 있는 단어(FabFab·Random·Defense)는 애플이 이름에서 이미 색인하므로 넣지 않았다. ko·ja 이름은 "랜덤디펜스"·"ランダムディフェンス"가 붙어 있어 쪼갠 낱말(랜덤·디펜스 / ランダム·ディフェンス)은 키워드에 넣었다 (2026-11-18 이름 변경).
 - 고치면 `python3 01_src/client/tools/check_store.py --counts`로 이 표를 다시 만든다.

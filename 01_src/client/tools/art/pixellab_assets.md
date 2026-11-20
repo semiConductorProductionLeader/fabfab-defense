@@ -275,6 +275,18 @@ basic·elite·boss_commander·boss_hacker는 10t에서 바뀜 (위). 나머지 7
 - 버림: a `e2e48458-e8d2-4847-8e23-6ec272774734` (0.85, 몸이 작고 안테나가 곤충 더듬이 같음), c `c31e7981-7ae6-4d90-8008-31038745dbf4` (0.21, 여전히 비스듬한 상자).
 - 공격: 같은 캐릭터에 세 번 만들고(지우지 않음) `attack2`를 썼다 — `pack_unit_sheet.py satellite 2ab77b17-… attack2`. `attack`(패널을 펼치기만 하고 빔이 없음, 4번째 칸이 좌우 끝에 닿음)·`attack3`(뛰며 안테나 반짝 — 빔 없음)은 버림. `attack2`는 안테나가 빛나고 빔이 땅으로 내리꽂힌다 (궤도 폭격).
 
+### 전설 전기차 (구현사항 345, 2026-11-21)
+
+같은 길(`gen_units.py electric_car` → `pack_unit_sheet.py electric_car <id> attack`). 설명은 `unit_chars.json` (몸 = 민트색 작은 전기차 정면, 앞유리에 눈, 그릴 입, 지붕 위 번개 표시, 짧은 팔다리 — 사람 아님), 공격은 `attack_by_unit` (바퀴 둘레 불꽃, 앞으로 깡충 뛰었다 쿵 내려앉으며 노란 전기 고리).
+
+| 유닛 | character_id |
+|------|--------------|
+| electric_car | `b3a85491-ddd1-46ac-a49c-6dfe686f24fd` |
+
+- **`pack_unit_sheet.py` 고침:** PixelLab 답의 프레임 주소가 이제 `…/south/{i}.png?t=… (i=0..6)` 틀 하나로 온다 (예전에는 프레임마다 주소). `urls()`가 틀을 펼친다 — 예전 모양도 그대로 읽는다.
+- 미니카 (`assets/sprites/fx/minicar.png`, 32×32 오른쪽 보는 옆모습, 길 위를 달리는 차 — `CarLayer`가 왼쪽으로 갈 때 뒤집음): `create_image_pixen` job `ec80be26-7f5d-46e3-bf23-114ccb934750`.
+- 스킬 효과 아이콘 미니카 (`assets/sprites/ui/skill/car.png`, 32×32): `create_image_pixen` job `f7e4ad65-2962-4292-90c4-79fd3b98f362`. 설명은 `images.json`.
+
 ## 8l 카드 막대 (2026-09-26, 구현사항 109)
 
 | 파일 | 도구 | id |

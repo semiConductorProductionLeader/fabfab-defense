@@ -157,12 +157,12 @@ func test_same_failed_and_rejected_versions_are_not_asked_again() -> void:
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 0, "다른 PROTOCOL은 이 앱 코드로 못 쓴다")
 	# 없음 → 이번 실행에 다시 묻지 않는다
-	_conn().push({"t": "welcome", "data": "p6-77"})
+	_conn().push({"t": "welcome", "data": "p7-77"})
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 1)
 	_conn().push({"t": "meta_result", "id": _data_gets().back()["id"], "ok": false, "code": "NOT_FOUND"})
 	c.advance(0.016)
-	_conn().push({"t": "welcome", "data": "p6-77"})
+	_conn().push({"t": "welcome", "data": "p7-77"})
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 1, "NOT_FOUND는 다시 묻지 않는다")
 	# 검사에 걸린 묶음 (새 유닛) → 바꿀 때 검사해 거절, 쓰지 않고 다시 묻지 않는다
@@ -190,6 +190,19 @@ func test_same_failed_and_rejected_versions_are_not_asked_again() -> void:
 	_conn().push({"t": "welcome", "data": v3})
 	c.advance(0.016)
 	assert_eq(_data_gets().size(), 3, "해시가 틀린 묶음도 다시 묻지 않는다")
+
+
+## 345 §7-1: 앞머리(PROTOCOL)가 다른 데이터는 받지 않는다. 1.0.10(p6)이 p7 서버를 만나도 같은 줄(_on_data_version)로
+## 거른다 — 여기서는 이 앱(p7)이 더 옛(p6)·더 새(p8) 서버 데이터를 받지 않는 것으로 본다
+func test_other_protocol_data_is_never_fetched() -> void:
+	var c := _ctx()
+	assert_eq(ServerProtocol.version_prefix(), "p7-")
+	for v in ["p6-721301699", "p8-1", "p70-1", "7-1"]:
+		_conn().push({"t": "welcome", "data": v})
+		c.advance(0.016)
+	assert_eq(_data_gets().size(), 0, "data_get 없음")
+	assert_eq(c.pending_data_version(), "")
+	assert_true(DataFiles.is_embedded())
 
 
 ## 리뷰 고침: 그 데이터로 켜다 멈춘 버전(DataCache가 막음)은 받지 않는다
@@ -285,10 +298,10 @@ func test_quit_or_pause_clears_boot_marker() -> void:
 	a.quit_fn = func() -> void: quits[0] += 1
 	add_child_autofree(a)
 	a.boot(PackedStringArray())
-	c.data_cache.mark_booting("p6-1")
+	c.data_cache.mark_booting("p7-1")
 	a._notification(NOTIFICATION_APPLICATION_PAUSED)
 	assert_false(c.data_cache.is_booting())
-	c.data_cache.mark_booting("p6-1")
+	c.data_cache.mark_booting("p7-1")
 	assert_true(a.current is TitleScreen)
 	a.back()
 	assert_eq(quits[0], 1)

@@ -41,7 +41,7 @@
   "shot_families": {
     "shot_pop": ["silicon", "germanium", "tungsten", "capacitor", "diode", "transistor", "supercomp", "ssd", "server", "smartphone", "game_console"],
     "shot_toss": ["gold", "silicon_wafer", "alloy", "substrate", "resistor", "ic", "pcb", "ram", "mainboard"],
-    "shot_zap": ["copper", "conductor", "cpu", "gpu", "psu", "npu", "battery"],
+    "shot_zap": ["copper", "conductor", "cpu", "gpu", "psu", "npu", "battery", "electric_car"],
     "shot_splash": ["indium", "doping", "etching", "cooling_sys"],
     "shot_blast": ["gaming_pc", "drone", "satellite"]
   },
@@ -49,7 +49,7 @@
   "skill_families": {
     "skill_strike": ["BURST_DAMAGE", "CRIT", "EXECUTE"],
     "skill_blast": ["AOE_BURST", "GLOBAL_DAMAGE", "BURN"],
-    "skill_zap": ["CHAIN"],
+    "skill_zap": ["CHAIN", "CAR"],
     "skill_debuff": ["SLOW", "STUN", "VULN"],
     "skill_buff": ["SELF_HASTE", "ALLY_BUFF"],
     "coin": ["LIFESTEAL"]

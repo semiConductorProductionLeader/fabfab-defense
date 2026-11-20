@@ -69,7 +69,7 @@ econ:
     # 샌드박스(애플 Sandbox·구글 라이선스 테스터) 결제 계정 하루 상한, 상한 없는 계정 id (쉼표)
     sandbox-daily-limit: ${IAP_SANDBOX_DAILY_LIMIT:5}
     sandbox-accounts: ${IAP_SANDBOX_ACCOUNTS:}
-    # 289 §1-2: 서버 데이터 버전 말고도 받는 앱 판 버전 ("p6-<해시>", 쉼표). 데이터를 바꾼 배포·앱 먼저 출시 때 (배포 README)
+    # 289 §1-2: 서버 데이터 버전 말고도 받는 앱 판 버전 ("p7-<해시>", 쉼표). 데이터를 바꾼 배포·앱 먼저 출시 때 (배포 README)
     accepted-versions: ${ECON_ACCEPTED_VERSIONS:}
     # 판 버전 검사. 끄기는 개발(dev)·테스트만 — prod에서 끄면 시작하지 않는다
     check-versions: true

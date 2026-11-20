@@ -128,6 +128,9 @@ static func _attack_effect(state: MatchState, defs: Defs, u: UnitState, s: Skill
 			if tgt.hp > 0 and tgt.hp * SimConst.BP <= tgt.max_hp * s.threshold_bp:
 				EnemyOps.damage(tgt, tgt.hp)
 				hits.append(tgt.id)
+		E.CAR:
+			# 345 §4-2: 대상 자리에 미니카. 부딪힘은 CarSystem.step이 이 틱 전투 뒤에 (CAR_HIT)
+			CarSystem.spawn(state, defs, u, u.def.all_skills.find(s), s, target, _scaled(base, s.mult_bp, p), bb)
 
 
 ## 전체 피해(GLOBAL_DAMAGE)의 반경 (282 §2): 스킬 radius, 0이면 유닛 공격 사거리. 둘 다 상한(rules.range_max) 안

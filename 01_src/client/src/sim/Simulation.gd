@@ -90,6 +90,7 @@ func step_tick(commands: Array) -> void:
 	MovementSystem.step(state)
 	GimmickSystem.step(state, defs)
 	CombatSystem.step(state, defs)
+	CarSystem.step(state, defs)  # 345 §4-3
 	EconomySystem.cleanup_kills(state, defs)
 	if not hold:
 		OutcomeSystem.check(state, defs)
@@ -129,6 +130,14 @@ func compute_hash() -> int:
 		h.add_ints([e.id, e.def.index, e.loop_id, e.progress, e.hp, e.max_hp, e.wave_number])
 		h.add_ints([e.slow_bp, e.slow_ticks, e.stun_ticks, e.dash_ticks, e.armor_charges, e.regen_acc, int(e.phase2), e.hack_cd])
 		h.add_ints([e.vuln_bp, e.vuln_ticks, e.burn_left, e.burn_ticks, e.move_rem, e.boss_rem])
+	# 미니카 (345 §4-5): 차가 있을 때만 — 차가 없는 판(CAR 없는 p6 데이터 포함)은 PROTOCOL 6 코드와 해시가 같다.
+	# 그래서 서버가 p6 장부 판을 이 코드로 재생해도 같은 판·같은 해시 (345 §6 바뀜)
+	if not s.cars.is_empty():
+		h.add_int(s.cars.size())
+	for c in s.cars:
+		h.add_ints([c.id, c.owner, c.unit_id, c.skill_index, c.loop_id, c.progress, c.cx, c.cy, c.reach])
+		h.add_ints([c.dmg, c.boss_bp, c.push, c.radius, c.hits_left, c.ticks_left, c.hit.size()])
+		h.add_ints(c.hit)
 	return h.value
 
 

@@ -38,7 +38,16 @@ public final class Economy {
     private static final Logger log = LoggerFactory.getLogger(Economy.class);
     private static final ObjectMapper JSON = JsonMapper.builder().build();
     private static final int LOCKS = 256;
-    public static final String VERSION_PREFIX = "p6-";
+    /** 앱 코드 판 버전 앞머리 숫자 (클라이언트 ServerProtocol.PROTOCOL과 같다 — 345 §6: 7 = 미니카) */
+    public static final int PROTOCOL = 7;
+    public static final String VERSION_PREFIX = "p" + PROTOCOL + "-";
+    private static final java.util.regex.Pattern PREFIX = java.util.regex.Pattern.compile("p([0-9]{1,4})-.*");
+    /**
+     * 이 코드가 같은 판·같은 해시로 재생하는 판 버전 앞머리 (345 §6 바뀜). 6: CAR(미니카)가 없는 데이터라 7 코드에서도
+     * 차가 생기지 않고, 차가 없으면 해시에 차 칸이 없다 (클라이언트 test_old_protocol_replay가 1.0.10 녹화로 확인).
+     * 그래서 p6 장부 줄은 "현재" — 재생 확인·오늘의 도전을 그대로 하고 ECON_ACCEPTED_VERSIONS가 필요 없다
+     */
+    public static final java.util.Set<Integer> REPLAYABLE_PROTOCOLS = java.util.Set.of(6, PROTOCOL);
 
     private final AccountStore store;
     private final MetaData data;
@@ -90,7 +99,7 @@ public final class Economy {
 
     // ---- 보상 무결성 (289) ----
 
-    /** 이 서버의 판 버전 ("p6-" + 데이터 해시, 289 §1). null이면 버전 검사를 하지 않는다 (IntegrityConfig가 건다) */
+    /** 이 서버의 판 버전 ("p7-" + 데이터 해시, 289 §1). null이면 버전 검사를 하지 않는다 (IntegrityConfig가 건다) */
     private volatile String serverVersion;
     private volatile IntegrityProperties integrity = IntegrityProperties.defaults();
     private final PurchaseLimiter purchaseLimiter = new PurchaseLimiter();
@@ -118,16 +127,16 @@ public final class Economy {
             return VersionKind.CURRENT; // 버전 검사를 걸지 않은 서버 (테스트·데이터 없음)는 모두 현재로
         }
         if (replayable(version)) {
-            return VersionKind.CURRENT; // 329 §3-2: 장부에 있는 같은 앞머리 버전 — 그 데이터로 재생한다
+            return VersionKind.CURRENT; // 329 §3-2: 장부에 있는 재생할 수 있는 앞머리 버전 — 그 데이터로 재생한다
         }
         return version != null && integrity.acceptedVersions().contains(version) ? VersionKind.ACCEPTED
                 : VersionKind.UNKNOWN;
     }
 
-    /** 장부에 있고 이 노드 코드(앞머리)로 재생할 수 있는 다른 버전 (329 §3-2) */
+    /** 장부에 있고 이 노드 코드로 재생할 수 있는 앞머리(REPLAYABLE_PROTOCOLS)의 다른 버전 (329 §3-2, 345 §6) */
     private boolean replayable(String version) {
         DataSets ds = dataSets;
-        return ds != null && version != null && version.startsWith(VERSION_PREFIX) && ds.has(version);
+        return ds != null && version != null && REPLAYABLE_PROTOCOLS.contains(protocolOf(version)) && ds.has(version);
     }
 
     // ---- 데이터 핫 업데이트 (329) ----
@@ -349,8 +358,48 @@ public final class Economy {
 
     // ---- 요청 ----
 
-    /** meta 요청 하나. match_result는 matchResult가 답한다 (같은 판을 동시에 보낸 요청은 먼저 것이 끝나면 같이) */
+    /** 판 버전의 앞머리 숫자 ("p7-123" → 7). 모양이 틀리거나 없으면 -1 */
+    public static int protocolOf(String version) {
+        if (version == null) {
+            return -1;
+        }
+        java.util.regex.Matcher m = PREFIX.matcher(version);
+        return m.matches() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    /**
+     * meta 요청 하나. match_result는 matchResult가 답한다 (같은 판을 동시에 보낸 요청은 먼저 것이 끝나면 같이).
+     * 345 §7-3: 앱 판 버전의 앞머리를 묶어 두어 그 앱이 모르는 새 유닛을 무작위 카드 풀에서 뺀다 (MetaData.unitsOfGrade)
+     */
     public void meta(Client c, String account, String version, MetaOp op) {
+        Set<String> known = knownUnits(version);
+        if (known == null) {
+            metaOp(c, account, version, op);
+            return;
+        }
+        ScopedValue.where(MetaData.KNOWN_UNITS, known).run(() -> metaOp(c, account, version, op));
+    }
+
+    /**
+     * 345 §7-3: 이 앱 판 버전이 아는 유닛 id. 장부에 그 버전 데이터가 있으면 그 데이터의 유닛 (PROTOCOL을 올리지 않은
+     * 새 유닛도 옛 데이터 앱에서 빠진다), 아니면 이 노드 데이터에서 since_protocol ≤ 앞머리. 앞머리를 모르면 null (거르지 않음)
+     */
+    Set<String> knownUnits(String version) {
+        int p = protocolOf(version);
+        if (p < 0) {
+            return null;
+        }
+        MetaData d = checkData(version);
+        return d != data ? d.unitIds() : data.unitIdsUpTo(p);
+    }
+
+    /** body를 그 앱이 아는 유닛으로 묶어 부른다 (뒤 재생 지급 — 요청 스레드 밖, 345 §7-3) */
+    private <T> T asApp(String version, java.util.function.Supplier<T> body) {
+        Set<String> known = knownUnits(version);
+        return known == null ? body.get() : ScopedValue.where(MetaData.KNOWN_UNITS, known).call(body::get);
+    }
+
+    private void metaOp(Client c, String account, String version, MetaOp op) {
         if (op.op().equals("match_result")) {
             matchResult(c, account, op);
             return;
@@ -1525,7 +1574,9 @@ public final class Economy {
             retry(a, "replay_error");
             return;
         }
-        if (!ctx.path("version").asString("").equals(VERSION_PREFIX + r.dataHash())) {
+        // 345 §6: 그 줄의 앞머리로 비교 (p6 장부 판은 p6-<해시>). 재생할 수 있는 앞머리만
+        int rowProto = protocolOf(rowVersion);
+        if (!REPLAYABLE_PROTOCOLS.contains(rowProto) || !rowVersion.equals("p" + rowProto + "-" + r.dataHash())) {
             log.error("audit {} data_hash {} does not match version {} (server client copy differs)", a.matchId(),
                     r.dataHash(), ctx.path("version").asString(""));
             retry(a, "data_hash");
@@ -1572,9 +1623,11 @@ public final class Economy {
             return;
         }
         String mode = ctx.path("mode").asString("");
-        if (grantHeld(a, granting(r.outcome(), r.wave(), r.fastBossKills(), r.unitsOf(a.seat()),
+        // 345 §7-3: 보류 판 지급(첫 승 상자·돌파 카드·판 카드)은 재생 스레드에서 — 그 판 앱 버전이 아는 유닛으로 묶는다
+        Granting g = granting(r.outcome(), r.wave(), r.fastBossKills(), r.unitsOf(a.seat()),
                 ctx.path("difficulty").asInt(0), ctx.path("coop").asBoolean(false), forfeit,
-                "tutorial".equals(mode) || "daily".equals(mode)))) {
+                "tutorial".equals(mode) || "daily".equals(mode));
+        if (asApp(rowVersion, () -> grantHeld(a, g))) {
             recordDaily(a, ctx, r);
         }
     }

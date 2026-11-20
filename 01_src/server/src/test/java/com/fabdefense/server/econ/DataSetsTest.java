@@ -95,7 +95,7 @@ class DataSetsTest {
         clock += DataSets.MISS_REFRESH_MS;
         assertTrue(nodeA.has(b.version()), "없는 버전 → 다시 읽음");
         assertEquals(b.z(), nodeA.bundle(b.version()));
-        assertNull(nodeA.bundle("p6-1"));
+        assertNull(nodeA.bundle("p7-1"));
         assertNull(nodeA.bundle(null));
         // 다시 켜면 seen_at만 (줄 수 그대로), 같은 버전 다른 묶음은 false·그대로
         long created = store.times().get(a.version())[0];
@@ -112,7 +112,7 @@ class DataSetsTest {
         Path t = tweaked(tmp);
         DataSets.Bundle own = DataSets.fromDir(REAL);
         DataSets.Bundle other = DataSets.fromDir(t);
-        Map<String, String> rows = new java.util.HashMap<>(Map.of(other.version(), other.z(), "p6-7", own.z()));
+        Map<String, String> rows = new java.util.HashMap<>(Map.of(other.version(), other.z(), "p7-7", own.z()));
         DataSets ds = new DataSets(new DataSets.Store() {
             @Override
             public boolean put(String version, String bundle, long nowMs) {
@@ -129,9 +129,9 @@ class DataSetsTest {
         assertEquals(DataHash.of(t), DataHash.of(dir));
         assertFalse(Files.exists(tmp.resolve("fd-data").resolve(other.version() + ".tmp")));
         assertSame(dir, ds.dirFor(other.version()), "한 번만 푼다");
-        assertNull(ds.dirFor("p6-7"), "해시가 버전과 다르다");
-        assertFalse(Files.exists(tmp.resolve("fd-data").resolve("p6-7")));
-        assertNull(ds.dirFor("p6-8"), "장부에 없음");
+        assertNull(ds.dirFor("p7-7"), "해시가 버전과 다르다");
+        assertFalse(Files.exists(tmp.resolve("fd-data").resolve("p7-7")));
+        assertNull(ds.dirFor("p7-8"), "장부에 없음");
         assertNull(ds.dirFor("../etc"), "버전 모양 아님");
         assertNull(ds.dirFor(null));
         DataSets.deleteTree(dir);

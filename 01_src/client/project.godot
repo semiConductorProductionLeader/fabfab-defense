@@ -15,7 +15,7 @@ config/name_localized={
 "ja": "ファブファブ ランダムディフェンス",
 "ko": "팹팹 랜덤디펜스"
 }
-config/version="1.0.10"
+config/version="1.0.11"
 run/main_scene="res://scenes/Main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Realtime Defense"

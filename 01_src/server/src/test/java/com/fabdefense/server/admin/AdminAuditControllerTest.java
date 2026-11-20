@@ -20,7 +20,7 @@ class AdminAuditControllerTest {
     void listsPendingErrorsAndPollStatus() {
         MemoryAccountStore store = new MemoryAccountStore();
         Economy eco = TestEcon.economy(store, () -> 1000L);
-        eco.setServerVersion("p6-123");
+        eco.setServerVersion("p7-123");
         store.addAudit(new AccountStore.Audit("m1", 0, "A", "queued", "sample", "{}", "{\"gold\":10}", "r", 0, 0, 1));
         store.addAudit(new AccountStore.Audit("m2", 0, "A", "error", "sample", "{}", "{\"gold\":10}", "r", 3, 0, 2));
         store.addAudit(new AccountStore.Audit("m3", 1, "B", "error", "version", "{}", "{}", "r", 0, 0, 3));
@@ -40,7 +40,7 @@ class AdminAuditControllerTest {
             // 실패는 상태에 남는다
         }
         Map<String, Object> b = ctl.audits(AdminMailControllerTest.req("127.0.0.1", TOKEN)).getBody();
-        assertEquals("p6-123", b.get("server_version"));
+        assertEquals("p7-123", b.get("server_version"));
         assertEquals(1, b.get("pending"));
         List<Map<String, Object>> errors = (List<Map<String, Object>>) b.get("errors");
         assertEquals(2, errors.size());

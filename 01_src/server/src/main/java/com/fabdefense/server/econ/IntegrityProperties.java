@@ -28,7 +28,7 @@ public record IntegrityProperties(
         /** 샌드박스 상한이 없는 계정 id */
         @DefaultValue("") List<String> sandboxAccounts,
         /**
-         * 서버 버전 말고도 받는 앱 판 버전 ("p6-<해시>", 쉼표). 데이터를 바꾼 배포 때 이전 출시 버전을 넣어 둔다 (289 §1-2).
+         * 서버 버전 말고도 받는 앱 판 버전 ("p7-<해시>", 쉼표). 데이터를 바꾼 배포 때 이전 출시 버전을 넣어 둔다 (289 §1-2).
          * 이 버전 판은 바로 지급하고 재생하지 않는다 (서버에 그 데이터가 없다)
          */
         @DefaultValue("") List<String> acceptedVersions,

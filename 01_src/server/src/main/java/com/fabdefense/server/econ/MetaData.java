@@ -5,9 +5,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,8 +20,15 @@ import tools.jackson.databind.json.JsonMapper;
  * 값은 모두 정수여야 한다 (클라이언트 DataFiles.to_ints와 같다).
  */
 public final class MetaData {
-    public record Unit(String id, int grade) {
+    /** sinceProtocol: 이 유닛을 아는 첫 앱 판 버전 앞머리 (units.json since_protocol, 없으면 0 = 늘, 345 §7-3) */
+    public record Unit(String id, int grade, int sinceProtocol) {
     }
+
+    /**
+     * 요청한 앱이 아는 유닛 id (345 §7-3). 묶여 있으면 무작위 카드 풀({@link #unitsOfGrade})에서 그 밖의 유닛을 뺀다 —
+     * 옛 앱이 그림 없는 카드를 받지 않게. Economy.meta·뒤 재생 지급이 그 판 버전의 데이터(장부)로 묶는다
+     */
+    public static final ScopedValue<Set<String>> KNOWN_UNITS = ScopedValue.newInstance();
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
@@ -26,6 +36,11 @@ public final class MetaData {
     private final List<Unit> units = new ArrayList<>();
     private final Map<String, Unit> unitById = new HashMap<>();
     private final Map<Integer, List<Unit>> unitsByGrade = new HashMap<>();
+    /** 유닛 id 모두 (데이터 차례) */
+    private final Set<String> unitIds = new LinkedHashSet<>();
+    private final Set<String> unitIdsView = Collections.unmodifiableSet(unitIds);
+    /** 유닛 sinceProtocol 가운데 가장 큰 값 — 이 이상 앞머리는 모든 유닛을 안다 */
+    private int maxSince;
     private final int freeMaxSpeed;
     private final int passMaxSpeed;
     /** 웨이브 수·보스 웨이브·한 배속의 턴당 틱 (rules.json) */
@@ -40,7 +55,9 @@ public final class MetaData {
     private MetaData(JsonNode meta, JsonNode unitsJson, JsonNode rules) {
         this.meta = meta;
         for (JsonNode u : unitsJson) {
-            Unit unit = new Unit(u.get("id").asString(), u.get("grade").intValue());
+            Unit unit = new Unit(u.get("id").asString(), u.get("grade").intValue(), u.path("since_protocol").asInt(0));
+            unitIds.add(unit.id());
+            maxSince = Math.max(maxSince, unit.sinceProtocol());
             units.add(unit);
             unitById.put(unit.id(), unit);
             unitsByGrade.computeIfAbsent(unit.grade(), g -> new ArrayList<>()).add(unit);
@@ -203,8 +220,34 @@ public final class MetaData {
         return unitById.get(id);
     }
 
+    /** 그 등급 유닛 (데이터 차례). KNOWN_UNITS가 묶여 있으면 그 앱이 아는 유닛만 — 모두 빠지면 거르지 않는다 */
     public List<Unit> unitsOfGrade(int grade) {
-        return unitsByGrade.getOrDefault(grade, List.of());
+        List<Unit> all = unitsByGrade.getOrDefault(grade, List.of());
+        if (!KNOWN_UNITS.isBound() || KNOWN_UNITS.get() == unitIdsView) {
+            return all; // 묶이지 않음·이 데이터의 유닛 모두 (지금 앱 — 거를 것 없음)
+        }
+        Set<String> known = KNOWN_UNITS.get();
+        List<Unit> in = all.stream().filter(u -> known.contains(u.id())).toList();
+        return in.isEmpty() ? all : in;
+    }
+
+    /** 이 데이터의 유닛 id 모두 (345 §7-3: 장부의 그 판 버전이 아는 유닛) */
+    public Set<String> unitIds() {
+        return unitIdsView;
+    }
+
+    /** since_protocol ≤ protocol 인 유닛 id (장부에 데이터가 없는 판 버전 — 앞머리로만 안다, 345 §7-3) */
+    public Set<String> unitIdsUpTo(int protocol) {
+        if (protocol >= maxSince) {
+            return unitIdsView;
+        }
+        Set<String> out = new LinkedHashSet<>();
+        for (Unit u : units) {
+            if (u.sinceProtocol() <= protocol) {
+                out.add(u.id());
+            }
+        }
+        return out;
     }
 
     public int freeMaxSpeed() {

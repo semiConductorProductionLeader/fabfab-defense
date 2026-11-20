@@ -1,0 +1,186 @@
+[
+  {
+    "ingredients": [
+      "silicon",
+      "germanium",
+      "silicon_wafer"
+    ],
+    "result": "transistor"
+  },
+  {
+    "ingredients": [
+      "copper",
+      "tungsten",
+      "alloy"
+    ],
+    "result": "resistor"
+  },
+  {
+    "ingredients": [
+      "silicon",
+      "indium",
+      "substrate"
+    ],
+    "result": "capacitor"
+  },
+  {
+    "ingredients": [
+      "germanium",
+      "gold",
+      "conductor"
+    ],
+    "result": "diode"
+  },
+  {
+    "ingredients": [
+      "copper",
+      "silicon",
+      "doping"
+    ],
+    "result": "ic"
+  },
+  {
+    "ingredients": [
+      "tungsten",
+      "indium",
+      "etching"
+    ],
+    "result": "pcb"
+  },
+  {
+    "ingredients": [
+      "transistor",
+      "ic",
+      "pcb"
+    ],
+    "result": "cpu"
+  },
+  {
+    "ingredients": [
+      "transistor",
+      "resistor",
+      "capacitor"
+    ],
+    "result": "gpu"
+  },
+  {
+    "ingredients": [
+      "ic",
+      "diode",
+      "transistor"
+    ],
+    "result": "ram"
+  },
+  {
+    "ingredients": [
+      "capacitor",
+      "diode",
+      "pcb"
+    ],
+    "result": "ssd"
+  },
+  {
+    "ingredients": [
+      "pcb",
+      "resistor",
+      "ic"
+    ],
+    "result": "mainboard"
+  },
+  {
+    "ingredients": [
+      "resistor",
+      "capacitor",
+      "diode"
+    ],
+    "result": "psu"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "gpu",
+      "ram",
+      "psu"
+    ],
+    "result": "gaming_pc"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "ram",
+      "ssd",
+      "mainboard"
+    ],
+    "result": "server"
+  },
+  {
+    "ingredients": [
+      "cpu",
+      "gpu",
+      "npu",
+      "ssd"
+    ],
+    "result": "supercomp"
+  },
+  {
+    "ingredients": [
+      "npu",
+      "battery",
+      "ram",
+      "ssd"
+    ],
+    "result": "smartphone"
+  },
+  {
+    "ingredients": [
+      "battery",
+      "ram",
+      "mainboard",
+      "psu"
+    ],
+    "result": "drone"
+  },
+  {
+    "ingredients": [
+      "gpu",
+      "mainboard",
+      "psu",
+      "ssd"
+    ],
+    "result": "cooling_sys"
+  },
+  {
+    "ingredients": [
+      "transistor",
+      "diode",
+      "pcb"
+    ],
+    "result": "npu"
+  },
+  {
+    "ingredients": [
+      "capacitor",
+      "resistor",
+      "ic"
+    ],
+    "result": "battery"
+  },
+  {
+    "ingredients": [
+      "npu",
+      "gpu",
+      "battery",
+      "psu"
+    ],
+    "result": "game_console"
+  },
+  {
+    "ingredients": [
+      "battery",
+      "npu",
+      "cpu",
+      "mainboard"
+    ],
+    "result": "satellite"
+  }
+]

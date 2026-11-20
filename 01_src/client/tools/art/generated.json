@@ -1,4 +1,8 @@
 {
+ "assets/sprites/fx/minicar.png": {
+  "job_id": "ec80be26-7f5d-46e3-bf23-114ccb934750",
+  "tool": "create_image_pixen"
+ },
  "assets/sprites/map/fab_chip.png": {
   "job_id": "51da69b7-bda4-4c60-bde8-116c6eace085",
   "tool": "create_image_pixen"
@@ -230,6 +234,10 @@
  },
  "assets/sprites/ui/skill/burst.png": {
   "job_id": "cc4e02e9-ad93-4a88-921b-cca92d1183ad",
+  "tool": "create_image_pixen"
+ },
+ "assets/sprites/ui/skill/car.png": {
+  "job_id": "f7e4ad65-2962-4292-90c4-79fd3b98f362",
   "tool": "create_image_pixen"
  },
  "assets/sprites/ui/skill/chain.png": {

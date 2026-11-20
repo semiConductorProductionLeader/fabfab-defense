@@ -31,7 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 /** 37 §9 EconomyTest: 메모리 저장소, 가짜 시계·검증기, 같은 스레드 실행기 */
 class EconomyTest {
     static final long HASH = 123;
-    static final String VERSION = "p6-" + HASH;
+    static final String VERSION = "p7-" + HASH;
     /** 판 끝 턴: 50웨이브 승리 청구가 "너무 빠름"(224 §3-5)에 걸리지 않는 길이 */
     static final int TURNS = 30000;
     static final long START_MS = 1_790_000_000_000L;
@@ -2247,17 +2247,17 @@ class EconomyTest {
     /** 289 §1-2: 서버가 모르는 판 버전은 판을 시작하지 않는다 (웨이퍼를 쓰지 않음, UPDATE_REQUIRED) */
     @Test
     void unknownVersionCannotStart() {
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         Object w0 = data(send("A", "{'id':1,'op':'mail_list'}")).get("wafers");
         Map<String, Object> r = send("A", "{'id':2,'op':'solo_start','difficulty':1}");
         assertEquals("UPDATE_REQUIRED", r.get("code"));
         assertEquals(w0, data(r).get("wafers"), "웨이퍼를 쓰지 않는다");
         assertEquals(false, eco.acceptsVersion(VERSION));
-        assertEquals(true, eco.acceptsVersion("p6-999"));
+        assertEquals(true, eco.acceptsVersion("p7-999"));
         // 시작한 뒤 서버가 바뀌어 모르는 버전이 된 판: 보류 줄 없이 거절
         eco.setServerVersion(null);
         String id = soloMatch();
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         assertEquals("UPDATE_REQUIRED", claimed("A", id, WIN).get("code"));
         assertNull(store.audit(id, 0));
     }
@@ -2270,7 +2270,7 @@ class EconomyTest {
     void acceptedOldVersionPaysWithoutReplay() {
         audit = TestEcon.audit(1, 1);
         eco = economy(TestEcon.props());
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         eco.setIntegrity(IntegrityProperties.defaults().withAcceptedVersions(List.of(VERSION)));
         assertEquals(true, eco.acceptsVersion(VERSION));
         String id = soloMatch();
@@ -2317,7 +2317,7 @@ class EconomyTest {
         assertEquals(2, store.pendingAudits());
         assertEquals(1, store.heldSince("B", 0));
         // 새 데이터로 배포: 이전 버전은 받는 목록에
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         eco.setIntegrity(IntegrityProperties.defaults().withAcceptedVersions(List.of(VERSION)));
         assertEquals(2, eco.auditTick());
         for (String id : List.of(paid, held)) {
@@ -2346,9 +2346,9 @@ class EconomyTest {
         audit = TestEcon.audit(1, 0);
         verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, DataHash.of(real)));
         eco = economy(TestEcon.props());
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         assertEquals(false, eco.acceptsVersion(b.version()), "장부가 없으면 모르는 버전");
-        Map<String, String> rows = new LinkedHashMap<>(Map.of(b.version(), b.z(), "p7-5", b.z()));
+        Map<String, String> rows = new LinkedHashMap<>(Map.of(b.version(), b.z(), "p8-5", b.z()));
         DataSets.Store mem = new DataSets.Store() {
             @Override
             public boolean put(String version, String bundle, long nowMs) {
@@ -2363,7 +2363,7 @@ class EconomyTest {
         };
         eco.setDataSets(new DataSets(mem, DataSets.fromDir(real), tmp, () -> now));
         assertEquals(true, eco.acceptsVersion(b.version()));
-        assertEquals(false, eco.acceptsVersion("p7-5"), "앞머리가 다른 장부 줄은 이 코드로 재생할 수 없다");
+        assertEquals(false, eco.acceptsVersion("p8-5"), "앞머리가 다른 장부 줄은 이 코드로 재생할 수 없다");
         eco.meta(c, "A", b.version(), MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"solo_start\",\"difficulty\":1}")));
         String id = (String) c.last("meta_result").get("match_id");
         now += HOUR;
@@ -2410,7 +2410,7 @@ class EconomyTest {
         }, own, tmp.resolve("unpack"), () -> now));
         assertEquals(waves + 5, eco.checkData(b.version()).waveCount(), "그 버전 규칙");
         assertEquals(waves, eco.checkData(own.version()).waveCount(), "이 노드 버전은 노드 데이터");
-        assertEquals(waves, eco.checkData("p6-1").waveCount(), "장부에 없으면 노드 데이터");
+        assertEquals(waves, eco.checkData("p7-1").waveCount(), "장부에 없으면 노드 데이터");
         String win55 = "{'outcome':1,'wave_reached':" + (waves + 5) + ",'fast_boss_kills':0,'units':[[],[]]}";
         eco.meta(c, "A", b.version(), MetaOp.parse(TestJson.tree("{\"id\":1,\"op\":\"solo_start\",\"difficulty\":1}")));
         String id = (String) c.last("meta_result").get("match_id");
@@ -2426,6 +2426,151 @@ class EconomyTest {
         assertEquals("VERIFY_FAILED", claimed("B", id2, win55).get("code"));
     }
 
+    // ---- 345 §6·§7-3: 옛 앞머리(p6) 장부 판 — 1.0.10 데이터 그대로 ----
+
+    /** 1.0.10(PROTOCOL 6) 데이터 9파일 — 클라이언트 test_old_protocol_replay가 그 녹화를 이 코드로 같은 해시로 재생한다 */
+    static final Path P6_DIR = Path.of("../client/tests/fixtures/p6_721301699");
+    static final long P6_HASH = 721301699L;
+    static final String P6_VERSION = "p6-" + P6_HASH;
+
+    /** 이 노드는 지금 데이터(p7), 장부에는 p6 줄(과 재생할 수 없는 p5 줄) */
+    DataSets.Bundle useP6Ledger(Path tmp) {
+        assertEquals(P6_HASH, DataHash.of(P6_DIR), "고정 자료 = 1.0.10 데이터");
+        DataSets.Bundle own = DataSets.fromDir(Path.of("../client/data"));
+        String z6 = DataSets.fromDir(P6_DIR).z();
+        Map<String, String> rows = new LinkedHashMap<>(Map.of(own.version(), own.z(), P6_VERSION, z6, "p5-" + P6_HASH, z6));
+        eco.setServerVersion(own.version());
+        eco.setDataSets(new DataSets(new DataSets.Store() {
+            @Override
+            public boolean put(String version, String bundle, long nowMs) {
+                rows.putIfAbsent(version, bundle);
+                return true;
+            }
+
+            @Override
+            public Map<String, String> readAll() {
+                return rows;
+            }
+        }, own, tmp, () -> now));
+        return own;
+    }
+
+    Map<String, Object> asApp(String version, String account, String json) {
+        try {
+            eco.meta(c, account, version, MetaOp.parse(TestJson.tree(json.replace('\'', '"'))));
+        } catch (BadRequest e) {
+            throw new AssertionError(e);
+        }
+        return c.last("meta_result");
+    }
+
+    Map<String, Object> asP6(String account, String json) {
+        return asApp(P6_VERSION, account, json);
+    }
+
+    /**
+     * 345 §6 (리뷰 고침): p6 장부 줄은 현재 — 오늘의 도전을 열고, 재생은 p6 데이터 폴더로, 해시 검사는 그 줄 앞머리(p6-)로.
+     * 그래서 서버를 먼저 올려도 1.0.10이 "업데이트 필요"를 보지 않고, 그 판은 재생·순위에 든다. 다른 앞머리(p5) 장부 줄은 모른다
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void p6LedgerVersionIsCurrentForDailyAndAudit(@TempDir Path tmp) {
+        audit = TestEcon.audit(1, 0);
+        verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, P6_HASH));
+        eco = economy(TestEcon.props());
+        useP6Ledger(tmp);
+        assertEquals(true, eco.acceptsVersion(P6_VERSION));
+        assertEquals(false, eco.acceptsVersion("p5-" + P6_HASH), "재생할 수 없는 앞머리");
+        assertEquals(false, eco.acceptsVersion("p6-1"), "장부에 없는 p6");
+        kstNoon();
+        assertEquals(true, asP6("A", "{'id':1,'op':'tutorial_reward'}").get("ok"));
+        // 오늘의 도전: 시작 → 청구 → 재생(p6 폴더, p6 해시) → 순위
+        Map<String, Object> d = asP6("A", "{'id':2,'op':'daily_start'}");
+        assertEquals(true, d.get("ok"), String.valueOf(d.get("code")));
+        Map<String, Long> levels = (Map<String, Long>) ((List<Object>) ((Map<String, Object>) d.get("config"))
+                .get("unit_meta_levels")).get(0);
+        assertFalse(levels.containsKey("electric_car"), "그 앱이 모르는 유닛은 설정에도 없다");
+        String daily = (String) d.get("match_id");
+        now += HOUR;
+        verifier.next = new ReplayVerifier.Result(2, 23, 0, P6_HASH, 0, 0);
+        assertEquals(true, asP6("A", "{'id':3,'op':'match_result','match_id':'" + daily + "','recording':"
+                + rec(TURNS, "[]") + ",'forfeit':false,'result':" + claim() + "}").get("ok"));
+        assertEquals(1, eco.auditTick());
+        assertEquals(List.of(tmp.resolve(P6_VERSION)), verifier.dirs, "p6 데이터 폴더로 재생");
+        assertEquals(P6_HASH, DataHash.of(tmp.resolve(P6_VERSION)));
+        assertEquals("ok", store.audit(daily, 0).status(), "그 줄 앞머리로 해시 검사");
+        assertEquals(Map.of("won", false, "wave", 23, "rank", 1), asP6("A", "{'id':8,'op':'daily_info'}").get("me"));
+        // 보통 혼자 판도 같은 줄로
+        Map<String, Object> s = asP6("A", "{'id':4,'op':'solo_start','difficulty':1}");
+        String solo = (String) s.get("match_id");
+        now += HOUR;
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, P6_HASH);
+        assertEquals(true, asP6("A", "{'id':5,'op':'match_result','match_id':'" + solo + "','recording':"
+                + rec(TURNS, "[]") + ",'forfeit':false,'result':" + WIN + "}").get("ok"));
+        assertEquals(1, eco.auditTick());
+        assertEquals("ok", store.audit(solo, 0).status());
+        // 재생이 다른 데이터 해시를 내면(서버 사본이 다름) 그 앞머리로도 맞지 않아 다시
+        String bad = (String) asP6("A", "{'id':6,'op':'solo_start','difficulty':1}").get("match_id");
+        now += HOUR;
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, P6_HASH + 1);
+        asP6("A", "{'id':7,'op':'match_result','match_id':'" + bad + "','recording':" + rec(TURNS, "[]")
+                + ",'forfeit':false,'result':" + WIN + "}");
+        eco.auditTick();
+        assertEquals("queued", store.audit(bad, 0).status(), "그 앞머리로도 맞지 않으면 다시 (data_hash)");
+        assertEquals(1, store.audit(bad, 0).attempts());
+    }
+
+    /** 345 §7-3: 앱이 아는 유닛 = 장부의 그 버전 데이터 유닛, 장부에 없으면 since_protocol ≤ 앞머리, 앞머리를 모르면 거르지 않음 */
+    @Test
+    void knownUnitsFollowLedgerData(@TempDir Path tmp) {
+        DataSets.Bundle own = useP6Ledger(tmp);
+        Set<String> p6 = eco.knownUnits(P6_VERSION);
+        assertEquals(MetaData.forChecks(P6_DIR).unitIds(), p6);
+        assertEquals(34, p6.size());
+        assertFalse(p6.contains("electric_car"));
+        assertEquals(TestEcon.DATA.unitIds(), eco.knownUnits(own.version()));
+        assertTrue(eco.knownUnits(own.version()).contains("electric_car"));
+        assertEquals(p6, eco.knownUnits("p6-1"), "장부에 없는 p6 — 앞머리로");
+        assertNull(eco.knownUnits("1.0.10"));
+    }
+
+    /**
+     * 345 §7-3 (리뷰 고침): 보류 판 지급은 재생 스레드에서 한다 — 그래도 그 판 앱 버전이 아는 유닛만. p6 판 돌파 전설 카드에
+     * 전기차가 없다 (같은 수의 p7 판에는 나온다)
+     */
+    @Test
+    void heldGrantUsesTheRunAppUnits(@TempDir Path tmp) {
+        audit = TestEcon.audit(0, 0);
+        verifier = new FakeReplayVerifier(FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, P6_HASH));
+        eco = economy(TestEcon.props());
+        DataSets.Bundle own = useP6Ledger(tmp);
+        assertEquals(0, heldElectricCards("P", P6_VERSION), "p6 판");
+        verifier.next = FakeReplayVerifier.result(MetaRules.OUTCOME_WIN, 50, 0, DataHash.of(Path.of("../client/data")));
+        assertEquals("p7-" + DataHash.of(Path.of("../client/data")), own.version());
+        assertTrue(heldElectricCards("Q", own.version()) > 0, "p7 판 (같은 시험이 걸러 냄을 보인다)");
+    }
+
+    /** 계정 12개가 그 버전으로 보류 판(50웨이브 승리)을 하고 재생으로 받은 전기차 카드 수 */
+    long heldElectricCards(String prefix, String version) {
+        long n = 0;
+        for (int i = 0; i < 12; i++) {
+            String acct = prefix + i;
+            store.addFlag(acct, "test", now);
+            String id = (String) asApp(version, acct, "{'id':1,'op':'solo_start','difficulty':1}").get("match_id");
+            now += HOUR;
+            assertEquals("HELD", asApp(version, acct, "{'id':2,'op':'match_result','match_id':'" + id + "','recording':"
+                    + rec(TURNS, "[]") + ",'forfeit':false,'result':" + WIN + "}").get("code"));
+            assertEquals(1, eco.auditTick());
+            assertEquals("granted", store.audit(id, 0).status());
+            for (JsonNode it : TestJson.tree(store.audit(id, 0).reward()).path("items")) {
+                if ("cards".equals(it.path("kind").asString()) && "electric_car".equals(it.path("unit_id").asString())) {
+                    n += it.path("amount").asLong();
+                }
+            }
+        }
+        return n;
+    }
+
     /** 329 §3-3: 장부 묶음을 풀어 보니 해시가 버전과 다르면 그 버전은 재생하지 않고 289처럼 미룬다 */
     @Test
     void registryBundleWithWrongHashIsPostponed(@TempDir Path tmp) throws Exception {
@@ -2433,9 +2578,9 @@ class EconomyTest {
         eco = economy(TestEcon.props());
         String id = soloMatch();
         assertEquals(true, claimed("A", id, WIN).get("ok"));
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         DataSets.Bundle real = DataSets.fromDir(Path.of("../client/data"));
-        // VERSION(p6-123) 줄에 다른 데이터 묶음
+        // VERSION(p7-123) 줄에 다른 데이터 묶음
         eco.setDataSets(new DataSets(new DataSets.Store() {
             @Override
             public boolean put(String version, String bundle, long nowMs) {
@@ -2456,7 +2601,7 @@ class EconomyTest {
     @Test
     void dataGetServesBundles(@TempDir Path tmp) throws Exception {
         assertNull(eco.dataVersion());
-        assertEquals("NOT_FOUND", send("A", "{'id':1,'op':'data_get','version':'p6-1'}").get("code"), "장부 없음");
+        assertEquals("NOT_FOUND", send("A", "{'id':1,'op':'data_get','version':'p7-1'}").get("code"), "장부 없음");
         DataSets.Bundle b = DataSets.fromDir(Path.of("../client/data"));
         eco.setDataSets(new DataSets(null, b, tmp, () -> now));
         assertEquals(b.version(), eco.dataVersion());
@@ -2465,8 +2610,8 @@ class EconomyTest {
         assertEquals(2L, ((Number) r.get("id")).longValue());
         assertEquals(Map.of("v", b.version(), "z", b.z()), r.get("bundle"));
         assertNull(r.get("data"), "프로필을 싣지 않는다 (앱이 프로필로 받지 않게)");
-        assertEquals("NOT_FOUND", send("A", "{'id':3,'op':'data_get','version':'p6-1'}").get("code"));
-        for (String bad : List.of("'../x'", "'p6-'", "'P6-1'", "5", "''")) {
+        assertEquals("NOT_FOUND", send("A", "{'id':3,'op':'data_get','version':'p7-1'}").get("code"));
+        for (String bad : List.of("'../x'", "'p7-'", "'P7-1'", "5", "''")) {
             assertThrows(BadRequest.class,
                     () -> MetaOp.parse(TestJson.tree(("{'id':4,'op':'data_get','version':" + bad + "}").replace('\'', '"'))), bad);
         }
@@ -2799,7 +2944,7 @@ class EconomyTest {
     void dailyStartNeedsReplayableVersion() {
         kstNoon();
         send("A", "{'id':2,'op':'tutorial_reward'}");
-        eco.setServerVersion("p6-999");
+        eco.setServerVersion("p7-999");
         eco.setIntegrity(IntegrityProperties.defaults().withAcceptedVersions(List.of(VERSION)));
         Map<String, Object> r = dailyStart("A");
         assertEquals("UPDATE_REQUIRED", r.get("code"));

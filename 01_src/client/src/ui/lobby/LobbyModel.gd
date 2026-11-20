@@ -180,9 +180,9 @@ static func stat_rows(p: Profile, meta: MetaDefs, defs: Defs, unit_id: String) -
 
 ## 효과(SimConst.Effect 순서) → 아이콘 (ui/skill/) · 종류 스킨 (117 §4)
 const SKILL_ICONS := ["burst", "crit", "aoe", "haste", "coin", "buff", "slow", "stun", "global", "chain", "execute",
-	"vuln", "burn"]
+	"vuln", "burn", "car"]
 const SKILL_KITS := ["btn_red", "btn_red", "btn_red", "btn_green", "btn_yellow", "btn_green", "btn_blue", "btn_blue",
-	"btn_red", "btn_red", "btn_red", "btn_blue", "btn_red"]
+	"btn_red", "btn_red", "btn_red", "btn_blue", "btn_red", "btn_blue"]
 
 
 ## 스킬 줄 (117 §4): {id, icon, kit, trigger, desc, locked, unlock_level}. 이 유닛의 영구 강화 스킬 위력·발동 확률을 반영 (판 안 등급 강화는 뺌).
@@ -226,9 +226,11 @@ static func skill_desc_text(s: SkillDef, power: int) -> String:
 		"m": m, "r": num_text(s.radius / float(SimConst.TILE), 1),
 		"d": _secs(s.duration_ticks * SimConst.TICK_MS), "x": absi(s.speed_bp - bp) / 100,
 		"c": s.coin, "h": s.hops, "k": s.decay_bp / 100, "t": s.threshold_bp / 100, "v": (s.dmg_bp - bp) / 100,
+		"u": num_text(s.push / float(SimConst.TILE), 1),  # 345 §5: 미니카 밀기 칸
 	}
 	var key: String = ["SKILL_E_BURST", "SKILL_E_CRIT", "SKILL_E_AOE", "SKILL_E_HASTE", "SKILL_E_COIN", "SKILL_E_BUFF",
-		"SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE", "SKILL_E_VULN", "SKILL_E_BURN"][s.effect]
+		"SKILL_E_SLOW", "SKILL_E_STUN", "SKILL_E_GLOBAL", "SKILL_E_CHAIN", "SKILL_E_EXECUTE", "SKILL_E_VULN", "SKILL_E_BURN",
+		"SKILL_E_CAR"][s.effect]
 	if s.effect in [E.SLOW, E.STUN, E.VULN, E.BURN] and s.radius > 0:
 		key += "_AREA"
 	elif s.effect == E.ALLY_BUFF and s.dmg_bp == bp:

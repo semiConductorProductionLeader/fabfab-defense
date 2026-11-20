@@ -48,6 +48,8 @@ var input_delay_turns: int
 var reconnect_wait_ms: int
 var skill_proc_bp_per_level: int
 var skill_power_bp_per_level: int
+## 미니카가 한 틱에 달리는 거리 (TILE 단위, rules.car_speed 초당 → 틱, 구현사항 345 §4-1). 0이면 서 있다
+var car_speed_per_tick: int
 
 
 ## 판 안 사본 (오늘의 도전 수정자, 구현사항 342 §1). 배열까지 복사해 원본을 나눠 쓰지 않는다

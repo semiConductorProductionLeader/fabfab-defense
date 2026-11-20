@@ -35,7 +35,7 @@ static func kind(effect: int) -> String:
 			return "boost"
 		E.LIFESTEAL:
 			return "coin"
-		E.SLOW, E.STUN, E.VULN:
+		E.SLOW, E.STUN, E.VULN, E.CAR:
 			return "control"
 	return "attack"
 

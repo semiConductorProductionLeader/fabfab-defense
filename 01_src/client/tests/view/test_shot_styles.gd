@@ -16,7 +16,7 @@ func test_every_unit_has_a_style_and_no_strays() -> void:
 		assert_true(ShotStyles.has_style(u["id"]), "탄 모양 없음: %s (없으면 234 구슬로 떨어진다 — 표에 넣는다)" % u["id"])
 	for id in ShotStyles.ids():
 		assert_true(ids.has(id), "units.json에 없는 표 줄: %s" % id)
-	assert_eq(ShotStyles.ids().size(), 34)  # 309
+	assert_eq(ShotStyles.ids().size(), 35)  # 309, 345
 
 
 func test_unknown_unit_falls_back() -> void:

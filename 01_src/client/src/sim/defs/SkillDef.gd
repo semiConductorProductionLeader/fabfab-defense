@@ -18,3 +18,5 @@ var hops: int
 var decay_bp: int
 var coin: int
 var threshold_bp: int
+## 미니카 밀기 거리 (TILE 단위, 구현사항 345 §4-1). CAR이 아니면 0
+var push: int
