@@ -35,6 +35,7 @@
     "skill_strike": {"prompt": "punchy cartoon bonk impact with a small sparkle, cute", "sec": 0.8, "db": -14, "voices": 2, "gap": 0.15, "pitch": 0.08, "prio": 1},
     "skill_blast": {"prompt": "soft round puffy cartoon boom, not loud, cute", "sec": 1.0, "db": -14, "voices": 1, "gap": 0.2, "pitch": 0.06, "prio": 1},
     "skill_zap": {"prompt": "chain of quick soft electric zaps bouncing along, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.2, "pitch": 0.06, "prio": 1},
+    "skill_car": {"prompt": "cute little toy electric car zooming past with a soft rising electric whir and a tiny rubber bumper bonk at the end", "sec": 1.0, "db": -15, "voices": 1, "gap": 0.25, "pitch": 0.06, "prio": 1},
     "skill_debuff": {"prompt": "magical frosty shimmer with a gentle downward wobble tone, slowing spell, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.2, "pitch": 0.05, "prio": 1},
     "skill_buff": {"prompt": "gentle rising power-up shimmer, soft sparkle, cute", "sec": 0.8, "db": -15, "voices": 1, "gap": 0.25, "pitch": 0.05, "prio": 1}
   },
@@ -49,7 +50,7 @@
   "skill_families": {
     "skill_strike": ["BURST_DAMAGE", "CRIT", "EXECUTE"],
     "skill_blast": ["AOE_BURST", "GLOBAL_DAMAGE", "BURN"],
-    "skill_zap": ["CHAIN", "CAR"],
+    "skill_zap": ["CHAIN"], "skill_car": ["CAR"],
     "skill_debuff": ["SLOW", "STUN", "VULN"],
     "skill_buff": ["SELF_HASTE", "ALLY_BUFF"],
     "coin": ["LIFESTEAL"]

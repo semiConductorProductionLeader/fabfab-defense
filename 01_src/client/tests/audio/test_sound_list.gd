@@ -13,7 +13,7 @@ func _id_ok(id: String) -> bool:
 
 func test_every_sfx_row_is_complete() -> void:
 	var sfx: Dictionary = _raw()["sfx"]
-	assert_between(sfx.size(), 25, 35, "효과음 25~35개 (비용)")
+	assert_between(sfx.size(), 25, 36, "효과음 25~36개 (비용)")
 	for id: String in sfx:
 		var r: Dictionary = sfx[id]
 		assert_true(_id_ok(id), "파일 이름으로 쓸 id %s" % id)
@@ -79,6 +79,7 @@ func test_skill_families_cover_every_effect_and_skill() -> void:
 		assert_true(SoundList.has_sfx(SoundList.skill_for(effect_of[id])), "스킬 소리 %s" % id)
 	assert_eq(SoundList.skill_for(-1), &"skill_strike", "모르는 효과는 기본")
 	assert_eq(SoundList.skill_for(SimConst.Effect.CHAIN), &"skill_zap")
+	assert_eq(SoundList.skill_for(SimConst.Effect.CAR), &"skill_car", "미니카 전용 소리 (345 §5)")
 
 
 func test_bgm_slots() -> void:
